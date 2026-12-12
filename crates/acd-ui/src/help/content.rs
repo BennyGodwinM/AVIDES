@@ -340,6 +340,23 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "constraint.balanced_field",
+        title: "Balanced field length (FAR 25)",
+        summary: "Thrust needed so the field length with an engine failure at the decision speed does not exceed the distance you give.",
+        equation: "L = (W/S) / (rho g CL2 kT (T/W)) + h / ((1 - 1/N)(T/W) - CD2/CL2)\nCL2 = CLmax / k2^2, h = 21 m, T/W at V2 (all engines)",
+        symbols: &[
+            ("N", "installed engines"),
+            ("k2", "V2 over the takeoff stall speed (1.2)"),
+            ("kT", "thrust and drag allowance in the run (about 0.85)"),
+            ("h", "reference height, twice the 35 ft obstacle"),
+        ],
+        effect: "The run is accelerated on all engines and the air distance is flown at the one-engine-out gradient, so more engines or less drag shorten the field. Use the ClimbGradient cases for the FAR second-segment climb separately.",
+        pitfalls: "A quasi-analytical estimate for concept design, not a runway performance computation: it ignores the stop leg, so it is the continued-takeoff side of the balance. Four-engine aircraft can be limited by 1.15 times the all-engine distance instead, which this case does not model.",
+        source: "Torenbeek, Advanced Aircraft Design (2013), Sec. 9.4, Eqs. 9.9 to 9.11 (printed p. 269 to 270).",
+        related: &["constraint.takeoff_roll", "constraint.climb_gradient"],
+        ..E
+    },
+    Topic {
         key: "constraint.takeoff_roll",
         title: "Takeoff roll constraint",
         summary: "Thrust needed to leave the ground within a given ground distance.",

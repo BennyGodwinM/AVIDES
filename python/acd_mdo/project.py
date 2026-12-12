@@ -56,6 +56,7 @@ CONSTRAINT_FIELDS = {
     },
     "stall": {"altitude": None, "speed": None},
     "climb_gradient": {"altitude": None, "gradient": None, "speed_factor": None},
+    "balanced_field": {"altitude": None, "distance": None, "engines": None, "v2_speed_factor": 1.2, "run_factor": 0.85},
 }
 SEGMENT_FIELDS = {
     "fixed": {"fraction": None},
@@ -525,6 +526,8 @@ def normalise(raw: dict) -> dict:
             con["configuration"] = c.get("configuration", "clean")
             if con["configuration"] not in STALL_CONFIGS:
                 raise ProjectError(f"constraints[{i}].configuration must be one of {list(STALL_CONFIGS)}")
+        if t == "balanced_field" and not (con["engines"] >= 2 and con["distance"] > 0):
+            raise ProjectError(f"constraint '{con['name']}' needs engines >= 2 and a positive distance")
         if t == "landing_roll":
             con["model"] = c.get("model", "simple")
             if con["model"] not in LANDING_MODELS:

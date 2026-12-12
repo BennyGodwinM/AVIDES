@@ -128,7 +128,8 @@ def axis_label(prop: dict) -> str:
 # ---------------------------------------------------------------------------------------
 # Constraints
 
-THRUST_TYPES = ("cruise", "turn", "climb", "specific_excess_power", "takeoff_roll", "climb_gradient", "hover_floor")
+BFL_REFERENCE_HEIGHT = 21.0  # m, twice the 35 ft obstacle (Torenbeek)
+THRUST_TYPES = ("cruise", "turn", "climb", "specific_excess_power", "takeoff_roll", "climb_gradient", "balanced_field", "hover_floor")
 WS_TYPES = ("stall", "landing_roll")
 
 ALPHA_FLOOR = 1e-4
@@ -273,6 +274,23 @@ def _mattingly(c: dict, aero: dict, prop: dict, ws) -> ConstraintEval:
         ev = ConstraintEval("loading", None)
         ev.detail.update(speed=v, mach=v / a.sound_speed)
         _finish(prop, beta, a, v / a.sound_speed, v, c["gradient"] + cd / cl, ev)
+        return ev
+    if t == "balanced_field":
+        # Torenbeek Eq. 9.11 solved for T/W at V2 (acd-core balanced_field_t_w): L n t^2 - (L c + A n + h) t + A c = 0.
+        a = _atm(c, c["altitude"])
+        v2f = c["v2_speed_factor"]
+        cl2 = aero["cl_max_takeoff"] / (v2f * v2f)
+        cd2 = aero["cd0"] + aero["delta_cd0_takeoff"] + c["cdr"] + aero["k1"] * cl2 * cl2 + aero["k2"] * cl2
+        cc = cd2 / cl2
+        n = 1.0 - 1.0 / c["engines"]
+        a_run = w / (a.density * G0 * cl2 * c["run_factor"])
+        l = c["distance"]
+        b = l * cc + a_run * n + BFL_REFERENCE_HEIGHT
+        t_w = (b + np.sqrt(b * b - 4.0 * l * n * a_run * cc)) / (2.0 * l * n)
+        v2 = v2f * np.sqrt(2.0 * w / (a.density * aero["cl_max_takeoff"]))
+        ev = ConstraintEval("loading", None)
+        ev.detail.update(speed=v2, mach=v2 / a.sound_speed)
+        _finish(prop, beta, a, v2 / a.sound_speed, v2, t_w, ev)
         return ev
     if t == "landing_roll":
         rho = _atm(c, c["altitude"]).density
