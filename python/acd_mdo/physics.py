@@ -284,9 +284,9 @@ def _mattingly(c: dict, aero: dict, prop: dict, ws) -> ConstraintEval:
         cc = cd2 / cl2
         n = 1.0 - 1.0 / c["engines"]
         a_run = w / (a.density * G0 * cl2 * c["run_factor"])
-        l = c["distance"]
-        b = l * cc + a_run * n + BFL_REFERENCE_HEIGHT
-        t_w = (b + np.sqrt(b * b - 4.0 * l * n * a_run * cc)) / (2.0 * l * n)
+        dist = c["distance"]
+        b = dist * cc + a_run * n + BFL_REFERENCE_HEIGHT
+        t_w = (b + np.sqrt(b * b - 4.0 * dist * n * a_run * cc)) / (2.0 * dist * n)
         v2 = v2f * np.sqrt(2.0 * w / (a.density * aero["cl_max_takeoff"]))
         ev = ConstraintEval("loading", None)
         ev.detail.update(speed=v2, mach=v2 / a.sound_speed)
