@@ -26,6 +26,7 @@
    "k": 0.05
   },
   "requirements": {
+   "parasite_coefficient": 0.011,
    "engines": 8,
    "oei_hover_fraction": 1.0,
    "oei_rating": 1.0,
@@ -74,7 +75,7 @@
    }
   ],
   "powerplant_mass_kg": 28.43665371253944,
-  "structure_mass_kg": 369.76770779323,
+  "structure_mass_kg": 369.76770805190574,
   "energy_mass_kg": 174.86855331752275,
   "payload_mass_kg": 400.0,
   "hover_power_loading_n_per_kw": 80.77228698566513,

@@ -28,6 +28,7 @@ k = 0.045                       # ASSUMED: AR about 8.9 (span 10.7 m, chord 1.2 
 download_fraction = 0.05        # ASSUMED
 
 [requirements]
+parasite_coefficient = 0.011   # ASSUMED: clean eVTOL body; the NDARC tiltrotor trend would be 0.055
 engines = 6                     # six electric motors (evtol.news)
 oei_hover_fraction = 0.0        # not modelled: not published
 cruise_speed = 80.0             # ASSUMED cruise; published max speed 200 mph (322 km/h = 89 m/s, evtol.news)

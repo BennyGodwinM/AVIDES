@@ -1,0 +1,47 @@
+# Same published inputs as v22_osprey.toml, but the empty weight is PREDICTED by the NDARC parametric weight equations
+# and the parasite area follows the NDARC tiltrotor trend (D/q = 1.6 (W/1000)^(2/3) ft2, W in lb), so the wing cd0 is set
+# near zero (the trend is the whole aircraft). Not in the fleet fit of the unpredicted equipment fraction.
+# Model vs published (acd vtol): gross mass 25,460 kg vs 23,859 kg (+7%); empty/gross 0.611 vs 0.605; installed power
+# 10,089 kW vs 9,180 kW (+10%); rotor radius 5.98 m vs 5.805 m (+3%).
+name = "Bell Boeing V-22 Osprey, PREDICTED mass (NDARC weight model)"
+kind = "tiltrotor"
+# DERIVED: MTOW 23,859 kg (Wikipedia V-22 specs, VTOL) * 9.80665 / total rotor area 210.7 m2 (Wikipedia, 2 x 38 ft 1 in rotors)
+disk_loading = 1110.0           # N/m2
+
+[[rotors]]
+name = "proprotor"
+count = 2                       # 2 proprotors (Wikipedia V-22 specs)
+role = "tilt"
+figure_of_merit = 0.75          # ASSUMED: typical tiltrotor hover FM, not published for the V-22
+solidity = 0.105                # NASA 20080047463 (TRAM, 1/4-scale V-22 proprotor): thrust-weighted solidity 0.105
+tip_speed = 241.0               # NASA 20080047463 (TRAM): 790 ft/s helicopter-mode tip speed = 240.8 m/s
+radius_m = 5.805                # Wikipedia V-22 specs: rotor diameter 38 ft 1 in (11.61 m) / 2
+blades = 3                      # Wikipedia V-22 specs: 3 blades per rotor
+
+[wing]
+# DERIVED: 23,859 kg * 9.80665 / wing area 28.00 m2 (Wikipedia V-22 specs, 301.4 sq ft)
+wing_loading = 8357.0           # N/m2
+cd0 = 0.004                       # near zero: the NDARC drag-area trend (parasite_coefficient) is the whole aircraft, wing included
+# DERIVED: AR = 13.97 m span (Wikipedia, 45 ft 10 in)^2 / 28.00 m2 = 6.97; e = 0.80 ASSUMED; K = 1/(pi AR e)
+k = 0.057
+download_fraction = 0.1         # ASSUMED: placeholder-class value, not published
+
+[requirements]
+hover_altitude = 914.0            # ASSUMED: 3,000 ft / ISA+24 K hot-and-high hover point
+hover_delta_isa = 24.0
+engine_lapse_exponent = 0.8     # ASSUMED: typical turboshaft power lapse (rho/rho0)^0.8
+transmission_efficiency = 0.95  # ASSUMED: gearbox, cross-shaft and accessory losses
+max_speed = 141.0               # Wikipedia V-22: max 275 kn (509 km/h)
+engines = 2                     # 2 x Rolls-Royce T406-AD-400 (Wikipedia V-22 specs)
+oei_hover_fraction = 0.0        # not modelled: no published OEI hover weight
+cruise_speed = 130.0            # ASSUMED: about 250 kn cruise (Wikipedia gives only max 275 kn / 509 km/h)
+cruise_altitude = 3000.0        # ASSUMED
+
+[masses]
+# Wikipedia V-22 specs: max internal cargo 9,100 kg (20,000 lb), the design point that closes the published VTOL MTOW
+payload = 7939.5                # SOLVED: closes the 400 km mission at VTOL MTOW 23,859 kg and empty weight 14,432 kg (published max internal cargo is 9,100 kg)
+weight_model = "ndarc"  # predicted: empty_fraction is not used
+powerplant_specific = 200.0     # ASSUMED: about 2.0 kW/kg installed turboshaft with gearbox (model default guidance)
+specific_fuel_consumption = 0.30  # ASSUMED: typical turboshaft, kg/(kW h)
+hover_time = 300.0              # ASSUMED
+cruise_range = 400000.0         # ASSUMED: short-range mission with max internal cargo (published 1,628 km range is at lower payload)

@@ -1,0 +1,45 @@
+# Same published inputs as aw609.toml, but the empty weight is PREDICTED by the NDARC parametric weight equations and
+# the parasite area follows the NDARC tiltrotor trend (wing cd0 near zero: the trend is the whole aircraft). payload is the
+# published 2,500 kg; the range (300 km) is ASSUMED so that the mission fuel fits at the VTOL MTOW. Not in the fleet fit.
+# Model vs published (acd vtol): gross mass 8,231 kg vs 7,620 kg (+8%); empty/gross 0.634 vs 0.625; installed power
+# 2,883 kW vs 2,894 kW (0%); rotor radius 4.10 m vs 3.95 m (+4%).
+name = "Leonardo AW609, PREDICTED mass (NDARC weight model)"
+kind = "tiltrotor"
+# DERIVED: MTOW 7,620 kg (Wikipedia AW609 specs) * 9.80665 / (2 x 49 m2 disk area, Wikipedia)
+disk_loading = 763.0            # N/m2
+
+[[rotors]]
+name = "proprotor"
+count = 2                       # Wikipedia AW609 specs
+role = "tilt"
+figure_of_merit = 0.74          # ASSUMED: typical tiltrotor hover FM, not published
+solidity = 0.097                # NASA 20180008646 (AW609-based "609" proprotor): geometric solidity 0.097
+# DERIVED: 569 rpm (100%, helicopter mode, NASA 20180008646) = 59.6 rad/s * radius 3.96 m (13.0 ft, same report)
+tip_speed = 236.0               # m/s (775 ft/s)
+radius_m = 3.95                 # Wikipedia AW609 specs: rotor diameter 7.9 m / 2
+blades = 3                      # NASA 20180008646: three blades
+
+[wing]
+wing_loading = 4000.0           # ASSUMED: wing area not found in public sources
+cd0 = 0.004                       # near zero: the NDARC drag-area trend (parasite_coefficient) is the whole aircraft, wing included
+k = 0.06                        # ASSUMED
+download_fraction = 0.1         # ASSUMED
+
+[requirements]
+hover_altitude = 1219.0           # ASSUMED: 4,000 ft / ISA+26 K, the usual hot-and-high hover sizing point
+hover_delta_isa = 26.0
+engine_lapse_exponent = 0.8     # ASSUMED: typical turboshaft power lapse (rho/rho0)^0.8
+transmission_efficiency = 0.95  # ASSUMED: gearbox, cross-shaft and accessory losses
+max_speed = 141.0               # Wikipedia AW609: max cruise 275 kn
+engines = 2                     # 2 x PT6C-67A (Wikipedia AW609 specs)
+oei_hover_fraction = 0.0        # not modelled: no published OEI hover weight
+cruise_speed = 128.6            # Wikipedia AW609 specs: 463 km/h at the 1,389 km range point
+cruise_altitude = 4500.0        # ASSUMED
+
+[masses]
+payload = 2500.0
+weight_model = "ndarc"  # predicted: empty_fraction is not used
+powerplant_specific = 200.0     # ASSUMED: about 2.0 kW/kg installed
+specific_fuel_consumption = 0.33  # ASSUMED: typical turboshaft
+hover_time = 300.0              # ASSUMED
+cruise_range = 300000.0
