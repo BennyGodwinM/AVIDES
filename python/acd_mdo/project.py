@@ -129,7 +129,9 @@ def _fill(where: str, raw: dict, spec: dict, dims: dict) -> dict:
 # that differs from the Rust one without warning).
 
 # `installation` (propulsion integration first look) is likewise Rust-side and report-only.
+# `component_weights` is a Rust-side report-only buildup; it never affects sizing, so it is accepted and ignored (`loads` is the same: V-n report only).
 # `component_weights` and `stability` are Rust-side report-only sections; it never affects sizing, so it is accepted and ignored.
+# `component_weights`, `stability`, `survivability`, `stores` and `store_options` are Rust-side report-only sections; they never affect sizing, so they are accepted and ignored.
 TOP_LEVEL = {
     "name",
     "units",
@@ -146,8 +148,12 @@ TOP_LEVEL = {
     "mdo",
     "aero_buildup",
     "aero_cfd",
+    "survivability",
+    "stores",
+    "store_options",
     "component_weights",
     "installation",
+    "loads",
     "stability",
 }
 METHODS = ("mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam")
@@ -831,6 +837,8 @@ def with_params(p: dict, values: dict) -> dict:
         q["aero_cfd"] = dict(p["aero_cfd"])
     if p.get("cost"):
         q["cost"] = dict(p["cost"])
+    if p.get("plugin"):
+        q["plugin"] = p["plugin"]
     for path, v in values.items():
         parts = path.split(".")
         if len(parts) == 2:
