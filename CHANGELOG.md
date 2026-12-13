@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- Military extras (report only, public sources): an optional `[survivability]` section gives a first-look radar cross section from simple shapes (plate, cylinder, sphere, dihedral, edges, inlet, external stores) with aspect-dependent dBsm, shaping and RAM credits, detection range scaling with RCS^(1/4) and an optional IR intensity; `[[stores]]` sizes the weapons bay (length, width, volume), the external drag area and delta CD0, and the total store mass from a built-in table of public AIM-9X, AIM-120C, Mk-82, GBU-12 and JDAM dimensions. Shown in the CLI, the HTML report and two editor sections with help topics; neither feeds the sizing or the optimizer. Example: `examples/military_extras_fighter.toml`.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
