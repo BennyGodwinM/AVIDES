@@ -181,6 +181,13 @@ enum Cmd {
     Mdo(acd_mdo::cli::MdoArgs),
     /// Run an OpenMDAO analysis tool (OpenAeroStruct, ...) on a project; `acd analyze --list` shows them.
     Analyze(acd_mdo::cli::AnalyzeArgs),
+    /// Propulsion integration first look: installed thrust losses, inlet and nozzle sizing, rubber-engine scaling (report only).
+    Install {
+        project: PathBuf,
+        /// Print the report as JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Show which Python and OpenMDAO the optimizer would use.
     Engine(acd_mdo::cli::EngineArgs),
 }
@@ -426,6 +433,20 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Analyze(a) => acd_mdo::cli::run_analyze(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
+        Cmd::Install { project, json } => {
+            let p = load(&project)?;
+            let sol = acd_core::solve(&p);
+            let r = acd_core::propulsion_install::analyze(&p, &sol)?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?
+                );
+            } else {
+                print!("{}", r.render());
+            }
+            Ok(())
+        }
         Cmd::Compliance {
             project,
             format,
