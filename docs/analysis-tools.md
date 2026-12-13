@@ -9,6 +9,22 @@ python -m acd_mdo --tools                       # which tools are installed
 python -m acd_mdo --tool oas project.toml       # run one, print a summary (--json for everything)
 ```
 
+The same tools are available from the main program and the desktop app, driven by the engine's own listing, so a tool registered
+in `acd_mdo.analysis` appears without further Rust changes:
+
+```
+acd analyze --list                              # name, availability (missing packages), description
+acd analyze oas project.toml [--json] [--python PATH]
+```
+
+In the desktop app, the Tools tab has an "OpenMDAO analysis tools" group at the top: each tool shows whether its package is
+installed, **Run** executes it on a background thread, and the result is shown as sections of key numbers (lengths, masses and
+speeds follow the unit switch; units are taken from the key suffix `_m`, `_kg`, `_ms`, `_pa`, `_deg`), tables for grids (equal-length
+number arrays, or a list of objects) and warnings. If the result has a `suggest` block (for example `aero.k1`,
+`masses.wing_mass_per_area`), **Copy suggested values into the project** writes those that exist in the project model and
+that still validate, and lists the rest as skipped. The Python field overrides the interpreter (default: `ACD_PYTHON`, the bundled
+runtime, then `PATH`).
+
 The Windows bundle ships the packages; elsewhere install `python/requirements-analysis.txt`.
 
 ## OpenAeroStruct (`oas`)
