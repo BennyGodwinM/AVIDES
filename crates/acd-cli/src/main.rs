@@ -24,6 +24,13 @@ enum Units {
     Imperial,
 }
 
+#[derive(Clone, Copy, ValueEnum)]
+enum ComplianceFormat {
+    Text,
+    Csv,
+    Json,
+}
+
 #[derive(Subcommand)]
 enum Cmd {
     /// Solve a project file and print a summary; optionally write reports.
@@ -48,6 +55,9 @@ enum Cmd {
         /// Sweep disk loading from MIN to MAX (N/m2) and print the constraint diagram table, e.g. 100,1200.
         #[arg(long, value_name = "MIN,MAX")]
         sweep: Option<String>,
+        /// Print the tilt-conversion corridor table (tiltrotor, tiltwing, tilt-prop projects).
+        #[arg(long)]
+        corridor: bool,
         /// Print the solution as JSON.
         #[arg(long)]
         json: bool,
@@ -76,6 +86,16 @@ enum Cmd {
     },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
+    /// Compliance matrix: every requirement checked against the solved design point.
+    Compliance {
+        project: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "text")]
+        format: ComplianceFormat,
+        /// Display units for the text format (CSV and JSON are always SI).
+        #[arg(long, value_enum)]
+        units: Option<Units>,
+    },
     /// Flight loads: V-n (maneuver and gust) envelope at the sized design point, from the project's `[loads]` table.
     Loads {
         project: PathBuf,
@@ -396,15 +416,101 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Import { file, out, scale } => import_cmd(&file, out, scale),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
+        Cmd::Compliance {
+            project,
+            format,
+            units,
+        } => {
+            let p = load(&project)?;
+            let sol = solve(&p);
+            let rows = acd_core::compliance::matrix(&p, &sol);
+            let (met, total) = acd_core::compliance::tally(&rows);
+            match format {
+                ComplianceFormat::Json => {
+                    let v = serde_json::json!({
+                        "project": p.name, "met": met, "total": total, "rows": rows,
+                    });
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?
+                    );
+                }
+                ComplianceFormat::Csv => {
+                    println!("constraint,requirement,source,basis,quantity,required,provided,margin,status");
+                    let f = |v: Option<f64>| v.map(|v| format!("{v}")).unwrap_or_default();
+                    let q = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
+                    for r in &rows {
+                        println!(
+                            "{},{},{},{},{:?},{},{},{},{}",
+                            q(&r.constraint),
+                            q(&r.requirement),
+                            q(&r.source),
+                            q(&r.basis),
+                            r.quantity,
+                            f(r.required),
+                            f(r.provided),
+                            f(r.margin),
+                            r.status.label()
+                        );
+                    }
+                }
+                ComplianceFormat::Text => {
+                    let sys = match units {
+                        Some(Units::Imperial) => UnitSystem::Imperial,
+                        _ => UnitSystem::Si,
+                    };
+                    let prop = p.propulsion.is_propeller();
+                    let val = |q: acd_core::compliance::Quantity, v: Option<f64>| match (q, v) {
+                        (_, None) => "-".to_string(),
+                        (acd_core::compliance::Quantity::WingLoading, Some(v)) => {
+                            sys.fmt(Dim::WingLoading, v)
+                        }
+                        (_, Some(v)) if prop => match sys {
+                            UnitSystem::Si => format!("{v:.4} W/N"),
+                            UnitSystem::Imperial => format!("{:.4} hp/lbf", v * 0.005_965_2),
+                        },
+                        (_, Some(v)) => format!("{v:.4}"),
+                    };
+                    println!("Compliance: {met} of {total} met ({})", p.name);
+                    for r in &rows {
+                        let name = if r.requirement.is_empty() {
+                            &r.constraint
+                        } else {
+                            &r.requirement
+                        };
+                        println!(
+                            "  {:<9} {:<34} req {:>14}  prov {:>14}  margin {:>8}  [{}, {}]",
+                            r.status.label(),
+                            name,
+                            val(r.quantity, r.required),
+                            val(r.quantity, r.provided),
+                            acd_core::compliance::margin_text(r.margin),
+                            r.source,
+                            r.basis
+                        );
+                    }
+                }
+            }
+            Ok(())
+        }
         Cmd::Vtol {
             project,
             sweep,
+            corridor,
             json,
         } => {
             let text = fs::read_to_string(&project)
                 .map_err(|e| format!("cannot read {}: {e}", project.display()))?;
-            let p =
-                acd_core::rotorcraft::VtolProject::from_toml(&text).map_err(|e| e.to_string())?;
+            let ext = acd_core::rotorcraft_ext::VtolExtProject::from_toml(&text)
+                .map_err(|e| e.to_string())?;
+            let p = ext.project.clone();
+            if corridor {
+                let s = acd_core::rotorcraft::size(&p).map_err(|e| e.to_string())?;
+                let c = acd_core::rotorcraft_ext::tilt_corridor(&p, s.gross_weight_n, 26)
+                    .map_err(|e| e.to_string())?;
+                print!("{}", acd_core::rotorcraft_ext::corridor_table(&c));
+                return Ok(());
+            }
             if let Some(r) = sweep {
                 let (a, b) = r.split_once(',').ok_or("--sweep wants MIN,MAX")?;
                 let (a, b): (f64, f64) = (
@@ -472,6 +578,8 @@ fn run(cli: Cli) -> Result<(), String> {
                     c.installed_power / 1e3
                 );
             }
+            let x = acd_core::rotorcraft_ext::solve_ext(&ext).map_err(|e| e.to_string())?;
+            print!("{}", acd_core::rotorcraft_ext::extras_text(&x));
             Ok(())
         }
         Cmd::Check { project } => {
@@ -531,8 +639,14 @@ fn run(cli: Cli) -> Result<(), String> {
                         mid,
                         p.masses.fuel_reserve_factor,
                     );
+                    let blockers = infeasible_drivers(&s);
                     let why = if mf.fuel_fraction.is_nan() || mf.fuel_fraction >= 0.9 {
                         format!("mission fuel fraction is {:.2} (>= 0.90) at mid-sweep wing loading: the mission cannot close, shorten the range or lower sfc", mf.fuel_fraction)
+                    } else if !blockers.is_empty() {
+                        format!(
+                            "no wing loading in the sweep can meet the constraint(s) {} (unreachable at every swept W/S: the requirement exceeds what the aerodynamic model allows, e.g. a speed above the drag-limited maximum, a load factor above the lift limit, or a rate the thrust lapse cannot give); relax them or change cd0, k1 or the propulsion model",
+                            blockers.join(", ")
+                        )
                     } else {
                         "no (W/S, loading) point satisfies all constraints within the sweep and the weight closure; relax a constraint, widen the sweep, or check fixed_fraction, engine_specific and wing_mass_per_area".to_string()
                     };
@@ -649,6 +763,23 @@ fn run(cli: Cli) -> Result<(), String> {
             Ok(())
         }
     }
+}
+
+/// Constraints that have no solution at any swept wing loading (the usual reason a project is infeasible).
+fn infeasible_drivers(s: &acd_core::solve::Solution) -> Vec<String> {
+    if s.curve.is_empty() {
+        return Vec::new();
+    }
+    s.constraint_names
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| {
+            s.curve
+                .iter()
+                .all(|c| c.per_constraint.get(*i).is_some_and(|v| v.is_none()))
+        })
+        .map(|(_, n)| format!("\"{n}\""))
+        .collect()
 }
 
 fn rayon_threads() -> usize {
