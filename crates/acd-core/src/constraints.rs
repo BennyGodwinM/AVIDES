@@ -829,6 +829,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::HighBypass {
             throttle_ratio: 1.07,
+            engine: None,
         };
         let alt = isa(10_000.0);
         let v = 0.8 * alt.sound_speed;
@@ -876,6 +877,7 @@ mod tests {
         let prop = Propulsion::Propeller {
             eta: 0.8,
             lapse: crate::propulsion::PropLapse::Piston,
+            engine: None,
         };
         let mk = |coef: Option<f64>, gradient: f64| Constraint {
             name: "oei".into(),
@@ -911,6 +913,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::HighBypass {
             throttle_ratio: 1.07,
+            engine: None,
         };
         let c = Constraint {
             name: "second segment".into(),
@@ -950,6 +953,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::HighBypass {
             throttle_ratio: 1.07,
+            engine: None,
         };
         let mk = |v: f64| Constraint {
             name: "s".into(),
@@ -980,6 +984,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::LowBypassMax {
             throttle_ratio: 1.0,
+            engine: None,
         };
         let mk = |d: f64| Constraint {
             name: "to".into(),
@@ -1014,6 +1019,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::LowBypassMax {
             throttle_ratio: 1.0,
+            engine: None,
         };
         let (ws, dist, mu, k, t_r) = (3500.0, 450.0, 0.05, 1.2, 3.0);
         let c = Constraint {
@@ -1063,6 +1069,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::HighBypass {
             throttle_ratio: 1.07,
+            engine: None,
         };
         let mk = |cfg| Constraint {
             name: "s".into(),
@@ -1141,6 +1148,7 @@ mod tests {
     fn aaf_takeoff_matches_book_table() {
         let p = Propulsion::LowBypassMax {
             throttle_ratio: 1.07,
+            engine: None,
         };
         let a = aaf_aero();
         let c = aaf_takeoff(1500.0, None);
@@ -1177,6 +1185,7 @@ mod tests {
     fn aaf_landing_matches_book() {
         let p = Propulsion::LowBypassMax {
             throttle_ratio: 1.07,
+            engine: None,
         };
         let a = aaf_aero();
         let mk = |chute: f64| Constraint {
@@ -1245,6 +1254,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::HighBypass {
             throttle_ratio: 1.07,
+            engine: None,
         };
         let w = |c: Constraint| match c.evaluate(&a, &p, 1.0) {
             Limit::MaxWingLoading(w) => w,
@@ -1318,6 +1328,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::LowBypassMax {
             throttle_ratio: 1.0,
+            engine: None,
         };
         let t = |d: f64| match mk_takeoff(d, 900.0, None).evaluate(&a, &p, 4000.0) {
             Limit::Loading(t) => t,
@@ -1332,6 +1343,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::LowBypassMax {
             throttle_ratio: 1.0,
+            engine: None,
         };
         let (ws, dist, h_obs) = (3500.0, 900.0, 15.24);
         let c = mk_takeoff(0.0, dist, Some(h_obs));
@@ -1423,6 +1435,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::LowBypassMax {
             throttle_ratio: 1.0,
+            engine: None,
         };
         let t = |ws: f64, d: f64, h: Option<f64>| match mk_takeoff(0.0, d, h).evaluate(&a, &p, ws) {
             Limit::Loading(t) => t,

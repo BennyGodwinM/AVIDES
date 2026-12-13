@@ -6,6 +6,7 @@ use crate::{theme, Ctx};
 use acd_core::propulsion::Propulsion;
 use acd_prop::analysis::{analyze, Analysis};
 use acd_prop::config::PropFile;
+use acd_prop::sweep::SweepRow;
 use eframe::egui::{self, Color32, RichText};
 use egui_plot::{Legend, Line, Plot, PlotPoints, Points, Polygon};
 use std::sync::mpsc;
@@ -21,6 +22,10 @@ pub struct State {
     tx: mpsc::Sender<Result<Box<Analysis>, String>>,
     rx: mpsc::Receiver<Result<Box<Analysis>, String>>,
     first: bool,
+    sweep: Option<Result<Vec<SweepRow>, String>>,
+    sweep_running: bool,
+    stx: mpsc::Sender<Result<Vec<SweepRow>, String>>,
+    srx: mpsc::Receiver<Result<Vec<SweepRow>, String>>,
     pending_eta: Option<f64>,
     status: String,
 }
@@ -28,7 +33,12 @@ pub struct State {
 impl Default for State {
     fn default() -> Self {
         let (tx, rx) = mpsc::channel();
+        let (stx, srx) = mpsc::channel();
         State {
+            sweep: None,
+            sweep_running: false,
+            stx,
+            srx,
             text: EXAMPLE.to_string(),
             result: None,
             running: false,
@@ -91,6 +101,24 @@ fn two(ui: &mut egui::Ui, left: impl FnOnce(&mut egui::Ui), right: impl FnOnce(&
     });
 }
 
+fn run_sweep(state: &mut State, ctx: &egui::Context) {
+    let text = state.text.clone();
+    let tx = state.stx.clone();
+    let c = ctx.clone();
+    state.sweep_running = true;
+    std::thread::spawn(move || {
+        let r = (|| {
+            let f = PropFile::from_toml(&text).map_err(|e| e.to_string())?;
+            let polar = f
+                .polar(|p| std::fs::read_to_string(p))
+                .map_err(|e| e.to_string())?;
+            acd_prop::sweep::sweep(&f, polar).map_err(|e| e.to_string())
+        })();
+        let _ = tx.send(r);
+        c.request_repaint();
+    });
+}
+
 fn card(ui: &mut egui::Ui, title: &str, f: impl FnOnce(&mut egui::Ui)) {
     theme::card_frame(ui.ctx()).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -112,14 +140,28 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, c: &Ctx) {
         state.result = Some(r);
         state.running = false;
     }
+    while let Ok(r) = state.srx.try_recv() {
+        state.sweep = Some(r);
+        state.sweep_running = false;
+    }
     if state.first {
         state.first = false;
         run(state, c.egui);
+        if std::env::var_os("ACD_UI_PROP_SWEEP").is_some() {
+            run_sweep(state, c.egui);
+        }
     }
     let p = theme::pal(c.egui);
     ui.horizontal(|ui| {
         if ui.add_enabled(!state.running, egui::Button::new("Design and analyse")).clicked() {
             run(state, c.egui);
+        }
+        if ui.add_enabled(!state.sweep_running, egui::Button::new("Sweep diameter, rpm, blades")).on_hover_text("Designs one propeller per [sweep] combination and plots efficiency against flyover noise").clicked() {
+            run_sweep(state, c.egui);
+        }
+        if state.sweep_running {
+            ui.spinner();
+            c.egui.request_repaint();
         }
         if ui.button("Reset to example").clicked() {
             state.text = EXAMPLE.to_string();
@@ -165,6 +207,16 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, c: &Ctx) {
         if let Some(Ok(a)) = &state.result {
             ui.add_space(8.0);
             plots(ui, a, c);
+        }
+        match &state.sweep {
+            Some(Ok(rows)) => {
+                ui.add_space(6.0);
+                sweep_plot(ui, rows);
+            }
+            Some(Err(e)) => {
+                ui.colored_label(p.bad, e.as_str());
+            }
+            None => {}
         }
     });
 }
@@ -512,6 +564,54 @@ fn plots(ui: &mut egui::Ui, a: &Analysis, c: &Ctx) {
                     );
                 },
             );
+        },
+    );
+}
+
+fn sweep_plot(ui: &mut egui::Ui, rows: &[SweepRow]) {
+    plot_card(
+        ui,
+        "prop_sweep",
+        "Design space: efficiency against noise (line = Pareto front; grey = tip Mach too high)",
+        "A-weighted level (dB(A))",
+        "efficiency",
+        280.0,
+        |pu| {
+            let bl: Vec<usize> = {
+                let mut b: Vec<usize> = rows.iter().map(|r| r.n_blades).collect();
+                b.sort();
+                b.dedup();
+                b
+            };
+            for (i, b) in bl.iter().enumerate() {
+                let pts: Vec<[f64; 2]> = rows
+                    .iter()
+                    .filter(|r| r.n_blades == *b && r.feasible && r.eta > 0.0)
+                    .map(|r| [r.level_dba, r.eta])
+                    .collect();
+                pu.points(
+                    Points::new(format!("{b} blades"), PlotPoints::from(pts))
+                        .radius(4.5_f32)
+                        .color(theme::series_color(i)),
+                );
+            }
+            let bad: Vec<[f64; 2]> = rows
+                .iter()
+                .filter(|r| !r.feasible && r.eta > 0.0)
+                .map(|r| [r.level_dba, r.eta])
+                .collect();
+            pu.points(
+                Points::new("infeasible", PlotPoints::from(bad))
+                    .radius(3.0_f32)
+                    .color(Color32::from_gray(110)),
+            );
+            let mut front: Vec<[f64; 2]> = rows
+                .iter()
+                .filter(|r| r.pareto)
+                .map(|r| [r.level_dba, r.eta])
+                .collect();
+            front.sort_by(|a, b| a[0].partial_cmp(&b[0]).unwrap());
+            pu.line(Line::new("Pareto front", PlotPoints::from(front)).color(Color32::WHITE));
         },
     );
 }

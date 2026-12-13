@@ -5,7 +5,7 @@ All notable changes to this project are recorded here. The format follows
 [Semantic Versioning](https://semver.org/). Versions map to the GitHub milestones listed in
 [RELEASING.md](RELEASING.md).
 
-Every pull request that changes behaviour a user can see adds a line under **Unreleased**.
+Every pull request that changes behaviour a user can see adds a fragment file in `changelog.d/` (see its README); the release collects them under **Unreleased**.
 
 ## [Unreleased]
 
@@ -15,12 +15,14 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ### Added
 - Dymos analysis tool (`dymos`): fuel-optimal point-mass mission (dynamic climb, cruise, loiter, descent with collocation) on the sized design, using the project's polar, installed thrust lapse and segment sfc. Reports fuel per phase, total fuel against the sizing engine's fixed-fraction fuel, time, the optimal altitude/Mach profile and the implied fuel fraction. Performance only. See docs/analysis-tools.md.
 - `CONTRACTS.md` and `contracts.yaml` at the repo root: interface contracts for the other tools ALDER and ORION (what AVIDES provides and expects, stability guarantees, requirements with the reason each was added or removed, change log), regenerated nightly by `tools/contracts/gen.py`.
+- Propeller design-space sweep (`[sweep]` table, `acd prop --sweep`, Sweep button in the Propeller tab): designs a propeller for every diameter, rpm and blade-count combination and plots efficiency against flyover noise with a Pareto front and a tip Mach limit.
 - Optimizer tab: **Engine** selector (OpenMDAO or Native Rust, no Python). The result says when the native optimizer solved it or why the run fell back to OpenMDAO.
 
 ### Changed
 - Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
 
 ### Added
+- Engine catalog with rubber-engine scaling: a bundled `data/engines/catalog.toml` of real engines (SLS thrust or power, SFC, mass, envelope, each with a source and its approximate fields), `acd engines [--json]`, and `[propulsion] engine = "<id>"` which adds the engine, its scale factor and scaled mass and size to `acd run` and the HTML report (Raymer Eqs. 10.1 to 10.3, Nicolai Eqs. 18.1 to 18.4; report only). Editor picker, help topic, Python mirror (`acd_mdo.engines`), examples `engine_catalog_transport.toml` and `engine_catalog_trainer.toml`.
 - `INTERFACE-CONTRACT.md`: what this tool must implement for sibling tools, with reasons, source contract versions and priorities. Maintained by the interface-contracts project; documentation only.
 - Propeller: Viterna-Corrigan post-stall extension for the section polar (parametric and XFOIL/CSV tables), which cuts the low-speed thrust error on the 14x13 validation propeller from 36 to 15 percent and the high-J thrust error to about 5 percent.
 - Propeller: Du-Selig rotational augmentation (replaces the Snel stall delay) cuts the low-J thrust error on the validation propellers (14x13: 39 to 36 percent, 10x6: 13 to 12 percent), and `acd prop --out` writes `blade.json` (schema `acd-prop-blade/1`, 3D sections with leading/trailing edges) for the OML and rotor tools.
@@ -43,7 +45,8 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - CI: heavy jobs (tests, lint, engine, perf, packaging) skip draft pull requests and run when a PR is marked ready; engine and perf runs cancel when superseded. Drafts no longer send failure emails.
 
 ### Added
-- `python -m acd_mdo --version` now reports `capabilities` (optimizers usable right now). IPOPT/SNOPT/PSQP/NSGA2/ALPSO need a self-installed pyOptSparse (unavailable on Windows); without it the engine gives a precise error and the docs no longer imply they work.
+- Engineering notation: new central symbol table `acd_core::symbols` (key, TeX-style markup, name, unit, group) used by the full design report and available to the UI. Reports show real subscripts, superscripts and Greek letters (C_D0 as C with subscript D0, C_Lα, Λ_LE, η_p, m²): HTML sub/sup, PDF with the Symbol font, LaTeX math, and Unicode in Excel. A nomenclature table of about 140 symbols follows the executive summary.
+- Full engineering design report (`acd run project.toml --full`, also `acd report`, `--format full`, and a checkbox on the UI Reports tab): a NASA/AIAA-style conceptual design report with 20 numbered sections and 3 appendices (requirements with compliance and traceability matrices, mission, configuration trade across every arrangement, constraint analysis with per-requirement derivations and all textbook methods overlaid, sizing closure history, aerodynamics, propulsion maps, weights and loading, stability, performance, loads, geometry, cost, MDO and Pareto, sensitivities and Monte Carlo uncertainty, risk register, validation, references, complete input listing). Writes `design_report.html` (contents sidebar, SVG figures), `design_report.pdf` (numbered tables and figures, contents with page numbers), `design_report.tex` (pgfplots figures, bibliography; needs a LaTeX install to build) and `design_report_data.xlsx` (every table and figure series as a sheet). About 2,500 tabulated values per example. Sections for modules still in progress (OML, loads, rotorcraft, compliance, review packages) show hooks that fill in when those land.
 - Rust and UI access to the OpenMDAO analysis tools: `acd analyze --list` and `acd analyze NAME project.toml [--json] [--python PATH]`, `acd_mdo::list_tools` / `run_tool`, and an "OpenMDAO analysis tools" group on the Tools tab (availability, background Run, key numbers in the active unit system, tables, warnings, and a button that copies a tool's suggested values such as `aero.k1` into the project). The project now keeps its `[tools]` table through load and save. Tools registered in Python appear without further Rust changes; help topics added.
 - pyCycle analysis tool (`python -m acd_mdo --tool pycycle`): a turbojet cycle deck matched to the sized thrust, run off-design over altitude and Mach for a thrust-lapse and TSFC table compared with the project's lapse model and mission sfc.
 - New `acd-oml` crate: automatic layout from the sizing result to an outer mold line. Wing and tail planform (Korn sweep, Mach-angle sweep, Raymer tail volumes), NACA sections with thin-airfoil camber, fuselage with compartments (Raymer Table 6.3), engines, inlets and nacelles, rotors (tilt and lift), landing gear (Raymer ch. 11), fuel volume, mass and balance with the wing placed for the static margin, area rule, triangle meshes and STL export.
@@ -81,6 +84,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ### Changed
 - `acd new --class fighter|uas-tactical --requirements mil3013` now lengthens the preset's takeoff distance to the first value that solves (fighter 1500 to 1800 ft, UAS tactical 492 to 700 ft) and says so, instead of writing a project that cannot be solved.
 - `acd-oml` STEP (AP214 `FACETED_BREP`, one closed solid per part, mm) and IGES (Entity 128 triangle patches, surface set) exports. Both are faceted, not smooth splines. Verified by loading in OpenCASCADE (solid count, volume and area equal the mesh). Fixes mesh winding: tip and body end caps and horizontal surfaces were inside-out and fins had an open root, so the OML meshes are now watertight with outward normals.
+- Analysis tools write OpenMDAO output (coloring files, recordings) to a temporary folder instead of a `<script>_out` folder in the working directory.
 - Historical aircraft database (new `acd-fleet` crate and `data/aircraft/aircraft.toml`, 450 aircraft from GA to tiltrotors, every entry with its source). `acd fleet list|stats|regress|check` lists and filters the fleet, prints per-class loading statistics, fits log-log or linear regressions with R2, residual sigma and 95 percent prediction bands (for example We/W0 against W0, as in Raymer and Roskam), and shows where a project's sized design sits (percentile, z-score, nearest peer). Values are approximate public data (Wikipedia, CC BY-SA 4.0): verify before relying on them. Build scripts and spot checks are in `tools/aircraft_db`.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb

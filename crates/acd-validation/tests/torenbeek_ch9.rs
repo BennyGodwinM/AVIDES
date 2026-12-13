@@ -21,6 +21,7 @@ fn torenbeek_landing_limit_scales_with_field_length() {
     let a = aero(0.02, 0.04, 2.5);
     let p = Propulsion::HighBypass {
         throttle_ratio: 1.07,
+        engine: None,
     };
     let at = |d: &str| {
         let c = constraint(&format!(
