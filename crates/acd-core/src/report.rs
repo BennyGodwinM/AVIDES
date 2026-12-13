@@ -333,6 +333,137 @@ fn stability_html(s: &crate::stability::StabilityReport) -> String {
     h
 }
 
+/// "Weight and balance" section: loading table, CG envelope plot, limits and checks.
+fn balance_html(b: &crate::balance::BalanceReport, u: UnitSystem) -> String {
+    let mut h = String::from("<h2>Weight and balance</h2><table>");
+    for (k, v) in b.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table>");
+    h.push_str(&balance_svg(b, u));
+    h.push_str("<table><tr><th>Loading</th><th>Mass</th><th>CG station</th><th>CG</th></tr>");
+    for st in &b.sequence {
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{:.1} % MAC</td></tr>",
+            esc(&st.name),
+            u.fmt(Dim::Mass, st.mass),
+            u.fmt(Dim::Length, st.station),
+            100.0 * st.cg_mac
+        );
+    }
+    h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+    for c in &b.checks {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+            esc(&c.note),
+            esc(&c.name),
+            c.value,
+            c.range_text(),
+            c.status_text()
+        );
+    }
+    h.push_str("</table>");
+    for n in &b.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
+/// Weight-c.g. excursion diagram (Roskam Part II Fig. 10.2, Raymer Fig. 15.1): CG as a fraction
+/// of the MAC on the horizontal axis, mass on the vertical, the loading sequence as a line, the
+/// envelope of every loading state shaded and the forward and aft limits dashed.
+fn balance_svg(b: &crate::balance::BalanceReport, u: UnitSystem) -> String {
+    let (w, hgt, ml, mr, mt, mb) = (640.0, 360.0, 62.0, 14.0, 12.0, 44.0);
+    let mut xs: Vec<f64> = b.envelope.iter().map(|p| p.0).collect();
+    xs.extend(b.sequence.iter().map(|s| s.cg_mac));
+    xs.extend(
+        b.forward_limit
+            .iter()
+            .chain(b.aft_limit.iter())
+            .map(|l| l.cg_mac),
+    );
+    let ms: Vec<f64> = b
+        .envelope
+        .iter()
+        .map(|p| p.1)
+        .chain(b.sequence.iter().map(|s| s.mass))
+        .collect();
+    let (x0, x1) = xs
+        .iter()
+        .fold((f64::MAX, f64::MIN), |(a, c), v| (a.min(*v), c.max(*v)));
+    let (m0, m1) = ms
+        .iter()
+        .fold((f64::MAX, f64::MIN), |(a, c), v| (a.min(*v), c.max(*v)));
+    let pad = ((x1 - x0) * 0.1).max(0.02);
+    let (x0, x1) = (x0 - pad, x1 + pad);
+    let (m0, m1) = ((m0 * 0.9).max(0.0), m1 * 1.05);
+    let sx = |v: f64| ml + (v - x0) / (x1 - x0) * (w - ml - mr);
+    let sy = |v: f64| hgt - mb - (v - m0) / (m1 - m0).max(1e-9) * (hgt - mt - mb);
+    let mut svg = format!("<svg viewBox='0 0 {w} {hgt}' xmlns='http://www.w3.org/2000/svg' font-family='sans-serif' font-size='11'><rect x='{ml}' y='{mt}' width='{}' height='{}' fill='#fafafa' stroke='#999'/>", w - ml - mr, hgt - mt - mb);
+    let poly: String = b
+        .envelope
+        .iter()
+        .map(|p| format!("{:.1},{:.1} ", sx(p.0), sy(p.1)))
+        .collect();
+    let _ = write!(
+        svg,
+        "<polygon points='{poly}' fill='#4e79a7' fill-opacity='.18' stroke='#4e79a7'/>"
+    );
+    for (l, col, name) in [
+        (&b.forward_limit, "#e15759", "forward limit"),
+        (&b.aft_limit, "#e15759", "aft limit"),
+    ] {
+        if let Some(l) = l {
+            let _ = write!(svg, "<line x1='{0:.1}' x2='{0:.1}' y1='{mt}' y2='{1}' stroke='{col}' stroke-width='2' stroke-dasharray='6 4'/><text x='{0:.1}' y='{2}' fill='{col}' text-anchor='middle'>{name} {3:.0}%</text>", sx(l.cg_mac), hgt - mb, hgt - mb + 28.0, 100.0 * l.cg_mac);
+        }
+    }
+    let line: String = b
+        .sequence
+        .iter()
+        .map(|s| format!("{:.1},{:.1} ", sx(s.cg_mac), sy(s.mass)))
+        .collect();
+    let _ = write!(
+        svg,
+        "<polyline points='{line}' fill='none' stroke='#f28e2b' stroke-width='2'/>"
+    );
+    for s in &b.sequence {
+        let _ = write!(
+            svg,
+            "<circle cx='{:.1}' cy='{:.1}' r='3' fill='#f28e2b'><title>{}</title></circle>",
+            sx(s.cg_mac),
+            sy(s.mass),
+            esc(&format!(
+                "{}: {:.1} % MAC, {}",
+                s.name,
+                100.0 * s.cg_mac,
+                u.fmt(Dim::Mass, s.mass)
+            ))
+        );
+    }
+    for k in 0..=4 {
+        let v = x0 + (x1 - x0) * k as f64 / 4.0;
+        let _ = write!(
+            svg,
+            "<text x='{:.1}' y='{}' text-anchor='middle'>{:.0}%</text>",
+            sx(v),
+            hgt - mb + 14.0,
+            100.0 * v
+        );
+        let m = m0 + (m1 - m0) * k as f64 / 4.0;
+        let _ = write!(
+            svg,
+            "<text x='{}' y='{:.1}' text-anchor='end'>{}</text>",
+            ml - 4.0,
+            sy(m) + 4.0,
+            esc(&u.fmt(Dim::Mass, m))
+        );
+    }
+    let _ = write!(svg, "<text x='{}' y='{}' text-anchor='middle'>CG, % MAC from the MAC leading edge (orange: loading sequence, blue: every loading state)</text></svg>", (ml + w - mr) / 2.0, hgt - 4.0);
+    svg
+}
+
 pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
     let mut h = String::new();
     let _ = write!(h, "<!doctype html><meta charset='utf-8'><title>{0}</title><style>body{{font:14px/1.4 sans-serif;max-width:900px;margin:24px auto;padding:0 12px}}table{{border-collapse:collapse;margin:8px 0}}td,th{{border:1px solid #ccc;padding:3px 8px;text-align:right}}th:first-child,td:first-child{{text-align:left}}h2{{margin-top:22px;border-bottom:1px solid #ddd}}</style><h1>{0}</h1>", esc(&s.name));
@@ -372,6 +503,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             if let Some(st) = &s.stability {
                 h.push_str(&stability_html(st));
+            }
+            if let Some(b) = &s.balance {
+                h.push_str(&balance_html(b, u));
             }
             h.push_str("<h2>Mission</h2><table><tr><th>Segment</th><th>Wf/Wi</th><th>L/D</th></tr>");
             for sg in &d.sized.mission.segments {

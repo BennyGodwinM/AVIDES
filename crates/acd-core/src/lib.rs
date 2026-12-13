@@ -2,6 +2,7 @@
 pub mod aero_buildup;
 pub mod aero_cfd;
 pub mod atmosphere;
+pub mod balance;
 pub mod compliance;
 pub mod component_weights;
 pub mod constraints;

@@ -10,6 +10,7 @@ optimizing
 reports
 calibration
 stability
+balance
 import
 ../requirements-library
 presets
