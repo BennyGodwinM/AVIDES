@@ -804,6 +804,44 @@ fn qfd_html(q: &crate::qfd::QfdReport) -> String {
     h
 }
 
+/// "Aircraft family" section: one row per variant against the sized base.
+fn family_html(f: &crate::family::FamilyReport) -> String {
+    let mut h = format!(
+        "<h2>Aircraft family</h2><p>Base: W0 {:.0} kg, wing area {:.2} m2, W/S {:.0} N/m2, loading {:.4}.</p><table><tr><th>Variant</th><th>Payload (kg)</th><th>W0 (kg)</th><th>W/S (N/m2)</th><th>Required T/W</th><th>Available T/W</th><th>Commonality</th><th>W0 vs dedicated</th><th>Fuel vs dedicated</th><th>Checks</th></tr>",
+        f.base_w0, f.base_wing_area, f.base_ws, f.base_loading
+    );
+    let n = |x: Option<f64>, d: usize| x.map_or("-".into(), |x| format!("{x:.d$}"));
+    let pc = |x: Option<f64>| x.map_or("-".into(), |x| format!("{:+.1} %", 100.0 * x));
+    for r in &f.rows {
+        let status = if r.w0.is_none() {
+            "no closure"
+        } else if !r.ws_ok {
+            "W/S over limit"
+        } else if !r.thrust_ok {
+            "thrust short"
+        } else {
+            "ok"
+        };
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{:.0}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+            esc(&r.name),
+            r.payload,
+            n(r.w0, 0),
+            n(r.ws, 0),
+            n(r.required_loading, 4),
+            n(r.available_loading, 4),
+            r.commonality
+                .map_or("-".into(), |x| format!("{:.1} %", 100.0 * x)),
+            pc(r.w0_penalty),
+            pc(r.fuel_penalty),
+            status
+        );
+    }
+    h.push_str("</table><p>Each variant is closed with the base weight model; the dedicated reference keeps the base W/S and T/W. Stretch mass, systems sharing and payload per seat are placeholder inputs.</p>");
+    h
+}
+
 /// "Weight and balance" section: loading table, CG envelope plot, limits and checks.
 fn balance_html(b: &crate::balance::BalanceReport, u: UnitSystem) -> String {
     let mut h = String::from("<h2>Weight and balance</h2><table>");
@@ -837,6 +875,60 @@ fn balance_html(b: &crate::balance::BalanceReport, u: UnitSystem) -> String {
     }
     h.push_str("</table>");
     for n in &b.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
+/// "Electric and hybrid powertrain" section: architecture comparison, segment power and checks.
+fn powertrain_html(r: &crate::powertrain::PowertrainReport) -> String {
+    let mut h = String::from("<h2>Electric and hybrid powertrain</h2><table>");
+    for (k, v) in r.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Architecture</th><th>Takeoff mass</th><th>Change</th><th>Battery</th><th>Motor</th><th>Inverter</th><th>Engine</th><th>Fuel</th></tr>");
+    for c in &r.cases {
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{:.0} kg</td><td>{:+.1} %</td><td>{:.0} kg</td><td>{:.0} kg</td><td>{:.0} kg</td><td>{:.0} kg</td><td>{:.0} kg</td></tr>",
+            esc(&c.name),
+            c.w0_kg,
+            c.delta_w0_pct,
+            c.battery_kg,
+            c.motor_kg,
+            c.inverter_kg,
+            c.engine_kg + c.generator_kg,
+            c.fuel_kg
+        );
+    }
+    h.push_str("</table><table><tr><th>Segment</th><th>Time</th><th>L/D</th><th>Shaft power</th><th>Battery power</th><th>Battery energy</th></tr>");
+    for s in &r.segments {
+        let opt = |v: Option<f64>, f: &dyn Fn(f64) -> String| v.map_or("-".to_string(), f);
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{:.0} Wh</td></tr>",
+            esc(&s.name),
+            opt(s.duration_s, &|t| format!("{:.2} h", t / 3600.0)),
+            opt(s.l_over_d, &|v| format!("{v:.1}")),
+            opt(s.shaft_kw, &|v| format!("{v:.1} kW")),
+            opt(s.battery_kw, &|v| format!("{v:.1} kW")),
+            s.battery_wh
+        );
+    }
+    h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+    for c in &r.checks {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+            esc(&c.note),
+            esc(&c.name),
+            c.value,
+            c.range_text(),
+            c.status_text()
+        );
+    }
+    h.push_str("</table>");
+    for n in &r.notes {
         let _ = write!(h, "<p><i>{}</i></p>", esc(n));
     }
     h
@@ -1087,6 +1179,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             if let Some(m) = &s.multimission {
                 h.push_str(&multimission_html(m));
             }
+            if let Some(f) = &s.family {
+                h.push_str(&family_html(f));
+            }
             if let Some(g) = &s.supersonic {
                 h.push_str(&supersonic_html(g));
             }
@@ -1107,6 +1202,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             if let Some(sr) = &s.solar {
                 h.push_str(&solar_html(sr));
+            }
+            if let Some(pt) = &s.powertrain {
+                h.push_str(&powertrain_html(pt));
             }
             if let Some(e) = &s.engine {
                 h.push_str(&engine_html(e));

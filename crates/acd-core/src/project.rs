@@ -118,10 +118,18 @@ pub struct Project {
     /// Optional solar / HALE energy balance at cruise power: day and night closure (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub solar: Option<crate::solar::SolarInputs>,
+    /// Optional electric and hybrid powertrain sizing: battery, motor, inverter and fuel mass
+    /// over the primary mission (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub powertrain: Option<crate::powertrain::PowertrainInputs>,
     /// Alternate missions (ferry, strike, training ...): the aircraft is sized to the heaviest of
     /// these and the primary `[[mission]]` at the same design point (see `multimission.rs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub alt_mission: Vec<crate::multimission::AltMission>,
+    /// Aircraft family: stretch and shared-wing variants evaluated against the sized base
+    /// (report only, see `family.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family: Option<crate::family::Family>,
     /// Optional landing gear layout checks: load split, tip-over, clearance, tire sizing and
     /// flotation first look (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -282,7 +290,9 @@ impl Project {
                 "technology",
                 "balance",
                 "solar",
+                "powertrain",
                 "alt_mission",
+                "family",
                 "landing_gear",
                 "concepts",
                 "qfd",
@@ -319,7 +329,13 @@ impl Project {
         if let Some(s) = &p.solar {
             s.check().map_err(ProjectError::Invalid)?;
         }
+        if let Some(t) = &p.powertrain {
+            t.check().map_err(ProjectError::Invalid)?;
+        }
         crate::multimission::check(&p.alt_mission).map_err(ProjectError::Invalid)?;
+        if let Some(f) = &p.family {
+            crate::family::check(f).map_err(ProjectError::Invalid)?;
+        }
         if let Some(g) = &p.landing_gear {
             g.check().map_err(ProjectError::Invalid)?;
         }

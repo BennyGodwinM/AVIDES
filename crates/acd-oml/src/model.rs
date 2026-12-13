@@ -179,6 +179,8 @@ pub enum BodyRole {
     Fuselage,
     Nacelle,
     Boom,
+    /// Strut from a boom to the wing (or the fuselage).
+    Pylon,
     Pod,
 }
 

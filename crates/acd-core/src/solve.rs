@@ -66,9 +66,15 @@ pub struct Solution {
     /// Solar day and night energy balance when the project has `[solar]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub solar: Option<crate::solar::SolarReport>,
+    /// Electric and hybrid powertrain sizing when the project has `[powertrain]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub powertrain: Option<crate::powertrain::PowertrainReport>,
     /// Per-mission sizing table and envelope when the project has `[[alt_mission]]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub multimission: Option<crate::multimission::MultiMissionReport>,
+    /// Family variant table when the project has `[family]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family: Option<crate::family::FamilyReport>,
     /// Landing gear layout checks when the project has `[landing_gear]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landing_gear: Option<crate::landing_gear::LandingGearReport>,
@@ -430,6 +436,24 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             d.loading,
         )
     });
+    let family = p.family.as_ref().zip(design.as_ref()).map(|(f, d)| {
+        let base = crate::family::Base {
+            ws: d.ws,
+            loading: d.loading,
+            sized: &d.sized,
+        };
+        crate::family::analyse(
+            f,
+            &p.mission,
+            &p.masses,
+            &p.weight_model,
+            lay,
+            aero,
+            &base,
+            ws_cap,
+            &|ws| bound(ws).required,
+        )
+    });
     let landing_gear = p.landing_gear.as_ref().and_then(|g| match &design {
         Some(d) => {
             let ctx = crate::landing_gear::LandingGearContext {
@@ -492,6 +516,38 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             }
         }
     });
+    let powertrain = p.powertrain.as_ref().and_then(|t| match &design {
+        Some(d) => {
+            let ctx = crate::powertrain::PowertrainContext {
+                w0_kg: d.sized.w0,
+                empty_kg: d.sized.empty,
+                engine_kg: d.sized.engine,
+                payload_kg: d.sized.payload,
+                fuel_kg: d.sized.fuel,
+                ws: d.ws,
+                installed_w: d.installed,
+                fuel_reserve_factor: p.masses.fuel_reserve_factor,
+                aero,
+                propulsion: &p.propulsion,
+                segments: &p.mission,
+                baseline: &d.sized.mission,
+            };
+            match crate::powertrain::analyse(t, &ctx) {
+                Ok(r) => Some(r),
+                Err(e) => {
+                    notes.push(format!("Powertrain sizing failed: {e}"));
+                    None
+                }
+            }
+        }
+        None => {
+            notes.push(
+                "Powertrain sizing skipped: no feasible design point to take the masses and power from."
+                    .to_string(),
+            );
+            None
+        }
+    });
     let engine = crate::engine_catalog::report(p, design.as_ref()).and_then(|r| match r {
         Ok(r) => Some(r),
         Err(e) => {
@@ -518,7 +574,9 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         stability,
         balance,
         solar,
+        powertrain,
         multimission,
+        family,
         landing_gear,
         concepts,
         qfd,

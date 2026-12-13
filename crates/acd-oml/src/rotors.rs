@@ -322,6 +322,218 @@ fn row_offsets(n: u32, r: f64) -> Vec<f64> {
         .collect()
 }
 
+/// Rotor radius that sizes a boom: its width and height scale with it (never below 0.5 m).
+fn boom_scale(r: f64) -> f64 {
+    r.max(0.5)
+}
+
+/// Stations (centre x, chord length) of the pylons of one boom: at least two, more with the boom length (one
+/// per 2.5 rotor radii of boom), spread over the middle of the wing chord (18 % to 82 %), each 10 % of the
+/// chord long and never closer than 1.2 lengths. The boom must cover them: see `boom_span`.
+fn pylon_stations(wing: &Surface, y: f64, x_a: f64, x_b: f64, r: f64) -> Vec<(f64, f64)> {
+    let le = wing.root_le[0] + wing.x_le_at(y);
+    let c = wing.chord_at(y);
+    let len_p = 0.10 * c;
+    let (lo, hi) = (le + 0.18 * c + 0.5 * len_p, le + 0.82 * c - 0.5 * len_p);
+    let n_geo = (((hi - lo) / (1.2 * len_p)).floor() as usize + 1).max(2);
+    let n = (((x_b - x_a) / (2.5 * r)).ceil() as usize)
+        .clamp(2, 5)
+        .min(n_geo);
+    (0..n)
+        .map(|i| (lo + (hi - lo) * i as f64 / (n - 1) as f64, len_p))
+        .collect()
+}
+
+/// The x range of a boom at span station `y` (m, |y|) widened to reach the pylons: a boom whose rotors are all
+/// ahead of (or all behind) the wing would end before the wing otherwise.
+pub fn boom_span(wing: &Surface, y: f64, x_a: f64, x_b: f64) -> (f64, f64) {
+    let le = wing.root_le[0] + wing.x_le_at(y);
+    let c = wing.chord_at(y);
+    (x_a.min(le + 0.12 * c), x_b.max(le + 0.92 * c))
+}
+
+/// Highest point (z, m) of the wing surface at span station `y` over the chord fractions 0.1 to 0.9 (airfoil
+/// camber and thickness, plus a bound for incidence and twist).
+fn wing_top(wing: &Surface, y: f64) -> f64 {
+    let z_w = wing.root_le[2] + wing.interp(y, |s| s.z);
+    let c = wing.chord_at(y);
+    let (tc, m, p) = (
+        wing.interp(y, |s| s.tc),
+        wing.interp(y, |s| s.camber),
+        wing.interp(y, |s| s.camber_pos),
+    );
+    let th = (wing.incidence_deg + wing.interp(y, |s| s.twist))
+        .abs()
+        .to_radians();
+    let prof = (1..=9)
+        .map(|i| {
+            let u = i as f64 / 10.0;
+            crate::airfoil::camber_line(u, m, p).0 + crate::airfoil::half_thickness(u, tc)
+        })
+        .fold(0.0, f64::max);
+    z_w + c * prof + 0.75 * c * th.sin()
+}
+
+/// Height (m) of the pylon station at `x`: from the wing mean plane (inside the wing) up to the boom axis, or 0
+/// when the boom axis is not above the wing.
+fn pylon_z(wing: &Surface, y: f64, z_boom: f64) -> Option<(f64, f64)> {
+    let z_w = wing.root_le[2] + wing.interp(y, |s| s.z);
+    (z_boom > z_w + 0.05).then_some((z_w, z_boom))
+}
+
+/// Horizontal half width (m) of a body at `x`, height `z` (None when `z` is outside the body).
+fn half_width_at(b: &Body, x: f64, z: f64) -> Option<f64> {
+    let s = b.at(x);
+    if s.width <= 0.0 || s.height <= 0.0 {
+        return None;
+    }
+    let u = ((z - s.zc) / (0.5 * s.height)).abs();
+    (u < 1.0).then(|| 0.5 * s.width * (1.0 - u.powf(s.n)).powf(1.0 / s.n))
+}
+
+/// A vertical strut body of full height `z0..z1` and thickness `t`, lens-shaped in plan, over x = `xc` +/- `len/2`.
+fn pylon_body(name: String, y: f64, xc: f64, len: f64, t: f64, z0: f64, z1: f64) -> Body {
+    let n = 8;
+    Body {
+        name,
+        role: BodyRole::Pylon,
+        y,
+        symmetric: false,
+        sections: (0..=n)
+            .map(|i| {
+                let u = i as f64 / n as f64;
+                // Elliptic plan: round nose, thin trailing edge.
+                let f = (1.0 - (2.0 * u - 1.0).powi(2)).max(0.0).sqrt();
+                BodySection {
+                    x: xc + (u - 0.5) * len,
+                    width: t * f.max(0.05),
+                    height: z1 - z0,
+                    zc: 0.5 * (z0 + z1),
+                    n: 3.0,
+                }
+            })
+            .collect(),
+    }
+}
+
+/// A horizontal brace body between `y_in` and `y_out` (|y|), thickness `h` (height), over x = `xc` +/- `len/2`.
+fn brace_body(
+    name: String,
+    sg: f64,
+    xc: f64,
+    len: f64,
+    y_in: f64,
+    y_out: f64,
+    z: f64,
+    h: f64,
+) -> Body {
+    let n = 8;
+    Body {
+        name,
+        role: BodyRole::Pylon,
+        y: sg * 0.5 * (y_in + y_out),
+        symmetric: false,
+        sections: (0..=n)
+            .map(|i| {
+                let u = i as f64 / n as f64;
+                let f = (1.0 - (2.0 * u - 1.0).powi(2)).max(0.0).sqrt();
+                BodySection {
+                    x: xc + (u - 0.5) * len,
+                    width: y_out - y_in,
+                    height: h * f.max(0.05),
+                    zc: z,
+                    n: 4.0,
+                }
+            })
+            .collect(),
+    }
+}
+
+/// Pylons of one boom: short struts from the wing up to the boom (at least two, more with the boom length), and,
+/// when the boom is inboard (its axis inside 55 % of the semi-span) and the fuselage reaches the boom height at
+/// the pylon station, a brace to the fuselage side at the fore-most station. `y` is |y| of the boom, `sg` the side,
+/// `x_a`/`x_b` the x range of the boom, `r` the rotor radius. The pylons sit in the wing chord band, where no lift
+/// disc is (the discs are ahead of and behind the wing, or above the pylons).
+#[allow(clippy::too_many_arguments)]
+pub fn pylons(
+    wing: &Surface,
+    fus: &Body,
+    sg: f64,
+    y: f64,
+    z_boom: f64,
+    x_a: f64,
+    x_b: f64,
+    r: f64,
+) -> Vec<Body> {
+    let Some((z_w, z_top)) = pylon_z(wing, y, z_boom) else {
+        return Vec::new();
+    };
+    let side = if sg > 0.0 { "right" } else { "left" };
+    let t = 0.5 * 0.28 * boom_scale(r);
+    let mut out = Vec::new();
+    for (i, (xc, len)) in pylon_stations(wing, y, x_a, x_b, r).into_iter().enumerate() {
+        out.push(pylon_body(
+            format!("Pylon ({side}) {}", i + 1),
+            sg * y,
+            xc,
+            len,
+            t,
+            z_w,
+            z_top,
+        ));
+        if i == 0 && y < 0.55 * wing.semi_span() {
+            // The brace runs at the boom axis height into the fuselage side, if the fuselage is there.
+            if let Some(hw) = half_width_at(fus, xc, z_boom) {
+                let y_in = (0.6 * hw).max(0.0);
+                let h_b = 0.5 * 0.22 * boom_scale(r);
+                let clear = (0..=8).all(|k| {
+                    let yy = y_in + (y - y_in) * k as f64 / 8.0;
+                    z_boom - 0.5 * h_b > wing_top(wing, yy)
+                });
+                if y - y_in > 0.1 && clear {
+                    out.push(brace_body(
+                        format!("Pylon brace ({side})"),
+                        sg,
+                        xc,
+                        3.0 * len,
+                        y_in,
+                        y,
+                        z_boom,
+                        0.5 * 0.22 * boom_scale(r),
+                    ));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Report note on the pylons among `bodies` (empty without any).
+pub fn pylon_notes(bodies: &[Body]) -> Vec<String> {
+    let struts = bodies
+        .iter()
+        .filter(|b| b.role == BodyRole::Pylon && !b.name.contains("brace"))
+        .count();
+    let braces = bodies
+        .iter()
+        .filter(|b| b.role == BodyRole::Pylon && b.name.contains("brace"))
+        .count();
+    let booms = bodies.iter().filter(|b| b.role == BodyRole::Boom).count();
+    if struts == 0 {
+        return Vec::new();
+    }
+    let mut n = format!(
+        "Pylons: {struts} streamlined struts join the {booms} lift-rotor booms to the wing (at least two per boom, one more per 2.5 rotor radii of boom length, in the 18 to 82 % chord band), so the booms are structurally connected and fuse with the airframe in the united STEP"
+    );
+    if braces > 0 {
+        n.push_str(&format!(
+            "; {braces} horizontal brace(s) join inboard booms to the fuselage side"
+        ));
+    }
+    n.push_str(". The struts lie under or between the hover discs and do not intersect them (placeholder sizing, not a structural design).");
+    vec![n]
+}
+
 /// A lift row line: y of the hubs and the rotors on it per side, for the boom.
 struct BoomLine {
     y: f64,
@@ -344,6 +556,7 @@ pub fn place(
     fus_len: f64,
     tail_z: f64,
     nose_z: f64,
+    fus: &Body,
 ) -> Placed {
     let semi = wing.semi_span();
     let at = |y: f64| {
@@ -688,16 +901,25 @@ pub fn place(
         }
     }
 
-    // Booms last: their length follows the rotors and pushers on them.
+    // Booms last: their length follows the rotors and pushers on them, widened to reach the pylons.
     for l in &lines {
+        let (xa, xb) = boom_span(wing, l.y, l.x_a - 0.4 * l.r, l.x_b + 0.4 * l.r);
         out.bodies.push(boom(
             &format!("Boom ({})", if l.sg > 0.0 { "right" } else { "left" }),
             l.sg * l.y,
-            l.x_a - 0.4 * l.r,
-            l.x_b + 0.4 * l.r,
+            xa,
+            xb,
             l.r,
             l.z_boom,
         ));
+        let py = pylons(wing, fus, l.sg, l.y, l.z_boom, xa, xb, l.r);
+        if py.is_empty() {
+            out.notes.push(format!(
+                "Boom ({}): the boom axis is not above the wing, so it has no pylons.",
+                if l.sg > 0.0 { "right" } else { "left" }
+            ));
+        }
+        out.bodies.extend(py);
     }
     out
 }

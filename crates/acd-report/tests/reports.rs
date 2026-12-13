@@ -297,6 +297,21 @@ fn installation_and_subsystems_reports_and_unevaluable_tables() {
 }
 
 #[test]
+fn family_example_writes_csv_and_html_table() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/family_utility.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let f = s.family.as_ref().expect("family");
+    assert!(f.csv().contains("\"Stretch +0.8 m, shared wing\",0.800"));
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    assert!(html(&r).contains("Aircraft family"));
+}
+
+#[test]
 fn multimission_example_writes_csv_and_html_table() {
     let text = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -384,6 +399,23 @@ fn qfd_example_writes_html() {
     assert!(q.csv().starts_with("rank,characteristic,"));
     let r = ReportInput::new(&p, &s, UnitSystem::Si);
     assert!(html(&r).contains("Requirements derivation (QFD)"));
+}
+
+#[test]
+fn powertrain_example_writes_csv_and_html_section() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/powertrain_trainer.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let pt = s.powertrain.as_ref().expect("powertrain report");
+    assert!(pt.cases.iter().all(|c| c.converged));
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    let csv = acd_report::powertrain_csv(&r).expect("powertrain.csv");
+    assert!(csv.contains("All-electric,\"takeoff mass\"") && csv.contains("segment,"));
+    assert!(html(&r).contains("Electric and hybrid powertrain"));
 }
 
 #[test]

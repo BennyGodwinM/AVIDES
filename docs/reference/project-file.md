@@ -233,6 +233,20 @@ Solar and HALE UAV energy balance at cruise power, report only (CLI, HTML report
 
 All defaults are placeholders.
 
+## `[powertrain]` (optional)
+
+Electric and hybrid powertrain sizing over the primary mission, report only (CLI, HTML report, JSON, `powertrain.csv`). Propeller projects only. See [Electric and hybrid powertrain](../workflow/powertrain.md) and `examples/powertrain_trainer.toml`. All defaults are placeholders.
+
+| Key | Meaning |
+|---|---|
+| `battery_specific_energy`, `battery_usable_fraction`, `battery_specific_power` | 250 Wh/kg, 0.90, 1500 W/kg |
+| `motor_specific_power`, `inverter_specific_power`, `generator_specific_power` | 5, 10 and 5 kW/kg |
+| `cooling_mass_per_kw` | kg per kW of machine loss at peak power (0.10) |
+| `inverter_efficiency`, `motor_efficiency`, `gearbox_efficiency`, `generator_efficiency` | 0.98, 0.95, 0.98, 0.93 |
+| `propeller_efficiency` | Omitted: `[propulsion] eta` at each leg speed |
+| `engine_thermal_efficiency`, `fuel_specific_energy` | 0.30 and 11900 Wh/kg |
+| `battery_energy_fraction`, `battery_power_fraction` | Hybrids: battery share of mission energy and of peak power (0.30, 0.30) |
+
 ## `[[alt_mission]]` (optional)
 
 Alternate missions for a multi-mission sizing envelope, report only (CLI table, HTML report, JSON, `multimission.csv`). The heaviest of the primary `[[mission]]` and these missions sets the takeoff weight. See [Multi-mission design](../workflow/multi-mission.md) and `examples/multimission_trainer.toml`.
@@ -311,6 +325,18 @@ Materials trade (metal against composite), report only (CLI, HTML report, JSON, 
 | `baseline_cost_per_kg` | Cost per kg of finished baseline structure; with it the cost delta is also given in currency units (default 0: relative cost only) |
 | `growth_factor` | Overrides the takeoff growth factor dW0/dM (default W0 divided by the payload mass) |
 | `[[materials.custom]]` | Extra material: `key`, `label`, `density_kg_m3`, `ftu_mpa`, `fty_mpa` (omit for a brittle composite), `modulus_mpa`, `rel_cost` |
+
+## `[family]` (optional)
+
+Aircraft family: stretch and shared-wing variants evaluated against the sized base, report only (CLI table, HTML report, JSON, `family.csv`). See [Aircraft families](../workflow/aircraft-family.md) and `examples/family_utility.toml`.
+
+| Key | Meaning |
+|---|---|
+| `fuselage_length` | Base fuselage length; required when a variant has a `stretch` |
+| `fuselage_mass_fraction`, `fuselage_length_exponent` | Placeholder fuselage share of empty mass (0.25) and length exponent (1) |
+| `common_systems_fraction` | Placeholder share of the fixed mass common to all variants (0.5) |
+| `payload_per_seat` | Placeholder payload per added seat (100 kg) |
+| `[[family.variant]]` | `name`, `stretch`, `payload_delta`, `seats_delta`, `thrust_scale`, `shared_wing` |
 
 ## Optional tables for higher fidelity
 

@@ -84,3 +84,71 @@ pub mod web {
 pub fn native_only() -> bool {
     WEB || cfg!(target_os = "ios") || crate::touch::forced()
 }
+
+/// Native Files-app pickers on iPad (`ios/FilePicker.m`). Other platforms have no such thing:
+/// desktop uses rfd and the browser uses upload/download, so this module only exists on iOS.
+#[cfg(target_os = "ios")]
+pub mod ios {
+    use std::ffi::{c_char, CStr, CString};
+    use std::path::PathBuf;
+    use std::sync::Mutex;
+
+    type PathCb = extern "C" fn(*const c_char);
+
+    extern "C" {
+        fn avides_pick_file(cb: PathCb);
+        fn avides_export_file(path: *const c_char, cb: PathCb);
+    }
+
+    /// What a picker returned. `None` inside means the person cancelled.
+    #[derive(Clone, Debug, PartialEq)]
+    pub enum Picked {
+        Open(Option<PathBuf>),
+        Saved(Option<PathBuf>),
+    }
+
+    static RESULT: Mutex<Option<Picked>> = Mutex::new(None);
+    static PENDING: Mutex<Option<(bool, eframe::egui::Context)>> = Mutex::new(None);
+
+    fn finish(path: *const c_char) {
+        let p = (!path.is_null())
+            .then(|| {
+                unsafe { CStr::from_ptr(path) }
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .map(PathBuf::from);
+        if let Some((open, ctx)) = PENDING.lock().unwrap().take() {
+            *RESULT.lock().unwrap() = Some(if open {
+                Picked::Open(p)
+            } else {
+                Picked::Saved(p)
+            });
+            ctx.request_repaint();
+        }
+    }
+
+    extern "C" fn on_path(path: *const c_char) {
+        finish(path);
+    }
+
+    /// Show the Files "open" picker. The result arrives through [`take`].
+    pub fn pick_file(ctx: &eframe::egui::Context) {
+        *PENDING.lock().unwrap() = Some((true, ctx.clone()));
+        unsafe { avides_pick_file(on_path) };
+    }
+
+    /// Show the Files "save" sheet for the file at `path`. The result arrives through [`take`].
+    pub fn export_file(ctx: &eframe::egui::Context, path: &std::path::Path) {
+        let Ok(c) = CString::new(path.to_string_lossy().as_bytes()) else {
+            return;
+        };
+        *PENDING.lock().unwrap() = Some((false, ctx.clone()));
+        unsafe { avides_export_file(c.as_ptr(), on_path) };
+    }
+
+    /// The finished picker result, if any (call once per frame).
+    pub fn take() -> Option<Picked> {
+        RESULT.lock().unwrap().take()
+    }
+}

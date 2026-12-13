@@ -1,0 +1,113 @@
+# CLASS: two-seat piston trainer re-sized as battery-electric and series / parallel hybrid.
+#
+# The baseline is an ordinary fuel design; the report-only [powertrain] section then re-sizes it
+# at the same wing loading and power loading with a battery, motor, inverter (and for the hybrids
+# an engine and generator) and reports the takeoff mass change, the all-electric range and the
+# power required on every mission leg.
+# SOURCES (read): Raymer 6th ed. Ch. 20 (Eq. 20.1 run time, Eqs. 20.3 and 20.4 level flight
+# endurance and range, Eqs. 20.6 to 20.11 battery mass fraction and electric sizing, hybrid
+# drive-train options, Table 20.1 battery specific energy, controller about 98 %, motor about
+# 95 %, gearbox about 98 %), Raymer Ch. 3 and Table 3.4 (piston fuel consumption).
+# NOT read: Hepperle's electric-aircraft range equation (not in the project library).
+# Every number below is a PLACEHOLDER: edit it.
+name = "Electric and hybrid trainer (generic placeholders)"
+units = "si"
+objective = "takeoff_weight"
+
+[aero]
+cd0 = 0.028                 # PLACEHOLDER
+k1 = 0.060                  # PLACEHOLDER
+cl_max_clean = 1.4          # PLACEHOLDER
+cl_max_takeoff = 1.7        # PLACEHOLDER
+cl_max_landing = 2.0        # PLACEHOLDER
+delta_cd0_takeoff = 0.012   # PLACEHOLDER
+
+[propulsion]
+kind = "propeller"
+eta = 0.80
+lapse = "piston"
+
+[masses]
+payload = "190 kg"          # PLACEHOLDER: two occupants
+fixed_fraction = 0.20       # PLACEHOLDER
+wing_mass_per_area = 8.0   # PLACEHOLDER kg/m2
+engine_specific = 70.0      # PLACEHOLDER installed piston P/W, W/N
+fuel_reserve_factor = 1.10  # PLACEHOLDER
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff, climb"
+fraction = 0.992            # PLACEHOLDER
+
+[[mission]]
+type = "cruise"
+name = "Cruise"
+range = "60 km"            # PLACEHOLDER
+altitude = "1500 m"
+speed = "50 m/s"            # PLACEHOLDER
+sfc = "0.19 1/h"            # PLACEHOLDER
+
+[[mission]]
+type = "loiter"
+name = "Reserve loiter"
+endurance = "15 min"        # PLACEHOLDER
+sfc = "0.15 1/h"            # PLACEHOLDER
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing"
+fraction = 0.990            # PLACEHOLDER
+
+[[constraints]]
+name = "Takeoff 400 m (PLACEHOLDER)"
+type = "takeoff_roll"
+altitude = "0 m"
+distance = "400 m"
+mu = 0.04
+beta = 1.0
+
+[[constraints]]
+name = "Stall 28 m/s (PLACEHOLDER)"
+type = "stall"
+altitude = "0 m"
+speed = "28 m/s"
+beta = 1.0
+
+[[constraints]]
+name = "Cruise 50 m/s at 1500 m (PLACEHOLDER)"
+type = "cruise"
+altitude = "1500 m"
+speed = "50 m/s"
+beta = 0.95
+
+[[constraints]]
+name = "Climb 3 m/s (PLACEHOLDER)"
+type = "climb"
+altitude = "0 m"
+speed = "40 m/s"
+rate = "3 m/s"
+beta = 1.0
+
+[sweep]
+ws_min = "400 N/m2"
+ws_max = "1500 N/m2"
+n_ws = 300
+n_loading = 100
+
+# Report only; never feeds the sizing. All values are PLACEHOLDERS except where noted.
+[powertrain]
+battery_specific_energy = 300.0     # Wh/kg pack (Raymer Table 20.1 gives 100 to 265 Wh/kg)
+battery_usable_fraction = 0.90
+battery_specific_power = 1500.0     # W/kg
+motor_specific_power = 5.0          # kW/kg
+inverter_specific_power = 10.0      # kW/kg
+generator_specific_power = 5.0      # kW/kg
+cooling_mass_per_kw = 0.10          # kg per kW of machine loss at peak power
+inverter_efficiency = 0.98          # Raymer Ch. 20.10 typical
+motor_efficiency = 0.95             # Raymer Ch. 20.10 typical
+gearbox_efficiency = 0.98           # Raymer Ch. 20.10 typical
+generator_efficiency = 0.93
+engine_thermal_efficiency = 0.30
+fuel_specific_energy = 11900.0      # Wh/kg (about 43 MJ/kg)
+battery_energy_fraction = 0.30      # hybrids: share of mission shaft energy from the battery
+battery_power_fraction = 0.40       # hybrids: share of peak shaft power from the electric machine

@@ -93,7 +93,7 @@ All exports come from the same airframe model, so they agree with each other and
 | **STEP** (library: `export::step`) | ISO 10303-21 AP214, one closed `FACETED_BREP` solid per part, millimetres | **Faceted, not smooth**: the triangles of the STL, so CAD sees solids it cannot re-blend. The crate's tests check the file structure (closed shells, entity counts); it has not been verified here by loading it into a CAD system. |
 | **IGES** (library: `export::iges`) | IGES 5.3, each triangle an Entity 128 degree 1 by 1 patch | A **surface set**, not a solid: patches a CAD system can sew. Use STEP when you need a solid. |
 | **Smooth STEP** (`--formats step-smooth`, library: `export::step_smooth`) | ISO 10303-21 AP214, one `MANIFOLD_SOLID_BREP` per part on `B_SPLINE_SURFACE_WITH_KNOTS` and analytic (`PLANE`, `CYLINDRICAL_SURFACE`) faces, millimetres | **Smooth**, pure Rust (no CAD kernel). See below for what is lofted and what was checked. |
-| **United STEP** (`--formats step-united`, post-process `tools/occ/unite.py`) | The smooth STEP's solids fused by OpenCASCADE, `airframe_united.step` | {bdg-info}`partial` Optional, needs Python with `cadquery-ocp`. Valid on every layout example, with the airframe fused into one solid; gear that hangs clear, rotor booms without pylons and rotor disks stay separate; see [United STEP](#united-step). |
+| **United STEP** (`--formats step-united`, post-process `tools/occ/unite.py`) | The smooth STEP's solids fused by OpenCASCADE, `airframe_united.step` | {bdg-info}`partial` Optional, needs Python with `cadquery-ocp`. Valid on every layout example, with the airframe fused into one solid; the lift+cruise rotor booms are joined to the wing by pylons and fuse with it; gear that hangs clear and rotor disks stay separate; see [United STEP](#united-step). |
 | **OpenVSP `.vsp3`** (`--formats vsp3`, library: `export::vsp3`) | OpenVSP 3 XML: one `Wing` per surface, `Fuselage` per body, `Propeller` per rotor, with the parameter values of the script below | {bdg-info}`partial` Well-formed and checked against the model, **not opened in OpenVSP**. See below. |
 | **OpenVSP script** (library: `export::vsp`) | An AngelScript `.vspscript` that rebuilds one `WING` per surface, one `FUSELAGE` per body, one `PROP` per rotor (with the blade chord, twist and thickness curves when blades are given), then writes the `.vsp3` | {bdg-info}`partial` The API names follow the public OpenVSP scripting documentation, but the script has not been run against OpenVSP (an install of the OpenVSP Python package was tried and no package exists on the package index here, so nothing in the script or the `.vsp3` has been verified). Gear, compartments and mass items appear only as comments. The `SetPCurve` blade calls and their constant names (`PROP_CHORD`, `PROP_TWIST`, `PROP_THICKNESS`) are likewise unverified. |
 
@@ -149,8 +149,17 @@ How the fuse works, and why it is not one big `BRepAlgoAPI_Fuse`:
   marks the swept area, not material) and a blade rotates; fusing either into a nacelle or the wing would cut material out
   of the airframe that is not there. They are written as separate solids in the same file.
 - Landing gear is fused when it touches the airframe (the blended wing body's main gear does) and otherwise stays a
-  separate solid: the wheels hang below the fuselage in the model. The rotor booms of the lift+cruise layouts hang about
-  170 mm above the wing with no pylon between them in the OML, so they stay separate as well.
+  separate solid: the wheels hang below the fuselage in the model. The rotor booms of the lift+cruise layouts used to hang about
+  170 mm above the wing with nothing between them; the OML now adds pylons (see below), so the booms fuse with the wing.
+- **Pylons** (`BodyRole::Pylon`, `Pylon (right) 1` and so on): short streamlined struts, smooth-section bodies like the
+  nacelles, from the wing mean plane (inside the wing) up to the boom axis, in the 18 to 82 % chord band of the wing at the
+  boom's span station. Every boom gets at least two; one more per 2.5 rotor radii of boom length, up to five and as many
+  as fit without touching. A boom whose rotors are all ahead of or all behind the wing is lengthened to cover the pylons.
+  Inboard booms (axis inside 55 % of the semi-span) get a horizontal `Pylon brace` to the fuselage side when the fuselage
+  reaches the boom height and the brace is clear of the wing. The struts stay out of the lift discs (the discs are ahead
+  of and behind the wing, and the struts end below the disc plane); `tests/rotors.rs` checks it. Pylons are in the Airframe,
+  mesh, SVG, STEP, smooth STEP and the report notes. The fuse takes the booms last (see `tools/occ/unite.py`); the
+  rotorcraft lift+cruise example (`oml_rotorcraft_lift_cruise`) needs about five minutes in OpenCASCADE.
 
 Cause of the earlier tilt-rotor failure: the wing and the fuselage. A plain fuse of the two finds no intersection at the
 default tolerance (the cause inside OpenCASCADE was not pinned down further), so the result is
@@ -174,11 +183,11 @@ Results on every layout example (OpenCASCADE 8.0, `BRepCheck_Analyzer` on each s
 | `layout_stol` | 11 | 5 | yes | wing, fuselage, tails, 2 nacelles, nose gear | 2 main gear, 2 propellers |
 | `layout_vtol_tiltrotor` (was 11 in, 13 out, invalid) | 11 | 6 | yes | wing, fuselage, tails, 2 nacelles | 3 gear units, 2 rotor disks |
 | `oml_rotorcraft_tiltrotor` | 11 | 6 | yes | wing, fuselage, tails, 2 nacelles | 3 gear units, 2 rotor disks |
-| `layout_vtol_lift_plus_cruise` | 17 | 11 | yes | wing, fuselage, tails, 2 nacelles, nose gear | 2 booms, 2 main gear, 4 lift rotors, 2 propellers |
-| `oml_rotorcraft_lift_cruise` | 20 | 15 | yes | wing, fuselage, tails, 2 nacelles | 2 booms, 3 gear units, 8 lift rotors, 1 cruise propeller |
+| `layout_vtol_lift_plus_cruise` | 21 | 9 | yes | wing, fuselage, tails, 2 nacelles, nose gear, 2 booms, 4 pylons | 2 main gear, 4 lift rotors, 2 propellers |
+| `oml_rotorcraft_lift_cruise` | 28 | 13 | yes | wing, fuselage, tails, 2 nacelles, 2 booms, 8 pylons | 3 gear units, 8 lift rotors, 1 cruise propeller |
 
 The airframe is one solid on every layout; what stays separate is only gear that hangs clear of the fuselage, rotor
-booms with no pylon, and rotating parts. The command warns (and `unite.py` exits 2) if a wing, fuselage, nacelle, tail
+rotor disks and other rotating parts. The command warns (and `unite.py` exits 2) if a wing, fuselage, nacelle, tail
 or pod could not be joined, or any solid is invalid. Use the separate-solid `airframe_smooth.step` if you need every
 part untouched.
 

@@ -53,6 +53,17 @@ sized rotor radius, tip speed and solidity, trims the collective so static thrus
 one rotor, and prints the figure of merit the blade-element analysis gives against the one you assumed. Treat it as an
 upper bound: the analysis has no root cutout drag, installation loss or wing download, so real rotors land lower (0.7 to
 0.8).
+## Link to the OML rotors
+
+The `[oml.rotorcraft]` table of an OML project file is a vertical-lift project, not a second set of rotor
+fields: the OML takes counts, roles (a `tilt` group gets the tilt pivots), `radius_m`, `blades`, `mount` and
+`stowed_in_cruise` from it, and `rotorcraft::size` uses a given `radius_m` as it is while the groups without
+one share the rest of the disk area. `acd vtol --oml project.toml` sizes that table, prints each group's
+radius and blade count, and warns when the project's `[layout] disk_loading` differs from the table's, or
+when a group's `radius_m` is more than 5 % from the equal-radius lifting rotor. The OML table has no
+propeller diameter for a cruise group without `radius_m` (the OML sizes it from shaft power, Raymer Eq. 10.23)
+and `[[mission]]` is not read from an OML file.
+
 ## The Vertical lift tab
 
 The **Vertical lift** tab holds its own project, separate from the fixed-wing one. Pick a preset (helicopter,

@@ -72,6 +72,9 @@ pub struct State {
     rename_to: String,
     confirm_delete: bool,
     path_text: String,
+    /// iPad: a project written to a temporary file that the Files "save" sheet should offer.
+    #[cfg(target_os = "ios")]
+    share_after: Option<PathBuf>,
 }
 
 impl Default for State {
@@ -102,6 +105,8 @@ impl Default for State {
             rename_to: String::new(),
             confirm_delete: false,
             path_text: String::new(),
+            #[cfg(target_os = "ios")]
+            share_after: None,
         }
     }
 }
@@ -199,12 +204,39 @@ pub fn show(
     }
 
     let mut action = SideAction::None;
-    egui::SidePanel::right("editor_side")
-        .default_width(310.0)
-        .min_width(260.0)
-        .show_inside(ui, |ui| {
-            action = side_panel(state, ui, units);
+    if ui.available_width() < 760.0 {
+        // Narrow window (iPad split view, Slide Over): a side panel would squeeze the editor to a
+        // sliver, so presets, import/export and history sit in a collapsed section on top.
+        egui::TopBottomPanel::top("editor_side_narrow").show_inside(ui, |ui| {
+            egui::CollapsingHeader::new("Presets, import/export and history")
+                .default_open(false)
+                .show(ui, |ui| {
+                    egui::ScrollArea::vertical()
+                        .max_height(360.0)
+                        .show(ui, |ui| {
+                            action = side_panel(state, ui, units);
+                        });
+                });
         });
+    } else {
+        egui::SidePanel::right("editor_side")
+            .default_width(310.0)
+            .min_width(260.0)
+            .show_inside(ui, |ui| {
+                action = side_panel(state, ui, units);
+            });
+    }
+    #[cfg(target_os = "ios")]
+    match crate::plat::ios::take() {
+        Some(crate::plat::ios::Picked::Open(Some(p))) => action = SideAction::Import(p),
+        Some(crate::plat::ios::Picked::Saved(saved)) => {
+            state.status = Some(match saved {
+                Some(_) => ("Saved to Files.".into(), true),
+                None => ("Save cancelled.".into(), true),
+            });
+        }
+        _ => {}
+    }
     match action {
         SideAction::None => {}
         SideAction::Undo => changed_now |= do_undo_redo(state, project, true, false),
@@ -290,7 +322,14 @@ pub fn show(
             let mut q = project.clone();
             q.units = units;
             state.status = Some(match presets::export_project(&p, &q) {
-                Ok(()) => (format!("Exported to {}", p.display()), true),
+                Ok(()) => {
+                    #[cfg(target_os = "ios")]
+                    if state.share_after.as_deref() == Some(p.as_path()) {
+                        state.share_after = None;
+                        crate::plat::ios::export_file(ui.ctx(), &p);
+                    }
+                    (format!("Exported to {}", p.display()), true)
+                }
                 Err(e) => (format!("Export failed: {e}"), false),
             });
         }
@@ -647,6 +686,17 @@ fn side_panel(state: &mut State, ui: &mut egui::Ui, _units: UnitSystem) -> SideA
                 }
                 if ui.add_enabled(has, egui::Button::new("Export")).clicked() {
                     act = SideAction::Export(path);
+                }
+                #[cfg(target_os = "ios")]
+                {
+                    if ui.button("Open from Files…").clicked() {
+                        crate::plat::ios::pick_file(ui.ctx());
+                    }
+                    if ui.button("Save to Files…").clicked() {
+                        let tmp = std::env::temp_dir().join("project.avides");
+                        state.share_after = Some(tmp.clone());
+                        act = SideAction::Export(tmp);
+                    }
                 }
                 #[cfg(any(windows, target_os = "macos"))]
                 {
