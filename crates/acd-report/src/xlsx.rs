@@ -59,8 +59,8 @@ pub fn workbook(r: &ReportInput) -> Result<Vec<u8>, ReportError> {
     let mut wb = Workbook::new();
     wb.set_properties(
         &DocProperties::new()
-            .set_title(format!("{} - acd report", s.name))
-            .set_author("acd")
+            .set_title(format!("{} - AVIDES report", s.name))
+            .set_author("AVIDES")
             .set_creation_datetime(&ExcelDateTime::from_ymd(2024, 1, 1)?),
     );
     let (ws_scale, ws_unit) = r.ws(1.0);
