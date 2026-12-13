@@ -34,7 +34,7 @@ class ProjectError(ValueError):
 
 # Dimension of each quantity-valued field (others are dimensionless).
 CONSTRAINT_DIMS = {"altitude": "length", "speed": "speed", "rate": "speed", "ps": "speed", "distance": "length", "obstacle_height": "length"}
-SEGMENT_DIMS = {"range": "length", "altitude": "length", "speed": "speed", "sfc": "sfc", "endurance": "time"}
+SEGMENT_DIMS = {"range": "length", "altitude": "length", "speed": "speed", "sfc": "sfc", "endurance": "time", "duration": "time"}
 MASS_DIMS = {"payload": "mass"}
 SWEEP_DIMS = {"ws_min": "wing_loading", "ws_max": "wing_loading"}
 
@@ -62,6 +62,9 @@ SEGMENT_FIELDS = {
     "fixed": {"fraction": None},
     "cruise": {"range": None, "altitude": None, "mach": "opt", "speed": "opt", "sfc": None},
     "loiter": {"endurance": None, "sfc": None},
+    "climb": {"mach": None},
+    "combat": {"duration": None, "thrust_ratio": None, "sfc": None},
+    "hover": {"duration": None, "thrust_ratio": 1.0, "sfc": None},
 }
 PROPULSION_DEFAULTS = {
     "high_bypass": {"throttle_ratio": 1.07},
@@ -496,6 +499,10 @@ def normalise(raw: dict) -> dict:
             raise ProjectError(f"mission segment '{seg['name']}' needs range >= 0 and sfc > 0")
         if t == "loiter" and not (seg["endurance"] >= 0 and seg["sfc"] > 0):
             raise ProjectError(f"mission segment '{seg['name']}' needs endurance >= 0 and sfc > 0")
+        if t == "climb" and not 0.0 < seg["mach"] < 5.0:
+            raise ProjectError(f"mission segment '{seg['name']}' needs 0 < mach < 5")
+        if t in ("combat", "hover") and not (seg["duration"] >= 0 and seg["sfc"] > 0 and seg["thrust_ratio"] > 0):
+            raise ProjectError(f"mission segment '{seg['name']}' needs duration >= 0, thrust_ratio > 0 and sfc > 0")
         p["mission"].append(seg)
 
     cons = raw.get("constraints") or []
