@@ -53,8 +53,8 @@ thrust at every wing loading, and the requirement rises almost linearly with win
 :::{admonition} Other formulations and what is not implemented
 The obstacle-clearance (air-distance) phase of Mattingly's Case 6 is implemented, as is Torenbeek's
 span-loading takeoff formulation ({cite:t}`torenbeek2013`, Eqs. 9.9 to 9.20) as a method overlay: see
-[Methods and perspectives](methods.md). The balanced-field and one-engine-inoperative rules of FAR/CS 25 are
-{bdg-warning}`planned`.
+[Methods and perspectives](methods.md). Balanced field length and the one-engine-inoperative climb rules of FAR/CS 25 are described
+[below](constraint-far).
 :::
 
 (constraint-landing)=
@@ -105,3 +105,23 @@ Some wing loadings make a condition physically unreachable:
 | `cruise`, `turn`, `climb`, `specific_excess_power` | Minimum $T_\text{SL}/W$ or $P_\text{SL}/W$ | {eq}`eq-master` |
 | `takeoff_roll` | Minimum $T_\text{SL}/W$ or $P_\text{SL}/W$ | {eq}`eq-takeoff` |
 | `stall`, `landing_roll` | Maximum $W/S$ | $W/S \le \rho V_s^2 C_{L\max}/(2\beta)$ |
+
+(constraint-far)=
+## FAR and CS climb and balanced field
+
+**Climb gradient** (`climb_gradient`). The FAR/CS 25 climb rules (second segment, en-route, approach climb, landing
+climb) require a gradient $\gamma$ at a speed that is a multiple of the stall speed of a flap configuration (1.2 for the
+second segment, 1.3 for the landing climb; {cite:t}`roskam1` Part I Sec. 3.4.6). The constraint evaluates the master
+equation at that speed with the configuration's CLmax and drag, with $\gamma$ as the climb term. One engine inoperative
+is set with `engines_total`, which scales the thrust by $(n-1)/n$. For the FAR 23.67 twin the rate of climb is
+$c\,V_{so}^2$ (feet per minute, knots) with $c = 0.027$, so the gradient follows from the wing loading.
+
+**Balanced field length** (`balanced_field`). The accelerate-stop distance equals the continued-takeoff distance after an
+engine failure at the decision speed. ACD uses Torenbeek's quasi-analytical expression ({cite:t}`torenbeek2013`,
+Eqs. 9.9 to 9.11): the takeoff run plus the air distance to 21 m at the one-engine-out gradient, solved for the thrust
+loading at $V_2 = 1.2\,V_s$. The run factor $k_T$ (about 0.85) is statistical. Needs two or more engines.
+
+**Requirement presets.** `acd new --class <c> --requirements far23 [--turbine]` and
+`--requirements far25 --engines <2-4>`, and the menus in the Editor's Constraints card, add these cases;
+`--requirements mil3013` applies the MIL-STD-3013 definitions (50 ft obstacle, 1.10 Vs liftoff and so on) from the
+[requirements library](../requirements-library.md).

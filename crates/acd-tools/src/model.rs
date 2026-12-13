@@ -42,6 +42,18 @@ pub struct AircraftModel {
     pub material_density: f64,
     pub stiffness_factor: f64,
     pub n_elements: usize,
+    // tails (sized from volume coefficients) and stability inputs
+    pub dihedral_deg: f64,
+    pub airfoil_naca: String,
+    /// Tail arm: wing quarter-MAC to tail quarter-chord (m).
+    pub tail_arm: f64,
+    pub htail_area: f64,
+    pub htail_aspect_ratio: f64,
+    pub vtail_area: f64,
+    pub vtail_aspect_ratio: f64,
+    pub tail_taper: f64,
+    /// CG as a fraction of the wing MAC from the MAC leading edge.
+    pub cg_frac_mac: f64,
 }
 
 /// One station of the half-wing beam reference line (y from the root).
@@ -71,6 +83,15 @@ impl AircraftModel {
         if inp.n_elements < 2 || inp.n_elements > 500 {
             return bad("n_elements must be within 2..=500");
         }
+        if inp.tail_arm_span_frac <= 0.0 || inp.htail_volume < 0.0 || inp.vtail_volume < 0.0 {
+            return bad("tail_arm_span_frac must be positive and tail volumes non-negative");
+        }
+        if !(inp.airfoil_naca.trim().is_empty()
+            || (inp.airfoil_naca.trim().len() == 4
+                && inp.airfoil_naca.trim().chars().all(|c| c.is_ascii_digit())))
+        {
+            return bad("airfoil_naca must be a four-digit NACA code such as \"2412\"");
+        }
         if inp.thickness_ratio <= 0.0 || inp.box_width_frac <= 0.0 || inp.youngs_modulus_pa <= 0.0 {
             return bad("thickness, box width and modulus must be positive");
         }
@@ -83,6 +104,12 @@ impl AircraftModel {
         // spanwise MAC location
         let y_mac = span / 6.0 * (1.0 + 2.0 * l) / (1.0 + l);
         let cg_x = y_mac * tan_le + 0.25 * mac;
+        let tail_arm = inp.tail_arm_span_frac * span;
+        let naca = if inp.airfoil_naca.trim().is_empty() {
+            format!("00{:02}", (inp.thickness_ratio * 100.0).round() as i64)
+        } else {
+            inp.airfoil_naca.trim().to_string()
+        };
         Ok(AircraftModel {
             name: name.to_string(),
             span,
@@ -112,6 +139,15 @@ impl AircraftModel {
             material_density: inp.material_density,
             stiffness_factor: inp.stiffness_factor,
             n_elements: inp.n_elements,
+            dihedral_deg: inp.dihedral_deg,
+            airfoil_naca: naca,
+            tail_arm,
+            htail_area: inp.htail_volume * area * mac / tail_arm,
+            htail_aspect_ratio: inp.htail_aspect_ratio,
+            vtail_area: inp.vtail_volume * area * span / tail_arm,
+            vtail_aspect_ratio: inp.vtail_aspect_ratio,
+            tail_taper: inp.tail_taper,
+            cg_frac_mac: inp.cg_frac_mac,
         })
     }
 
@@ -132,6 +168,22 @@ impl AircraftModel {
         m.mass_engine = d.sized.engine;
         m.mass_fixed = d.sized.fixed;
         Ok(m)
+    }
+
+    /// Spanwise position of the wing MAC (m from the root).
+    pub fn y_mac(&self) -> f64 {
+        let l = self.taper;
+        self.span / 6.0 * (1.0 + 2.0 * l) / (1.0 + l)
+    }
+
+    /// x of the wing MAC leading edge (m from the root leading edge).
+    pub fn x_mac_le(&self) -> f64 {
+        self.y_mac() * self.sweep_le_deg.to_radians().tan()
+    }
+
+    /// x of the centre of gravity used for stability (m from the root leading edge).
+    pub fn cg_stability_x(&self) -> f64 {
+        self.x_mac_le() + self.cg_frac_mac * self.mac
     }
 
     /// Total weight (N).
