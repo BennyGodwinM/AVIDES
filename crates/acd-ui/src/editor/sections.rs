@@ -1494,6 +1494,7 @@ pub fn aero_cfd(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     k1: p.aero.k1,
                     cl_alpha_per_deg: None,
                     source: "entered by hand".into(),
+                    surrogate: None,
                 });
                 ch = true;
             }

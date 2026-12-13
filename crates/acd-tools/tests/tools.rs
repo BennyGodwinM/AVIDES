@@ -482,3 +482,51 @@ fn su2_missing_mesher_is_a_clear_error() {
         .to_string();
     assert!(e.contains("gmsh") && e.contains("helper_path"), "{e}");
 }
+
+#[test]
+fn su2_doe_runs_every_point_and_fits_a_surrogate() {
+    let dir = scratch("su2doe");
+    let gmsh = fake(&dir, "gmsh", "echo fake > wing.su2");
+    // CL = 0.1 alpha + 0.05 and CD = 0.008 + 0.045 CL^2 for every geometry: a constant k1 surface.
+    let exe = fake(
+        &dir,
+        "SU2_CFD",
+        r#"a=$(sed -n 's/^AOA= //p' "$1")
+tag=$(sed -n 's/^CONV_FILENAME= //p' "$1")
+awk -v a="$a" 'BEGIN{cl=0.1*a+0.05; cd=0.008+0.045*cl*cl;
+ print "\"Inner_Iter\",\"rms[Rho]\",\"CL\",\"CD\"";
+ printf "1,-8.0,%.8f,%.8f\n", cl, cd}' > "$tag.csv""#,
+    );
+    let mut s = settings_with(ToolId::Su2, &exe, &dir);
+    s.su2.helper_path = Some(gmsh);
+    s.cfd.alphas_deg = vec![-2.0, 0.0, 2.0, 4.0];
+    let out = acd_tools::doe::run_su2_doe(
+        &model(),
+        &s,
+        [6.0, 0.0, 0.08],
+        [12.0, 30.0, 0.14],
+        12,
+        1,
+        &AtomicBool::new(false),
+        |_, _, _| {},
+    )
+    .unwrap();
+    assert_eq!(out.points.len(), 12);
+    assert!(out.skipped.is_empty());
+    let (cd0, k1) = out.surrogate.eval(&[9.0, 15.0, 0.11]);
+    // cd0 is the Euler value plus the estimated skin friction (a smooth function of geometry)
+    assert!(cd0 > 0.008 && cd0 < 0.03, "{cd0}");
+    assert!((k1 - 0.045).abs() < 1e-6);
+    // too few points is refused before anything runs
+    assert!(acd_tools::doe::run_su2_doe(
+        &model(),
+        &s,
+        [6.0, 0.0, 0.08],
+        [12.0, 30.0, 0.14],
+        5,
+        1,
+        &AtomicBool::new(false),
+        |_, _, _| {}
+    )
+    .is_err());
+}

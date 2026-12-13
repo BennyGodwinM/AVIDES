@@ -4,6 +4,7 @@
 //! ([`run_blocking`] or [`jobs::JobManager::submit`]). Each run uses its own temp directory.
 //! See `docs/external-tools.md`.
 
+pub mod doe;
 pub mod error;
 pub mod jobs;
 pub mod model;

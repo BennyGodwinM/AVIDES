@@ -111,6 +111,7 @@ pub fn cfd_polar_from(r: &ToolResult) -> Option<acd_core::aero_cfd::AeroCfd> {
         k1,
         cl_alpha_per_deg: r.extra.get("cl_alpha_per_deg").copied(),
         source: format!("SU2 CFD polar, {:.0} s run", r.elapsed_s),
+        surrogate: None,
     };
     c.validate().ok()?;
     Some(c)
