@@ -9,6 +9,8 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
+## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
+
 ### Added
 - Editor section "CFD drag polar" for `[aero_cfd]`, and on the Tools tab SU2 gets "Apply the fitted polar to the project when a run finishes" (on by default) plus an "Apply to project now" button: one click runs SU2 and feeds the constraint diagram and optimizer. New help topic.
 - `[aero_cfd]` project table (cd0, k1, optional cl_alpha_per_deg and source) takes the CFD polar from the SU2 tool as the sizing polar in the constraint diagram, Pareto sweep and OpenMDAO engine (Python parity and golden fixture included); `acd tools run su2` prints the block to paste.
@@ -163,7 +165,9 @@ First release: Windows only, free and open source (MIT).
 - Windows release pipeline that bundles a private Python/OpenMDAO runtime.
 - Release management: changelog, versioning policy (`RELEASING.md`), pull request template.
 
-[Unreleased]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.4...HEAD
+[0.2.4]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.3...v0.2.4
+[0.2.3]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.1.1...v0.2.0
