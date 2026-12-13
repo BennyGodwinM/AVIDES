@@ -7,6 +7,7 @@ mod tab_analysis;
 mod tab_diagram;
 mod tab_editor;
 mod tab_explain;
+mod tab_fleet;
 mod tab_loads;
 mod tab_mdo;
 mod tab_oml;
@@ -86,6 +87,7 @@ enum Tab {
     Vtol,
     Layout,
     Report,
+    Fleet,
     Versions,
 }
 
@@ -106,6 +108,7 @@ impl Tab {
         (Tab::Vtol, "Vertical lift"),
         (Tab::Layout, "Layout / OML"),
         (Tab::Report, "Reports"),
+        (Tab::Fleet, "Aircraft database"),
         (Tab::Versions, "Versions"),
     ];
 
@@ -165,6 +168,7 @@ struct App {
     view: surface3d::View,
     surface_pick: Option<(f64, f64)>,
     pareto: tab_pareto::State,
+    fleet: tab_fleet::State,
     versions: tab_versions::State,
     uncertainty: tab_uncertainty::State,
     mdo: tab_mdo::State,
@@ -286,6 +290,7 @@ impl App {
             view: surface3d::View::default(),
             surface_pick: None,
             pareto: Default::default(),
+            fleet: Default::default(),
             versions: Default::default(),
             uncertainty: Default::default(),
             mdo: Default::default(),
@@ -572,7 +577,14 @@ impl App {
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                tab_diagram::diagram(ui, &self.results, self.units, sel.as_deref(), h);
+                tab_diagram::diagram(
+                    ui,
+                    &self.results,
+                    self.units,
+                    &mut self.fleet,
+                    sel.as_deref(),
+                    h,
+                );
                 ui.add_space(8.0);
                 let r = egui::CollapsingHeader::new(RichText::new("Explain this design").strong())
                     .open(Some(open))
@@ -1421,7 +1433,7 @@ impl eframe::App for App {
                     let s = &self.results[0].1;
                     surface3d::show(ui, s, self.units, &mut self.view, &mut self.surface_pick);
                 }
-                Tab::Buildup => tab_diagram::buildup(ui, &self.results, self.units),
+                Tab::Buildup => tab_diagram::buildup(ui, &self.results, self.units, &mut self.fleet),
                 _ => {
                     let c = Ctx {
                         project: &self.project,
@@ -1434,6 +1446,7 @@ impl eframe::App for App {
                     };
                     match self.tab {
                         Tab::Pareto => tab_pareto::show(&mut self.pareto, ui, &c),
+                        Tab::Fleet => tab_fleet::show(&mut self.fleet, ui, &c),
                         Tab::Uncertainty => unc_action = tab_uncertainty::show(&mut self.uncertainty, ui, &c),
                         Tab::Optimizer => tab_mdo::show(&mut self.mdo, ui, &c),
                         Tab::Tools => {
@@ -1583,6 +1596,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "buildup" => StartArg::Tab(Tab::Buildup),
         "loads" => StartArg::Tab(Tab::Loads),
         "pareto" => StartArg::Tab(Tab::Pareto),
+        "fleet" => StartArg::Tab(Tab::Fleet),
         "versions" => StartArg::Tab(Tab::Versions),
         "uncertainty" => StartArg::Tab(Tab::Uncertainty),
         "mdo" => StartArg::Tab(Tab::Optimizer),
