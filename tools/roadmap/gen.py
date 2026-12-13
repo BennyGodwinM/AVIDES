@@ -9,7 +9,7 @@ A track is at risk when it trails its planned pace by 25 points or more.
 """
 import datetime, json, os, subprocess, sys
 here = os.path.dirname(os.path.abspath(__file__))
-repo = os.environ.get("GITHUB_REPOSITORY", "BennyGodwinM/Constraint-Optimization")
+repo = os.environ.get("GITHUB_REPOSITORY", "BennyGodwinM/AVIDES")
 
 def gh(path, pag=True):
     out = subprocess.run(["gh", "api"] + (["--paginate"] if pag else []) + ["-X", "GET", path], capture_output=True, text=True, check=True).stdout
