@@ -129,3 +129,14 @@ pareto = { objectives = ["takeoff_weight", "cost"], points = 7 }
 quantity = 300            # production run
 flight_test_aircraft = 4
 material_factor = 1.0     # 1 aluminium, 1.1-1.8 composite/titanium
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "jet_fighter"
+aspect_ratio = 3.2
+taper = 0.25
+sweep_quarter_deg = 40
+dihedral_deg = 3
+mach = 0.85
+cg_mac = 0.29

@@ -1,7 +1,7 @@
 # Use it in a browser
 
 The whole app also runs in a web browser, with nothing to install. Open
-<https://bennygodwinm.github.io/Constraint-Optimization/app/> in Safari on an iPad, or in Chrome, Edge or Firefox on any computer.
+<https://bennygodwinm.github.io/AVIDES/app/> in Safari on an iPad, or in Chrome, Edge or Firefox on any computer.
 It is the same interface as the desktop app, compiled to WebAssembly, and everything runs on your device: no project data is sent to a server.
 
 ## What works
