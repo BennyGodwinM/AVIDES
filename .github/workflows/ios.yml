@@ -19,7 +19,8 @@ jobs:
           cd ios && xcodegen generate --spec project.yml
           xcodebuild -project AircraftDesigner.xcodeproj -scheme AircraftDesigner \
             -sdk iphonesimulator -configuration Release -arch arm64 \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            LIBRARY_SEARCH_PATHS="$GITHUB_WORKSPACE/target/aarch64-apple-ios-sim/release" build
       - name: Launch on iPad simulator and screenshot
         run: |
           UDID=$(xcrun simctl list devices available | grep -m1 "iPad Pro" | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
