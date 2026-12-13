@@ -23,7 +23,6 @@ use std::time::{Duration, Instant};
 static LAST: Mutex<Option<Arc<StudyResult>>> = Mutex::new(None);
 
 /// The most recent finished study (used by the Diagram tab's uncertainty overlay).
-#[allow(dead_code)] // used by the Diagram overlay
 pub fn last_study() -> Option<Arc<StudyResult>> {
     LAST.lock().ok().and_then(|g| g.clone())
 }
@@ -1784,24 +1783,17 @@ fn convergence(ui: &mut egui::Ui, s: &StudyResult, u: UnitSystem) {
 
 /// Draw the 5 to 95 % band and median of the required loading of `study` into a plot whose x axis is
 /// W/S times `k`. Used by the Diagram tab overlay.
-#[allow(dead_code)] // used by the Diagram overlay
 pub fn draw_band(pu: &mut egui_plot::PlotUi, study: &StudyResult, k: f64, color: Color32) {
     let e = &study.envelope;
-    let upper: Vec<[f64; 2]> =
-        e.ws.iter()
-            .zip(&e.p95)
-            .filter_map(|(w, v)| v.map(|v| [w * k, v]))
-            .collect();
-    let lower: Vec<[f64; 2]> =
-        e.ws.iter()
-            .zip(&e.p05)
-            .filter_map(|(w, v)| v.map(|v| [w * k, v]))
-            .collect();
-    let med: Vec<[f64; 2]> =
-        e.ws.iter()
-            .zip(&e.p50)
-            .filter_map(|(w, v)| v.map(|v| [w * k, v]))
-            .collect();
+    // Only where the 95 % end exists (at least 95 % of the samples have a boundary there), so the
+    // polygon closes cleanly.
+    let both = |a: &[Option<f64>], j: usize| e.p95[j].is_some().then_some(a[j]).flatten();
+    let ser = |a: &[Option<f64>]| -> Vec<[f64; 2]> {
+        (0..e.ws.len())
+            .filter_map(|j| both(a, j).map(|v| [e.ws[j] * k, v]))
+            .collect()
+    };
+    let (upper, lower, med) = (ser(&e.p95), ser(&e.p05), ser(&e.p50));
     if upper.len() > 1 && lower.len() > 1 {
         let poly: Vec<[f64; 2]> = upper.iter().chain(lower.iter().rev()).copied().collect();
         pu.polygon(
