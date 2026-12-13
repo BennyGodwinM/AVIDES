@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- First-look community noise and emissions, report only: `acd environment project.toml` with an optional `[environment]` table prints mission CO2 (3.16 kg/kg Jet A, 3.10 avgas, grid intensity for electric), fuel and CO2 per tonne-km, ICAO reference-cycle LTO NOx with typical class emission indices, and indicative jet (Lighthill) and propeller noise at an observer distance (spherical spreading, ISO 9613-1 absorption, A-weighting, EPNL rule of thumb). Screening estimates only.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb

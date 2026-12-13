@@ -48,6 +48,9 @@ pub struct Project {
     /// Optional CFD polar (SU2 tool output); its CD0 and K1 win over `aero` and `aero_buildup`.
     #[serde(default)]
     pub aero_cfd: Option<crate::aero_cfd::AeroCfd>,
+    /// Report-only community noise and emissions inputs (`acd environment`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<crate::environment::EnvironmentInputs>,
     pub propulsion: Propulsion,
     pub masses: Masses,
     /// Weight model; default `simple` keeps the original closure.
@@ -169,6 +172,7 @@ impl Project {
                 "component_weights",
                 "aero_buildup",
                 "aero_cfd",
+                "environment",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -187,6 +191,9 @@ impl Project {
 
     pub fn validate(&self) -> Result<(), ProjectError> {
         self.cost_inputs()?;
+        if let Some(e) = &self.environment {
+            e.validate().map_err(ProjectError::Invalid)?;
+        }
         if let Some(c) = &self.aero_cfd {
             c.validate().map_err(ProjectError::Invalid)?;
         }

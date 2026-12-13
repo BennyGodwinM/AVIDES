@@ -44,6 +44,8 @@ enum Cmd {
     },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
+    /// First-look community noise and emissions (CO2, LTO NOx, jet/propeller noise); report only.
+    Environment { project: PathBuf },
     /// Check a project file without solving it.
     Check { project: PathBuf },
     /// Print the bundled example project to stdout.
@@ -223,6 +225,28 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Tools(a) => tools_cmd::run(a),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
+        Cmd::Environment { project } => {
+            let p = load(&project)?;
+            let s = solve(&p);
+            let d = s
+                .design
+                .as_ref()
+                .ok_or("no feasible design point; run `acd run` to see why")?;
+            let inp = p.environment.clone().unwrap_or_default();
+            let rep = acd_core::environment::evaluate(
+                &inp,
+                &acd_core::environment::DesignFacts {
+                    mission: &p.mission,
+                    w0_kg: d.sized.w0,
+                    payload_kg: d.sized.payload,
+                    end_fraction: d.sized.mission.end_fraction,
+                    installed: d.installed,
+                    propulsion: &p.propulsion,
+                },
+            )?;
+            print!("{}", rep.format());
+            Ok(())
+        }
         Cmd::Check { project } => {
             let p = load(&project)?;
             println!(

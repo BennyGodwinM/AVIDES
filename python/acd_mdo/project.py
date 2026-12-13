@@ -143,6 +143,7 @@ TOP_LEVEL = {
     "aero_buildup",
     "aero_cfd",
     "component_weights",
+    "environment",  # report-only (Rust: acd environment); ignored here
 }
 METHODS = ("mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam")
 STALL_CONFIGS = ("clean", "takeoff", "landing")
