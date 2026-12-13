@@ -9,6 +9,34 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 
 ## [Unreleased]
 
+## [0.6.1] - Installer fix for 0.6.0, native optimizer Pareto fronts, iPad and macOS groundwork, technology factors
+
+v0.6.1 replaces v0.6.0, whose Windows installer could not be built. Everything in 0.6.0 is included. The installer now puts SU2 and Gmsh in their own folders, the app is named AVIDES throughout, the native Rust optimizer handles Pareto fronts, and weight growth margins can be set per project. iPad and macOS support are in progress and do not change the Windows app.
+
+### Added
+- Touch mode for iPad (`cfg(target_os = "ios")`, `ACD_UI_TOUCH=1`, or the first touch event): 44 pt hit targets, larger spacing, text, slider rails and always-visible scroll bars, a wider sidebar, and a drawer with a scrim instead of the fixed sidebar when the window is narrower than 820 px (split view, Slide Over down to about 320 pt). The tab bar scrolls and the top bar shortens on narrow windows. Desktop layout is unchanged.
+- Touch plots: pinch to zoom, two-finger pan and double-tap reset on the diagram, trade-study and optimizer plots (inline plots leave one-finger drags to page scrolling); tap a diagram curve or the design point to read its values in a readout instead of a hover tooltip; tap to pick a trade-study point or a surface vertex (the surface also pinches, pans and resets by double-tap). Pick radii are tighter for a mouse or Apple Pencil than for a finger. Desktop is unchanged.
+- iPad files: projects live in the app Documents folder (shown in the Files app via `UIFileSharingEnabled`) and are managed in an in-app Projects browser (open, new from example, save as, duplicate, rename, delete; project TOML identical to the desktop). Reports are written to `Documents/Reports`. The optimizer, external-tool tabs, \"Optimize\" button, update check and \"Open folder\" are hidden on touch devices, with a \"Runs on a Mac/PC companion\" note on the Reports tab. `ACD_UI_DOCS` overrides the folder on Linux.
+- iPad build scaffold: `acd-ios` static library, Xcode project spec in `ios/`, and a macOS CI job that builds for the iPad simulator and uploads a launch screenshot. The desktop app is now a library plus a thin binary.
+- macOS foundations: Open/Save/Browse file dialogs on macOS, per-user settings in ~/Library/Application Support/acd, Cmd shortcuts (O open, S save, B sidebar, 1-0 tabs; Ctrl on Windows and Linux), and a macOS CI job that drives the real UI through every tab and saves a screenshot of each (ACD_UI_SHOT_DIR).
+- macOS auto-update: the startup check now runs on macOS, picks the arm64 or x64 disk image for this Mac, verifies it against SHA256SUMS.txt, then closes, replaces the app (next to the running copy if writable, else in /Applications), clears quarantine and relaunches. If no folder is writable the disk image is opened for a manual install.
+- Native optimizer: Pareto fronts (epsilon-constraint, same output as OpenMDAO) and internal variable scaling, so constrained steps are well conditioned.
+- `[technology]` section: structure, propulsion and systems mass factors (composite wing 0.85 to 0.90, Raymer Table 15.4) and a weight-growth margin (Raymer sec. 15.3, 3 to 15 percent) applied inside sizing in Rust and Python, shown in the weight buildup, with an Editor card, help topic, docs page and `examples/technology_trainer.toml`.
+- Control surface sizing in the `[stability]` report (design level, no simulation): aileron, elevator and rudder chord ratios and areas from Raymer Table 6.5 and Roskam Part II (overridable), aileron span check against Raymer Fig. 6.3, strip-integral aileron roll power and helix angle against the NACA 0.07 (0.09 fighter) criterion, and the rudder deflection for the 11.5 degree crosswind sideslip. Shown in the CLI, HTML report and `stability.csv`; new example keys in `examples/stability_light.toml`, extended guide page and help topic.
+- Native optimizer runs parametric studies (re-optimise per value of a numeric project parameter) with the same output as OpenMDAO.
+- `acd oml <project> --out DIR [--class] [--formats] [--guided]` designs an airframe from the solved project and writes STL plus `oml-report.json` and `oml-report.md`; new optional `[oml]` project table holds layout overrides (ignored by the solver and the Python engine).
+- `acd-oml`: blended wing body, joined wing and box wing layouts replace the flying-wing and tandem fallbacks. The blended wing body gets a thick lofted centre body (17 % at the centreline, 15 % at the body edge, Torenbeek Sec. 5.5.3) sized from the payload and fuel volume, an outer swept wing and tip fins; the joined wing has a low front wing, a high forward-swept rear wing on a fin and joined tips; the box wing adds vertical tip connectors, gap/span 0.17 and stagger (Raymer ch. 12 and 23, Torenbeek Sec. 6.6).
+- `acd-oml` exports: a professional A3 three-view drawing as SVG (top, side, front, optional shaded isometric; outlines, hidden gear, rotor disks with dashed hover ghost, CG and neutral point, MAC, compartments, dimension lines, grid, title block; light and dark themes; `png_ready` for the UI rasterizer) and an OpenVSP `.vspscript` that rebuilds wings, bodies and rotors and writes the `.vsp3` (script only, not run against OpenVSP in CI).
+- OpenConcept analysis tool (`openconcept`): electric and series-hybrid-electric propulsion sizing of the sized design. Flies the project's mission with OpenConcept's climb/cruise/descent analysis and reports the battery mass and energy, motor power, mission feasibility, the takeoff-mass delta against the fuel-burning sizing and, for a hybrid at a chosen degree of hybridization, the fuel burn. A screening estimate, see docs/analysis-tools.md for the approximations. Options under `[tools.openconcept]`.
+- Performance charts: payload-range diagram (Breguet, from the sized weights) and a specific excess power (Ps) map over altitude and Mach, in the CLI summary, the HTML report (SVG) and as `payload_range.csv` and `ps_map.csv`. See docs/workflow/performance-charts.md.
+
+### Changed
+- The app is now named **AVIDES** (Air Vehicle Integrated DEsign Synthesis): window title, header, installer and Start menu entry, report headers, CLI help and user guide. The command-line program stays `acd` and the crates keep their `acd-*` names. The installer folder is now `Program Files\AVIDES`. The GitHub repository moved to `AVIDES`; old links redirect.
+- Added a fragment-based changelog: PRs add one file in `changelog.d/` instead of editing `CHANGELOG.md`, and `tools/changelog/collect.py` folds them in at release time. Internal tooling change; no effect on the app.
+
+### Fixed
+- The installer now puts SU2 and Gmsh in their own folders (`tools\su2`, `tools\gmsh`) instead of mixing them into `tools`, and the release build no longer depends on GitHub's API rate limit to fetch SU2.
+
 ## [0.6.0] - Stability, loads, rotorcraft, requirements compliance and release hardening
 
 This update adds design-level static stability, V-n and gust loads, rotorcraft (vertical-lift) sizing, requirements compliance checks, an analysis-tools framework and many fixes to testing and release packaging. It is numbered 0.6.0 to match the roadmap milestone; installed copies offer it automatically.
@@ -257,8 +285,9 @@ First release: Windows only, free and open source (MIT).
 - Windows release pipeline that bundles a private Python/OpenMDAO runtime.
 - Release management: changelog, versioning policy (`RELEASING.md`), pull request template.
 
-[Unreleased]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.6.0...HEAD
-[0.6.0]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.4...v0.6.0
+[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.4...v0.6.0
 [0.2.4]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.1...v0.2.2
@@ -266,7 +295,6 @@ First release: Windows only, free and open source (MIT).
 [0.2.0]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/BennyGodwinM/Constraint-Optimization/releases/tag/v0.1.0
-[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.4...HEAD
 [0.2.4]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.1...v0.2.2

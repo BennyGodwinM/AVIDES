@@ -6,6 +6,7 @@ mod surface3d;
 mod tab_analysis;
 mod tab_diagram;
 mod tab_editor;
+mod tab_loads;
 mod tab_mdo;
 mod tab_overview;
 mod tab_pareto;
@@ -70,6 +71,7 @@ enum Tab {
     Diagram,
     Surface,
     Buildup,
+    Loads,
     Pareto,
     Optimizer,
     Tools,
@@ -78,13 +80,14 @@ enum Tab {
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 11] = [
+    const ALL: [(Tab, &'static str); 12] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
         (Tab::Diagram, "Diagram"),
         (Tab::Surface, "3D surface"),
         (Tab::Buildup, "Buildup"),
+        (Tab::Loads, "Loads and structures"),
         (Tab::Pareto, "Trade study"),
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
@@ -150,6 +153,7 @@ struct App {
     prop: tab_prop::State,
     report: tab_report::State,
     requirements: tab_requirements::State,
+    loads: tab_loads::State,
     overview: tab_overview::State,
     editor: tab_editor::State,
     help: help::State,
@@ -173,6 +177,16 @@ struct App {
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let mut project = Project::from_toml(EXAMPLE).expect("bundled example is valid");
+        // Screenshot and demo aid: ACD_UI_PROJECT=<file.toml> starts with that project.
+        if let Some(p) = std::env::var_os("ACD_UI_PROJECT") {
+            match std::fs::read_to_string(&p)
+                .map_err(|e| e.to_string())
+                .and_then(|t| Project::from_toml(&t).map_err(|e| e.to_string()))
+            {
+                Ok(loaded) => project = loaded,
+                Err(e) => eprintln!("ACD_UI_PROJECT: {e}"),
+            }
+        }
         let mut tab = Tab::Overview;
         let mut path_text = String::new();
         let mut status = "Example project loaded.".to_string();
@@ -244,6 +258,7 @@ impl App {
             prop: Default::default(),
             report: Default::default(),
             requirements: Default::default(),
+            loads: Default::default(),
             overview: Default::default(),
             editor: Default::default(),
             help: Default::default(),
@@ -1275,6 +1290,7 @@ impl eframe::App for App {
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
         let mut suggested: Option<(Project, String)> = None;
         let mut eta_apply: Option<f64> = None;
+        let mut loads_action: Option<tab_loads::Action> = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
             let k = ((now - self.tab_since) / TAB_FADE_S).clamp(0.0, 1.0);
@@ -1346,6 +1362,7 @@ impl eframe::App for App {
                             }
                         }
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
+                        Tab::Loads => loads_action = tab_loads::show(&mut self.loads, ui, &c),
                         Tab::Requirements => {
                             if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
                                 self.status = format!("Constraint '{name}' is in the Editor under Constraints.");
@@ -1359,6 +1376,9 @@ impl eframe::App for App {
         });
         if let Some(t) = jump {
             self.goto(t, now);
+        }
+        if let Some(a) = loads_action {
+            self.status = tab_loads::apply(&mut self.project, a);
         }
         if let Some((p, msg)) = suggested {
             self.project = p;
@@ -1447,6 +1467,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "overview" => StartArg::Tab(Tab::Overview),
         "surface" => StartArg::Tab(Tab::Surface),
         "buildup" => StartArg::Tab(Tab::Buildup),
+        "loads" => StartArg::Tab(Tab::Loads),
         "pareto" => StartArg::Tab(Tab::Pareto),
         "mdo" => StartArg::Tab(Tab::Optimizer),
         "tools" => StartArg::Tab(Tab::Tools),
