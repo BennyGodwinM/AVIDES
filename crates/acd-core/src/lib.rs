@@ -8,6 +8,7 @@ pub mod component_weights;
 pub mod constraints;
 pub mod cost;
 pub mod engine_catalog;
+pub mod landing_gear;
 pub mod layout;
 pub mod library;
 pub mod loads;

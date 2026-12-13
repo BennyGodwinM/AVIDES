@@ -190,6 +190,107 @@ pub fn balance_csv(r: &ReportInput) -> Option<String> {
     Some(s)
 }
 
+/// Gear load split, angles, tire sizes and checks as CSV, or `None` without `[landing_gear]`.
+pub fn landing_gear_csv(r: &ReportInput) -> Option<String> {
+    let g = r.solution.landing_gear.as_ref()?;
+    let q = |t: &str| format!("\"{}\"", t.replace('"', "\"\""));
+    let mut s = String::from("section,item,value,unit,note\n");
+    let mut row = |sec: &str, item: &str, v: f64, unit: &str, note: &str| {
+        s += &format!("{sec},{},{v:.4},{unit},{}\n", q(item), q(note));
+    };
+    row("geometry", "wheel base", g.wheel_base, "m", "");
+    row("geometry", "track", g.track, "m", "");
+    row("geometry", "takeoff mass", g.weight_kg, "kg", "");
+    for l in &g.loads {
+        row(
+            "load_split",
+            &format!("front gear, {}", l.name),
+            100.0 * l.front_fraction,
+            "percent_weight",
+            &format!("CG station {:.3} m", l.cg_station),
+        );
+        row(
+            "load_split",
+            &format!("main gear, {}", l.name),
+            100.0 * l.main_fraction,
+            "percent_weight",
+            "",
+        );
+    }
+    row(
+        "wheel_load",
+        "main wheel static",
+        g.main_wheel_load_kg,
+        "kg",
+        "Raymer Eq. 11.1",
+    );
+    row(
+        "wheel_load",
+        "main wheel design",
+        g.main_wheel_design_kg,
+        "kg",
+        "with FAR 25 and growth margins",
+    );
+    if let Some(v) = g.nose_wheel_load_kg {
+        row(
+            "wheel_load",
+            "nose wheel static plus braking",
+            v,
+            "kg",
+            "Raymer Eqs. 11.2 and 11.4",
+        );
+    }
+    if let Some(v) = g.nose_wheel_design_kg {
+        row("wheel_load", "nose wheel design", v, "kg", "with margins");
+    }
+    for (n, t) in [
+        ("main", Some(&g.main_tire)),
+        ("front minimum", Some(&g.front_tire_min)),
+        ("front maximum", Some(&g.front_tire_max)),
+    ] {
+        if let Some(t) = t {
+            row(
+                "tire",
+                &format!("{n} diameter"),
+                1000.0 * t.diameter_m,
+                "mm",
+                "Raymer Table 11.1",
+            );
+            row(
+                "tire",
+                &format!("{n} width"),
+                1000.0 * t.width_m,
+                "mm",
+                "Raymer Table 11.1",
+            );
+        }
+    }
+    for (n, a) in [
+        ("tip-back or CG angle", g.tipback_deg),
+        ("tail strike", g.tail_strike_deg),
+        (
+            "tail strike, strut compressed",
+            g.tail_strike_compressed_deg,
+        ),
+        ("lateral overturn", Some(g.overturn_deg)),
+        ("wingtip clearance roll", g.wingtip_clearance_deg),
+    ] {
+        if let Some(a) = a {
+            row("angle", n, a, "deg", "");
+        }
+    }
+    for c in &g.checks {
+        row(
+            "check",
+            &c.name,
+            c.value,
+            "",
+            &format!("{}: {}", c.status_text(), c.note),
+        );
+    }
+    Some(s)
+}
+
 /// Component weight buildup as CSV, or `None` when the project has no `[component_weights]`.
 pub fn component_weights_csv(r: &ReportInput) -> Option<String> {
     let b = r.solution.component_weights.as_ref()?;
@@ -257,6 +358,9 @@ pub fn write_all(
                 }
                 if let Some(c) = balance_csv(r) {
                     put("balance.csv", c.as_bytes())?;
+                }
+                if let Some(c) = landing_gear_csv(r) {
+                    put("landing_gear.csv", c.as_bytes())?;
                 }
             }
         }
