@@ -24,6 +24,7 @@ pub mod sizing;
 pub mod solve;
 pub mod stability;
 pub mod stores;
+pub mod subsystems;
 pub mod survivability;
 pub mod symbols;
 pub mod units;
