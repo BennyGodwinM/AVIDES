@@ -1,0 +1,1 @@
+Speed-dependent propeller efficiency: optional `propulsion.eta_curve = [[speed m/s, eta], ...]` (Rust and Python engine, with parity fixture `turboprop_trainer_etacurve`) sizes each constraint with the efficiency at its own speed; the Propeller tab has a "Use eta curve" button that fills it from the analysed operating points. `examples/turboprop_trainer_etacurve.toml` shows it.

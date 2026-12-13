@@ -98,6 +98,51 @@ fn every_example_has_a_pareto_front() {
 }
 
 #[test]
+fn trade_sweeps_ranks_and_flags_infeasible() {
+    let ex = root().join("examples/fighter.toml");
+    let ex = ex.to_str().unwrap();
+    let out = tmp("trade");
+    let r = acd(&[
+        "trade",
+        ex,
+        "--vary",
+        "range=300:900000:4",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    let stdout = String::from_utf8_lossy(&r.stdout);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    assert!(stdout.contains("INFEASIBLE"), "{stdout}");
+    assert!(stdout.contains("Sensitivity ranking"));
+    let csv = std::fs::read_to_string(out.join("trade_range.csv")).unwrap();
+    assert!(csv.lines().count() >= 4 && csv.contains("false"), "{csv}");
+    assert!(
+        std::fs::metadata(out.join("trade_ranking.csv"))
+            .unwrap()
+            .len()
+            > 50
+    );
+    // No --vary: ranks every requirement, payload first on the fighter.
+    let r = acd(&["trade", ex]);
+    assert!(r.status.success());
+    let t = String::from_utf8_lossy(&r.stdout);
+    assert!(
+        t.lines().any(|l| l.trim_start().starts_with("1 payload")),
+        "{t}"
+    );
+    for args in [
+        vec!["trade", ex, "--vary", "range=900:300"],
+        vec!["trade", ex, "--vary", "nope=1:2"],
+        vec!["trade", ex, "--vary", "range"],
+        vec!["trade", ex, "--vary", "constraint:zzz=1:2"],
+    ] {
+        let r = acd(&args);
+        assert!(!r.status.success(), "should fail: {args:?}");
+        assert!(String::from_utf8_lossy(&r.stderr).contains("error"));
+    }
+}
+
+#[test]
 fn bad_inputs_fail_cleanly() {
     let d = tmp("bad");
     let bad = d.join("bad.toml");
@@ -434,4 +479,43 @@ fn engines_lists_the_catalog_and_examples_show_the_scale_factor() {
     let c = acd(&["check", p.to_str().unwrap()]);
     assert!(!c.status.success());
     assert!(String::from_utf8_lossy(&c.stderr).contains("turbojet"));
+}
+
+#[test]
+fn oml_propeller_override_meshes_blades_relative_to_project() {
+    let d = tmp("oml-prop");
+    let proj = std::fs::read_to_string(root().join("examples/layout_vtol_tiltrotor.toml")).unwrap();
+    std::fs::write(
+        d.join("p.toml"),
+        format!("{proj}\n[oml]\npropeller = \"sub/prop.toml\"\n"),
+    )
+    .unwrap();
+    std::fs::create_dir_all(d.join("sub")).unwrap();
+    std::fs::copy(
+        root().join("examples/propeller/light_single.toml"),
+        d.join("sub/prop.toml"),
+    )
+    .unwrap();
+    let o = d.join("o");
+    let r = acd(&[
+        "oml",
+        d.join("p.toml").to_str().unwrap(),
+        "--out",
+        o.to_str().unwrap(),
+        "--formats",
+        "stl",
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let md = std::fs::read_to_string(o.join("oml-report.md")).unwrap();
+    assert!(md.contains("lofted blades"), "{md}");
+    // A missing propeller file is a clear error.
+    std::fs::remove_file(d.join("sub/prop.toml")).unwrap();
+    let r = acd(&[
+        "oml",
+        d.join("p.toml").to_str().unwrap(),
+        "--out",
+        o.to_str().unwrap(),
+    ]);
+    assert!(!r.status.success());
+    assert!(String::from_utf8_lossy(&r.stderr).contains("[oml] propeller"));
 }

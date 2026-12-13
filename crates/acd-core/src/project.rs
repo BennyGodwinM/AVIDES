@@ -90,6 +90,9 @@ pub struct Project {
     /// Optional first-pass structural sizing (wing box bending material, fuselage shell); report-only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub structures: Option<crate::structures::StructuresSpec>,
+    /// Optional aeroelastics first look (divergence and flutter margin against VD); report-only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aeroelastics: Option<crate::aeroelastics::AeroelasticsSpec>,
     /// Optional first-look radar and IR survivability estimate (report only, never feeds sizing).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub survivability: Option<crate::survivability::Survivability>,
@@ -167,6 +170,7 @@ impl Project {
     pub fn resolve(&self) -> Resolved {
         let mut layout = self.layout.resolve(&self.propulsion);
         layout.tech = self.technology.unwrap_or_default();
+        layout.structures = crate::structures_weight::StructuresSizing::from_project(self);
         let mut constraints: Vec<Constraint> = self
             .constraints
             .iter()
@@ -237,6 +241,7 @@ impl Project {
                 "installation",
                 "loads",
                 "structures",
+                "aeroelastics",
                 "survivability",
                 "stores",
                 "store_options",
@@ -287,6 +292,13 @@ impl Project {
             l.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(l) = &self.structures {
+            l.check().map_err(ProjectError::Invalid)?;
+            if l.use_in_sizing {
+                crate::structures_weight::check_sizing(l, self.loads.as_ref())
+                    .map_err(ProjectError::Invalid)?;
+            }
+        }
+        if let Some(l) = &self.aeroelastics {
             l.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(c) = &self.aero_cfd {
@@ -357,9 +369,18 @@ impl Project {
                 return bad(&format!("aero.{k} = {v} is not physical (more than {MAX_PLAUSIBLE_CL_MAX}); powered lift is modelled through the layout lift system"));
             }
         }
-        if let crate::propulsion::Propulsion::Propeller { eta, .. } = &self.propulsion {
+        if let crate::propulsion::Propulsion::Propeller { eta, eta_curve, .. } = &self.propulsion {
             if !(*eta > 0.0 && *eta <= 1.0) {
                 return bad("propulsion.eta must be in (0, 1]");
+            }
+            if eta_curve
+                .iter()
+                .any(|p| !(p[0] >= 0.0 && p[1] > 0.0 && p[1] <= 1.0))
+            {
+                return bad("propulsion.eta_curve points must be [speed >= 0 m/s, eta in (0, 1]]");
+            }
+            if eta_curve.windows(2).any(|w| w[1][0] <= w[0][0]) {
+                return bad("propulsion.eta_curve speeds must increase");
             }
         }
         for sg in &self.mission {

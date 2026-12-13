@@ -35,6 +35,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Military requirements library (MIL-STD-3013, JSSG-2001B) with sources, and the Requirements tab | {bdg-success}`available` |
 | FAR/CS 23 and 25 requirement presets | {bdg-success}`available` engine-out rules for 23.67 and 25 climb only |
 | Layouts: canard, tandem wing, flying wing, blended wing body, twin boom | {bdg-info}`partial` coefficients are mostly placeholders |
+| Layout and outer mold line (`acd oml`, crate `acd-oml`): wing, tails, fuselage, engines, gear, balance, area rule; STL and report from the command; SVG, STEP (faceted), IGES (faceted) and OpenVSP script from the library | {bdg-info}`partial` many sizes are rules of thumb; OpenVSP script not yet run against the program; SVG, STEP, IGES and OpenVSP not yet options of `acd oml` |
 | Lift systems: STOL, lift plus cruise, tiltrotor, vectored thrust | {bdg-info}`partial` placeholders |
 
 ## Optimization
