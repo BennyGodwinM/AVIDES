@@ -17,7 +17,7 @@ fighter and the airlifter is in [Layout and OML of the fighter and the airlifter
 | Layout engine (crate `acd-oml`), including the blended wing body, joined wing and box wing layouts | available |
 | `acd oml` command and the `[oml]` project table | available |
 | STL mesh and the JSON and Markdown reports | written by `acd oml` |
-| SVG three-view drawing, STEP, IGES and OpenVSP script | in the crate (`acd_oml::export`) but **not yet selectable in `acd oml`**; call them from Rust |
+| SVG three-view drawing, STEP, IGES and OpenVSP script | `acd oml --formats svg,step,iges,vspscript` (also in the crate as `acd_oml::export`) |
 :::
 
 ## What goes in, what comes out
@@ -70,16 +70,16 @@ $ acd oml my.toml --out out-oml --class jet_trainer
 | `<project.toml>` | The project to size and lay out. |
 | `--out DIR` | Output directory, created if needed (required). |
 | `--class C` | Aircraft class as a snake_case id (`jet_fighter`, `ga_twin`, `uav_male`, ...; dashes are accepted). Wins over `[oml] class`. |
-| `--formats a,b` | Comma-separated model formats to write; the default is all that are available. Today these are `stl`, `json` and `md`. An unknown name is an error that lists the available ones. |
+| `--formats a,b` | Comma-separated model formats to write; the default is all that are available. These are `stl`, `step`, `iges`, `svg`, `vspscript`, `json` and `md`. An unknown name is an error that lists the available ones. |
 | `--guided` | Also print the parameter walkthrough: every parameter, value, unit and source, then the notes. |
 
-The files written: `airframe.stl` (only if `stl` is among the formats) and, **always**, `oml-report.json` and
+The files written: `airframe.stl`, `airframe.step`, `airframe.igs`, `three-view.svg`, `airframe.vspscript` (each only if its format is listed; all by default) and, **always**, `oml-report.json` and
 `oml-report.md` (all parameters with sources, notes, CG cases, stability, fuel, gear and area-rule results), whatever
 `--formats` says. The command prints one summary line (name, class, takeoff mass, aft-CG static margin) and the path
 of each file. `acd oml` stops with an error if the project has no feasible design point.
 
 The figures on the example page come from the same library call (`acd_oml::design`) through a test of the
-crate, so that the guide can quote them; they match what `acd oml` reports. The other exports are used from Rust
+crate, so that the guide can quote them; they match what `acd oml` reports. The exports can also be called from Rust
 (for example `acd_oml::export::step::step(&design.airframe, true, true)`).
 
 ## Exports
