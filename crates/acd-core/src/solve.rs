@@ -107,6 +107,9 @@ pub struct Solution {
     /// (report only) for the tables the project has.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub depth: Option<crate::depth::Depth>,
+    /// Every check of every report-only section in one list (see `checks.rs`). Report only.
+    #[serde(default)]
+    pub design_checks: crate::checks::DesignChecks,
 }
 
 fn linspace(a: f64, b: f64, n: usize) -> Vec<f64> {
@@ -653,6 +656,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         name: p.name.clone(),
         performance,
         depth: None,
+        design_checks: Default::default(),
         notes,
         component_weights,
         stability,
@@ -693,6 +697,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         Some(Err(e)) => sol.notes.push(format!("Materials trade failed: {e}")),
         None => {}
     }
+    sol.design_checks = crate::checks::collect(&sol);
     sol
 }
 

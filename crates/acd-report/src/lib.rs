@@ -945,6 +945,12 @@ pub fn write_all(
             Format::Csv => {
                 put("curve.csv", curve_csv(r).as_bytes())?;
                 put("surface.csv", surface_csv(r).as_bytes())?;
+                if !r.solution.design_checks.is_empty() {
+                    put(
+                        "design_checks.csv",
+                        r.solution.design_checks.csv().as_bytes(),
+                    )?;
+                }
                 if let Some(c) = component_weights_csv(r) {
                     put("component_weights.csv", c.as_bytes())?;
                 }

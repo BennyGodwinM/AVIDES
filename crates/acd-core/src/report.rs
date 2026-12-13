@@ -503,6 +503,38 @@ fn performance_html(perf: &crate::performance::Performance) -> String {
 }
 
 /// "Static stability" section: tail sizing, neutral point, static margin, derivatives, checks.
+/// Summary of every section check, with the failing and warning ones listed first.
+fn design_checks_html(d: &crate::checks::DesignChecks) -> String {
+    use crate::checks::CheckStatus;
+    let mut h = String::from("<h2>Design checks</h2>");
+    let _ = write!(h, "<p id='design-checks'>{}.</p>", esc(&d.summary()));
+    let mut rows: Vec<&crate::checks::DesignCheck> = d.checks.iter().collect();
+    rows.sort_by_key(|c| match c.status {
+        CheckStatus::Fail => 0,
+        CheckStatus::Warn => 1,
+        CheckStatus::Pass => 2,
+    });
+    h.push_str("<table><tr><th>Section</th><th>Check</th><th>Value</th><th>Expected</th><th>Status</th></tr>");
+    for c in rows {
+        let style = match c.status {
+            CheckStatus::Fail => " style='color:#b00020;font-weight:bold'",
+            CheckStatus::Warn => " style='color:#a05a00'",
+            CheckStatus::Pass => "",
+        };
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td{style}>{}</td></tr>",
+            esc(&c.section),
+            esc(&c.name),
+            c.value_text(),
+            esc(&c.range_text()),
+            c.status.label()
+        );
+    }
+    h.push_str("</table>");
+    h
+}
+
 fn stability_html(s: &crate::stability::StabilityReport) -> String {
     let mut h = String::from("<h2>Static stability (design level)</h2><table>");
     for (k, v) in s.rows() {
@@ -1195,6 +1227,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
     );
     for n in &s.notes {
         let _ = write!(h, "<p><i>Note: {}</i></p>", esc(n));
+    }
+    if !s.design_checks.is_empty() {
+        h.push_str(&design_checks_html(&s.design_checks));
     }
     h.push_str("<h2>Constraint diagram</h2>");
     h.push_str(&diagram_svg(p, s, u));

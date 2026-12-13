@@ -280,6 +280,18 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "overview.design_checks",
+        title: "Design checks",
+        summary: "One pass, warn and fail count over every report-only section the project has (stability, balance, landing gear, supersonic, solar, carrier, IR signature, powertrain, family, multi-mission, aeroelastics), with each failing check listed.",
+        typical: "A fail is a hard limit missed (for example a negative static margin or a flutter speed below 1.15 VD). A warn is outside the usual range for the class, not a limit. Run acd run --strict to exit with status 1 when any check fails.",
+        effect: "Reported only: the list is gathered from the finished sections. No check changes the sizing or the optimizer, so a failing check never moves the design point.",
+        pitfalls: "A section with no table in the project contributes no checks, so 0 fail can mean nothing was checked. Warn thresholds are the section's own, taken as they are.",
+        source: "Each check cites its own section; docs/workflow/design-checks.md.",
+        related: &["overview.kpi.driver", "buildup.landing_gear"],
+        doc: "workflow/design-checks.md",
+        ..E
+    },
+    Topic {
         key: "overview.kpi.ld",
         title: "Cruise L/D",
         summary: "Lift-to-drag ratio of the cruise legs at the design wing loading.",
