@@ -125,7 +125,7 @@ def _fill(where: str, raw: dict, spec: dict, dims: dict) -> dict:
 # must fail loudly with its name, never be ignored (a silently ignored field gives a result
 # that differs from the Rust one without warning).
 
-# `component_weights` and `subsystems` are Rust-side report-only tables; they never affect sizing, so they are accepted and ignored.
+# `component_weights`, `stability` and `subsystems` are Rust-side report-only tables; they never affect sizing, so they are accepted and ignored.
 TOP_LEVEL = {
     "name",
     "units",
@@ -144,6 +144,7 @@ TOP_LEVEL = {
     "aero_cfd",
     "component_weights",
     "subsystems",
+    "stability",
 }
 METHODS = ("mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam")
 STALL_CONFIGS = ("clean", "takeoff", "landing")
