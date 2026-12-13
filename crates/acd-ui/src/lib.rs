@@ -1,3 +1,4 @@
+mod files;
 mod help;
 mod surface3d;
 mod tab_diagram;
@@ -80,6 +81,15 @@ impl Tab {
         (Tab::Tools, "Tools"),
         (Tab::Report, "Reports"),
     ];
+
+    /// Tabs shown in the tab bar. The optimizer and external-tool tabs start Python and other
+    /// programs, which an iPad cannot do, so they are hidden there (see `touch::companion_note`).
+    fn shown() -> Vec<(Tab, &'static str)> {
+        Self::ALL
+            .into_iter()
+            .filter(|(t, _)| !(touch::forced() && matches!(t, Tab::Optimizer | Tab::Tools)))
+            .collect()
+    }
 }
 
 #[derive(PartialEq, Clone, Copy)]
@@ -118,6 +128,8 @@ struct App {
     solving: bool,
     last_solve_ms: f64,
     path_text: String,
+    /// In-app project browser (iOS / `ACD_UI_TOUCH=1`), replacing the native file dialogs.
+    browser: Option<files::Browser>,
     status: String,
     view: surface3d::View,
     surface_pick: Option<(f64, f64)>,
@@ -156,6 +168,12 @@ impl App {
             Some("diagram") => Tab::Diagram,
             _ => Tab::Overview,
         };
+        touch::init();
+        let tab = if Tab::shown().iter().any(|(t, _)| *t == tab) {
+            tab
+        } else {
+            Tab::Overview
+        };
         let dark = match std::env::var("ACD_THEME").as_deref() {
             Ok("light") => false,
             Ok("dark") => true,
@@ -175,12 +193,21 @@ impl App {
             solving: false,
             last_solve_ms: 0.0,
             path_text: String::new(),
+            browser: files::docs_dir().map(|d| {
+                files::seed(&d, EXAMPLE);
+                let mut b = files::Browser::new(d);
+                // Screenshot aid: ACD_UI_PROJECTS=1 starts with the browser open.
+                b.open = std::env::var_os("ACD_UI_PROJECTS").is_some();
+                b
+            }),
             status: "Example project loaded.".into(),
             view: surface3d::View::default(),
             surface_pick: None,
             pareto: Default::default(),
             mdo: Default::default(),
-            updater: updater::Updater::start(std::env::var_os("ACD_UI_SELFTEST").is_some()),
+            updater: updater::Updater::start(
+                std::env::var_os("ACD_UI_SELFTEST").is_some() || touch::forced(),
+            ),
             tools: Default::default(),
             report: Default::default(),
             requirements: Default::default(),
@@ -217,11 +244,45 @@ impl App {
         }
     }
 
-    fn save(&mut self, path: PathBuf) {
+    /// The project as TOML, exactly as the desktop app writes it.
+    fn project_toml(&self) -> Result<String, String> {
         let mut p = self.project.clone();
         p.units = self.units;
-        self.status = match toml::to_string_pretty(&p)
-            .map_err(|e| e.to_string())
+        toml::to_string_pretty(&p).map_err(|e| e.to_string())
+    }
+
+    fn browser_action(&mut self, a: files::Action) {
+        let Some(dir) = self.browser.as_ref().map(|b| b.dir().to_path_buf()) else {
+            return;
+        };
+        let made = match a {
+            files::Action::Close => return,
+            files::Action::Open(p) => Ok(p),
+            files::Action::New(n) => files::create(&dir, &n, EXAMPLE),
+            files::Action::SaveCurrent(n) => self
+                .project_toml()
+                .and_then(|t| files::create(&dir, &n, &t)),
+        };
+        match made {
+            Ok(p) => {
+                self.load(p);
+                if let Some(b) = &mut self.browser {
+                    b.message.clear();
+                    b.open = false;
+                    b.refresh();
+                }
+            }
+            Err(e) => {
+                if let Some(b) = &mut self.browser {
+                    b.message = e;
+                }
+            }
+        }
+    }
+
+    fn save(&mut self, path: PathBuf) {
+        self.status = match self
+            .project_toml()
             .and_then(|t| std::fs::write(&path, t).map_err(|e| e.to_string()))
         {
             Ok(()) => format!("Saved {}", path.display()),
@@ -275,6 +336,20 @@ impl App {
                     self.set_project(Project::from_toml(EXAMPLE).unwrap(), "Example project loaded.".into());
                 }
             });
+            if self.browser.is_some() {
+                ui.horizontal(|ui| {
+                    if ui.button("Projects…").clicked() {
+                        if let Some(b) = &mut self.browser {
+                            b.open = true;
+                            b.refresh();
+                        }
+                    }
+                    let can = !self.path_text.is_empty();
+                    if ui.add_enabled(can, egui::Button::new("Save")).clicked() {
+                        self.save(PathBuf::from(self.path_text.clone()));
+                    }
+                });
+            } else {
             ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.toml").desired_width(if touch::is_touch() { ui.available_width() - 200.0 } else { 150.0 }));
                 if ui.button("Load").clicked() && !self.path_text.is_empty() {
@@ -284,6 +359,7 @@ impl App {
                     self.save(PathBuf::from(self.path_text.clone()));
                 }
             });
+            }
             combo(ui, "New from class").selected_text("choose…").show_ui(ui, |ui| {
                 for &c in library::classes() {
                     if ui.selectable_label(false, c.label()).clicked() {
@@ -527,30 +603,34 @@ impl App {
                         egui::Label::new(RichText::new(&self.project.name).color(p.dim)).truncate(),
                     );
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                        let running = self.mdo.is_running();
-                        let label = if running {
-                            "Optimizing…"
-                        } else {
-                            "▶ Optimize"
-                        };
-                        let label = if compact && !running { "▶" } else { label };
-                        let opt =
-                            egui::Button::new(RichText::new(label).strong().color(Color32::WHITE))
-                                .fill(p.accent)
-                                .corner_radius(CornerRadius::same(14))
-                                .min_size(vec2(0.0, touch::target_h(26.0)));
-                        if ui
-                            .add_enabled(!running, opt)
-                            .on_hover_text(
-                                "Run the OpenMDAO optimizer on this project in the background",
+                        // The optimizer needs Python, so it is a Mac/PC companion feature.
+                        if !touch::forced() {
+                            let running = self.mdo.is_running();
+                            let label = if running {
+                                "Optimizing…"
+                            } else {
+                                "▶ Optimize"
+                            };
+                            let label = if compact && !running { "▶" } else { label };
+                            let opt = egui::Button::new(
+                                RichText::new(label).strong().color(Color32::WHITE),
                             )
-                            .on_disabled_hover_text(
-                                "An optimizer run is in progress; see the Optimizer tab",
-                            )
-                            .clicked()
-                        {
-                            self.mdo.request_run();
-                            self.tab = Tab::Optimizer;
+                            .fill(p.accent)
+                            .corner_radius(CornerRadius::same(14))
+                            .min_size(vec2(0.0, touch::target_h(26.0)));
+                            if ui
+                                .add_enabled(!running, opt)
+                                .on_hover_text(
+                                    "Run the OpenMDAO optimizer on this project in the background",
+                                )
+                                .on_disabled_hover_text(
+                                    "An optimizer run is in progress; see the Optimizer tab",
+                                )
+                                .clicked()
+                            {
+                                self.mdo.request_run();
+                                self.tab = Tab::Optimizer;
+                            }
                         }
                         let guide = egui::Button::new(
                             RichText::new(if compact { "?" } else { "? Guide" }).strong(),
@@ -602,7 +682,7 @@ impl App {
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 2.0;
-                            for (t, label) in Tab::ALL {
+                            for (t, label) in Tab::shown() {
                                 let selected = t == self.tab;
                                 let font = egui::FontId::proportional(13.5);
                                 let galley = ui.painter().layout_no_wrap(
@@ -863,13 +943,13 @@ impl eframe::App for App {
             if !self.results.is_empty() {
                 *n += 1;
                 let step = (*n / 8) as usize;
-                if let Some((t, _)) = Tab::ALL.get(step) {
+                if let Some((t, _)) = Tab::shown().get(step) {
                     self.tab = *t;
                     ctx.request_repaint();
                 } else {
                     eprintln!(
                         "ACD_UI_SELFTEST: visited {} tabs without a panic",
-                        Tab::ALL.len()
+                        Tab::shown().len()
                     );
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
@@ -896,6 +976,12 @@ impl eframe::App for App {
         self.busy_line(ctx, strip, busy);
         self.status_bar(ctx, busy);
         self.sidebar(ctx);
+        if let Some(b) = &mut self.browser {
+            let cur = (!self.path_text.is_empty()).then(|| PathBuf::from(&self.path_text));
+            if let Some(a) = b.show(ctx, cur.as_deref()) {
+                self.browser_action(a);
+            }
+        }
 
         let p = theme::pal(ctx);
         let mut jump = None;

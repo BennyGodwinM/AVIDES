@@ -80,6 +80,15 @@ pub struct State {
 
 impl Default for State {
     fn default() -> Self {
+        if let Some(d) = crate::files::docs_dir() {
+            // iPad: reports sit next to the projects, so the Files app shows both.
+            return State {
+                sel: Selection::default(),
+                dir: d.join("Reports").display().to_string(),
+                rx: None,
+                outcome: None,
+            };
+        }
         let base = std::env::var_os("USERPROFILE")
             .or_else(|| std::env::var_os("HOME"))
             .map(PathBuf::from)
@@ -223,7 +232,9 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                 for f in files {
                     ui.monospace(f.display().to_string());
                 }
-                if ui.button("Open folder").clicked() {
+                if crate::touch::forced() {
+                    ui.weak("Find the files in the Files app under On My iPad > Aircraft Designer > Reports.");
+                } else if ui.button("Open folder").clicked() {
                     open_folder(Path::new(state.dir.trim()));
                 }
             }
@@ -233,6 +244,8 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             }
             None => {}
         }
+
+        crate::touch::companion_note(ui);
 
         // Live preview.
         let ui = &mut cols[1];

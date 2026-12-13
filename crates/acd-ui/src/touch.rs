@@ -145,3 +145,17 @@ pub fn style(s: &mut egui::Style) {
         }
     }
 }
+
+/// Shown in place of features that need another program (OpenMDAO, SU2, XFOIL, file manager).
+pub fn companion_note(ui: &mut egui::Ui) {
+    if !forced() {
+        return;
+    }
+    egui::Frame::group(ui.style()).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.label(egui::RichText::new("Runs on a Mac/PC companion").strong());
+        ui.label(
+            "The OpenMDAO optimizer, the external analysis tools (SU2, XFOIL, OpenVSP and others) and automatic updates start other programs, which an iPad does not allow. Run them in the desktop app on a Mac or PC; the project file is the same, so copy it across with the Files app.",
+        );
+    });
+}
