@@ -1131,6 +1131,112 @@ fn depth_pdf(b: &mut Builder, dp: &acd_core::depth::Depth, cw: f64) {
     }
 }
 
+/// Horizontal tornado bars of the takeoff-mass change: input lowered (blue) and raised (orange).
+fn tornado_figure(
+    pg: &mut Page,
+    r: &ReportInput,
+    rows: &[&acd_trades::TornadoEntry],
+    x: f64,
+    y: f64,
+    w: f64,
+) -> f64 {
+    use acd_trades::Out;
+    let lw = 190.0;
+    let rw = 60.0;
+    let bw = w - lw - rw;
+    let rel = |v: Option<f64>, base: f64| v.map(|v| 100.0 * (v / base - 1.0));
+    let mx = rows
+        .iter()
+        .flat_map(|e| {
+            let f = e.effect(Out::W0);
+            [rel(f.low, f.base), rel(f.high, f.base)]
+        })
+        .flatten()
+        .fold(1.0_f64, |a, v| a.max(v.abs()));
+    let mx = [2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0]
+        .into_iter()
+        .find(|s| *s >= mx)
+        .unwrap_or(mx);
+    let cx = x + lw + bw / 2.0;
+    let k = bw / 2.0 / mx;
+    let rh = 15.0;
+    for t in [-1.0, -0.5, 0.0, 0.5, 1.0] {
+        let gx = cx + t * mx * k;
+        pg.line(
+            gx,
+            y + 10.0,
+            gx,
+            y + 12.0 + rows.len() as f64 * rh,
+            GRID,
+            0.5,
+        );
+        pg.text_center(
+            gx,
+            y + 6.0,
+            &format!("{:+.0}%", t * mx).replace("+0%", "0%"),
+            Font::Regular,
+            6.5,
+            MUTED,
+        );
+    }
+    for (i, e) in rows.iter().enumerate() {
+        let ry = y + 12.0 + i as f64 * rh;
+        let f = e.effect(Out::W0);
+        pg.text(
+            x,
+            ry + 10.0,
+            &fit(&e.param.label, Font::Regular, 7.5, lw - 56.0),
+            Font::Regular,
+            7.5,
+            INK,
+        );
+        pg.text_right(
+            x + lw - 6.0,
+            ry + 10.0,
+            &fit(
+                &r.param_text(e.param.dim, e.param.value),
+                Font::Regular,
+                7.0,
+                52.0,
+            ),
+            Font::Regular,
+            7.0,
+            MUTED,
+        );
+        for (v, col) in [
+            (rel(f.low, f.base), palette(0)),
+            (rel(f.high, f.base), palette(1)),
+        ] {
+            if let Some(v) = v {
+                let wbar = v * k;
+                let (bx, bwid) = if wbar >= 0.0 {
+                    (cx, wbar)
+                } else {
+                    (cx + wbar, -wbar)
+                };
+                pg.rect(bx, ry + 2.5, bwid.max(0.6), rh - 6.0, Some(col), None);
+            }
+        }
+        pg.text_right(
+            x + w,
+            ry + 10.0,
+            &f.elasticity.map_or("-".into(), |e| format!("e {e:+.2}")),
+            Font::Regular,
+            7.0,
+            INK,
+        );
+    }
+    pg.line(
+        cx,
+        y + 10.0,
+        cx,
+        y + 12.0 + rows.len() as f64 * rh,
+        MUTED,
+        0.6,
+    );
+    y + 12.0 + rows.len() as f64 * rh + 4.0
+}
+
 /// Full multi-page buildup report.
 pub fn buildup(r: &ReportInput) -> Vec<u8> {
     let s = r.solution;
@@ -1565,6 +1671,80 @@ pub fn buildup(r: &ReportInput) -> Vec<u8> {
         b.table(&cols, &rows, 7.5);
         let y = b.y;
         b.page().text(MX, y, &format!("{} non-dominated designs of {} feasible candidates. Bold row: best weighted-sum score.", pr.front.len(), pr.candidates_evaluated), Font::Italic, 7.0, MUTED);
+    }
+    if let Some(t) = r.tornado {
+        use acd_trades::Out;
+        b.new_page();
+        b.section(&format!(
+            "Sensitivity: every input changed by -{0:.0}% and +{0:.0}% (takeoff mass)",
+            t.delta * 100.0
+        ));
+        let rows = tornado_top(t, 14);
+        let y = b.y;
+        let end = tornado_figure(b.page(), r, &rows, MX, y, cw);
+        b.y = end + 6.0;
+        let m = |o: Out, v: f64| {
+            let (x, u) = r.out(o, v);
+            format!("{} {u}", sig3(x)).trim().to_string()
+        };
+        let cols = vec![
+            col("Input", 170.0, false),
+            col("Baseline", 70.0, true),
+            col("W0 (input low)", 82.0, true),
+            col("W0 (input high)", 82.0, true),
+            col("Elast. W0", 50.0, true),
+            col("Elast. fuel", 50.0, true),
+        ];
+        let trs: Vec<Row> = rows
+            .iter()
+            .map(|e| {
+                let f = e.effect(Out::W0);
+                Row::new(vec![
+                    e.param.label.clone(),
+                    r.param_text(e.param.dim, e.param.value),
+                    f.low.map_or("n/a".into(), |v| m(Out::W0, v)),
+                    f.high.map_or("n/a".into(), |v| m(Out::W0, v)),
+                    f.elasticity.map_or("-".into(), |v| format!("{v:+.3}")),
+                    e.effect(Out::Fuel)
+                        .elasticity
+                        .map_or("-".into(), |v| format!("{v:+.3}")),
+                ])
+            })
+            .collect();
+        b.table(&cols, &trs, 7.5);
+        let y = b.y;
+        b.page().text(
+            MX,
+            y,
+            "Elasticity e = d ln y / d ln x: percent change of the output for 1 percent change of the input. Design point re-optimised for every case.",
+            Font::Italic,
+            7.0,
+            MUTED,
+        );
+        b.y += 12.0;
+        if let Some(g) = r.growth {
+            b.section("What drives takeoff weight (growth factors)");
+            let cols = vec![
+                col("Driver", 120.0, false),
+                col("Change of W0", 90.0, true),
+                col("Per", 230.0, false),
+                col("Elasticity", 62.0, true),
+            ];
+            let grs: Vec<Row> = growth_rows(r, g)
+                .into_iter()
+                .map(|c| Row::new(c.to_vec()))
+                .collect();
+            b.table(&cols, &grs, 7.5);
+            let y = b.y;
+            b.page().text(
+                MX,
+                y,
+                "Partials of the weight closure at the design point (Roskam, Airplane Design Part I, Sec. 2.7; Raymer, Sec. 19.5), sorted by absolute elasticity.",
+                Font::Italic,
+                7.0,
+                MUTED,
+            );
+        }
     }
     footer(&mut b.doc, &s.name);
     b.doc.finish()

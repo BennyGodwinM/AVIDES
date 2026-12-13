@@ -31,9 +31,9 @@ pub const STEPS: &[Step] = &[
         topic: "surface.reading",
     },
     Step {
-        title: "5  Run the trade study",
-        text: "On the Trade study tab choose two or more objectives to see which designs cannot be improved on one without losing on another.",
-        topic: "pareto.trade_study",
+        title: "5  Run the trade studies",
+        text: "On the Trade study tab choose two or more objectives to see which designs cannot be improved on one without losing on another. The Sensitivity tab shows which inputs drive the weight (tornado), carpet plots of any two inputs, and the weight growth factors.",
+        topic: "trades.overview",
     },
     Step {
         title: "6  Try the optimizer",
