@@ -22,6 +22,7 @@ k = 0.07
 cruise_lift_fraction = 0.4
 
 [requirements]
+parasite_coefficient = 0.011   # clean-body value with the wing cd0 below (NDARC trends are whole-aircraft drag areas)
 engines = 2
 oei_hover_fraction = 0.0
 vertical_climb_rate = 2.5

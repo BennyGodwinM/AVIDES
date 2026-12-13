@@ -31,6 +31,7 @@ hover_delta_isa = 26.0
 engine_lapse_exponent = 0.8     # ASSUMED: typical turboshaft power lapse (rho/rho0)^0.8
 transmission_efficiency = 0.95  # ASSUMED: gearbox, cross-shaft and accessory losses
 max_speed = 141.0               # Wikipedia AW609: max cruise 275 kn
+parasite_coefficient = 0.011   # calibrated with the earlier default; the NDARC tiltrotor trend (0.055) is used in aw609_ndarc.toml
 engines = 2                     # 2 x PT6C-67A (Wikipedia AW609 specs)
 oei_hover_fraction = 0.0        # not modelled: no published OEI hover weight
 cruise_speed = 128.6            # Wikipedia AW609 specs: 463 km/h at the 1,389 km range point

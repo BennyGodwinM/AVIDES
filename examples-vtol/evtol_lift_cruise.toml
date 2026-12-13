@@ -23,6 +23,7 @@ cd0 = 0.028
 k = 0.05
 
 [requirements]
+parasite_coefficient = 0.011   # clean-body value with the wing cd0 below (NDARC trends are whole-aircraft drag areas)
 engines = 8
 oei_hover_fraction = 1.0
 oei_rating = 1.0
