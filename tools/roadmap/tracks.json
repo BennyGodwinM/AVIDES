@@ -22,7 +22,16 @@
    "docs": "12-18",
    "dep": [],
    "note": "Black OLED theme in progress",
-   "cap": 70
+   "cap": 70,
+   "keywords": [
+    "theme",
+    "oled",
+    "requirement",
+    "su2",
+    "cfd",
+    "updater",
+    "far "
+   ]
   },
   {
    "name": "Native Rust optimizer",
@@ -34,7 +43,12 @@
    "verify": "12-16",
    "docs": "12-17",
    "dep": [],
-   "note": "Feeds iPad"
+   "note": "Feeds iPad",
+   "keywords": [
+    "acd-opt",
+    "native optimizer",
+    "slsqp"
+   ]
   },
   {
    "name": "Logo and icons",
@@ -46,7 +60,11 @@
    "verify": "12-14",
    "docs": "12-14",
    "dep": [],
-   "note": "Feeds Mac and iPad icons"
+   "note": "Feeds Mac and iPad icons",
+   "keywords": [
+    "logo",
+    "icon assets"
+   ]
   },
   {
    "name": "Release, CI and notes",
@@ -59,7 +77,12 @@
    "verify": "12-14",
    "docs": "12-14",
    "dep": [],
-   "note": ""
+   "note": "",
+   "keywords": [
+    "release v",
+    "release notes",
+    "ci:"
+   ]
   },
   {
    "name": "User guides",
@@ -72,7 +95,12 @@
    "verify": "12-19",
    "docs": "12-19",
    "dep": [],
-   "note": "Tracks every feature"
+   "note": "Tracks every feature",
+   "keywords": [
+    "docs:",
+    "docs refresh",
+    "user guide"
+   ]
   },
   {
    "name": "OpenVSP, AVL, XFOIL tools",
@@ -85,7 +113,13 @@
    "verify": "12-17",
    "docs": "12-18",
    "dep": [],
-   "note": "Includes static stability"
+   "note": "Includes static stability",
+   "keywords": [
+    "openvsp",
+    "avl",
+    "xfoil",
+    "stability"
+   ]
   },
   {
    "name": "OpenMDAO analysis tools",
@@ -98,7 +132,15 @@
    "verify": "12-17",
    "docs": "12-18",
    "dep": [],
-   "note": ""
+   "note": "",
+   "keywords": [
+    "openmdao",
+    "openaerostruct",
+    "pyoptsparse",
+    "pycycle",
+    "dymos",
+    "openconcept"
+   ]
   },
   {
    "name": "Design through to OML",
@@ -113,7 +155,11 @@
    "dep": [
     "OpenVSP, AVL, XFOIL tools"
    ],
-   "note": "Needs OpenVSP"
+   "note": "Needs OpenVSP",
+   "keywords": [
+    "oml",
+    "outer mold"
+   ]
   },
   {
    "name": "Rotorcraft and tilt-rotor",
@@ -125,7 +171,13 @@
    "verify": "12-18",
    "docs": "12-18",
    "dep": [],
-   "note": ""
+   "note": "",
+   "keywords": [
+    "rotor",
+    "vtol",
+    "vertical-lift",
+    "tilt"
+   ]
   },
   {
    "name": "Mission editor, reviews, scripting",
@@ -139,7 +191,13 @@
    "verify": "12-17",
    "docs": "12-18",
    "dep": [],
-   "note": ""
+   "note": "",
+   "keywords": [
+    "mission editor",
+    "review package",
+    "scripting",
+    "plugin"
+   ]
   },
   {
    "name": "Loads, structures, subsystems",
@@ -155,7 +213,17 @@
    "verify": "12-18",
    "docs": "12-18",
    "dep": [],
-   "note": ""
+   "note": "",
+   "keywords": [
+    "loads",
+    "gust",
+    "v-n",
+    "structure",
+    "subsystem",
+    "propulsion integration",
+    "noise",
+    "emission"
+   ]
   },
   {
    "name": "Compliance matrix and learning",
@@ -169,7 +237,13 @@
    "verify": "12-17",
    "docs": "12-18",
    "dep": [],
-   "note": ""
+   "note": "",
+   "keywords": [
+    "compliance",
+    "traceability",
+    "learning",
+    "tutorial"
+   ]
   },
   {
    "name": "Aircraft database, uncertainty",
@@ -179,7 +253,12 @@
    "verify": "12-18",
    "docs": "12-18",
    "dep": [],
-   "note": "Just started"
+   "note": "Just started",
+   "keywords": [
+    "database",
+    "uncertainty",
+    "monte carlo"
+   ]
   },
   {
    "name": "Mac native",
@@ -197,7 +276,12 @@
    "dep": [
     "Logo and icons"
    ],
-   "note": "Needs notarised-style packaging, Mac CI"
+   "note": "Needs notarised-style packaging, Mac CI",
+   "keywords": [
+    "macos",
+    "mac ",
+    "dmg"
+   ]
   },
   {
    "name": "iPad app",
@@ -215,7 +299,12 @@
     "Native Rust optimizer",
     "Logo and icons"
    ],
-   "note": "Hardest platform: Metal, CPython, SU2"
+   "note": "Hardest platform: Metal, CPython, SU2",
+   "keywords": [
+    "ipad",
+    "ios",
+    "touch mode"
+   ]
   },
   {
    "name": "QUEUE: aeroelastics, model import, ML surrogates, cloud sync",
@@ -228,7 +317,13 @@
     "Loads, structures, subsystems",
     "OpenVSP, AVL, XFOIL tools"
    ],
-   "note": "Queued after current scope"
+   "note": "Queued after current scope",
+   "keywords": [
+    "aeroelastic",
+    "surrogate",
+    "cloud sync",
+    "model import"
+   ]
   }
  ]
 }

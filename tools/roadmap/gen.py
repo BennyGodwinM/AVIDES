@@ -3,7 +3,7 @@
 
 usage: gen.py OUT_DIR   (needs the `gh` CLI with GH_TOKEN; falls back to cached fixtures if offline)
 Track definitions (phases, planned dates, PR numbers, dependencies) live in tracks.json.
-PRs not listed in any track are ignored; add new PR numbers to tracks.json.
+PRs not listed are matched to a track by the keywords in tracks.json (title and branch name).
 Percent done = merged PRs plus partial credit for open ones (draft 40%, ready 70%).
 A track is at risk when it trails its planned pace by 25 points or more.
 """
@@ -17,11 +17,19 @@ def gh(path):
 
 prs = {}
 for p in gh(f"repos/{repo}/pulls?state=all&per_page=100&sort=updated&direction=desc"):
-    prs[p["number"]] = dict(open=p["state"] == "open", draft=p["draft"], merged=p["merged_at"] is not None)
+    prs[p["number"]] = dict(open=p["state"] == "open", draft=p["draft"], merged=p["merged_at"] is not None,
+                            text=(p["title"] + " " + p["head"]["ref"]).lower(), created=p["created_at"][5:10])
 releases = [(r["tag_name"], r["published_at"][5:10]) for r in gh(f"repos/{repo}/releases?per_page=30")]
 cfg = json.load(open(os.path.join(here, "tracks.json")))
 today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-8))).strftime("%m-%d")
 D = lambda s: datetime.date.fromisoformat("2026-" + s)
+# Auto-match PRs not listed in any track (created on or after 12-12) by title/branch keywords, first track wins.
+listed = {p for t in cfg["tracks"] for p in t["prs"]}
+for n, info in sorted(prs.items()):
+    if n in listed or info["created"] < "12-12": continue
+    for t in cfg["tracks"]:
+        if any(k in info["text"] for k in t.get("keywords", [])):
+            t["prs"] = t["prs"] + [n]; break
 out = []
 for t in cfg["tracks"]:
     ps = [p for p in t["prs"] if p in prs]
