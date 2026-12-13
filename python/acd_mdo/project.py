@@ -895,8 +895,8 @@ def normalise_structures(raw, loads_raw) -> dict | None:
             ld[k] = default if v is None else (str(v) if k in ("category", "gust") else _num("loads", k, v, None))
         if ld["category"] not in CATEGORY_NMAX:
             raise ProjectError(f"loads.category must be one of {sorted(CATEGORY_NMAX)}")
-        if ld["gust"] not in ("far", "raymer", "far25"):
-            raise ProjectError("loads.gust must be 'far', 'raymer' or 'far25'")
+        if ld["gust"] not in ("far", "raymer", "far25", "far25_continuous", "far25_envelope"):
+            raise ProjectError("loads.gust must be 'far', 'raymer', 'far25', 'far25_continuous' or 'far25_envelope'")
         for k in ("mlw_ratio", "mzfw_ratio"):
             if ld[k] is not None and not 0.0 < ld[k] <= 1.0:
                 raise ProjectError(f"loads.{k} must be in (0, 1]")
