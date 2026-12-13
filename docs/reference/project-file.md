@@ -255,6 +255,22 @@ Landing gear layout checks, report only (CLI, HTML report, JSON, `landing_gear.c
 | `wingtip_height`, `wing_span` | Lateral clearance; the span defaults to `[stability]` |
 | `main_tire_diameter`, `main_tire_width`, `main_tire_rated_load_kg`, `main_tire_pressure_kpa`, `surface` | Optional selected tire and surface for the rating and flotation first look |
 
+## `[supersonic]` (optional)
+
+Supersonic first look, report only (CLI, HTML report, JSON, `supersonic.csv`). See [Supersonic first look](../workflow/supersonic.md) and `examples/supersonic_fighter.toml`.
+
+| Key | Meaning |
+|---|---|
+| `[[supersonic.section]]` | Cross-section distribution, nose to tail, at least 5 rows: `station` (length) and total `area` (wing, tails, nacelles and body) |
+| `sweep_le_deg` | Required wing leading-edge sweep for Raymer Eq. 12.45 |
+| `ewd` | Wave-drag efficiency factor E_WD (1.0 is a Sears-Haack body; default 2.0, PLACEHOLDER) |
+| `inlet_capture_area` | Subtracted from the maximum area (default 0) |
+| `decay_coeff` | The 0.386 of Eq. 12.45 (Raymer: 0.2 gives better results) |
+| `mach_dd` | Drag-divergence Mach number (default 0.9, PLACEHOLDER) |
+| `cd_friction`, `cd_misc`, `cd_leaks_protuberances` | Terms of the supersonic CD0 buildup, Raymer Eq. 12.41 (default 0) |
+| `ref_area` | Reference area; default the sized wing area |
+| `mach` | Mach numbers of the drag table; default 0.8 to 2.2 |
+
 ## Optional tables for higher fidelity
 
 | Table | Purpose |

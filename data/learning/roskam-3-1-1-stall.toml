@@ -1,0 +1,27 @@
+id = "roskam-3-1-1-stall"
+title = "Stall-speed sizing: flaps down and flaps up"
+source = "Roskam, Airplane Design Part I: Preliminary Sizing of Airplanes (DARcorporation, 1985)"
+chapter = "Chapter 3, Sec. 3.1, Example 3.1.1"
+pages = "p. 92"
+given = [
+  "Stall speed 50 kt with landing flaps, CL max 2.0",
+  "Stall speed 60 kt clean, CL max 1.6",
+  "Sea-level standard density",
+]
+published = "Maximum W/S = 17.0 lbf/ft2 (flaps down) and 19.5 lbf/ft2 (flaps up); the lower one governs."
+look_at = "Two vertical stall limits on the Diagram tab; the left-most one is the wing-loading ceiling. Raise the landing-flap CL max to move the flaps-down line right."
+project = "roskam-3-1-1-stall.project.toml"
+
+[[check]]
+label = "W/S limit, flaps down 50 kt (psf)"
+kind = "max_wing_loading"
+constraint = "Stall 50 kt flaps down"
+book = 17.0
+tol = 0.005
+
+[[check]]
+label = "W/S limit, flaps up 60 kt (psf)"
+kind = "max_wing_loading"
+constraint = "Stall 60 kt clean"
+book = 19.5
+tol = 0.005

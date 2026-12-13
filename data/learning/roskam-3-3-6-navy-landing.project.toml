@@ -1,0 +1,68 @@
+name = "Roskam Part I military landing sizing (Sec. 3.3.6)"
+units = "imperial"
+objective = "takeoff_weight"
+method = "mattingly"
+
+[aero]
+cd0 = 0.03
+k1 = 0.05
+cl_max_clean = 1.0
+cl_max_takeoff = 1.0
+cl_max_landing = 1.0
+
+[propulsion]
+kind = "propeller"
+eta = 0.8
+lapse = "piston"
+
+[masses]
+payload = "2000 kg"
+fixed_fraction = 0.22
+wing_mass_per_area = 32.0
+engine_specific = 450.0
+fuel_reserve_factor = 1.06
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.97
+
+[[mission]]
+type = "cruise"
+name = "Cruise"
+range = "250 nmi"
+altitude = "10000 ft"
+speed = "200 kt"
+sfc = "0.5 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing"
+fraction = 0.995
+
+[[constraints]]
+name = "Shore landing"
+type = "stall"
+altitude = "0 m"
+speed = "90.5 kt"
+beta = 0.8
+
+[[constraints]]
+name = "Carrier landing"
+type = "stall"
+altitude = "0 m"
+speed = "126.1 kt"
+beta = 0.8
+
+[[constraints]]
+name = "Cruise 200 kt at 10 kft"
+type = "cruise"
+altitude = "10000 ft"
+speed = "200 kt"
+beta = 0.9
+
+[sweep]
+ws_min = "20 psf"
+ws_max = "130 psf"
+n_ws = 200
+n_loading = 80

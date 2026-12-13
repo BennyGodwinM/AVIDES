@@ -172,6 +172,7 @@ TOP_LEVEL = {
     "solar",
     "alt_mission",  # report-only multi-mission envelope (Rust: acd run); ignored here
     "landing_gear",
+    "supersonic",
 }
 METHODS = ("mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam")
 STALL_CONFIGS = ("clean", "takeoff", "landing")
