@@ -11,10 +11,12 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ### Added
 - AVL vortex-lattice and XFOIL airfoil tools (`acd tools run avl|xfoil`, Tools tab): AVL gives the neutral point, static margin, CL-alpha, Cm-alpha, Cn-beta, Cl-beta and damping derivatives of the sized wing with tails sized from volume coefficients; XFOIL gives CL-max, lift slope, zero-lift angle, minimum drag and moment of the wing section at the cruise Reynolds number. New `[tools.inputs]` keys (tail volumes, tail arm, cg_frac_mac, dihedral, airfoil_naca) and `[tools.airfoil]`. Verified against AVL 3.40 and XFOIL 6.99 runs; neither is bundled yet.
+- Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
 
 ### Added
+- Help topic for the program cost model (DAPCA IV) behind the "Program cost" editor rows.
 - CFD response surface for the optimizer: `acd tools su2-doe project.toml --points 20` runs SU2 over a Latin-hypercube of aspect ratio, leading-edge sweep and thickness, fits a quadratic surface of CD0 and K1 and prints an `[aero_cfd]` block with `[aero_cfd.surrogate]`. When the optimizer varies wing geometry, the surface replaces the analytic CD0/K1 scaling and the wave-drag term (Python engine; Rust validates the table). `acd tools run su2 --deck-only` and the Tools tab now honour `[tools.cfd]`.
 - Editor section "CFD drag polar" for `[aero_cfd]`, and on the Tools tab SU2 gets "Apply the fitted polar to the project when a run finishes" (on by default) plus an "Apply to project now" button: one click runs SU2 and feeds the constraint diagram and optimizer. New help topic.
 - `[aero_cfd]` project table (cd0, k1, optional cl_alpha_per_deg and source) takes the CFD polar from the SU2 tool as the sizing polar in the constraint diagram, Pareto sweep and OpenMDAO engine (Python parity and golden fixture included); `acd tools run su2` prints the block to paste.

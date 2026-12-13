@@ -328,6 +328,18 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "constraint.requirements_browser",
+        title: "Requirements tab",
+        summary: "Browse the requirements library: each requirement's wording, values, source paragraph, the rules it follows and the constraint it maps to.",
+        equation: "",
+        symbols: &[],
+        effect: "Nothing here changes your project. A green line says the open project already has a matching constraint; an amber line says it does not, and Editor, Requirements sets adds the usual cases.",
+        pitfalls: "SPEC means the number is printed in the cited specification. PROGRAM means the specification only defines the quantity and the program sets the value, so check it against your own requirement. MIL-STD-3013 is the 2003 text; later revisions were not available.",
+        source: "MIL-STD-3013 (2003) and the textbooks listed under Sources in the tab.",
+        related: &["constraint.requirements"],
+        ..E
+    },
+    Topic {
         key: "constraint.requirements",
         title: "MIL-STD-3013 definitions",
         summary: "Replaces your takeoff, landing, ceiling, maximum-speed and turn cases by the military specification's definitions of those cases.",
@@ -337,6 +349,23 @@ pub const TOPICS: &[Topic] = &[
         pitfalls: "A takeoff distance written for a plain ground roll can become infeasible over a 50 ft obstacle. The editor then says what distance first works. The set is the class's, e.g. fighter, trainer, transport.",
         source: "MIL-STD-3013 (2003), definitions of the cases; see the requirements library for paragraph citations.",
         related: &["constraint.takeoff_roll", "constraint.landing_roll", "constraint.specific_excess_power"],
+        ..E
+    },
+    Topic {
+        key: "mdo.cost",
+        title: "Program cost model (DAPCA IV)",
+        summary: "Research, development, test and evaluation plus flyaway cost per aircraft, from the empty weight, maximum speed, production quantity and engine count.",
+        equation: "H_E = 5.18 W_e^0.777 V^0.894 Q^0.163 hours, similarly tooling, manufacturing and quality hours\ncost = sum(hours x wrap rate) + development support + flight test + materials + engines + avionics",
+        symbols: &[
+            ("W_e", "empty weight (lb in the book's fits)"),
+            ("V", "maximum speed"),
+            ("Q", "production quantity"),
+            ("wrap rate", "fully burdened cost of an hour of labour (2012 USD)"),
+        ],
+        effect: "The cost objective of the OpenMDAO optimizer and the cost axis of the trade study use these inputs. Material and modern-design factors multiply the hours; escalation moves the 2012 dollars to the year wanted.",
+        pitfalls: "The fits were made on 1970s to 2000s aircraft, so treat the result as a ranking between designs, not a price quote. The maximum speed defaults to the fastest enabled constraint.",
+        source: "Raymer, Aircraft Design: A Conceptual Approach, 6th ed., Ch. 18, Eqs. 18.1 to 18.9.",
+        related: &["constraint.balanced_field"],
         ..E
     },
     Topic {
