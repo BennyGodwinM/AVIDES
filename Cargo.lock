@@ -171,10 +171,12 @@ version = "0.6.1"
 dependencies = [
  "acd-core",
  "acd-mdo",
+ "acd-oml",
  "acd-prop",
  "acd-report",
  "acd-requirements",
  "acd-tools",
+ "acd-uncertainty",
  "acd-update",
  "eframe",
  "egui_plot",

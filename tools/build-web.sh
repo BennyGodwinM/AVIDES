@@ -9,6 +9,7 @@ mkdir -p "$out"
 wasm-bindgen --target web --no-typescript --out-dir "$out" --out-name acd-ui \
   target/wasm32-unknown-unknown/release/acd-ui.wasm
 cp crates/acd-ui/web/index.html crates/acd-ui/web/manifest.webmanifest "$out/"
+sed "s/__BUILD__/$(git rev-parse --short HEAD 2>/dev/null || date +%s)/" crates/acd-ui/web/sw.js > "$out/sw.js"
 for f in favicon.ico favicon-32.png apple-touch-icon.png icon-256.png icon-1024.png avides-stacked-dark.png; do
   cp "assets/icons/$f" "$out/$f"
 done

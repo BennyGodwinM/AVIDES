@@ -226,10 +226,15 @@ pub fn resolve_dark(env: Option<&str>, pref: Option<bool>, system: Option<bool>)
 
 /// Saved preference (true = dark), if any.
 pub fn load_pref() -> Option<bool> {
+    #[cfg(target_arch = "wasm32")]
+    return crate::plat::web::local_get("avides.theme").and_then(|t| parse_pref(&t));
+    #[cfg(not(target_arch = "wasm32"))]
     parse_pref(&std::fs::read_to_string(config_file()?).ok()?)
 }
 
 pub fn save_pref(dark: bool) {
+    #[cfg(target_arch = "wasm32")]
+    crate::plat::web::local_set("avides.theme", if dark { "dark" } else { "light" });
     if let Some(f) = config_file() {
         if let Some(d) = f.parent() {
             let _ = std::fs::create_dir_all(d);

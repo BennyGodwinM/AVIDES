@@ -11,6 +11,7 @@ trades
 reports
 layout-and-oml
 calibration
+uncertainty
 stability
 performance-charts
 balance
