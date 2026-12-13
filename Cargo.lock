@@ -29,6 +29,7 @@ dependencies = [
  "acd-prop",
  "acd-report",
  "acd-tools",
+ "acd-uncertainty",
  "acd-update",
  "acd-versions",
  "clap",
@@ -174,6 +175,18 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "web-time",
+]
+
+[[package]]
+name = "acd-uncertainty"
+version = "0.6.0"
+dependencies = [
+ "acd-core",
+ "rayon",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
+ "toml",
 ]
 
 [[package]]

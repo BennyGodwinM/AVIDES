@@ -1,0 +1,22 @@
+Uncertainty analysis: seeded Monte Carlo and Latin hypercube over the project's [uncertainty] inputs, feasibility of a fixed design and the robust design point
+
+Usage: acd uncertainty [OPTIONS] <PROJECT>
+
+Arguments:
+  <PROJECT>  
+
+Options:
+      --samples <SAMPLES>          Number of samples (default: `[uncertainty] samples`, else 2000)
+      --seed <SEED>                Random seed (default: `[uncertainty] seed`, else 42). Same seed, same answer, on any thread count
+      --reliability <RELIABILITY>  Reliability target for the robust design and the report, for example 0.95
+      --sampling <SAMPLING>        Sampling scheme [possible values: lhs, mc]
+      --ws <WS>                    Wing loading of the fixed design to test, for example "70 psf" (default: the nominal optimum)
+      --loading <LOADING>          Thrust (or power) loading of the fixed design to test
+      --robust                     Also find the robust design: the lowest-mass point that meets the reliability target
+      --sobol                      Also compute Sobol indices (independent inputs only; costs n (d + 2) more solves)
+      --presets                    Use the standard distributions for this project when it has no `[uncertainty]` inputs
+      --list-parameters            List the project parameters that can be made uncertain and exit
+      --json                       Machine-readable output
+      --raw                        With --json, include every sample (inputs and outputs)
+      --si                         Show SI units instead of the project's
+  -h, --help                       Print help
