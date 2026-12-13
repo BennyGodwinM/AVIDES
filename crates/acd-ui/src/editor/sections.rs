@@ -352,6 +352,7 @@ pub fn propulsion(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                         _ => Propulsion::Propeller {
                             eta: 0.8,
                             lapse: PropLapse::Piston,
+                            eta_curve: vec![],
                             engine: None,
                         },
                     };
