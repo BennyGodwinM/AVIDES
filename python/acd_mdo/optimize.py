@@ -63,6 +63,38 @@ SCIPY_OPTIMIZERS = ("SLSQP", "COBYLA", "trust-constr")
 PYOPTSPARSE_OPTIMIZERS = ("IPOPT", "SNOPT", "SLSQP-pyoptsparse", "PSQP", "NSGA2", "ALPSO")
 ACTIVE_TOL = 1e-4
 
+PYOPTSPARSE_HELP = (
+    "pyOptSparse is not installed. It is not on PyPI as a wheel and has no Windows build, so the Windows app does not ship it; "
+    "install it from conda-forge (`conda install -c conda-forge pyoptsparse`, Linux/macOS) or build it from https://github.com/mdolab/pyoptsparse. "
+    "SNOPT additionally needs a licensed SNOPT library built into pyOptSparse; IPOPT needs a pyOptSparse built with IPOPT. "
+    "Use SLSQP (default), COBYLA or trust-constr otherwise."
+)
+
+
+def optimizer_status(name: str) -> str | None:
+    """None when `name` can run now, otherwise the reason it cannot."""
+    if name in SCIPY_OPTIMIZERS:
+        return None
+    try:
+        import pyoptsparse
+    except ImportError:
+        return PYOPTSPARSE_HELP
+    try:
+        pyoptsparse.OPT(name.replace("-pyoptsparse", ""))
+    except Exception as e:  # missing compiled library or licence
+        return f"pyOptSparse is installed but optimizer {name} is not usable in this build ({str(e).splitlines()[0] if str(e) else type(e).__name__})"
+    return None
+
+
+def capabilities() -> dict:
+    """Optimizers usable right now, with the reason for each one that is not."""
+    status = {n: optimizer_status(n) for n in SCIPY_OPTIMIZERS + PYOPTSPARSE_OPTIMIZERS}
+    return {
+        "optimizers": [n for n, r in status.items() if r is None],
+        "unavailable": {n: ("pyOptSparse not installed" if r == PYOPTSPARSE_HELP else r) for n, r in status.items() if r is not None},
+    }
+
+
 DEFAULTS = {
     "optimizer": "SLSQP",
     "tol": 1e-10,
@@ -223,11 +255,10 @@ def _driver(o: dict):
     if opt in SCIPY_OPTIMIZERS:
         d = om.ScipyOptimizeDriver(optimizer=opt, tol=o["tol"], maxiter=o["maxiter"], disp=False, singular_jac_behavior="ignore")
         return d
-    try:
-        d = om.pyOptSparseDriver(optimizer=opt.replace("-pyoptsparse", ""), print_results=False)
-    except Exception as e:  # pragma: no cover - depends on the install
-        raise MdoError(f"optimizer {opt} needs pyOptSparse, which is not available: {e}") from None
-    return d
+    reason = optimizer_status(opt)
+    if reason:
+        raise MdoError(f"optimizer {opt} is not available: {reason}")
+    return om.pyOptSparseDriver(optimizer=opt.replace("-pyoptsparse", ""), print_results=False)
 
 
 def build(p: dict, o: dict, start: dict, extra_constraints: dict | None = None) -> om.Problem:

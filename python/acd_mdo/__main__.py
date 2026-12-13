@@ -162,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
         import scipy
 
         from . import __version__
+        from .optimize import capabilities
 
         print(
             json.dumps(
@@ -171,6 +172,7 @@ def main(argv: list[str] | None = None) -> int:
                     "numpy": numpy.__version__,
                     "scipy": scipy.__version__,
                     "python": sys.version.split()[0],
+                    "capabilities": capabilities(),
                 }
             )
         )

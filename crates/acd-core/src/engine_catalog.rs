@@ -495,6 +495,7 @@ mod tests {
             eta: 0.8,
             lapse: crate::propulsion::PropLapse::PressureRatio,
             engine: Some("pt6a-34".into()),
+            eta_curve: vec![],
         };
         let r = scale(e, &p, 559.0 * 1.5, 1.0);
         assert!((r.mass_kg - 150.0 * 1.5).abs() < 1e-9);
