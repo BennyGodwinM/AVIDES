@@ -7,7 +7,7 @@
 //! about 1e-10); the optimizer is `acd_opt::slsqp`.
 //!
 //! [`unsupported`] says why a run needs the Python engine instead (extra design variables,
-//! Pareto and parametric studies, multistart, cost objective, other optimizers).
+//! Pareto and parametric studies, other optimizers).
 
 use crate::MdoError;
 use acd_core::atmosphere::G0;
@@ -42,7 +42,7 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
         ("design_variables", "extra design variables"),
         ("pareto", "Pareto studies"),
         ("parametric", "parametric studies"),
-        ("multistart", "multistart"),
+        ("cost", "cost options passed outside the project"),
         ("geometry", "geometry variables"),
         ("ws_bounds", "custom wing-loading bounds"),
         ("loading_bounds", "custom loading bounds"),
@@ -56,13 +56,7 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
             return Some(format!("optimizer {opt} needs the Python engine"));
         }
     }
-    match weights(p, opts) {
-        Ok(w) if w.iter().any(|(k, _)| *k == "cost") => {
-            Some("the cost objective needs the Python engine".into())
-        }
-        Ok(_) => None,
-        Err(e) => Some(e),
-    }
+    weights(p, opts).err()
 }
 
 fn weights(p: &Project, opts: &Value) -> Result<Vec<(&'static str, f64)>, String> {
@@ -104,6 +98,10 @@ struct Sizing<'a> {
     ws_hi: f64,
     ws_cap: f64,
     n_g: usize,
+    cost_in: acd_core::cost::CostInputs,
+    vmax: f64,
+    mmax: f64,
+    propeller: bool,
 }
 
 struct Point {
@@ -186,6 +184,17 @@ impl Sizing<'_> {
                 "empty_weight" => s.empty,
                 "fuel_weight" => s.fuel,
                 "wing_area" => s.w0 * G0 / ws,
+                "cost" => {
+                    acd_core::cost::estimate(
+                        &self.cost_in,
+                        s.empty,
+                        self.vmax,
+                        self.mmax,
+                        loading * s.w0 * G0,
+                        self.propeller,
+                    )
+                    .per_aircraft
+                }
                 _ => loading * s.w0 * G0,
             })
             .collect()
@@ -269,9 +278,16 @@ pub fn run_native(
         ws_hi: hi,
         ws_cap,
         n_g: 0,
+        cost_in: p
+            .cost_inputs()
+            .map_err(|e| MdoError::Options(e.to_string()))?,
+        vmax: acd_core::cost::max_speed_kmh(&p.constraints),
+        mmax: acd_core::cost::max_mach(&p.constraints),
+        propeller: p.propulsion.is_propeller(),
     };
     // Starting point: best sized design on the constraint envelope (200-point scan).
     let mut best: Option<(f64, f64, f64)> = None;
+    let mut scan: Vec<(f64, f64)> = Vec::new();
     let mut first: Option<Vec<f64>> = None;
     let blend_raw = |pr: &Sizing, vals: &[f64], refs: &[f64]| -> f64 {
         pr.w.iter()
@@ -307,6 +323,7 @@ pub fn run_native(
             .get_or_insert_with(|| vals.iter().map(|v| v.abs().max(1e-12)).collect())
             .clone();
         let f = blend_raw(&prob, &vals, &refs);
+        scan.push((ws, req));
         if best.is_none_or(|(_, _, bf)| f < bf) {
             best = Some((ws, req, f));
         }
@@ -334,15 +351,34 @@ pub fn run_native(
         verbose: false,
     };
     let mut cancelled = false;
-    let out = minimize_with(&mut prob, &[ws0, l0], &options, &mut |it, x, f, v| {
-        let keep = progress.as_mut().is_none_or(|cb| cb(it, f, x[0], x[1]));
-        let _ = v;
-        cancelled |= !keep;
-        keep
-    });
-    if cancelled {
-        return Err(MdoError::Cancelled);
+    // The main start, then `multistart` more spread along the feasible envelope.
+    let extra = opts.get("multistart").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let mut starts = vec![(ws0, l0)];
+    for k in 0..extra.min(scan.len().saturating_sub(1)) {
+        let i = (k * 2 + 1) * scan.len() / (2 * extra.min(scan.len()));
+        starts.push(scan[i.min(scan.len() - 1)]);
     }
+    let mut best_out: Option<acd_opt::Outcome> = None;
+    let mut starts_run = 0;
+    for (w, l) in starts {
+        let o = minimize_with(&mut prob, &[w, l], &options, &mut |it, x, f, _| {
+            let keep = progress.as_mut().is_none_or(|cb| cb(it, f, x[0], x[1]));
+            cancelled |= !keep;
+            keep
+        });
+        if cancelled {
+            return Err(MdoError::Cancelled);
+        }
+        starts_run += 1;
+        let better = match &best_out {
+            None => true,
+            Some(b) => (o.violation < 1e-6) && (b.violation >= 1e-6 || o.f < b.f),
+        };
+        if better {
+            best_out = Some(o);
+        }
+    }
+    let out = best_out.expect("at least one start");
     let (ws, loading) = (out.x[0], out.x[1]);
     let (s, per) = prob
         .raw(ws, loading)
@@ -393,6 +429,7 @@ pub fn run_native(
         "objective": {"blend": objective, "values": prob.w.iter().zip(&vals).map(|((k, w), v)| json!({"name": k, "weight": w, "value": v})).collect::<Vec<_>>()},
         "active": active,
         "iterations": out.iterations,
+        "starts": starts_run,
         "evaluations": out.n_eval,
         "history": out.history,
         "seconds": secs,
