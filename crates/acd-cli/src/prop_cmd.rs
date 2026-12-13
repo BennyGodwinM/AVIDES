@@ -11,7 +11,7 @@ pub struct PropArgs {
     /// Print the full analysis as JSON instead of the summary.
     #[arg(long)]
     pub json: bool,
-    /// Write blade.csv (chord, twist) and map.csv (efficiency map) into this directory.
+    /// Write blade.csv (chord, twist), blade.json (3D sections for the OML, schema acd-prop-blade/1) and map.csv (efficiency map) into this directory.
     #[arg(long)]
     pub out: Option<PathBuf>,
 }
@@ -32,6 +32,12 @@ pub fn run(a: PropArgs) -> Result<(), String> {
             b += &format!("{:.5},{:.5},{:.3},{:.3}\n", s.r, s.chord, s.beta_deg, s.t_c);
         }
         std::fs::write(out.join("blade.csv"), b).map_err(|e| e.to_string())?;
+        let ex = acd_prop::export::blade_export(&r.design.propeller);
+        std::fs::write(
+            out.join("blade.json"),
+            serde_json::to_string_pretty(&ex).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
         let mut m = String::from("J,pitch_offset_deg,beta75_deg,CT,CP,eta\n");
         for p in &r.map {
             m += &format!(
