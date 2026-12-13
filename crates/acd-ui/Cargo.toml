@@ -28,6 +28,7 @@ acd-requirements = { path = "../acd-requirements" }
 acd-fleet = { path = "../acd-fleet" }
 acd-versions = { path = "../acd-versions" }
 acd-uncertainty = { path = "../acd-uncertainty" }
+acd-trades = { path = "../acd-trades" }
 serde.workspace = true
 serde_json.workspace = true
 eframe = { version = "0.33", default-features = false, features = ["default_fonts"] }
