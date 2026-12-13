@@ -45,7 +45,7 @@ fn table_extends_like_parametric_past_stall() {
     // Table with attached data only (-8 to 14 deg, past the stall of this section).
     let t = table_from(&pp, -8.0, 14.0);
     let p = Polar::Parametric(pp);
-    for a in [-6.0, 0.0, 6.0, 10.0] {
+    for a in [-6.0_f64, 0.0, 6.0, 10.0] {
         let (c1, d1) = p.eval(a.to_radians(), 0.0, 0.0);
         let (c2, d2) = t.eval(a.to_radians(), 0.0, 0.0);
         assert!(
@@ -53,7 +53,7 @@ fn table_extends_like_parametric_past_stall() {
             "attached {a}"
         );
     }
-    for a in [30.0, 60.0, 90.0, 140.0, -45.0] {
+    for a in [30.0_f64, 60.0, 90.0, 140.0, -45.0] {
         let (c2, d2) = t.eval(a.to_radians(), 0.0, 0.0);
         assert!(
             c2.abs() < 1.5 && d2 > 0.0 && d2 < 1.6,
