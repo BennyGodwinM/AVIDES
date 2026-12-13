@@ -62,7 +62,7 @@ pub enum Kind {
 }
 
 /// Name of the app bundle inside the disk image.
-pub const APP_BUNDLE: &str = "Aircraft Constraint Designer.app";
+pub const APP_BUNDLE: &str = "AVIDES.app";
 
 impl Release {
     pub fn version(&self) -> Option<(u64, u64, u64)> {
@@ -503,12 +503,10 @@ mod tests {
     }
     #[test]
     fn bundle_detection() {
-        let exe = Path::new("/Applications/Aircraft Constraint Designer.app/Contents/MacOS/acd-ui");
+        let exe = Path::new("/Applications/AVIDES.app/Contents/MacOS/acd-ui");
         assert_eq!(
             bundle_path(exe),
-            Some(PathBuf::from(
-                "/Applications/Aircraft Constraint Designer.app"
-            ))
+            Some(PathBuf::from("/Applications/AVIDES.app"))
         );
         assert_eq!(install_kind(exe), Kind::Dmg);
         assert_eq!(bundle_path(Path::new("/usr/local/bin/acd-ui")), None);
@@ -526,7 +524,7 @@ mod tests {
         assert!(s.contains("kill -0 42"));
         assert!(s.contains("hdiutil attach -nobrowse -readonly"));
         assert!(s.contains("DMG='/tmp/it'\\''s/a.dmg'"));
-        assert!(s.contains("DEST='/Users/b/Apps/Aircraft Constraint Designer.app'"));
+        assert!(s.contains("DEST='/Users/b/Apps/AVIDES.app'"));
         assert!(s.contains("xattr -dr com.apple.quarantine"));
         assert!(s.contains("ditto "));
         assert!(s.trim_end().ends_with("open \"$DEST\""));
