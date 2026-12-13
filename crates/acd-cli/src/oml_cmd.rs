@@ -175,7 +175,7 @@ fn find_unite_script() -> Option<PathBuf> {
         .find(|f| f.is_file())
 }
 
-/// Fuse the smooth STEP's solids into one with OpenCASCADE through Python. Returns the file name written,
+/// Fuse the smooth STEP's airframe solids with OpenCASCADE through Python. Returns the file name written,
 /// or an explanation of why it was skipped (no Python, no `cadquery-ocp`, no script, or a failed fuse).
 fn unite(d: &Design, out: &std::path::Path) -> Result<String, String> {
     use std::process::Command;
@@ -213,17 +213,23 @@ fn unite(d: &Design, out: &std::path::Path) -> Result<String, String> {
     }
     let o = res.map_err(|e| format!("cannot run {}: {e}", py.display()))?;
     let stdout = String::from_utf8_lossy(&o.stdout);
-    for l in stdout
-        .lines()
-        .filter(|l| l.starts_with("input solids") || l.starts_with("united solids"))
-    {
+    for l in stdout.lines().filter(|l| {
+        [
+            "input solids",
+            "united solids",
+            "airframe solid",
+            "kept separate",
+        ]
+        .iter()
+        .any(|p| l.starts_with(p))
+    }) {
         println!("  unite: {l}");
     }
     match o.status.code() {
         Some(0) => Ok("airframe_united.step".into()),
         Some(2) if dst.is_file() => {
             eprintln!(
-                "warning: airframe_united.step was written but OpenCASCADE reports it invalid or not a single solid"
+                "warning: airframe_united.step was written but OpenCASCADE reports a solid invalid, or part of the airframe could not be fused"
             );
             Ok("airframe_united.step".into())
         }
