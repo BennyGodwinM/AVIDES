@@ -1297,6 +1297,23 @@ pub const TOPICS: &[Topic] = &[
         doc: "workflow/materials.md",
     },
     Topic {
+        key: "buildup.family",
+        title: "Aircraft family",
+        summary: "Stretch and shared-wing variants measured against the sized base: weight, wing loading, required T/W, commonality and the penalty versus a dedicated design.",
+        equation: "dM_fus = f_fus M_empty ((L + dL)/L)^n - 1);  shared wing: S = S_base, W/S = W0 g / S;  commonality = shared mass / empty mass",
+        symbols: &[
+            ("[family]", "fuselage_length, fuselage_mass_fraction, fuselage_length_exponent, common_systems_fraction, payload_per_seat (all but the length are placeholders)"),
+            ("[[family.variant]]", "name, stretch, payload_delta, seats_delta, thrust_scale (installed thrust over the base) and shared_wing"),
+            ("dedicated", "the same variant at the base W/S and T/W, with its own wing and engine"),
+        ],
+        typical: "Add a [family] table with [[family.variant]] entries. See examples/family_utility.toml.",
+        effect: "Reported only: the CLI prints the variant table, the report shows it, and --out writes family.csv. It does not change solution.design.",
+        pitfalls: "A shared wing raises W/S for a stretch: check the W/S limit flag. A fixed-size engine (thrust_scale) can fall short of the required T/W. Stretch mass and commonality use placeholder fractions.",
+        source: "Closure per variant: fuel-fraction sizing of Raymer Ch. 6 and Roskam Part I Ch. 2. The derivative-family idea (stretch, shared wing, re-engining) is qualitative in Raymer Ch. 23 Derivative Aircraft Design; docs/workflow/aircraft-family.md.",
+        related: &["buildup.multimission"],
+        doc: "workflow/aircraft-family.md",
+    },
+    Topic {
         key: "weights.simple",
         title: "Simple weight model",
         summary: "Placeholder closure from a fixed fraction, wing mass per area and engine specific loading.",
