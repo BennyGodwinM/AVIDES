@@ -12,7 +12,17 @@ here = os.path.dirname(os.path.abspath(__file__))
 repo = os.environ.get("GITHUB_REPOSITORY", "BennyGodwinM/AVIDES")
 
 def gh(path, pag=True):
-    out = subprocess.run(["gh", "api"] + (["--paginate"] if pag else []) + ["-X", "GET", path], capture_output=True, text=True, check=True).stdout
+    # Retry with backoff (many PR builds run at once and can hit secondary rate limits) and show gh's own error text.
+    import time
+    for attempt in range(4):
+        r = subprocess.run(["gh", "api"] + (["--paginate"] if pag else []) + ["-X", "GET", path], capture_output=True, text=True)
+        if r.returncode == 0:
+            break
+        print(f"gh api {path} failed (attempt {attempt + 1}): {r.stderr.strip()[:400]}", file=sys.stderr)
+        time.sleep(5 * (attempt + 1))
+    else:
+        r.check_returncode()
+    out = r.stdout
     return json.loads("[" + out.replace("][", ",").strip()[1:-1] + "]") if out.startswith("[") else json.loads(out)
 
 prs = {}
