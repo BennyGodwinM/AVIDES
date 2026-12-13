@@ -385,3 +385,20 @@ fn qfd_example_writes_html() {
     let r = ReportInput::new(&p, &s, UnitSystem::Si);
     assert!(html(&r).contains("Requirements derivation (QFD)"));
 }
+
+#[test]
+fn powertrain_example_writes_csv_and_html_section() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/powertrain_trainer.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let pt = s.powertrain.as_ref().expect("powertrain report");
+    assert!(pt.cases.iter().all(|c| c.converged));
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    let csv = acd_report::powertrain_csv(&r).expect("powertrain.csv");
+    assert!(csv.contains("All-electric,\"takeoff mass\"") && csv.contains("segment,"));
+    assert!(html(&r).contains("Electric and hybrid powertrain"));
+}

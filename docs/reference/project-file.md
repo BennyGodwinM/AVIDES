@@ -233,6 +233,20 @@ Solar and HALE UAV energy balance at cruise power, report only (CLI, HTML report
 
 All defaults are placeholders.
 
+## `[powertrain]` (optional)
+
+Electric and hybrid powertrain sizing over the primary mission, report only (CLI, HTML report, JSON, `powertrain.csv`). Propeller projects only. See [Electric and hybrid powertrain](../workflow/powertrain.md) and `examples/powertrain_trainer.toml`. All defaults are placeholders.
+
+| Key | Meaning |
+|---|---|
+| `battery_specific_energy`, `battery_usable_fraction`, `battery_specific_power` | 250 Wh/kg, 0.90, 1500 W/kg |
+| `motor_specific_power`, `inverter_specific_power`, `generator_specific_power` | 5, 10 and 5 kW/kg |
+| `cooling_mass_per_kw` | kg per kW of machine loss at peak power (0.10) |
+| `inverter_efficiency`, `motor_efficiency`, `gearbox_efficiency`, `generator_efficiency` | 0.98, 0.95, 0.98, 0.93 |
+| `propeller_efficiency` | Omitted: `[propulsion] eta` at each leg speed |
+| `engine_thermal_efficiency`, `fuel_specific_energy` | 0.30 and 11900 Wh/kg |
+| `battery_energy_fraction`, `battery_power_fraction` | Hybrids: battery share of mission energy and of peak power (0.30, 0.30) |
+
 ## `[[alt_mission]]` (optional)
 
 Alternate missions for a multi-mission sizing envelope, report only (CLI table, HTML report, JSON, `multimission.csv`). The heaviest of the primary `[[mission]]` and these missions sets the takeoff weight. See [Multi-mission design](../workflow/multi-mission.md) and `examples/multimission_trainer.toml`.
