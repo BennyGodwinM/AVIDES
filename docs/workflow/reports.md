@@ -149,3 +149,7 @@ program, regulation or user). It is checked against the solved design point:
 - **Margin** is provided over required, minus one. A requirement within 0.5 % of zero margin
   is marked "pass (sizing)": it is one of the requirements that sizes the design.
 - **FAIL** appears when a requirement cannot be met at the design point.
+
+In the app the same matrix is the Compliance view of the Requirements tab, with filter chips
+(All, Sizing, Fail, or one source) and a "Tightest margin first" toggle. On the command line,
+`acd compliance project.toml --sort margin` lists the tightest requirement first.

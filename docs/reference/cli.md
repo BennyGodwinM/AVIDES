@@ -117,6 +117,22 @@ $ acd pareto examples/fighter.toml --objectives w0,thrust --sweep 0
 :lines: 1-8
 ```
 
+(cli-acd-trades)=
+### `acd trades`
+
+Sensitivity tornado, growth factors, carpet plots and DOE sweeps; see [Sensitivity, carpet plots
+and growth factors](../workflow/trades.md).
+
+```console
+$ acd trades params   project.toml                 # the input ids
+$ acd trades tornado  project.toml --percent 10    # -X/+X percent on every input
+$ acd trades growth   project.toml                 # growth factors and ranking
+$ acd trades carpet   project.toml --a ID:LO:HI:N --b ID:LO:HI:N --x fuel --y w0
+$ acd trades doe      project.toml --var ID:LO:HI:LEVELS ... --sampling grid|lhs|random
+```
+
+All subcommands take `--format table|csv|json`, `--out FILE` and `--si`.
+
 (cli-acd-trade)=
 ### `acd trade`
 
@@ -128,6 +144,8 @@ Requirements trades: re-solves the project with one requirement changed at a tim
 
 ```console
 $ acd trade examples/fighter.toml --vary range=300:900:5 --out trade
+```
+
 (cli-acd-uncertainty)=
 ### `acd uncertainty`
 

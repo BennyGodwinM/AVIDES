@@ -29,6 +29,7 @@ dependencies = [
  "acd-prop",
  "acd-report",
  "acd-tools",
+ "acd-trades",
  "acd-uncertainty",
  "acd-update",
  "acd-versions",
@@ -153,6 +154,16 @@ dependencies = [
  "serde_json",
  "thiserror 1.0.69",
  "toml",
+]
+
+[[package]]
+name = "acd-trades"
+version = "0.6.3"
+dependencies = [
+ "acd-core",
+ "rayon",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

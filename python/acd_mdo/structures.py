@@ -79,6 +79,9 @@ LOADS_DEFAULTS = {
     "aspect_ratio": None,
     "gust_altitude_m": 0.0,
     "gust": "far",
+    "mlw_ratio": None,
+    "mzfw_ratio": None,
+    "max_operating_altitude_m": None,
     "negative_clmax_ratio": None,
 }
 CATEGORY_NMAX = {
@@ -124,6 +127,75 @@ def _isa_density(h: float) -> float:
     return float(np.real(isa(h).density))
 
 
+FAR25_UREF_FT = ((0.0, 56.0), (15_000.0, 44.0), (60_000.0, 20.86))
+FAR25_H_MIN_FT = 30.0
+FAR25_H_MAX_FT = 350.0
+FAR25_H_STEPS = 32
+
+
+def far25_uref_ms(alt_m: float) -> float:
+    """``loads::far25_uref_ms``: 14 CFR 25.341(a)(5)(i) reference gust velocity (m/s EAS), VB to VC."""
+    h = alt_m / FT
+    (h0, u0), (h1, u1), (h2, u2) = FAR25_UREF_FT
+    if h <= h0:
+        u = u0
+    elif h <= h1:
+        u = u0 + (u1 - u0) * (h - h0) / (h1 - h0)
+    elif h < h2:
+        u = u1 + (u2 - u1) * (h - h1) / (h2 - h1)
+    else:
+        u = u2
+    return u * FT
+
+
+def far25_fg(ld: dict, alt_m: float) -> float:
+    """``loads::far25_fg``: 25.341(a)(6) flight profile alleviation factor (1 without R1, R2, Zmo)."""
+    r1, r2, zmo = ld.get("mlw_ratio"), ld.get("mzfw_ratio"), ld.get("max_operating_altitude_m")
+    if r1 is None or r2 is None or zmo is None:
+        return 1.0
+    fgz = 1.0 - (zmo / FT) / 250_000.0
+    fgm = np.sqrt(r2 * np.tan(np.pi / 4.0 * r1))
+    fg0 = 0.5 * (fgz + fgm)
+    t = min(max(alt_m / zmo, 0.0), 1.0)
+    return fg0 + (1.0 - fg0) * t
+
+
+def far25_uds_ms(uref, fg, h_m):
+    """``loads::far25_uds_ms``: design gust velocity U_ref F_g (H/350 ft)^(1/6)."""
+    return uref * fg * (h_m / (FAR25_H_MAX_FT * FT)) ** (1.0 / 6.0)
+
+
+def far25_critical(uref, fg):
+    """``loads::far25_critical``: ``(U_ds, H)`` of the gradient sweep (first maximum, as in Rust)."""
+    h0, h1 = FAR25_H_MIN_FT * FT, FAR25_H_MAX_FT * FT
+    best_u, best_h = None, h0
+    for k in range(FAR25_H_STEPS):
+        h = h0 + (h1 - h0) * k / (FAR25_H_STEPS - 1)
+        u = far25_uds_ms(uref, fg, h)
+        if best_u is None or _re(u) > _re(best_u):
+            best_u, best_h = u, h
+    return best_u, best_h
+
+
+def _far25_ude_ms(ld: dict, v, vc, vd):
+    alt = ld["gust_altitude_m"]
+    uref = far25_uref_ms(alt)
+    if _re(v) <= _re(vc):
+        u = uref + 0.0 * v
+    else:
+        t = (v - vc) / (vd - vc)
+        t = t if _re(t) < 1.0 else 1.0 + 0.0 * t
+        u = uref + (0.5 * uref - uref) * t
+    return far25_critical(u, far25_fg(ld, alt))[0]
+
+
+def _ude(ld: dict, v, vb, vc, vd):
+    """``LoadsSpec::ude``: gust velocity of the spec's profile."""
+    if ld["gust"] == "far25":
+        return _far25_ude_ms(ld, v, vc, vd)
+    return _ude_ms(ld["gust"], ld["gust_altitude_m"], v, vb, vc, vd)
+
+
 def _ude_ms(profile: str, alt_m: float, v, vb, vc, vd):
     """``loads::ude_ms``: gust velocity (m/s) at equivalent airspeed ``v``."""
     if profile == "far":
@@ -167,13 +239,13 @@ def gust_limit(ld: dict, w0, ws, cl_max):
     mu = 2.0 * ws / (rho * chord * a * G0)
     kg = 0.88 * mu / (5.3 + mu)
     qa = 0.5 * RHO0 * cl_max / ws
-    u_b = _ude_ms(ld["gust"], ld["gust_altitude_m"], 0.0, 1.0, vc, vd)
+    u_b = _ude(ld, 0.0, 1.0, vc, vd)
     qb = kg * RHO0 * u_b * a / (2.0 * ws)
     v_root = (qb + np.sqrt(qb * qb + 4.0 * qa)) / (2.0 * qa)
     vb = v_root if _re(v_root) < vc else vc + 0.0 * v_root
 
     def dn(v):
-        return kg * RHO0 * _ude_ms(ld["gust"], ld["gust_altitude_m"], v, vb, vc, vd) * v * a / (2.0 * ws)
+        return kg * RHO0 * _ude(ld, v, vb, vc, vd) * v * a / (2.0 * ws)
 
     g_pos = None
     for x in (1.0 + dn(vb), 1.0 + dn(vc), 1.0 + dn(vd)):
