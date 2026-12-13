@@ -11,6 +11,8 @@
 //! This is a preliminary envelope, not a certification loads analysis: the airplane is a rigid
 //! quasi-steady body with a single lift-curve slope.
 
+#![allow(clippy::neg_cmp_op_on_partial_ord)]
+
 use crate::atmosphere::{isa, G0};
 use serde::{Deserialize, Serialize};
 
