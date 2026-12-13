@@ -28,7 +28,7 @@ pub fn why(sol: &Solution) -> Vec<String> {
             })
             .filter(|(bad, _)| *bad > 0)
             .collect();
-        worst.sort_by(|a, b| b.0.cmp(&a.0));
+        worst.sort_by_key(|b| std::cmp::Reverse(b.0));
         if worst.is_empty() {
             out.push("No wing loading satisfies every constraint at once.".to_string());
         }
