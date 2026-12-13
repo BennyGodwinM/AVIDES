@@ -228,7 +228,7 @@ pub fn num(ui: &mut Ui, cx: &Cx, path: &str, v: &mut f64, spec: Spec) -> bool {
 pub fn count(ui: &mut Ui, cx: &Cx, path: &str, v: &mut usize, min: usize, max: usize) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
-        let r = ui.add(DragValue::new(v).speed(1.0));
+        let r = crate::controls::underlined(ui, |ui| ui.add(DragValue::new(v).speed(1.0)));
         changed = r.changed();
         if *v < min || *v > max {
             cx.errors.set(cx.errors.get() + 1);

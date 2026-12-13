@@ -151,6 +151,7 @@ development/status
 ipad
 research-brief
 development/building-the-docs
+design-system
 development/contributing
 downloads
 bibliography

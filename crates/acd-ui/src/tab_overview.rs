@@ -332,7 +332,7 @@ fn skeleton(ui: &mut Ui) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = GAP;
             for _ in 0..cols.min(N_KPI - r * cols) {
-                theme::skeleton(ui, vec2(cw, 104.0));
+                theme::skeleton(ui, vec2(cw, 112.0));
             }
         });
     }
@@ -377,7 +377,7 @@ fn dashboard(
     let w = ui.available_width();
     let cols = kpi_columns(w);
     let cw = (w - GAP * (cols as f32 - 1.0)) / cols as f32;
-    let ch = 104.0;
+    let ch = 112.0;
     let meta = kpi_meta(s, propeller);
     let origin = ui.cursor().min;
     let nrows = N_KPI.div_ceil(cols);
@@ -452,7 +452,7 @@ fn dashboard(
 
     // ----- diagram + buildup -----
     let two = w >= 760.0;
-    let row_h = 262.0;
+    let row_h = 290.0;
     let (rect_a, rect_b) = split_row(ui, w, row_h, two);
     let resp = card(ui, rect_a, Id::new("thumb"), p, |ui| {
         ui.horizontal(|ui| {
@@ -483,11 +483,11 @@ fn dashboard(
     ui.add_space(GAP - ui.spacing().item_spacing.y + 2.0);
 
     // ----- margins + notes/methods -----
-    let mh = 56.0 + rows.len() as f32 * 26.0;
-    let side_h = 40.0
-        + s.notes.len() as f32 * 44.0
+    let mh = 64.0 + rows.len() as f32 * 28.0;
+    let side_h = 48.0
+        + s.notes.len() as f32 * 48.0
         + if ctx.results.len() > 1 {
-            70.0 + ctx.results.len() as f32 * 26.0
+            76.0 + ctx.results.len() as f32 * 28.0
         } else {
             0.0
         }
@@ -565,7 +565,7 @@ fn card(ui: &mut Ui, rect: Rect, id: Id, p: &Pal, add: impl FnOnce(&mut Ui)) -> 
     );
     let mut child = ui.new_child(
         UiBuilder::new()
-            .max_rect(rect.shrink(12.0))
+            .max_rect(rect.shrink(14.0))
             .layout(Layout::top_down(Align::Min)),
     );
     child.set_clip_rect(rect.shrink(1.0).intersect(ui.clip_rect()));

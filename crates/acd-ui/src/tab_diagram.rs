@@ -5,7 +5,7 @@ use acd_core::methods::Method;
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::Solution;
 use eframe::egui::{self, Color32};
-use egui_plot::{Legend, Line, LineStyle, Plot, PlotPoints, Points, VLine};
+use egui_plot::{Line, LineStyle, Plot, PlotPoints, Points, VLine};
 
 pub fn diagram(
     ui: &mut egui::Ui,
@@ -66,15 +66,24 @@ pub fn diagram(
         };
         ui.label(egui::RichText::new(text).strong());
     }
+    let mut chips: Vec<(String, Color32)> = s0
+        .constraint_names
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.clone(), theme::series_color(i)))
+        .collect();
+    chips.push(("feasible above".into(), p.good));
+    chips.push(("design point".into(), p.warn));
+    theme::legend_row(ui, &chips);
+    ui.add_space(4.0);
     let plot_resp = theme::plot_scope(ui, |ui| {
         let mut plot = crate::touch::plot_nav(Plot::new("diagram"), ui.ctx(), false);
         if let Some(h) = height {
             plot = plot.height(h);
         }
         plot.grid_spacing(36.0..=360.0)
-            .legend(Legend::default().position(egui_plot::Corner::LeftBottom))
-            .x_axis_label(format!("W/S ({unit})"))
-            .y_axis_label(s0.axis_label.clone())
+            .x_axis_label(crate::notation::widget_text(ui, &format!("W/S ({unit})")))
+            .y_axis_label(crate::notation::widget_text(ui, &s0.axis_label))
             .include_y(0.0)
             .show(ui, |pu| {
                 crate::touch::plot_pan(pu);
@@ -121,6 +130,7 @@ pub fn diagram(
                             .collect();
                         let mut l = Line::new(format!("{name}{tag}"), PlotPoints::from(pts))
                             .color(theme::series_color(i))
+                            .style(theme::series_style(i))
                             .width(if mi == 0 && highlight == Some(name.as_str()) {
                                 4.5_f32
                             } else {
