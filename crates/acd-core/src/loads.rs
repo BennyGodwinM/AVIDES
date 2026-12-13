@@ -261,7 +261,10 @@ impl LoadsSpec {
         // Raymer: straight line from n_min at cruise to zero at dive speed.
         maneuver.push(VnPoint { v: vc, n: n_min });
         let neg_corner = va_neg.min(vc);
-        maneuver.push(VnPoint { v: neg_corner, n: n_min });
+        maneuver.push(VnPoint {
+            v: neg_corner,
+            n: n_min,
+        });
         for k in (0..12).rev() {
             let v = neg_corner * k as f64 / 12.0;
             maneuver.push(VnPoint {
@@ -273,9 +276,18 @@ impl LoadsSpec {
         let line = |sign: f64| {
             vec![
                 VnPoint { v: 0.0, n: 1.0 },
-                VnPoint { v: vb, n: 1.0 + sign * dn_gust[0] },
-                VnPoint { v: vc, n: 1.0 + sign * dn_gust[1] },
-                VnPoint { v: vd, n: 1.0 + sign * dn_gust[2] },
+                VnPoint {
+                    v: vb,
+                    n: 1.0 + sign * dn_gust[0],
+                },
+                VnPoint {
+                    v: vc,
+                    n: 1.0 + sign * dn_gust[1],
+                },
+                VnPoint {
+                    v: vd,
+                    n: 1.0 + sign * dn_gust[2],
+                },
             ]
         };
         let gust_up = line(1.0);
@@ -301,10 +313,14 @@ impl LoadsSpec {
             notes.push("Gust speeds are the FAR 23.333(c) values; they are also used for the transport and military categories as a first look. FAR 25.341 and MIL-A-8861 use their own profiles.".into());
         }
         if vb >= vc - 1e-6 {
-            notes.push("The stall line never meets the gust line below VC: VB is set to VC.".into());
+            notes
+                .push("The stall line never meets the gust line below VC: VB is set to VC.".into());
         }
         if self.n_max.is_none() {
-            notes.push(format!("Limit load factors are the default for category {:?} (Raymer Table 14.2).", self.category));
+            notes.push(format!(
+                "Limit load factors are the default for category {:?} (Raymer Table 14.2).",
+                self.category
+            ));
         }
         Ok(VnDiagram {
             weight_n,

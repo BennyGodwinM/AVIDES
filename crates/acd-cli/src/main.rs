@@ -106,12 +106,59 @@ enum Cmd {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Import an AVL (.avl), OpenVSP (.vsp3) or XFLR5 plane (.xml) model as a starter project.
+    Import {
+        /// Model file: .avl, .vsp3 or XFLR5 plane .xml.
+        file: PathBuf,
+        /// Write the starter project here (default: print to stdout).
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Multiply lengths by this factor to get metres (e.g. 0.3048 for a model in feet).
+        #[arg(long, default_value_t = 1.0)]
+        scale: f64,
+    },
     /// Detect and run external analysis tools (ASWING, DUST, MBDyn, MYSTRAN, CalculiX).
     Tools(tools_cmd::ToolsArgs),
     /// Gradient-based optimization with the OpenMDAO engine (needs Python; see `acd engine`).
     Mdo(acd_mdo::cli::MdoArgs),
     /// Show which Python and OpenMDAO the optimizer would use.
     Engine(acd_mdo::cli::EngineArgs),
+}
+
+fn import_cmd(file: &std::path::Path, out: Option<PathBuf>, scale: f64) -> Result<(), String> {
+    if !(scale.is_finite() && scale > 0.0) {
+        return Err("--scale must be a positive number".into());
+    }
+    let mut m = acd_tools::import::import_file(file).map_err(|e| e.to_string())?;
+    m.scale_lengths(scale);
+    let text = acd_tools::import::to_project_toml(&m);
+    // the file must load as a project before it is offered
+    Project::from_toml(&text)
+        .map_err(|e| format!("internal error: starter project invalid: {e}"))?;
+    eprintln!(
+        "{} model '{}'{}: S = {:.3} m2, b = {:.3} m, MAC = {:.3} m, AR {:.2}, taper {:.2}, LE sweep {:.1} deg, dihedral {:.1} deg",
+        m.format.label(),
+        m.name,
+        if m.experimental { " (EXPERIMENTAL importer)" } else { "" },
+        m.ref_area,
+        m.ref_span,
+        m.ref_mac,
+        m.aspect_ratio,
+        m.taper,
+        m.sweep_le_deg,
+        m.dihedral_deg
+    );
+    for n in &m.notes {
+        eprintln!("  note: {n}");
+    }
+    match out {
+        Some(p) => {
+            fs::write(&p, &text).map_err(|e| format!("cannot write {}: {e}", p.display()))?;
+            eprintln!("wrote {}", p.display());
+        }
+        None => print!("{text}"),
+    }
+    Ok(())
 }
 
 fn load(path: &PathBuf) -> Result<Project, String> {
@@ -239,25 +286,50 @@ fn run(cli: Cli) -> Result<(), String> {
                 .clone()
                 .ok_or("the project has no [loads] table (needs at least vc_eas_ms)")?;
             let sol = solve(&p);
-            let d = sol.design.as_ref().ok_or("no feasible design point to compute loads for")?;
+            let d = sol
+                .design
+                .as_ref()
+                .ok_or("no feasible design point to compute loads for")?;
             let w = d.sized.w0 * acd_core::atmosphere::G0;
             let v = spec.vn(w, d.wing_area, p.aero.cl_max_clean, 0.8)?;
-            println!("V-n diagram for '{}' (W0 = {:.0} kg, S = {:.2} m2, W/S = {:.0} N/m2)", p.name, d.sized.w0, d.wing_area, v.wing_loading);
-            println!("  stall   Vs1 = {:.1} m/s   Vs- = {:.1} m/s", v.vs1, v.vs_neg);
-            println!("  speeds  VA = {:.1}  VB = {:.1}  VC = {:.1}  VD = {:.1} m/s EAS", v.va, v.vb, v.vc, v.vd);
-            println!("  gust    Kg = {:.3} (mu = {:.2});  dn at VB/VC/VD = {:.2} / {:.2} / {:.2}", v.kg, v.mass_ratio, v.dn_gust[0], v.dn_gust[1], v.dn_gust[2]);
-            println!("  limit   +{:.2} g ({}),  {:.2} g ({})", v.n_limit_pos, v.positive_driver, v.n_limit_neg, v.negative_driver);
-            println!("  ultimate +{:.2} g, {:.2} g (factor 1.5)", v.n_ultimate_pos, v.n_ultimate_neg);
+            println!(
+                "V-n diagram for '{}' (W0 = {:.0} kg, S = {:.2} m2, W/S = {:.0} N/m2)",
+                p.name, d.sized.w0, d.wing_area, v.wing_loading
+            );
+            println!(
+                "  stall   Vs1 = {:.1} m/s   Vs- = {:.1} m/s",
+                v.vs1, v.vs_neg
+            );
+            println!(
+                "  speeds  VA = {:.1}  VB = {:.1}  VC = {:.1}  VD = {:.1} m/s EAS",
+                v.va, v.vb, v.vc, v.vd
+            );
+            println!(
+                "  gust    Kg = {:.3} (mu = {:.2});  dn at VB/VC/VD = {:.2} / {:.2} / {:.2}",
+                v.kg, v.mass_ratio, v.dn_gust[0], v.dn_gust[1], v.dn_gust[2]
+            );
+            println!(
+                "  limit   +{:.2} g ({}),  {:.2} g ({})",
+                v.n_limit_pos, v.positive_driver, v.n_limit_neg, v.negative_driver
+            );
+            println!(
+                "  ultimate +{:.2} g, {:.2} g (factor 1.5)",
+                v.n_ultimate_pos, v.n_ultimate_neg
+            );
             for n in &v.notes {
                 println!("  note: {n}");
             }
             if let Some(f) = json {
-                fs::write(&f, serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?)
-                    .map_err(|e| format!("cannot write {}: {e}", f.display()))?;
+                fs::write(
+                    &f,
+                    serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?,
+                )
+                .map_err(|e| format!("cannot write {}: {e}", f.display()))?;
             }
             Ok(())
         }
         Cmd::Tools(a) => tools_cmd::run(a),
+        Cmd::Import { file, out, scale } => import_cmd(&file, out, scale),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
         Cmd::Check { project } => {
@@ -356,8 +428,18 @@ fn run(cli: Cli) -> Result<(), String> {
                 for (k, v) in st.rows() {
                     println!("  {k:<30} {v}");
                 }
-                for c in st.checks.iter().filter(|c| c.status != acd_core::stability::Status::Ok) {
-                    println!("  ! {}: {:.3} ({}), expected {}", c.name, c.value, c.status_text(), c.range_text());
+                for c in st
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
                 }
             }
             let out_dir = out.clone();
