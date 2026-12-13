@@ -20,7 +20,7 @@ checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 
 [[package]]
 name = "acd"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "acd-core",
  "acd-mdo",
@@ -34,7 +34,7 @@ dependencies = [
 
 [[package]]
 name = "acd-bench"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "acd-core",
  "criterion",
@@ -44,7 +44,7 @@ dependencies = [
 
 [[package]]
 name = "acd-core"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "acd-requirements",
  "rayon",
@@ -56,7 +56,7 @@ dependencies = [
 
 [[package]]
 name = "acd-mdo"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "acd-core",
  "clap",
@@ -68,7 +68,7 @@ dependencies = [
 
 [[package]]
 name = "acd-report"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "acd-core",
  "calamine",
@@ -79,7 +79,7 @@ dependencies = [
 
 [[package]]
 name = "acd-requirements"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "acd-core",
  "serde",
@@ -89,7 +89,7 @@ dependencies = [
 
 [[package]]
 name = "acd-tools"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "acd-core",
  "serde",
@@ -100,7 +100,7 @@ dependencies = [
 
 [[package]]
 name = "acd-ui"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "acd-core",
  "acd-mdo",
@@ -117,7 +117,7 @@ dependencies = [
 
 [[package]]
 name = "acd-update"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -127,7 +127,7 @@ dependencies = [
 
 [[package]]
 name = "acd-validation"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "acd-core",
  "rayon",
