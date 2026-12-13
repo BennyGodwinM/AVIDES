@@ -1,0 +1,35 @@
+id = "mattingly-aaf-turn-09"
+title = "Air-to-air fighter: 0.9 M sustained turn"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed. (AIAA, 2002)"
+chapter = "Chapter 2, Constraint Analysis, Sec. 2.4.1 (AAF example, combat turn 2)"
+pages = "p. 52"
+given = [
+  "0.9 M at 30 000 ft, 5 g sustained turn, afterburning, beta = 0.78",
+  "CD0 = 0.016, K1 = 0.18, CL max 2.0",
+  "Throttle ratio 1.07, afterburning low-bypass turbofan lapse (Eq. 2.54a)",
+]
+published = "Required T_SL/W_TO of 0.872, 1.10 and 1.64 at W_TO/S = 20, 60 and 100 lbf/ft2 (table, p. 52)."
+look_at = "On the Diagram tab this curve rises with wing loading (the opposite of supercruise) because the turn is lift-limited."
+project = "mattingly-aaf-turn-09.project.toml"
+
+[[check]]
+label = "T/W at W/S = 20 psf"
+kind = "required_loading"
+constraint = "Combat turn 0.9 M, 5 g, 30 kft"
+ws_psf = 20.0
+book = 0.872
+tol = 0.01
+[[check]]
+label = "T/W at W/S = 60 psf"
+kind = "required_loading"
+constraint = "Combat turn 0.9 M, 5 g, 30 kft"
+ws_psf = 60.0
+book = 1.10
+tol = 0.01
+[[check]]
+label = "T/W at W/S = 100 psf"
+kind = "required_loading"
+constraint = "Combat turn 0.9 M, 5 g, 30 kft"
+ws_psf = 100.0
+book = 1.64
+tol = 0.01
