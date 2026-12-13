@@ -58,5 +58,5 @@ console code page to UTF-8 (`chcp 65001`).
 
 ## Reporting a bug
 
-Open an issue at <https://github.com/BennyGodwinM/Constraint-Optimization/issues> with the
+Open an issue at <https://github.com/BennyGodwinM/AVIDES/issues> with the
 project file, the command, the output, and `acd --version`.

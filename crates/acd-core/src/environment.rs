@@ -533,6 +533,7 @@ mod tests {
     fn hb() -> Propulsion {
         Propulsion::HighBypass {
             throttle_ratio: 1.07,
+            engine: None,
         }
     }
 

@@ -1,5 +1,22 @@
 # Reports and output files
 
+## Design review packages (PDR and CDR)
+
+`acd review --pdr project.toml --out DIR` (or `--cdr`) assembles a review package from the
+project and its solution: `review.md`, `review.html` (diagram inlined), `review.pdf`,
+`constraint_diagram.svg`, `requirements_trace.csv` and `design_buildup.pdf`. The sections follow
+the public NASA PDR template (NID 7120.99) and the AFSC technical-review outcomes for PDR and CDR:
+review purpose, system overview, mission, requirements traceability, constraint diagram, sizing
+results, mass buildup, trade study (when present), a generated risk and open-item list, entry
+criteria and success or exit criteria, action items and sign-off.
+
+Add `--class fighter` (any id from `acd classes`) to trace that requirements-library class to the
+project's constraints; unmatched requirements become open items. The checklist marks an item
+`[x]` only where the project data supports it, `[ ]` where the data shows a gap, and `[?]` where
+a person must decide. Interfaces, sponsor agreement, owners and dates are bracketed
+placeholders. The Report tab has "Write PDR package" and "Write CDR package" buttons (no class
+trace there). The output has no timestamp, so it is identical for identical input.
+
 ## The HTML buildup report
 
 `acd run --out DIR` writes `report.html`: a self-contained page (no network, no scripts needed
@@ -23,6 +40,34 @@ studies.
 `mdo_report.html` for the turboprop trainer, with the constraint diagram and optimizer
 analysis.
 :::
+
+## The full engineering design report
+
+`acd run project.toml --full --out DIR` (also `acd report project.toml --full`, `--format full`, or the
+"Full engineering design report" box on the Reports tab) writes a conceptual design report in the
+style of NASA and AIAA design studies. Four files come out of one build:
+
+| File | Contents |
+|---|---|
+| `design_report.html` | Self-contained page with a contents sidebar, numbered sections, SVG figures and print styles |
+| `design_report.pdf` | Title page, contents with page numbers, numbered tables and figures, references |
+| `design_report.tex` | LaTeX source (pgfplots figures, longtables, bibliography); build with `pdflatex` twice |
+| `design_report_data.xlsx` | A contents sheet, one sheet per table and one per figure series |
+
+Sections: executive summary, introduction and nomenclature, requirements and concept of operations
+(requirement list, compliance matrix, traceability matrix), mission profiles, configuration selection
+(every arrangement re-solved against the same requirements), constraint analysis (all textbook methods
+overlaid and one derivation table per requirement), sizing and weight closure with iteration history,
+aerodynamics, propulsion, weights and loading, stability, performance (speeds, climb, ceilings,
+Ps map, envelope, payload-range), structures and loads, geometry, subsystems, cost, optimisation and
+Pareto front, sensitivities and Monte Carlo uncertainty, risk register, verification, references, and
+appendices with every input, an atmosphere table and the assumptions. Every value carries a unit and a
+source or method. Symbols follow aerospace convention (subscripted coefficients such as C_D0 (C with subscript D0), Greek letters for angles and ratios) from one table in `acd_core::symbols`, with a nomenclature table at the front. Add `--pareto w0,cost` to use your own trade-study objectives.
+
+Sections for modules that are still being built (OML three-view, loads, rotorcraft, compliance,
+review packages, CFD polars) show a dashed "pending module" note and fill in when the data exists.
+The LaTeX file needs a TeX installation (TeX Live or MiKTeX) with `pgfplots`; the HTML, PDF and Excel
+files do not.
 
 ## Data files
 
@@ -75,7 +120,7 @@ LaTeX and Markdown output of the *project's own* reports are {bdg-warning}`plann
 ## Plot your own figures
 
 Everything in the plots in this guide was made from these output files with a short Python
-script ([`docs/tools/make_figures.py`](https://github.com/BennyGodwinM/Constraint-Optimization/blob/main/docs/tools/make_figures.py)).
+script ([`docs/tools/make_figures.py`](https://github.com/BennyGodwinM/AVIDES/blob/main/docs/tools/make_figures.py)).
 For example, to redraw the envelope in Python:
 
 ```python
@@ -90,3 +135,17 @@ d = s["design"]
 plt.plot([d["ws"]], [d["loading"]], "o")
 plt.show()
 ```
+
+## Compliance matrix
+
+The PDF buildup, the HTML report and the Excel workbook (sheet "Compliance") carry a
+compliance matrix. Each enabled requirement is listed with its source (for example
+"MIL-STD-3013 3.2.8 (PDF p. 28)" or "FAR 25.121") and its basis (spec, derived, book,
+program, regulation or user). It is checked against the solved design point:
+
+- **Required** is the thrust or power loading the requirement demands at the design wing
+  loading, or the wing-loading ceiling in N/m² for stall and landing limits.
+- **Provided** is the installed loading, or the design W/S.
+- **Margin** is provided over required, minus one. A requirement within 0.5 % of zero margin
+  is marked "pass (sizing)": it is one of the requirements that sizes the design.
+- **FAIL** appears when a requirement cannot be met at the design point.

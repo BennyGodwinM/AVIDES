@@ -13,6 +13,7 @@
 
 pub mod cli;
 pub mod live;
+pub mod native;
 
 pub use live::{run_live, Progress};
 
@@ -190,8 +191,58 @@ pub fn request(
     serde_json::to_value(&req).unwrap_or(serde_json::Value::Null)
 }
 
-/// Run the OpenMDAO engine. `reference` is the Rust solution, used for a parity check.
+/// Which optimizer an `[mdo]` run uses, from its `engine` option.
+///
+/// `engine = "python"` (the default) always uses OpenMDAO. `"native"` (alias `"auto"`) uses the
+/// pure-Rust optimizer when it supports the run and otherwise falls back to Python; the reason is
+/// returned so the result can say so. The `engine` key is removed from `options` (the Python
+/// engine does not know it).
+pub fn choose_engine(
+    project: &Project,
+    options: &mut serde_json::Value,
+) -> Result<(bool, Option<String>), MdoError> {
+    let want = match options.as_object_mut().and_then(|o| o.remove("engine")) {
+        None => "python".to_string(),
+        Some(v) => v.as_str().unwrap_or("").to_string(),
+    };
+    match want.as_str() {
+        "python" => Ok((false, None)),
+        "native" | "auto" => match native::unsupported(project, options) {
+            None => Ok((true, None)),
+            Some(why) => Ok((false, Some(why))),
+        },
+        other => Err(MdoError::Options(format!(
+            "engine must be \"python\", \"native\" or \"auto\", got \"{other}\""
+        ))),
+    }
+}
+
+pub(crate) fn with_note(mut v: serde_json::Value, note: Option<String>) -> serde_json::Value {
+    if let (Some(n), Some(o)) = (note, v.as_object_mut()) {
+        o.insert("engine".into(), "python".into());
+        o.insert("native_fallback".into(), n.into());
+    }
+    v
+}
+
+/// Run the OpenMDAO engine (or the native one, see [`choose_engine`]). `reference` is the Rust solution, used for a parity check.
 pub fn run(
+    project: &Project,
+    options: serde_json::Value,
+    reference: Option<&Solution>,
+    out: Option<&Path>,
+    units: Option<&str>,
+    cfg: &EngineConfig,
+) -> Result<serde_json::Value, MdoError> {
+    let mut options = options;
+    let (native, note) = choose_engine(project, &mut options)?;
+    if native {
+        return native::run_native(project, &options, None);
+    }
+    run_python(project, options, reference, out, units, cfg).map(|v| with_note(v, note))
+}
+
+fn run_python(
     project: &Project,
     options: serde_json::Value,
     reference: Option<&Solution>,
@@ -242,6 +293,105 @@ pub fn run(
     Ok(value)
 }
 
+/// One entry of `python -m acd_mdo --tools`.
+#[derive(Clone, Debug, serde::Deserialize, Serialize)]
+pub struct ToolInfo {
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub packages: Vec<String>,
+    #[serde(default)]
+    pub available: bool,
+    #[serde(default)]
+    pub missing: Vec<String>,
+}
+
+/// The analysis tools the engine knows (OpenAeroStruct, ...) and whether their packages import.
+pub fn list_tools(cfg: &EngineConfig) -> Result<Vec<ToolInfo>, MdoError> {
+    let (mut cmd, py) = command(cfg)?;
+    let out = cmd
+        .args(["-m", "acd_mdo", "--tools"])
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| MdoError::Spawn(py, e))?;
+    if !out.status.success() {
+        return Err(MdoError::Engine(
+            String::from_utf8_lossy(&out.stderr).trim().to_string(),
+        ));
+    }
+    parse_tools(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// Parse the `--tools` listing.
+pub fn parse_tools(text: &str) -> Result<Vec<ToolInfo>, MdoError> {
+    serde_json::from_str(text.trim()).map_err(|e| MdoError::Output(e.to_string()))
+}
+
+/// Run one analysis tool on a project (the project is sent in full, including its `[tools]`
+/// table). Returns the tool's result JSON; a `{"error": ...}` reply becomes `MdoError::Engine`.
+pub fn run_tool(
+    name: &str,
+    project: &Project,
+    cfg: &EngineConfig,
+) -> Result<serde_json::Value, MdoError> {
+    let project = serde_json::to_value(project).map_err(|e| MdoError::Output(e.to_string()))?;
+    run_tool_json(name, project, cfg)
+}
+
+/// As [`run_tool`], with the raw project JSON.
+pub fn run_tool_json(
+    name: &str,
+    project: serde_json::Value,
+    cfg: &EngineConfig,
+) -> Result<serde_json::Value, MdoError> {
+    let (mut cmd, py) = command(cfg)?;
+    let body = serde_json::to_vec(&serde_json::json!({ "tool": name, "project": project }))
+        .map_err(|e| MdoError::Output(e.to_string()))?;
+    let mut child = cmd
+        .args(["-m", "acd_mdo", "--stdin"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| MdoError::Spawn(py.clone(), e))?;
+    child
+        .stdin
+        .take()
+        .expect("piped stdin")
+        .write_all(&body)
+        .map_err(|e| MdoError::Spawn(py.clone(), e))?;
+    let out = child
+        .wait_with_output()
+        .map_err(|e| MdoError::Spawn(py, e))?;
+    parse_reply(
+        &String::from_utf8_lossy(&out.stdout),
+        &out.stderr,
+        out.status,
+    )
+}
+
+fn parse_reply(
+    stdout: &str,
+    stderr: &[u8],
+    status: std::process::ExitStatus,
+) -> Result<serde_json::Value, MdoError> {
+    let value: serde_json::Value = serde_json::from_str(stdout.trim()).map_err(|_| {
+        let err = String::from_utf8_lossy(stderr);
+        let tail: Vec<&str> = err.lines().rev().take(12).collect();
+        let tail = tail.into_iter().rev().collect::<Vec<_>>().join("\n");
+        MdoError::Engine(if tail.is_empty() {
+            format!("exit status {status}")
+        } else {
+            tail
+        })
+    })?;
+    if let Some(e) = value.get("error").and_then(|e| e.as_str()) {
+        return Err(MdoError::Engine(e.to_string()));
+    }
+    Ok(value)
+}
+
 /// Versions of Python, OpenMDAO, NumPy and SciPy the engine would use, plus the paths found.
 pub fn doctor(cfg: &EngineConfig) -> Result<serde_json::Value, MdoError> {
     let (mut cmd, py) = command(cfg)?;
@@ -280,7 +430,74 @@ mod tests {
     }
 
     #[test]
+    fn tools_listing_parses() {
+        let t = parse_tools(r#"[{"name":"oas","description":"d","packages":["openaerostruct"],"available":false,"missing":["openaerostruct"]}]"#).unwrap();
+        assert_eq!(t[0].name, "oas");
+        assert!(!t[0].available);
+        assert!(parse_tools("nope").is_err());
+    }
+
+    #[test]
+    fn tools_section_survives_a_round_trip() {
+        let text = include_str!("../../../examples/class_trainer.toml");
+        let text = format!("{text}\n[tools.oas]\nnum_y = 11\n");
+        let p = Project::from_toml(&text).unwrap();
+        let v = serde_json::to_value(&p).unwrap();
+        assert_eq!(v["tools"]["oas"]["num_y"], 11);
+    }
+
+    #[test]
     fn source_tree_engine_is_found() {
         assert!(find_engine(&EngineConfig::default()).is_some());
+    }
+}
+
+#[cfg(test)]
+mod engine_choice_tests {
+    use super::*;
+
+    fn project() -> Project {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        let f = std::fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.extension().is_some_and(|x| x == "toml"))
+            .unwrap();
+        Project::from_toml(&std::fs::read_to_string(f).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn engine_option_selects_and_falls_back() {
+        let p = project();
+        let mut o = serde_json::json!({"engine": "native"});
+        assert_eq!(choose_engine(&p, &mut o).unwrap(), (true, None));
+        assert!(o.get("engine").is_none());
+        let mut o = serde_json::json!({"engine": "native", "pareto": {"points": 5}});
+        let (native, why) = choose_engine(&p, &mut o).unwrap();
+        assert!(!native && why.unwrap().contains("Pareto"));
+        let mut o = serde_json::json!({});
+        assert_eq!(choose_engine(&p, &mut o).unwrap(), (false, None));
+        let mut o = serde_json::json!({"engine": "bogus"});
+        assert!(choose_engine(&p, &mut o).is_err());
+    }
+
+    #[test]
+    fn native_run_needs_no_python() {
+        let p = project();
+        let r = run(
+            &p,
+            serde_json::json!({"engine": "native"}),
+            None,
+            None,
+            None,
+            &EngineConfig {
+                python: Some("/nonexistent".into()),
+                engine: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(r["engine"], "native");
+        assert!(r["status"] == "optimal" || r["status"] == "feasible");
     }
 }

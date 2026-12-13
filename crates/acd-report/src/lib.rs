@@ -10,11 +10,14 @@
 //! # Ok(()) }
 //! ```
 
+pub mod full;
 mod pdf;
 mod pdfw;
+mod review;
 mod view;
 mod xlsx;
 
+pub use review::{review_markdown, write_review, ReviewKind, ReviewOptions};
 pub use view::ReportInput;
 
 use std::path::{Path, PathBuf};
@@ -41,15 +44,18 @@ pub enum Format {
     Json,
     /// `curve.csv` and `surface.csv`.
     Csv,
+    /// Full engineering design report: `design_report.html`, `.pdf`, `.tex` and `design_report_data.xlsx`.
+    Full,
 }
 
 impl Format {
-    pub const ALL: [Format; 5] = [
+    pub const ALL: [Format; 6] = [
         Format::Pdf,
         Format::Xlsx,
         Format::Html,
         Format::Json,
         Format::Csv,
+        Format::Full,
     ];
 
     pub fn parse(s: &str) -> Result<Format, ReportError> {
@@ -59,6 +65,7 @@ impl Format {
             "html" => Ok(Format::Html),
             "json" => Ok(Format::Json),
             "csv" => Ok(Format::Csv),
+            "full" => Ok(Format::Full),
             other => Err(ReportError::UnknownFormat(other.to_string())),
         }
     }
@@ -132,6 +139,57 @@ pub fn stability_csv(r: &ReportInput) -> Option<String> {
     Some(s)
 }
 
+/// Loading sequence, limits, checks and the envelope polygon as CSV, or `None` without `[balance]`.
+pub fn balance_csv(r: &ReportInput) -> Option<String> {
+    let b = r.solution.balance.as_ref()?;
+    let q = |t: &str| format!("\"{}\"", t.replace('"', "\"\""));
+    let mut s = String::from("section,item,mass_kg,station_m,cg_percent_mac,note\n");
+    for st in &b.sequence {
+        s += &format!(
+            "loading,{},{:.2},{:.4},{:.2},\n",
+            q(&st.name),
+            st.mass,
+            st.station,
+            100.0 * st.cg_mac
+        );
+    }
+    for (name, st) in [("most forward", &b.forward_most), ("most aft", &b.aft_most)] {
+        s += &format!(
+            "extreme,{},{:.2},{:.4},{:.2},{}\n",
+            q(name),
+            st.mass,
+            st.station,
+            100.0 * st.cg_mac,
+            q(&st.name)
+        );
+    }
+    for (name, l) in [
+        ("forward limit", &b.forward_limit),
+        ("aft limit", &b.aft_limit),
+    ] {
+        if let Some(l) = l {
+            s += &format!(
+                "limit,{},,,{:.2},{}\n",
+                q(name),
+                100.0 * l.cg_mac,
+                q(&l.source)
+            );
+        }
+    }
+    for (i, p) in b.envelope.iter().enumerate() {
+        s += &format!("envelope,{},{:.2},,{:.2},\n", i + 1, p.1, 100.0 * p.0);
+    }
+    for c in &b.checks {
+        s += &format!(
+            "check,{},,,{:.2},{}\n",
+            q(&c.name),
+            100.0 * c.value,
+            q(&format!("{}: {}", c.status_text(), c.note))
+        );
+    }
+    Some(s)
+}
+
 /// Component weight buildup as CSV, or `None` when the project has no `[component_weights]`.
 pub fn component_weights_csv(r: &ReportInput) -> Option<String> {
     let b = r.solution.component_weights.as_ref()?;
@@ -181,6 +239,13 @@ pub fn write_all(
             Format::Xlsx => put("report.xlsx", &xlsx(r)?)?,
             Format::Html => put("report.html", html(r).as_bytes())?,
             Format::Json => put("solution.json", json(r)?.as_bytes())?,
+            Format::Full => {
+                let (h, t, p, x) = full::all(r)?;
+                put("design_report.html", h.as_bytes())?;
+                put("design_report.tex", t.as_bytes())?;
+                put("design_report.pdf", &p)?;
+                put("design_report_data.xlsx", &x)?;
+            }
             Format::Csv => {
                 put("curve.csv", curve_csv(r).as_bytes())?;
                 put("surface.csv", surface_csv(r).as_bytes())?;
@@ -189,6 +254,9 @@ pub fn write_all(
                 }
                 if let Some(c) = stability_csv(r) {
                     put("stability.csv", c.as_bytes())?;
+                }
+                if let Some(c) = balance_csv(r) {
+                    put("balance.csv", c.as_bytes())?;
                 }
             }
         }

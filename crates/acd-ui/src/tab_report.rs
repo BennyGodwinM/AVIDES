@@ -17,6 +17,8 @@ pub struct Selection {
     pub html: bool,
     pub json: bool,
     pub csv: bool,
+    /// Full engineering design report (HTML, PDF, LaTeX source, Excel data appendices).
+    pub full: bool,
 }
 
 impl Default for Selection {
@@ -28,13 +30,20 @@ impl Default for Selection {
             html: true,
             json: false,
             csv: false,
+            full: true,
         }
     }
 }
 
 impl Selection {
     pub fn any(&self) -> bool {
-        self.pdf_summary || self.pdf_full || self.xlsx || self.html || self.json || self.csv
+        self.pdf_summary
+            || self.pdf_full
+            || self.xlsx
+            || self.html
+            || self.json
+            || self.csv
+            || self.full
     }
 
     /// Formats to hand to `write_all`. PDF is only included when both PDFs are wanted;
@@ -55,6 +64,9 @@ impl Selection {
         }
         if self.csv {
             v.push(Format::Csv);
+        }
+        if self.full {
+            v.push(Format::Full);
         }
         v
     }
@@ -131,6 +143,24 @@ fn write(
     Ok(files)
 }
 
+/// Write a PDR or CDR review package into `dir/review_pdr` or `dir/review_cdr`.
+fn write_review_package(
+    project: acd_core::Project,
+    sol: acd_core::Solution,
+    units: acd_core::units::UnitSystem,
+    kind: acd_report::ReviewKind,
+    dir: PathBuf,
+) -> Outcome {
+    let pareto = tab_pareto::last_result();
+    let mut input = ReportInput::new(&project, &sol, units);
+    if let Some(p) = pareto.as_deref() {
+        input = input.with_pareto(p);
+    }
+    let sub = dir.join(format!("review_{}", kind.short().to_lowercase()));
+    acd_report::write_review(&input, &acd_report::ReviewOptions::new(kind), &sub)
+        .map_err(|e| e.to_string())
+}
+
 pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     if let Some(rx) = &state.rx {
         match rx.try_recv() {
@@ -162,12 +192,14 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         ui.checkbox(&mut state.sel.html, "HTML");
         ui.checkbox(&mut state.sel.json, "JSON");
         ui.checkbox(&mut state.sel.csv, "CSV (curve and surface)");
+        ui.checkbox(&mut state.sel.full, "Full engineering design report (HTML, PDF, LaTeX, Excel data)")
+            .on_hover_text("NASA-style conceptual design report: requirements, mission, constraint derivations, sizing, aero, propulsion, weights, stability, performance, loads, geometry, cost, MDO, trades, risk, references and appendices.");
         ui.add_space(6.0);
         ui.label(RichText::new("Output folder").strong());
         ui.add(
             egui::TextEdit::singleline(&mut state.dir).desired_width(ui.available_width() - 90.0),
         );
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         if ui.button("Browse…").clicked() {
             if let Some(p) = rfd::FileDialog::new().pick_folder() {
                 state.dir = p.display().to_string();
@@ -207,6 +239,27 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                         egui.request_repaint();
                     })
                     .expect("spawn report thread");
+            }
+            for kind in [acd_report::ReviewKind::Pdr, acd_report::ReviewKind::Cdr] {
+                let ok = !state.dir.trim().is_empty() && !busy;
+                if ui
+                    .add_enabled(ok, egui::Button::new(format!("Write {} package", kind.short())))
+                    .on_hover_text("Review package (Markdown, HTML, PDF) with requirements, sizing, mass, risks and entry/exit checklist. Use `acd review --class` to also trace a requirements class.")
+                    .clicked()
+                {
+                    let (tx, rx) = mpsc::channel();
+                    state.rx = Some(rx);
+                    state.outcome = None;
+                    let (p, s, dir) = (ctx.project.clone(), sol.clone(), PathBuf::from(state.dir.trim()));
+                    let egui = ctx.egui.clone();
+                    std::thread::Builder::new()
+                        .name("review".into())
+                        .spawn(move || {
+                            let _ = tx.send(write_review_package(p, s, u, kind, dir));
+                            egui.request_repaint();
+                        })
+                        .expect("spawn review thread");
+                }
             }
             if busy {
                 ui.spinner();
@@ -299,7 +352,10 @@ mod tests {
     #[test]
     fn selection_maps_to_formats() {
         let mut s = Selection::default();
-        assert_eq!(s.formats(), vec![Format::Pdf, Format::Xlsx, Format::Html]);
+        assert_eq!(
+            s.formats(),
+            vec![Format::Pdf, Format::Xlsx, Format::Html, Format::Full]
+        );
         assert_eq!(s.single_pdf(), None);
         s.pdf_full = false;
         assert!(!s.formats().contains(&Format::Pdf));
@@ -311,6 +367,7 @@ mod tests {
             html: false,
             json: false,
             csv: false,
+            full: false,
         };
         assert!(!s.any());
         assert!(s.formats().is_empty());
@@ -329,6 +386,7 @@ mod tests {
             html: false,
             json: true,
             csv: false,
+            full: false,
         };
         let files = write(p.clone(), sol, p.units, sel, dir.clone()).unwrap();
         let names: Vec<String> = files

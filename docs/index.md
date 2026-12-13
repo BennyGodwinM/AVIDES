@@ -1,8 +1,8 @@
 ---
-title: Aircraft Constraint Designer user guide
+title: AVIDES user guide
 ---
 
-# Aircraft Constraint Designer
+# AVIDES
 
 ```{raw} html
 <div class="acd-hero">
@@ -11,7 +11,7 @@ Free, open source, and built for Windows in Rust with a bundled OpenMDAO engine.
 </div>
 ```
 
-This is the user guide for **Aircraft Constraint Designer** (ACD), version {{ version }}. It explains
+This is the user guide for **AVIDES** (Air Vehicle Integrated DEsign Synthesis), version {{ version }}. It explains
 how to use the app, and it explains the engineering behind every number the app prints, with
 page references into the textbooks the methods come from. It is written for aircraft designers
 and students who know what a constraint diagram is, and also for people meeting one for the
@@ -132,7 +132,10 @@ examples/index
 
 reference/index
 external-tools/index
+analysis-tools
 military-requirements
+propeller
+propeller-validation
 ```
 
 ```{toctree}

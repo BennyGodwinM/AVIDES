@@ -219,7 +219,7 @@ pub fn path_dirs() -> Vec<PathBuf> {
 
 /// The folders under `<app folder>\tools` that hold bundled programs.
 pub fn bundled_dirs(app_dir: &Path) -> Vec<PathBuf> {
-    ["su2", "gmsh"]
+    ["su2", "gmsh", "avl", "xfoil"]
         .iter()
         .map(|n| app_dir.join("tools").join(n))
         .collect()
@@ -306,6 +306,8 @@ mod bundled_tests {
         let d = bundled_dirs(Path::new("/app"));
         assert_eq!(d[0], Path::new("/app/tools/su2"));
         assert_eq!(d[1], Path::new("/app/tools/gmsh"));
+        assert_eq!(d[2], Path::new("/app/tools/avl"));
+        assert_eq!(d[3], Path::new("/app/tools/xfoil"));
         // a bundled program is found when its folder is in the search list
         let dir = std::env::temp_dir().join(format!("acd-bundled-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("tools/su2")).unwrap();
@@ -328,14 +330,13 @@ mod search_tests {
 
     #[test]
     fn macos_order_bundle_path_homebrew() {
-        let exe = Path::new("/Applications/Aircraft Constraint Designer.app/Contents/MacOS/acd-ui");
+        let exe = Path::new("/Applications/AVIDES.app/Contents/MacOS/acd-ui");
         let d = search_dirs(
             Some(exe),
             Some(std::env::join_paths(["/usr/bin", "/usr/local/bin"]).unwrap()),
             true,
         );
-        let res =
-            Path::new("/Applications/Aircraft Constraint Designer.app/Contents/Resources/tools");
+        let res = Path::new("/Applications/AVIDES.app/Contents/Resources/tools");
         assert_eq!(d[0], Path::new("/usr/bin"));
         assert_eq!(d[1], Path::new("/usr/local/bin"));
         assert_eq!(d[2], res.join("su2/bin"));
@@ -353,7 +354,9 @@ mod search_tests {
             vec![
                 PathBuf::from("/usr/bin"),
                 PathBuf::from("/x/tools/su2"),
-                PathBuf::from("/x/tools/gmsh")
+                PathBuf::from("/x/tools/gmsh"),
+                PathBuf::from("/x/tools/avl"),
+                PathBuf::from("/x/tools/xfoil")
             ]
         );
     }
