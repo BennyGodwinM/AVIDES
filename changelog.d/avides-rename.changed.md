@@ -1,0 +1,1 @@
+The app is now named **AVIDES** (Air Vehicle Integrated DEsign Synthesis): window title, header, installer and Start menu entry, report headers, CLI help and user guide. The command-line program stays `acd` and the crates keep their `acd-*` names. The installer folder is now `Program Files\AVIDES`. The GitHub repository moved to `AVIDES`; old links redirect.
