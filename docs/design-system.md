@@ -37,6 +37,6 @@ Selectable under **Aa**: Graphite (default OLED black and grey), Instrument (coc
 
 ## Type, notation and controls
 - Fonts: Inter (UI) and JetBrains Mono (numbers and tables), bundled under the SIL OFL (see `crates/acd-ui/assets/fonts/LICENSES.md`).
-- Engineering notation: `acd_core::symbols` is the single table of symbols (C_D₀, C_L,max, C_Lα, Λ_LE, η_p, q̄, M∞, W/S, T/W ...) with Unicode, ASCII, LaTeX and HTML forms, used by the UI and the reports. The UI rewrites ASCII labels such as `CD0` or `CLmax` into subscripted notation automatically (`notation::label`); add new symbols to the table, never per tab.
+- Engineering notation: `acd_core::symbols` (from the reports work) is the single table of symbols: a key, TeX-style markup and metadata, rendered by the UI and every report format. The UI rewrites ASCII labels such as `CD0` or `CLmax` into subscripted notation automatically (`notation::label`); add new symbols to the table, never per tab.
 - Controls (`controls.rs`): Nuxt UI-style outline buttons with a hairline ring, soft pill badges, pill tab selection, 2 px accent focus ring; text and number inputs use the underline style (`controls::underlined`, switchable to Filled or Outlined under Aa).
 - A live component gallery is under Aa, Component gallery.

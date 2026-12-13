@@ -179,7 +179,7 @@ pub fn show(ui: &mut Ui, s: &mut State) {
                     ui.horizontal(|ui| {
                         for (i, t) in ["Overview", "Editor", "Diagram"].iter().enumerate() {
                             let on = i == sel;
-                            ui.selectable_label(on, *t);
+                            let _ = ui.selectable_label(on, *t);
                             sel = if on { i } else { sel };
                         }
                     });

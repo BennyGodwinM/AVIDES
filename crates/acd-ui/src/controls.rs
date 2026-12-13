@@ -238,6 +238,7 @@ pub fn badge(ui: &mut Ui, text: &str, color: Color32) {
 }
 
 /// Slider paired with a number field, kept in sync.
+#[allow(dead_code)]
 pub fn slider_field(
     ui: &mut Ui,
     label: &str,

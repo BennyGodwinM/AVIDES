@@ -1,63 +1,60 @@
 //! Engineering notation in the UI: renders symbols from `acd_core::symbols` with real subscripts,
 //! superscripts and bars, and rewrites ASCII labels ("CD0", "CLmax", "W/S") into that notation automatically.
 
-use acd_core::symbols::{Symbol, SYMBOLS};
+use acd_core::symbols::{runs, tex_of, SYMBOLS};
 use eframe::egui::{
     self,
     text::{LayoutJob, TextFormat},
     Align, Color32, FontId, TextStyle, Ui, WidgetText,
 };
 
-const SUB_SCALE: f32 = 0.68;
-
-fn fmt(font: &FontId, color: Color32, italics: bool, valign: Align, scale: f32) -> TextFormat {
-    TextFormat {
-        font_id: FontId::new(font.size * scale, font.family.clone()),
-        color,
-        italics,
-        valign,
-        ..Default::default()
-    }
-}
-
-/// Append one symbol to a layout job.
-pub fn push_symbol(job: &mut LayoutJob, s: &Symbol, font: &FontId, color: Color32) {
-    let italic = s.base.chars().count() == 1 && s.base.chars().all(|c| c.is_alphabetic());
-    let mut base = s.base.to_string();
-    if s.bar {
-        base.push('\u{0304}');
-    }
-    job.append(&base, 0.0, fmt(font, color, italic, Align::Center, 1.0));
-    if !s.sub.is_empty() {
+/// Append markup (`C_{D_0}`, `\\Lambda_{LE}`) to a layout job, using `acd_core::symbols::runs`.
+pub fn push_tex(job: &mut LayoutJob, tex: &str, font: &FontId, color: Color32) {
+    for r in runs(tex) {
+        let valign = if r.scale >= 1.0 {
+            Align::Center
+        } else if r.dy < 0.0 {
+            Align::TOP
+        } else {
+            Align::BOTTOM
+        };
         job.append(
-            s.sub,
-            0.5,
-            fmt(font, color, false, Align::BOTTOM, SUB_SCALE),
+            &r.unicode,
+            if r.scale < 1.0 { 0.5 } else { 0.0 },
+            TextFormat {
+                font_id: FontId::new(font.size * r.scale as f32, font.family.clone()),
+                color,
+                italics: r.italic,
+                valign,
+                ..Default::default()
+            },
         );
     }
-    if !s.sup.is_empty() {
-        job.append(s.sup, 0.5, fmt(font, color, false, Align::TOP, SUB_SCALE));
-    }
 }
 
-/// Tokens that are safe to rewrite inside free text: at least two characters, ASCII form, longest first.
-fn tokens() -> &'static Vec<(&'static str, &'static Symbol)> {
-    static T: std::sync::OnceLock<Vec<(&'static str, &'static Symbol)>> =
-        std::sync::OnceLock::new();
+/// Keys that are safe to rewrite inside free text (they cannot be mistaken for ordinary words).
+fn auto_key(k: &str) -> bool {
+    let mut ch = k.chars();
+    let (a, b) = (ch.next(), ch.next());
+    k.chars().count() >= 2
+        && (k.chars().any(|c| c.is_ascii_digit())
+            || k.contains('/')
+            || matches!(k, "AR" | "CD" | "CL" | "CDi")
+            || (a == Some('C')
+                && b.is_some_and(|b| b.is_uppercase() || matches!(b, 'm' | 'n' | 'l'))))
+        && !k.contains(['|', '*', ' '])
+}
+
+fn tokens() -> &'static Vec<(&'static str, &'static str)> {
+    static T: std::sync::OnceLock<Vec<(&'static str, &'static str)>> = std::sync::OnceLock::new();
     T.get_or_init(|| {
-        let mut v: Vec<_> = SYMBOLS
+        let mut v: Vec<(&'static str, &'static str)> = SYMBOLS
             .iter()
-            .filter(|s| {
-                s.ascii.chars().count() >= 2
-                    && !matches!(s.id, "re" | "alpha_t" | "beta_w" | "rho" | "sigma")
-            })
-            .map(|s| (s.ascii, s))
+            .filter(|s| auto_key(s.key))
+            .map(|s| (s.key, s.tex))
             .collect();
-        // Common label forms that are not the canonical ASCII.
-        v.push(("ΔCD0", acd_core::symbols::get("dcd0").unwrap()));
-        v.push(("K1", acd_core::symbols::get("k1").unwrap()));
-        v.push(("K2", acd_core::symbols::get("k2").unwrap()));
-        v.push(("CLα", acd_core::symbols::get("cla").unwrap()));
+        v.push(("ΔCD0", "\\Delta C_{D_0}"));
+        v.push(("K2", "K_2"));
         v.sort_by_key(|(a, _)| std::cmp::Reverse(a.chars().count()));
         v
     })
@@ -70,20 +67,25 @@ fn boundary(c: Option<char>) -> bool {
 /// Rewrite `text`, replacing known ASCII symbols by notation. Other text is kept as is.
 pub fn rich(text: &str, font: &FontId, color: Color32) -> LayoutJob {
     let mut job = LayoutJob::default();
-    let plain = fmt(font, color, false, Align::Center, 1.0);
+    let plain = TextFormat {
+        font_id: font.clone(),
+        color,
+        valign: Align::Center,
+        ..Default::default()
+    };
     let mut rest = text;
     let mut buf = String::new();
     let mut prev: Option<char> = None;
     'outer: while let Some(c) = rest.chars().next() {
         if boundary(prev) {
-            for (tok, sym) in tokens() {
+            for (tok, tex) in tokens() {
                 if let Some(after) = rest.strip_prefix(tok) {
                     if boundary(after.chars().next()) {
                         if !buf.is_empty() {
                             job.append(&buf, 0.0, plain.clone());
                             buf.clear();
                         }
-                        push_symbol(&mut job, sym, font, color);
+                        push_tex(&mut job, tex, font, color);
                         prev = tok.chars().last();
                         rest = after;
                         continue 'outer;
@@ -114,13 +116,14 @@ pub fn widget_text(ui: &Ui, text: &str) -> WidgetText {
     rich(text, &font, ui.visuals().text_color()).into()
 }
 
-/// A symbol by id as a label.
-pub fn symbol(ui: &mut Ui, id: &str) -> egui::Response {
-    let Some(s) = acd_core::symbols::get(id) else {
-        return ui.label(id);
+/// A symbol by table key as a label.
+#[allow(dead_code)]
+pub fn symbol(ui: &mut Ui, key: &str) -> egui::Response {
+    let Some(tex) = tex_of(key) else {
+        return ui.label(key);
     };
     let font = TextStyle::Body.resolve(ui.style());
     let mut job = LayoutJob::default();
-    push_symbol(&mut job, s, &font, ui.visuals().text_color());
-    ui.label(job).on_hover_text(s.name)
+    push_tex(&mut job, tex, &font, ui.visuals().text_color());
+    ui.label(job)
 }
