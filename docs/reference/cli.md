@@ -228,6 +228,19 @@ Reads an AVL (`.avl`), OpenVSP (`.vsp3`) or XFLR5 plane (`.xml`) model and write
 sizing, `[tools.inputs]` and `[stability]` filled from the geometry); without `--out` it prints the project. Notes on
 what was ignored go to stderr. The OpenVSP and XFLR5 importers are experimental. See
 [Import an existing model](../workflow/import.md).
+(cli-acd-oml)=
+### `acd oml`
+
+```text
+acd oml <project.toml> --out DIR [--class C] [--formats stl,step,iges,svg,vspscript,json,md] [--guided]
+```
+
+Solves the project, lays out an airframe from the result (wing, tails, fuselage, engines, gear, balance, area rule) and
+writes the model files into `DIR`. `--formats` picks from the available model formats (`stl`, `step`, `iges`, `svg`, `vspscript`, plus the report
+formats `json` and `md`); the default is all of them. `oml-report.json` and `oml-report.md` are always written and hold
+every parameter with its source, the notes, the centre-of-gravity cases, static margin, gear, fuel volume and area-rule
+check. `--class` takes a snake_case class id (for example `jet_fighter`, `ga_twin`, `uav_male`) and wins over `[oml] class`.
+`--guided` also prints the parameter walkthrough. Layout overrides go in the project's [`[oml]` table](project-file.md).
 
 (cli-acd-mdo)=
 ## `acd-mdo`
