@@ -241,6 +241,46 @@ pub fn workbook(r: &ReportInput) -> Result<Vec<u8>, ReportError> {
             .set_column_width(3, 10.0)?;
     }
 
+    // ---- Requirements traceability
+    {
+        let rows = acd_core::requirements::trace(r.project);
+        if !rows.is_empty() {
+            let sh = wb.add_worksheet();
+            sh.set_name("Requirements")?;
+            sh.write_with_format(
+                0,
+                0,
+                format!("{} - requirements traceability", s.name),
+                &f.title,
+            )?;
+            headers(
+                sh,
+                2,
+                &[
+                    "Constraint".into(),
+                    "Type".into(),
+                    "Requirement".into(),
+                    "Source".into(),
+                    "Basis".into(),
+                ],
+                &f,
+            )?;
+            for (i, t) in rows.iter().enumerate() {
+                let rr = 3 + i as u32;
+                sh.write(rr, 0, t.constraint.as_str())?;
+                sh.write(rr, 1, t.kind)?;
+                sh.write(rr, 2, t.requirement.as_str())?;
+                sh.write(rr, 3, t.source.as_str())?;
+                sh.write(rr, 4, t.basis)?;
+            }
+            sh.set_column_width(0, 46.0)?
+                .set_column_width(1, 22.0)?
+                .set_column_width(2, 40.0)?
+                .set_column_width(3, 30.0)?
+                .set_column_width(4, 12.0)?;
+        }
+    }
+
     // ---- Weight buildup
     if let Some(d) = &s.design {
         let sh = wb.add_worksheet();
@@ -366,6 +406,47 @@ pub fn workbook(r: &ReportInput) -> Result<Vec<u8>, ReportError> {
             .set_column_width(1, 14.0)?
             .set_column_width(2, 16.0)?
             .set_column_width(3, 30.0)?;
+    }
+
+    // ---- Static stability
+    if let Some(st) = &s.stability {
+        let sh = wb.add_worksheet();
+        sh.set_name("Stability")?;
+        sh.write_with_format(
+            0,
+            0,
+            format!("{} - static stability (design level)", s.name),
+            &f.title,
+        )?;
+        headers(
+            sh,
+            2,
+            &[
+                "Item".into(),
+                "Value".into(),
+                "Range".into(),
+                "Result".into(),
+            ],
+            &f,
+        )?;
+        let mut row = 3u32;
+        for (k, v) in st.rows() {
+            sh.write(row, 0, k.as_str())?;
+            sh.write(row, 1, v.as_str())?;
+            row += 1;
+        }
+        row += 1;
+        for c in &st.checks {
+            sh.write(row, 0, c.name.as_str())?;
+            sh.write_with_format(row, 1, c.value, &f.dec1)?;
+            sh.write(row, 2, c.range_text().as_str())?;
+            sh.write(row, 3, c.status_text())?;
+            row += 1;
+        }
+        sh.set_column_width(0, 44.0)?
+            .set_column_width(1, 26.0)?
+            .set_column_width(2, 20.0)?
+            .set_column_width(3, 24.0)?;
     }
 
     // ---- Mission
