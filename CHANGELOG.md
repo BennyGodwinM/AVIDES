@@ -9,8 +9,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
-### Changed
-- Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
+## [0.2.5] - Stability, loads, rotorcraft sizing, CI and release hardening
 
 ### Added
 - Public roadmap (Gantt chart) page at `/roadmap/` on the docs site, regenerated every hour (with an hourly change log), PR timeline bars, phase, milestone and per-day charts, epics and PR tables from GitHub PRs, releases and the Queued milestone, with expandable PRs and steps per track, detail panels, dependency arrows, critical path, burn-up, recent activity and a queue table by theme by `tools/roadmap/gen.py` (track plan in `tools/roadmap/tracks.json`).
@@ -22,13 +21,6 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - Python mirror of the vertical-lift sizing (`acd_mdo.rotorcraft`): strict loader, power cases, weight closure and disk-loading sweep checked against `acd vtol --json` golden fixtures (`tests/data/golden/vtol/`), plus an OpenMDAO problem minimising gross mass over disk loading, wing loading, figure of merit and tip speed: `python -m acd_mdo --vtol project.toml [--sweep MIN,MAX | --optimize]`.
 - Rotorcraft requirement sets (`acd_core::rotor_requirements`, data in `data/rotorcraft/requirement_sets.toml`) and `acd vtol --requirements SET[:CLASS]` (`list` prints them): FAR 27.49 hover ceilings, FAR 29 Category A/B OEI climb (29.67) and hover (29.49) values verified against the eCFR text; ADS-33E / military hover-OEI and EASA SC-VTOL / powered-lift classes are marked placeholder.
 - Tilt-conversion corridor, NDARC-style `[[mission]]` segments and rotor sanity checks (`acd_core::rotorcraft_ext`): feasible nacelle-tilt range per airspeed from wing-lift plus rotor-thrust force balance (optional `[wing] cl_max`), power vs speed, stall-limited minimum speed, mission fuel/energy closure, and `C_T/sigma` and tip-Mach warnings; `acd vtol project.toml --corridor` prints the corridor table.
-### Fixed
-- Added the missing parity fixture for `examples/stability_light.toml`, which kept the engine CI job red.
-### Changed
-- Examples: every conventional-layout example project now carries a `[stability]` table (class, wing geometry, CG set for about 10 percent static margin; 15 percent for UAS), so its reports include the static stability section. Geometry is placeholder.
-- CI: heavy jobs (tests, lint, engine, perf, packaging) skip draft pull requests and run when a PR is marked ready; engine and perf runs cancel when superseded. Drafts no longer send failure emails.
-
-### Added
 - OpenMDAO analysis tools framework (`python -m acd_mdo --tools`, `--tool NAME project.toml`, stdin requests with a `tool` key) and the first tool, OpenAeroStruct: coupled aero-structural wing analysis and twist/thickness optimization on the sized design, reporting k1, span efficiency, cruise L/D, deflection and a wing mass per area to compare with the sizing assumption. The Python loader now accepts the `[tools]` table. See docs/analysis-tools.md.
 - Compliance matrix: every requirement traced to its source and checked against the solved design point, with required and provided loading, margin and pass / sizing / FAIL status. Replaces the traceability table in the PDF buildup and HTML reports and the Excel "Requirements" sheet (now "Compliance").
 - Requirements traceability in the reports (PDF buildup, HTML and Excel "Requirements" sheet): each constraint with the requirement it traces to, the source document, paragraph and PDF page, and whether the value is spec, derived, program-defined or a regulation named in the constraint.
@@ -44,21 +36,22 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - Military extras (report only, public sources): an optional `[survivability]` section gives a first-look radar cross section from simple shapes (plate, cylinder, sphere, dihedral, edges, inlet, external stores) with aspect-dependent dBsm, shaping and RAM credits, detection range scaling with RCS^(1/4) and an optional IR intensity; `[[stores]]` sizes the weapons bay (length, width, volume), the external drag area and delta CD0, and the total store mass from a built-in table of public AIM-9X, AIM-120C, Mk-82, GBU-12 and JDAM dimensions. Shown in the CLI, the HTML report and two editor sections with help topics; neither feeds the sizing or the optimizer. Example: `examples/military_extras_fighter.toml`.
 - The Windows installer and zip now also ship AVL 3.40 and XFOIL 6.99 (GPL, separate executables under `tools\avl` and `tools\xfoil`, optional "AVL and XFOIL" MSI feature), built from the MIT source archives by `packaging/windows/build-avl-xfoil.sh` in CI with the same headless smoke test the app uses; licence text and source offer in `tools\THIRD-PARTY-AVL-XFOIL.txt`.
 - Model import (`acd import model.avl|.vsp3|.xml --out project.toml`, new `acd_tools::import` module): reads an AVL, OpenVSP or XFLR5 plane model and writes a runnable starter project with `[tools.inputs]` and `[stability]` filled from the imported wing, tail areas, tail arm and CG. AVL is verified by round-tripping the program's own AVL generator; the OpenVSP and XFLR5 importers are experimental (written from the documented structure, not checked against real files). No UI button yet.
-- Requirements traceability in the reports (PDF buildup, HTML and Excel "Requirements" sheet): each constraint with the requirement it traces to, the source document, paragraph and PDF page, and whether the value is spec, derived, program-defined or a regulation named in the constraint.
 - Mission editor: new climb (Raymer Eqs. 6.9/6.10), combat and hover segments in Rust and Python, a one-click preset palette, drag-to-reorder rows and a mission profile sketch. New example `mission_segments.toml`.
 - OpenVSP tool hook (`acd tools run openvsp`): writes an OpenVSP script for the wing, tails and a simple fuselage, runs it with `vspscript`, and reports wetted area per component, `wetted_area_ratio` (S_wet / S_ref, for `[aero_buildup]`) and STEP, STL and `.vsp3` exports. Partly verified: the script follows the OpenVSP API documentation but was not run against OpenVSP.
-- Design-level static stability (`[stability]` project table, `examples/stability_light.toml`): tail areas from volume coefficients (Raymer Table 6.4), neutral point (Raymer Eq. 16.9 with a Munk fuselage term), static margin, aft CG limit, Cm-alpha, Cn-beta and Cl-beta, checked against Raymer, Nicolai and MIL-HDBK-1797 ranges. Shown in the CLI, the Diagram tab, HTML, PDF, XLSX and `stability.csv`; report only. Cross-checked against AVL (neutral point 0.568 vs 0.571 MAC). New guide page and help topic.
-- Docs: audit against v0.2.4 (status page, project-file reference for climb gradient, balanced field, `thrust_factor`, `engines_total`, `[aero_buildup]`, `[aero_cfd]`, `[component_weights]`, `[mdo.cost]`, FAR/CS section in the constraints theory, Requirements tab in the tour).
-- AVL vortex-lattice and XFOIL airfoil tools (`acd tools run avl|xfoil`, Tools tab): AVL gives the neutral point, static margin, CL-alpha, Cm-alpha, Cn-beta, Cl-beta and damping derivatives of the sized wing with tails sized from volume coefficients; XFOIL gives CL-max, lift slope, zero-lift angle, minimum drag and moment of the wing section at the cruise Reynolds number. New `[tools.inputs]` keys (tail volumes, tail arm, cg_frac_mac, dihedral, airfoil_naca) and `[tools.airfoil]`. Verified against AVL 3.40 and XFOIL 6.99 runs; neither is bundled yet.
 - macOS: tool discovery finds SU2 and Gmsh bundled in the app (`Contents/Resources/tools`) and in `/opt/homebrew/bin` and `/usr/local/bin`; `packaging/macos/bundle-tools.sh` downloads the official SU2 (x86_64, runs under Rosetta) and native Gmsh builds for the app bundle.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
+### Changed
+- Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
+- Examples: every conventional-layout example project now carries a `[stability]` table (class, wing geometry, CG set for about 10 percent static margin; 15 percent for UAS), so its reports include the static stability section. Geometry is placeholder.
+- CI: heavy jobs (tests, lint, engine, perf, packaging) skip draft pull requests and run when a PR is marked ready; engine and perf runs cancel when superseded. Drafts no longer send failure emails.
+- `acd new --class fighter|uas-tactical --requirements mil3013` now lengthens the preset's takeoff distance to the first value that solves (fighter 1500 to 1800 ft, UAS tactical 492 to 700 ft) and says so, instead of writing a project that cannot be solved.
+
 ### Fixed
+- Added the missing parity fixture for `examples/stability_light.toml`, which kept the engine CI job red.
 - `acd run` now names the constraint(s) no swept wing loading can satisfy when a project is infeasible, instead of a generic message.
 - Non-finite inputs (`inf`, `NaN`, `1e999` as a number or a quantity string such as `"inf kg"`) are rejected with a clear error instead of solving to `inf`.
 - Editor "Requirements sets" menu: the FAR 25 engine-count buttons now sit under the FAR 25 label rather than under the FAR 23 row.
-### Changed
-- `acd new --class fighter|uas-tactical --requirements mil3013` now lengthens the preset's takeoff distance to the first value that solves (fighter 1500 to 1800 ft, UAS tactical 492 to 700 ft) and says so, instead of writing a project that cannot be solved.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
 
@@ -219,7 +212,8 @@ First release: Windows only, free and open source (MIT).
 - Windows release pipeline that bundles a private Python/OpenMDAO runtime.
 - Release management: changelog, versioning policy (`RELEASING.md`), pull request template.
 
-[Unreleased]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.4...HEAD
+[Unreleased]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.5...HEAD
+[0.2.5]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.1...v0.2.2
