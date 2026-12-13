@@ -2,6 +2,7 @@
 //! computed on a background thread so the UI never blocks.
 
 use crate::Ctx;
+use acd_core::design_space::DesignSpace;
 use acd_core::pareto::{self, FrontPoint, Metric, ParetoResult, WeightedPoint};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::{Project, Solution};
@@ -33,6 +34,8 @@ struct Computed {
     result: Arc<ParetoResult>,
     sweep: Vec<WeightedPoint>,
     propeller: bool,
+    /// Design-space summary of the same candidates (no extra solve).
+    space: Option<DesignSpace>,
     /// Front index of the best point per objective.
     optima: Vec<usize>,
     elapsed: Duration,
@@ -58,6 +61,10 @@ pub struct State {
     selected: Option<usize>,
     /// For three objectives: plotted pair (x, y); the remaining one colours the points.
     pair: (usize, usize),
+    /// 0 Pareto front, 1 Design space, 2 Decisions.
+    view: usize,
+    /// File position (1-based) of the decision shown in the detail pane.
+    decision: Option<usize>,
 }
 
 impl Default for State {
@@ -76,6 +83,13 @@ impl Default for State {
             computed: None,
             selected: None,
             pair: (0, 1),
+            // ACD_UI_TRADE_VIEW=0|1|2 opens a sub-view (docs screenshots).
+            view: std::env::var("ACD_UI_TRADE_VIEW")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .filter(|v| *v < 3)
+                .unwrap_or(0),
+            decision: None,
         }
     }
 }
@@ -166,6 +180,8 @@ fn spawn_run(state: &mut State, ctx: &Ctx, sol: &Solution) {
         if superseded() {
             return;
         }
+        let space =
+            acd_core::design_space::summarize(&sol, &cands, project.propulsion.is_propeller());
         let sweep = pareto::sweep_of(&cands, &objs, divisions);
         if superseded() {
             return;
@@ -178,6 +194,7 @@ fn spawn_run(state: &mut State, ctx: &Ctx, sol: &Solution) {
             result: Arc::new(result),
             sweep,
             propeller: project.propulsion.is_propeller(),
+            space,
             optima,
             elapsed: t0.elapsed(),
             sig,
@@ -209,6 +226,26 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         ui.label("Waiting for the first solve.");
         return;
     };
+    ui.horizontal(|ui| {
+        crate::controls::segmented(
+            ui,
+            &mut state.view,
+            &["Pareto front", "Design space", "Decisions"],
+        );
+        crate::help::tip(
+            ui,
+            if state.view == 2 {
+                "buildup.decisions"
+            } else {
+                "pareto.trade_study"
+            },
+        );
+    });
+    ui.add_space(4.0);
+    if state.view == 2 {
+        decisions_view(state, ui, sol);
+        return;
+    }
     let propeller = ctx.project.propulsion.is_propeller();
     let weights: Vec<f64> = state.weights[..state.objectives.len()].to_vec();
     let sig = signature(ctx.project, &state.objectives, &weights, state.divisions);
@@ -284,6 +321,10 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         return;
     }
     let u = ctx.units;
+    if state.view == 1 {
+        design_space_view(ui, c.space.as_ref(), u);
+        return;
+    }
     let k = c.result.objectives.len();
     if k == 3 {
         ui.horizontal(|ui| {
@@ -513,6 +554,148 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     }
 }
 
+/// Design-space panel: range explored per variable, best value per metric, active constraints.
+fn design_space_view(ui: &mut egui::Ui, space: Option<&DesignSpace>, u: UnitSystem) {
+    let Some(d) = space else {
+        ui.label("No feasible candidates, so there is no design space to summarise.");
+        return;
+    };
+    egui::ScrollArea::vertical().show(ui, |ui| {
+        ui.weak(format!(
+            "{} feasible candidates of the trade study; ranges are only as fine as the [sweep] grid.",
+            d.candidates
+        ));
+        ui.add_space(6.0);
+        crate::theme::card(ui, "Range explored per design variable", |ui| {
+            let (head, rows) = d.variable_table(u);
+            table(ui, "ds_vars", &head, &rows);
+        });
+        ui.add_space(8.0);
+        crate::theme::card(ui, "Best value per metric and active constraints", |ui| {
+            let (head, rows) = d.metric_table(u);
+            table(ui, "ds_metrics", &head, &rows);
+        });
+    });
+}
+
+fn table(ui: &mut egui::Ui, id: &str, head: &[String], rows: &[Vec<String>]) {
+    egui::ScrollArea::horizontal().id_salt(id).show(ui, |ui| {
+        egui::Grid::new(id)
+            .striped(true)
+            .spacing([18.0, 4.0])
+            .show(ui, |ui| {
+                for h in head {
+                    ui.label(RichText::new(h).strong());
+                }
+                ui.end_row();
+                for r in rows {
+                    for c in r {
+                        ui.label(c);
+                    }
+                    ui.end_row();
+                }
+            });
+    });
+}
+
+fn status_chip(ui: &mut egui::Ui, s: acd_core::decisions::DecisionStatus) {
+    use acd_core::decisions::DecisionStatus as S;
+    let p = crate::theme::pal(ui.ctx());
+    let c = match s {
+        S::Decided => p.good,
+        S::Open => p.warn,
+        S::Superseded => p.dim,
+    };
+    crate::controls::badge(ui, s.label(), c);
+}
+
+/// Read-only decision log (newest first) with a detail pane.
+fn decisions_view(state: &mut State, ui: &mut egui::Ui, sol: &Solution) {
+    let Some(log) = &sol.decisions else {
+        ui.label("No [[decision]] entries in this project. Add them to the project file; see the help topic (?).");
+        return;
+    };
+    ui.weak(format!(
+        "{} decisions: {} decided, {} open, {} superseded. Read only: edit the [[decision]] tables in the project file.",
+        log.entries.len(),
+        log.decided,
+        log.open,
+        log.superseded
+    ));
+    ui.add_space(6.0);
+    egui::ScrollArea::vertical().show(ui, |ui| {
+        egui::ScrollArea::horizontal()
+            .id_salt("dec_list")
+            .show(ui, |ui| {
+                egui::Grid::new("dec_table")
+                    .striped(true)
+                    .spacing([14.0, 4.0])
+                    .show(ui, |ui| {
+                        for h in ["Date", "Title", "Choice", "Status", "Affects"] {
+                            ui.label(RichText::new(h).strong());
+                        }
+                        ui.end_row();
+                        for r in &log.entries {
+                            let e = &r.entry;
+                            ui.label(&e.date);
+                            let on = state.decision == Some(r.index);
+                            if ui.selectable_label(on, &e.title).clicked() {
+                                state.decision = Some(r.index);
+                            }
+                            ui.scope(|ui| {
+                                ui.set_max_width(300.0);
+                                ui.add(egui::Label::new(&e.choice).truncate());
+                            });
+                            status_chip(ui, e.status);
+                            ui.label(e.affects.join(", "));
+                            ui.end_row();
+                        }
+                    });
+            });
+        ui.add_space(8.0);
+        let shown = state
+            .decision
+            .and_then(|i| log.entries.iter().find(|r| r.index == i))
+            .or(log.entries.first());
+        let Some(r) = shown else { return };
+        let e = &r.entry;
+        crate::theme::card(ui, "Decision", |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(&e.title).strong());
+                status_chip(ui, e.status);
+            });
+            ui.weak(format!("{}  (entry {} in the file)", e.date, r.index));
+            ui.add_space(6.0);
+            ui.label(RichText::new("Choice").strong());
+            ui.label(if e.choice.trim().is_empty() {
+                "not yet made"
+            } else {
+                &e.choice
+            });
+            ui.add_space(6.0);
+            ui.label(RichText::new("Alternatives considered").strong());
+            if e.alternatives.is_empty() {
+                ui.weak("none recorded");
+            }
+            for a in &e.alternatives {
+                ui.label(format!("- {a}"));
+            }
+            ui.add_space(6.0);
+            ui.label(RichText::new("Rationale").strong());
+            ui.label(if e.rationale.trim().is_empty() {
+                "none recorded"
+            } else {
+                &e.rationale
+            });
+            if !e.affects.is_empty() {
+                ui.add_space(6.0);
+                ui.label(RichText::new("Affects").strong());
+                ui.label(e.affects.join(", "));
+            }
+        });
+    });
+}
+
 fn point_table(
     ui: &mut egui::Ui,
     f: &FrontPoint,
@@ -602,6 +785,19 @@ mod tests {
         assert_eq!(o.len(), 3);
         toggle(&mut o, Metric::WingArea);
         assert_eq!(o, vec![Metric::TakeoffWeight, Metric::InstalledPower]);
+    }
+
+    #[test]
+    fn design_space_comes_from_the_same_candidates() {
+        let p = Project::from_toml(include_str!("../../../examples/decisions_light.toml")).unwrap();
+        let s = acd_core::solve(&p);
+        let c = pareto::candidates(&p, &s);
+        let d = acd_core::design_space::summarize(&s, &c, p.propulsion.is_propeller()).unwrap();
+        assert_eq!(d.candidates, c.len());
+        let (head, rows) = d.variable_table(UnitSystem::Si);
+        assert_eq!(head.len(), 4 + d.metrics.len());
+        assert_eq!(rows.len(), 2);
+        assert!(s.decisions.is_some());
     }
 
     #[test]

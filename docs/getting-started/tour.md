@@ -192,6 +192,11 @@ edit). The app evaluates thousands of candidate designs in parallel, keeps the *
 ones (the Pareto front) and a weighted-sum sweep, and shows the numbers of the selected point. See
 [Optimizing](../workflow/optimizing.md) and [Optimization](../theory/optimization.md).
 
+The switch above the controls also offers **Design space** (the range explored per design variable,
+the best value per metric and the constraint active at each optimum, from the same run) and
+**Decisions** (the read-only decision log with alternatives and rationale). See
+[Decision log and design space](../workflow/decisions.md).
+
 (tab-openmdao)=
 ## Tab: OpenMDAO
 

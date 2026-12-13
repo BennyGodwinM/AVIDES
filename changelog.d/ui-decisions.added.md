@@ -1,0 +1,1 @@
+The Trade study tab now has a Design space view (range explored per design variable, best value per metric and the active constraints at each optimum, from the same run as the Pareto front) and a read-only Decisions view (log newest first with status chips and a detail pane for alternatives and rationale).
