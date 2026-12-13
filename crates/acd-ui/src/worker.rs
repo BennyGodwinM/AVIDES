@@ -111,6 +111,8 @@ pub struct OmlRequest {
     pub project: Project,
     pub solution: Solution,
     pub overrides: acd_oml::Overrides,
+    /// Folder of the project file; `[oml] propeller` is read relative to it. None keeps discs.
+    pub base_dir: Option<std::path::PathBuf>,
 }
 
 pub struct OmlResponse {
@@ -128,10 +130,50 @@ struct OmlSlot {
     wake: Condvar,
 }
 
+/// Load the `[oml] propeller` file (a `prop.toml`, designed with `acd-prop`) and loft its blades
+/// into the design. Without a known project folder the discs stay; a failure is added to the
+/// design notes and also leaves the discs.
+pub fn apply_propeller(d: &mut acd_oml::Design, base_dir: Option<&std::path::Path>) {
+    let Some(rel) = d.inputs.overrides.propeller.clone() else {
+        return;
+    };
+    let Some(base) = base_dir else {
+        d.report.notes.push(format!(
+            "Propeller blades `{rel}` not loaded: save the project to a file so its folder is known (rotor disks shown)."
+        ));
+        return;
+    };
+    let r = load_propeller(&base.join(&rel)).and_then(|set| d.set_propeller(set));
+    if let Err(e) = r {
+        d.report.notes.push(format!(
+            "[oml] propeller `{rel}` not loaded: {e} (rotor disks shown)."
+        ));
+    }
+}
+
+/// Design the propeller in a `prop.toml` and return its blade stations for the OML.
+pub fn load_propeller(path: &std::path::Path) -> Result<acd_oml::blades::BladeSet, String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let f = acd_prop::config::PropFile::from_toml(&text).map_err(|e| e.to_string())?;
+    let dir = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let polar = f
+        .polar(|p| std::fs::read_to_string(dir.join(p)))
+        .map_err(|e| e.to_string())?;
+    let r = acd_prop::analysis::analyze(&f, polar).map_err(|e| e.to_string())?;
+    let json = serde_json::to_string(&acd_prop::export::blade_export(&r.design.propeller))
+        .map_err(|e| e.to_string())?;
+    acd_oml::blades::BladeSet::from_blade_json(&json)
+}
+
 fn oml_design(req: OmlRequest) -> OmlResponse {
     let t0 = Instant::now();
-    let design = acd_oml::OmlInputs::from_solution(&req.project, &req.solution, req.overrides)
-        .map(|i| Box::new(acd_oml::design(&i)));
+    let design =
+        acd_oml::OmlInputs::from_solution(&req.project, &req.solution, req.overrides).map(|i| {
+            let mut d = acd_oml::design(&i);
+            apply_propeller(&mut d, req.base_dir.as_deref());
+            Box::new(d)
+        });
     OmlResponse {
         generation: req.generation,
         design,
@@ -191,5 +233,60 @@ impl OmlWorker {
             let _ = &self.slot;
             let _ = self.tx.send(oml_design(r));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acd_oml::{OmlInputs, Overrides};
+
+    fn tiltrotor(propeller: Option<&str>) -> acd_oml::Design {
+        let p = Project::from_toml(include_str!("../../../examples/layout_vtol_tiltrotor.toml"))
+            .unwrap();
+        let sol = acd_core::solve(&p);
+        let ov = Overrides {
+            propeller: propeller.map(String::from),
+            ..Default::default()
+        };
+        acd_oml::design(&OmlInputs::from_solution(&p, &sol, ov).unwrap())
+    }
+
+    fn examples() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples")
+    }
+
+    #[test]
+    fn propeller_file_lofts_blades_relative_to_the_project_folder() {
+        let mut d = tiltrotor(Some("propeller/light_single.toml"));
+        assert!(d.airframe.blades.is_none());
+        apply_propeller(&mut d, Some(&examples()));
+        let set = d.airframe.blades.as_ref().expect("blades loaded");
+        assert!(set.sections.len() >= 2);
+        assert!(d.report.notes.iter().any(|n| n.contains("lofted blades")));
+        // The 2D views get a planform per blade.
+        let r = &d.airframe.rotors[0];
+        assert!(acd_oml::blades::planform(r, set, 0).len() >= 4);
+    }
+
+    #[test]
+    fn unknown_project_folder_or_bad_file_keeps_discs_and_says_why() {
+        let mut d = tiltrotor(Some("propeller/light_single.toml"));
+        apply_propeller(&mut d, None);
+        assert!(d.airframe.blades.is_none());
+        assert!(d
+            .report
+            .notes
+            .iter()
+            .any(|n| n.contains("save the project")));
+        let mut d = tiltrotor(Some("nope.toml"));
+        apply_propeller(&mut d, Some(&examples()));
+        assert!(d.airframe.blades.is_none());
+        assert!(d.report.notes.iter().any(|n| n.contains("not loaded")));
+        // No `[oml] propeller` at all: nothing happens, no note.
+        let mut d = tiltrotor(None);
+        let n = d.report.notes.len();
+        apply_propeller(&mut d, None);
+        assert_eq!(d.report.notes.len(), n);
     }
 }

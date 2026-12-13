@@ -1177,6 +1177,25 @@ fn run(cli: Cli) -> Result<(), String> {
                     println!("  {l}");
                 }
             }
+            if let Some(b) = &s.supersonic {
+                println!("\nSupersonic first look");
+                for (k, v) in b.rows() {
+                    println!("  {k:<40} {v}");
+                }
+                for c in b
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
+                }
+            }
             if let Some(b) = &s.balance {
                 println!("\nWeight and balance");
                 for (k, v) in b.rows() {

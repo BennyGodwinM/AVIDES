@@ -19,7 +19,9 @@
 //! are written as names, not OpenVSP's internal ids) follow the public documentation and the
 //! structure of files seen in the OpenVSP examples as far as known. If OpenVSP refuses the file,
 //! run the `.vspscript` instead (it uses the documented scripting API) and let OpenVSP write the
-//! `.vsp3` itself. Landing gear, compartments and mass items have no geometry here.
+//! `.vsp3` itself. With blade data the blade distributions are written as XML comments inside the
+//! Propeller geom (not as OpenVSP curve elements); the script carries them as `SetPCurve` calls.
+//! Landing gear, compartments and mass items have no geometry here.
 
 use crate::airfoil;
 use crate::model::*;
@@ -238,7 +240,7 @@ fn fuselage(x: &mut X, b: &Body) {
     });
 }
 
-fn propeller(x: &mut X, r: &Rotor) {
+fn propeller(x: &mut X, r: &Rotor, blades: Option<&crate::blades::BladeSet>) {
     let a = r.axis();
     let phi = -a[2].atan2(a[0].abs().max(1e-12)).to_degrees();
     x.geom(&r.name, "Propeller", |x| {
@@ -247,6 +249,44 @@ fn propeller(x: &mut X, r: &Rotor) {
             "Design",
             &[("Diameter", 2.0 * r.radius), ("NumBlade", r.blades as f64)],
         );
+        if let (Some(set), true) = (
+            blades,
+            matches!(r.kind, RotorKind::Propeller | RotorKind::Tilting),
+        ) {
+            // The blade distributions go in as an XML comment: the PCurve element layout of a
+            // Propeller geom is not reproduced here (see the module notes), the values are.
+            x.ind();
+            let _ = writeln!(
+                x.s,
+                "<!-- blade r/R, chord/R, twist_deg, t/c ({} stations, tip radius {} m): {} -->",
+                set.sections.len(),
+                num(set.tip_r()),
+                set.nondimensional()
+                    .iter()
+                    .map(|(a, b, c, d)| format!(
+                        "[{}; {}; {}; {}]",
+                        num(*a),
+                        num(*b),
+                        num(*c),
+                        num(*d)
+                    ))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
+        }
+        if let (Some(pv), Some(ax)) = (r.pivot, r.tilt_axis) {
+            x.ind();
+            let _ = writeln!(
+                x.s,
+                "<!-- tilt pivot ({}, {}, {}) m, axis ({}, {}, {}) -->",
+                num(pv[0]),
+                num(pv[1]),
+                num(pv[2]),
+                num(ax[0]),
+                num(ax[1]),
+                num(ax[2])
+            );
+        }
     });
 }
 
@@ -280,7 +320,7 @@ pub fn vsp3(af: &Airframe) -> String {
         }
     }
     for r in &af.rotors {
-        propeller(&mut x, r);
+        propeller(&mut x, r, af.blades.as_ref());
     }
     x.close("Vehicle");
     x.close("Vsp_Geometry");
