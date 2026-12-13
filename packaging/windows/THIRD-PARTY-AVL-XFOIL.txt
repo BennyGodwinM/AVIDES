@@ -1,0 +1,23 @@
+AVL and XFOIL (shipped in the tools\avl and tools\xfoil folders)
+================================================================
+AVL 3.40  - extended vortex-lattice program, Mark Drela and Harold Youngren, MIT
+  GNU General Public License v2 or later (see tools\avl\gpl.txt)
+  source archive: https://web.mit.edu/drela/Public/web/avl/avl3.40b.tgz
+XFOIL 6.99 - airfoil analysis program, Mark Drela, MIT
+  GNU General Public License v2 or later (see tools\xfoil\gpl.txt)
+  source archive: https://web.mit.edu/drela/Public/web/xfoil/xfoil6.99.tgz
+Both use the Xplot11 plot library (GNU Library General Public License v2, plotlib-LGPL.txt).
+
+How they are built: the unmodified sources above are compiled with MinGW-w64 gfortran by
+packaging/windows/build-avl-xfoil.sh in the AVIDES repository
+(https://github.com/BennyGodwinM/AVIDES). The only change is that the plot
+library's X11 window layer (Xwin.c) is replaced by empty functions, because the app runs both
+programs with graphics off. Executables are linked statically.
+
+The app runs avl.exe and xfoil.exe as separate programs (it does not link against them) and is
+MIT licensed independently of them.
+
+Offer of source: the complete corresponding source is the archive named above plus the build
+script in the repository. On request (open an issue at the repository above) the project will
+also supply it directly. A program of the same name on PATH is preferred over the bundled one;
+set [tools.avl] / [tools.xfoil] path in the project file to use a different build.

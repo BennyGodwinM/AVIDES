@@ -204,28 +204,60 @@ pub fn find_executable(
     (DetectSource::NotFound, None)
 }
 
-/// Folders searched for the external programs: PATH first, then the copies shipped next to the
-/// app (`tools\su2`, `tools\gmsh` in the installer and the zip). A program on PATH or one
-/// configured by path therefore always wins over the bundled one.
+/// Folders searched for the external programs: PATH first, then the copies shipped with the app
+/// (Windows: `tools\su2`, `tools\gmsh` next to the exe; macOS: `Contents/Resources/tools/*/bin`),
+/// then on macOS the Homebrew prefixes (an app started from Finder gets a minimal PATH). A program
+/// on PATH or configured by path therefore always wins over the bundled one.
 pub fn path_dirs() -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|v: OsString| std::env::split_paths(&v).collect())
-        .unwrap_or_default();
-    if let Some(exe_dir) = std::env::current_exe()
-        .ok()
-        .and_then(|e| e.parent().map(Path::to_path_buf))
-    {
-        dirs.extend(bundled_dirs(&exe_dir));
-    }
-    dirs
+    let exe = std::env::current_exe().ok();
+    search_dirs(
+        exe.as_deref(),
+        std::env::var_os("PATH"),
+        cfg!(target_os = "macos"),
+    )
 }
 
 /// The folders under `<app folder>\tools` that hold bundled programs.
 pub fn bundled_dirs(app_dir: &Path) -> Vec<PathBuf> {
-    ["su2", "gmsh"]
+    ["su2", "gmsh", "avl", "xfoil"]
         .iter()
         .map(|n| app_dir.join("tools").join(n))
         .collect()
+}
+
+/// Bundled tool directories for an executable inside `Contents/MacOS` of an app bundle.
+pub fn macos_bundled_dirs(exe: &Path) -> Vec<PathBuf> {
+    let Some(contents) = exe.parent().and_then(Path::parent) else {
+        return Vec::new();
+    };
+    let root = contents.join("Resources").join("tools");
+    ["su2/bin", "gmsh/bin"]
+        .iter()
+        .map(|d| root.join(d))
+        .collect()
+}
+
+/// Pure form of [`path_dirs`] so the order can be tested on any platform.
+pub fn search_dirs(exe: Option<&Path>, path_env: Option<OsString>, macos: bool) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = path_env
+        .map(|v| std::env::split_paths(&v).collect())
+        .unwrap_or_default();
+    if let Some(exe) = exe {
+        if macos {
+            dirs.extend(macos_bundled_dirs(exe));
+        } else if let Some(app_dir) = exe.parent() {
+            dirs.extend(bundled_dirs(app_dir));
+        }
+    }
+    if macos {
+        for d in ["/opt/homebrew/bin", "/usr/local/bin"] {
+            let d = PathBuf::from(d);
+            if !dirs.contains(&d) {
+                dirs.push(d);
+            }
+        }
+    }
+    dirs
 }
 
 /// Detect an installation. `probe_version` runs the tool's version flag (3 s timeout).
@@ -274,6 +306,8 @@ mod bundled_tests {
         let d = bundled_dirs(Path::new("/app"));
         assert_eq!(d[0], Path::new("/app/tools/su2"));
         assert_eq!(d[1], Path::new("/app/tools/gmsh"));
+        assert_eq!(d[2], Path::new("/app/tools/avl"));
+        assert_eq!(d[3], Path::new("/app/tools/xfoil"));
         // a bundled program is found when its folder is in the search list
         let dir = std::env::temp_dir().join(format!("acd-bundled-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("tools/su2")).unwrap();
@@ -287,5 +321,61 @@ mod bundled_tests {
         let (src, found) = find_executable(&["SU2_CFD"], None, &bundled_dirs(&dir));
         assert_eq!(src, DetectSource::Path);
         assert_eq!(found.unwrap(), exe);
+    }
+}
+
+#[cfg(test)]
+mod search_tests {
+    use super::*;
+
+    #[test]
+    fn macos_order_bundle_path_homebrew() {
+        let exe = Path::new("/Applications/AVIDES.app/Contents/MacOS/acd-ui");
+        let d = search_dirs(
+            Some(exe),
+            Some(std::env::join_paths(["/usr/bin", "/usr/local/bin"]).unwrap()),
+            true,
+        );
+        let res = Path::new("/Applications/AVIDES.app/Contents/Resources/tools");
+        assert_eq!(d[0], Path::new("/usr/bin"));
+        assert_eq!(d[1], Path::new("/usr/local/bin"));
+        assert_eq!(d[2], res.join("su2/bin"));
+        assert_eq!(d[3], res.join("gmsh/bin"));
+        assert_eq!(d[4], Path::new("/opt/homebrew/bin"));
+        assert_eq!(d.len(), 5, "no duplicate /usr/local/bin");
+    }
+
+    #[test]
+    fn other_platforms_path_then_tools_next_to_exe() {
+        let exe = Path::new("/x/acd");
+        let d = search_dirs(Some(exe), Some("/usr/bin".into()), false);
+        assert_eq!(
+            d,
+            vec![
+                PathBuf::from("/usr/bin"),
+                PathBuf::from("/x/tools/su2"),
+                PathBuf::from("/x/tools/gmsh"),
+                PathBuf::from("/x/tools/avl"),
+                PathBuf::from("/x/tools/xfoil")
+            ]
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn finds_bundled_tool() {
+        use std::os::unix::fs::PermissionsExt;
+        let t = std::env::temp_dir().join(format!("acd-bundle-{}", std::process::id()));
+        let bin = t.join("App.app/Contents/Resources/tools/su2/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let f = bin.join("SU2_CFD");
+        std::fs::write(&f, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let exe = t.join("App.app/Contents/MacOS/acd");
+        let dirs = search_dirs(Some(&exe), None, true);
+        let (src, p) = find_executable(&["SU2_CFD"], None, &dirs);
+        assert_eq!(src, DetectSource::Path);
+        assert_eq!(p, Some(f));
+        let _ = std::fs::remove_dir_all(&t);
     }
 }

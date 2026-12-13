@@ -34,7 +34,7 @@ class ProjectError(ValueError):
 
 # Dimension of each quantity-valued field (others are dimensionless).
 CONSTRAINT_DIMS = {"altitude": "length", "speed": "speed", "rate": "speed", "ps": "speed", "distance": "length", "obstacle_height": "length"}
-SEGMENT_DIMS = {"range": "length", "altitude": "length", "speed": "speed", "sfc": "sfc", "endurance": "time"}
+SEGMENT_DIMS = {"range": "length", "altitude": "length", "speed": "speed", "sfc": "sfc", "endurance": "time", "duration": "time"}
 MASS_DIMS = {"payload": "mass"}
 SWEEP_DIMS = {"ws_min": "wing_loading", "ws_max": "wing_loading"}
 
@@ -62,6 +62,9 @@ SEGMENT_FIELDS = {
     "fixed": {"fraction": None},
     "cruise": {"range": None, "altitude": None, "mach": "opt", "speed": "opt", "sfc": None},
     "loiter": {"endurance": None, "sfc": None},
+    "climb": {"mach": None},
+    "combat": {"duration": None, "thrust_ratio": None, "sfc": None},
+    "hover": {"duration": None, "thrust_ratio": 1.0, "sfc": None},
 }
 PROPULSION_DEFAULTS = {
     "high_bypass": {"throttle_ratio": 1.07},
@@ -125,7 +128,12 @@ def _fill(where: str, raw: dict, spec: dict, dims: dict) -> dict:
 # must fail loudly with its name, never be ignored (a silently ignored field gives a result
 # that differs from the Rust one without warning).
 
+# `component_weights` is a Rust-side report-only buildup; it never affects sizing, so it is accepted and ignored (`loads` and `structures` are the same: report only).
+# `component_weights`, `stability` and `subsystems` are Rust-side report-only tables; they never affect sizing, so they are accepted and ignored.
+# `installation` (propulsion integration first look) is likewise Rust-side and report-only.
+# `component_weights` is a Rust-side report-only buildup; it never affects sizing, so it is accepted and ignored (`loads` is the same: V-n report only).
 # `component_weights` and `stability` are Rust-side report-only sections; it never affects sizing, so it is accepted and ignored.
+# `component_weights`, `stability`, `balance`, `survivability`, `stores` and `store_options` are Rust-side report-only sections; they never affect sizing, so they are accepted and ignored.
 TOP_LEVEL = {
     "name",
     "units",
@@ -142,8 +150,17 @@ TOP_LEVEL = {
     "mdo",
     "aero_buildup",
     "aero_cfd",
+    "survivability",
+    "stores",
+    "store_options",
     "component_weights",
+    "subsystems",
+    "installation",
+    "tools",
+    "loads",
+    "structures",
     "stability",
+    "balance",
 }
 METHODS = ("mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam")
 STALL_CONFIGS = ("clean", "takeoff", "landing")
@@ -450,7 +467,7 @@ def normalise(raw: dict) -> dict:
     kind = prop_raw.get("kind")
     if kind not in PROPULSION_DEFAULTS:
         raise ProjectError(f"propulsion.kind must be one of {sorted(PROPULSION_DEFAULTS)}")
-    _strict("propulsion", prop_raw, {"kind", *PROPULSION_DEFAULTS[kind]})
+    _strict("propulsion", prop_raw, {"kind", "engine", *PROPULSION_DEFAULTS[kind]})
     prop = {"kind": kind}
     for k, d in PROPULSION_DEFAULTS[kind].items():
         v = prop_raw.get(k, d)
@@ -464,6 +481,17 @@ def normalise(raw: dict) -> dict:
             prop[k] = _num("propulsion", k, v, None)
     if kind == "propeller" and not 0 < prop["eta"] <= 1:
         raise ProjectError("propulsion.eta must be in (0, 1]")
+    if prop_raw.get("engine") is not None:
+        # Catalog engine: report-only (Rust `acd run` shows the scale factor); checked so a typo fails here too.
+        if not isinstance(prop_raw["engine"], str):
+            raise ProjectError("propulsion.engine must be a string (an id from `acd engines`)")
+        prop["engine"] = prop_raw["engine"]
+        try:
+            from . import engines
+
+            engines.check_selection(prop)
+        except ValueError as e:
+            raise ProjectError(str(e)) from None
     p["propulsion"] = prop
 
     m_raw = raw.get("masses") or {}
@@ -495,6 +523,10 @@ def normalise(raw: dict) -> dict:
             raise ProjectError(f"mission segment '{seg['name']}' needs range >= 0 and sfc > 0")
         if t == "loiter" and not (seg["endurance"] >= 0 and seg["sfc"] > 0):
             raise ProjectError(f"mission segment '{seg['name']}' needs endurance >= 0 and sfc > 0")
+        if t == "climb" and not 0.0 < seg["mach"] < 5.0:
+            raise ProjectError(f"mission segment '{seg['name']}' needs 0 < mach < 5")
+        if t in ("combat", "hover") and not (seg["duration"] >= 0 and seg["sfc"] > 0 and seg["thrust_ratio"] > 0):
+            raise ProjectError(f"mission segment '{seg['name']}' needs duration >= 0, thrust_ratio > 0 and sfc > 0")
         p["mission"].append(seg)
 
     cons = raw.get("constraints") or []
@@ -567,6 +599,11 @@ def normalise(raw: dict) -> dict:
     sweep["n_loading"] = int(sw.get("n_loading", 120))
     sweep["loading_max"] = None if sw.get("loading_max") is None else float(sw["loading_max"])
     p["sweep"] = sweep
+    if raw.get("tools") is not None:
+        if not isinstance(raw["tools"], dict):
+            raise ProjectError("[tools] must be a table")
+        # Settings of external tools and of the analysis tools (acd_mdo.analysis); read there, not by the sizing engine.
+        p["tools"] = raw["tools"]
     return p
 
 
@@ -822,6 +859,8 @@ def with_params(p: dict, values: dict) -> dict:
         q["aero_cfd"] = dict(p["aero_cfd"])
     if p.get("cost"):
         q["cost"] = dict(p["cost"])
+    if p.get("plugin"):
+        q["plugin"] = p["plugin"]
     for path, v in values.items():
         parts = path.split(".")
         if len(parts) == 2:

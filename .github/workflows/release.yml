@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
   # Packaging changes are built and install-tested on the PR itself (no release is published).
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "packaging/**"
       - "python/bundle_windows.ps1"
@@ -15,6 +16,7 @@ permissions:
   contents: write
 jobs:
   windows:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: windows-latest
     env:
       # Optional code signing. When the secrets are not set, signing is skipped and files ship unsigned.
@@ -28,6 +30,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: mingw-w64-x86_64-gcc-fortran mingw-w64-x86_64-gcc curl tar
       - name: Version
         id: ver
         shell: pwsh
@@ -55,6 +62,9 @@ jobs:
       - name: Fetch SU2 and Gmsh (separate programs, shipped under tools/)
         shell: pwsh
         run: ./packaging/windows/fetch-cfd-tools.ps1 -Dest dist/acd
+      - name: Build AVL and XFOIL (separate GPL programs, shipped under tools/)
+        shell: msys2 {0}
+        run: bash packaging/windows/build-avl-xfoil.sh dist/acd
       - name: Sign executables (skipped without a certificate)
         shell: pwsh
         run: ./packaging/windows/sign.ps1 dist/acd/acd.exe dist/acd/acd-ui.exe dist/acd/acd-mdo.exe
@@ -77,14 +87,14 @@ jobs:
           $msi = (Resolve-Path "acd-${{ steps.ver.outputs.label }}-windows-x64.msi").Path
           $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 60; throw "install failed: $($p.ExitCode)" }
-          $dir = "$env:ProgramFiles\Aircraft Constraint Designer"
-          foreach ($f in "acd.exe", "acd-ui.exe", "acd-mdo.exe", "runtime\python.exe", "engine\acd_mdo\__init__.py", "examples", "tools\gmsh\gmsh.exe", "tools\su2\SU2_CFD.exe", "tools\THIRD-PARTY-NOTICES.txt") {
+          $dir = "$env:ProgramFiles\AVIDES"
+          foreach ($f in "acd.exe", "acd-ui.exe", "acd-mdo.exe", "runtime\python.exe", "engine\acd_mdo\__init__.py", "examples", "tools\gmsh\gmsh.exe", "tools\su2\SU2_CFD.exe", "tools\THIRD-PARTY-NOTICES.txt", "tools\avl\avl.exe", "tools\avl\gpl.txt", "tools\xfoil\xfoil.exe", "tools\xfoil\gpl.txt", "tools\THIRD-PARTY-AVL-XFOIL.txt") {
             if (-not (Test-Path "$dir\$f")) { Get-ChildItem $dir | Out-String | Write-Host; throw "missing after install: $f" }
           }
-          if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Aircraft Constraint Designer\Aircraft Constraint Designer.lnk")) { throw "missing Start menu shortcut" }
+          if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\AVIDES\AVIDES.lnk")) { throw "missing Start menu shortcut" }
           # PATH was written to the machine environment; read it back as a fresh terminal would.
           $machine = [Environment]::GetEnvironmentVariable("PATH", "Machine")
-          if ($machine -notlike "*Aircraft Constraint Designer*") { throw "PATH entry missing" }
+          if ($machine -notlike "*AVIDES*") { throw "PATH entry missing" }
           $env:PATH = $machine
           acd --version
           acd-mdo engine
@@ -93,13 +103,15 @@ jobs:
           $det = acd tools detect | Out-String
           Write-Host $det
           if ($det -notmatch "su2\s+found") { throw "bundled SU2 not detected by acd tools detect" }
+          if ($det -notmatch "avl\s+found") { throw "bundled AVL not detected by acd tools detect" }
+          if ($det -notmatch "xfoil\s+found") { throw "bundled XFOIL not detected by acd tools detect" }
           # Reinstall over itself (upgrade path) then uninstall.
           $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn REINSTALL=ALL REINSTALLMODE=vomus /l*v reinstall.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "reinstall failed: $($p.ExitCode)" }
           $p = Start-Process msiexec -ArgumentList "/x `"$msi`" /qn /l*v uninstall.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "uninstall failed: $($p.ExitCode)" }
           if (Test-Path $dir) { throw "install folder left behind" }
-          if ([Environment]::GetEnvironmentVariable("PATH", "Machine") -like "*Aircraft Constraint Designer*") { throw "PATH entry left behind" }
+          if ([Environment]::GetEnvironmentVariable("PATH", "Machine") -like "*AVIDES*") { throw "PATH entry left behind" }
       - name: Checksums
         shell: pwsh
         run: |
