@@ -131,6 +131,13 @@ examples/index
 
 ```{toctree}
 :hidden:
+:caption: About
+
+about/index
+```
+
+```{toctree}
+:hidden:
 :caption: Reference
 
 reference/index
