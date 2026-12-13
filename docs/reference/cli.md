@@ -165,6 +165,15 @@ $ acd structures examples/structures_light.toml [--json out.json]
 
 Report only. Solves the project, then sizes the wing box bending material and the fuselage shell at the sized design point from the `[structures]` table, using the limit load factor from `[loads]` when the table gives none. See [`[structures]`](project-file.md).
 
+(cli-acd-aeroelastics)=
+### `acd aeroelastics`
+
+```console
+$ acd aeroelastics examples/aeroelastics_light.toml [--json out.json]
+```
+
+Report only. Solves the project, then reports the wing divergence speed (typical section, from the torsion frequency, mass and elastic-axis offset) and the flutter speed margin (AGARD 445.6 flutter speed index) against the required 1.15 x VD (14 CFR 25.629(b)(1)); VD comes from `[loads]` or `vd_eas_ms`. Preliminary and unswept; see [`[aeroelastics]`](project-file.md).
+
 (cli-acd-classes)=
 ### `acd classes` and `acd new`
 
