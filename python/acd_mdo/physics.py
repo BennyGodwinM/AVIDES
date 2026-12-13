@@ -121,6 +121,23 @@ def is_propeller(prop: dict) -> bool:
     return prop["kind"] == "propeller"
 
 
+def eta_at(prop: dict, v):
+    """Propeller efficiency at airspeed ``v`` (mirrors Propulsion::eta_at): piecewise-linear
+    ``eta_curve`` (constant outside), else the constant ``eta``. Complex-step safe (the segment is
+    chosen on the real part)."""
+    curve = prop.get("eta_curve") or []
+    if not curve:
+        return prop["eta"]
+    vr = _re(v)
+    if vr <= curve[0][0]:
+        return curve[0][1] + 0.0 * v
+    if vr >= curve[-1][0]:
+        return curve[-1][1] + 0.0 * v
+    i = next(k for k in range(1, len(curve)) if curve[k][0] > vr)
+    (x0, y0), (x1, y1) = curve[i - 1], curve[i]
+    return y0 + (v - x0) / (x1 - x0) * (y1 - y0)
+
+
 def axis_label(prop: dict) -> str:
     return "P/W (W/N)" if is_propeller(prop) else "T/W"
 
@@ -198,7 +215,7 @@ def _finish(prop, beta, a, m, v, t_w, ev: ConstraintEval, track_lapse: bool = Fa
         ev.impossible = True
         al = ALPHA_FLOOR + 0.0 * al
     t_sl = beta / al * t_w
-    ev.required = t_sl * v / prop["eta"] if is_propeller(prop) else t_sl
+    ev.required = t_sl * v / eta_at(prop, v) if is_propeller(prop) else t_sl
     return ev
 
 
@@ -482,7 +499,7 @@ def _takeoff_obstacle(c: dict, aero: dict, prop: dict, a, ws, ev: ConstraintEval
     if tw is None:
         ev.impossible = True
         tw = 20.0 + 0.0 * ws
-    ev.required = tw * 0.7 * v_to / prop["eta"] if is_propeller(prop) else tw
+    ev.required = tw * 0.7 * v_to / eta_at(prop, 0.7 * v_to) if is_propeller(prop) else tw
     return ev
 
 

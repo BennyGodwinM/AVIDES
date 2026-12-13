@@ -6,7 +6,7 @@ table. Any key can be overridden for one run with `--set KEY=VALUE`.
 | Key | Default | Meaning |
 |---|---|---|
 | `engine` | `"python"` | `python` (OpenMDAO), or `native` / `auto`: the built-in Rust optimizer when it supports the run (W/S and loading only, SLSQP; weight, area, thrust and cost objectives, multistart, `pareto`, `parametric`, `design_variables` on plain numeric project fields, `[mdo.geometry]` wing-geometry variables (method mattingly, no buildup or CFD polar), bounds as numbers (SI) or strings with units such as `"4000 ft"`), else OpenMDAO. The native engine also reports the constraint table with Lagrange multipliers, KKT residuals, post-optimal sensitivities (envelope theorem, numeric project parameters) and a derivative cross-check; layout factors and derived weight coefficients appear only in OpenMDAO sensitivities. The result carries `native_fallback` when it fell back |
-| `optimizer` | `"SLSQP"` | `SLSQP`, `COBYLA`, `trust-constr`, or a pyOptSparse optimizer (`IPOPT`, `SNOPT`, `PSQP`, `NSGA2`, `ALPSO`) when pyOptSparse is installed |
+| `optimizer` | `"SLSQP"` | `SLSQP`, `COBYLA`, `trust-constr`, or a pyOptSparse optimizer (`IPOPT`, `SNOPT`, `PSQP`, `NSGA2`, `ALPSO`); the latter need a self-installed pyOptSparse (not available on Windows, not shipped) and give a clear error otherwise |
 | `objective` | the project's | `takeoff_weight`, `empty_weight`, `fuel_weight`, `wing_area`, `installed`, `cost`, or a table of weights such as `{ takeoff_weight = 1.0, fuel_weight = 0.5 }` |
 | `tol` | `1e-10` | Optimizer tolerance |
 | `maxiter` | 300 | Iteration limit |
