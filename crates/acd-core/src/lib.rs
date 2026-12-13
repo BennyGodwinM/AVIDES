@@ -1,5 +1,6 @@
 //! Aircraft constraint-diagram and sizing engine.
 pub mod aero_buildup;
+pub mod aero_cfd;
 pub mod atmosphere;
 pub mod component_weights;
 pub mod constraints;

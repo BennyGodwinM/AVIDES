@@ -1473,6 +1473,78 @@ pub fn sweep(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     })
 }
 
+// -------------------------------------------------------------------- CFD polar
+
+/// `[aero_cfd]`: drag polar from the SU2 tool that replaces `aero.cd0` and `aero.k1`.
+pub fn aero_cfd(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    let sum = match &p.aero_cfd {
+        Some(c) => format!("CD0 {:.4} · K1 {:.3} (replaces Aerodynamics)", c.cd0, c.k1),
+        None => "off".to_string(),
+    };
+    card(ui, "sec_aero_cfd", "CFD drag polar", &sum, false, |ui| {
+        let mut ch = false;
+        if p.aero_cfd.is_none() {
+            hint(
+                ui,
+                "Run SU2 on the Tools tab and press Apply, or add a polar by hand. When present it replaces CD0 and K1 above.",
+            );
+            if ui.button("Add CFD polar from current CD0 and K1").clicked() {
+                p.aero_cfd = Some(acd_core::aero_cfd::AeroCfd {
+                    cd0: p.aero.cd0,
+                    k1: p.aero.k1,
+                    cl_alpha_per_deg: None,
+                    source: "entered by hand".into(),
+                });
+                ch = true;
+            }
+            return ch;
+        }
+        let mut remove = false;
+        if let Some(c) = p.aero_cfd.as_mut() {
+            grid(ui, "g_aero_cfd", |ui| {
+                ch |= row(ui, "CD0 (CFD)", "", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/aero_cfd/cd0",
+                        &mut c.cd0,
+                        spec(U::None, Rule::Pos).typ(0.005, 0.08),
+                    )
+                });
+                ch |= row(ui, "K1 (CFD)", "", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/aero_cfd/k1",
+                        &mut c.k1,
+                        spec(U::None, Rule::Pos).typ(0.02, 0.25),
+                    )
+                });
+                ch |= row(ui, "Source note", "", |ui| {
+                    ui.add(egui::TextEdit::singleline(&mut c.source).desired_width(260.0))
+                        .changed()
+                });
+            });
+            if let Some(a) = c.cl_alpha_per_deg {
+                hint(
+                    ui,
+                    format!("CL-alpha from the run: {a:.4} per degree (reference only)."),
+                );
+            }
+            remove = ui.button("Remove CFD polar").clicked();
+        }
+        if remove {
+            p.aero_cfd = None;
+            ch = true;
+        }
+        hint(
+            ui,
+            "Lift limits, K2 and the takeoff flap drag still come from Aerodynamics.",
+        );
+        ch
+    })
+}
+
 // -------------------------------------------------------------------- cost
 
 /// `[mdo.cost]`: inputs of the Raymer DAPCA IV program-cost estimate (Ch. 18).

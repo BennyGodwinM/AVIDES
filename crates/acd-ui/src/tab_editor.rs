@@ -314,6 +314,7 @@ pub fn show(
             ui.spacing_mut().item_spacing.y = 4.0;
             edited |= sections::project_card(ui, project);
             edited |= sections::aero(ui, &cx, project);
+            edited |= sections::aero_cfd(ui, &cx, project);
             edited |= sections::propulsion(ui, &cx, project);
             edited |= sections::masses(ui, &cx, project);
             edited |= sections::mission(ui, &cx, project);
