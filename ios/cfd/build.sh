@@ -95,8 +95,8 @@ echo "SU2 libs: $SU2_LIBS"
 # ---- Shim: SU2_CFD.cpp with main renamed, plus the extern "C" entry point ----
 INCS=$(for d in "$SU2_SRC/Common/include" "$SU2_SRC/SU2_CFD/include" "$SU2_SRC/externals/CLI11" \
     "$SU2_SRC/externals/eigen" "$SU2_SRC/externals/codi/include" "$SU2_SRC/externals/medi/include" \
-    "$SU2_SRC/externals/opdi/include" "$SU2_SRC/externals/mel/include" "$SU2_SRC/externals" ; do printf -- "-I%s " "$d"; done)
-$CXX $FLAGS -std=c++17 -fPIC -Dmain=su2_cfd_main $INCS -c "$SU2_SRC/SU2_CFD/src/SU2_CFD.cpp" -o "$OUT/SU2_CFD_main.o"
+    "$SU2_SRC/externals/opdi/include" "$SU2_SRC/externals/mel/include" "$SU2_SRC/externals/mel" "$SU2_SRC/externals" ; do printf -- "-I%s " "$d"; done)
+$CXX $FLAGS -std=c++17 -fPIC -DNDEBUG -Dmain=su2_cfd_main $INCS -c "$SU2_SRC/SU2_CFD/src/SU2_CFD.cpp" -o "$OUT/SU2_CFD_main.o"
 $CXX $FLAGS -std=c++17 -c "$HERE/su2_embed.cpp" -o "$OUT/su2_embed.o"
 
 # ---- Merge ----
