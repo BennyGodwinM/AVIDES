@@ -129,6 +129,24 @@ $ acd loads examples/loads_light.toml --json vn.json
 
 Solves the project, then prints the V-n envelope at the design point from the `[loads]` table: stall, VA, VB, VC and VD speeds, the gust alleviation factor and gust load factors, and the limit and ultimate load factors with the case that drives each. See [`[loads]`](project-file.md).
 
+(cli-acd-install)=
+### `acd install`
+
+```console
+$ acd install crates/acd-core/tests/data/installation_fighter.toml [--json]
+```
+
+Report only (jets). Solves the project, then prints installed thrust losses at the flight conditions of the `[installation]` table (inlet ram recovery, bleed and power extraction, nozzle losses and drag), the installed SFC, inlet capture and nozzle exit area, and the rubber-engine scaling of a reference engine. See [`[installation]`](project-file.md).
+
+(cli-acd-subsystems)=
+### `acd subsystems`
+
+```console
+$ acd subsystems examples/subsystems_light_twin.toml [--json]
+```
+
+Report only. Solves the project, then reports the `[subsystems]` fuel tanks: usable volume against the volume the fuel needs, tank capacity, fuel CG travel as fuel burns, and the book fuel-system weight. See [`[subsystems]`](project-file.md).
+
 (cli-acd-classes)=
 ### `acd classes` and `acd new`
 

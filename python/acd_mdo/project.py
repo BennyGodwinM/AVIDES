@@ -130,6 +130,8 @@ def _fill(where: str, raw: dict, spec: dict, dims: dict) -> dict:
 
 # `component_weights` and `stability` are Rust-side report-only sections; they never affect sizing, so they are accepted and ignored.
 # `uncertainty` is read by `acd uncertainty` and by the robust option (acd_mdo.robust); `acd_mdo` sizing ignores it.
+# `component_weights`, `stability` and `subsystems` are Rust-side report-only tables; they never affect sizing, so they are accepted and ignored.
+# `installation` (propulsion integration first look) is likewise Rust-side and report-only.
 # `component_weights` is a Rust-side report-only buildup; it never affects sizing, so it is accepted and ignored (`loads` is the same: V-n report only).
 # `component_weights` and `stability` are Rust-side report-only sections; it never affects sizing, so it is accepted and ignored.
 # `component_weights`, `stability`, `survivability`, `stores` and `store_options` are Rust-side report-only sections; they never affect sizing, so they are accepted and ignored.
@@ -154,6 +156,8 @@ TOP_LEVEL = {
     "store_options",
     "component_weights",
     "uncertainty",
+    "subsystems",
+    "installation",
     "tools",
     "loads",
     "stability",
