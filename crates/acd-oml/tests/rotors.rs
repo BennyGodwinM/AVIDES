@@ -406,3 +406,185 @@ fn example_projects_close_the_rotorcraft_mass_on_the_takeoff_mass() {
         assert!(!n.contains("CHECK: disk loading"), "{file}: {n}");
     }
 }
+
+fn pylons_of(d: &Design) -> Vec<&Body> {
+    d.airframe
+        .bodies
+        .iter()
+        .filter(|b| b.role == BodyRole::Pylon && !b.name.contains("brace"))
+        .collect()
+}
+
+/// Whether the pylon touches a lift disc (a 1 % thick cylinder at the hub): brute force over the section boxes.
+fn pylon_hits_disc(b: &Body, r: &Rotor) -> bool {
+    let half_t = 0.005 * r.radius + 1e-6;
+    b.sections.windows(2).any(|w| {
+        (0..=8).any(|k| {
+            let t = k as f64 / 8.0;
+            let x = w[0].x * (1.0 - t) + w[1].x * t;
+            let s = b.at(x);
+            let (z0, z1) = (s.zc - 0.5 * s.height, s.zc + 0.5 * s.height);
+            let (y0, y1) = (b.y - 0.5 * s.width, b.y + 0.5 * s.width);
+            // Nearest point of the footprint to the hub, and the z overlap with the disc.
+            let dy = (r.hub[1] - r.hub[1].clamp(y0, y1)).abs();
+            let dx = (x - r.hub[0]).abs();
+            dx.hypot(dy) < r.radius && z0 < r.hub[2] + half_t && z1 > r.hub[2] - half_t
+        })
+    })
+}
+
+fn check_pylons(d: &Design) {
+    let booms: Vec<&Body> = d
+        .airframe
+        .bodies
+        .iter()
+        .filter(|b| b.role == BodyRole::Boom)
+        .collect();
+    assert!(!booms.is_empty());
+    let wing = &d.airframe.surfaces[0];
+    for boom in &booms {
+        let mine: Vec<&Body> = pylons_of(d)
+            .into_iter()
+            .filter(|p| (p.y - boom.y).abs() < 1e-9)
+            .collect();
+        assert!(mine.len() >= 2, "{}: {} pylons", boom.name, mine.len());
+        let (bx0, bx1) = (boom.x_start(), boom.x_start() + boom.length());
+        let zb = boom.sections[boom.sections.len() / 2].zc;
+        for p in &mine {
+            // Over the boom, in the wing chord band, from the wing up to the boom axis.
+            assert!(
+                p.x_start() >= bx0 && p.x_start() + p.length() <= bx1,
+                "{}",
+                p.name
+            );
+            let y = boom.y.abs();
+            let le = wing.root_le[0] + wing.x_le_at(y);
+            let c = wing.chord_at(y);
+            assert!(
+                p.x_start() >= le && p.x_start() + p.length() <= le + c,
+                "{}",
+                p.name
+            );
+            let m = &p.sections[p.sections.len() / 2];
+            let z_w = wing.root_le[2] + wing.interp(y, |s| s.z);
+            assert!((m.zc - 0.5 * m.height - z_w).abs() < 1e-9, "{}", p.name);
+            assert!((m.zc + 0.5 * m.height - zb).abs() < 1e-9, "{}", p.name);
+            assert!(m.width > 0.0 && m.height > 0.0);
+            for r in d
+                .airframe
+                .rotors
+                .iter()
+                .filter(|r| r.kind == RotorKind::Lift)
+            {
+                assert!(!pylon_hits_disc(p, r), "{} meets {}", p.name, r.name);
+            }
+        }
+        // Struts do not overlap each other.
+        for w in mine.windows(2) {
+            assert!(
+                w[0].x_start() + w[0].length() < w[1].x_start(),
+                "{}",
+                w[1].name
+            );
+        }
+    }
+    // The pylons and the report note are in the airframe's exports.
+    assert!(
+        d.report.notes.iter().any(|n| n.starts_with("Pylons:")),
+        "{:?}",
+        d.report.notes
+    );
+}
+
+#[test]
+fn lift_cruise_booms_have_pylons_that_clear_the_discs() {
+    let (d, _) = lift_cruise();
+    check_pylons(&d);
+    // The fuselage brace of the inboard booms stays inside the lateral gap to the boom.
+    for b in d
+        .airframe
+        .bodies
+        .iter()
+        .filter(|b| b.name.contains("brace"))
+    {
+        let m = &b.sections[b.sections.len() / 2];
+        assert!(m.width > 0.0 && b.y.abs() - 0.5 * m.width >= 0.0);
+    }
+}
+
+#[test]
+fn pylon_count_follows_the_boom_length() {
+    let (d, _) = lift_cruise();
+    let wing = &d.airframe.surfaces[0];
+    let fus = d.airframe.fuselage().unwrap();
+    let boom = d
+        .airframe
+        .bodies
+        .iter()
+        .find(|b| b.role == BodyRole::Boom)
+        .unwrap();
+    let y = boom.y.abs();
+    let (xa, xb) = (boom.x_start(), boom.x_start() + boom.length());
+    let z = boom.sections[5].zc;
+    let r = 1.0;
+    let n = |xa, xb| {
+        acd_oml::rotors::pylons(wing, fus, 1.0, y, z, xa, xb, r)
+            .iter()
+            .filter(|p| !p.name.contains("brace"))
+            .count()
+    };
+    let (short_a, short_b) = acd_oml::rotors::boom_span(wing, y, xa, xa + 1.0);
+    let short = n(short_a, short_b.min(short_a + 1.0 * r));
+    let long = n(xa, xb);
+    assert_eq!(short, 2, "a short boom has the minimum of two");
+    assert!(long > short, "{long} vs {short}");
+}
+
+#[test]
+fn example_lift_cruise_oml_has_pylons_in_every_export() {
+    // Legacy lift+cruise layout (no rotorcraft data) and the rotorcraft one.
+    for (f, rc) in [
+        ("examples/layout_vtol_lift_plus_cruise.toml", false),
+        ("examples/oml_rotorcraft_lift_cruise.toml", true),
+    ] {
+        let p = Project::from_toml(&read(f)).unwrap();
+        let sol = acd_core::solve::solve(&p);
+        let ov = if rc {
+            Overrides::from_project(&p).unwrap()
+        } else {
+            Overrides::default()
+        };
+        let inp = OmlInputs::from_solution(&p, &sol, ov).expect("feasible");
+        let d = design(&inp);
+        check_pylons(&d);
+        let af = &d.airframe;
+        let names: Vec<String> = pylons_of(&d).iter().map(|b| b.name.clone()).collect();
+        let smooth = acd_oml::export::step_smooth::step_smooth(af, false, false);
+        let stl = acd_oml::export::stl::ascii(af, false, false);
+        let parts = acd_oml::mesh::airframe_parts(af, false, false);
+        for n in &names {
+            assert!(
+                smooth.contains(&format!("'{n}'")),
+                "{f}: {n} not in smooth STEP"
+            );
+            assert!(
+                parts.iter().any(|q| &q.name == n),
+                "{f}: {n} not in the mesh"
+            );
+        }
+        let mut bare = af.clone();
+        bare.bodies.retain(|b| b.role != BodyRole::Pylon);
+        assert!(
+            stl.len() > acd_oml::export::stl::ascii(&bare, false, false).len(),
+            "{f}: STL"
+        );
+        // The drawing changes with the pylons.
+        let o = acd_oml::export::svg::Options::default();
+        let with = acd_oml::export::svg::airframe_drawing(af, &o);
+        assert_ne!(
+            with,
+            acd_oml::export::svg::airframe_drawing(&bare, &o),
+            "{f}: svg"
+        );
+    }
+}

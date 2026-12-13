@@ -1254,6 +1254,7 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
             l,
             body.at(l - 0.01).zc,
             body.at(0.01).zc,
+            &body,
         );
         layout_notes.extend(placed.notes.iter().cloned());
         let w0_n = inp.w0 * G;
@@ -1347,7 +1348,21 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                 + af.surfaces[0].interp(y_b, |s| s.z)
                 + 0.25 * af.surfaces[0].chord_at(y_b)
                 + 0.6;
-            let (xa, xb) = (xs[0] - rotor_r * 0.4, xs[xs.len() - 1] + rotor_r * 0.4);
+            let (xa, xb) = crate::rotors::boom_span(
+                &af.surfaces[0],
+                y_b,
+                xs[0] - rotor_r * 0.4,
+                xs[xs.len() - 1] + rotor_r * 0.4,
+            );
+            let pylons =
+                crate::rotors::pylons(&af.surfaces[0], &body, sg, y_b, z_h - 0.35, xa, xb, rotor_r);
+            if pylons.is_empty() {
+                layout_notes.push(format!(
+                    "Boom ({}): the boom axis is not above the wing, so it has no pylons.",
+                    if sg > 0.0 { "right" } else { "left" }
+                ));
+            }
+            bodies.extend(pylons);
             bodies.push(Body {
                 name: if sg > 0.0 {
                     "Boom (right)".into()
@@ -1636,6 +1651,7 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
             });
         }
     }
+    layout_notes.extend(crate::rotors::pylon_notes(&bodies));
     af.bodies = bodies;
 
     // Masses.

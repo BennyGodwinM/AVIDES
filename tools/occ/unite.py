@@ -2,19 +2,19 @@
 
 usage: python3 -I unite.py airframe_smooth.step airframe_united.step
 
-Needs `pip install cadquery-ocp`. The airframe solids (wings, fuselage, nacelles, tails, pods, gear) are fused
-one at a time, largest first, each into the group it touches, with BRepAlgoAPI_Fuse. A fuse is accepted only if
+Needs `pip install cadquery-ocp`. The airframe solids (wings, fuselage, nacelles, pylons, tails, pods, gear) are fused
+one at a time, largest first (booms last), each into the group it touches, with BRepAlgoAPI_Fuse. A fuse is accepted only if
 OpenCASCADE reports the result valid, it is a single solid and its volume is consistent with the two inputs;
 otherwise the fuse is retried with a growing fuzzy value (0.01 mm up to 1 mm), with the arguments swapped, and
 a ShapeFix pass, and if every attempt fails the solid stays separate. Rotor discs and blades are never fused:
 they are rotating parts (a rotor disk is a virtual actuator disk, a thin cylinder that is a sketch of the swept
-area, not material), so they are written as separate solids next to the airframe. Landing gear and rotor booms that do
-not touch the airframe (the booms of the lift+cruise layouts hang above the wing with no pylon) stay separate by
-themselves. Faces on the same plane or cylinder are merged with
+area, not material), so they are written as separate solids next to the airframe. Landing gear that does not touch
+the airframe (it hangs clear of the fuselage) stays separate by itself. The rotor booms of the lift+cruise layouts are
+joined to the wing by pylons in the model, so they fuse into the airframe solid. Faces on the same plane or cylinder are merged with
 ShapeUpgrade_UnifySameDomain. The result is checked with BRepCheck_Analyzer (and volume > 0 per solid).
 
 Exit code 0 when a file was written, every solid in it is valid and the airframe (everything but rotors and
-disconnected gear or booms) is a single solid; 2 when it was written but that does not hold; 1 on failure.
+disconnected gear) is a single solid; 2 when it was written but that does not hold; 1 on failure.
 """
 
 import re
@@ -224,8 +224,11 @@ def unite(parts):
     wing already fused to the fuselage), so when two pieces that touch stayed apart the fuse is repeated in other
     orders (largest first, smallest first, largest last) and the order with the fewest such pairs is kept."""
     rotating = [p for p in parts if ROTATING.search(p[0])]
+    # Largest first, but rotor and tail booms last: a boom is a long thin solid that touches the airframe only
+    # through its pylons, and fusing it before the wing is in place makes the booleans very slow or fail.
     body = sorted(
-        (p for p in parts if not ROTATING.search(p[0])), key=lambda p: -volume(p[1])
+        (p for p in parts if not ROTATING.search(p[0])),
+        key=lambda p: (bool(re.search(r"boom", p[0], re.IGNORECASE)), -volume(p[1])),
     )
     orders = [body, body[::-1], body[1:] + body[:1]]
     best = None
@@ -287,12 +290,12 @@ def main(argv):
         print("cannot write " + dst, file=sys.stderr)
         return 1
     print("wrote " + dst)
-    # Only landing gear and rotor booms may stay loose (they hang clear of the airframe in the model); any other
-    # loose airframe solid means the fuse failed there.
+    # Only landing gear may stay loose (it can hang clear of the airframe in the model); any other loose airframe
+    # solid (a rotor boom included: the model joins it to the wing with pylons) means the fuse failed there.
     bad_loose = [
         g
         for g in loose
-        if not all(re.search(r"gear|boom", n, re.IGNORECASE) for n in g[0])
+        if not all(re.search(r"gear", n, re.IGNORECASE) for n in g[0])
     ]
     return 0 if (ok and not bad_loose) else 2
 

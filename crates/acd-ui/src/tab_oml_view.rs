@@ -589,7 +589,7 @@ pub fn three_view(
     };
     let body_k = |b: &Body| match b.role {
         BodyRole::Fuselage => k_f,
-        BodyRole::Boom => k_t,
+        BodyRole::Boom | BodyRole::Pylon => k_t,
         _ => k_p,
     };
     let cg = af.cg();
