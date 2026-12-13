@@ -77,6 +77,14 @@ def rust(example: Path, method: str | None, tmp: Path) -> dict:
     }
     if sol.get("carrier"):  # carrier checks (the W/S-only ones are optimizer constraints, see test_check_constraints)
         fixture["carrier_checks"] = [{"name": c["name"], "value": c["value"], "hi": c["hi"]} for c in sol["carrier"]["checks"]]
+    if (
+        sol.get("stability") and '"stability"' in example.read_text(encoding="utf-8") and "[mdo.check_constraints]" in example.read_text(encoding="utf-8")
+    ):  # report values the stability checks of [mdo.check_constraints] are tested against
+        fixture["stability_report"] = {
+            "static_margin": (sol.get("balance") or {}).get("static_margin_aft", sol["stability"]["static_margin"]),
+            "htail_volume": sol["stability"]["htail_volume"],
+            "vtail_volume": sol["stability"]["vtail_volume"],
+        }
     if sol.get("engine"):  # catalog engine scaling (only for projects with `[propulsion] engine`)
         fixture["engine"] = sol["engine"]
     if unc:
