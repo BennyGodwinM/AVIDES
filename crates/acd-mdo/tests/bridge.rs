@@ -485,3 +485,63 @@ fn native_pareto_matches_openmdao() {
     }
     assert!(compared >= 3, "only {compared} examples compared");
 }
+
+/// Native parametric studies (re-optimise per parameter value) match OpenMDAO's.
+#[test]
+fn native_parametric_matches_openmdao() {
+    if !engine_available() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut compared = 0;
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        let path = e.path();
+        if path.extension().is_none_or(|x| x != "toml") {
+            continue;
+        }
+        let p = Project::from_toml(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        if solve(&p).design.is_none() || p.aero_buildup.is_some() || p.aero_cfd.is_some() {
+            continue;
+        }
+        let cd0 = p.aero.cd0;
+        let study =
+            serde_json::json!([{ "param": "aero.cd0", "values": [0.9 * cd0, cd0, 1.1 * cd0] }]);
+        let base = serde_json::json!({ "check_totals": false, "sensitivities": false, "parametric": study });
+        let py = run(&p, base, None, None, None, &EngineConfig::default())
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let native = run(
+            &p,
+            serde_json::json!({ "engine": "native", "parametric": study }),
+            None,
+            None,
+            None,
+            &EngineConfig::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            native["engine"],
+            "native",
+            "{}: {}",
+            path.display(),
+            native["native_fallback"]
+        );
+        let (pr, nr) = (
+            py["parametric"][0]["rows"].as_array().unwrap(),
+            native["parametric"][0]["rows"].as_array().unwrap(),
+        );
+        assert_eq!(pr.len(), nr.len());
+        for (a, b) in pr.iter().zip(nr) {
+            let (x, y) = (a["w0"].as_f64().unwrap(), b["w0"].as_f64().unwrap());
+            assert!(
+                (x - y).abs() / x < 1e-4,
+                "{}: native {y} vs OpenMDAO {x}",
+                path.display()
+            );
+        }
+        compared += 1;
+        if compared >= 5 {
+            break;
+        }
+    }
+    assert!(compared >= 3, "only {compared} examples compared");
+}

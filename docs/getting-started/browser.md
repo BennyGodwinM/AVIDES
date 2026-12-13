@@ -1,0 +1,26 @@
+# Use it in a browser
+
+The whole app also runs in a web browser, with nothing to install. Open
+<https://bennygodwinm.github.io/AVIDES/app/> in Safari on an iPad, or in Chrome, Edge or Firefox on any computer.
+It is the same interface as the desktop app, compiled to WebAssembly, and everything runs on your device: no project data is sent to a server.
+
+## What works
+
+- Sizing, the constraint diagram, the 3D surface, the weight buildup, requirements, the editor, trade studies and the compliance views.
+- **Optimize**: the built-in Rust optimizer (SLSQP-class) that needs no Python. It reaches the same optimum as the OpenMDAO engine on the bundled examples. Runs it cannot do yet (extra design variables, geometry, Pareto, parametric, multistart, cost objective) report that they need the desktop app.
+- **Open… and Save as…**: Open picks a `.acdx` (or `.toml`) project from your device; Save as downloads one. On an iPad the file goes to Files through the share sheet.
+- **Reports**: PDF (summary and full buildup), Excel, HTML, JSON and CSV are built in the browser and downloaded.
+
+## What needs the desktop app
+
+- The OpenMDAO (Python) engine and everything that depends on it.
+- External tools: SU2, AVL, XFOIL, OpenVSP, ASWING, DUST, MBDyn, MYSTRAN and CalculiX. The Tools tab shows them as desktop only.
+- Model import by file path, output folders, self-update and saved user presets. The browser version has no file system.
+
+## Screen sizes
+
+The layout follows the window: on a phone or an iPad in portrait or split view the sidebar becomes a drawer that slides over the content (tap the menu button, tap outside to close), the title shortens, and the tab strip scrolls. The first touch switches to bigger buttons, sliders and tabs. Resizing the window, rotating the iPad or changing the browser zoom re-lays everything out immediately and keeps the picture sharp on high-density screens.
+
+## Speed and limits
+
+The browser build runs on one thread, so large trade studies take longer than on the desktop and the window pauses while they run. Touch works throughout: tap to select, drag sliders, pinch is not needed. Install the desktop app ([Install](install.md)) for the full tool set.

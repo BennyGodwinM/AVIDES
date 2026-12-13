@@ -16,6 +16,7 @@ pub mod loads;
 pub mod methods;
 pub mod mission;
 pub mod pareto;
+pub mod performance;
 pub mod project;
 pub mod propulsion;
 pub mod propulsion_install;

@@ -9,7 +9,7 @@ name: Docs
 
 on:
   pull_request:
-    paths: ["docs/**", "tools/roadmap/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "tools/roadmap/**", ".github/workflows/docs.yml", "crates/acd-ui/**", "tools/build-web.sh"]
   push:
     branches: [main]
     tags: ["v*"]
@@ -30,6 +30,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/wasm-bindgen
+            ~/.cargo/registry
+            target
+          key: web-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -51,6 +58,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ROADMAP_LIGHT: ${{ github.event_name == 'pull_request' && '1' || '' }}
         run: python3 tools/roadmap/gen.py docs/_build/html/roadmap
+      - name: Build the browser app (WebAssembly) into the site at /app/
+        run: |
+          rustup target add wasm32-unknown-unknown
+          WB=$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | grep version | cut -d'"' -f2)
+          wasm-bindgen --version 2>/dev/null | grep -q "$WB" || cargo install wasm-bindgen-cli --version "$WB" --locked --force
+          bash tools/build-web.sh docs/_build/html/app
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

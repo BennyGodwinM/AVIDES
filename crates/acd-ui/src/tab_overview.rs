@@ -309,7 +309,7 @@ fn header(ui: &mut Ui, ctx: &Ctx, p: &Pal) {
             );
         });
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+            let threads = crate::plat::threads();
             let txt = if ctx.solving {
                 format!("solving on {threads} threads…")
             } else {

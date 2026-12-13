@@ -10,6 +10,7 @@ optimizing
 reports
 calibration
 stability
+performance-charts
 balance
 aircraft-database
 import
