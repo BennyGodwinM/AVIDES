@@ -54,7 +54,8 @@ one engine, and bundles a Python/OpenMDAO engine for gradient-based optimization
 
 Target: **v1.0.0 on 31 January 2027**, with v0.6.0 (external tools, CFD and rotorcraft) due 27 December, v0.7.0 on
 3 January, v0.8.0 on 17 January and v0.9.0 on 29 January. The block below is regenerated every hour from the
-GitHub milestones and releases; the full Gantt chart is on the
+GitHub milestones and releases, using the same progress numbers as the Gantt page (v0.6.0 is the average of the build tracks;
+v0.7.0 to v0.9.0 are the queued work waves, which start on 21 December); the full Gantt chart is on the
 [roadmap page](https://bennygodwinm.github.io/AVIDES/roadmap/).
 
 <!-- status:start -->
@@ -63,11 +64,11 @@ GitHub milestones and releases; the full Gantt chart is on the
 
 | Milestone | Due | Progress | Items |
 |---|---|---|---|
-| [v0.6.0 External tools, CFD and rotorcraft](https://github.com/BennyGodwinM/AVIDES/milestone/8) | 2026-12-27 | `░░░░░░░░░░░░` 0% | 0/8 closed |
-| [v0.7.0](https://github.com/BennyGodwinM/AVIDES/milestone/10) | 2027-01-03 | `░░░░░░░░░░░░` 0% | 0/10 closed |
-| [v0.8.0](https://github.com/BennyGodwinM/AVIDES/milestone/11) | 2027-01-17 | `░░░░░░░░░░░░` 0% | 0/16 closed |
-| [v0.9.0](https://github.com/BennyGodwinM/AVIDES/milestone/12) | 2027-01-29 | `░░░░░░░░░░░░` 0% | 0/9 closed |
-| [v1.0.0 Release and docs](https://github.com/BennyGodwinM/AVIDES/milestone/6) | 2027-01-31 | `████████░░░░` 67% | 4/6 closed |
+| [v0.6.0 External tools, CFD and rotorcraft](https://github.com/BennyGodwinM/AVIDES/milestone/8) | 2026-12-27 | `█████████░░░` 76% | 0/8 issues closed |
+| [v0.7.0](https://github.com/BennyGodwinM/AVIDES/milestone/10) | 2027-01-03 | `░░░░░░░░░░░░` 0% | 0/10 issues closed |
+| [v0.8.0](https://github.com/BennyGodwinM/AVIDES/milestone/11) | 2027-01-17 | `░░░░░░░░░░░░` 0% | 0/16 issues closed |
+| [v0.9.0](https://github.com/BennyGodwinM/AVIDES/milestone/12) | 2027-01-29 | `░░░░░░░░░░░░` 0% | 0/9 issues closed |
+| [v1.0.0 Release and docs](https://github.com/BennyGodwinM/AVIDES/milestone/6) | 2027-01-31 | `████████░░░░` 67% | 4/6 issues closed |
 
 | Area | Status | Notes |
 |---|---|---|
