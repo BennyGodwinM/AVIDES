@@ -164,6 +164,7 @@ dependencies = [
  "acd-requirements",
  "acd-tools",
  "acd-update",
+ "acd-versions",
  "eframe",
  "egui_plot",
  "png 0.17.16",
@@ -179,7 +180,7 @@ dependencies = [
 
 [[package]]
 name = "acd-uncertainty"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "acd-core",
  "rayon",

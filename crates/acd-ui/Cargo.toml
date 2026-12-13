@@ -24,6 +24,7 @@ acd-tools = { path = "../acd-tools" }
 acd-mdo = { path = "../acd-mdo" }
 acd-prop = { path = "../acd-prop" }
 acd-requirements = { path = "../acd-requirements" }
+acd-versions = { path = "../acd-versions" }
 serde.workspace = true
 serde_json.workspace = true
 eframe = { version = "0.33", default-features = false, features = ["default_fonts"] }
