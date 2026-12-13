@@ -271,9 +271,14 @@ def _mattingly(c: dict, aero: dict, prop: dict, ws) -> ConstraintEval:
         v = k * np.sqrt(2.0 * w / (a.density * cl_max))
         cl = cl_max / (k * k)
         cd = aero["cd0"] + extra + c["cdr"] + aero["k1"] * cl * cl + aero["k2"] * cl
+        gradient = c["gradient"]
+        if c.get("stall_rate_coefficient") is not None:
+            # FAR 23.67: rate of climb = coefficient * Vso^2 (ft/min, kt), Vso in the landing configuration.
+            v_so = np.sqrt(2.0 * w / (a.density * aero["cl_max_landing"]))
+            gradient = c["stall_rate_coefficient"] * (v_so / 0.514444) ** 2 * 0.00508 / v
         ev = ConstraintEval("loading", None)
         ev.detail.update(speed=v, mach=v / a.sound_speed)
-        _finish(prop, beta, a, v / a.sound_speed, v, c["gradient"] + cd / cl, ev)
+        _finish(prop, beta, a, v / a.sound_speed, v, gradient + cd / cl, ev)
         return ev
     if t == "balanced_field":
         # Torenbeek Eq. 9.11 solved for T/W at V2 (acd-core balanced_field_t_w): L n t^2 - (L c + A n + h) t + A c = 0.

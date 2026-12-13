@@ -80,6 +80,9 @@ enum Cmd {
         /// Turbine airplane for `--requirements far23` (adds the 5,000 ft hot-day cases).
         #[arg(long)]
         turbine: bool,
+        /// Twin-engine piston airplane for `--requirements far23` (adds the FAR 23.67 one-engine-out climb).
+        #[arg(long)]
+        twin: bool,
         /// Landing distance, e.g. "2500 ft".
         #[arg(long)]
         landing: Option<String>,
@@ -155,6 +158,7 @@ fn run(cli: Cli) -> Result<(), String> {
             requirements,
             engines,
             turbine,
+            twin,
         } => {
             let c = AircraftClass::from_id(&class)
                 .ok_or_else(|| format!("unknown class '{class}' (run `acd classes`)"))?;
@@ -173,7 +177,7 @@ fn run(cli: Cli) -> Result<(), String> {
                 let a = match set.to_ascii_lowercase().as_str() {
                     "mil3013" => acd_core::requirements::apply_mil3013(&mut p, c.id()),
                     "far25" => acd_core::requirements::apply_far25(&mut p, engines),
-                    "far23" => acd_core::requirements::apply_far23(&mut p, turbine),
+                    "far23" => acd_core::requirements::apply_far23(&mut p, turbine, twin),
                     _ => {
                         return Err(format!(
                             "unknown requirements set '{set}' (available: mil3013, far25, far23)"

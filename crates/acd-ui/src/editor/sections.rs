@@ -844,6 +844,7 @@ pub fn new_constraint(kind: usize, n: usize) -> Constraint {
             gradient: 0.024,
             speed_factor: 1.2,
             configuration: StallConfig::Takeoff,
+            stall_rate_coefficient: None,
         },
         _ => ConstraintKind::BalancedField {
             altitude: Qty(0.0),
@@ -1100,19 +1101,38 @@ fn constraint_form(ui: &mut Ui, cx: &Cx, pfx: &str, c: &mut Constraint) -> bool 
                 gradient,
                 speed_factor,
                 configuration,
+                stall_rate_coefficient,
             } => {
                 ch |= row(ui, "Altitude", "constraint.altitude", |ui| {
                     num(ui, cx, &ps_("altitude"), &mut altitude.0, alt)
                 });
-                ch |= row(ui, "Climb gradient", "constraint.climb_gradient", |ui| {
-                    num(
-                        ui,
-                        cx,
-                        &ps_("gradient"),
-                        gradient,
-                        spec(U::None, Rule::Pos).typ(0.0, 0.1),
-                    )
-                });
+                ch |= row(
+                    ui,
+                    "Rate = c Vso² (FAR 23.67)",
+                    "constraint.climb_gradient",
+                    |ui| {
+                        opt_num_note(
+                            ui,
+                            cx,
+                            &ps_("stall_rate_coefficient"),
+                            stall_rate_coefficient,
+                            0.027,
+                            spec(U::None, Rule::Pos).typ(0.01, 0.05),
+                            Some("fixed gradient below"),
+                        )
+                    },
+                );
+                if stall_rate_coefficient.is_none() {
+                    ch |= row(ui, "Climb gradient", "constraint.climb_gradient", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            &ps_("gradient"),
+                            gradient,
+                            spec(U::None, Rule::Pos).typ(0.0, 0.1),
+                        )
+                    });
+                }
                 ch |= row(
                     ui,
                     "Speed / stall speed",
@@ -1338,10 +1358,14 @@ pub fn constraints(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 ui.label(RichText::new("Add FAR 25 climb cases (Roskam Part I, Sec. 3.4.6):").weak().small());
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("FAR 23 climb cases:").weak().small());
-                    for (label, turbine) in [("piston", false), ("turbine", true)] {
+                    for (label, turbine, twin) in [
+                        ("piston", false, false),
+                        ("twin piston", false, true),
+                        ("turbine", true, false),
+                    ] {
                         if ui.button(label).clicked() {
                             let mut q = p.clone();
-                            let msg = match acd_core::requirements::apply_far23(&mut q, turbine) {
+                            let msg = match acd_core::requirements::apply_far23(&mut q, turbine, twin) {
                                 Ok(a) => {
                                     *p = q;
                                     ch = true;
