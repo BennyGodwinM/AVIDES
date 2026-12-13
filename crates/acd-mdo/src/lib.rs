@@ -357,9 +357,9 @@ mod engine_choice_tests {
         let mut o = serde_json::json!({"engine": "native"});
         assert_eq!(choose_engine(&p, &mut o).unwrap(), (true, None));
         assert!(o.get("engine").is_none());
-        let mut o = serde_json::json!({"engine": "native", "multistart": 4});
+        let mut o = serde_json::json!({"engine": "native", "pareto": {"points": 5}});
         let (native, why) = choose_engine(&p, &mut o).unwrap();
-        assert!(!native && why.unwrap().contains("multistart"));
+        assert!(!native && why.unwrap().contains("Pareto"));
         let mut o = serde_json::json!({});
         assert_eq!(choose_engine(&p, &mut o).unwrap(), (false, None));
         let mut o = serde_json::json!({"engine": "bogus"});

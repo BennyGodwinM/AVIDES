@@ -14,7 +14,7 @@ gives the number to use.
   analysis of the finished blade hits the target exactly.
 - **Analysis** (blade element momentum): per element Prandtl tip and hub loss, a bracketed
   inflow-angle solve that also works at zero airspeed, Reynolds and Mach effects on the section
-  polar, and a Snel rotational stall-delay correction. Outputs are thrust, torque, power, `J`,
+  polar (Viterna-Corrigan extension to +/-180 degrees after stall), and a Du-Selig rotational augmentation (stall delay and drag relief). Outputs are thrust, torque, power, `J`,
   `CT`, `CP`, efficiency, static figure of merit and tip Mach number.
 - **Maps**: efficiency, `CT` and `CP` over advance ratio for fixed pitch offsets, and a
   constant-speed (variable pitch) trim that absorbs the design power at each point
@@ -55,7 +55,7 @@ flyover_height_m = 300.0
 ```
 
 `examples/propeller/light_single.toml` is a complete file. Run it with `acd prop examples/propeller/light_single.toml`
-(add `--json` for everything, `--out dir` for `blade.csv` and `map.csv`).
+(add `--json` for everything, `--out dir` for `blade.csv`, `blade.json` (3D sections, schema `acd-prop-blade/1`, for the OML) and `map.csv`).
 
 ## In the app
 

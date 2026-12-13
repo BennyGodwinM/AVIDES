@@ -72,9 +72,33 @@ fn smoothstep(x: f64) -> f64 {
     x * x * (3.0 - 2.0 * x)
 }
 
-/// Flat plate beyond stall (Viterna-style): `cl = sin 2a`, `cd = 1.2 sin^2 a` plus a floor.
-fn flat_plate(alpha: f64, cd0: f64) -> (f64, f64) {
-    ((2.0 * alpha).sin() * 0.9, cd0 + 1.25 * alpha.sin().powi(2))
+/// Aspect ratio assumed for the post-stall drag maximum (blade aspect ratio is typically 5 to 10).
+const AR_DEFAULT: f64 = 6.0;
+
+/// Viterna-Corrigan post-stall extension from the stall point `(alpha_s, cl_s, cd_s)` (rad) to
+/// +/-180 deg, for a blade of aspect ratio `ar` (cd_max = 1.11 + 0.018 AR). Valid for angles on
+/// the stall side of `alpha_s`; the caller folds negative angles.
+fn viterna(alpha: f64, alpha_s: f64, cl_s: f64, cd_s: f64, ar: f64) -> (f64, f64) {
+    let cd_max = (1.11 + 0.018 * ar).max(1.0);
+    let (ss, cs) = alpha_s.sin_cos();
+    let a1 = cd_max / 2.0;
+    let a2 = (cl_s - cd_max * ss * cs) * ss / (cs * cs);
+    let b1 = cd_max;
+    let b2 = (cd_s - cd_max * ss * ss) / cs;
+    // Fold |alpha| > 90 deg (reverse flow) onto the forward branch with the lift sign flipped.
+    let (a, sign) = if alpha.abs() > std::f64::consts::FRAC_PI_2 {
+        (alpha.signum() * std::f64::consts::PI - alpha, -1.0)
+    } else {
+        (alpha, 1.0)
+    };
+    if a.abs() < alpha_s {
+        // Reverse flow near 180 deg: the section is a thin plate at a small angle to the flow.
+        return (sign * cl_s * a / alpha_s, cd_s);
+    }
+    let (sa, ca) = (a.sin(), a.cos());
+    let cl = a1 * (2.0 * a).sin() + a2 * ca * ca / sa;
+    let cd = (b1 * sa * sa + b2 * ca).max(0.0);
+    (sign * cl, cd)
 }
 
 impl ParametricPolar {
@@ -101,7 +125,16 @@ impl ParametricPolar {
             0.0
         };
         // Soften the cl plateau just beyond stall so the slope does not jump.
-        let (cl_fp, cd_fp) = flat_plate(alpha, self.cd0);
+        let (cl_fp, cd_fp) = if alpha > a_hi {
+            let cl_s = self.cl_max;
+            let cd_s = self.cd0 + self.k * (cl_s - self.cl_ref).powi(2);
+            viterna(alpha, a_hi, cl_s, cd_s, AR_DEFAULT)
+        } else {
+            let cl_s = self.cl_min;
+            let cd_s = self.cd0 + self.k * (cl_s - self.cl_ref).powi(2);
+            let (c, d) = viterna(-alpha, -a_lo, -cl_s, cd_s, AR_DEFAULT);
+            (-c, d)
+        };
         let mut cd = (1.0 - w) * cd_att + w * cd_fp;
         let cl = (1.0 - w) * cl_att + w * cl_fp;
         if mach > self.m_crit {
@@ -128,7 +161,6 @@ impl TablePolar {
     pub fn eval(&self, alpha: f64, re: f64, mach: f64) -> (f64, f64) {
         let a = alpha.to_degrees();
         let n = self.alpha_deg.len();
-        let (a_lo, a_hi) = (self.alpha_deg[0], self.alpha_deg[n - 1]);
         let rs = if self.re_ref > 0.0 && re > 1.0 {
             (re / self.re_ref).powf(-0.2)
         } else {
@@ -142,15 +174,33 @@ impl TablePolar {
                 self.cd[i - 1] + t * (self.cd[i] - self.cd[i - 1]),
             )
         };
-        let (mut cl, mut cd) = if a >= a_lo && a <= a_hi {
-            interp(a)
+        // Attached data between the extreme-lift points; Viterna-Corrigan beyond them (XFOIL is not
+        // reliable after stall, and rotating blades need the whole 360 degree range).
+        let imax = (0..n)
+            .max_by(|&i, &j| self.cl[i].partial_cmp(&self.cl[j]).unwrap())
+            .unwrap();
+        let imin = (0..n)
+            .min_by(|&i, &j| self.cl[i].partial_cmp(&self.cl[j]).unwrap())
+            .unwrap();
+        let (mut cl, mut cd) = if a > self.alpha_deg[imax] {
+            viterna(
+                alpha,
+                self.alpha_deg[imax].to_radians(),
+                self.cl[imax],
+                self.cd[imax],
+                AR_DEFAULT,
+            )
+        } else if a < self.alpha_deg[imin] {
+            let (c, d) = viterna(
+                -alpha,
+                -self.alpha_deg[imin].to_radians(),
+                -self.cl[imin],
+                self.cd[imin],
+                AR_DEFAULT,
+            );
+            (-c, d)
         } else {
-            // Blend to the flat plate over 8 degrees outside the table.
-            let edge = if a < a_lo { a_lo } else { a_hi };
-            let (cle, cde) = interp(edge);
-            let w = smoothstep((a - edge).abs() / 8.0);
-            let (cfl, cdf) = flat_plate(alpha, 0.02);
-            ((1.0 - w) * cle + w * cfl, (1.0 - w) * cde + w * cdf)
+            interp(a)
         };
         cd *= rs;
         let beta = (1.0 - mach.min(0.85).powi(2)).sqrt();
@@ -220,6 +270,14 @@ impl Polar {
                 let a0 = (hi - lo) / 6.0f64.to_radians();
                 (a0, (-2.0f64).to_radians() - lo / a0)
             }
+        }
+    }
+
+    /// Minimum drag coefficient of the section (the drag the rotational drag correction relaxes to).
+    pub fn cd_min(&self) -> f64 {
+        match self {
+            Polar::Parametric(p) => p.cd0,
+            Polar::Table(t) => t.cd.iter().cloned().fold(f64::INFINITY, f64::min),
         }
     }
 
