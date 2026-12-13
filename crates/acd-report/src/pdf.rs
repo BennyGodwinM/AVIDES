@@ -1312,6 +1312,30 @@ pub fn buildup(r: &ReportInput) -> Vec<u8> {
             8.0,
         );
     }
+    if let Some(st) = &s.stability {
+        b.section("Static stability (design level)");
+        let rows: Vec<Row> = st
+            .rows()
+            .into_iter()
+            .map(|(k, v)| Row::new(vec![k, v]))
+            .collect();
+        b.table(&[col("Item", cw - 260.0, false), col("Value", 260.0, true)], &rows, 8.5);
+        let crows: Vec<Row> = st
+            .checks
+            .iter()
+            .map(|c| Row::new(vec![c.name.clone(), num(c.value, 3), c.range_text(), c.status_text().to_string()]))
+            .collect();
+        b.table(
+            &[
+                col("Check", cw - 330.0, false),
+                col("Value", 70.0, true),
+                col("Range", 120.0, true),
+                col("Result", 140.0, true),
+            ],
+            &crows,
+            8.0,
+        );
+    }
     b.section("Constraint margins at the design point");
     b.table(
         &[

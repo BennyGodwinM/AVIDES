@@ -682,6 +682,28 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "mission.climb",
+        title: "Climb and accelerate segment",
+        summary: "Fuel burned climbing and accelerating from Mach 0.1 to the final Mach.",
+        equation: "W_end/W_start = f(M),  f = 1.0065 - 0.0325 M (M < 1);  0.991 - 0.007 M - 0.01 M^2 (M >= 1)",
+        effect: "Independent of wing loading. Mach 0.1 to 0.8 gives about 0.9805; Mach 0.1 to 2.0 about 0.937.",
+        source: "Raymer, Aircraft Design 6th ed., Eqs. 6.9 and 6.10.",
+        related: &["mission.fixed", "mission.cruise"],
+        ..E
+    },
+    Topic {
+        key: "mission.combat",
+        title: "Combat, dash and hover segments",
+        summary: "Fuel burned at a constant thrust-to-weight ratio for a set time.",
+        equation: "W_end/W_start = exp(-c (T/W) t)",
+        symbols: &[("c", "thrust-specific fuel consumption"), ("T/W", "thrust over current weight (1 for a hover)"), ("t", "duration")],
+        effect: "Independent of wing loading. Use T/W near the afterburning or military-thrust loading for combat; drag-limited segments are better modelled as cruise.",
+        pitfalls: "Dropped stores and expended ammunition are not removed from the weight; the sizing still carries the payload for the whole mission.",
+        source: "Integration of dW/dt = -c T with constant T/W (Raymer ch. 6 combat segment; Nicolai ch. 6).",
+        related: &["mission.climb", "mission.fixed"],
+        ..E
+    },
+    Topic {
         key: "mission.fixed",
         title: "Fixed-fraction segment",
         summary: "Start, taxi, takeoff, climb, descent or landing, as a fixed weight ratio.",
@@ -916,6 +938,23 @@ pub const TOPICS: &[Topic] = &[
         source: "acd-core component_weights module; equations from Raymer, Roskam Part V, Torenbeek and Nicolai as cited on each line.",
         related: &["buildup.reading", "weights.raymer", "weights.roskam"],
         ..E
+    },
+    Topic {
+        key: "buildup.stability",
+        title: "Static stability (design level)",
+        summary: "Tail sizing, neutral point, static margin and the main stability derivatives of the sized aircraft, checked against textbook ranges.",
+        equation: "SM = (x_np - x_cg)/MAC;  Cm_alpha = -CLa_total SM;  x_np from Raymer Eq. 16.9 (power off)",
+        symbols: &[
+            ("class", "picks typical tail volume coefficients (Raymer Table 6.4) and the static margin band"),
+            ("cg_mac", "CG as a fraction of the MAC; the static margin follows from it"),
+            ("htail_volume / vtail_volume", "tail volume coefficients; 0 takes the class value"),
+        ],
+        typical: "Add a [stability] section. See examples/stability_light.toml. Transports 5 to 10 % margin, light aircraft up to about 19 %.",
+        effect: "Reported only: it does not change the constraint diagram or the optimizer. A negative margin, Cn_beta <= 0 or Cl_beta >= 0 is a failure; other values outside the textbook range are flagged.",
+        pitfalls: "Power-off and rigid. Propeller, inlet, flap and ground effects are not included, so leave extra margin. Cl_beta has the dihedral term only: run the AVL tool for a vortex-lattice check of the same geometry.",
+        source: "Raymer Ch. 6 and 16; Nicolai Ch. 21 and 23; Nelson, Flight Stability and Automatic Control, Ch. 2 and 3; docs/workflow/stability.md.",
+        related: &["buildup.components", "tools.verified"],
+        doc: "workflow/stability.md",
     },
     Topic {
         key: "weights.simple",
