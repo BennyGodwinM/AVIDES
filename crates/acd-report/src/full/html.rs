@@ -308,7 +308,7 @@ pub fn render(r: &Report) -> String {
 const CSS: &str = r#"
 :root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--line:#d8d8d8;--acc:#0072B2;--card:#f6f6f6}
 @media(prefers-color-scheme:dark){:root{--bg:#000;--fg:#e6e6e6;--mut:#999;--line:#2a2a2a;--acc:#56B4E9;--card:#0d0d0d}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,Segoe UI,sans-serif;display:flex}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 Inter,system-ui,Segoe UI,sans-serif;display:flex}
 #toc{position:sticky;top:0;height:100vh;overflow:auto;width:300px;flex:none;padding:14px;border-right:1px solid var(--line);font-size:13px}
 #toc a{display:block;color:var(--fg);text-decoration:none;padding:2px 4px;border-radius:4px}#toc a:hover{background:var(--card);color:var(--acc)}
 #toc a.d1{padding-left:18px;color:var(--mut)}#toc a.d2{padding-left:34px;color:var(--mut);font-size:12px}#toc .tt{font-weight:700;margin-bottom:8px}
@@ -316,7 +316,7 @@ main{max-width:1000px;padding:24px 36px 80px;min-width:0}
 h1{font-size:30px;margin:0 0 4px}h2{margin-top:44px;border-bottom:1px solid var(--line);padding-bottom:4px}h3{margin-top:26px}
 .sub{color:var(--mut)}table.meta th{text-align:left;padding-right:18px;color:var(--mut);font-weight:500}
 table{border-collapse:collapse;font-size:12.5px;width:100%}th,td{border-bottom:1px solid var(--line);padding:3px 8px;text-align:left;vertical-align:top}
-th{background:var(--card);position:sticky;top:0}td.n{text-align:right;font-variant-numeric:tabular-nums}
+th{background:var(--card);position:sticky;top:0}td.n{text-align:right;font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:12px;font-variant-numeric:tabular-nums}
 figure{margin:16px 0}figcaption{font-size:13px;margin-bottom:4px}.scroll{overflow-x:auto;max-height:70vh;overflow-y:auto}
 .note{font-size:12px;color:var(--mut);margin-top:3px}.eq{font-family:Cambria Math,Georgia,serif;background:var(--card);padding:8px 14px;margin:8px 0;border-left:3px solid var(--acc);overflow-x:auto;white-space:pre}
 .hook{border:1px dashed var(--mut);padding:8px 12px;margin:10px 0;color:var(--mut);border-radius:6px}
