@@ -141,7 +141,7 @@ fn write_all_creates_requested_files() {
     let dir = std::env::temp_dir().join(format!("acd-report-test-{}", std::process::id()));
     let formats = Format::parse_list("pdf,xlsx,html,json,csv").unwrap();
     let files = write_all(&r, &formats, &dir).unwrap();
-    assert_eq!(files.len(), 7);
+    assert_eq!(files.len(), 8); // includes stability.csv (the example has [stability])
     assert!(files.iter().all(|f| f.metadata().unwrap().len() > 100));
     assert!(Format::parse_list("pdf,doc").is_err());
     let _ = std::fs::remove_dir_all(dir);
