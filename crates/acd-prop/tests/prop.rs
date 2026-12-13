@@ -110,3 +110,51 @@ fn blade_export_sections() {
     assert!((c - s.chord).abs() < 1e-9);
     assert!((s.beta_deg - d.propeller.blade.stations[5].beta_deg - 2.0).abs() < 1e-9);
 }
+
+#[test]
+fn sweep_marks_pareto_and_tip_mach() {
+    use acd_prop::config::PropFile;
+    let toml = r#"
+[design]
+n_blades = 2
+diameter = 1.9
+power = 120000.0
+cl_design = 0.6
+[design.point]
+speed = 60.0
+rpm = 2400.0
+[noise]
+distance_m = 30.0
+[sweep]
+diameters_m = [1.7, 1.9, 2.1]
+rpms = [2000.0, 2400.0, 3600.0]
+blades = [2, 3]
+max_tip_mach = 0.85
+"#;
+    let f = PropFile::from_toml(toml).unwrap();
+    let rows = acd_prop::sweep::sweep(&f, Polar::default()).unwrap();
+    assert_eq!(rows.len(), 18);
+    assert!(rows.iter().any(|r| r.pareto));
+    // 2.1 m at 3600 rpm is supersonic at the tip: infeasible.
+    assert!(rows
+        .iter()
+        .filter(|r| r.diameter_m == 2.1 && r.rpm == 3600.0)
+        .all(|r| !r.feasible));
+    // Quieter at lower rpm for the same diameter and blade count.
+    let lo = rows
+        .iter()
+        .find(|r| r.diameter_m == 1.9 && r.rpm == 2000.0 && r.n_blades == 2)
+        .unwrap();
+    let hi = rows
+        .iter()
+        .find(|r| r.diameter_m == 1.9 && r.rpm == 2400.0 && r.n_blades == 2)
+        .unwrap();
+    if lo.eta > 0.0 && hi.eta > 0.0 {
+        assert!(
+            lo.level_dba < hi.level_dba,
+            "{} {}",
+            lo.level_dba,
+            hi.level_dba
+        );
+    }
+}
