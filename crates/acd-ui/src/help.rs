@@ -564,6 +564,7 @@ mod tests {
             "propulsion.turbojet",
             "propulsion.propeller",
             "propulsion.throttle_ratio",
+            "propulsion.engine",
             "propulsion.eta",
             "mass.payload",
             "mass.fixed_fraction",

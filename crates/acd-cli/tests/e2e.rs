@@ -304,3 +304,37 @@ fn review_pdr_and_cdr_packages() {
     let r = acd(&["review", ex.to_str().unwrap(), "--out", "x"]);
     assert!(!r.status.success());
 }
+
+#[test]
+fn engines_lists_the_catalog_and_examples_show_the_scale_factor() {
+    let o = acd(&["engines"]);
+    assert!(o.status.success());
+    let t = String::from_utf8_lossy(&o.stdout);
+    assert!(t.contains("cfm56-7b27") && t.contains("f100-pw-229"), "{t}");
+    let j = acd(&["engines", "--json"]);
+    let v: serde_json::Value = serde_json::from_slice(&j.stdout).unwrap();
+    assert!(v.as_array().unwrap().len() >= 10);
+    let ex = root().join("examples/engine_catalog_transport.toml");
+    let out = tmp("engine");
+    let r = acd(&["run", ex.to_str().unwrap(), "--out", out.to_str().unwrap()]);
+    assert!(r.status.success());
+    let text = String::from_utf8_lossy(&r.stdout);
+    assert!(
+        text.contains("Engine: CFM56-7B27") && text.contains("scale factor"),
+        "{text}"
+    );
+    let html = std::fs::read_to_string(out.join("report.html")).unwrap();
+    assert!(
+        html.contains("Scale factor"),
+        "report lacks the engine section"
+    );
+    // A mismatched engine is rejected when the project loads.
+    let bad = std::fs::read_to_string(ex)
+        .unwrap()
+        .replace("cfm56-7b27", "j79-ge-17");
+    let p = out.join("bad.toml");
+    std::fs::write(&p, bad).unwrap();
+    let c = acd(&["check", p.to_str().unwrap()]);
+    assert!(!c.status.success());
+    assert!(String::from_utf8_lossy(&c.stderr).contains("turbojet"));
+}
