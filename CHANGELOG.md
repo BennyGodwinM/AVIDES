@@ -9,6 +9,8 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
+### Added
+- Vertical-lift sizing core (`acd_core::rotorcraft`) and `acd vtol project.toml [--sweep MIN,MAX] [--json]`: one airframe model with any mix of lifting, tilting and cruise-only rotor groups plus an optional wing, covering helicopters, compound, tiltrotors, tiltwings, lift+cruise eVTOL and multicopters. Hover and climb by momentum theory with figure of merit, edgewise forward flight (Glauert induced, profile, parasite), wing-borne cruise, OEI hover, gross-weight closure with fuel or battery energy, and a disk-loading sweep for the vertical-lift constraint diagram. Examples `examples-vtol/*.toml`.
 ### Fixed
 - Added the missing parity fixture for `examples/stability_light.toml`, which kept the engine CI job red.
 ### Changed
@@ -16,6 +18,8 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ### Added
 - Historical aircraft database (new `acd-fleet` crate and `data/aircraft/aircraft.toml`, 450 aircraft from GA to tiltrotors, every entry with its source). `acd fleet list|stats|regress|check` lists and filters the fleet, prints per-class loading statistics, fits log-log or linear regressions with R2, residual sigma and 95 percent prediction bands (for example We/W0 against W0, as in Raymer and Roskam), and shows where a project's sized design sits (percentile, z-score, nearest peer). Values are approximate public data (Wikipedia, CC BY-SA 4.0): verify before relying on them. Build scripts and spot checks are in `tools/aircraft_db`.
+- Flight loads, first piece: `[loads]` project table and `acd loads project.toml [--json f]` give the V-n diagram at the sized design point: maneuver envelope with limit and ultimate load factors by category (Raymer Table 14.2), discrete-gust lines with the gust alleviation factor Kg (Raymer Eqs. 14.4 to 14.8, Nicolai Eqs. 19.1 and 19.2; checked against Nicolai's Ch. 19 worked example), VA, VB, VC and VD, and which case drives. Example `examples/loads_light.toml`.
+- CI: Docs gate check (code changes need a `docs/` change or the `docs-none` label); the guide site now redeploys on every merge to main.
 - Review packages: `acd review --pdr|--cdr project.toml --out DIR [--class fighter]` builds a PDR or CDR document package (Markdown, HTML with the constraint diagram, PDF, SVG, requirements-trace CSV, plus the buildup PDF) structured after the public NASA PDR template and AFSC technical-review outcomes: requirements traceability to the library, sizing results, mass buildup, mission, generated risk and open-item list, entry and exit criteria checklist, and action-item placeholders. Report tab buttons "Write PDR package" and "Write CDR package".
 - Python scripting API (`acd_mdo.api`: load, size, constraint analysis, optimize, parallel sweeps, CSV/JSON helpers, `run_cli`) and a plugin SDK (`acd_mdo.plugins`: custom aero models, weight models, constraint kinds and mission segments from `.py` files via `--plugin`, `ACD_PLUGIN_DIR` or `%APPDATA%/acd/plugins`, selected in `[mdo.plugin]`; Python engine only). See docs/reference/scripting.md and examples/scripting/.
 - App: "Import model…" and an Import button next to the project path load an AVL, OpenVSP or XFLR5 model as a starter project (same importer as `acd import`).
