@@ -1,0 +1,52 @@
+name: ios-cfd
+# Spike: cross-compile SU2 and Gmsh as static libraries for iOS (simulator and device) and run a
+# NACA0012 Euler smoke case from the same sources on the macOS runner. See docs/ios-cfd.md.
+# Not part of the release path. Heavy (SU2 is ~1000 translation units), so it runs on demand and
+# when its own files change.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ios/cfd/**
+      - .github/workflows/ios-cfd.yml
+permissions:
+  contents: read
+jobs:
+  build:
+    name: ${{ matrix.plat }}
+    runs-on: macos-15
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        plat: [macos, simulator, device]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Gmsh and SU2
+        run: ios/cfd/build.sh ${{ matrix.plat }} "$RUNNER_TEMP/out-${{ matrix.plat }}" 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0
+      - name: Sizes
+        if: always()
+        run: |
+          { echo "### sizes (${{ matrix.plat }})"; echo '```'; grep -A20 '== sizes' build.log || echo "no sizes: build failed"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke (NACA0012 Euler, macOS host build only)
+        if: matrix.plat == 'macos'
+        run: |
+          O="$RUNNER_TEMP/out-macos"; W="$RUNNER_TEMP/smoke"; mkdir -p "$W"
+          cp ios/cfd/smoke/naca0012_euler.cfg "$W/"
+          clang++ -std=c++17 -O2 -target arm64-apple-macos13.0 ios/cfd/smoke/smoke.cpp "$O/libacd_cfd.a" -I"$O/include" -Wl,-dead_strip -o "$W/smoke"
+          ls -l "$W/smoke" | awk '{printf "smoke binary (dead-stripped, Gmsh+SU2 linked): %.2f MB\n", $5/1048576}' | tee -a "$GITHUB_STEP_SUMMARY"
+          /usr/bin/time -l "$W/smoke" "$W" 2>&1 | tee "$W/run.log" | tail -40
+          { echo '```'; grep -E 'SMOKE|CL|CD|maxresident' "$W/run.log" | tail -15; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -q 'SMOKE su2 rc=0' "$W/run.log"
+      - name: XCFramework
+        if: matrix.plat != 'macos' && success()
+        run: |
+          O="$RUNNER_TEMP/out-${{ matrix.plat }}"
+          xcodebuild -create-xcframework -library "$O/libacd_cfd.a" -headers "$O/include" -output "$RUNNER_TEMP/AcdCfd-${{ matrix.plat }}.xcframework"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: acd-cfd-${{ matrix.plat }}
+          path: |
+            build.log
+            ${{ runner.temp }}/out-${{ matrix.plat }}/libacd_cfd.a
