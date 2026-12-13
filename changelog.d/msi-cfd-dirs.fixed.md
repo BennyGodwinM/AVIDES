@@ -1,0 +1,1 @@
+Fixed the Windows installer: SU2 and Gmsh now install into `tools\su2` and `tools\gmsh` (they were unpacked into `tools` directly, which made the release install test fail and the app unable to find them).

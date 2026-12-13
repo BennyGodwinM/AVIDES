@@ -27,6 +27,8 @@
         <Directory Id="RuntimeDir" Name="runtime" />
         <Directory Id="EngineDir" Name="engine" />
         <Directory Id="ToolsDir" Name="tools">
+          <Directory Id="Su2Dir" Name="su2" />
+          <Directory Id="GmshDir" Name="gmsh" />
           <Directory Id="AvlDir" Name="avl" />
           <Directory Id="XfoilDir" Name="xfoil" />
         </Directory>
@@ -55,9 +57,18 @@
     </ComponentGroup>
 
     <!-- SU2 and Gmsh as separate programs (tools\su2, tools\gmsh), found by acd next to the exes. -->
-    <ComponentGroup Id="CfdToolFiles" Directory="ToolsDir">
+    <ComponentGroup Id="CfdToolFiles">
+      <ComponentGroupRef Id="Su2Files" />
+      <ComponentGroupRef Id="GmshFiles" />
+      <ComponentGroupRef Id="CfdNotice" />
+    </ComponentGroup>
+    <ComponentGroup Id="Su2Files" Directory="Su2Dir">
       <Files Include="$(var.Source)\tools\su2\**" />
+    </ComponentGroup>
+    <ComponentGroup Id="GmshFiles" Directory="GmshDir">
       <Files Include="$(var.Source)\tools\gmsh\**" />
+    </ComponentGroup>
+    <ComponentGroup Id="CfdNotice" Directory="ToolsDir">
       <Files Include="$(var.Source)\tools\THIRD-PARTY-NOTICES.txt" />
     </ComponentGroup>
 
