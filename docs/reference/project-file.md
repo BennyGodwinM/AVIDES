@@ -1,6 +1,6 @@
 # The project file
 
-A project is a [TOML](https://toml.io) file. Every dimensional quantity may be a **number in SI**
+A project is a [TOML](https://toml.io) file. Save it with the **`.acdx`** extension: the installer registers it with its own icon and double-clicking one opens it in the app (the Mac and iPad apps declare the same type). The content is plain TOML, so `.toml` files still open everywhere, and the command line accepts any extension. Every dimensional quantity may be a **number in SI**
 or a **string with a unit** (`"5000 ft"`, `"250 kt"`, `"100 psf"`); see [Units](units.md).
 `acd` **ignores keys it does not know**, so a misspelled optional key silently falls back to its default: check spelling against this page when a number seems to have no effect.
 

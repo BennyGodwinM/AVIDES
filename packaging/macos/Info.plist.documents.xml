@@ -1,0 +1,38 @@
+<!-- Merge these keys into the app bundle's Contents/Info.plist (and, for the iPad app, its Info.plist).
+     They declare the .acdx project type (TOML inside) so Finder / Files shows its icon and opens it in the app.
+     Icon: Contents/Resources/acdx.icns (a document icon built from the Pareto logo; CFBundleTypeIconFile has no extension). -->
+<key>UTExportedTypeDeclarations</key>
+<array>
+  <dict>
+    <key>UTTypeIdentifier</key><string>io.github.bennygodwinm.acd.project</string>
+    <key>UTTypeDescription</key><string>Aircraft Constraint Designer project</string>
+    <key>UTTypeConformsTo</key>
+    <array><string>public.plain-text</string><string>public.data</string></array>
+    <key>UTTypeIconFiles</key><array><string>acdx.icns</string></array>
+    <key>UTTypeTagSpecification</key>
+    <dict>
+      <key>public.filename-extension</key><array><string>acdx</string></array>
+      <key>public.mime-type</key><string>application/x-acdx</string>
+    </dict>
+  </dict>
+</array>
+<key>CFBundleDocumentTypes</key>
+<array>
+  <dict>
+    <key>CFBundleTypeName</key><string>Aircraft Constraint Designer project</string>
+    <key>CFBundleTypeRole</key><string>Editor</string>
+    <key>LSHandlerRank</key><string>Owner</string>
+    <key>LSItemContentTypes</key><array><string>io.github.bennygodwinm.acd.project</string></array>
+    <key>CFBundleTypeIconFile</key><string>acdx</string>
+  </dict>
+  <dict>
+    <key>CFBundleTypeName</key><string>TOML project</string>
+    <key>CFBundleTypeRole</key><string>Editor</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
+    <key>LSItemContentTypes</key><array><string>public.toml</string></array>
+  </dict>
+</array>
+<!-- iPad only: also add
+<key>UISupportsDocumentBrowser</key><true/>
+<key>LSSupportsOpeningDocumentsInPlace</key><true/>
+-->

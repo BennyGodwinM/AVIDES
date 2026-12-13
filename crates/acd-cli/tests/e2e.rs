@@ -214,3 +214,15 @@ fn review_pdr_and_cdr_packages() {
     let r = acd(&["review", ex.to_str().unwrap(), "--out", "x"]);
     assert!(!r.status.success());
 }
+
+/// Project files may use the `.acdx` extension (TOML inside); the content, not the extension, decides.
+#[test]
+fn acdx_extension_runs_like_toml() {
+    let d = tmp("acdx");
+    let f = d.join("fighter.acdx");
+    std::fs::copy(root().join("examples/fighter.toml"), &f).unwrap();
+    let r = acd(&["run", f.to_str().unwrap()]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let c = acd(&["check", f.to_str().unwrap()]);
+    assert!(c.status.success());
+}

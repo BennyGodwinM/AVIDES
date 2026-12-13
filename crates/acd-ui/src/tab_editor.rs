@@ -628,7 +628,7 @@ fn side_panel(state: &mut State, ui: &mut egui::Ui, _units: UnitSystem) -> SideA
             });
             ui.add(
                 egui::TextEdit::singleline(&mut state.path_text)
-                    .hint_text("path/to/project.toml")
+                    .hint_text("path/to/project.acdx")
                     .desired_width(ui.available_width() - 8.0),
             );
             ui.horizontal(|ui| {
@@ -644,7 +644,7 @@ fn side_panel(state: &mut State, ui: &mut egui::Ui, _units: UnitSystem) -> SideA
                 {
                     if ui.button("Browse…").clicked() {
                         if let Some(p) = rfd::FileDialog::new()
-                            .add_filter("Project", &["toml"])
+                            .add_filter("Project", &["acdx", "toml"])
                             .pick_file()
                         {
                             state.path_text = p.display().to_string();

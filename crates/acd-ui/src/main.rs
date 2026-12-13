@@ -153,7 +153,7 @@ impl App {
             _ => theme::load_pref().unwrap_or(true),
         };
         theme::apply(&cc.egui_ctx, dark);
-        App {
+        let mut app = App {
             units: project.units,
             project,
             results: Vec::new(),
@@ -183,7 +183,15 @@ impl App {
             solve_started: None,
             selftest: std::env::var_os("ACD_UI_SELFTEST").map(|_| 0),
             fps: std::env::var_os("ACD_UI_FPS").map(|_| (std::time::Instant::now(), 0)),
+        };
+        // Double-clicking a .acdx (or .toml) project passes its path as the first argument.
+        if let Some(arg) = std::env::args_os().nth(1) {
+            let path = PathBuf::from(arg);
+            if path.is_file() {
+                app.load(path);
+            }
         }
+        app
     }
 
     /// Build a starter project from an existing AVL, OpenVSP or XFLR5 model.
@@ -279,7 +287,7 @@ impl App {
                 #[cfg(windows)]
                 {
                     if ui.button("Open…").clicked() {
-                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["toml"]).pick_file() {
+                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["acdx", "toml"]).pick_file() {
                             self.load(p);
                         }
                     }
@@ -296,7 +304,7 @@ impl App {
                         }
                     }
                     if ui.button("Save as…").clicked() {
-                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["toml"]).set_file_name("project.toml").save_file() {
+                        if let Some(p) = rfd::FileDialog::new().add_filter("Project (.acdx)", &["acdx"]).add_filter("TOML", &["toml"]).set_file_name("project.acdx").save_file() {
                             self.save(p);
                         }
                     }
@@ -306,7 +314,7 @@ impl App {
                 }
             });
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.toml").desired_width(150.0));
+                ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.acdx").desired_width(150.0));
                 if ui.button("Load").clicked() && !self.path_text.is_empty() {
                     self.load(PathBuf::from(self.path_text.clone()));
                 }
