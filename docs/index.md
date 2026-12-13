@@ -134,6 +134,8 @@ reference/index
 external-tools/index
 ios-cfd
 military-requirements
+propeller
+propeller-validation
 ```
 
 ```{toctree}
