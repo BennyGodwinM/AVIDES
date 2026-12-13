@@ -218,6 +218,14 @@ desktop app's check at startup on or off and exits. See [Install](../getting-sta
 :language: text
 ```
 
+(cli-acd-environment)=
+### `acd environment`
+
+```text
+acd environment <project.toml>
+```
+
+Sizes the project and prints a report-only screening of mission fuel and CO2 (also per tonne-km), ICAO reference-cycle LTO NOx and a subsonic jet noise estimate at an observer distance. Settings come from the optional `[environment]` table ([project file reference](project-file.md)). LTO NOx needs `lto_fuel_flow_kg_s` and `nox_ei` from the ICAO Aircraft Engine Emissions Databank, and jet noise needs `jet_velocity_ms`; when an input is missing that part is skipped with a note. It exits with an error when there is no feasible design point. EPNL and propeller noise are not computed.
 (cli-acd-import)=
 ### `acd import`
 

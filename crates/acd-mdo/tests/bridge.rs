@@ -412,3 +412,76 @@ fn native_design_variable_matches_openmdao() {
     }
     assert!(compared >= 3, "only {compared} examples compared");
 }
+
+/// Native epsilon-constraint Pareto fronts match OpenMDAO's.
+#[test]
+fn native_pareto_matches_openmdao() {
+    if !engine_available() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut compared = 0;
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        let path = e.path();
+        if path.extension().is_none_or(|x| x != "toml") {
+            continue;
+        }
+        let p = Project::from_toml(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        if solve(&p).design.is_none() {
+            continue;
+        }
+        let pareto =
+            serde_json::json!({ "objectives": ["takeoff_weight", "wing_area"], "points": 5 });
+        let base =
+            serde_json::json!({ "check_totals": false, "sensitivities": false, "pareto": pareto });
+        let py = run(&p, base, None, None, None, &EngineConfig::default())
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let native = run(
+            &p,
+            serde_json::json!({ "engine": "native", "pareto": pareto }),
+            None,
+            None,
+            None,
+            &EngineConfig::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            native["engine"],
+            "native",
+            "{}: {}",
+            path.display(),
+            native["native_fallback"]
+        );
+        let (pf, nf) = (
+            py["pareto"]["points"].as_array().unwrap(),
+            native["pareto"]["points"].as_array().unwrap(),
+        );
+        assert_eq!(pf.len(), nf.len());
+        for (a, b) in pf.iter().zip(nf) {
+            if a["feasible"] != true {
+                continue;
+            }
+            let (x, y) = (
+                a["takeoff_weight"].as_f64().unwrap(),
+                b["takeoff_weight"].as_f64().unwrap(),
+            );
+            // Native may beat OpenMDAO's point (never meaningfully worse) and must be feasible.
+            assert!(
+                y <= x * (1.0 + 2e-3),
+                "{}: native {y} vs OpenMDAO {x}",
+                path.display()
+            );
+            assert_eq!(
+                b["feasible"],
+                true,
+                "{}: native point infeasible",
+                path.display()
+            );
+        }
+        compared += 1;
+        if compared >= 5 {
+            break;
+        }
+    }
+    assert!(compared >= 3, "only {compared} examples compared");
+}
