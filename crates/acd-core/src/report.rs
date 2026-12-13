@@ -737,6 +737,73 @@ fn concepts_html(c: &crate::concepts::ConceptsReport) -> String {
     h
 }
 
+/// "Requirements derivation (QFD)" section: need weights, ranked characteristics, roof conflicts.
+fn qfd_html(q: &crate::qfd::QfdReport) -> String {
+    let mut h = String::from("<h2>Requirements derivation (QFD)</h2><table>");
+    for (k, v) in q.rows().into_iter().take(1) {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Customer need</th><th>Weight</th><th>Share</th></tr>");
+    for n in &q.needs {
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{}</td><td>{:.1} %</td></tr>",
+            esc(&n.name),
+            n.weight,
+            100.0 * n.relative
+        );
+    }
+    h.push_str(
+        "</table><table><tr><th>Rank</th><th>Characteristic</th><th>Direction</th><th>Unit</th>\
+         <th>Target</th><th>Maps to</th><th>Absolute</th><th>Relative</th>",
+    );
+    for n in &q.needs {
+        let _ = write!(h, "<th>{}</th>", esc(&n.name));
+    }
+    h.push_str("</tr>");
+    for &j in &q.ranked {
+        let c = &q.characteristics[j];
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{:.1}</td><td>{:.1} %</td>",
+            c.rank,
+            esc(&c.name),
+            c.direction.text(),
+            esc(&c.unit),
+            esc(&c.target),
+            esc(&c.maps_to),
+            c.absolute,
+            100.0 * c.relative
+        );
+        for row in &q.matrix {
+            let _ = write!(h, "<td>{}</td>", row[j]);
+        }
+        h.push_str("</tr>");
+    }
+    h.push_str("</table>");
+    if !q.correlations.is_empty() {
+        h.push_str(
+            "<table><tr><th>Roof: characteristic</th><th>with</th><th>Correlation</th></tr>",
+        );
+        for c in &q.correlations {
+            let _ = write!(
+                h,
+                "<tr><td>{}</td><td>{}</td><td>{}{}</td></tr>",
+                esc(&c.a),
+                esc(&c.b),
+                c.label,
+                if c.conflict { " (trade-off)" } else { "" }
+            );
+        }
+        h.push_str("</table>");
+    }
+    for n in &q.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h.push_str("<p><i>Weights and matrix cells are judgement (Ullman Ch. 6); treat the ranking as guidance.</i></p>");
+    h
+}
+
 /// "Weight and balance" section: loading table, CG envelope plot, limits and checks.
 fn balance_html(b: &crate::balance::BalanceReport, u: UnitSystem) -> String {
     let mut h = String::from("<h2>Weight and balance</h2><table>");
@@ -992,6 +1059,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             if let Some(c) = &s.concepts {
                 h.push_str(&concepts_html(c));
+            }
+            if let Some(q) = &s.qfd {
+                h.push_str(&qfd_html(q));
             }
             if let Some(b) = &s.balance {
                 h.push_str(&balance_html(b, u));

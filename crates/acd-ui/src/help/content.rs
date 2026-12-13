@@ -1168,6 +1168,23 @@ pub const TOPICS: &[Topic] = &[
         doc: "workflow/concepts.md",
     },
     Topic {
+        key: "buildup.qfd",
+        title: "Requirements derivation (QFD)",
+        summary: "A house of quality turns weighted customer needs into ranked engineering characteristics through a 0/1/3/9 relationship matrix, before the spec values are applied.",
+        equation: "A_j = sum_i w_i r_ij;  relative_j = A_j / sum_k A_k;  r_ij in {0, 1, 3, 9}",
+        symbols: &[
+            ("w_i", "importance weight of customer need i, any positive scale such as 1 to 5"),
+            ("r_ij", "relationship of characteristic j to need i: 0 none, 1 weak, 3 medium, 9 strong"),
+            ("A_j", "absolute importance of characteristic j; relative importance is its share of the total"),
+        ],
+        typical: "Add a [qfd] section. See examples/qfd_light.toml. Five to fifteen needs, five to fifteen characteristics, each need with at least one strong (9) cell, and a maps_to label naming the sizing parameter or constraint.",
+        effect: "Reports the absolute and relative importance of each characteristic, a ranked list, need shares, roof trade-offs and matrix checks. It does not change the sizing.",
+        pitfalls: "Weights and cells are judgement (the example values are PLACEHOLDERS). Raymer ch. 3 warns that a House of Quality can be little more than a consolidation of guesswork: use the ranking to start a discussion. The roof scale of -2 to 2 is a common convention, not a number from the books. maps_to is free text and is not checked.",
+        source: "Ullman, The Mechanical Design Process, Ch. 6 (house of quality, Fig. 6.3, steps 6 and 7, pp. 163 to 165); Raymer ch. 3; docs/workflow/qfd.md.",
+        related: &["buildup.concepts"],
+        doc: "workflow/qfd.md",
+    },
+    Topic {
         key: "buildup.supersonic",
         title: "Supersonic first look",
         summary: "Wave drag from a Sears-Haack equivalent-body estimate, an area-rule check of the cross-section distribution, a drag-rise table against Mach and a supersonic CD0 buildup.",
