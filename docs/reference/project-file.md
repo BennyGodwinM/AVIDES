@@ -56,6 +56,9 @@ The bundled projects (`examples\fighter.toml`, `turboprop_trainer.toml`, `tactic
 | `fixed` | `name`, `fraction` |
 | `cruise` | `name`, `range`, `altitude`, `mach` or `speed`, `sfc` |
 | `loiter` | `name`, `endurance`, `sfc` |
+| `climb` | `name`, `mach` |
+| `combat` | `name`, `duration`, `thrust_ratio`, `sfc` |
+| `hover` | `name`, `duration`, `thrust_ratio` (default 1), `sfc` |
 
 `sfc` is thrust-specific fuel consumption in 1/h (or `"lb/lbf/h"`, equivalent); see
 [Mission and fuel](../theory/mission.md). The mission may be empty; then the fuel fraction is zero.
@@ -73,6 +76,18 @@ Common keys: `name` (string), `type`, `beta` (default 1.0), `cdr` (default 0). T
 | `takeoff_roll` | `altitude`, `distance`, `mu`, `liftoff_speed_factor`, `rotation_time` | 0.04, 1.2, 3 s |
 | `landing_roll` | `altitude`, `distance`, `decel_g`, `touchdown_speed_factor` | 0.4, 1.15 |
 | `stall` | `altitude`, `speed` | |
+| `climb_gradient` | `altitude`, `gradient`, `speed_factor`, `configuration` (`clean`, `takeoff`, `landing`), optional `stall_rate_coefficient` | |
+| `balanced_field` | `altitude`, `distance`, `engines` (2 or more), `v2_speed_factor`, `run_factor` | 1.2, 0.85 |
+
+Keys available on every type: `thrust_factor` (part-throttle fraction of the thrust, for example military against
+maximum power) and `engines_total` (one engine inoperative: the surviving engines give (n-1)/n of the thrust).
+
+`climb_gradient` is the FAR/CS 25 climb family (second segment, en-route, approach and landing climb): the gradient is
+flown at `speed_factor` times the stall speed of the chosen configuration, and `engines_total` gives the one-engine-out
+cases. Setting `stall_rate_coefficient` (0.027 for the light twin) switches to FAR 23.67, where the rate of climb is
+`coefficient * Vso^2` and `gradient` is ignored. `balanced_field` is the FAR/CS 25 balanced field length by Torenbeek's
+quasi-analytical expression ([Constraints](../theory/constraints.md)); it already includes the engine failure, so do not
+also set `engines_total` on it.
 
 `rate` and `ps` are speeds (`"3000 ft/min"`, `"500 ft/s"`, or m/s).
 
@@ -107,6 +122,30 @@ See [Layouts and lift systems](../theory/layouts.md) and `examples/layout_*.toml
 | `reference_loading`, `reference_wing_loading` | Optional adjustments that tie a statistical regression to the design point |
 
 See [Weight models](../theory/weights.md) and `examples/weights_*.toml`. The custom kinds take your own regression constants.
+
+## `[stability]` (optional)
+
+Design-level static stability and tail sizing, reported with the design point (CLI, report, PDF, XLSX, `stability.csv`, Diagram tab). Never changes the sizing.
+
+| Key | Meaning |
+|---|---|
+| `class` | `ga_single` (default), `ga_twin`, `sailplane`, `homebuilt`, `agricultural`, `twin_turboprop`, `flying_boat`, `jet_trainer`, `jet_fighter`, `military_cargo`, `jet_transport`: picks the typical tail volume coefficients (Raymer Table 6.4) and the static margin band |
+| `aspect_ratio`, `taper`, `sweep_quarter_deg`, `dihedral_deg`, `mach` | Wing geometry for the lift slope and the dihedral effect |
+| `htail_volume`, `vtail_volume` | Tail volume coefficients; 0 takes the class value |
+| `htail_aspect_ratio`, `vtail_aspect_ratio`, `tail_sweep_quarter_deg`, `tail_efficiency` | Tail lift slopes and dynamic pressure ratio |
+| `fuselage_length_m`, `fuselage_diameter_m`, `tail_arm_fuselage_frac` | Fuselage (0 derives from the span) and tail arm over fuselage length (Raymer: 0.6 front propeller, 0.5 to 0.55 wing engines, 0.45 to 0.5 aft engines) |
+| `wing_ac_mac`, `cg_mac` | Wing aerodynamic centre and CG as fractions of the MAC |
+
+Outputs: tail areas, neutral point, static margin, aft CG limit, Cm_alpha, Cn_beta, Cl_beta, and checks against textbook ranges. See [Static stability](../workflow/stability.md) and `examples/stability_light.toml`.
+
+## Optional tables for higher fidelity
+
+| Table | Purpose |
+|---|---|
+| `[aero_buildup]` | Component drag buildup (skin friction, form factors, Oswald efficiency, Korn wave drag) that replaces `aero.cd0` and `aero.k1`. See [Optimization](../theory/optimization.md) |
+| `[aero_cfd]` | `cd0`, `k1`, optional `cl_alpha_per_deg` and `source` from the SU2 tool, used as the sizing polar; `[aero_cfd.surrogate]` is the response surface the optimizer uses when wing geometry varies. See [External tools](../external-tools/index.md) |
+| `[component_weights]` | `method`, `from_sizing` and `[component_weights.inputs]`: component weight buildups (Raymer general aviation, transport and fighter, Roskam Part V, Torenbeek, Nicolai) in the solve, shown as a grouped table in `acd run` and on the Buildup tab |
+| `[mdo.cost]` | Inputs of the cost objective: quantity, flight-test aircraft, wrap rates, engine and avionics cost, material factor. Edit them in the Editor's "Program cost" section |
 
 ## `[tools]` (optional)
 

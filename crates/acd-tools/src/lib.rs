@@ -20,7 +20,7 @@ pub use jobs::{JobEvent, JobHandle, JobManager};
 pub use model::AircraftModel;
 pub use result::ToolResult;
 pub use runner::Stream;
-pub use settings::{CfdOptions, ModelInputs, ScanRule, ToolConfig, ToolSettings};
+pub use settings::{AirfoilOptions, CfdOptions, ModelInputs, ScanRule, ToolConfig, ToolSettings};
 pub use tool::{detect, Deck, Detection, Tool, Verification};
 
 use serde::{Deserialize, Serialize};
@@ -38,16 +38,22 @@ pub enum ToolId {
     Mystran,
     Calculix,
     Su2,
+    Avl,
+    Xfoil,
+    Openvsp,
 }
 
 impl ToolId {
-    pub const ALL: [ToolId; 6] = [
+    pub const ALL: [ToolId; 9] = [
         ToolId::Aswing,
         ToolId::Dust,
         ToolId::Mbdyn,
         ToolId::Mystran,
         ToolId::Calculix,
         ToolId::Su2,
+        ToolId::Avl,
+        ToolId::Xfoil,
+        ToolId::Openvsp,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -57,6 +63,9 @@ impl ToolId {
             ToolId::Mystran => "mystran",
             ToolId::Calculix => "calculix",
             ToolId::Su2 => "su2",
+            ToolId::Avl => "avl",
+            ToolId::Xfoil => "xfoil",
+            ToolId::Openvsp => "openvsp",
         }
     }
 }
@@ -77,8 +86,11 @@ impl FromStr for ToolId {
             "mystran" => Ok(ToolId::Mystran),
             "calculix" | "ccx" => Ok(ToolId::Calculix),
             "su2" | "su2_cfd" => Ok(ToolId::Su2),
+            "avl" => Ok(ToolId::Avl),
+            "xfoil" => Ok(ToolId::Xfoil),
+            "openvsp" | "vsp" | "vspscript" => Ok(ToolId::Openvsp),
             _ => Err(format!(
-                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix, su2)"
+                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp)"
             )),
         }
     }
@@ -93,6 +105,9 @@ pub fn tool_for(id: ToolId) -> Box<dyn Tool> {
         ToolId::Mystran => Box::new(tools::mystran::Mystran),
         ToolId::Calculix => Box::new(tools::calculix::Calculix),
         ToolId::Su2 => Box::new(tools::su2::Su2),
+        ToolId::Avl => Box::new(tools::avl::Avl),
+        ToolId::Xfoil => Box::new(tools::xfoil::Xfoil),
+        ToolId::Openvsp => Box::new(tools::openvsp::OpenVsp),
     }
 }
 
@@ -148,7 +163,10 @@ pub fn run_blocking(
         &tool::path_dirs(),
     );
     let exe = exe.ok_or(ToolError::NotFound(id))?;
-    let deck = t.build_deck_with(model, cfg, &settings.cfd)?;
+    let deck = match id {
+        ToolId::Xfoil => t.build_deck_airfoil(model, cfg, &settings.airfoil)?,
+        _ => t.build_deck_with(model, cfg, &settings.cfd)?,
+    };
     if deck.first_incomplete() {
         return Err(ToolError::TemplateIncomplete(id, tool::FILL_MARKER));
     }
@@ -227,7 +245,10 @@ pub fn run_blocking(
             }
         }
     }
-    let mut res = t.parse_results_with(&dir, &log, model, &settings.cfd)?;
+    let mut res = match id {
+        ToolId::Xfoil => t.parse_airfoil(&dir, model, &settings.airfoil)?,
+        _ => t.parse_results_with(&dir, &log, model, &settings.cfd)?,
+    };
     for (name, v) in parse::scan_log(&log, &cfg.scan) {
         res.set_named(&name, v);
     }
