@@ -17,7 +17,7 @@ still to be verified against the textbooks, and the roadmap.
 * Weight closure over `(W/S, T/W)`: an interactive 3D surface, the constraint envelope on it,
   and the minimum of the chosen objective (takeoff, empty or fuel weight).
 * Units: inputs may be written `"5000 ft"`, `"250 kt"`, `"100 psf"`; display in SI or imperial.
-* Reports: self-contained HTML (diagram, weight buildup, mission, margins), JSON, CSV.
+* Reports: self-contained HTML (diagram, weight buildup, mission, margins), JSON, CSV, PDF and Excel.
 
 * OpenMDAO optimizer (`acd-mdo`): gradient-based optimization with the same physics, active
   constraints and Lagrange multipliers, KKT and derivative checks, post-optimal sensitivities
@@ -28,8 +28,18 @@ Also shipped: PDF, Excel, HTML, JSON and CSV reports; ASWING, DUST, MBDyn, MYSTR
 adapters (`acd tools`); Mattingly, Torenbeek, Loftin, Raymer, Nicolai and Roskam constraint methods;
 class templates with a military requirement library; and conventional plus unconventional layouts.
 
+Also in the repository: FAR 23 and 25 requirement presets with balanced field and one-engine-inoperative climb,
+component weight buildups (Raymer, Roskam Part V, Torenbeek, Nicolai), a drag buildup and an SU2 CFD polar
+(`[aero_buildup]`, `[aero_cfd]`), DAPCA IV program cost as an objective, a Requirements tab, AVL and XFOIL tool hooks,
+auto-update from GitHub Releases (`acd update`), and the user guide (`docs/`, built with Sphinx).
+
+New and still partly built: the `acd-oml` crate lays out the sized aircraft (wing and tail planform, fuselage with
+compartments, engines and inlets, rotors, landing gear, fuel volume, mass and balance with the static margin, area rule)
+and writes STL; the `acd oml` command, STEP, IGES, SVG and OpenVSP exports are in open pull requests (see the user
+guide page *Layout and OML* and `CHANGELOG.md`).
+
 Not done yet: more layouts and requirement sets (see the open issues and milestones), the
-commercial FAR/CS Part 23 and 25 cases, and the user guide site (in review). Flight dynamics is
+commercial FAR/CS cases beyond the climb and field-length rules, and macOS builds. Flight dynamics is
 out of scope; this is a design tool.
 
 ## Use
@@ -49,6 +59,9 @@ merged to `main` publishes one automatically (see `RELEASING.md`).
     crates/acd-cli    `acd` command line
     crates/acd-ui     `acd-ui` desktop app (egui)
     crates/acd-mdo    bridge to the OpenMDAO optimizer (`acd-mdo` binary and library)
+    crates/acd-oml    layout and outer mold line from the sizing result (wing, tails, fuselage, gear, balance, STL)
+    crates/acd-tools  external tool adapters (ASWING, DUST, MBDyn, MYSTRAN, CalculiX, SU2, AVL, XFOIL)
+    crates/acd-update auto-update from GitHub Releases
     python/           `acd_mdo` Python/OpenMDAO engine run by acd-mdo
     examples/         sample project files
 

@@ -102,6 +102,20 @@ $ acd pareto examples/fighter.toml --objectives w0,thrust --sweep 0
 placeholders). `acd new --class trainer --payload "400 kg" --range "500 nmi" --out my.toml` writes a complete project
 scaled to your numbers. See [Start from an aircraft class](../examples/short/start-from-a-class.md).
 
+(cli-acd-update)=
+### `acd update`
+
+```{literalinclude} /_generated/cli/acd-update-help.txt
+:language: text
+```
+
+Checks GitHub Releases for a newer version and prints its release notes. With `--install` it downloads the release, verifies
+it against `SHA256SUMS.txt`, installs it (MSI or zip) and restarts. `--startup-check on|off` turns the check made when the
+desktop app starts on or off.
+
+The planned `acd oml` command (layout and outer mold line, [PR 151](https://github.com/BennyGodwinM/Constraint-Optimization/pull/151))
+is described on [Layout and OML](../workflow/layout-and-oml.md); its project table is in [The `[oml]` table](oml-table.md).
+
 (cli-acd-tools)=
 ### `acd tools`
 

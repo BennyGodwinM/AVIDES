@@ -9,5 +9,5 @@ Options:
       --units <UNITS>    Display units (default: the project's own setting) [possible values: si, imperial]
       --out <OUT>        Write report.html, solution.json, curve.csv and surface.csv into this directory
       --format <FORMAT>  Comma-separated output formats: pdf, xlsx, html, json, csv (or all). Written to --out (default ./report)
-      --pareto <PARETO>  Include a trade study in the PDF/XLSX reports: comma-separated objectives (w0, empty, fuel, area, thrust)
+      --pareto <PARETO>  Include a trade study in the PDF/XLSX reports: comma-separated objectives (w0, empty, fuel, area, thrust, cost)
   -h, --help             Print help

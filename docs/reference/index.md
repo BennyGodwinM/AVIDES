@@ -6,6 +6,7 @@
 cli
 project-file
 mdo-table
+oml-table
 ui
 outputs
 units

@@ -57,8 +57,8 @@ landing, propulsion lapse, the mission, weights and optimization.
 :link: examples/index
 :link-type: doc
 
-Ten short recipes and four long worked projects: a fighter, a turboprop trainer, a tactical
-airlifter and a long-endurance UAV.
+Fourteen short recipes and five long worked projects: a fighter, a turboprop trainer, a tactical
+airlifter, a long-endurance UAV and the layout of the fighter and the airlifter.
 :::
 
 :::{grid-item-card} Reference
@@ -73,8 +73,8 @@ messages.
 :link: development/status
 :link-type: doc
 
-What works today, what is partly done, and what is planned: more requirement libraries, component weights,
-and verification of the layout and external-tool hooks.
+What works today, what is partly done, and what is planned: the layout and outer mold line, the external-tool
+hooks, macOS, and verification of the remaining placeholders.
 :::
 ::::
 
@@ -95,11 +95,14 @@ and verification of the layout and external-tool hooks.
    traces Pareto fronts and parametric studies.
 5. You get a **buildup report** as PDF, Excel and HTML plus JSON and CSV tables for
    your own tooling.
+6. The `acd-oml` layout step turns the sized aircraft into wing, tails, fuselage, engines, gear and a
+   balance check, and exports the outer mold line ({bdg-info}`partial`, see
+   [Layout and OML](workflow/layout-and-oml.md)).
 
 :::{note}
 ACD is early software. The core constraint, mission and sizing models are complete and checked
-against {cite:t}`mattingly2002`; the weight model is a transparent parametric placeholder that you
-calibrate to your aircraft class. Pages describing features that are not built yet carry a
+against {cite:t}`mattingly2002`; the statistical weight models (Raymer, Roskam) and the component
+buildups are available, and the simple parametric model is a placeholder that you calibrate to your aircraft class. Pages describing features that are not built yet carry a
 {bdg-warning}`planned` badge; they describe the intended behaviour, not shipped behaviour. The
 [status page](development/status.md) lists everything.
 :::

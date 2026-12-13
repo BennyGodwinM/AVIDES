@@ -37,6 +37,22 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Layouts: canard, tandem wing, flying wing, blended wing body, twin boom | {bdg-info}`partial` coefficients are mostly placeholders |
 | Lift systems: STOL, lift plus cruise, tiltrotor, vectored thrust | {bdg-info}`partial` placeholders |
 
+## Layout and outer mold line
+
+The `acd-oml` crate lays out the sized aircraft: [Layout and outer mold line](../theory/oml.md) has the methods,
+[Layout and OML](../workflow/layout-and-oml.md) the workflow.
+
+| Feature | Status |
+|---|---|
+| Layout from the sizing result: wing and airfoil, tail volumes, fuselage and compartments, engines and inlets, landing gear, fuel volume, mass and balance with static margin, area rule | {bdg-info}`partial` many sizes are rules of thumb, flagged on the theory page |
+| Rotors: tiltrotor and lift-plus-cruise placement from the disk loading | {bdg-info}`partial` placement only, no rotor aerodynamics |
+| Mesh and STL export | {bdg-success}`available` through the crate; no command yet |
+| `acd oml` command and `[oml]` overrides ([PR 151](https://github.com/BennyGodwinM/Constraint-Optimization/pull/151)) | {bdg-warning}`planned` |
+| STEP and IGES export, faceted ([PR 164](https://github.com/BennyGodwinM/Constraint-Optimization/pull/164)) | {bdg-warning}`planned` |
+| SVG three-view drawing and OpenVSP script ([PR 165](https://github.com/BennyGodwinM/Constraint-Optimization/pull/165)) | {bdg-warning}`planned` OpenVSP script not yet run against OpenVSP |
+| Blended wing body, joined wing and box wing layouts ([PR 183](https://github.com/BennyGodwinM/Constraint-Optimization/pull/183)) | {bdg-warning}`planned` closest simpler arrangement until then |
+| Layout feeds back into sizing (geometry-based drag and weights) | {bdg-warning}`planned` |
+
 ## Optimization
 
 | Feature | Status |
@@ -51,7 +67,8 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 
 | Feature | Status |
 |---|---|
-| `acd` CLI (run, pareto, check, example, classes, new, tools, mdo, engine) | {bdg-success}`available` |
+| `acd` CLI (run, pareto, check, example, classes, new, tools, update, mdo, engine) | {bdg-success}`available` |
+| `acd oml` command and the `[oml]` project table ([PR 151](https://github.com/BennyGodwinM/Constraint-Optimization/pull/151)) | {bdg-warning}`planned` open pull request |
 | `acd-mdo` CLI | {bdg-success}`available` |
 | Desktop app: Overview, Editor, Diagram, 3D surface, Buildup, Trade study, OpenMDAO, Requirements, Tools, Reports | {bdg-success}`available` |
 | In-app guide, Quick tour, themes, preset library with undo | {bdg-success}`available` |
@@ -60,6 +77,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | External tools: CalculiX, MYSTRAN | {bdg-info}`partial` partly verified formats |
 | External tools: ASWING, DUST, MBDyn | {bdg-info}`partial` template decks only |
 | External tool: SU2 with Gmsh (CFD polar and surrogate) | {bdg-info}`partial` mesh half verified |
+| External tools: AVL (vortex lattice) and XFOIL (airfoil) | {bdg-info}`partial` verified against AVL 3.40 and XFOIL 6.99 runs; not bundled yet |
 | Auto-update from GitHub Releases (`acd update`, UI check at startup) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |
 | macOS | {bdg-warning}`planned` in progress |

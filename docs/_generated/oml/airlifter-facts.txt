@@ -1,0 +1,4 @@
+INPUT class=Jet transport w0=56334 S=88.61 mach=0.72 mach_max=0.72 cruise_cl=0.67 empty=25842 fuel=10492 payload=20000
+FUEL|13.509|9.575|3.934|9.575
+AREA|false|698.601|46.67|0.175|1.000
+AIRFOIL|NACA 6411

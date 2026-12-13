@@ -1,0 +1,8 @@
+Check GitHub Releases for a newer version; with --install, download, verify and install it
+
+Usage: acd update [OPTIONS]
+
+Options:
+      --install                 Download, verify (SHA256SUMS) and install the new version after showing the release notes
+      --startup-check <on|off>  Turn the startup update check in the UI on or off (on|off) and exit
+  -h, --help                    Print help
