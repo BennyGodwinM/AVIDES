@@ -268,6 +268,10 @@ pub struct Overrides {
     pub n_rotors: Option<u32>,
     /// Gear: tricycle (default) or taildragger.
     pub taildragger: Option<bool>,
+    /// Propeller file (`prop.toml`, `acd prop` format) whose blades replace the flat rotor disks
+    /// of propeller and tilt rotors in the mesh. `acd oml` resolves it relative to the project
+    /// file; the library does not read it (pass a `blades::BladeSet` to `Design::set_propeller`).
+    pub propeller: Option<String>,
     /// Weapons / stores / external tanks are not modelled; reserved so project files stay stable.
     pub notes: Option<String>,
 }
