@@ -442,6 +442,51 @@ fn slots(p: &mut Project) -> Vec<Slot<'_>> {
                 None,
                 fraction,
             ),
+            Segment::Climb { name, mach } => push(
+                &mut out,
+                format!("mission.{i}.mach"),
+                format!("{name}: Mach"),
+                MI,
+                None,
+                mach,
+            ),
+            Segment::Combat {
+                name,
+                duration,
+                thrust_ratio,
+                sfc,
+            }
+            | Segment::Hover {
+                name,
+                duration,
+                thrust_ratio,
+                sfc,
+            } => {
+                push(
+                    &mut out,
+                    format!("mission.{i}.duration"),
+                    format!("{name}: duration"),
+                    MI,
+                    Some(Dim::Time),
+                    &mut duration.0,
+                );
+                push(
+                    &mut out,
+                    format!("mission.{i}.thrust_ratio"),
+                    format!("{name}: thrust ratio T/W"),
+                    MI,
+                    None,
+                    thrust_ratio,
+                );
+                push(
+                    &mut out,
+                    format!("mission.{i}.sfc"),
+                    format!("{name}: SFC"),
+                    MI,
+                    Some(Dim::Sfc),
+                    &mut sfc.0,
+                );
+            }
             Segment::Cruise {
                 name,
                 range,
@@ -613,8 +658,11 @@ fn apply_sfc_factor(p: &mut Project, f: f64) -> Result<(), TradeError> {
     }
     for s in &mut p.mission {
         match s {
-            Segment::Cruise { sfc, .. } | Segment::Loiter { sfc, .. } => sfc.0 *= f,
-            Segment::Fixed { .. } => {}
+            Segment::Cruise { sfc, .. }
+            | Segment::Loiter { sfc, .. }
+            | Segment::Combat { sfc, .. }
+            | Segment::Hover { sfc, .. } => sfc.0 *= f,
+            Segment::Fixed { .. } | Segment::Climb { .. } => {}
         }
     }
     Ok(())
