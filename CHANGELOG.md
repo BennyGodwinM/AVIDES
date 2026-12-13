@@ -22,6 +22,7 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 - Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
 
 ### Added
+- Weight and balance (`[balance]`, `examples/balance_light.toml`): component stations (fuselage station or fraction of MAC) for empty-weight groups, crew, payload and fuel tanks, loading sequence and CG envelope over every crew/payload/fuel-burn state (Roskam Part II Ch. 10, Raymer Ch. 15), forward limit from trim (Raymer Eq. 16.7, placeholder Cm_w and tail CL) and aft limit from the minimum static margin; CLI lines, HTML envelope plot, `balance.csv` and a help topic.
 - Engine catalog with rubber-engine scaling: a bundled `data/engines/catalog.toml` of real engines (SLS thrust or power, SFC, mass, envelope, each with a source and its approximate fields), `acd engines [--json]`, and `[propulsion] engine = "<id>"` which adds the engine, its scale factor and scaled mass and size to `acd run` and the HTML report (Raymer Eqs. 10.1 to 10.3, Nicolai Eqs. 18.1 to 18.4; report only). Editor picker, help topic, Python mirror (`acd_mdo.engines`), examples `engine_catalog_transport.toml` and `engine_catalog_trainer.toml`.
 - `INTERFACE-CONTRACT.md`: what this tool must implement for sibling tools, with reasons, source contract versions and priorities. Maintained by the interface-contracts project; documentation only.
 - Propeller: Viterna-Corrigan post-stall extension for the section polar (parametric and XFOIL/CSV tables), which cuts the low-speed thrust error on the 14x13 validation propeller from 36 to 15 percent and the high-J thrust error to about 5 percent.
@@ -84,10 +85,10 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 ### Changed
 - `acd new --class fighter|uas-tactical --requirements mil3013` now lengthens the preset's takeoff distance to the first value that solves (fighter 1500 to 1800 ft, UAS tactical 492 to 700 ft) and says so, instead of writing a project that cannot be solved.
 - `acd-oml` STEP (AP214 `FACETED_BREP`, one closed solid per part, mm) and IGES (Entity 128 triangle patches, surface set) exports. Both are faceted, not smooth splines. Verified by loading in OpenCASCADE (solid count, volume and area equal the mesh). Fixes mesh winding: tip and body end caps and horizontal surfaces were inside-out and fins had an open root, so the OML meshes are now watertight with outward normals.
+- Analysis tools write OpenMDAO output (coloring files, recordings) to a temporary folder instead of a `<script>_out` folder in the working directory.
 - Historical aircraft database (new `acd-fleet` crate and `data/aircraft/aircraft.toml`, 450 aircraft from GA to tiltrotors, every entry with its source). `acd fleet list|stats|regress|check` lists and filters the fleet, prints per-class loading statistics, fits log-log or linear regressions with R2, residual sigma and 95 percent prediction bands (for example We/W0 against W0, as in Raymer and Roskam), and shows where a project's sized design sits (percentile, z-score, nearest peer). Values are approximate public data (Wikipedia, CC BY-SA 4.0): verify before relying on them. Build scripts and spot checks are in `tools/aircraft_db`.
-
-### Browser
-- Browser version: the whole app now builds to WebAssembly (`tools/build-web.sh`) and is published with the guide at `/app/` on GitHub Pages, so it runs in Safari on an iPad with nothing to install. Uses the built-in Rust optimizer (no Python), solves on the UI thread, opens and saves `.acdx`/`.toml` projects through the browser's file picker and downloads, and downloads reports (PDF, Excel, HTML, JSON, CSV). External tools (SU2, AVL, XFOIL and others) are desktop-only and shown as unavailable. Responsive: sharp at any devicePixelRatio and browser zoom, live resize and rotation, a drawer sidebar and shorter top bar below 900 px, larger touch targets once a touch is seen, and dialogs that fit small screens.
+- Design versioning (new `acd-versions` crate): snapshots in `<project>.acd-snapshots/` (project text, name, note, tags, parent for branching, and the solved result so comparing needs no re-solve), a structured diff of two projects (parsed values, so formatting, comments and units written in the file never show; constraints matched by name), a result diff (objective, masses, W/S, T/W, per-constraint margins, driver changes, component masses, with percentages) and a "what caused this" attribution that replays each changed input from A to B and from B to A and reports the interaction residual.
+- CLI: `acd snapshot save|list|show|restore|delete|rename|tag|resolve` and `acd diff a.toml b.toml` / `acd diff project.toml@name project.toml@name2 [--json|--markdown|--why]`. Restoring keeps unsaved work as an automatic snapshot first.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
 
@@ -248,11 +249,11 @@ First release: Windows only, free and open source (MIT).
 - Windows release pipeline that bundles a private Python/OpenMDAO runtime.
 - Release management: changelog, versioning policy (`RELEASING.md`), pull request template.
 
-[Unreleased]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.4...HEAD
-[0.2.4]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.3...v0.2.4
-[0.2.3]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.2...v0.2.3
-[0.2.2]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.1...v0.2.2
-[0.2.1]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.1.1...v0.2.0
-[0.1.1]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/BennyGodwinM/Constraint-Optimization/releases/tag/v0.1.0
+[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.4...HEAD
+[0.2.4]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.3...v0.2.4
+[0.2.3]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.2...v0.2.3
+[0.2.2]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/BennyGodwinM/AVIDES/compare/v0.1.1...v0.2.0
+[0.1.1]: https://github.com/BennyGodwinM/AVIDES/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/BennyGodwinM/AVIDES/releases/tag/v0.1.0

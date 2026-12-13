@@ -205,7 +205,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         ui.add(
             egui::TextEdit::singleline(&mut state.dir).desired_width(ui.available_width() - 90.0),
         );
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         if ui.button("Browse…").clicked() {
             if let Some(p) = rfd::FileDialog::new().pick_folder() {
                 state.dir = p.display().to_string();
