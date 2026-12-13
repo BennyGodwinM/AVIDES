@@ -12,11 +12,20 @@ Open the **Learn** tab. Press **Open in app** on an example to load its project 
 and jump to the Diagram tab. The check table shows our value, the book's value, the relative error
 and the tolerance, which is set by how many digits the book prints.
 
-The guided tutorial has six steps: your first constraint diagram, adding a constraint, reading the
-design point, switching method overlays, running the optimizer and exporting a report. Each step
-shows a short explanation, a button to jump to the right tab, and a hint for when it is done.
-Press **Done, next** to move on. Your progress is kept in `learn_progress` in the per-user
-configuration folder (the same folder as the first-run tour marker; `ACD_CONFIG_DIR` overrides it).
+There are four guided tutorials at the top of the tab. Each step shows a short explanation, a
+button to jump to the right tab, and a hint for when it is done. Press **Done, next** to move on.
+
+| Tutorial | Steps | Where it takes you |
+| --- | --- | --- |
+| Your first design | six: first constraint diagram, adding a constraint, reading the design point, method overlays, the optimizer, exporting a report | Diagram, Editor, Overview, OpenMDAO, Reports |
+| Reading the compliance matrix | four: open an example, find a FAIL and a sizing row, use the filter chips, click a row to scroll to its constraint | Requirements (Compliance view), Editor |
+| Using the design assistant | four: the Explain this design panel, the cost of each requirement, what moves the design point, trying the best lever | Diagram, Editor |
+| Compare textbook methods | four: pick Raymer, overlay Nicolai and Torenbeek, find where they disagree, compare the design point per method | Diagram, Overview |
+
+Your progress is kept in `learn_progress` in the per-user configuration folder (the same folder as
+the first-run tour marker; `ACD_CONFIG_DIR` overrides it): one line per tutorial, each a list of
+finished step numbers. Files from before the extra tutorials still load. **Reset progress** clears
+one tutorial.
 
 ## On the command line
 

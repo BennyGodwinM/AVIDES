@@ -41,7 +41,7 @@ source = "14 CFR 27.49, 27.65; EASA CS-27 (not read, placeholder for CS values)"
 [[set]]
 id = "far29"
 title = "14 CFR Part 29 / CS-29 transport category rotorcraft"
-source = "14 CFR 29.49, 29.59, 29.60, 29.65, 29.67; EASA CS-29 (not read)"
+source = "14 CFR 29.49, 29.59, 29.60, 29.65, 29.67; EASA CS-29 numbers not read from the Easy Access Rules text (14 CFR 29.67 read at law.cornell.edu; an EASA ESF paraphrase of CS 29.67(a)(1)/(a)(2) gives the same 100 and 150 ft/min)"
 
   [[set.class]]
   id = "category-a"
@@ -72,7 +72,7 @@ source = "14 CFR 29.49, 29.59, 29.60, 29.65, 29.67; EASA CS-29 (not read)"
 [[set]]
 id = "ads33"
 title = "ADS-33E-PRF military handling qualities and MIL-HDBK/MIL-STD hover and OEI sizing"
-source = "ADS-33E-PRF (public PDF could not be fetched in this session): ALL VALUES ARE PLACEHOLDERS"
+source = "ADS-33E-PRF (public PDF read 2026-12-13): it states handling-quality criteria, not sizing requirements (no design altitude, temperature, vertical rate or OEI value), so the sizing numbers below stay PLACEHOLDERS"
 
   [[set.class]]
   id = "utility-hover-4k95"
@@ -85,7 +85,7 @@ source = "ADS-33E-PRF (public PDF could not be fetched in this session): ALL VAL
   oei_rating = 1.25
   hover_margin = 1.10
   basis = "placeholder"
-  source = "ADS-33E-PRF hover and vertical maneuver mission task elements (para 3.x, not verified); MIL-STD-3013 and MIL-HDBK-516 hover and OEI conditions (not verified). 4000 ft / 95 F is the common US Army design point."
+  source = "ADS-33E-PRF read: 3.11.1 Hover MTE (stabilize within 5 s desired / 8 s adequate cargo-utility GVE, hold 30 s, +/-2 ft altitude desired, initiated at 6-10 kn below 20 ft), 3.11.6 Vertical Maneuver MTE (15 ft hover, climb 25 ft, 13 s desired / 18 s adequate cargo-utility GVE), 3.3.10.3 vertical rate response (Level 1 at least 160 ft/min 1.5 s after a collective step, from OGE hover in winds to 35 kn). None of these fixes the 4000 ft / 95 F point, the 500 ft/min climb, the 1.25 OEI rating or the 1.10 margin, so they stay placeholder (4000 ft / 95 F is the common US Army design point, MIL-STD-3013 / MIL-HDBK-516 not read)."
 
   [[set.class]]
   id = "shipboard-hover"
@@ -97,12 +97,12 @@ source = "ADS-33E-PRF (public PDF could not be fetched in this session): ALL VAL
   oei_hover_fraction = 1.0
   hover_margin = 1.10
   basis = "placeholder"
-  source = "Typical naval requirement; not verified against ADS-33E-PRF or any primary text"
+  source = "Typical naval requirement; ADS-33E-PRF read but it contains no shipboard sizing values (hover altitude, ISA offset, climb rate), so not verifiable from it"
 
 [[set]]
 id = "sc-vtol"
 title = "Powered-lift / eVTOL: EASA SC-VTOL and FAA powered-lift (SFAR, 14 CFR Part 194)"
-source = "EASA SC-VTOL-01 (2019) Basic and Enhanced categories; FAA 14 CFR Part 194 SFAR covers pilot certification and operations, not sizing. Values below are PLACEHOLDERS, primary text not read."
+source = "EASA SC-VTOL-01 (2019) Basic and Enhanced categories; FAA 14 CFR Part 194 SFAR covers pilot certification and operations, not sizing. Values below are PLACEHOLDERS: SC-VTOL-01 Issue 1 (2 July 2019) was read and gives no numeric OEI, power-rating or hover margins."
 
   [[set.class]]
   id = "enhanced"
@@ -112,7 +112,7 @@ source = "EASA SC-VTOL-01 (2019) Basic and Enhanced categories; FAA 14 CFR Part 
   oei_rating = 1.0
   hover_margin = 1.05
   basis = "placeholder"
-  source = "EASA SC-VTOL-01 Enhanced category (not verified from primary text); the 1.05 margin and OEI mapping are modelling choices"
+  source = "EASA SC-VTOL-01 Issue 1: VTOL.2005(b)(1) Enhanced = capable of continued safe flight and landing; VTOL.2000(b)(3) defines it as continued controlled flight and landing at a vertiport; VTOL.2250(c) single failure not catastrophic; AMC VTOL.2510 catastrophic 1e-9 per flight hour. The text states no numeric margin, so the OEI-equivalent hover mapping, 1.0 rating and 1.05 margin are modelling choices"
 
   [[set.class]]
   id = "basic"
@@ -121,4 +121,4 @@ source = "EASA SC-VTOL-01 (2019) Basic and Enhanced categories; FAA 14 CFR Part 
   oei_hover_fraction = 0.0
   hover_margin = 1.05
   basis = "placeholder"
-  source = "EASA SC-VTOL-01 Basic category (not verified from primary text)"
+  source = "EASA SC-VTOL-01 Basic category (controlled emergency landing; Basic text not re-read this pass and SC-VTOL-01 gives no numeric margin), the 1.05 margin is a modelling choice"

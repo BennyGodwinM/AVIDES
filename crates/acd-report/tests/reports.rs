@@ -312,6 +312,34 @@ fn supersonic_example_writes_csv_and_html() {
 }
 
 #[test]
+fn trades_sections_appear_in_pdf_and_xlsx() {
+    let (p, s) = setup();
+    let t = acd_trades::tornado(&p, &acd_trades::TornadoOpts::default(), None).unwrap();
+    let g = acd_trades::growth(&p, None).unwrap();
+    let plain = ReportInput::new(&p, &s, UnitSystem::Imperial);
+    let r = plain.with_trades(&t, Some(&g));
+    let pdf = buildup_pdf(&r);
+    assert!(pdf.starts_with(b"%PDF"));
+    assert!(count(&pdf, "SENSITIVITY") > 0, "tornado section heading");
+    assert!(count(&pdf, "payload and crew") > 0);
+    assert!(count(&pdf, "GROWTH FACTORS") > 0);
+    assert_eq!(count(&buildup_pdf(&plain), "SENSITIVITY"), 0);
+    let book = xlsx(&r).unwrap();
+    let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(book)).unwrap();
+    let sh = wb.worksheet_range("Sensitivity").unwrap();
+    assert!(sh.height() as usize >= t.entries.len() + 3);
+    assert!(sh
+        .rows()
+        .any(|row| row[0] == Data::String("payload and crew".into())));
+    assert!(sh
+        .rows()
+        .any(|row| row[0] == Data::String("Payload".into())));
+    let plain_book = xlsx(&plain).unwrap();
+    let wb2: Xlsx<_> = open_workbook_from_rs(Cursor::new(plain_book)).unwrap();
+    assert!(!wb2.sheet_names().iter().any(|n| n == "Sensitivity"));
+}
+
+#[test]
 fn concepts_example_writes_csv_and_html() {
     let text = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),

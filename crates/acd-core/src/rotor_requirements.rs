@@ -202,6 +202,18 @@ mod tests {
     }
 
     #[test]
+    fn sc_vtol_has_no_numeric_source_so_stays_placeholder() {
+        // SC-VTOL-01 Issue 1 gives no numeric OEI or margin values
+        for id in ["sc-vtol:enhanced", "sc-vtol:basic"] {
+            let mut p = project();
+            assert!(apply_set(&mut p, id).unwrap().placeholder, "{id}");
+        }
+        let mut p = project();
+        apply_set(&mut p, "sc-vtol:enhanced").unwrap();
+        assert_eq!(p.requirements.oei_hover_fraction, 1.0);
+    }
+
+    #[test]
     fn unknown_set_and_class_are_errors() {
         let mut p = project();
         assert!(matches!(

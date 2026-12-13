@@ -10,6 +10,39 @@ All four studies re-size the aircraft with the same engine as `acd run`, so they
 method, weight model, layout and drag source. Cases run in parallel; a tornado of about 70 inputs
 takes well under a second on the bundled fighter.
 
+## In the app
+
+The **Sensitivity** tab has the same studies: a sorted tornado chart (hover a bar for values and units,
+click a row for every metric), carpet plots with parameter pickers, growth-factor cards and the
+"what drives my weight" ranking. Results are computed in the background and recomputed when the
+project changes (untick *live* to freeze them). The carpet presets (T/W against W/S, cruise L/D and
+SFC, induced and parasite drag, payload and range) are starting points: change any input, range or
+level count and press *Save preset* to keep it (right-click a saved preset to delete it). Everything
+exports to CSV or JSON.
+
+:::{figure} /_static/screenshots/ui-sensitivity-tornado.png
+:alt: The Sensitivity tab showing a tornado chart of the lightweight fighter
+:class: screenshot
+
+Tornado of takeoff mass on the lightweight fighter, inputs changed by 10 percent. Blue bars are the
+input lowered, orange raised; the number on the right is the elasticity.
+:::
+
+:::{figure} /_static/screenshots/ui-sensitivity-carpet.png
+:alt: A T/W against W/S carpet plot with infeasible cells marked
+:class: screenshot
+
+The T/W against W/S carpet. Crosses are cells whose pinned design point misses a constraint; the
+diamond is the lightest feasible cell.
+:::
+
+:::{figure} /_static/screenshots/ui-sensitivity-growth.png
+:alt: Growth factor cards and the ranking of what drives weight
+:class: screenshot
+
+Growth-factor cards and the ranking of what drives weight.
+:::
+
 (trades-tornado)=
 ## Tornado: one input at a time
 
@@ -116,6 +149,14 @@ $ acd trades doe examples/fighter.toml --var aero.k1:-20%:20% --var mass.fixed_f
 `--sampling grid` runs every combination of the levels, `lhs` a Latin hypercube
 ({cite:t}`mckay1979`) and `random` uniform points. Any number of `--var` axes; up to 200 000 runs.
 Results are one row per run with the inputs, a feasibility flag and every output (SI units).
+
+## In reports
+
+`acd run project.toml --format pdf,xlsx --trades` adds a **Sensitivity** page to the PDF buildup report
+(tornado figure, the table of the 14 largest inputs with elasticities, and the growth-factor ranking)
+and a *Sensitivity* sheet to the workbook (every input, low and high values and elasticities of takeoff
+mass, fuel, wing area, T/W, W/S and cost, then the growth factors). The Reports tab includes the
+sections whenever the Sensitivity tab has results.
 
 ## Which metric is what
 

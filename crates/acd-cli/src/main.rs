@@ -65,6 +65,9 @@ enum Cmd {
         /// Write the full engineering design report (HTML with contents, LaTeX source, PDF and an Excel data workbook) to --out (default ./report).
         #[arg(long)]
         full: bool,
+        /// Add the sensitivity tornado and growth factors (acd trades) to the PDF/XLSX reports.
+        #[arg(long)]
+        trades: bool,
     },
     /// Size a rotorcraft, tiltrotor, lift+cruise or multicopter project (vertical lift).
     Vtol {
@@ -163,6 +166,17 @@ enum Cmd {
         /// Display units (default: the project's own setting).
         #[arg(long, value_enum)]
         units: Option<Units>,
+        /// Print the explanation as JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Explain an optimizer result (`acd mdo --json > result.json`): bounds hit, active constraints and their cost, and suggestions.
+    ExplainMdo {
+        /// Result JSON from `acd mdo --json`.
+        result: PathBuf,
+        /// Project file: compare against its constraint-diagram design point.
+        #[arg(long)]
+        project: Option<PathBuf>,
         /// Print the explanation as JSON.
         #[arg(long)]
         json: bool,
@@ -1029,6 +1043,38 @@ fn run(cli: Cli) -> Result<(), String> {
             }
             Ok(())
         }
+        Cmd::ExplainMdo {
+            result,
+            project,
+            json,
+        } => {
+            let text = std::fs::read_to_string(&result)
+                .map_err(|e| format!("cannot read {}: {e}", result.display()))?;
+            let r: serde_json::Value = serde_json::from_str(&text)
+                .map_err(|e| format!("{} is not valid JSON: {e}", result.display()))?;
+            let pt = match project {
+                Some(path) => {
+                    let s = solve(&load(&path)?);
+                    s.design
+                        .as_ref()
+                        .map(|d| acd_core::explain_mdo::DiagramPoint {
+                            ws: d.ws,
+                            loading: d.loading,
+                        })
+                }
+                None => None,
+            };
+            let e = acd_core::explain_mdo::explain_mdo(&r, pt);
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&e).map_err(|e| e.to_string())?
+                );
+            } else {
+                print!("{}", acd_core::explain_mdo::to_text(&e));
+            }
+            Ok(())
+        }
         Cmd::Run {
             project,
             units,
@@ -1036,6 +1082,7 @@ fn run(cli: Cli) -> Result<(), String> {
             format,
             pareto,
             full,
+            trades,
         } => {
             let format = if full {
                 Some(match format {
@@ -1324,6 +1371,14 @@ fn run(cli: Cli) -> Result<(), String> {
                 let mut input = acd_report::ReportInput::new(&p, &s, u);
                 if let Some(r) = &pr {
                     input = input.with_pareto(r);
+                }
+                let tor = trades
+                    .then(|| acd_trades::tornado(&p, &acd_trades::TornadoOpts::default(), None))
+                    .transpose()
+                    .map_err(|e| e.to_string())?;
+                let gro = trades.then(|| acd_trades::growth(&p, None).ok()).flatten();
+                if let Some(t) = &tor {
+                    input = input.with_trades(t, gro.as_ref());
                 }
                 for f in acd_report::write_all(&input, &formats, &dir).map_err(|e| e.to_string())? {
                     println!("wrote {}", f.display());
