@@ -158,3 +158,27 @@ max_tip_mach = 0.85
         );
     }
 }
+
+#[test]
+fn eta_curves_fixed_and_constant_speed() {
+    let text = include_str!("../../../examples/propeller/light_single.toml");
+    let f = acd_prop::config::PropFile::from_toml(text).unwrap();
+    let polar = f.polar(|_| Ok(String::new())).unwrap();
+    let a = acd_prop::analysis::analyze(&f, polar).unwrap();
+    assert!(a.eta_fixed.len() >= 8 && a.eta_constant_speed.len() >= 8);
+    for c in [&a.eta_fixed, &a.eta_constant_speed] {
+        assert!(c.windows(2).all(|w| w[1][0] > w[0][0]));
+        assert!(c.iter().all(|p| p[1] > 0.0 && p[1] < 1.0));
+    }
+    let at = |c: &Vec<[f64; 2]>, v: f64| c.iter().find(|p| p[0] == v).map(|p| p[1]);
+    // At the design speed both give the design efficiency; well below it the variable-pitch
+    // propeller is clearly better.
+    let vd = f.design.point.speed;
+    let (e_f, e_c) = (
+        at(&a.eta_fixed, vd).unwrap(),
+        at(&a.eta_constant_speed, vd).unwrap(),
+    );
+    assert!((e_f - e_c).abs() < 0.01, "{e_f} {e_c}");
+    let lo = (vd * 0.5 * 10.0).round() / 10.0;
+    assert!(at(&a.eta_constant_speed, lo).unwrap() > at(&a.eta_fixed, lo).unwrap() + 0.1);
+}
