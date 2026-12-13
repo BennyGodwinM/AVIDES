@@ -12,6 +12,7 @@ fn max_ws(c: &str, cl: f64) -> f64 {
     let a = aero(0.03, 0.05, cl);
     let p = Propulsion::Propeller {
         eta: 0.8,
+        eta_curve: vec![],
         lapse: PropLapse::Piston,
     };
     match methods::evaluate(Method::Mattingly, &constraint(c), &a, &p, 1.0) {

@@ -588,7 +588,7 @@ pub(crate) fn finish(
 /// Sea-level static thrust loading to the loading the solver compares (power loading for propellers).
 fn loading_from_tsl(prop: &Propulsion, t_sl: f64, v: f64) -> Limit {
     match prop {
-        Propulsion::Propeller { eta, .. } => Limit::Loading(t_sl * v / eta),
+        Propulsion::Propeller { .. } => Limit::Loading(t_sl * v / prop.eta_at(v)),
         _ => Limit::Loading(t_sl),
     }
 }
@@ -876,6 +876,7 @@ mod tests {
         let prop = Propulsion::Propeller {
             eta: 0.8,
             lapse: crate::propulsion::PropLapse::Piston,
+            eta_curve: vec![],
         };
         let mk = |coef: Option<f64>, gradient: f64| Constraint {
             name: "oei".into(),

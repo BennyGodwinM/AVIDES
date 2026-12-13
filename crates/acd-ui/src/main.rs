@@ -865,7 +865,7 @@ impl eframe::App for App {
         let p = theme::pal(ctx);
         let mut jump = None;
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
-        let mut eta_apply: Option<f64> = None;
+        let mut eta_apply: Option<(f64, Vec<[f64; 2]>)> = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
             let k = ((now - self.tab_since) / TAB_FADE_S).clamp(0.0, 1.0);
@@ -948,15 +948,23 @@ impl eframe::App for App {
         if let Some(t) = jump {
             self.goto(t, now);
         }
-        if let Some(e) = eta_apply {
-            if let acd_core::propulsion::Propulsion::Propeller { eta, .. } =
+        if let Some((e, curve)) = eta_apply {
+            if let acd_core::propulsion::Propulsion::Propeller { eta, eta_curve, .. } =
                 &mut self.project.propulsion
             {
-                *eta = (e * 1000.0).round() / 1000.0;
-                self.status = format!(
-                    "Propeller efficiency set to {:.3} from the propeller design",
-                    *eta
-                );
+                if curve.is_empty() {
+                    *eta = (e * 1000.0).round() / 1000.0;
+                    self.status = format!(
+                        "Propeller efficiency set to {:.3} from the propeller design",
+                        *eta
+                    );
+                } else {
+                    self.status = format!(
+                        "Propeller efficiency curve set ({} points) from the propeller design",
+                        curve.len()
+                    );
+                    *eta_curve = curve;
+                }
                 self.dirty = true;
             }
         }

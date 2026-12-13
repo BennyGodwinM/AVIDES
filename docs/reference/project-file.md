@@ -37,7 +37,7 @@ The bundled projects (`examples\fighter.toml`, `turboprop_trainer.toml`, `tactic
 | `low_bypass_dry` | `throttle_ratio` (1.0) |
 | `low_bypass_max` | `throttle_ratio` (1.0) |
 | `turbojet` | `throttle_ratio` (1.0), `military` (false) |
-| `propeller` | `eta` (0.8), `lapse` (`"piston"` or `"pressure_ratio"`; default `"piston"`) |
+| `propeller` | `eta` (0.8), `lapse` (`"piston"` or `"pressure_ratio"`; default `"piston"`), `eta_curve` (optional `[[speed m/s, eta], ...]`, increasing speeds; efficiency at each constraint speed is interpolated linearly, constant outside, and replaces `eta`; the Propeller tab fills it from its operating points) |
 
 ## `[masses]`
 

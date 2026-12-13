@@ -300,9 +300,18 @@ impl Project {
                 return bad(&format!("aero.{k} = {v} is not physical (more than {MAX_PLAUSIBLE_CL_MAX}); powered lift is modelled through the layout lift system"));
             }
         }
-        if let crate::propulsion::Propulsion::Propeller { eta, .. } = &self.propulsion {
+        if let crate::propulsion::Propulsion::Propeller { eta, eta_curve, .. } = &self.propulsion {
             if !(*eta > 0.0 && *eta <= 1.0) {
                 return bad("propulsion.eta must be in (0, 1]");
+            }
+            if eta_curve
+                .iter()
+                .any(|p| !(p[0] >= 0.0 && p[1] > 0.0 && p[1] <= 1.0))
+            {
+                return bad("propulsion.eta_curve points must be [speed >= 0 m/s, eta in (0, 1]]");
+            }
+            if eta_curve.windows(2).any(|w| w[1][0] <= w[0][0]) {
+                return bad("propulsion.eta_curve speeds must increase");
             }
         }
         for sg in &self.mission {

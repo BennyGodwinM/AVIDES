@@ -71,7 +71,7 @@ PROPULSION_DEFAULTS = {
     "low_bypass_dry": {"throttle_ratio": 1.0},
     "low_bypass_max": {"throttle_ratio": 1.0},
     "turbojet": {"throttle_ratio": 1.0, "military": False},
-    "propeller": {"eta": 0.8, "lapse": "piston"},
+    "propeller": {"eta": 0.8, "lapse": "piston", "eta_curve": []},
 }
 AERO_DEFAULTS = {"k2": 0.0, "delta_cd0_takeoff": 0.0}
 AERO_REQUIRED = ("cd0", "k1", "cl_max_clean", "cl_max_takeoff", "cl_max_landing")
@@ -421,6 +421,23 @@ def normalise_layout(raw) -> tuple[dict, list[dict]]:
     return layout, extra
 
 
+def _eta_curve(v) -> list:
+    """`[[speed m/s, eta], ...]`: increasing speeds, eta in (0, 1] (mirrors Project::validate)."""
+    if not isinstance(v, list):
+        raise ProjectError("propulsion.eta_curve must be a list of [speed, eta] points")
+    pts = []
+    for q in v:
+        if not isinstance(q, (list, tuple)) or len(q) != 2:
+            raise ProjectError("propulsion.eta_curve points must be [speed, eta]")
+        x, y = float(q[0]), float(q[1])
+        if not (x >= 0.0 and 0.0 < y <= 1.0):
+            raise ProjectError("propulsion.eta_curve points must be [speed >= 0 m/s, eta in (0, 1]]")
+        pts.append([x, y])
+    if any(b[0] <= a[0] for a, b in zip(pts, pts[1:])):
+        raise ProjectError("propulsion.eta_curve speeds must increase")
+    return pts
+
+
 def normalise(raw: dict) -> dict:
     """Return a validated, SI, defaults-filled copy of a raw project dict."""
     if not isinstance(raw, dict):
@@ -468,6 +485,8 @@ def normalise(raw: dict) -> dict:
         v = prop_raw.get(k, d)
         if k == "military":
             prop[k] = bool(v)
+        elif k == "eta_curve":
+            prop[k] = _eta_curve(v)
         elif k == "lapse":
             if v not in ("piston", "pressure_ratio"):
                 raise ProjectError("propulsion.lapse must be 'piston' or 'pressure_ratio'")

@@ -14,6 +14,7 @@ fn stall_speed_wing_loading_limit_eq_4_31() {
     let a = aero(0.025, 0.031, 2.7);
     let p = Propulsion::Propeller {
         eta: 0.7,
+        eta_curve: vec![],
         lapse: PropLapse::Piston,
     };
     // 70 KEAS is an equivalent airspeed: at sea level equivalent equals true airspeed.

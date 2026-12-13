@@ -318,13 +318,14 @@ pub fn propulsion(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                         _ => Propulsion::Propeller {
                             eta: 0.8,
                             lapse: PropLapse::Piston,
+                            eta_curve: vec![],
                         },
                     };
                 }
                 k != before
             });
             match &mut p.propulsion {
-                Propulsion::Propeller { eta, lapse } => {
+                Propulsion::Propeller { eta, lapse, .. } => {
                     ch |= row(ui, "Propeller efficiency η", "prop.eta", |ui| {
                         num(
                             ui,
