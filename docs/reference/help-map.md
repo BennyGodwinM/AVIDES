@@ -15,6 +15,7 @@ them. The site lives at <https://bennygodwinm.github.io/AVIDES/>.
 | Constraint diagram (Diagram) tab | `getting-started/tour.html#tab-constraint-diagram` and `workflow/reading-results.html` |
 | 3D weight surface tab | `getting-started/tour.html#tab-3d-weight-surface` and `theory/sizing.html` |
 | Buildup tab | `getting-started/tour.html#tab-buildup` and `workflow/reading-results.html#the-buildup` |
+| Loads and structures tab | `reference/ui.html#loads-and-structures-tab` |
 | Units drop-down | `reference/parameters.html#help-units` |
 | Minimize drop-down | `reference/parameters.html#help-objective` |
 | Trade study tab | `getting-started/tour.html#tab-trade-study` and `workflow/optimizing.html` |
