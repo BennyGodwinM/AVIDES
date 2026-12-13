@@ -66,6 +66,9 @@ pub struct Project {
     /// Optional Tier 2 component weight buildup, reported next to the sized result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component_weights: Option<crate::component_weights::ComponentWeights>,
+    /// Optional flight-loads inputs (V-n diagram); report-only, never affects sizing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loads: Option<crate::loads::LoadsSpec>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -169,6 +172,7 @@ impl Project {
                 "component_weights",
                 "aero_buildup",
                 "aero_cfd",
+                "loads",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -187,6 +191,9 @@ impl Project {
 
     pub fn validate(&self) -> Result<(), ProjectError> {
         self.cost_inputs()?;
+        if let Some(l) = &self.loads {
+            l.check().map_err(ProjectError::Invalid)?;
+        }
         if let Some(c) = &self.aero_cfd {
             c.validate().map_err(ProjectError::Invalid)?;
         }

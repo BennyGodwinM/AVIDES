@@ -6,6 +6,7 @@ pub mod component_weights;
 pub mod constraints;
 pub mod cost;
 pub mod layout;
+pub mod loads;
 pub mod library;
 pub mod methods;
 pub mod mission;
