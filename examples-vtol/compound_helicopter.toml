@@ -1,0 +1,39 @@
+# Compound helicopter: main rotor plus a pusher propeller and a small wing that carries 40% of the weight in cruise.
+name = "Compound helicopter"
+kind = "compound"
+disk_loading = 350.0
+
+[[rotors]]
+name = "main rotor"
+role = "lift"
+figure_of_merit = 0.72
+solidity = 0.09
+tip_speed = 220.0
+
+[[rotors]]
+name = "pusher"
+role = "cruise"
+prop_efficiency = 0.80
+
+[wing]
+wing_loading = 1500.0
+cd0 = 0.030
+k = 0.07
+cruise_lift_fraction = 0.4
+
+[requirements]
+engines = 2
+oei_hover_fraction = 0.0
+vertical_climb_rate = 2.5
+hover_altitude = 1219.0
+hover_delta_isa = 20.0
+cruise_speed = 90.0
+cruise_altitude = 1500.0
+
+[masses]
+payload = 1200.0
+empty_fraction = 0.40
+powerplant_specific = 200.0
+specific_fuel_consumption = 0.32
+hover_time = 300.0
+cruise_range = 500000.0

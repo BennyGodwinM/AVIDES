@@ -16,6 +16,9 @@ airframe model for every type: groups of rotors with a role, plus an optional wi
 `kind` is one of `helicopter`, `compound`, `tiltrotor`, `tiltwing`, `lift_cruise`, `multicopter`. The
 wing (`[wing]`) carries the fraction `cruise_lift_fraction` of the weight in cruise.
 
+The bundled examples in `examples-vtol/` are a light helicopter, a compound helicopter, a medium tiltrotor, a lift+cruise
+eVTOL and a battery quadcopter. They are placeholder-grade: edit the rotor, mass and requirement values for your aircraft.
+
 ## Equations
 
 - **Hover** (actuator-disk momentum theory, Johnson, *Helicopter Theory*, ch. 2; Leishman ch. 2):
