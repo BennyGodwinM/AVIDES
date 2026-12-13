@@ -9,6 +9,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "packaging/**"
+      - "assets/icons/acd.icns"
       - "python/bundle_windows.ps1"
       - "python/bundle_macos.sh"
       - "crates/acd-mdo/**"

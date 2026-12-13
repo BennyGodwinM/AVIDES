@@ -20,7 +20,8 @@
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>
-      <key>CFBundleTypeName</key><string>ACD project (TOML)</string>
+      <key>CFBundleTypeName</key><string>AVIDES project (TOML)</string>
+      <key>CFBundleTypeIconFile</key><string>acd</string>
       <key>CFBundleTypeExtensions</key><array><string>toml</string></array>
       <key>CFBundleTypeRole</key><string>Editor</string>
       <key>LSHandlerRank</key><string>Alternate</string>
