@@ -34,6 +34,7 @@ one engine, and bundles a Python/OpenMDAO engine for gradient-based optimization
 
 ## Contents
 
+- [Project status and schedule](#project-status-and-schedule)
 - [Features](#features)
 - [Screenshots](#screenshots)
 - [Install](#install)
@@ -43,9 +44,53 @@ one engine, and bundles a Python/OpenMDAO engine for gradient-based optimization
 - [Architecture](#architecture)
 - [Build from source](#build-from-source)
 - [Contributing](#contributing)
+- [Troubleshooting and support](#troubleshooting-and-support)
 - [Roadmap and releases](#roadmap-and-releases)
 - [License](#license)
+- [Citing AVIDES](#citing-avides)
 - [References](#references)
+
+## Project status and schedule
+
+Target: **v1.0.0 on 31 January 2027**, with v0.6.0 (external tools, CFD and rotorcraft) due 27 December, v0.7.0 on
+3 January, v0.8.0 on 17 January and v0.9.0 on 29 January. The block below is regenerated every hour from the
+GitHub milestones and releases; the full Gantt chart is on the
+[roadmap page](https://bennygodwinm.github.io/AVIDES/roadmap/).
+
+<!-- status:start -->
+
+**Latest release:** [v0.2.4](https://github.com/BennyGodwinM/AVIDES/releases/tag/v0.2.4) (2026-12-13) · **Updated:** 2026-12-13 (UTC, regenerated hourly)
+
+| Milestone | Due | Progress | Items |
+|---|---|---|---|
+| [v0.6.0 External tools, CFD and rotorcraft](https://github.com/BennyGodwinM/AVIDES/milestone/8) | 2026-12-27 | `░░░░░░░░░░░░` 0% | 0/8 closed |
+| [v0.7.0](https://github.com/BennyGodwinM/AVIDES/milestone/10) | 2027-01-03 | `░░░░░░░░░░░░` 0% | 0/10 closed |
+| [v0.8.0](https://github.com/BennyGodwinM/AVIDES/milestone/11) | 2027-01-17 | `░░░░░░░░░░░░` 0% | 0/16 closed |
+| [v0.9.0](https://github.com/BennyGodwinM/AVIDES/milestone/12) | 2027-01-29 | `░░░░░░░░░░░░` 0% | 0/9 closed |
+| [v1.0.0 Release and docs](https://github.com/BennyGodwinM/AVIDES/milestone/6) | 2027-01-31 | `████████░░░░` 67% | 4/6 closed |
+
+| Area | Status | Notes |
+|---|---|---|
+| Constraint analysis and methods (Mattingly, Torenbeek, Raymer, Nicolai, Roskam) | ✅ done | FAR/CS climb gradients and balanced field included |
+| Sizing, mission and weight models | ✅ done | component buildups, mission segments, cost |
+| Requirements library and presets | ✅ done | MIL-STD-3013, JSSG-2001B, FAR/CS 23 and 25; rotorcraft sets partly verified |
+| OpenMDAO optimizer and trade studies | ✅ done | exact derivatives, multistart, Pareto |
+| Native Rust optimizer | 🚧 in progress | first version merged; wiring into the app and browser |
+| External tools: SU2, AVL, XFOIL, OpenVSP | 🚧 in progress | OpenVSP script and SU2 solver half not yet run end to end |
+| Stability and loads | 🚧 in progress | design-level static stability and V-n diagram merged; structures next |
+| Reports and review packages | ✅ done | PDF, Excel, HTML, JSON, CSV, PDR/CDR packages, traceability |
+| Rotorcraft and tilt-rotor | 🚧 in progress | sizing core merged; requirements and UI in progress |
+| Design through to the outer mold line | 🚧 in progress | three-view and STEP/IGES/.vsp3/STL export |
+| Aircraft database and uncertainty analysis | 🚧 in progress |  |
+| Compliance matrix, in-app learning | 🚧 in progress | compliance panel merged |
+| Propeller design and acoustics | 🚧 in progress | module merged, validation in progress |
+| Windows app, installer and auto-update | ✅ done | MSI and zip |
+| macOS app | 🚧 in progress | native build; hands-on testing in January |
+| iPad app and browser version | 🚧 in progress | hands-on testing in January |
+| User guide, README and roadmap | 🚧 in progress | kept current automatically; Docs gate on every PR |
+| Aeroelastics, ML surrogates, cloud sync | 🗓️ planned | queued after the current scope |
+
+<!-- status:end -->
 
 ## Features
 
@@ -131,6 +176,12 @@ figure of merit, edgewise flight, and `acd vtol` for sweeps.
 - **Review packages:** `acd review --pdr|--cdr` builds a PDR or CDR document set (Markdown, HTML, PDF, SVG,
   requirements-trace CSV) structured after the public NASA PDR template and AFSC technical-review outcomes.
 
+### Compliance and propellers
+
+- **Compliance matrix** (`acd compliance`, Reports tab): each requirement of the open project reported against the
+  sized design, with its source.
+- **Propeller design module** with acoustics (see the user guide for its verification status).
+
 ### Reports
 
 A detailed buildup report in **PDF, Excel, HTML, JSON and CSV**: constraint diagram, weight buildup, mission,
@@ -146,7 +197,7 @@ and trade studies.
 
 ### In development
 
-Design through to the outer mold line (three-view and STEP, IGES, `.vsp3`, STL export, automatic or guided), a compliance matrix, aircraft database and uncertainty analysis, a propeller design module with acoustics, in-app learning
+Design through to the outer mold line (three-view and STEP, IGES, `.vsp3`, STL export, automatic or guided), aircraft database and uncertainty analysis, a propeller design module with acoustics, in-app learning
 material, a Mac-native build, an iPad version and a browser version are being built now. They appear in the
 user guide's [status page](https://bennygodwinm.github.io/AVIDES/development/status.html) as they land.
 
@@ -311,6 +362,21 @@ On Linux the desktop app needs `libxkbcommon-x11-0` and a GL driver. Build the u
 `pip install -r docs/requirements.txt && bash docs/build.sh site` (add `pdf` for the PDF; it needs XeLaTeX).
 Windows packaging is described in [`packaging/README.md`](packaging/README.md).
 
+## Troubleshooting and support
+
+- **The OpenMDAO tab says the engine is not found.** The MSI installs the bundled Python engine as an optional
+  feature; with the zip, set the engine location on the OpenMDAO tab or `ACD_MDO_ENGINE`. The Rust engine, the
+  trade study and the native optimizer work without Python.
+- **`acd-ui` does not start on Linux.** Install `libxkbcommon-x11-0` and a GL driver, or run with
+  `LIBGL_ALWAYS_SOFTWARE=1`.
+- **A project is rejected.** Unknown keys and physically invalid values are rejected by name; the message says
+  which field. `acd check project.toml` validates without solving.
+- **An external tool shows "not installed".** Tools run as separate programs; the Tools tab shows the path it
+  searched. AVL, XFOIL, SU2 and Gmsh ship with the Windows installer as optional features.
+- More in the [troubleshooting page](https://bennygodwinm.github.io/AVIDES/reference/troubleshooting.html).
+  Bugs and questions go to [GitHub issues](https://github.com/BennyGodwinM/AVIDES/issues); please include the
+  project file and the output of `acd --version`.
+
 ## Contributing
 
 Issues and pull requests are welcome. Please read [`docs/development/contributing.md`](docs/development/contributing.md)
@@ -339,6 +405,13 @@ builds the Windows MSI and zip, and publishes them with the notes from `CHANGELO
 AVIDES is released under the [MIT License](LICENSE) and is free to use, modify and distribute. External tools
 that it can drive (SU2, Gmsh, AVL, XFOIL, OpenVSP and others) are separate programs under their own licenses;
 the Windows installer's bundled copies are listed in `packaging/windows/THIRD-PARTY-AVL-XFOIL.txt`.
+
+## Citing AVIDES
+
+If AVIDES contributes to published work, please cite the repository and the version you used, for example:
+*AVIDES: Air Vehicle Integrated DEsign Synthesis, version 0.x.y, https://github.com/BennyGodwinM/AVIDES*.
+Results are only as good as the inputs: the user guide marks which models are verified against textbook worked
+examples and which are partly verified.
 
 ## References
 
