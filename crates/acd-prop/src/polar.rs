@@ -223,6 +223,14 @@ impl Polar {
         }
     }
 
+    /// Minimum drag coefficient of the section (the drag the rotational drag correction relaxes to).
+    pub fn cd_min(&self) -> f64 {
+        match self {
+            Polar::Parametric(p) => p.cd0,
+            Polar::Table(t) => t.cd.iter().cloned().fold(f64::INFINITY, f64::min),
+        }
+    }
+
     /// Lift coefficient of maximum lift-to-drag ratio at this Reynolds and Mach number.
     pub fn cl_best_ld(&self, re: f64, mach: f64) -> f64 {
         let mut best = (0.0, 0.0);
