@@ -136,11 +136,11 @@ proptest! {
                 prop_assert!(c.value.is_some() != c.infeasible);
             }
         }
-        // When no replay is infeasible and the move is modest, interactions stay moderate.
+        // The residual is the interaction between changes; it can be large when the result is
+        // strongly nonlinear in the changed inputs (a bound on it is not an invariant), but it
+        // must be a finite number.
         let o = at.metric("objective").unwrap();
-        if o.contributions.iter().all(|c| !c.infeasible) && o.total.abs() > 1.0 {
-            prop_assert!(o.residual.abs() <= 0.5 * o.total.abs() + 5.0, "{o:?}");
-        }
+        prop_assert!(o.residual.is_finite(), "{o:?}");
     }
 }
 

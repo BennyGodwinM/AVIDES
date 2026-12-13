@@ -1790,7 +1790,11 @@ fn propulsion(c: &Cx) -> Section {
         });
         sec.sub(sa);
     }
-    sec.hook("Engine decks, installed performance with inlet/nozzle losses and propeller maps come from the engine catalog and propeller design modules.");
+    if let Some(sub) = depth_sub(c, "Installation") {
+        sec.sub(sub);
+    } else {
+        sec.hook("Add an `[installation]` table to report installed performance with inlet and nozzle losses; engine decks and propeller maps come from the engine catalog and propeller design modules.");
+    }
     sec
 }
 
@@ -2512,6 +2516,61 @@ fn performance(c: &Cx) -> Section {
     sec
 }
 
+/// Subsections for the report-only depth modules (loads, structures, subsystems, installation,
+/// environment, aeroelastics) the project has tables for. `sheet` selects the module.
+fn depth_sub(c: &Cx, sheet: &str) -> Option<Section> {
+    let dp = c.s.depth.as_ref()?;
+    let (title, _, tables) = dp.groups().into_iter().find(|g| g.1 == sheet)?;
+    let mut sub = Section::new(title);
+    if let (Some(v), "Loads") = (&dp.loads, sheet) {
+        let pts = |l: &[acd_core::loads::VnPoint]| l.iter().map(|p| (p.v, p.n)).collect::<Vec<_>>();
+        sub.fig(Figure {
+            caption: "V-n diagram".into(),
+            x_label: "Equivalent airspeed (m/s)".into(),
+            y_label: "Load factor n".into(),
+            series: vec![
+                Series {
+                    name: "Maneuver envelope".into(),
+                    pts: pts(&v.maneuver),
+                    marker: false,
+                },
+                Series {
+                    name: "Positive gust".into(),
+                    pts: pts(&v.gust_up),
+                    marker: false,
+                },
+                Series {
+                    name: "Negative gust".into(),
+                    pts: pts(&v.gust_down),
+                    marker: false,
+                },
+            ],
+            note: format!(
+                "VA {:.1}, VB {:.1}, VC {:.1}, VD {:.1} m/s EAS; limit load factors {:+.2} g ({}) and {:+.2} g ({}).",
+                v.va, v.vb, v.vc, v.vd, v.n_limit_pos, v.positive_driver, v.n_limit_neg, v.negative_driver
+            ),
+        });
+    }
+    for t in &tables {
+        let header: Vec<&str> = if t.header.is_empty() {
+            vec!["Item", "Value"]
+        } else {
+            t.header.iter().map(|h| h.as_str()).collect()
+        };
+        sub.table(&t.title, &header, t.rows.clone(), &t.notes.join(" "));
+    }
+    Some(sub)
+}
+
+/// Report lines for report-only tables that were present but could not be evaluated.
+fn depth_errors(c: &Cx, sec: &mut Section) {
+    if let Some(dp) = &c.s.depth {
+        for e in &dp.errors {
+            sec.p(format!("Not evaluated: {e}"));
+        }
+    }
+}
+
 // ---------------------------------------------------------------- 13 structures
 fn structures(c: &Cx) -> Section {
     let mut sec = Section::new("Structures and loads");
@@ -2519,6 +2578,17 @@ fn structures(c: &Cx) -> Section {
         sec.hook("Structural sizing needs a feasible design point.");
         return sec;
     };
+    if c.s.depth.as_ref().is_some_and(|dp| dp.loads.is_some()) {
+        // The loads module supplies the V-n diagram, so the first-cut estimate below is not needed.
+        sec.p("The V-n diagram, limit and ultimate load factors come from the project's `[loads]` table (CS-23 / FAR 23 style maneuver and gust envelope). Structural sizing and the aeroelastic first look follow when their tables are present.");
+        for m in ["Loads", "Structures", "Aeroelastics"] {
+            if let Some(sub) = depth_sub(c, m) {
+                sec.sub(sub);
+            }
+        }
+        depth_errors(c, &mut sec);
+        return sec;
+    }
     let w = d.sized.w0 * G0;
     let a = &c.res.aero;
     let n_req = c
@@ -2676,7 +2746,17 @@ fn structures(c: &Cx) -> Section {
             "Conservative: wing and fuel inertia relief ignored.",
         );
     }
-    sec.hook("Loads, aeroelastics first look, structural material trades and wing box sizing come from the loads and structures module.");
+    let mut any = false;
+    for m in ["Structures", "Aeroelastics"] {
+        if let Some(sub) = depth_sub(c, m) {
+            sec.sub(sub);
+            any = true;
+        }
+    }
+    depth_errors(c, &mut sec);
+    if !any {
+        sec.hook("Add `[loads]` (V-n diagram), `[structures]` (wing box and fuselage shell) and `[aeroelastics]` tables to the project to replace the first-cut estimate above with the full loads and structures modules.");
+    }
     sec
 }
 
@@ -2888,7 +2968,16 @@ fn subsystems(c: &Cx) -> Section {
             "",
         );
     }
-    sec.hook("Landing gear layout and tip-over checks, flight controls, hydraulic, electrical, avionics and environmental systems from the loads, structures and subsystems module.");
+    let mut any = false;
+    for m in ["Subsystems", "Environment"] {
+        if let Some(sub) = depth_sub(c, m) {
+            sec.sub(sub);
+            any = true;
+        }
+    }
+    if !any {
+        sec.hook("Add a `[subsystems]` table (fuel, electrical, hydraulics, thermal) and an `[environment]` table to the project to report those first looks here.");
+    }
     sec
 }
 

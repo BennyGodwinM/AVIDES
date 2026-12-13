@@ -165,6 +165,7 @@ TOP_LEVEL = {
     "tools",
     "loads",
     "structures",
+    "aeroelastics",  # report-only (Rust: acd aeroelastics); ignored here
     "stability",
     "technology",
     "balance",

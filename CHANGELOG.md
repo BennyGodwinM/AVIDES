@@ -9,6 +9,37 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 
 ## [Unreleased]
 
+## [0.6.2] - First installable build since 0.2.4: loads and structures UI, OML tools, landing gear, native optimizer upgrades
+
+v0.6.2 replaces v0.6.0 and v0.6.1, which were tagged but never shipped an installer because their Windows build failed. Everything from those versions is included, so the 0.6.0 and 0.6.1 notes below still apply. New in this build: a Loads and structures view, aeroelastics, landing gear sizing, outer mold line export and views, native optimizer sensitivities and unit bounds, a new logo, and a browser version with offline support. macOS builds and the iPad app are in progress and do not affect Windows.
+
+### Added
+- New `[aeroelastics]` project table and `acd aeroelastics` command: report-only wing divergence speed (typical section) and flutter speed margin (AGARD 445.6 flutter speed index) against 1.15 x VD, with an example.
+- Browser version: the whole app now builds to WebAssembly (`tools/build-web.sh`) and is published with the guide at `/app/` on GitHub Pages, so it runs in Safari on an iPad with nothing to install. Uses the built-in Rust optimizer (no Python), solves on the UI thread, opens and saves `.acdx`/`.toml` projects through the browser's file picker and downloads, and downloads reports (PDF, Excel, HTML, JSON, CSV). External tools (SU2, AVL, XFOIL and others) are desktop-only and shown as unavailable. Responsive: sharp at any devicePixelRatio and browser zoom, live resize and rotation, a drawer sidebar and shorter top bar below 900 px, larger touch targets once a touch is seen, and dialogs that fit small screens.
+- Added a `[landing_gear]` section with report-only landing gear checks: static load split on the nose and main gear over the CG range, tip-back and lateral overturn angles, tail and wingtip clearance, statistical tire sizing (Raymer Table 11.1) and a tire pressure flotation first look, with `landing_gear.csv`, a help topic and an example.
+- macOS packaging: release builds now attach acd-<version>-macos-arm64.dmg (Apple silicon) and acd-<version>-macos-x64.dmg (Intel), each with "AVIDES.app" (bundled Python and OpenMDAO runtime, examples, docs) and an Applications shortcut. Unsigned builds are ad-hoc signed; signing and notarization turn on when the Apple secrets are configured. The release has a single combined SHA256SUMS.txt for all platforms.
+- Native macOS menu bar (App, File, Edit, View, Window, Help) with Cmd shortcuts, and the theme follows the system light or dark appearance until you choose one. `acd-ui project.toml` opens a project on every platform, and dropping a `.toml` file on the window opens it.
+- The native optimizer now reports the constraint table with Lagrange multipliers, KKT residuals, post-optimal sensitivities and a derivative check, matching OpenMDAO on the examples. W/S limits from constraints that have no solution above some loading (such as the turn) are now smooth caps, so the native result matches OpenMDAO there too.
+- Design-variable bounds in the native optimizer can be written with units (for example `lower = "4000 ft"`), as in OpenMDAO runs.
+- User guide pages for the layout and outer mold line (`acd oml`): theory, workflow, the `[oml]` table reference and a worked example for the fighter and the airlifter, with the honest limits of the STL, STEP, IGES, SVG and OpenVSP-script exports.
+- Layout / OML tab: automatic or guided airframe layout with a live three-view, and STEP, IGES, STL, SVG and OpenVSP export; your layout choices are saved in the project's [oml] table.
+- Requirements traceability in the reports (PDF buildup, HTML and Excel "Requirements" sheet): each constraint with the requirement it traces to, the source document, paragraph and PDF page, and whether the value is spec, derived, program-defined or a regulation named in the constraint.
+Design-level static stability (`[stability]` project table, `examples/stability_light.toml`): tail areas from volume coefficients (Raymer Table 6.4), neutral point (Raymer Eq. 16.9 with a Munk fuselage term), static margin, aft CG limit, Cm-alpha, Cn-beta and Cl-beta, checked against Raymer, Nicolai and MIL-HDBK-1797 ranges. Shown in the CLI, the Diagram tab, HTML, PDF, XLSX and `stability.csv`; report only. Cross-checked against AVL (neutral point 0.568 vs 0.571 MAC). New guide page and help topic.
+Docs: audit against v0.2.4 (status page, project-file reference for climb gradient, balanced field, `thrust_factor`, `engines_total`, `[aero_buildup]`, `[aero_cfd]`, `[component_weights]`, `[mdo.cost]`, FAR/CS section in the constraints theory, Requirements tab in the tour).
+AVL vortex-lattice and XFOIL airfoil tools (`acd tools run avl|xfoil`, Tools tab): AVL gives the neutral point, static margin, CL-alpha, Cm-alpha, Cn-beta, Cl-beta and damping derivatives of the sized wing with tails sized from volume coefficients; XFOIL gives CL-max, lift slope, zero-lift angle, minimum drag and moment of the wing section at the cruise Reynolds number. New `[tools.inputs]` keys (tail volumes, tail arm, cg_frac_mac, dihedral, airfoil_naca) and `[tools.airfoil]`. Verified against AVL 3.40 and XFOIL 6.99 runs; neither is bundled yet.
+- Loads and structures tab in the desktop app: the V-n diagram plotted (maneuver polygon, gust lines, VA/VB/VC/VD, limit and ultimate load factors, hover values), the wing box and fuselage shell result, and a compact subsystems summary (fuel CG travel, electrical and hydraulic peak, heat load), with a one-click starter `[loads]` table when the project has none. Adds in-app help topics `loads.vn`, `loads.structures`, `loads.subsystems` and the `ACD_UI_PROJECT` start-up variable.
+- Browser version: works offline after the first visit (service worker), remembers the current project and the light or dark choice between visits, and uses the `.avides` extension for Save as (Open also accepts `.acdx` and `.toml`).
+
+### Changed
+- CI: macOS tests run on main and on demand instead of every PR push, and the iPad simulator build only for ios/ and acd-ios changes, so scarce macOS runners no longer queue up. Internal change.
+- The macOS app and its project documents use the new AVIDES icon.
+- New AVIDES logo and icon set (Windows, macOS, iOS, docs favicon, README banner) with the app window icon.
+- `acd oml` now writes STEP, IGES, a 3-view SVG and an OpenVSP script as well as STL, and the report shows the nose-gear load in percent.
+- Browser version: AVIDES favicon, home-screen icon (iPad "Add to Home Screen" opens it full screen as an app) and the logo on the loading screen.
+
+### Fixed
+- iPad: fix the app exiting at launch (the Metal graphics backend was not enabled) and use the AVIDES app icon.
+
 ## [0.6.1] - Installer fix for 0.6.0, native optimizer Pareto fronts, iPad and macOS groundwork, technology factors
 
 v0.6.1 replaces v0.6.0, whose Windows installer could not be built. Everything in 0.6.0 is included. The installer now puts SU2 and Gmsh in their own folders, the app is named AVIDES throughout, the native Rust optimizer handles Pareto fronts, and weight growth margins can be set per project. iPad and macOS support are in progress and do not change the Windows app.
@@ -285,7 +316,8 @@ First release: Windows only, free and open source (MIT).
 - Windows release pipeline that bundles a private Python/OpenMDAO runtime.
 - Release management: changelog, versioning policy (`RELEASING.md`), pull request template.
 
-[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.4...v0.6.0
 [0.2.4]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.3...v0.2.4
