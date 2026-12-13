@@ -175,6 +175,21 @@ pressure and so the cruise lift coefficient. See [Mission and fuel](../theory/mi
 
 Breguet loiter at the best-endurance $L/D$.
 
+(help-mission-climb)=
+### Climb and accelerate
+
+`mission.N.mach`
+
+Weight fraction from Raymer Eqs. 6.9 and 6.10 for a climb and acceleration from Mach 0.1 to `mach`.
+It does not depend on wing loading.
+
+(help-mission-combat)=
+### Combat and hover
+
+`mission.N.duration`, `.thrust_ratio`, `.sfc`
+
+Constant-thrust burn, $W_\text{end}/W_\text{start}=\exp(-c\,(T/W)\,t)$. Use $T/W=1$ for a hover.
+
 ## Constraints
 
 (help-beta)=
