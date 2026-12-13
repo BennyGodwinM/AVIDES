@@ -48,6 +48,9 @@ pub struct Project {
     /// Optional CFD polar (SU2 tool output); its CD0 and K1 win over `aero` and `aero_buildup`.
     #[serde(default)]
     pub aero_cfd: Option<crate::aero_cfd::AeroCfd>,
+    /// Optional high-lift buildup (flap and slat CLmax, flap drag); with `from_high_lift = true` it replaces `aero.cl_max_takeoff/landing` and adds the flap drag to `delta_cd0_takeoff`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub high_lift: Option<crate::high_lift::HighLift>,
     pub propulsion: Propulsion,
     pub masses: Masses,
     /// Weight model; default `simple` keeps the original closure.
@@ -124,6 +127,13 @@ impl Project {
         if let Some(c) = &self.aero_cfd {
             a.cd0 = c.cd0;
             a.k1 = c.k1;
+        }
+        if let Some(h) = self.high_lift.as_ref().filter(|h| h.from_high_lift) {
+            let b = h.buildup(a.cl_max_clean);
+            a.cl_max_clean = b.cl_max_clean;
+            a.cl_max_takeoff = b.cl_max_takeoff;
+            a.cl_max_landing = b.cl_max_landing;
+            a.delta_cd0_takeoff += b.flap_cd0_takeoff;
         }
         a
     }
@@ -206,6 +216,7 @@ impl Project {
                 "stability",
                 "aero_buildup",
                 "aero_cfd",
+                "high_lift",
                 "subsystems",
                 "installation",
                 "loads",
@@ -242,6 +253,9 @@ impl Project {
         crate::engine_catalog::check_selection(&self.propulsion).map_err(ProjectError::Invalid)?;
         if let Some(l) = &self.loads {
             l.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(h) = &self.high_lift {
+            h.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(c) = &self.aero_cfd {
             c.validate().map_err(ProjectError::Invalid)?;
