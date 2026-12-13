@@ -25,6 +25,7 @@ dependencies = [
  "acd-core",
  "acd-fleet",
  "acd-mdo",
+ "acd-oml",
  "acd-prop",
  "acd-report",
  "acd-tools",
@@ -85,6 +86,7 @@ dependencies = [
  "serde_json",
  "thiserror 1.0.69",
  "toml",
+ "web-time",
 ]
 
 [[package]]
@@ -95,6 +97,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 1.0.69",
+ "toml",
 ]
 
 [[package]]
@@ -168,6 +171,10 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
 ]
 
 [[package]]

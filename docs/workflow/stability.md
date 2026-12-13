@@ -9,6 +9,18 @@ Add a `[stability]` table (see [project file](../reference/project-file.md)) and
 3. **Static margin** (x_np - x_cg)/MAC, Cm_alpha = -CLa_total x margin, and the aft CG limit that keeps the class minimum margin (at least 5 %).
 4. **Cn_beta** from the fin (eta CLa_v S_v l_v / S b) and the fuselage (Nelson Ch. 3), and **Cl_beta** from dihedral by strip theory.
 
+## Control surface sizing
+
+Static, design-level sizing of the aileron, elevator and rudder (no flight simulation, no trim solution; Raymer Sec. 6.6 says final sizing needs dynamic analysis).
+
+1. **Chord ratios.** The elevator and rudder take Raymer Table 6.5 for the class (for example GA single 0.45 and 0.40, jet transport 0.25 and 0.32, fighter 0.30 and 0.30); classes the table lacks map to the nearest one. The aileron takes 0.20 (0.25 for twins; Raymer 15 to 25 %, Roskam Part II Table 8.3b 0.22 to 0.30). Give `aileron_chord_ratio`, `elevator_chord_ratio` or `rudder_chord_ratio` to override.
+2. **Areas.** Constant percent chord over the span, so the area is the chord ratio times the planform area between the span stations: aileron from `aileron_span_inner` to `aileron_span_outer` of the semispan (Raymer: about 50 to 90 %), elevator and rudder from the fuselage side to `tail_control_span` of the tail span (Raymer: about 90 %), with `tail_taper`.
+3. **Aileron roll power.** Strip integral `Cl_da = 2 CLa tau cr / (S b) * int (1 - (1 - taper) 2 y/b) y dy` over the aileron span, with the thin-airfoil flap effectiveness tau reduced by 0.8 for viscous losses (the 0.8 is a placeholder, not a book value), and roll damping `Cl_p = -CLa (1 + 3 taper) / (12 (1 + taper))`.
+4. **Helix angle** `p b / 2V = Cl_da delta_a / |Cl_p|` (steady roll, Raymer Eq. 16.63 and 16.64) at `aileron_deflection_deg`, checked against 0.07 (0.09 for fighters, NACA 715 via Raymer Sec. 16.6.2). The military roll-time requirements (Raymer Table 16.2) and the requirements library are not wired to this check yet; the number is reported only.
+5. **Rudder for crosswind.** The deflection that balances `Cn_beta` at the 11.5 degree sideslip of a crosswind of 20 % of takeoff speed (Raymer Sec. 16.5), against the 20 degree limit given there.
+
+The aileron span is also compared with the historical band of Raymer Fig. 6.3 (aileron span ratio against chord ratio; the band is read off the figure, accurate to about 0.02). Elevator and rudder chord ratios are compared with the 25 to 50 % of Raymer Sec. 6.6. Sweep, adverse yaw, aileron reversal, engine-out rudder and rotation elevator sizing are not included.
+
 ## Checks
 
 Each value is compared with a textbook range: tail volumes within 30 % of the class value (Raymer), static margin (Raymer Ch. 16: transports 5 to 10 %, general aviation up to about 19 %, relaxed-stability fighters 0 to -15 % with a flight control system), Cn_beta above zero (MIL-HDBK-1797, FAR 23/25; Nicolai: 0.08 to 0.17 per rad for transports) and Cl_beta and Cm_alpha in the ranges of Nicolai's example aircraft. A value outside its range is flagged; a negative margin, Cn_beta <= 0 or Cl_beta >= 0 is a failure. The ranges are guidance, not a compliance finding.
