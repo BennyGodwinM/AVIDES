@@ -8,6 +8,7 @@ mod pareto_cmd;
 mod prop_cmd;
 mod tools_cmd;
 mod trade_cmd;
+mod uncertainty_cmd;
 mod versions_cmd;
 use clap::{Parser, Subcommand, ValueEnum};
 use std::{fs, path::PathBuf, process::ExitCode};
@@ -188,6 +189,8 @@ enum Cmd {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Uncertainty analysis: seeded Monte Carlo / Latin hypercube over the project's `[uncertainty]` inputs, feasibility of a fixed design and the robust design point.
+    Uncertainty(uncertainty_cmd::UncertaintyArgs),
     /// Design snapshots (`<project>.acd-snapshots/`): save, list, show, restore, delete.
     Snapshot(versions_cmd::SnapshotArgs),
     /// Compare two project files or snapshots (`a.toml` or `project.toml@name`): inputs, results, causes.
@@ -518,6 +521,7 @@ fn run(cli: Cli) -> Result<(), String> {
             Ok(())
         }
         Cmd::Tools(a) => tools_cmd::run(a),
+        Cmd::Uncertainty(a) => uncertainty_cmd::run(a),
         Cmd::Snapshot(a) => versions_cmd::run_snapshot(a),
         Cmd::Diff(a) => versions_cmd::run_diff(a),
         Cmd::Prop(a) => prop_cmd::run(a),
@@ -923,6 +927,21 @@ fn run(cli: Cli) -> Result<(), String> {
                     }
                 }
             }
+            if let Some(perf) = &s.performance {
+                if let Some(pr) = &perf.payload_range {
+                    println!(
+                        "\nPayload-range (Breguet cruise at {:.1} km, {:.0} m/s; tank capacity is a placeholder)",
+                        pr.altitude_m / 1000.0,
+                        pr.speed_ms
+                    );
+                    for l in pr.lines() {
+                        println!("  {l}");
+                    }
+                }
+                if let Some(m) = &perf.ps_map {
+                    println!("\n{}", m.summary());
+                }
+            }
             if let Some(st) = &s.stability {
                 println!("\nStatic stability (design level)");
                 for (k, v) in st.rows() {
@@ -961,6 +980,25 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
             }
+            if let Some(b) = &s.landing_gear {
+                println!("\nLanding gear");
+                for (k, v) in b.rows() {
+                    println!("  {k:<30} {v}");
+                }
+                for c in b
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
+                }
+            }
             let out_dir = out.clone();
             if let Some(dir) = out.filter(|_| format.is_none()) {
                 fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -974,8 +1012,16 @@ fn run(cli: Cli) -> Result<(), String> {
                 )?;
                 w("curve.csv", curve_csv(&s))?;
                 w("surface.csv", surface_csv(&s))?;
+                if let Some(perf) = &s.performance {
+                    if let Some(pr) = &perf.payload_range {
+                        w("payload_range.csv", pr.csv())?;
+                    }
+                    if let Some(m) = &perf.ps_map {
+                        w("ps_map.csv", m.csv())?;
+                    }
+                }
                 println!(
-                    "wrote report.html, solution.json, curve.csv, surface.csv to {}",
+                    "wrote report.html, solution.json, curve.csv, surface.csv (and payload_range.csv, ps_map.csv when charts exist) to {}",
                     dir.display()
                 );
             }

@@ -165,8 +165,11 @@ Design-level static stability and tail sizing, reported with the design point (C
 | `htail_aspect_ratio`, `vtail_aspect_ratio`, `tail_sweep_quarter_deg`, `tail_efficiency` | Tail lift slopes and dynamic pressure ratio |
 | `fuselage_length_m`, `fuselage_diameter_m`, `tail_arm_fuselage_frac` | Fuselage (0 derives from the span) and tail arm over fuselage length (Raymer: 0.6 front propeller, 0.5 to 0.55 wing engines, 0.45 to 0.5 aft engines) |
 | `wing_ac_mac`, `cg_mac` | Wing aerodynamic centre and CG as fractions of the MAC |
+| `aileron_chord_ratio`, `elevator_chord_ratio`, `rudder_chord_ratio` | Control surface chord over surface chord; 0 takes the class value (Raymer Table 6.5, Roskam Part II Table 8.3b) |
+| `aileron_span_inner`, `aileron_span_outer`, `aileron_deflection_deg` | Aileron span stations (fractions of the semispan; defaults 0.5 and 0.9) and deflection for the helix angle check (default 20, placeholder) |
+| `tail_control_span`, `tail_taper` | Elevator and rudder span as a fraction of the tail span (default 0.9) and tail taper (default 0.5) |
 
-Outputs: tail areas, neutral point, static margin, aft CG limit, Cm_alpha, Cn_beta, Cl_beta, and checks against textbook ranges. See [Static stability](../workflow/stability.md) and `examples/stability_light.toml`.
+Outputs: tail areas, neutral point, static margin, aft CG limit, Cm_alpha, Cn_beta, Cl_beta, control surface areas and chord ratios, aileron Cl_da and helix angle, rudder deflection for the crosswind sideslip, and checks against textbook ranges. See [Static stability](../workflow/stability.md) and `examples/stability_light.toml`.
 
 ## `[environment]` (optional)
 
@@ -199,6 +202,22 @@ Weight and balance, report only (CLI, HTML report with the CG envelope plot, JSO
 | `[[balance.crew]]`, `[[balance.payload]]` | `fraction` of `masses.payload` or absolute `mass`, plus a station |
 | `[[balance.fuel_tank]]` | Tanks in burn order: `fraction` of the sized fuel, plus a station |
 
+## `[landing_gear]` (optional)
+
+Landing gear layout checks, report only (CLI, HTML report, JSON, `landing_gear.csv`). See [Landing gear checks](../workflow/landing-gear.md) and `examples/landing_gear_light.toml`.
+
+| Key | Meaning |
+|---|---|
+| `config` | `tricycle` (default) or `taildragger` |
+| `main_station`, `nose_station` or `tail_station`, `track`, `cg_height` | Required geometry: stations from the `[balance]` datum, main wheel track, static CG height above the ground |
+| `cg_forward_station`, `cg_aft_station` | CG range; omitted: the most forward and aft CG of `[balance]` |
+| `main_wheels_per_strut`, `nose_wheels` | Wheel counts (defaults 1) |
+| `tire_class`, `rough_field` | Raymer Table 11.1 class (`general_aviation`, `business_twin`, `transport`, `fighter`); rough field: tires +30 % and 50 deg overturn limit |
+| `far25_margin`, `growth_margin` | 7 % FAR 25 wheel-load margin; growth margin (0.25 is common) |
+| `rotation_angle_deg`, `tail_strike_station`, `tail_strike_height`, `strut_stroke` | Tail clearance (tricycle): attitude to clear and the lowest tail point |
+| `wingtip_height`, `wing_span` | Lateral clearance; the span defaults to `[stability]` |
+| `main_tire_diameter`, `main_tire_width`, `main_tire_rated_load_kg`, `main_tire_pressure_kpa`, `surface` | Optional selected tire and surface for the rating and flotation first look |
+
 ## Optional tables for higher fidelity
 
 | Table | Purpose |
@@ -220,6 +239,9 @@ solver; used by `acd tools` and the Tools tab. See [Using the tools](../external
 
 Ignored by `acd`; see [The `[mdo]` table](mdo-table.md).
 
+## `[uncertainty]` (optional)
+
+Input distributions for `acd uncertainty` and the Uncertainty tab; ignored by the solver. See [The `[uncertainty]` table](uncertainty-table.md).
 ## `[oml]` (optional)
 
 Designer overrides for `acd oml`; ignored by the solver and the Python engine. Every key is optional and unknown keys are

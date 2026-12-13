@@ -10,7 +10,9 @@ optimizing
 reports
 calibration
 stability
+performance-charts
 balance
+landing-gear
 aircraft-database
 import
 ../requirements-library
