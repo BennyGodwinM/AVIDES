@@ -122,53 +122,74 @@ pub struct OmlResponse {
 
 #[derive(Default)]
 struct OmlSlot {
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pending: Mutex<Option<OmlRequest>>,
+    #[cfg(not(target_arch = "wasm32"))]
     wake: Condvar,
 }
 
-/// Latest-wins background worker for the Layout / OML tab, same scheme as [`Worker`].
+fn oml_design(req: OmlRequest) -> OmlResponse {
+    let t0 = Instant::now();
+    let design = acd_oml::OmlInputs::from_solution(&req.project, &req.solution, req.overrides)
+        .map(|i| Box::new(acd_oml::design(&i)));
+    OmlResponse {
+        generation: req.generation,
+        design,
+        elapsed: t0.elapsed(),
+    }
+}
+
+/// Latest-wins background worker for the Layout / OML tab, same scheme as [`Worker`]
+/// (solved on the UI thread in the browser build, which has no threads).
 pub struct OmlWorker {
     slot: Arc<OmlSlot>,
     pub rx: mpsc::Receiver<OmlResponse>,
+    #[cfg(target_arch = "wasm32")]
+    tx: mpsc::Sender<OmlResponse>,
 }
 
 impl OmlWorker {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn spawn(ctx: eframe::egui::Context) -> OmlWorker {
         let slot = Arc::new(OmlSlot::default());
         let (tx, rx) = mpsc::channel();
         let s = slot.clone();
-        std::thread::Builder::new()
-            .name("oml-worker".into())
-            .spawn(move || loop {
-                let req = {
-                    let mut g = s.pending.lock().unwrap();
-                    while g.is_none() {
-                        g = s.wake.wait(g).unwrap();
-                    }
-                    g.take().unwrap()
-                };
-                let t0 = Instant::now();
-                let design =
-                    acd_oml::OmlInputs::from_solution(&req.project, &req.solution, req.overrides)
-                        .map(|i| Box::new(acd_oml::design(&i)));
-                if tx
-                    .send(OmlResponse {
-                        generation: req.generation,
-                        design,
-                        elapsed: t0.elapsed(),
-                    })
-                    .is_err()
-                {
-                    return;
+        crate::plat::spawn("oml-worker", move || loop {
+            let req = {
+                let mut g = s.pending.lock().unwrap();
+                while g.is_none() {
+                    g = s.wake.wait(g).unwrap();
                 }
-                ctx.request_repaint();
-            })
-            .expect("spawn oml worker");
+                g.take().unwrap()
+            };
+            if tx.send(oml_design(req)).is_err() {
+                return;
+            }
+            ctx.request_repaint();
+        });
         OmlWorker { slot, rx }
     }
 
+    #[cfg(target_arch = "wasm32")]
+    pub fn spawn(_ctx: eframe::egui::Context) -> OmlWorker {
+        let (tx, rx) = mpsc::channel();
+        OmlWorker {
+            slot: Arc::new(OmlSlot::default()),
+            rx,
+            tx,
+        }
+    }
+
     pub fn post(&self, r: OmlRequest) {
-        *self.slot.pending.lock().unwrap() = Some(r);
-        self.slot.wake.notify_one();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            *self.slot.pending.lock().unwrap() = Some(r);
+            self.slot.wake.notify_one();
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = &self.slot;
+            let _ = self.tx.send(oml_design(r));
+        }
     }
 }
