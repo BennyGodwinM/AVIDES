@@ -472,6 +472,7 @@ enum Act {
     Down(usize),
     Dup(usize),
     Del(usize),
+    Move(usize, usize),
 }
 
 fn apply_act<T: Clone>(v: &mut Vec<T>, a: Act) -> bool {
@@ -484,6 +485,10 @@ fn apply_act<T: Clone>(v: &mut Vec<T>, a: Act) -> bool {
         }
         Act::Del(i) => {
             v.remove(i);
+        }
+        Act::Move(from, to) if from != to && from < v.len() && to < v.len() => {
+            let x = v.remove(from);
+            v.insert(to, x);
         }
         _ => return false,
     }
@@ -519,15 +524,170 @@ fn seg_name(s: &mut Segment) -> &mut String {
     match s {
         Segment::Fixed { name, .. }
         | Segment::Cruise { name, .. }
-        | Segment::Loiter { name, .. } => name,
+        | Segment::Loiter { name, .. }
+        | Segment::Climb { name, .. }
+        | Segment::Combat { name, .. }
+        | Segment::Hover { name, .. } => name,
     }
 }
 
-const SEG_COLORS: [Color32; 3] = [
+const SEG_COLORS: [Color32; 6] = [
     Color32::from_rgb(120, 130, 150),
     Color32::from_rgb(70, 150, 220),
     Color32::from_rgb(230, 150, 60),
+    Color32::from_rgb(90, 180, 120),
+    Color32::from_rgb(220, 80, 80),
+    Color32::from_rgb(170, 110, 210),
 ];
+
+fn seg_kind(s: &Segment) -> (&'static str, usize) {
+    match s {
+        Segment::Fixed { .. } => ("fixed", 0),
+        Segment::Cruise { .. } => ("cruise", 1),
+        Segment::Loiter { .. } => ("loiter", 2),
+        Segment::Climb { .. } => ("climb", 3),
+        Segment::Combat { .. } => ("combat", 4),
+        Segment::Hover { .. } => ("hover", 5),
+    }
+}
+
+/// Palette presets: (label, segment). Fixed fractions follow Raymer Eqs. 6.8 and Table 6.1.
+fn seg_presets() -> Vec<(&'static str, Segment)> {
+    let sfc = |x: f64| Qty(x / 3600.0);
+    vec![
+        (
+            "Takeoff",
+            Segment::Fixed {
+                name: "Warm-up, taxi, takeoff".into(),
+                fraction: 0.97,
+            },
+        ),
+        (
+            "Climb",
+            Segment::Climb {
+                name: "Climb and accelerate".into(),
+                mach: 0.8,
+            },
+        ),
+        (
+            "Cruise",
+            Segment::Cruise {
+                name: "Cruise".into(),
+                range: Qty(500_000.0),
+                altitude: Qty(10_000.0),
+                mach: Some(0.8),
+                speed: None,
+                sfc: sfc(0.6),
+            },
+        ),
+        (
+            "Loiter",
+            Segment::Loiter {
+                name: "Loiter".into(),
+                endurance: Qty(1800.0),
+                sfc: sfc(0.6),
+            },
+        ),
+        (
+            "Combat",
+            Segment::Combat {
+                name: "Combat".into(),
+                duration: Qty(120.0),
+                thrust_ratio: 0.8,
+                sfc: sfc(1.8),
+            },
+        ),
+        (
+            "Hover",
+            Segment::Hover {
+                name: "Hover".into(),
+                duration: Qty(60.0),
+                thrust_ratio: 1.0,
+                sfc: sfc(0.5),
+            },
+        ),
+        (
+            "Descent",
+            Segment::Fixed {
+                name: "Descent".into(),
+                fraction: 0.99,
+            },
+        ),
+        (
+            "Landing",
+            Segment::Fixed {
+                name: "Landing, taxi, shutdown".into(),
+                fraction: 0.995,
+            },
+        ),
+    ]
+}
+
+/// Schematic altitude-versus-segment profile: each segment gets equal width, cruise and loiter
+/// set the altitude, climb ramps to the next level, descent and landing ramp down.
+fn profile_plot(ui: &mut Ui, segs: &[Segment]) {
+    let (rect, resp) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 64.0), Sense::hover());
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 3.0, ui.visuals().extreme_bg_color);
+    if segs.is_empty() {
+        return;
+    }
+    let alts: Vec<Option<f64>> = segs
+        .iter()
+        .map(|s| match s {
+            Segment::Cruise { altitude, .. } => Some(altitude.0),
+            _ => None,
+        })
+        .collect();
+    let top = alts.iter().flatten().cloned().fold(1000.0_f64, f64::max);
+    let w = rect.width() / segs.len() as f32;
+    let y = |a: f64| rect.bottom() - 6.0 - (rect.height() - 14.0) * (a / top) as f32;
+    let mut cur = 0.0;
+    let hover = resp.hover_pos();
+    let mut tip = None;
+    for (i, s) in segs.iter().enumerate() {
+        let next_alt = alts[i + 1..]
+            .iter()
+            .flatten()
+            .next()
+            .copied()
+            .unwrap_or(cur);
+        let (a0, a1) = match s {
+            Segment::Climb { .. } => (cur, next_alt),
+            Segment::Cruise { altitude, .. } => (altitude.0, altitude.0),
+            Segment::Fixed { name, .. } => {
+                let n = name.to_lowercase();
+                if n.contains("descent") {
+                    (cur, 0.0)
+                } else if n.contains("landing") {
+                    (0.0, 0.0)
+                } else {
+                    (cur, cur)
+                }
+            }
+            _ => (cur, cur),
+        };
+        cur = a1;
+        let k = seg_kind(s).1;
+        let r = egui::Rect::from_min_max(
+            egui::pos2(rect.left() + w * i as f32, rect.top()),
+            egui::pos2(rect.left() + w * (i + 1) as f32, rect.bottom()),
+        );
+        painter.line_segment(
+            [egui::pos2(r.left(), y(a0)), egui::pos2(r.right(), y(a1))],
+            egui::Stroke::new(3.0_f32, SEG_COLORS[k]),
+        );
+        if hover.is_some_and(|h| r.contains(h)) {
+            painter.rect_filled(r, 0.0, SEG_COLORS[k].gamma_multiply(0.15));
+            let mut n = s.clone();
+            tip = Some(format!("{} ({})", seg_name(&mut n), seg_kind(s).0));
+        }
+    }
+    if let Some(t) = tip {
+        resp.on_hover_text(t);
+    }
+}
 
 pub fn mission(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     // Evaluate at the sweep midpoint: the editor does not know the solved design point.
@@ -546,11 +706,12 @@ pub fn mission(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
         let sys = cx.sys;
         for (i, s) in p.mission.iter_mut().enumerate() {
             ui.push_id(("seg", i), |ui| {
-                egui::Frame::new()
-                    .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
-                    .corner_radius(4.0)
-                    .inner_margin(6.0)
-                    .show(ui, |ui| {
+                let (_, dropped) = ui.dnd_drop_zone::<usize, _>(
+                    egui::Frame::new()
+                        .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
+                        .corner_radius(4.0)
+                        .inner_margin(6.0),
+                    |ui| {
                         let bi = cx
                             .base
                             .get("mission")
@@ -564,11 +725,13 @@ pub fn mission(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                             .unwrap_or(usize::MAX);
                         let pfx = format!("/mission/{bi}");
                         ui.horizontal(|ui| {
-                            let (tag, k) = match s {
-                                Segment::Fixed { .. } => ("fixed", 0),
-                                Segment::Cruise { .. } => ("cruise", 1),
-                                Segment::Loiter { .. } => ("loiter", 2),
-                            };
+                            let (tag, k) = seg_kind(s);
+                            let handle = ui
+                                .dnd_drag_source(egui::Id::new(("seg_drag", i)), i, |ui| {
+                                    ui.label(RichText::new("::").monospace().strong())
+                                })
+                                .response;
+                            handle.on_hover_text("Drag to reorder");
                             ui.label(
                                 RichText::new(format!("{}  {tag}", i + 1))
                                     .color(SEG_COLORS[k])
@@ -639,6 +802,54 @@ pub fn mission(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                                         .typ(0.01 / 3600.0, 2.0 / 3600.0),
                                 );
                             }
+                            Segment::Climb { mach, .. } => {
+                                help::labelled(ui, "Final Mach", "mission.climb");
+                                ch |= num(
+                                    ui,
+                                    cx,
+                                    &format!("{pfx}/mach"),
+                                    mach,
+                                    spec(U::None, Rule::Pos).typ(0.3, 2.0),
+                                );
+                            }
+                            Segment::Combat {
+                                duration,
+                                thrust_ratio,
+                                sfc,
+                                ..
+                            }
+                            | Segment::Hover {
+                                duration,
+                                thrust_ratio,
+                                sfc,
+                                ..
+                            } => {
+                                help::labelled(ui, "Duration", "mission.combat");
+                                ch |= num(
+                                    ui,
+                                    cx,
+                                    &format!("{pfx}/duration"),
+                                    &mut duration.0,
+                                    spec(U::Dim(Dim::Time), Rule::NonNeg),
+                                );
+                                help::labelled(ui, "T/W", "mission.combat");
+                                ch |= num(
+                                    ui,
+                                    cx,
+                                    &format!("{pfx}/thrust_ratio"),
+                                    thrust_ratio,
+                                    spec(U::None, Rule::Pos).typ(0.3, 1.5),
+                                );
+                                help::labelled(ui, "SFC", "mission.sfc");
+                                ch |= num(
+                                    ui,
+                                    cx,
+                                    &format!("{pfx}/sfc"),
+                                    &mut sfc.0,
+                                    spec(U::Dim(Dim::Sfc), Rule::NonNeg)
+                                        .typ(0.01 / 3600.0, 2.0 / 3600.0),
+                                );
+                            }
                             Segment::Loiter { endurance, sfc, .. } => {
                                 help::labelled(ui, "Endurance", "mission.endurance");
                                 ch |= num(
@@ -659,7 +870,11 @@ pub fn mission(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                                 );
                             }
                         });
-                    });
+                    },
+                );
+                if let Some(from) = dropped {
+                    act = act.take().or(Some(Act::Move(*from, i)));
+                }
             });
             ui.add_space(3.0);
         }
@@ -668,36 +883,22 @@ pub fn mission(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
         }
         ui.horizontal(|ui| {
             ui.label("Add segment:");
-            if ui.button("+ Fixed").clicked() {
-                p.mission.push(Segment::Fixed {
-                    name: "Segment".into(),
-                    fraction: 0.99,
-                });
-                ch = true;
-            }
-            if ui.button("+ Cruise").clicked() {
-                p.mission.push(Segment::Cruise {
-                    name: "Cruise".into(),
-                    range: Qty(500_000.0),
-                    altitude: Qty(10_000.0),
-                    mach: Some(0.8),
-                    speed: None,
-                    sfc: Qty(0.6 / 3600.0),
-                });
-                ch = true;
-            }
-            if ui.button("+ Loiter").clicked() {
-                p.mission.push(Segment::Loiter {
-                    name: "Loiter".into(),
-                    endurance: Qty(1800.0),
-                    sfc: Qty(0.6 / 3600.0),
-                });
-                ch = true;
+            for (label, seg) in seg_presets() {
+                let c = SEG_COLORS[seg_kind(&seg).1];
+                if ui
+                    .add(egui::Button::new(RichText::new(label).color(c)).small())
+                    .clicked()
+                {
+                    p.mission.push(seg);
+                    ch = true;
+                }
             }
             help::tip(ui, "mission.segments");
         });
         // Live totals and a bar showing where the fuel goes.
         ui.add_space(4.0);
+        profile_plot(ui, &p.mission);
+        ui.add_space(2.0);
         ui.label(
             RichText::new(format!(
                 "Fuel fraction {:.3} (burn {:.3} × reserve {:.2}) · end/start weight {:.3} · evaluated at W/S = {}",
