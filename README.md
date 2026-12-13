@@ -13,6 +13,12 @@
 
 # AVIDES: Air Vehicle Integrated DEsign Synthesis
 
+**Air Vehicle Integrated DEsign Synthesis**
+
+> Free, open-source aircraft sizing and multidisciplinary optimization, from the constraint diagram to a closed, traceable design, with a Rust core, an OpenMDAO engine and a desktop app.
+
+[**User guide**](https://bennygodwinm.github.io/AVIDES/) · [Roadmap](https://bennygodwinm.github.io/AVIDES/roadmap/) · [Releases](https://github.com/BennyGodwinM/AVIDES/releases) · [Changelog](CHANGELOG.md)
+
 AVIDES is a free, open-source tool for the conceptual and preliminary design of aircraft. It starts where
 the textbooks start, with a **constraint diagram** (thrust-to-weight against wing loading), closes the weight
 of the aircraft over a mission, and then grows into full **multidisciplinary design optimization** (MDO) with
@@ -384,7 +390,9 @@ Issues and pull requests are welcome. Please read [`docs/development/contributin
 first. In short:
 
 - Keep pull requests small and linked to an issue and a milestone.
-- Add a line to [`CHANGELOG.md`](CHANGELOG.md) under **Unreleased**.
+- Add one changelog fragment, `changelog.d/<slug>.<added|changed|fixed|removed>.md`, with the plain user-facing line
+  (see [`changelog.d/README.md`](changelog.d/README.md)); do not edit `CHANGELOG.md` itself. Docs-only or internal
+  PRs take the `skip-changelog` label instead.
 - Update the user guide in `docs/` for any user-facing change; the **Docs gate** check fails code changes
   without a `docs/` change unless the PR carries the `docs-none` label.
 - `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test --workspace` and `python -m pytest python` must pass.

@@ -20,6 +20,7 @@
 //! layout.figure_of_merit layout.lift_power_specific layout.cd0_factor layout.k1_factor layout.cl_max_factor
 //! layout.delta_cd0 layout.mass_factor layout.lift_system_fraction
 //! weights.model weights.class weights.options weights.raymer_custom weights.roskam_custom
+//! weights.technology
 //! weights.reference_loading weights.reference_wing_loading
 //! presets.picker presets.user presets.diff presets.import_export
 
@@ -322,6 +323,7 @@ pub fn show(
             edited |= sections::sweep(ui, &cx, project);
             edited |= sections::layout(ui, &cx, project);
             edited |= sections::weights(ui, &cx, project);
+            edited |= sections::technology(ui, &cx, project);
             edited |= sections::cost(ui, &cx, project);
             edited |= sections::survivability(ui, &cx, project);
             edited |= sections::stores(ui, &cx, project);
@@ -640,7 +642,7 @@ fn side_panel(state: &mut State, ui: &mut egui::Ui, _units: UnitSystem) -> SideA
                 if ui.add_enabled(has, egui::Button::new("Export")).clicked() {
                     act = SideAction::Export(path);
                 }
-                #[cfg(windows)]
+                #[cfg(any(windows, target_os = "macos"))]
                 {
                     if ui.button("Browse…").clicked() {
                         if let Some(p) = rfd::FileDialog::new()

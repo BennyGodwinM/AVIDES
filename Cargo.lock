@@ -20,11 +20,12 @@ checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 
 [[package]]
 name = "acd"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "acd-fleet",
  "acd-mdo",
+ "acd-oml",
  "acd-prop",
  "acd-report",
  "acd-tools",
@@ -37,7 +38,7 @@ dependencies = [
 
 [[package]]
 name = "acd-bench"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "criterion",
@@ -47,7 +48,7 @@ dependencies = [
 
 [[package]]
 name = "acd-core"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-requirements",
  "rayon",
@@ -59,7 +60,7 @@ dependencies = [
 
 [[package]]
 name = "acd-fleet"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "serde",
@@ -67,8 +68,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "acd-ios"
+version = "0.6.0"
+dependencies = [
+ "acd-ui",
+]
+
+[[package]]
 name = "acd-mdo"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "acd-opt",
@@ -77,28 +85,30 @@ dependencies = [
  "serde_json",
  "thiserror 1.0.69",
  "toml",
+ "web-time",
 ]
 
 [[package]]
 name = "acd-oml"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "serde",
  "serde_json",
  "thiserror 1.0.69",
+ "toml",
 ]
 
 [[package]]
 name = "acd-opt"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "thiserror 1.0.69",
 ]
 
 [[package]]
 name = "acd-prop"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "rayon",
@@ -110,7 +120,7 @@ dependencies = [
 
 [[package]]
 name = "acd-report"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "acd-requirements",
@@ -122,7 +132,7 @@ dependencies = [
 
 [[package]]
 name = "acd-requirements"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "serde",
@@ -132,7 +142,7 @@ dependencies = [
 
 [[package]]
 name = "acd-tools"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "roxmltree",
@@ -144,7 +154,7 @@ dependencies = [
 
 [[package]]
 name = "acd-ui"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "acd-mdo",
@@ -155,15 +165,20 @@ dependencies = [
  "acd-update",
  "eframe",
  "egui_plot",
+ "png 0.17.16",
  "rfd",
  "serde",
  "serde_json",
  "toml",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
 ]
 
 [[package]]
 name = "acd-update"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -173,7 +188,7 @@ dependencies = [
 
 [[package]]
 name = "acd-validation"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "rayon",
@@ -183,7 +198,7 @@ dependencies = [
 
 [[package]]
 name = "acd-versions"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "proptest",
@@ -1210,6 +1225,7 @@ dependencies = [
  "objc2-foundation 0.2.2",
  "parking_lot",
  "percent-encoding",
+ "pollster",
  "profiling",
  "raw-window-handle",
  "static_assertions",
@@ -1217,6 +1233,7 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "web-time",
+ "wgpu",
  "windows-sys 0.61.2",
  "winit",
 ]
@@ -1898,7 +1915,7 @@ dependencies = [
  "byteorder-lite",
  "moxcms",
  "num-traits",
- "png",
+ "png 0.18.1",
  "tiff",
 ]
 
@@ -2657,6 +2674,19 @@ name = "plain"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
+
+[[package]]
+name = "png"
+version = "0.17.16"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "82151a2fc869e011c153adc57cf2789ccb8d9906ce52c0b39a6b5697749d7526"
+dependencies = [
+ "bitflags 1.3.2",
+ "crc32fast",
+ "fdeflate",
+ "flate2",
+ "miniz_oxide 0.8.9",
+]
 
 [[package]]
 name = "png"

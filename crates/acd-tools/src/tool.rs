@@ -330,14 +330,13 @@ mod search_tests {
 
     #[test]
     fn macos_order_bundle_path_homebrew() {
-        let exe = Path::new("/Applications/Aircraft Constraint Designer.app/Contents/MacOS/acd-ui");
+        let exe = Path::new("/Applications/AVIDES.app/Contents/MacOS/acd-ui");
         let d = search_dirs(
             Some(exe),
             Some(std::env::join_paths(["/usr/bin", "/usr/local/bin"]).unwrap()),
             true,
         );
-        let res =
-            Path::new("/Applications/Aircraft Constraint Designer.app/Contents/Resources/tools");
+        let res = Path::new("/Applications/AVIDES.app/Contents/Resources/tools");
         assert_eq!(d[0], Path::new("/usr/bin"));
         assert_eq!(d[1], Path::new("/usr/local/bin"));
         assert_eq!(d[2], res.join("su2/bin"));
