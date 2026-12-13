@@ -44,6 +44,13 @@ enum Cmd {
     },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
+    /// Report-only subsystems first look from the `[subsystems]` table: fuel tanks and fuel CG travel.
+    Subsystems {
+        project: PathBuf,
+        /// Print the report as JSON instead of text.
+        #[arg(long)]
+        json: bool,
+    },
     /// Check a project file without solving it.
     Check { project: PathBuf },
     /// Print the bundled example project to stdout.
@@ -223,6 +230,29 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Tools(a) => tools_cmd::run(a),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
+        Cmd::Subsystems { project, json } => {
+            let p = load(&project)?;
+            let ss = p
+                .subsystems
+                .as_ref()
+                .ok_or("the project has no [subsystems] table")?;
+            // The sized design point supplies the fuel mass and takeoff mass the table leaves out.
+            let sol = solve(&p);
+            let sizing = acd_core::subsystems::Sizing {
+                w0_kg: sol.design.as_ref().map(|d| d.sized.w0),
+                fuel_kg: sol.design.as_ref().map(|d| d.sized.fuel),
+            };
+            let r = ss.report(sizing)?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?
+                );
+            } else {
+                print!("{}", r.format_text());
+            }
+            Ok(())
+        }
         Cmd::Check { project } => {
             let p = load(&project)?;
             println!(

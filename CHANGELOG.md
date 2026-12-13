@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- Subsystems first look, fuel system (report only): `[subsystems]` project table and `acd subsystems project.toml [--json]`. Fuel tank volume from fuel mass and density (Raymer Table 10.5 grades, 15 degC), usable fractions by tank type (85/92/77/83 percent), expansion and trapped-fuel allowances, tank burn sequence with the fuel CG at each burn fraction and the CG travel, fuel pump capacity (1.5 times maximum fuel flow, Roskam Part IV Eq. 5.1) and fuel-system weight by Raymer Eqs. 15.34/15.53 and Roskam Part V Eqs. 6.15/6.23. Fuel and takeoff mass default to the sized design point. Example: `examples/subsystems_light_twin.toml`.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
