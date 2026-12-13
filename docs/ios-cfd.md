@@ -161,6 +161,27 @@ Recommendation: option 1 or 4 for the App Store; keep the in-process Gmsh build 
 
 ## Measured results
 
-See the `ios-cfd` workflow run summary on PR 139 and the table below; filled in from CI.
+From the `ios-cfd` workflow on GitHub-hosted `macos-15` runners (Xcode 16.4, Gmsh 4.15.2, SU2 8.6.0). All three
+platforms build; the smoke case runs on the host (macOS arm64) build, **not on an iPad or the iOS simulator**.
 
-RESULTS_PLACEHOLDER
+| Item | Size |
+|---|---|
+| `libgmsh.a` (arm64, OCC off) | 28.9 MB |
+| `libSU2core.a` + `libSU2Common.a` | 12.9 MB + 5.4 MB |
+| `libacd_cfd.a` merged (device / simulator / macOS) | 47.6 / 47.6 / 47.6 MB (static archive, before dead-stripping) |
+| Smoke executable, dead-stripped, Gmsh and SU2 linked | 19.1 MB (macOS). The iOS app contribution is expected to be similar, before compression. |
+
+Build time on a 3-core runner: about 10 minutes per platform from a cold cache.
+
+Smoke case (`ios/cfd/smoke/`): NACA0012, 2D Euler, M 0.8, alpha 1.25 deg. Gmsh built the mesh through its C++ API
+(1586 nodes, built-in kernel, no OpenCASCADE), SU2 ran in-process to its residual target (density residual 10^-6.05)
+in 88 iterations, 0.74 s wall time, 21.9 MB peak resident memory. Result CL 0.372, CD 0.0147. The mesh is very
+coarse, so these are not the converged reference values (about CL 0.33, CD 0.023 from the SU2 tutorial's finer
+mesh); the point is that both libraries run in one process and give a plausible answer.
+
+Not measured: running on the iOS simulator or a device, a 3D wing, memory on large meshes, OpenMP, the effect of
+`-Dcpu-arch=` on NEON vectorisation, App Store acceptance.
+
+Fixes needed to get here (all in `ios/cfd/build.sh`): Gmsh calls `system()`, which the iOS SDK marks unavailable,
+so those calls are renamed to a stub; Gmsh's Kbipack needs GMP (off); the SU2 `main` is renamed with C++ linkage;
+one include path in SU2 8.6.0 only resolves with a `SU2_CFD/Common` symlink.
