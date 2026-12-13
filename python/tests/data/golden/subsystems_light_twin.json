@@ -156,6 +156,58 @@
    "lapse": "piston"
   },
   "subsystems": {
+   "electrical": {
+    "avionics_weight_kg": 25.0,
+    "battery_minutes": 30.0,
+    "battery_usable_fraction": 0.8,
+    "battery_wh_per_kg": 150.0,
+    "generator_derating": 1.0,
+    "generator_kva": 3.0,
+    "loads": [
+     {
+      "cruise": 900.0,
+      "descent_land": 900.0,
+      "essential": true,
+      "ground_loading": 0.0,
+      "name": "avionics",
+      "start": 300.0,
+      "takeoff_climb": 900.0,
+      "taxi": 600.0
+     },
+     {
+      "cruise": 120.0,
+      "descent_land": 250.0,
+      "essential": false,
+      "ground_loading": 0.0,
+      "name": "lighting",
+      "start": 0.0,
+      "takeoff_climb": 250.0,
+      "taxi": 250.0
+     },
+     {
+      "cruise": 0.0,
+      "descent_land": 0.0,
+      "essential": false,
+      "ground_loading": 0.0,
+      "name": "engine start",
+      "start": 2400.0,
+      "takeoff_climb": 0.0,
+      "taxi": 0.0
+     },
+     {
+      "cruise": 400.0,
+      "descent_land": 400.0,
+      "essential": false,
+      "ground_loading": 0.0,
+      "name": "pitot and cabin heat",
+      "start": 0.0,
+      "takeoff_climb": 400.0,
+      "taxi": 0.0
+     }
+    ],
+    "power_factor": 0.8,
+    "routing_length_m": 6.0
+   },
    "engines": 2,
    "fuel": {
     "density_kg_m3": null,
@@ -189,7 +241,35 @@
     ],
     "trapped_fraction": 0.01
    },
+   "hydraulics": {
+    "control_functions": 5.0,
+    "design_mach": 0.25,
+    "fuselage_length_m": null,
+    "k_h": 0.05,
+    "loads": [
+     {
+      "flow_l_min": 4.0,
+      "name": "landing gear",
+      "phases": [
+       "descent_land"
+      ]
+     },
+     {
+      "flow_l_min": 2.0,
+      "name": "flaps",
+      "phases": [
+       "takeoff_climb",
+       "descent_land"
+      ]
+     }
+    ],
+    "pressure_mpa": 10.3,
+    "pump_efficiency": 0.85,
+    "pumps": 1,
+    "span_m": null
+   },
    "mtow_kg": null,
+   "thermal": null,
    "weight_basis": "ga"
   },
   "sweep": {
