@@ -105,6 +105,7 @@ dependencies = [
  "acd-core",
  "acd-mdo",
  "acd-report",
+ "acd-requirements",
  "acd-tools",
  "acd-update",
  "eframe",
