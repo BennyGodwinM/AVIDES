@@ -39,7 +39,7 @@ See [the plan](plan.md) for the intended design.
 
 The `su2` tool turns the sizing result into a half wing (taper, sweep and thickness from `[tools.inputs]`, NACA 00xx section, symmetry plane at the root), meshes it with Gmsh into `wing.su2`, runs `SU2_CFD` once per angle in `[tools.cfd] alphas_deg` and reads the last row of each `history_*.csv`. With three or more angles it fits CD = CD0 + k1 CL^2 and reports `cd0_pressure`, `k1`, `cl_alpha_per_deg`, `oswald_e` and, with `add_friction = true`, an estimated skin friction so that `cd0` is a total. Mach number defaults to the model's speed and altitude.
 
-Install SU2 and Gmsh yourself (both are separate programs; SU2 is LGPL and is only ever run as an executable). Point `[tools.su2] path` at `SU2_CFD` and `[tools.su2] helper_path` at `gmsh` (or put both on PATH). If either is missing the run stops with a message naming it.
+Install SU2 and Gmsh yourself (both are separate programs; SU2 is LGPL and is only ever run as an executable). On macOS the app bundle carries both under `Aircraft Constraint Designer.app/Contents/Resources/tools/{su2,gmsh}/bin` and finds them there on its own; otherwise it searches PATH, `/opt/homebrew/bin` and `/usr/local/bin` (`brew install gmsh`). The bundled SU2 is the official x86_64 build and runs under Rosetta 2 on Apple silicon. Point `[tools.su2] path` at `SU2_CFD` and `[tools.su2] helper_path` at `gmsh` (or put both on PATH). If either is missing the run stops with a message naming it.
 
 ```toml
 [tools.su2]
@@ -50,6 +50,7 @@ timeout_s = 3600
 alphas_deg = [-2.0, 0.0, 2.0, 4.0]
 iterations = 400
 chord_elements = 24
+# macOS: path = "/opt/homebrew/bin/SU2_CFD", helper_path = "/opt/homebrew/bin/gmsh"
 ```
 
 Limits: wing only (no fuselage, tail, nacelles), inviscid Euler (no boundary layer, so friction is estimated), and the first version has not been run against a real SU2 build in the project's test environment.
