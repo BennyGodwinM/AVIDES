@@ -73,6 +73,8 @@ pub struct State {
     apply_on_finish: bool,
     /// A CFD polar waiting for the app to store it in the project (taken by `take_cfd_polar`).
     cfd_polar: Option<acd_core::aero_cfd::AeroCfd>,
+    /// The OpenMDAO analysis tools group (Python engine).
+    analysis: crate::tab_analysis::State,
 }
 
 impl Default for State {
@@ -103,6 +105,7 @@ impl Default for State {
             autorun_pending: std::env::var_os("ACD_UI_AUTORUN").is_some(),
             apply_on_finish: true,
             cfd_polar: None,
+            analysis: Default::default(),
         }
     }
 }
@@ -126,6 +129,11 @@ pub fn cfd_polar_from(r: &ToolResult) -> Option<acd_core::aero_cfd::AeroCfd> {
 }
 
 impl State {
+    /// A project with analysis-tool suggestions applied, and the status message for it.
+    pub fn take_suggested_project(&mut self) -> Option<(acd_core::Project, String)> {
+        self.analysis.take_applied()
+    }
+
     /// A polar the user asked to apply; the app stores it in the project.
     pub fn take_cfd_polar(&mut self) -> Option<acd_core::aero_cfd::AeroCfd> {
         self.cfd_polar.take()
@@ -404,6 +412,8 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         .show_inside(ui, |ui| log_panel(state, ui));
     egui::CentralPanel::default().show_inside(ui, |ui| {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            crate::tab_analysis::show(&mut state.analysis, ui, ctx);
+            ui.separator();
             ui.horizontal(|ui| {
                 ui.heading("External analysis tools");
                 if state.detecting {

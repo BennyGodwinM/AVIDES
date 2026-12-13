@@ -99,3 +99,11 @@ fn all_classes_run() {
         check(&run(f));
     }
 }
+
+#[test]
+fn airlifter_gear_loads_stay_in_range() {
+    let d = run("tactical_airlifter.toml");
+    let g = &d.report.gear;
+    assert!(g.nose_load_fwd_cg <= 0.20, "{g:?}");
+    assert!(g.nose_load_aft_cg >= 0.05, "{g:?}");
+}
