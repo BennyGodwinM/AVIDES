@@ -39,6 +39,8 @@ The bundled projects (`examples\fighter.toml`, `turboprop_trainer.toml`, `tactic
 | `turbojet` | `throttle_ratio` (1.0), `military` (false) |
 | `propeller` | `eta` (0.8), `lapse` (`"piston"` or `"pressure_ratio"`; default `"piston"`) |
 
+Every kind also accepts an optional `engine = "<id>"` from the bundled engine catalog (`acd engines`). It must suit the kind (a turbofan for `high_bypass` and the low-bypass kinds, a turbojet for `turbojet`, a turboprop or piston engine for `propeller`). Report only: the report shows the engine and its scale factor and never changes the sizing. The engine count comes from `[installation] engines` (default 1). See [Engine catalog](../workflow/engine-catalog.md).
+
 ## `[masses]`
 
 | Key | Default | Meaning |
@@ -145,7 +147,7 @@ Propulsion integration first look, report only (jets); read by `acd install`. Ke
 
 ## `[subsystems]` (optional)
 
-Subsystems first look, report only; read by `acd subsystems`. Keys: `mtow_kg` (default: the sized takeoff mass), `engines`, `weight_basis` (`transport` or `ga`), and an optional `[subsystems.fuel]` table with `kind` (`avgas`, `jet_a1`, `jp4`, `jp5`, `jp8`, `jp10`), `density_kg_m3`, `fuel_mass_kg` (default: the sized fuel), `trapped_fraction`, `expansion_fraction`, `max_fuel_flow_kg_s`, `loading`, and `[[subsystems.fuel.tanks]]` (`name`, `kind` of `wing_integral`, `wing_bladder`, `fuselage_integral` or `fuselage_bladder`, `volume_m3`, `x_cg_m`, `burn_group`). `[subsystems.electrical]` takes loads in VA by flight phase (`[[subsystems.electrical.loads]]`, with `essential`), `generator_kva`, `routing_length_m` and `avionics_weight_kg`, and reports peak and essential load, generators and battery needed, and system weight. `[subsystems.hydraulics]` takes `pressure_mpa`, `pumps`, `design_mach`, `k_h` and `[[subsystems.hydraulics.loads]]` (`flow_l_min`, optional `phases`). It never affects sizing. Example: `examples/subsystems_light_twin.toml`.
+Subsystems first look, report only; read by `acd subsystems`. Keys: `mtow_kg` (default: the sized takeoff mass), `engines`, `weight_basis` (`transport` or `ga`), and an optional `[subsystems.fuel]` table with `kind` (`avgas`, `jet_a1`, `jp4`, `jp5`, `jp8`, `jp10`), `density_kg_m3`, `fuel_mass_kg` (default: the sized fuel), `trapped_fraction`, `expansion_fraction`, `max_fuel_flow_kg_s`, `loading`, and `[[subsystems.fuel.tanks]]` (`name`, `kind` of `wing_integral`, `wing_bladder`, `fuselage_integral` or `fuselage_bladder`, `volume_m3`, `x_cg_m`, `burn_group`). `[subsystems.electrical]` takes loads in VA by flight phase (`[[subsystems.electrical.loads]]`, with `essential`), `generator_kva`, `routing_length_m` and `avionics_weight_kg`, and reports peak and essential load, generators and battery needed, and system weight. `[subsystems.hydraulics]` takes `pressure_mpa`, `pumps`, `design_mach`, `k_h` and `[[subsystems.hydraulics.loads]]` (`flow_l_min`, optional `phases`). `[subsystems.thermal]` sums waste heat from `[[subsystems.thermal.sources]]` (`name`, `power_w`, `efficiency`) and an optional `[subsystems.thermal.battery_pack]` (`power_w`, `efficiency`, `mass_kg`, `duration_s`) and sizes a ram-air heat exchanger from `altitude_m`, `speed_m_s`, `delta_isa_k`, `coolant_temp_c`, `effectiveness`, `face_velocity_m_s`, `exit_velocity_ratio`, `fan_pressure_pa`, `fan_efficiency` and `reference_thrust_n`. It never affects sizing. Examples: `examples/subsystems_light_twin.toml`, `examples/subsystems_evtol.toml`.
 
 ## `[stability]` (optional)
 

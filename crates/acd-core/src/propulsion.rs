@@ -19,16 +19,25 @@ pub enum Propulsion {
     HighBypass {
         #[serde(default = "tr_hb")]
         throttle_ratio: f64,
+        /// Catalog engine id (`acd engines`); report-only, see `engine_catalog`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        engine: Option<String>,
     },
     /// Low-bypass mixed-flow turbofan, dry / military power (thrust-based), Eq. (2.54b).
     LowBypassDry {
         #[serde(default = "tr_lb")]
         throttle_ratio: f64,
+        /// Catalog engine id (`acd engines`); report-only, see `engine_catalog`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        engine: Option<String>,
     },
     /// Low-bypass mixed-flow turbofan with afterburner, maximum power (thrust-based), Eq. (2.54a).
     LowBypassMax {
         #[serde(default = "tr_lb")]
         throttle_ratio: f64,
+        /// Catalog engine id (`acd engines`); report-only, see `engine_catalog`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        engine: Option<String>,
     },
     /// Turbojet, Eq. (2.55): `military = false` is maximum (afterburning) power.
     Turbojet {
@@ -36,6 +45,9 @@ pub enum Propulsion {
         throttle_ratio: f64,
         #[serde(default)]
         military: bool,
+        /// Catalog engine id (`acd engines`); report-only, see `engine_catalog`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        engine: Option<String>,
     },
     /// Propeller: the sizing axis becomes power loading P/W.
     Propeller {
@@ -43,6 +55,9 @@ pub enum Propulsion {
         eta: f64,
         #[serde(default)]
         lapse: PropLapse,
+        /// Catalog engine id (`acd engines`); report-only, see `engine_catalog`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        engine: Option<String>,
     },
 }
 
@@ -92,7 +107,9 @@ impl Propulsion {
         let theta0 = a.theta * ram;
         let delta0 = a.delta * ram.powf(3.5);
         match self {
-            Propulsion::HighBypass { throttle_ratio: tr } => {
+            Propulsion::HighBypass {
+                throttle_ratio: tr, ..
+            } => {
                 let base = 1.0 - 0.49 * m.sqrt();
                 if theta0 <= *tr {
                     delta0 * base
@@ -100,14 +117,18 @@ impl Propulsion {
                     delta0 * (base - 3.0 * (theta0 - tr) / (1.5 + m))
                 }
             }
-            Propulsion::LowBypassDry { throttle_ratio: tr } => {
+            Propulsion::LowBypassDry {
+                throttle_ratio: tr, ..
+            } => {
                 if theta0 <= *tr {
                     0.6 * delta0
                 } else {
                     0.6 * delta0 * (1.0 - 3.8 * (theta0 - tr) / theta0)
                 }
             }
-            Propulsion::LowBypassMax { throttle_ratio: tr } => {
+            Propulsion::LowBypassMax {
+                throttle_ratio: tr, ..
+            } => {
                 if theta0 <= *tr {
                     delta0
                 } else {
@@ -117,6 +138,7 @@ impl Propulsion {
             Propulsion::Turbojet {
                 throttle_ratio: tr,
                 military,
+                ..
             } => {
                 let sm = m.sqrt();
                 match (military, theta0 <= *tr) {
@@ -147,10 +169,12 @@ mod tests {
     fn sea_level_static_is_unity_for_max_power() {
         let p = Propulsion::LowBypassMax {
             throttle_ratio: 1.0,
+            engine: None,
         };
         assert!((p.alpha(0.0, 0.0) - 1.0).abs() < 1e-12);
         let h = Propulsion::HighBypass {
             throttle_ratio: 1.07,
+            engine: None,
         };
         assert!((h.alpha(0.0, 0.0) - 1.0).abs() < 1e-12);
     }
@@ -159,10 +183,12 @@ mod tests {
         let mj = Propulsion::Turbojet {
             throttle_ratio: 0.85,
             military: true,
+            engine: None,
         };
         let xj = Propulsion::Turbojet {
             throttle_ratio: 0.85,
             military: false,
+            engine: None,
         };
         // Hand evaluation of Eq. (2.55) at M = 0.9, 10 km (theta0 > TR).
         let a = isa(10_000.0);
@@ -181,6 +207,7 @@ mod tests {
     fn thrust_falls_with_altitude() {
         let h = Propulsion::HighBypass {
             throttle_ratio: 1.07,
+            engine: None,
         };
         assert!(h.alpha(11_000.0, 0.8) < h.alpha(0.0, 0.8));
         assert!(h.alpha(11_000.0, 0.8) > 0.0);
