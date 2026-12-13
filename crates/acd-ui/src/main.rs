@@ -61,6 +61,13 @@ enum Tab {
 }
 
 impl Tab {
+    /// Live-tinkering tabs show the quick-controls sidebar; form-style tabs have their own editors and keep full width.
+    fn uses_sidebar(self) -> bool {
+        matches!(
+            self,
+            Tab::Overview | Tab::Diagram | Tab::Surface | Tab::Buildup | Tab::Pareto
+        )
+    }
     const ALL: [(Tab, &'static str); 10] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
@@ -130,6 +137,8 @@ struct App {
     fps: Option<(std::time::Instant, u32)>,
     /// ACD_UI_SELFTEST=1: visit every tab for a few frames once results exist, then exit (CI smoke test).
     selftest: Option<u32>,
+    /// ACD_UI_SHOT=<dir>: save a PNG of every tab into <dir>, then exit (design review).
+    shot: Option<(std::path::PathBuf, u32)>,
 }
 
 impl App {
@@ -182,6 +191,7 @@ impl App {
             tab_since: f64::NEG_INFINITY,
             solve_started: None,
             selftest: std::env::var_os("ACD_UI_SELFTEST").map(|_| 0),
+            shot: std::env::var_os("ACD_UI_SHOT").map(|d| (d.into(), 0)),
             fps: std::env::var_os("ACD_UI_FPS").map(|_| (std::time::Instant::now(), 0)),
         }
     }
@@ -244,7 +254,7 @@ impl App {
 
     fn controls(&mut self, ui: &mut egui::Ui) {
         let mut ch = false;
-        egui::CollapsingHeader::new("Project").default_open(true).show(ui, |ui| {
+        egui::CollapsingHeader::new("Project").default_open(false).show(ui, |ui| {
             ui.label(egui::RichText::new(&self.project.name).strong());
             ui.horizontal(|ui| {
                 #[cfg(windows)]
@@ -701,7 +711,7 @@ impl App {
         let p = theme::pal(ctx);
         let w = ctx.animate_value_with_time(
             Id::new("sidebar-w"),
-            if self.sidebar_open { SIDEBAR_W } else { 0.0 },
+            if self.sidebar_open && self.tab.uses_sidebar() { SIDEBAR_W } else { 0.0 },
             0.18,
         );
         if w < 2.0 {
@@ -781,6 +791,41 @@ impl eframe::App for App {
                         "ACD_UI_SELFTEST: visited {} tabs without a panic",
                         Tab::ALL.len()
                     );
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_millis(50));
+            }
+        }
+        if let Some((dir, n)) = &mut self.shot {
+            if !self.results.is_empty() {
+                *n += 1;
+                let (step, ph) = ((*n / 24) as usize, *n % 24);
+                if let Some((t, name)) = Tab::ALL.get(step) {
+                    if ph == 1 {
+                        self.tab = *t;
+                        self.tab_since = f64::NEG_INFINITY;
+                    }
+                    if ph == 20 {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+                    }
+                    let shots: Vec<_> = ctx.input(|i| {
+                        i.events
+                            .iter()
+                            .filter_map(|e| match e {
+                                egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                                _ => None,
+                            })
+                            .collect()
+                    });
+                    for img in shots {
+                        let [w, h] = img.size;
+                        let _ = std::fs::create_dir_all(&*dir);
+                        let f = dir.join(format!("{}.png", name.to_lowercase().replace(' ', "-")));
+                        let _ = image::save_buffer(f, img.as_raw(), w as u32, h as u32, image::ColorType::Rgba8);
+                    }
+                    ctx.request_repaint();
+                } else {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             } else {

@@ -30,18 +30,19 @@ pub struct Pal {
 
 pub fn palette(dark: bool) -> Pal {
     if dark {
+        // OLED: true #000 canvas, neutral grey raised surfaces, one restrained blue accent.
         Pal {
-            bg: Color32::from_rgb(0x0c, 0x0e, 0x12),
-            panel: Color32::from_rgb(0x11, 0x14, 0x19),
-            card: Color32::from_rgb(0x17, 0x1b, 0x22),
-            card_hover: Color32::from_rgb(0x1e, 0x23, 0x2c),
-            border: Color32::from_rgb(0x2a, 0x30, 0x3a),
-            text: Color32::from_rgb(0xe6, 0xe9, 0xee),
-            dim: Color32::from_rgb(0x95, 0x9d, 0xab),
-            accent: Color32::from_rgb(0x4c, 0x8d, 0xff),
-            good: Color32::from_rgb(0x3e, 0xcf, 0x8e),
-            warn: Color32::from_rgb(0xf0, 0xb4, 0x29),
-            bad: Color32::from_rgb(0xff, 0x6b, 0x6b),
+            bg: Color32::from_rgb(0x00, 0x00, 0x00),
+            panel: Color32::from_rgb(0x0a, 0x0a, 0x0a),
+            card: Color32::from_rgb(0x12, 0x12, 0x12),
+            card_hover: Color32::from_rgb(0x1c, 0x1c, 0x1c),
+            border: Color32::from_rgb(0x26, 0x26, 0x26),
+            text: Color32::from_rgb(0xec, 0xec, 0xec),
+            dim: Color32::from_rgb(0x8c, 0x8c, 0x8c),
+            accent: Color32::from_rgb(0x5a, 0x9c, 0xf8),
+            good: Color32::from_rgb(0x4a, 0xc2, 0x8a),
+            warn: Color32::from_rgb(0xe0, 0xaa, 0x3a),
+            bad: Color32::from_rgb(0xf0, 0x6a, 0x6a),
         }
     } else {
         Pal {
@@ -96,12 +97,12 @@ pub fn apply(ctx: &Context, dark: bool) {
     v.window_corner_radius = CornerRadius::same(RADIUS + 2);
     v.menu_corner_radius = CornerRadius::same(RADIUS - 2);
     v.extreme_bg_color = if dark {
-        Color32::from_rgb(0x0a, 0x0c, 0x10)
+        Color32::from_rgb(0x05, 0x05, 0x05)
     } else {
         Color32::WHITE
     };
     v.faint_bg_color = if dark {
-        Color32::from_rgb(0x14, 0x18, 0x1e)
+        Color32::from_rgb(0x0e, 0x0e, 0x0e)
     } else {
         Color32::from_rgb(0xf1, 0xf4, 0xf8)
     };
