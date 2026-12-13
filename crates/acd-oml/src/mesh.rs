@@ -382,6 +382,55 @@ pub fn tire_mesh(centre: V3, d: f64, w: f64, n: usize) -> Mesh {
     m
 }
 
+/// Pivot pin of a tilting rotor: a short cylinder along the tilt axis through the pivot, longer than the
+/// nacelle is wide so that it shows. Sized from the rotor radius.
+pub fn pivot_mesh(r: &Rotor, n: usize) -> Option<Mesh> {
+    let (c, a) = (r.pivot?, r.tilt_axis?);
+    let len = 0.45 * r.radius;
+    let rad = 0.04 * r.radius;
+    // Any unit vectors u, v perpendicular to the axis.
+    let h = if a[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let cr = |p: [f64; 3], q: [f64; 3]| {
+        [
+            p[1] * q[2] - p[2] * q[1],
+            p[2] * q[0] - p[0] * q[2],
+            p[0] * q[1] - p[1] * q[0],
+        ]
+    };
+    let u = cr(a, h);
+    let un = (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]).sqrt();
+    let u = [u[0] / un, u[1] / un, u[2] / un];
+    let v = cr(a, u);
+    let mut m = Mesh::default();
+    for k in 0..2 {
+        let off = (k as f64 - 0.5) * len;
+        for j in 0..n {
+            let th = 2.0 * std::f64::consts::PI * j as f64 / n as f64;
+            let (s, co) = th.sin_cos();
+            m.v.push([
+                c[0] + off * a[0] + rad * (co * u[0] + s * v[0]),
+                c[1] + off * a[1] + rad * (co * u[1] + s * v[1]),
+                c[2] + off * a[2] + rad * (co * u[2] + s * v[2]),
+            ]);
+        }
+    }
+    let nn = n as u32;
+    for j in 0..nn {
+        let j2 = (j + 1) % nn;
+        m.t.push([j, j2, nn + j2]);
+        m.t.push([j, nn + j2, nn + j]);
+    }
+    let lo: Vec<u32> = (0..nn).collect();
+    let hi: Vec<u32> = (nn..2 * nn).collect();
+    m.cap(&lo, true);
+    m.cap(&hi, false);
+    Some(m)
+}
+
 /// All parts of the airframe. `rotors` and `gear` choose whether those are included.
 pub fn airframe_parts(af: &Airframe, rotors: bool, gear: bool) -> Vec<Part> {
     let mut out = Vec::new();
@@ -419,6 +468,13 @@ pub fn airframe_parts(af: &Airframe, rotors: bool, gear: bool) -> Vec<Part> {
                     None => rotor_mesh(r, 48),
                 },
             });
+            if let Some(m) = pivot_mesh(r, 16) {
+                out.push(Part {
+                    name: format!("Tilt pivot ({})", r.name),
+                    kind: PartKind::Body,
+                    mesh: m,
+                });
+            }
         }
     }
     if gear {
