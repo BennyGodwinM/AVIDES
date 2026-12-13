@@ -1,1 +1,0 @@
-macOS auto-update: the startup check now runs on macOS, picks the arm64 or x64 disk image for this Mac, verifies it against SHA256SUMS.txt, then closes, replaces the app (next to the running copy if writable, else in /Applications), clears quarantine and relaunches. If no folder is writable the disk image is opened for a manual install.
