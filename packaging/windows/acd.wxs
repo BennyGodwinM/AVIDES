@@ -93,7 +93,8 @@
     <!-- .avides project files (and the earlier .acdx): TOML inside, own icon, double-click opens acd-ui. .toml is left alone. -->
     <ComponentGroup Id="FileAssociation" Directory="INSTALLFOLDER">
       <Component Id="AcdxAssociation" Guid="2a7d51c4-8e36-4b9f-b1d0-6c3e94f0a7b5">
-        <ProgId Id="AircraftConstraintDesigner.Project" Description="Aircraft Constraint Designer project" Icon="acd.ico" IconIndex="0">
+        <File Id="AcdFileIcon" Source="$(var.Icon)" Name="acd.ico" />
+        <ProgId Id="AircraftConstraintDesigner.Project" Description="Aircraft Constraint Designer project" Icon="AcdFileIcon" IconIndex="0">
           <Extension Id="avides" ContentType="application/x-avides">
             <Verb Id="open" Command="Open" Argument="&quot;%1&quot;" TargetProperty="ACDUIEXE" />
           </Extension>
