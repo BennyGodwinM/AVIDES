@@ -101,6 +101,8 @@ struct Ctx<'a> {
     gear_hint: Option<(f64, f64)>,
     /// Blended wing body planform (layouts.rs).
     bwb: Option<layouts::BwbPlan>,
+    /// Rotors from `[oml.rotorcraft]` (rotors.rs).
+    rc: Option<crate::rotors::RotorPlan>,
 }
 
 #[derive(Clone, Debug)]
@@ -554,6 +556,18 @@ pub fn design(inp: &OmlInputs) -> Design {
         (_, AircraftClass::JetFighter) if eng.n >= 2 => 2,
         _ => 1,
     });
+    let rc = match &o.rotorcraft {
+        Some(p) => match crate::rotors::RotorPlan::new(p) {
+            Ok(plan) => Some(plan),
+            Err(e) => {
+                notes.push(format!(
+                    "{e}; the rotors come from the class tables instead."
+                ));
+                None
+            }
+        },
+        None => None,
+    };
     let mut ctx = Ctx {
         inp,
         wp,
@@ -570,6 +584,7 @@ pub fn design(inp: &OmlInputs) -> Design {
         notes: notes.clone(),
         gear_hint: None,
         bwb,
+        rc,
     };
     let _ = (n_rot, rotor_r);
 
@@ -1226,7 +1241,26 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
             sections,
         }
     };
-    if tilt {
+    let mut rc_cruise: Vec<Rotor> = Vec::new();
+    if let Some(plan) = &ctx.rc {
+        let fus_half_max = body.max_width() / 2.0;
+        let placed =
+            crate::rotors::place(plan, &af.surfaces[0], fus_half_max, l, body.at(l - 0.01).zc);
+        let w0_n = inp.w0 * G;
+        let mut all = placed.lift_tilt.clone();
+        all.extend(placed.cruise.iter().cloned());
+        layout_notes.extend(crate::rotors::notes(
+            plan,
+            &all,
+            &af.surfaces[0],
+            fus_half_max,
+            w0_n,
+        ));
+        af.rotors.extend(placed.lift_tilt);
+        bodies.extend(placed.bodies);
+        engine_cgs.extend(placed.engine_cgs);
+        rc_cruise = placed.cruise;
+    } else if tilt {
         // Rotors at the wing tips, hover axis up, cruise axis forward.
         let tip = af.surfaces[0].sections.last().unwrap().clone();
         let y_hub = (fus_half(xw) + 1.15 * rotor_r).max(semi * 0.98);
@@ -1263,6 +1297,9 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                 axis_hover: [0.0, 0.0, 1.0],
                 axis_cruise: [1.0, 0.0, 0.0],
                 tilt_deg: 90.0,
+                pivot: None,
+                tilt_axis: None,
+                tilt_range_deg: None,
             });
             engine_cgs.push((x_hub + 1.0 * nz, sg * y_hub, z_hub));
         }
@@ -1339,11 +1376,15 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                     axis_hover: [0.0, 0.0, 1.0],
                     axis_cruise: [0.0, 0.0, 1.0],
                     tilt_deg: 0.0,
+                    pivot: None,
+                    tilt_axis: None,
+                    tilt_range_deg: None,
                 });
             }
         }
     }
-    if !tilt {
+    let rc_tilt = ctx.rc.as_ref().is_some_and(|p| p.n_tilt > 0);
+    if !tilt && !rc_tilt {
         match eng.mount {
             EngineMount::Buried => {
                 let x0 = fp.engine_x0;
@@ -1466,6 +1507,9 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                             axis_hover: [1.0, 0.0, 0.0],
                             axis_cruise: [1.0, 0.0, 0.0],
                             tilt_deg: 90.0,
+                            pivot: None,
+                            tilt_axis: None,
+                            tilt_range_deg: None,
                         });
                     }
                 }
@@ -1513,6 +1557,9 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                         axis_hover: [1.0, 0.0, 0.0],
                         axis_cruise: [1.0, 0.0, 0.0],
                         tilt_deg: 90.0,
+                        pivot: None,
+                        tilt_axis: None,
+                        tilt_range_deg: None,
                     });
                 }
                 engine_cgs.push((0.45 * eng.length, 0.0, 0.0));
@@ -1528,11 +1575,19 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                         axis_hover: [-1.0, 0.0, 0.0],
                         axis_cruise: [-1.0, 0.0, 0.0],
                         tilt_deg: 90.0,
+                        pivot: None,
+                        tilt_axis: None,
+                        tilt_range_deg: None,
                     });
                 }
                 engine_cgs.push((l - 0.5 * eng.length, 0.0, 0.0));
             }
         }
+    }
+    // Cruise propellers of the rotorcraft data replace the engine propellers.
+    if !rc_cruise.is_empty() {
+        af.rotors.retain(|r| r.kind != RotorKind::Propeller);
+        af.rotors.extend(rc_cruise);
     }
     // Twin booms from the wing to the tail.
     if twin_boom {

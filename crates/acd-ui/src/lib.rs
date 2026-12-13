@@ -86,7 +86,7 @@ enum Tab {
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 13] = [
+    const ALL: [(Tab, &'static str); 14] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
