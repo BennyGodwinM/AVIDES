@@ -58,6 +58,14 @@ twice the design value are clipped so the useful region stays visible. The tab u
 military and powered-lift placeholders). Each class reports whether its values were verified from the primary
 text or are placeholders.
 
+## Python engine and optimization
+
+`python/acd_mdo/rotorcraft.py` mirrors the Rust sizing, and golden fixtures keep the two within 1e-8.
+`python -m acd_mdo --vtol project.toml` sizes a project; add `--sweep MIN,MAX` for the disk-loading table or
+`--optimize` to minimise gross mass over disk loading, wing loading, figure of merit and tip speed with OpenMDAO
+(SLSQP, finite-difference partials). The default variable bounds drive the result, for example the tiltrotor example
+moves to the lower disk-loading and upper figure-of-merit bound. Tip speed only matters when a rotor flies edgewise.
+
 ## References
 
 Johnson, *Helicopter Theory* (ISBN 978-0-486-68230-3); Leishman, *Principles of Helicopter Aerodynamics*
