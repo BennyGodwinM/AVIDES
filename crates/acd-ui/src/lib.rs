@@ -18,6 +18,7 @@ mod tab_report;
 mod tab_requirements;
 mod tab_tools;
 mod tab_uncertainty;
+mod tab_versions;
 mod tab_vtol;
 mod theme;
 mod touch;
@@ -85,6 +86,7 @@ enum Tab {
     Vtol,
     Layout,
     Report,
+    Versions,
 }
 
 impl Tab {
@@ -104,6 +106,7 @@ impl Tab {
         (Tab::Vtol, "Vertical lift"),
         (Tab::Layout, "Layout / OML"),
         (Tab::Report, "Reports"),
+        (Tab::Versions, "Versions"),
     ];
 
     /// Tabs shown in the tab bar. The optimizer and external-tool tabs start Python and other
@@ -162,6 +165,7 @@ struct App {
     view: surface3d::View,
     surface_pick: Option<(f64, f64)>,
     pareto: tab_pareto::State,
+    versions: tab_versions::State,
     uncertainty: tab_uncertainty::State,
     mdo: tab_mdo::State,
     updater: updater::Updater,
@@ -282,6 +286,7 @@ impl App {
             view: surface3d::View::default(),
             surface_pick: None,
             pareto: Default::default(),
+            versions: Default::default(),
             uncertainty: Default::default(),
             mdo: Default::default(),
             updater: updater::Updater::start(
@@ -1342,6 +1347,11 @@ impl eframe::App for App {
         let busy = self
             .solve_started
             .is_some_and(|t| t.elapsed().as_millis() > 120);
+        if tab_versions::shortcut_pressed(ctx) {
+            self.status = self
+                .versions
+                .quick_snapshot(&self.project, self.units, &self.path_text);
+        }
         if self.solving && !busy {
             ctx.request_repaint_after(std::time::Duration::from_millis(130));
         }
@@ -1368,6 +1378,7 @@ impl eframe::App for App {
         let mut suggested: Option<(Project, String)> = None;
         let mut eta_apply: Option<f64> = None;
         let mut loads_action: Option<tab_loads::Action> = None;
+        let mut versions_action: Option<tab_versions::Action> = None;
         let mut unc_action = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
@@ -1443,6 +1454,10 @@ impl eframe::App for App {
                         Tab::Vtol => tab_vtol::show(&mut self.vtol, ui),
                         Tab::Layout => oml_apply = tab_oml::show(&mut self.oml, ui, &c),
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
+                        Tab::Versions => {
+                            let sol = self.results.first().map(|r| &r.1);
+                            versions_action = tab_versions::show(&mut self.versions, ui, &self.project, sol, self.units, &self.path_text);
+                        }
                         Tab::Loads => loads_action = tab_loads::show(&mut self.loads, ui, &c),
                         Tab::Requirements => {
                             if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
@@ -1457,6 +1472,9 @@ impl eframe::App for App {
         });
         if let Some(t) = jump {
             self.goto(t, now);
+        }
+        if let Some(tab_versions::Action::Restore { project, label }) = versions_action {
+            self.set_project(*project, format!("Restored version \"{label}\""));
         }
         if let Some(tab_uncertainty::Action::SetSpec(spec)) = unc_action {
             if spec.write_to(&mut self.project).is_ok() {
@@ -1488,6 +1506,12 @@ impl eframe::App for App {
             self.dirty = true;
         }
         if let Some(polar) = cfd_apply {
+            self.versions.auto_snapshot(
+                &self.project,
+                self.units,
+                &self.path_text,
+                acd_versions::AutoReason::BulkEdit,
+            );
             self.status = format!(
                 "CFD polar applied: CD0 {:.4}, K1 {:.3}",
                 polar.cd0, polar.k1
@@ -1559,6 +1583,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "buildup" => StartArg::Tab(Tab::Buildup),
         "loads" => StartArg::Tab(Tab::Loads),
         "pareto" => StartArg::Tab(Tab::Pareto),
+        "versions" => StartArg::Tab(Tab::Versions),
         "uncertainty" => StartArg::Tab(Tab::Uncertainty),
         "mdo" => StartArg::Tab(Tab::Optimizer),
         "tools" => StartArg::Tab(Tab::Tools),
