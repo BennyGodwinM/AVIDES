@@ -1,6 +1,9 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod controls;
+mod gallery;
 mod help;
+mod notation;
 mod surface3d;
 mod tab_diagram;
 mod tab_editor;
@@ -133,6 +136,7 @@ struct App {
     dark: bool,
     sidebar_open: bool,
     access_open: bool,
+    gallery: Option<gallery::State>,
     tab_since: f64,
     solve_started: Option<std::time::Instant>,
     fps: Option<(std::time::Instant, u32)>,
@@ -163,6 +167,8 @@ impl App {
             Ok("dark") => true,
             _ => theme::load_pref().unwrap_or(true),
         } && theme::access().scheme.is_dark();
+        theme::install_bundled_fonts(&cc.egui_ctx);
+        theme::install_fonts_from_env(&cc.egui_ctx);
         theme::apply(&cc.egui_ctx, dark);
         App {
             units: project.units,
@@ -190,6 +196,7 @@ impl App {
             help: Default::default(),
             dark,
             access_open: false,
+            gallery: std::env::var_os("ACD_UI_SHEET").map(|_| gallery::State::default()),
             sidebar_open: std::env::var_os("ACD_NO_SIDEBAR").is_none(),
             tab_since: f64::NEG_INFINITY,
             solve_started: None,
@@ -278,7 +285,7 @@ impl App {
                 }
             });
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.toml").desired_width(150.0));
+                crate::controls::underlined(ui, |ui| ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.toml").desired_width(150.0).frame(false)));
                 if ui.button("Load").clicked() && !self.path_text.is_empty() {
                     self.load(PathBuf::from(self.path_text.clone()));
                 }
@@ -494,6 +501,14 @@ impl App {
                     ui.radio_value(&mut a.scheme, sc, sc.label());
                 }
                 ui.separator();
+                ui.label(RichText::new("Input style").strong());
+                for st in theme::InputStyle::ALL {
+                    ui.radio_value(&mut a.input, st, st.label());
+                }
+                if ui.button("Component gallery").clicked() {
+                    self.gallery = Some(gallery::State::default());
+                }
+                ui.separator();
                 ui.label(RichText::new("Plot colours").strong());
                 for c in theme::Cvd::ALL {
                     ui.radio_value(&mut a.cvd, c, c.label());
@@ -659,6 +674,7 @@ impl App {
                 egui::ScrollArea::horizontal()
                     .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                     .show(ui, |ui| {
+                        let pill_idx = ui.painter().add(egui::Shape::Noop);
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 2.0;
                             for (t, label) in Tab::ALL {
@@ -704,16 +720,16 @@ impl App {
                                 }
                             }
                         });
-                        // Underline glides between tabs (animated edges, no layout change).
-                        let l =
-                            ctx.animate_value_with_time(Id::new("ul-l"), sel.left() + 8.0, 0.16);
-                        let r =
-                            ctx.animate_value_with_time(Id::new("ul-r"), sel.right() - 8.0, 0.16);
-                        let y = sel.bottom() - 1.0;
-                        ui.painter().rect_filled(
-                            Rect::from_min_max(Pos2::new(l, y - 2.5), Pos2::new(r.max(l + 1.0), y)),
-                            CornerRadius::same(2),
-                            p.accent,
+                        // Selected tab: a soft pill that glides between tabs (animated edges, no layout change).
+                        let l = ctx.animate_value_with_time(Id::new("ul-l"), sel.left(), 0.16);
+                        let r = ctx.animate_value_with_time(Id::new("ul-r"), sel.right(), 0.16);
+                        let pill = Rect::from_min_max(
+                            Pos2::new(l, sel.top() + 5.0),
+                            Pos2::new(r.max(l + 1.0), sel.bottom() - 5.0),
+                        );
+                        ui.painter().set(
+                            pill_idx,
+                            egui::Shape::rect_filled(pill, CornerRadius::same(6), p.card_hover),
                         );
                     });
             });
@@ -874,7 +890,17 @@ impl eframe::App for App {
             if !self.results.is_empty() {
                 *n += 1;
                 let (step, ph) = ((*n / 24) as usize, *n % 24);
-                if let Some((t, name)) = Tab::ALL.get(step) {
+                let limit = if self.gallery.is_some() {
+                    1
+                } else {
+                    Tab::ALL.len()
+                };
+                if let Some((t, name)) = Tab::ALL.get(step).filter(|_| step < limit) {
+                    let name = if self.gallery.is_some() {
+                        &"gallery"
+                    } else {
+                        name
+                    };
                     if ph == 1 {
                         self.tab = *t;
                         self.tab_since = f64::NEG_INFINITY;
@@ -948,6 +974,10 @@ impl eframe::App for App {
                 let w = ui.available_width();
                 theme::skeleton(ui, vec2(w, 40.0));
                 theme::skeleton(ui, vec2(w, (ui.available_height() - 20.0).max(80.0)));
+                return;
+            }
+            if let Some(g) = &mut self.gallery {
+                gallery::show(ui, g);
                 return;
             }
             match self.tab {
@@ -1044,7 +1074,7 @@ fn lslider(
     v: &mut f64,
     range: std::ops::RangeInclusive<f64>,
 ) -> bool {
-    ui.label(label);
+    notation::label(ui, label);
     ui.add_sized(
         [ui.available_width(), 18.0],
         egui::Slider::new(v, range).clamping(egui::SliderClamping::Never),

@@ -32,8 +32,8 @@ pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
     theme::plot_scope(ui, |ui| {
         Plot::new("diagram")
             .grid_spacing(36.0..=360.0)
-            .x_axis_label(format!("W/S ({unit})"))
-            .y_axis_label(s0.axis_label.clone())
+            .x_axis_label(crate::notation::widget_text(ui, &format!("W/S ({unit})")))
+            .y_axis_label(crate::notation::widget_text(ui, &s0.axis_label))
             .include_y(0.0)
             .show(ui, |pu| {
                 for (mi, (m, s)) in results.iter().enumerate() {

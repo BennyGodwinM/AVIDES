@@ -426,53 +426,67 @@ fn inputs_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         .spacing([8.0, 5.0])
         .show(ui, |ui| {
             ui.label("Aspect ratio");
-            ui.add(
-                egui::DragValue::new(&mut i.aspect_ratio)
-                    .speed(0.05)
-                    .range(1.0..=40.0),
-            );
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::DragValue::new(&mut i.aspect_ratio)
+                        .speed(0.05)
+                        .range(1.0..=40.0),
+                )
+            });
             ui.end_row();
             ui.label("Taper ratio");
-            ui.add(
-                egui::DragValue::new(&mut i.taper)
-                    .speed(0.01)
-                    .range(0.05..=1.5),
-            );
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::DragValue::new(&mut i.taper)
+                        .speed(0.01)
+                        .range(0.05..=1.5),
+                )
+            });
             ui.end_row();
             ui.label("LE sweep (deg)");
-            ui.add(
-                egui::DragValue::new(&mut i.sweep_le_deg)
-                    .speed(0.5)
-                    .range(-45.0..=75.0),
-            );
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::DragValue::new(&mut i.sweep_le_deg)
+                        .speed(0.5)
+                        .range(-45.0..=75.0),
+                )
+            });
             ui.end_row();
             ui.label("Thickness / chord");
-            ui.add(
-                egui::DragValue::new(&mut i.thickness_ratio)
-                    .speed(0.002)
-                    .range(0.02..=0.4),
-            );
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::DragValue::new(&mut i.thickness_ratio)
+                        .speed(0.002)
+                        .range(0.02..=0.4),
+                )
+            });
             ui.end_row();
             ui.label("Box width / chord");
-            ui.add(
-                egui::DragValue::new(&mut i.box_width_frac)
-                    .speed(0.01)
-                    .range(0.1..=1.0),
-            );
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::DragValue::new(&mut i.box_width_frac)
+                        .speed(0.01)
+                        .range(0.1..=1.0),
+                )
+            });
             ui.end_row();
             ui.label("Elastic axis (x/c)");
-            ui.add(
-                egui::DragValue::new(&mut i.elastic_axis)
-                    .speed(0.01)
-                    .range(0.1..=0.9),
-            );
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::DragValue::new(&mut i.elastic_axis)
+                        .speed(0.01)
+                        .range(0.1..=0.9),
+                )
+            });
             ui.end_row();
             ui.label("Load factor (g)");
-            ui.add(
-                egui::DragValue::new(&mut i.load_factor)
-                    .speed(0.05)
-                    .range(0.1..=12.0),
-            );
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::DragValue::new(&mut i.load_factor)
+                        .speed(0.05)
+                        .range(0.1..=12.0),
+                )
+            });
             ui.end_row();
             ui.label(format!("Speed ({su})"));
             let mut v = i.speed_ms * sk;
@@ -497,7 +511,9 @@ fn inputs_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             }
             ui.end_row();
             ui.label("Beam stations");
-            ui.add(egui::DragValue::new(&mut i.n_elements).range(2..=200));
+            crate::controls::underlined(ui, |ui| {
+                ui.add(egui::DragValue::new(&mut i.n_elements).range(2..=200))
+            });
             ui.end_row();
         });
     ui.separator();
@@ -528,25 +544,31 @@ fn inputs_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             }
             ui.end_row();
             ui.label("Poisson ratio");
-            ui.add(
-                egui::DragValue::new(&mut i.poisson)
-                    .speed(0.005)
-                    .range(0.0..=0.49),
-            );
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::DragValue::new(&mut i.poisson)
+                        .speed(0.005)
+                        .range(0.0..=0.49),
+                )
+            });
             ui.end_row();
             ui.label("Density (kg/m3)");
-            ui.add(
-                egui::DragValue::new(&mut i.material_density)
-                    .speed(10.0)
-                    .range(100.0..=20000.0),
-            );
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::DragValue::new(&mut i.material_density)
+                        .speed(10.0)
+                        .range(100.0..=20000.0),
+                )
+            });
             ui.end_row();
             ui.label("Stiffness factor");
-            ui.add(
-                egui::DragValue::new(&mut i.stiffness_factor)
-                    .speed(0.01)
-                    .range(0.05..=5.0),
-            )
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::DragValue::new(&mut i.stiffness_factor)
+                        .speed(0.01)
+                        .range(0.05..=5.0),
+                )
+            })
             .on_hover_text(
                 "Multiplier on E for the equivalent solid rectangular beam (crude idealisation).",
             );
@@ -554,7 +576,13 @@ fn inputs_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         });
     ui.separator();
     ui.label(RichText::new("Deck output folder").strong());
-    ui.add(egui::TextEdit::singleline(&mut state.deck_dir).desired_width(f32::INFINITY));
+    crate::controls::underlined(ui, |ui| {
+        ui.add(
+            egui::TextEdit::singleline(&mut state.deck_dir)
+                .desired_width(f32::INFINITY)
+                .frame(false),
+        )
+    });
     #[cfg(windows)]
     if ui.button("Browse...").clicked() {
         if let Some(p) = rfd::FileDialog::new().pick_folder() {
@@ -618,14 +646,13 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
         });
         ui.horizontal(|ui| {
             ui.label("Path override");
-            let r = ui.add(
+            let r = crate::controls::underlined(ui, |ui| ui.add(
                 egui::TextEdit::singleline(&mut state.paths[i])
                     .hint_text(format!(
                         "{} executable or folder (blank: search PATH)",
                         id.name()
                     ))
-                    .desired_width(380.0),
-            );
+                    .desired_width(380.0).frame(false)));
             if r.lost_focus() && r.changed() {
                 state.start_detect(ctx.egui);
             }

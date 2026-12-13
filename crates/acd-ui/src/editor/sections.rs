@@ -115,8 +115,14 @@ pub fn project_card(ui: &mut Ui, p: &mut Project) -> bool {
     card(ui, "sec_project", "Project", &p.name.clone(), true, |ui| {
         grid(ui, "g_project", |ui| {
             ch |= row(ui, "Name", "project.name", |ui| {
-                ui.add(TextEdit::singleline(&mut p.name).desired_width(280.0))
-                    .changed()
+                crate::controls::underlined(ui, |ui| {
+                    ui.add(
+                        TextEdit::singleline(&mut p.name)
+                            .desired_width(280.0)
+                            .frame(false),
+                    )
+                })
+                .changed()
             });
             ch |= row(ui, "Objective", "project.objective", |ui| {
                 use acd_core::sizing::Objective::*;
@@ -1723,8 +1729,14 @@ pub fn aero_cfd(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     )
                 });
                 ch |= row(ui, "Source note", "", |ui| {
-                    ui.add(egui::TextEdit::singleline(&mut c.source).desired_width(260.0))
-                        .changed()
+                    crate::controls::underlined(ui, |ui| {
+                        ui.add(
+                            egui::TextEdit::singleline(&mut c.source)
+                                .desired_width(260.0)
+                                .frame(false),
+                        )
+                    })
+                    .changed()
                 });
             });
             if let Some(a) = c.cl_alpha_per_deg {

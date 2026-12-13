@@ -105,7 +105,7 @@ pub fn tip(ui: &mut egui::Ui, key: &str) {
 
 /// Label followed by a `?` tip, for form rows.
 pub fn labelled(ui: &mut egui::Ui, text: &str, topic: &str) {
-    ui.label(text);
+    crate::notation::label(ui, text);
     tip(ui, topic);
 }
 
@@ -204,11 +204,14 @@ fn guide_ui(ui: &mut egui::Ui, state: &mut State) {
             }
         });
         ui.label("Search");
-        ui.add(
-            egui::TextEdit::singleline(&mut state.search)
-                .hint_text("equation, symbol, constraint...")
-                .desired_width(240.0),
-        );
+        crate::controls::underlined(ui, |ui| {
+            ui.add(
+                egui::TextEdit::singleline(&mut state.search)
+                    .hint_text("equation, symbol, constraint...")
+                    .desired_width(240.0)
+                    .frame(false),
+            )
+        });
         if !state.search.is_empty() && ui.small_button("Clear").clicked() {
             state.search.clear();
         }

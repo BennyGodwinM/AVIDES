@@ -169,10 +169,13 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                     .small()
                     .color(theme::pal(ui.ctx()).dim),
             );
-            ui.add(
-                egui::TextEdit::singleline(&mut state.dir)
-                    .desired_width(ui.available_width() - 90.0),
-            );
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut state.dir)
+                        .desired_width(ui.available_width() - 90.0)
+                        .frame(false),
+                )
+            });
             #[cfg(windows)]
             if ui.button("Browse…").clicked() {
                 if let Some(p) = rfd::FileDialog::new().pick_folder() {

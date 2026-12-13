@@ -316,11 +316,14 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             ui.selectable_value(&mut state.view, v, l);
         }
         ui.separator();
-        ui.add(
-            egui::TextEdit::singleline(&mut state.filter)
-                .hint_text("Filter")
-                .desired_width(160.0),
-        );
+        crate::controls::underlined(ui, |ui| {
+            ui.add(
+                egui::TextEdit::singleline(&mut state.filter)
+                    .hint_text("Filter")
+                    .desired_width(160.0)
+                    .frame(false),
+            )
+        });
     });
     ui.add_space(4.0);
     egui::ScrollArea::vertical()

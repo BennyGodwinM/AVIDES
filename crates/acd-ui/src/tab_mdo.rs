@@ -521,9 +521,21 @@ fn options_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         .default_open(false)
         .show(ui, |ui| {
             ui.label("Python interpreter (blank: ACD_PYTHON, bundled, PATH)");
-            ui.add(egui::TextEdit::singleline(&mut state.python).desired_width(f32::INFINITY));
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut state.python)
+                        .desired_width(f32::INFINITY)
+                        .frame(false),
+                )
+            });
             ui.label("Folder containing acd_mdo/ (blank: automatic)");
-            ui.add(egui::TextEdit::singleline(&mut state.engine).desired_width(f32::INFINITY));
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut state.engine)
+                        .desired_width(f32::INFINITY)
+                        .frame(false),
+                )
+            });
         });
     ui.add_space(4.0);
     egui::Grid::new("mdo_opts").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
@@ -542,19 +554,19 @@ fn options_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         });
         ui.end_row();
         ui.label("Multistart");
-        ui.add(egui::DragValue::new(&mut state.multistart).range(0..=256).suffix(" starts")).on_hover_text("Latin-hypercube starting points; 0 = single start. Runs in a process pool.");
+        crate::controls::underlined(ui, |ui| ui.add(egui::DragValue::new(&mut state.multistart).range(0..=256).suffix(" starts"))).on_hover_text("Latin-hypercube starting points; 0 = single start. Runs in a process pool.");
         ui.end_row();
         ui.label("Tolerance");
         ui.add(egui::Slider::new(&mut state.tol_exp, -14.0..=-4.0).custom_formatter(|v, _| format!("1e{v:.0}")).step_by(1.0));
         ui.end_row();
         ui.label("Max iterations");
-        ui.add(egui::DragValue::new(&mut state.maxiter).range(10..=5000));
+        crate::controls::underlined(ui, |ui| ui.add(egui::DragValue::new(&mut state.maxiter).range(10..=5000)));
         ui.end_row();
         ui.label("Random seed");
-        ui.add(egui::DragValue::new(&mut state.seed).range(0..=u32::MAX));
+        crate::controls::underlined(ui, |ui| ui.add(egui::DragValue::new(&mut state.seed).range(0..=u32::MAX)));
         ui.end_row();
         ui.label("Worker processes");
-        ui.add(egui::DragValue::new(&mut state.workers).range(0..=64).custom_formatter(|v, _| if v == 0.0 { "auto".into() } else { format!("{v:.0}") }))
+        crate::controls::underlined(ui, |ui| ui.add(egui::DragValue::new(&mut state.workers).range(0..=64).custom_formatter(|v, _| if v == 0.0 { "auto".into() } else { format!("{v:.0}") })))
             .on_hover_text("For multistart, Pareto and parametric studies. Auto uses all cores once a batch has 48+ runs.");
         ui.end_row();
     });
@@ -606,23 +618,32 @@ fn options_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             state.study_upper = PARAM_PRESETS[state.study_preset].3;
         }
         ui.horizontal(|ui| {
-            ui.add(egui::DragValue::new(&mut state.study_lower).speed(0.001));
+            crate::controls::underlined(ui, |ui| {
+                ui.add(egui::DragValue::new(&mut state.study_lower).speed(0.001))
+            });
             ui.label("to");
-            ui.add(egui::DragValue::new(&mut state.study_upper).speed(0.001));
-            ui.add(
-                egui::DragValue::new(&mut state.study_points)
-                    .range(2..=40)
-                    .suffix(" pts"),
-            );
+            crate::controls::underlined(ui, |ui| {
+                ui.add(egui::DragValue::new(&mut state.study_upper).speed(0.001))
+            });
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::DragValue::new(&mut state.study_points)
+                        .range(2..=40)
+                        .suffix(" pts"),
+                )
+            });
         });
     }
     ui.separator();
     ui.label("Write mdo.json, HTML report and CSVs to (optional)");
-    ui.add(
-        egui::TextEdit::singleline(&mut state.out_dir)
-            .hint_text("folder path")
-            .desired_width(f32::INFINITY),
-    );
+    crate::controls::underlined(ui, |ui| {
+        ui.add(
+            egui::TextEdit::singleline(&mut state.out_dir)
+                .hint_text("folder path")
+                .desired_width(f32::INFINITY)
+                .frame(false),
+        )
+    });
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         let ready = matches!(state.doctor, Some(Ok(_)));
@@ -666,11 +687,14 @@ fn results_panel(state: &State, ui: &mut egui::Ui, ctx: &Ctx) {
         }
         Some(Err(e)) => {
             ui.colored_label(RED, RichText::new("The optimizer run failed").strong());
-            ui.add(
-                egui::TextEdit::multiline(&mut e.as_str())
-                    .desired_width(f32::INFINITY)
-                    .font(egui::TextStyle::Monospace),
-            );
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::TextEdit::multiline(&mut e.as_str())
+                        .desired_width(f32::INFINITY)
+                        .font(egui::TextStyle::Monospace)
+                        .frame(false),
+                )
+            });
         }
         Some(Ok(r)) => {
             if state.running {

@@ -146,6 +146,33 @@ impl Cvd {
     }
 }
 
+/// Look of text and number inputs.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum InputStyle {
+    /// Subtle filled box.
+    Filled,
+    /// Transparent with a hairline border.
+    Outlined,
+    /// Bottom line only (default).
+    #[default]
+    Underline,
+}
+
+impl InputStyle {
+    pub const ALL: [InputStyle; 3] = [
+        InputStyle::Filled,
+        InputStyle::Outlined,
+        InputStyle::Underline,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            InputStyle::Filled => "Filled",
+            InputStyle::Outlined => "Outlined",
+            InputStyle::Underline => "Underline",
+        }
+    }
+}
+
 /// Colour schemes. Paper is the light scheme; the others are dark.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Scheme {
@@ -179,6 +206,7 @@ impl Scheme {
 /// Accessibility preferences. Read by every tab through the palette and series helpers.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Access {
+    pub input: InputStyle,
     pub scheme: Scheme,
     pub cvd: Cvd,
     /// Also separate plot series by line pattern, so colour is never the only cue.
@@ -191,6 +219,7 @@ pub struct Access {
 impl Default for Access {
     fn default() -> Self {
         Access {
+            input: InputStyle::Underline,
             scheme: Scheme::Graphite,
             cvd: Cvd::Standard,
             patterns: false,
@@ -201,6 +230,7 @@ impl Default for Access {
 }
 
 static ACCESS: std::sync::Mutex<Access> = std::sync::Mutex::new(Access {
+    input: InputStyle::Underline,
     scheme: Scheme::Graphite,
     cvd: Cvd::Standard,
     patterns: false,
@@ -315,6 +345,12 @@ pub fn parse_access(text: &str) -> Access {
                     .find(|c| format!("{c:?}") == v)
                     .unwrap_or_default()
             }
+            ("input", v) => {
+                a.input = InputStyle::ALL
+                    .into_iter()
+                    .find(|c| format!("{c:?}") == v)
+                    .unwrap_or_default()
+            }
             ("patterns", v) => a.patterns = v == "true",
             ("high_contrast", v) => a.high_contrast = v == "true",
             ("text_scale", v) => a.text_scale = v.parse::<f32>().unwrap_or(1.0).clamp(0.8, 1.6),
@@ -343,10 +379,55 @@ pub fn save_access(a: &Access) {
         let _ = std::fs::write(
             f,
             format!(
-                "scheme={:?}\ncvd={:?}\npatterns={}\nhigh_contrast={}\ntext_scale={}\n",
-                a.scheme, a.cvd, a.patterns, a.high_contrast, a.text_scale
+                "input={:?}\nscheme={:?}\ncvd={:?}\npatterns={}\nhigh_contrast={}\ntext_scale={}\n",
+                a.input, a.scheme, a.cvd, a.patterns, a.high_contrast, a.text_scale
             ),
         );
+    }
+}
+
+/// Install a sans and a mono font (TTF/OTF bytes) ahead of egui's defaults, which stay as glyph fallbacks.
+pub fn install_fonts(ctx: &Context, sans: Vec<u8>, mono: Vec<u8>) {
+    use egui::{FontData, FontDefinitions, FontFamily};
+    let mut fd = FontDefinitions::default();
+    fd.font_data.insert(
+        "acd-sans".into(),
+        std::sync::Arc::new(FontData::from_owned(sans)),
+    );
+    fd.font_data.insert(
+        "acd-mono".into(),
+        std::sync::Arc::new(FontData::from_owned(mono)),
+    );
+    fd.families
+        .entry(FontFamily::Proportional)
+        .or_default()
+        .insert(0, "acd-sans".into());
+    fd.families
+        .entry(FontFamily::Monospace)
+        .or_default()
+        .insert(0, "acd-mono".into());
+    ctx.set_fonts(fd);
+}
+
+/// Bundled fonts: Inter (UI text) and JetBrains Mono (numbers, code), both OFL.
+pub fn install_bundled_fonts(ctx: &Context) {
+    install_fonts(
+        ctx,
+        include_bytes!("../assets/fonts/Inter-Regular.otf").to_vec(),
+        include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf").to_vec(),
+    );
+}
+
+/// Dev aid: ACD_FONT_DIR=<dir> with Sans.ttf and Mono.ttf, used to compare font pairings.
+pub fn install_fonts_from_env(ctx: &Context) {
+    if let Some(d) = std::env::var_os("ACD_FONT_DIR") {
+        let d = PathBuf::from(d);
+        if let (Ok(a), Ok(b)) = (
+            std::fs::read(d.join("Sans.ttf")),
+            std::fs::read(d.join("Mono.ttf")),
+        ) {
+            install_fonts(ctx, a, b);
+        }
     }
 }
 
@@ -421,6 +502,19 @@ pub fn apply(ctx: &Context, dark: bool) {
     ] {
         x.corner_radius = r;
     }
+    if access().input == InputStyle::Filled {
+        // Filled inputs and buttons: subtle fill, no resting outline; hover and focus show the accent.
+        v.extreme_bg_color = p.card_hover;
+        v.widgets.inactive.bg_stroke = Stroke::NONE;
+        v.widgets.inactive.weak_bg_fill = p.card_hover;
+        v.widgets.inactive.bg_fill = p.card_hover;
+    }
+    if access().input != InputStyle::Filled {
+        // Nuxt UI-like outline buttons: transparent with a ring, soft fill on hover.
+        v.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+        v.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, p.border);
+    }
+    v.selection.stroke = Stroke::new(2.0_f32, p.accent);
     if access().high_contrast {
         v.selection.stroke = Stroke::new(2.5_f32, p.accent);
         v.widgets.hovered.bg_stroke = Stroke::new(1.5_f32, p.text);

@@ -553,9 +553,13 @@ fn side_panel(state: &mut State, ui: &mut egui::Ui, _units: UnitSystem) -> SideA
                 });
                 if let Some(Sel::User(_)) = state.sel {
                     ui.horizontal(|ui| {
-                        ui.add(
-                            egui::TextEdit::singleline(&mut state.rename_to).desired_width(150.0),
-                        );
+                        crate::controls::underlined(ui, |ui| {
+                            ui.add(
+                                egui::TextEdit::singleline(&mut state.rename_to)
+                                    .desired_width(150.0)
+                                    .frame(false),
+                            )
+                        });
                         if ui.button("Rename").clicked() {
                             act = SideAction::Rename;
                         }
@@ -593,17 +597,23 @@ fn side_panel(state: &mut State, ui: &mut egui::Ui, _units: UnitSystem) -> SideA
                 ui.label(RichText::new("Save current project as a preset").strong());
                 help::tip(ui, "presets.user");
             });
-            ui.add(
-                egui::TextEdit::singleline(&mut state.new_name)
-                    .hint_text("Preset name")
-                    .desired_width(ui.available_width() - 8.0),
-            );
-            ui.add(
-                egui::TextEdit::multiline(&mut state.new_desc)
-                    .hint_text("Description (optional)")
-                    .desired_rows(2)
-                    .desired_width(ui.available_width() - 8.0),
-            );
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut state.new_name)
+                        .hint_text("Preset name")
+                        .desired_width(ui.available_width() - 8.0)
+                        .frame(false),
+                )
+            });
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::TextEdit::multiline(&mut state.new_desc)
+                        .hint_text("Description (optional)")
+                        .desired_rows(2)
+                        .desired_width(ui.available_width() - 8.0)
+                        .frame(false),
+                )
+            });
             if ui.button("Save to my presets").clicked() {
                 act = SideAction::SaveCurrent { replace: None };
             }
@@ -624,11 +634,14 @@ fn side_panel(state: &mut State, ui: &mut egui::Ui, _units: UnitSystem) -> SideA
                 ui.label(RichText::new("Import / export a project file").strong());
                 help::tip(ui, "presets.import_export");
             });
-            ui.add(
-                egui::TextEdit::singleline(&mut state.path_text)
-                    .hint_text("path/to/project.toml")
-                    .desired_width(ui.available_width() - 8.0),
-            );
+            crate::controls::underlined(ui, |ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut state.path_text)
+                        .hint_text("path/to/project.toml")
+                        .desired_width(ui.available_width() - 8.0)
+                        .frame(false),
+                )
+            });
             ui.horizontal(|ui| {
                 let path = PathBuf::from(state.path_text.trim());
                 let has = !state.path_text.trim().is_empty();
