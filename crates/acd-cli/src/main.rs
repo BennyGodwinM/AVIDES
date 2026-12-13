@@ -919,6 +919,21 @@ fn run(cli: Cli) -> Result<(), String> {
                     }
                 }
             }
+            if let Some(perf) = &s.performance {
+                if let Some(pr) = &perf.payload_range {
+                    println!(
+                        "\nPayload-range (Breguet cruise at {:.1} km, {:.0} m/s; tank capacity is a placeholder)",
+                        pr.altitude_m / 1000.0,
+                        pr.speed_ms
+                    );
+                    for l in pr.lines() {
+                        println!("  {l}");
+                    }
+                }
+                if let Some(m) = &perf.ps_map {
+                    println!("\n{}", m.summary());
+                }
+            }
             if let Some(st) = &s.stability {
                 println!("\nStatic stability (design level)");
                 for (k, v) in st.rows() {
@@ -970,8 +985,16 @@ fn run(cli: Cli) -> Result<(), String> {
                 )?;
                 w("curve.csv", curve_csv(&s))?;
                 w("surface.csv", surface_csv(&s))?;
+                if let Some(perf) = &s.performance {
+                    if let Some(pr) = &perf.payload_range {
+                        w("payload_range.csv", pr.csv())?;
+                    }
+                    if let Some(m) = &perf.ps_map {
+                        w("ps_map.csv", m.csv())?;
+                    }
+                }
                 println!(
-                    "wrote report.html, solution.json, curve.csv, surface.csv to {}",
+                    "wrote report.html, solution.json, curve.csv, surface.csv (and payload_range.csv, ps_map.csv when charts exist) to {}",
                     dir.display()
                 );
             }

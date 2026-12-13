@@ -1,1 +1,0 @@
-iPad build scaffold: `acd-ios` static library, Xcode project spec in `ios/`, and a macOS CI job that builds for the iPad simulator and uploads a launch screenshot. The desktop app is now a library plus a thin binary.

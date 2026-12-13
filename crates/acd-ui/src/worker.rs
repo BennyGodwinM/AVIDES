@@ -6,8 +6,11 @@
 
 use acd_core::methods::Method;
 use acd_core::{Project, Solution};
-use std::sync::{mpsc, Arc, Condvar, Mutex};
-use std::time::{Duration, Instant};
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::Condvar;
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::Duration;
+use web_time::Instant;
 
 pub struct Request {
     pub generation: u64,
@@ -25,58 +28,80 @@ pub struct Response {
 
 #[derive(Default)]
 struct Slot {
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pending: Mutex<Option<Request>>,
+    #[cfg(not(target_arch = "wasm32"))]
     wake: Condvar,
+}
+
+fn solve(req: Request) -> Response {
+    let t0 = Instant::now();
+    let mut methods = vec![req.project.method];
+    for m in req.overlay {
+        if !methods.contains(&m) {
+            methods.push(m);
+        }
+    }
+    let results = acd_core::solve::solve_methods(&req.project, &methods);
+    Response {
+        generation: req.generation,
+        results,
+        elapsed: t0.elapsed(),
+    }
 }
 
 pub struct Worker {
     slot: Arc<Slot>,
     pub rx: mpsc::Receiver<Response>,
+    #[cfg(target_arch = "wasm32")]
+    tx: mpsc::Sender<Response>,
 }
 
 impl Worker {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn spawn(ctx: eframe::egui::Context) -> Worker {
         let slot = Arc::new(Slot::default());
         let (tx, rx) = mpsc::channel();
         let s = slot.clone();
-        std::thread::Builder::new()
-            .name("solve-worker".into())
-            .spawn(move || loop {
-                let req = {
-                    let mut g = s.pending.lock().unwrap();
-                    while g.is_none() {
-                        g = s.wake.wait(g).unwrap();
-                    }
-                    g.take().unwrap()
-                };
-                let t0 = Instant::now();
-                let mut methods = vec![req.project.method];
-                for m in req.overlay {
-                    if !methods.contains(&m) {
-                        methods.push(m);
-                    }
+        crate::plat::spawn("solve-worker", move || loop {
+            let req = {
+                let mut g = s.pending.lock().unwrap();
+                while g.is_none() {
+                    g = s.wake.wait(g).unwrap();
                 }
-                let results = acd_core::solve::solve_methods(&req.project, &methods);
-                if tx
-                    .send(Response {
-                        generation: req.generation,
-                        results,
-                        elapsed: t0.elapsed(),
-                    })
-                    .is_err()
-                {
-                    return;
-                }
-                ctx.request_repaint();
-            })
-            .expect("spawn solve worker");
+                g.take().unwrap()
+            };
+            if tx.send(solve(req)).is_err() {
+                return;
+            }
+            ctx.request_repaint();
+        });
         Worker { slot, rx }
+    }
+
+    /// Browser build: no threads, so a request is solved right away on the UI thread.
+    #[cfg(target_arch = "wasm32")]
+    pub fn spawn(_ctx: eframe::egui::Context) -> Worker {
+        let (tx, rx) = mpsc::channel();
+        Worker {
+            slot: Arc::new(Slot::default()),
+            rx,
+            tx,
+        }
     }
 
     /// Replace any pending request with this one.
     pub fn post(&self, r: Request) {
-        *self.slot.pending.lock().unwrap() = Some(r);
-        self.slot.wake.notify_one();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            *self.slot.pending.lock().unwrap() = Some(r);
+            self.slot.wake.notify_one();
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = &self.slot;
+            let _ = self.tx.send(solve(r));
+        }
     }
 }
 
