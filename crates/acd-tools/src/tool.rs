@@ -355,7 +355,9 @@ mod search_tests {
             vec![
                 PathBuf::from("/usr/bin"),
                 PathBuf::from("/x/tools/su2"),
-                PathBuf::from("/x/tools/gmsh")
+                PathBuf::from("/x/tools/gmsh"),
+                PathBuf::from("/x/tools/avl"),
+                PathBuf::from("/x/tools/xfoil")
             ]
         );
     }

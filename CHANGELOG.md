@@ -9,6 +9,8 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
+### Fixed
+- Added the missing parity fixture for `examples/stability_light.toml`, which kept the engine CI job red.
 ### Changed
 - CI: heavy jobs (tests, lint, engine, perf, packaging) skip draft pull requests and run when a PR is marked ready; engine and perf runs cancel when superseded. Drafts no longer send failure emails.
 
@@ -17,6 +19,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - Bundled Inter and JetBrains Mono fonts; central engineering symbol table (`acd_core::symbols`) with subscript, superscript and bar rendering in the UI; underline inputs; Nuxt UI-style buttons, pill tabs and badges; component gallery under Aa.
 - Colour schemes: Graphite, Instrument, Blueprint and Paper, selectable in the Aa panel; accessibility options apply on top of each.
 - UI redesign step 1: true-black OLED theme with grey surfaces and one accent; the quick-controls sidebar only on live tabs; Reports tab in cards with one primary action; diagram legend moved out of the plot; accessibility panel (**Aa**): deuteranopia, protanopia and tritanopia-safe plot palettes, line-pattern cues, high contrast, text and UI size. Design tokens documented in `docs/design-system.md`; `tools/ui-shots.sh` takes headless screenshots of every tab.
+- Review packages: `acd review --pdr|--cdr project.toml --out DIR [--class fighter]` builds a PDR or CDR document package (Markdown, HTML with the constraint diagram, PDF, SVG, requirements-trace CSV, plus the buildup PDF) structured after the public NASA PDR template and AFSC technical-review outcomes: requirements traceability to the library, sizing results, mass buildup, mission, generated risk and open-item list, entry and exit criteria checklist, and action-item placeholders. Report tab buttons "Write PDR package" and "Write CDR package".
 - Python scripting API (`acd_mdo.api`: load, size, constraint analysis, optimize, parallel sweeps, CSV/JSON helpers, `run_cli`) and a plugin SDK (`acd_mdo.plugins`: custom aero models, weight models, constraint kinds and mission segments from `.py` files via `--plugin`, `ACD_PLUGIN_DIR` or `%APPDATA%/acd/plugins`, selected in `[mdo.plugin]`; Python engine only). See docs/reference/scripting.md and examples/scripting/.
 - App: "Import model…" and an Import button next to the project path load an AVL, OpenVSP or XFLR5 model as a starter project (same importer as `acd import`).
 - Military extras (report only, public sources): an optional `[survivability]` section gives a first-look radar cross section from simple shapes (plate, cylinder, sphere, dihedral, edges, inlet, external stores) with aspect-dependent dBsm, shaping and RAM credits, detection range scaling with RCS^(1/4) and an optional IR intensity; `[[stores]]` sizes the weapons bay (length, width, volume), the external drag area and delta CD0, and the total store mass from a built-in table of public AIM-9X, AIM-120C, Mk-82, GBU-12 and JDAM dimensions. Shown in the CLI, the HTML report and two editor sections with help topics; neither feeds the sizing or the optimizer. Example: `examples/military_extras_fighter.toml`.

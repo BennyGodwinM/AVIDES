@@ -19,6 +19,11 @@ Exit status is 0 on success and 1 on error; errors are printed to standard error
 ```
 
 (cli-acd-run)=
+### `acd review`
+
+`acd review project.toml --pdr|--cdr --out DIR [--class ID] [--date TEXT] [--units si|imperial]`
+writes a PDR or CDR document package. See [Reports](../workflow/reports.md).
+
 ### `acd run`
 
 ```{literalinclude} /_generated/cli/acd-run-help.txt

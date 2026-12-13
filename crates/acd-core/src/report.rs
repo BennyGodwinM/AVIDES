@@ -9,7 +9,7 @@ const COLORS: [&str; 8] = [
     "#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#b07aa1", "#76b7b2", "#edc948", "#9c755f",
 ];
 
-fn esc(s: &str) -> String {
+pub fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -43,7 +43,7 @@ pub fn curve_csv(s: &Solution) -> String {
     out
 }
 
-fn diagram_svg(p: &Project, s: &Solution, u: UnitSystem) -> String {
+pub fn diagram_svg(p: &Project, s: &Solution, u: UnitSystem) -> String {
     let (w, h, ml, mr, mt, mb) = (640.0, 420.0, 60.0, 20.0, 20.0, 50.0);
     let ws_min = s.curve.first().map_or(0.0, |c| c.ws);
     let ws_max = s.curve.last().map_or(1.0, |c| c.ws);
