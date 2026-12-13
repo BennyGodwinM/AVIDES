@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- OpenVSP tool hook (`acd tools run openvsp`): writes an OpenVSP script for the wing, tails and a simple fuselage, runs it with `vspscript`, and reports wetted area per component, `wetted_area_ratio` (S_wet / S_ref, for `[aero_buildup]`) and STEP, STL and `.vsp3` exports. Partly verified: the script follows the OpenVSP API documentation but was not run against OpenVSP.
 - AVL vortex-lattice and XFOIL airfoil tools (`acd tools run avl|xfoil`, Tools tab): AVL gives the neutral point, static margin, CL-alpha, Cm-alpha, Cn-beta, Cl-beta and damping derivatives of the sized wing with tails sized from volume coefficients; XFOIL gives CL-max, lift slope, zero-lift angle, minimum drag and moment of the wing section at the cruise Reynolds number. New `[tools.inputs]` keys (tail volumes, tail arm, cg_frac_mac, dihedral, airfoil_naca) and `[tools.airfoil]`. Verified against AVL 3.40 and XFOIL 6.99 runs; neither is bundled yet.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
