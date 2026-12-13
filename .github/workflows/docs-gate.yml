@@ -1,0 +1,27 @@
+name: Docs gate
+# A pull request that changes the app or engine must also change docs/, or carry the label `docs-none`
+# (with a sentence in the PR body saying why the user guide is unaffected).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  docs:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require a docs change for code changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          if [[ ",$LABELS," == *",docs-none,"* ]]; then echo "docs-none label set"; exit 0; fi
+          files=$(git diff --name-only "$BASE"...HEAD)
+          if ! grep -qE '^(crates/|python/acd_mdo/)' <<<"$files"; then echo "no app or engine code changed"; exit 0; fi
+          if grep -qE '^docs/' <<<"$files"; then echo "docs/ updated"; exit 0; fi
+          echo "::error title=Docs::Code changed but docs/ was not. Update the user guide (docs/development/status.md and the matching page), or add the label docs-none."
+          exit 1
