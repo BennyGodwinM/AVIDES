@@ -269,6 +269,7 @@
     "span_m": null
    },
    "mtow_kg": null,
+   "thermal": null,
    "weight_basis": "ga"
   },
   "sweep": {
