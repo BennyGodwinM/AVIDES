@@ -276,7 +276,11 @@ mod search_tests {
     #[test]
     fn macos_order_bundle_path_homebrew() {
         let exe = Path::new("/Applications/Aircraft Constraint Designer.app/Contents/MacOS/acd-ui");
-        let d = search_dirs(Some(exe), Some("/usr/bin:/usr/local/bin".into()), true);
+        let d = search_dirs(
+            Some(exe),
+            Some(std::env::join_paths(["/usr/bin", "/usr/local/bin"]).unwrap()),
+            true,
+        );
         let res =
             Path::new("/Applications/Aircraft Constraint Designer.app/Contents/Resources/tools");
         assert_eq!(d[0], res.join("su2/bin"));
