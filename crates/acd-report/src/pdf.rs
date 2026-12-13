@@ -1213,11 +1213,22 @@ pub fn buildup(r: &ReportInput) -> Vec<u8> {
             .into_iter()
             .map(|(k, v)| Row::new(vec![k, v]))
             .collect();
-        b.table(&[col("Item", cw - 260.0, false), col("Value", 260.0, true)], &rows, 8.5);
+        b.table(
+            &[col("Item", cw - 260.0, false), col("Value", 260.0, true)],
+            &rows,
+            8.5,
+        );
         let crows: Vec<Row> = st
             .checks
             .iter()
-            .map(|c| Row::new(vec![c.name.clone(), num(c.value, 3), c.range_text(), c.status_text().to_string()]))
+            .map(|c| {
+                Row::new(vec![
+                    c.name.clone(),
+                    num(c.value, 3),
+                    c.range_text(),
+                    c.status_text().to_string(),
+                ])
+            })
             .collect();
         b.table(
             &[
@@ -1248,6 +1259,36 @@ pub fn buildup(r: &ReportInput) -> Vec<u8> {
         &margin_table_rows(&d),
         8.5,
     );
+
+    let trace = acd_core::requirements::trace(r.project);
+    if !trace.is_empty() {
+        b.section("Requirements traceability");
+        let rows: Vec<Row> = trace
+            .iter()
+            .map(|t| {
+                Row::new(vec![
+                    t.constraint.clone(),
+                    if t.requirement.is_empty() {
+                        t.kind.replace('_', " ")
+                    } else {
+                        t.requirement.clone()
+                    },
+                    t.source.clone(),
+                    t.basis.to_string(),
+                ])
+            })
+            .collect();
+        b.table(
+            &[
+                col("Constraint", cw * 0.34, false),
+                col("Requirement", cw * 0.28, false),
+                col("Source", cw * 0.28, false),
+                col("Basis", cw * 0.10, false),
+            ],
+            &rows,
+            8.0,
+        );
+    }
 
     b.section("Model inputs (SI, as stored in the project)");
     let inputs = flatten_inputs(r.project);

@@ -219,7 +219,7 @@ pub fn path_dirs() -> Vec<PathBuf> {
 
 /// The folders under `<app folder>\tools` that hold bundled programs.
 pub fn bundled_dirs(app_dir: &Path) -> Vec<PathBuf> {
-    ["su2", "gmsh"]
+    ["su2", "gmsh", "avl", "xfoil"]
         .iter()
         .map(|n| app_dir.join("tools").join(n))
         .collect()
@@ -306,6 +306,8 @@ mod bundled_tests {
         let d = bundled_dirs(Path::new("/app"));
         assert_eq!(d[0], Path::new("/app/tools/su2"));
         assert_eq!(d[1], Path::new("/app/tools/gmsh"));
+        assert_eq!(d[2], Path::new("/app/tools/avl"));
+        assert_eq!(d[3], Path::new("/app/tools/xfoil"));
         // a bundled program is found when its folder is in the search list
         let dir = std::env::temp_dir().join(format!("acd-bundled-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("tools/su2")).unwrap();
