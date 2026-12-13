@@ -566,3 +566,88 @@ fn oml_smooth_step_and_vsp3_are_written_and_vsp3_imports() {
     assert!(m.wing_sections.len() >= 2);
     assert!(m.ref_span > 5.0);
 }
+
+/// A Python 3 that can import OpenCASCADE (`pip install cadquery-ocp`), or `None` (the united-STEP tests skip).
+fn python_with_ocp() -> Option<String> {
+    let cands = std::env::var("ACD_PYTHON")
+        .ok()
+        .into_iter()
+        .chain(["python3".to_string(), "python".to_string()]);
+    cands.into_iter().find(|py| {
+        Command::new(py)
+            .args(["-I", "-c", "import OCP"])
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+    })
+}
+
+/// `acd oml --formats step-united` on a layout; returns the stdout lines starting with `unite:`.
+fn united(py: &str, example: &str) -> Vec<String> {
+    let out = tmp(&format!("united-{example}"));
+    let o = Command::new(env!("CARGO_BIN_EXE_acd"))
+        .env("ACD_PYTHON", py)
+        .args([
+            "oml",
+            root()
+                .join(format!("examples/{example}.toml"))
+                .to_str()
+                .unwrap(),
+            "--out",
+            out.to_str().unwrap(),
+            "--formats",
+            "step-united",
+        ])
+        .output()
+        .expect("run acd oml");
+    let text = String::from_utf8_lossy(&o.stdout).to_string();
+    assert!(o.status.success(), "{example}: {text}");
+    assert!(
+        out.join("airframe_united.step").is_file(),
+        "{example}: no airframe_united.step\n{text}\n{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    assert!(
+        !String::from_utf8_lossy(&o.stderr).contains("warning"),
+        "{example}: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    text.lines()
+        .filter_map(|l| l.trim().strip_prefix("unite: ").map(String::from))
+        .collect()
+}
+
+/// The united STEP of the rotorcraft layouts is valid, fuses the whole airframe into one solid and keeps the rotor
+/// disks separate. Skipped when no Python with `cadquery-ocp` is installed.
+#[test]
+fn united_step_is_valid_on_fighter_and_tiltrotor() {
+    let Some(py) = python_with_ocp() else {
+        eprintln!("skipped: no Python with cadquery-ocp");
+        return;
+    };
+    for ex in ["fighter", "layout_vtol_tiltrotor"] {
+        let lines = united(&py, ex);
+        let u = lines
+            .iter()
+            .find(|l| l.starts_with("united solids"))
+            .unwrap_or_else(|| panic!("{ex}: no united line in {lines:?}"));
+        assert!(u.contains("valid: True"), "{ex}: {u}");
+        let a = lines
+            .iter()
+            .find(|l| l.starts_with("airframe solid"))
+            .unwrap();
+        assert!(a.contains("Fuselage") && a.contains("Wing"), "{ex}: {a}");
+        if ex == "layout_vtol_tiltrotor" {
+            assert!(
+                a.contains("Nacelle (left)") && a.contains("Nacelle (right)"),
+                "{a}"
+            );
+            assert!(
+                lines
+                    .iter()
+                    .any(|l| l.contains("rotating parts") && l.contains("Rotor (left)")),
+                "{lines:?}"
+            );
+        }
+    }
+}
