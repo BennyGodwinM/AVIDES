@@ -1,0 +1,1 @@
+Vertical lift: the default `parasite_coefficient` now follows the NDARC drag-area trends by kind (0.086 helicopter and compound, 0.055 tiltrotor and tiltwing, 0.048 lift+cruise; 0.011 multicopter) instead of 0.011 for all, which was about 8 times too small for a helicopter. Examples with a wing `cd0` keep an explicit 0.011.

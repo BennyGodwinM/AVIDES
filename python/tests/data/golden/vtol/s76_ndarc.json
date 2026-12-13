@@ -1,0 +1,373 @@
+{
+ "source": "s76_ndarc.toml",
+ "project": {
+  "name": "Sikorsky S-76C++, PREDICTED mass (NDARC weight model)",
+  "kind": "helicopter",
+  "disk_loading": 368.0,
+  "rotors": [
+   {
+    "name": "main rotor",
+    "figure_of_merit": 0.72,
+    "solidity": 0.075,
+    "tip_speed": 205.0,
+    "radius_m": 6.705,
+    "blades": 4
+   }
+  ],
+  "requirements": {
+   "hover_altitude": 1219.0,
+   "hover_delta_isa": 26.0,
+   "engine_lapse_exponent": 0.8,
+   "transmission_efficiency": 0.95,
+   "max_speed": 79.7,
+   "engines": 2,
+   "cruise_speed": 79.7,
+   "cruise_altitude": 1219.0
+  },
+  "masses": {
+   "payload": 1662.8,
+   "weight_model": "ndarc",
+   "powerplant_specific": 180.0,
+   "specific_fuel_consumption": 0.33,
+   "hover_time": 300.0,
+   "cruise_range": 761000.0,
+   "reserve_factor": 1.0
+  }
+ },
+ "solution": {
+  "name": "Sikorsky S-76C++, PREDICTED mass (NDARC weight model)",
+  "gross_weight_n": 58001.95362893637,
+  "gross_mass_kg": 5914.55324998204,
+  "disk_area_m2": 157.61400426964963,
+  "rotor_radius_m": 7.083085186558445,
+  "wing_area_m2": 0.0,
+  "installed_power_w": 1464205.6559966959,
+  "installed_power_to_weight": 25.244074800718852,
+  "driving_case": "Hover OGE",
+  "cases": [
+   {
+    "name": "Hover OGE",
+    "power_per_weight": 20.31548622926587,
+    "power": 1178337.889046863,
+    "installed_power": 1464205.6559966959
+   },
+   {
+    "name": "Cruise 80 m/s",
+    "power_per_weight": 12.623454089597338,
+    "power": 732184.9980133916,
+    "installed_power": 847473.660860446
+   },
+   {
+    "name": "Max speed 80 m/s",
+    "power_per_weight": 12.623454089597338,
+    "power": 732184.9980133916,
+    "installed_power": 847473.660860446
+   }
+  ],
+  "powerplant_mass_kg": 970.1277039983273,
+  "structure_mass_kg": 2572.9333875491534,
+  "weight_lines": [
+   {
+    "name": "Rotor blades",
+    "kg": 266.81207042326963,
+    "group": "structure"
+   },
+   {
+    "name": "Rotor hubs",
+    "kg": 210.6820621514971,
+    "group": "structure"
+   },
+   {
+    "name": "Tail rotor",
+    "kg": 28.452937187156767,
+    "group": "structure"
+   },
+   {
+    "name": "Tail surfaces",
+    "kg": 66.31656115273643,
+    "group": "structure"
+   },
+   {
+    "name": "Gear boxes and rotor shafts",
+    "kg": 379.5256082888317,
+    "group": "powerplant"
+   },
+   {
+    "name": "Rotor brake",
+    "kg": 10.512389710931505,
+    "group": "powerplant"
+   },
+   {
+    "name": "Fuselage",
+    "kg": 686.5275761579485,
+    "group": "structure"
+   },
+   {
+    "name": "Engines",
+    "kg": 298.6148493107628,
+    "group": "powerplant"
+   },
+   {
+    "name": "Engine accessories",
+    "kg": 71.85260438962361,
+    "group": "powerplant"
+   },
+   {
+    "name": "Engine support",
+    "kg": 25.65073445090708,
+    "group": "powerplant"
+   },
+   {
+    "name": "Air induction",
+    "kg": 10.993171907531607,
+    "group": "powerplant"
+   },
+   {
+    "name": "Engine cowling",
+    "kg": 109.44072898721544,
+    "group": "powerplant"
+   },
+   {
+    "name": "Landing gear",
+    "kg": 219.1341976938211,
+    "group": "structure"
+   },
+   {
+    "name": "Fuel tanks",
+    "kg": 11.690193874340803,
+    "group": "powerplant"
+   },
+   {
+    "name": "Fuel plumbing",
+    "kg": 51.84742307818273,
+    "group": "powerplant"
+   },
+   {
+    "name": "Flight controls: boost mechanisms and hydraulics",
+    "kg": 26.41228483675348,
+    "group": "structure"
+   },
+   {
+    "name": "Flight controls: boosted",
+    "kg": 37.16200291622862,
+    "group": "structure"
+   },
+   {
+    "name": "Flight controls: non-boosted",
+    "kg": 43.703303265420324,
+    "group": "structure"
+   },
+   {
+    "name": "Fixed equipment (not predicted)",
+    "kg": 987.7303917643219,
+    "group": "structure"
+   }
+  ],
+  "energy_mass_kg": 708.6921643188621,
+  "payload_mass_kg": 1662.8,
+  "hover_power_loading_n_per_kw": 49.2235327133995,
+  "cruise_power_w": 732184.9980133916,
+  "cruise_lift_to_drag": 6.313644382457786,
+  "iterations": 122
+ },
+ "sweep_100_1200": [
+  [
+   238.0,
+   16.32,
+   null,
+   null,
+   12.93,
+   20.28,
+   10466.0
+  ],
+  [
+   283.0,
+   17.83,
+   null,
+   null,
+   12.83,
+   22.15,
+   7435.0
+  ],
+  [
+   329.0,
+   19.21,
+   null,
+   null,
+   12.69,
+   23.88,
+   6388.0
+  ],
+  [
+   375.0,
+   20.51,
+   null,
+   null,
+   12.62,
+   25.48,
+   5850.0
+  ],
+  [
+   421.0,
+   21.72,
+   null,
+   null,
+   12.6,
+   27.0,
+   5531.0
+  ],
+  [
+   467.0,
+   22.88,
+   null,
+   null,
+   12.63,
+   28.43,
+   5325.0
+  ],
+  [
+   512.0,
+   23.97,
+   null,
+   null,
+   12.71,
+   29.79,
+   5188.0
+  ],
+  [
+   558.0,
+   25.02,
+   null,
+   null,
+   12.81,
+   31.09,
+   5095.0
+  ],
+  [
+   604.0,
+   26.03,
+   null,
+   null,
+   12.93,
+   32.35,
+   5033.0
+  ],
+  [
+   650.0,
+   27.0,
+   null,
+   null,
+   13.08,
+   33.55,
+   4992.0
+  ],
+  [
+   696.0,
+   27.94,
+   null,
+   null,
+   13.24,
+   34.71,
+   4968.0
+  ],
+  [
+   742.0,
+   28.84,
+   null,
+   null,
+   13.42,
+   35.84,
+   4957.0
+  ],
+  [
+   788.0,
+   29.72,
+   null,
+   null,
+   13.6,
+   36.93,
+   4956.0
+  ],
+  [
+   833.0,
+   30.57,
+   null,
+   null,
+   13.8,
+   37.99,
+   4963.0
+  ],
+  [
+   879.0,
+   31.4,
+   null,
+   null,
+   14.0,
+   39.02,
+   4978.0
+  ],
+  [
+   925.0,
+   32.21,
+   null,
+   null,
+   14.21,
+   40.02,
+   4997.0
+  ],
+  [
+   971.0,
+   33.0,
+   null,
+   null,
+   14.42,
+   41.0,
+   5022.0
+  ],
+  [
+   1017.0,
+   33.77,
+   null,
+   null,
+   14.64,
+   41.96,
+   5052.0
+  ],
+  [
+   1062.0,
+   34.52,
+   null,
+   null,
+   14.86,
+   42.89,
+   5085.0
+  ],
+  [
+   1108.0,
+   35.26,
+   null,
+   null,
+   15.09,
+   43.81,
+   5121.0
+  ],
+  [
+   1154.0,
+   35.98,
+   null,
+   null,
+   15.32,
+   44.71,
+   5161.0
+  ],
+  [
+   1200.0,
+   36.69,
+   null,
+   null,
+   15.55,
+   45.59,
+   5204.0
+  ]
+ ]
+}

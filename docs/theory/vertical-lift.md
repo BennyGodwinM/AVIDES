@@ -102,10 +102,49 @@ level only and the engines (sized for hot-and-high and one-engine-inoperative ca
 
 What remains: the figure of merit, solidity (S-76) and wing drag are assumed; the fleet data in `data/aircraft` has no
 eVTOL and no sizing power for tiltrotors, so the Joby S4 is mostly assumed (its 935 kg battery is a model output, 43% of
-MTOW, to be checked against Joby data). The helicopter default `parasite_coefficient` of 0.011 is a clean-aircraft value:
-Prouty's `f = 0.0116 W^(2/3)` (lb, ft2) is about 0.040 in kN and m2, and the S-76 example uses 0.035. The empty weight of
-the fleet's twin-turbine helicopters is 56% of MTOW (median; range 45 to 84%), against 60% for the S-76. The rotorcraft
-textbooks (when received) will tighten the structure and powerplant trends.
+MTOW, to be checked against Joby data).
+
+## Predicting the empty weight (NDARC)
+
+The calibrated examples above fit `empty_fraction`. `masses.weight_model = "ndarc"` predicts the empty weight instead,
+from the AFDD parametric weight equations of NDARC (Johnson, NASA/TP-2015-218751, chapter 27; regressions on existing
+turbine helicopters and tiltrotors, with the NDARC-reported errors of 4.6 to 25% per group, 5.3% for the sum). It applies
+to helicopter, compound, tiltrotor and tiltwing projects with fuel engines (`specific_fuel_consumption`), and the weight
+lines appear in `acd vtol --json` as `weight_lines`. Groups: rotor blades and hub (AFDD82), gear box and rotor shaft
+(AFDD00), interconnect shaft, rotor brake, fuselage (AFDD82), wing (AFDD93, a tiltrotor wing sized by stiffness is
+heavier), tails and tail rotor, engines with accessories, support, air induction and cowling, fuel system, rotary-wing
+flight controls and landing gear. Powerplant (`powerplant_specific`) is not used: the engine weight is the installed power
+over `engine_specific_power` (500 W/N, about 5 kW/kg bare).
+
+NDARC does not predict the cockpit, avionics, electrical, furnishing, environmental and similar groups. They are one
+`fixed_equipment` weight, by default 16.7% of gross weight: the median of (published empty weight minus the parametric
+groups) over MTOW for the 46 turboshaft helicopters of `data/aircraft` (`python python/tools/ndarc_fleet_check.py`; standard
+deviation 0.116, quartiles 0.12 to 0.23; NDARC's own Table 27-20 midpoints, scaled by weight, overpredicted this group by about
+60% for the S-76). Geometry the project does not carry comes from ratios (fuselage length 1.95 R helicopter, 3.2 R tiltrotor, wetted
+area 0.45 l^2, tail areas 2.0 and 2.5% of disk area, nacelle area from engine weight); override them in an `[ndarc]` table
+(`ultimate_load_factor` 3.5, `flap_frequency` 1.10, `fuselage_length`, `fuselage_wetted_area`, `fixed_equipment`,
+`engine_specific_power`, `engine_output_rpm` 6000, `drive_limit_fraction` 0.9, `retractable_gear`).
+
+The `_ndarc` examples use the same published inputs as the calibrated ones, with nothing fitted to the aircraft:
+
+| Aircraft | Model gross mass | Published MTOW | Empty / gross, model | Empty / gross, published | Installed power, model | Published | Rotor radius, model | Published |
+|---|---|---|---|---|---|---|---|---|
+| S-76C++ (`s76_ndarc.toml`) | 5,915 kg | 5,306 kg (+11%) | 0.599 | 0.599 | 1,464 kW | 1,375 kW (+6%) | 7.08 m | 6.705 m |
+| V-22 (`v22_osprey_ndarc.toml`) | 25,460 kg | 23,859 kg (+7%) | 0.611 | 0.605 | 10,089 kW | 9,180 kW (+10%) | 5.98 m | 5.805 m |
+| AW609 (`aw609_ndarc.toml`) | 8,231 kg | 7,620 kg (+8%) | 0.634 | 0.625 | 2,883 kW | 2,894 kW (0%) | 4.10 m | 3.95 m |
+
+The empty-to-gross ratio, the thing the weight equations predict, is within 1.4% of published for all three. The gross-mass
+error is larger because it multiplies through the closure at a fixed disk loading (a heavier aircraft has a larger disk,
+more power and more fuel) and through the payload fraction. The V-22 and AW609 are not in the fleet fit (it covers
+helicopters only), and the fuselage length of the tiltrotors came from their published lengths. The AW609 uses the published
+payload and an assumed 300 km range (the published range and payload are not both at that MTOW). The residual spread of the
+fleet fit (standard deviation 0.116 of MTOW) means an individual new design can be 10 to 15% off in empty weight.
+
+NDARC also gives the drag-area trend that sets the default `parasite_coefficient` by kind: D/q = k (W/1000)^(2/3) ft2
+(W in lb) with k = 2.5 for current low-drag helicopters (9 for old ones), 1.6 for current tiltrotors and 1.4 for turboprop
+aircraft. In m2 per kN^(2/3) that is 0.086, 0.055 and 0.048 (and 0.011 is kept for multicopters, where there is no trend). The
+earlier default of 0.011 was about 8 times too small for a helicopter. The trend is the whole aircraft's drag area, so a wing
+`cd0` should then be near zero; the calibrated and generic examples that carry a wing cd0 keep an explicit 0.011.
 
 ## Requirements
 
@@ -125,8 +164,9 @@ moves to the lower disk-loading and upper figure-of-merit bound. Tip speed only 
 
 ## References
 
-Johnson, *Helicopter Theory* (ISBN 978-0-486-68230-3); Leishman, *Principles of Helicopter Aerodynamics*
-(978-0-521-85860-1); NASA NDARC, TP-2015-218751.
+Johnson, *Helicopter Theory* (ISBN 978-0-486-68230-3); Johnson, *Rotorcraft Aeromechanics* (ISBN 978-1-107-02807-4);
+Leishman, *Principles of Helicopter Aerodynamics* (978-0-521-85860-1); Johnson, *NDARC: NASA Design and Analysis of
+Rotorcraft*, NASA/TP-2015-218751, April 2015 (ch. 7 drag, ch. 27 AFDD weight models; free at ntrs.nasa.gov).
 
 :::{figure} /_static/screenshots/ui-vtol-tiltrotor.png
 :alt: Vertical lift tab on the tiltrotor example

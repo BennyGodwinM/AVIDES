@@ -32,6 +32,7 @@ hover_delta_isa = 24.0
 engine_lapse_exponent = 0.8     # ASSUMED: typical turboshaft power lapse (rho/rho0)^0.8
 transmission_efficiency = 0.95  # ASSUMED: gearbox, cross-shaft and accessory losses
 max_speed = 141.0               # Wikipedia V-22: max 275 kn (509 km/h)
+parasite_coefficient = 0.011   # calibrated with the earlier default; the NDARC tiltrotor trend (0.055) is used in v22_osprey_ndarc.toml
 engines = 2                     # 2 x Rolls-Royce T406-AD-400 (Wikipedia V-22 specs)
 oei_hover_fraction = 0.0        # not modelled: no published OEI hover weight
 cruise_speed = 130.0            # ASSUMED: about 250 kn cruise (Wikipedia gives only max 275 kn / 509 km/h)
