@@ -51,6 +51,7 @@ enum Cmd {
         /// Print the solution as JSON.
         #[arg(long)]
         json: bool,
+    },
     /// Build a PDR or CDR review package (Markdown, HTML, PDF, SVG, traceability CSV).
     Review {
         project: PathBuf,
