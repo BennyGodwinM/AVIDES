@@ -263,6 +263,19 @@ fn summary(
                 *status = format!("Project eta_curve set from {} operating points", curve.len());
                 *pending = Some((d.eta, curve));
             }
+            for (label, curve, tip) in [
+                ("Fixed-pitch curve", &a.eta_fixed, "Efficiency versus airspeed of this blade at the design rpm and altitude, pitch fixed"),
+                ("Constant-speed curve", &a.eta_constant_speed, "Efficiency versus airspeed when the pitch is varied to absorb the design power at every speed (variable-pitch or constant-speed propeller)"),
+            ] {
+                if ui
+                    .add_enabled(can && curve.len() >= 2, egui::Button::new(format!("Use {label}")))
+                    .on_hover_text(tip)
+                    .clicked()
+                {
+                    *status = format!("Project eta_curve set to the {} ({} points)", label.to_lowercase(), curve.len());
+                    *pending = Some((d.eta, curve.clone()));
+                }
+            }
             if !can {
                 ui.label(RichText::new("(open project is not a propeller aircraft)").small().weak());
             }
