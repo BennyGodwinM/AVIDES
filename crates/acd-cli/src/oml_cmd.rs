@@ -1,0 +1,228 @@
+//! `acd oml`: solve a project, design the airframe from the result, and write the model files.
+use acd_core::{solve, Project};
+use acd_oml::design::{design, Design};
+use acd_oml::{AircraftClass, OmlInputs, Overrides};
+use clap::Args;
+use std::{fs, path::PathBuf};
+
+#[derive(Args)]
+pub struct OmlArgs {
+    /// Project file (`.toml`); an optional `[oml]` table holds layout overrides.
+    pub project: PathBuf,
+    /// Output directory (created if missing).
+    #[arg(long)]
+    pub out: PathBuf,
+    /// Aircraft class (e.g. jet_fighter, ga_twin, uav_male); overrides `[oml] class`.
+    #[arg(long)]
+    pub class: Option<String>,
+    /// Comma-separated model formats to write (default: all available): see FORMATS.
+    #[arg(long)]
+    pub formats: Option<String>,
+    /// Also print a step-by-step walkthrough of every chosen parameter and its source.
+    #[arg(long)]
+    pub guided: bool,
+}
+
+type Writer = fn(&Design) -> Result<Vec<u8>, String>;
+
+/// Format table: (name, file name, writer). Add one line per new format; `report` files
+/// (`json`, `md`) are written separately below.
+const FORMATS: &[(&str, &str, Writer)] = &[("stl", "airframe.stl", |d| {
+    Ok(acd_oml::export::stl::binary(&d.airframe, true, true))
+})];
+
+/// Report-only formats, always handled by this module.
+const REPORT_FORMATS: &[&str] = &["json", "md"];
+
+fn known_formats() -> Vec<&'static str> {
+    FORMATS
+        .iter()
+        .map(|f| f.0)
+        .chain(REPORT_FORMATS.iter().copied())
+        .collect()
+}
+
+pub fn run(a: OmlArgs) -> Result<(), String> {
+    let wanted: Vec<String> = match &a.formats {
+        Some(l) => l
+            .split(',')
+            .map(|s| s.trim().to_lowercase())
+            .filter(|s| !s.is_empty())
+            .collect(),
+        None => known_formats().iter().map(|s| s.to_string()).collect(),
+    };
+    let known = known_formats();
+    for w in &wanted {
+        if !known.contains(&w.as_str()) {
+            return Err(format!(
+                "unknown format `{w}` (available: {})",
+                known.join(", ")
+            ));
+        }
+    }
+    let text = fs::read_to_string(&a.project)
+        .map_err(|e| format!("cannot read {}: {e}", a.project.display()))?;
+    let p = Project::from_toml(&text).map_err(|e| e.to_string())?;
+    let mut ov = Overrides::from_project(&p)?;
+    if let Some(c) = &a.class {
+        ov.class = Some(c.parse::<AircraftClass>()?);
+    }
+    let sol = solve(&p);
+    let inp = OmlInputs::from_solution(&p, &sol, ov).ok_or(
+        "no feasible design point: cannot lay out an airframe (run `acd run` for details)",
+    )?;
+    let d = design(&inp);
+    fs::create_dir_all(&a.out).map_err(|e| format!("cannot create {}: {e}", a.out.display()))?;
+    let mut written = Vec::new();
+    for (name, file, w) in FORMATS {
+        if wanted.iter().any(|x| x == name) {
+            let bytes = w(&d).map_err(|e| format!("{name}: {e}"))?;
+            fs::write(a.out.join(file), bytes).map_err(|e| format!("{file}: {e}"))?;
+            written.push(file.to_string());
+        }
+    }
+    // The report files are always written: they document how the other files came about.
+    let json = serde_json::to_string_pretty(&report_json(&d)).map_err(|e| e.to_string())?;
+    fs::write(a.out.join("oml-report.json"), json).map_err(|e| e.to_string())?;
+    fs::write(a.out.join("oml-report.md"), report_md(&d)).map_err(|e| e.to_string())?;
+    written.push("oml-report.json".into());
+    written.push("oml-report.md".into());
+    println!(
+        "{}: {} airframe, W0 {:.0} kg, static margin {:.1} % MAC (aft CG)",
+        inp.name,
+        inp.class.label(),
+        inp.w0,
+        d.report.stability.margin_aft * 100.0
+    );
+    for f in &written {
+        println!("  wrote {}", a.out.join(f).display());
+    }
+    if a.guided {
+        println!("\n{}", guided(&d));
+    }
+    Ok(())
+}
+
+fn report_json(d: &Design) -> serde_json::Value {
+    let r = &d.report;
+    serde_json::json!({
+        "name": d.inputs.name,
+        "class": d.inputs.class,
+        "overrides": d.inputs.overrides,
+        "parameters": r.lines,
+        "notes": r.notes,
+        "cg_cases": r.cg_cases,
+        "stability": r.stability,
+        "fuel": r.fuel,
+        "gear": r.gear,
+        "area_rule": r.area_rule,
+        "extents_m": [r.extents.0, r.extents.1, r.extents.2],
+        "wing_airfoil": r.wing_airfoil,
+    })
+}
+
+fn report_md(d: &Design) -> String {
+    use std::fmt::Write;
+    let r = &d.report;
+    let mut s = String::new();
+    let _ = writeln!(s, "# OML report: {}\n", d.inputs.name);
+    let _ = writeln!(
+        s,
+        "Class: {}. Wing airfoil: {}. Extents (x, y, z): {:.2} x {:.2} x {:.2} m.\n",
+        d.inputs.class.label(),
+        r.wing_airfoil,
+        r.extents.0,
+        r.extents.1,
+        r.extents.2
+    );
+    let _ = writeln!(s, "## Parameters\n");
+    let _ = writeln!(s, "| Group | Parameter | Value | Unit | Source |");
+    let _ = writeln!(s, "| --- | --- | ---: | --- | --- |");
+    for l in &r.lines {
+        let _ = writeln!(
+            s,
+            "| {} | {} | {:.4} | {} | {} |",
+            l.group, l.name, l.value, l.unit, l.source
+        );
+    }
+    let _ = writeln!(s, "\n## Centre of gravity cases\n");
+    let _ = writeln!(s, "| Case | Mass (kg) | x CG (m) | % MAC | Static margin |");
+    let _ = writeln!(s, "| --- | ---: | ---: | ---: | ---: |");
+    for c in &r.cg_cases {
+        let _ = writeln!(
+            s,
+            "| {} | {:.1} | {:.3} | {:.1} | {:.3} |",
+            c.name, c.mass, c.x_cg, c.pct_mac, c.static_margin
+        );
+    }
+    let st = &r.stability;
+    let _ = writeln!(
+        s,
+        "\n## Stability\n\nNeutral point {:.3} m, MAC {:.3} m. Target margin {:.3}; aft-CG margin {:.3}, forward-CG margin {:.3}. \
+         Tail volume coefficients: horizontal {:.3}, vertical {:.3}; tail arm {:.2} m.",
+        st.x_np, st.mac, st.target_margin, st.margin_aft, st.margin_fwd, st.tail_volume_h,
+        st.tail_volume_v, st.tail_arm
+    );
+    let f = &r.fuel;
+    let _ = writeln!(
+        s,
+        "\n## Fuel volume\n\nRequired {:.3} m3; wing {:.3} m3 of {:.3} m3, fuselage {:.3} m3 of {:.3} m3. {}",
+        f.required_m3, f.wing_m3, f.wing_capacity_m3, f.fuselage_m3, f.fuselage_capacity_m3,
+        if f.ok { "Fits." } else { "DOES NOT FIT." }
+    );
+    let g = &r.gear;
+    let _ = writeln!(
+        s,
+        "\n## Landing gear\n\nWheelbase {:.2} m, track {:.2} m, height {:.2} m. Tip-back {:.1} deg (needs {:.1}), \
+         overturn {:.1} deg, tail strike {:.1} deg, rotation {:.1} deg. Nose load {:.1} % (aft CG) to {:.1} % (fwd CG). {}",
+        g.wheelbase, g.track, g.height, g.tipback_deg, g.tipback_required_deg, g.overturn_deg,
+        g.tail_strike_deg, g.rotation_deg, g.nose_load_aft_cg, g.nose_load_fwd_cg,
+        if g.ok { "Checks pass." } else { "Checks FAILED." }
+    );
+    for n in &g.notes {
+        let _ = writeln!(s, "- {n}");
+    }
+    let _ = writeln!(s, "\n## Area rule\n");
+    match &r.area_rule {
+        Some(a) => {
+            let _ = writeln!(
+                s,
+                "Applied. Ideal-body wave drag area D/q {:.4} m2 (CDw {:.5}), RMS deviation from ideal {:.1} % of peak area.",
+                a.ideal_cdw * d.inputs.wing_area,
+                a.ideal_cdw,
+                a.deviation * 100.0
+            );
+        }
+        None => {
+            let _ = writeln!(s, "Not applied (design Mach below 0.95 or disabled).");
+        }
+    }
+    let _ = writeln!(s, "\n## Notes\n");
+    for n in &r.notes {
+        let _ = writeln!(s, "- {n}");
+    }
+    s
+}
+
+fn guided(d: &Design) -> String {
+    let mut s =
+        String::from("Guided walkthrough: each parameter, its value and where it came from\n");
+    let mut group = "";
+    for l in &d.report.lines {
+        if l.group != group {
+            s.push_str(&format!("\n[{}]\n", l.group));
+            group = &l.group;
+        }
+        s.push_str(&format!(
+            "  {:<32} {:>12.4} {:<6} {}\n",
+            l.name, l.value, l.unit, l.source
+        ));
+    }
+    if !d.report.notes.is_empty() {
+        s.push_str("\nNotes\n");
+        for n in &d.report.notes {
+            s.push_str(&format!("  - {n}\n"));
+        }
+    }
+    s
+}

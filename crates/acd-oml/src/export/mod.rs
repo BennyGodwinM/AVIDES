@@ -2,3 +2,5 @@
 pub mod iges;
 pub mod step;
 pub mod stl;
+pub mod svg;
+pub mod vsp;
