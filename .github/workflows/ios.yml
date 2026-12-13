@@ -1,0 +1,32 @@
+name: iPad build
+on:
+  pull_request:
+    paths: ["crates/**", "ios/**", ".github/workflows/ios.yml", "Cargo.*"]
+  workflow_dispatch:
+jobs:
+  simulator:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-apple-ios-sim" }
+      - uses: Swatinem/rust-cache@v2
+      - name: Build static library (simulator)
+        run: cargo build --release --target aarch64-apple-ios-sim -p acd-ios
+      - name: Generate and build Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate --spec project.yml
+          xcodebuild -project AircraftDesigner.xcodeproj -scheme AircraftDesigner \
+            -sdk iphonesimulator -configuration Release -arch arm64 \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Launch on iPad simulator and screenshot
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -m1 "iPad Pro" | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          xcrun simctl boot "$UDID"
+          xcrun simctl install "$UDID" ios/build/Build/Products/Release-iphonesimulator/AircraftDesigner.app
+          xcrun simctl launch "$UDID" io.github.bennygodwinm.aircraftdesigner
+          sleep 15
+          mkdir -p shots && xcrun simctl io "$UDID" screenshot shots/ipad-launch.png
+      - uses: actions/upload-artifact@v4
+        with: { name: ipad-simulator-screenshots, path: shots }

@@ -5,9 +5,17 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[lib]
+name = "acd_ui"
+path = "src/lib.rs"
+
 [[bin]]
 name = "acd-ui"
 path = "src/main.rs"
+
+[features]
+# Metal/Vulkan renderer for touch platforms (iPad).
+touch = ["eframe/wgpu"]
 
 [dependencies]
 acd-core = { path = "../acd-core" }

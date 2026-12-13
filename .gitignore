@@ -10,3 +10,5 @@ docs/_build/
 docs/_generated/*/acd/
 docs/_generated/*/mdo/
 docs/_generated/short/*-out/
+ios/*.xcodeproj
+ios/build/
