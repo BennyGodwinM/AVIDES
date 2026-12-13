@@ -567,6 +567,50 @@ fn oml_smooth_step_and_vsp3_are_written_and_vsp3_imports() {
     assert!(m.ref_span > 5.0);
 }
 
+#[test]
+fn oml_cpacs_is_written_and_imports_as_a_starter_project() {
+    let p = root().join("examples/fighter.toml");
+    let out = tmp("oml-cpacs");
+    let r = acd(&[
+        "oml",
+        p.to_str().unwrap(),
+        "--out",
+        out.to_str().unwrap(),
+        "--formats",
+        "cpacs",
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let f = out.join("airframe.cpacs.xml");
+    assert!(std::fs::read_to_string(&f)
+        .unwrap()
+        .contains("<cpacsVersion>3.4"));
+    let af = out.join("airframe.json");
+    let proj = out.join("starter.toml");
+    let r = acd(&[
+        "import",
+        f.to_str().unwrap(),
+        "--out",
+        proj.to_str().unwrap(),
+        "--airframe",
+        af.to_str().unwrap(),
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    assert!(String::from_utf8_lossy(&r.stderr).contains("CPACS model"));
+    let json = std::fs::read_to_string(&af).unwrap();
+    assert!(json.contains("\"surfaces\"") && json.contains("\"bodies\""));
+    assert!(std::fs::read_to_string(&proj)
+        .unwrap()
+        .contains("[tools.inputs]"));
+    // --airframe is refused for other formats
+    let r = acd(&[
+        "import",
+        root().join("examples/models/").to_str().unwrap(),
+        "--airframe",
+        af.to_str().unwrap(),
+    ]);
+    assert!(!r.status.success());
+}
+
 /// A Python 3 that can import OpenCASCADE (`pip install cadquery-ocp`), or `None` (the united-STEP tests skip).
 fn python_with_ocp() -> Option<String> {
     let cands = std::env::var("ACD_PYTHON")

@@ -26,6 +26,7 @@ pub mod blades;
 pub mod design;
 pub mod export;
 pub mod gear;
+pub mod import;
 pub mod inputs;
 pub mod layouts;
 pub mod mesh;
