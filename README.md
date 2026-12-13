@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/icons/banner.png" alt="Constraint Optimization" width="100%"></p>
+<p align="center"><img src="assets/icons/banner.png" alt="AVIDES" width="100%"></p>
 
 # Constraint-Optimization
 

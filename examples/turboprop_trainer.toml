@@ -114,3 +114,14 @@ parametric = [
   { param = "constraints.2.speed", values = ["65 kt", "70 kt", "75 kt", "80 kt", "85 kt", "90 kt"] },
   { param = "constraints.3.speed", lower = "240 kt", upper = "300 kt", points = 7 },
 ]
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "homebuilt"
+aspect_ratio = 7.0
+taper = 0.5
+sweep_quarter_deg = 0
+dihedral_deg = 3
+mach = 0.3
+cg_mac = 0.3
