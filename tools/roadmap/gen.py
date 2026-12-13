@@ -17,8 +17,8 @@ def gh(path, pag=True):
 
 prs = {}
 for p in gh(f"repos/{repo}/pulls?state=all&per_page=100&sort=updated&direction=desc"):
-    prs[p["number"]] = dict(open=p["state"] == "open", draft=p["draft"], merged=p["merged_at"] is not None,
-                            title=p["title"], mdate=(p["merged_at"] or "")[5:10], text=(p["title"] + " " + p["head"]["ref"]).lower(), created=p["created_at"][5:10])
+    prs[p["number"]] = dict(branch=p["head"]["ref"], closed=(p["closed_at"] or ""), updated0=p["updated_at"], labels=[l["name"] for l in p["labels"]], open=p["state"] == "open", draft=p["draft"], merged=p["merged_at"] is not None,
+                            title=p["title"], mdate=(p["merged_at"] or "")[5:10], text=(p["title"] + " " + p["head"]["ref"]).lower(), created=p["created_at"][5:10], created_full=p["created_at"][:16])
 releases = [(r["tag_name"], r["published_at"][5:10]) for r in gh(f"repos/{repo}/releases?per_page=30")]
 cfg = json.load(open(os.path.join(here, "tracks.json")))
 today = datetime.datetime.now(datetime.timezone.utc).strftime("%m-%d")  # GitHub dates are UTC
@@ -50,7 +50,7 @@ def enrich(n):
     return n, dict(adds=d["additions"], dels=d["deletions"], nfiles=d["changed_files"], dirs=dirs[:8],
         ci="failing" if bad else "running" if run else "passing" if ci else "none", bad=bad[:4],
         win=ci.get("test (Windows)", "none"), mac=any("mac" in k.lower() for k in ci), docs_changed=any(f["filename"].startswith("docs/") or f["filename"]=="CHANGELOG.md" for f in files),
-        updated=d["updated_at"][:16], created=d["created_at"][:10], merged_at=(d["merged_at"] or "")[:16], mergeable=d.get("mergeable_state"),
+        updated=d["updated_at"][:16], merged_at=(d["merged_at"] or "")[:16], mergeable=d.get("mergeable_state"),
         summary=summ, issues=sorted(set(re.findall(r"(?:Closes|Fixes|closes|fixes|#)\s*#?(\d+)", body)))[:6], user=(d["user"]["login"]))
 want = {p for t in cfg["tracks"] for p in t["prs"]}
 for n, info in prs.items():
@@ -97,6 +97,26 @@ queue = []
 for i in issues:
     m = qc["items"].get(str(i["number"]), dict(theme="Unsorted", prio=3, wave=3, dep="", desc=i["title"]))
     queue.append(dict(m, n=i["number"], title=i["title"], closed=i["state"] == "closed"))
+# ---- timeline data for every PR, grouped by track (listed first, then keywords, else Other)
+def track_of(n, info):
+    for t in out:
+        if n in t["prs"]: return t["name"]
+    for t in out:
+        if any(k in info["text"] for k in t.get("keywords", [])): return t["name"]
+    return "Other"
+tl = []
+for n, i in sorted(prs.items()):
+    tl.append(dict(n=n, t=i["title"], b=i["branch"], track=track_of(n, i), s=i.get("created_full") or "", draft=i["draft"], merged=i["merged"], open=i["open"], c=i["closed"][:16], u=i["updated0"][:16], ci=i.get("ci")))
+commits = {}
+try:
+    for c in gh(f"repos/{repo}/commits?since=2026-12-09T00:00:00Z&per_page=100"):
+        d = c["commit"]["author"]["date"][:10]; commits[d] = commits.get(d, 0) + 1
+except Exception: pass
+ms = []
+try:
+    for m in gh(f"repos/{repo}/milestones?state=all&per_page=100"):
+        ms.append(dict(t=m["title"], o=m["open_issues"], c=m["closed_issues"], due=(m["due_on"] or "")[:10]))
+except Exception: pass
 # burn-up: cumulative merged and open PRs per day
 days = [(datetime.date(2026,12,10)+datetime.timedelta(i)).strftime("%m-%d") for i in range(11)]
 merged_by = {}
@@ -144,7 +164,7 @@ if prev and prev.get("snap"):
     else: log[0]["c"] = sorted(set(log[0]["c"] + ch) - {"no change"}) or ["no change"]
 elif not log:
     log = [dict(t=now, c=["first snapshot"])]
-data = json.dumps(dict(log=log[:72], snap=snap, summary=summary, today=today, deadline=cfg["deadline"], tracks=out, rel=rel, queue=queue, waves=qc["waves"], repo=repo))
+data = json.dumps(dict(tl=tl, commits=commits, ms=ms, log=log[:72], snap=snap, summary=summary, today=today, deadline=cfg["deadline"], tracks=out, rel=rel, queue=queue, waves=qc["waves"], repo=repo))
 html = open(os.path.join(here, "template.html")).read().replace("/*DATA*/", data)
 os.makedirs(sys.argv[1], exist_ok=True)
 open(os.path.join(sys.argv[1], "index.html"), "w").write(html)
