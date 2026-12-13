@@ -14,6 +14,7 @@ pub mod project;
 pub mod propulsion;
 pub mod report;
 pub mod requirements;
+pub mod rotor_requirements;
 pub mod rotorcraft;
 pub mod sizing;
 pub mod solve;
