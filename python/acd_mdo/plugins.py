@@ -274,7 +274,14 @@ def apply(p: dict, opts: dict | None) -> tuple[dict, dict]:
         if not 0 < beta <= 1.2:
             raise PluginError(f"{where}: unreasonable beta {beta}")
         q["constraints"].append(
-            {"type": "plugin", "plugin": name, "name": str(c.get("name", name)), "beta": beta, "cdr": 0.0, "params": _params("constraint_kind", name, c.get("params"), where)}
+            {
+                "type": "plugin",
+                "plugin": name,
+                "name": str(c.get("name", name)),
+                "beta": beta,
+                "cdr": 0.0,
+                "params": _params("constraint_kind", name, c.get("params"), where),
+            }
         )
     for i, s in enumerate(cfg.get("mission") or []):
         name = str(s.get("kind", ""))

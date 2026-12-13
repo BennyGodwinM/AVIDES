@@ -53,7 +53,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--units", choices=["si", "imperial"], help="display units (default: the project's)")
     ap.add_argument("--json", action="store_true", help="print the full result JSON instead of the summary")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override an [mdo] option, e.g. --set multistart=8 --set optimizer=COBYLA")
-    ap.add_argument("--plugin", action="append", default=[], metavar="PATH", help="load a plugin .py file or folder (repeatable); see docs 'Scripting API and plugins'")
+    ap.add_argument(
+        "--plugin", action="append", default=[], metavar="PATH", help="load a plugin .py file or folder (repeatable); see docs 'Scripting API and plugins'"
+    )
     ap.add_argument(
         "--live",
         action="store_true",

@@ -29,10 +29,10 @@ import math
 import os
 import shutil
 import subprocess
-import tomllib
 from pathlib import Path
 
 import numpy as np
+import tomllib
 
 from . import optimize as _opt
 from . import physics as ph
@@ -287,7 +287,16 @@ def sweep(
     jobs = []
     for combo in combos:
         values = dict(zip(names, combo))
-        jobs.append({"project": proj.with_params(values).project if values else proj.project, "options": opts, "analysis": analysis, "ws": ws, "plugin_files": files, "values": values})
+        jobs.append(
+            {
+                "project": proj.with_params(values).project if values else proj.project,
+                "options": opts,
+                "analysis": analysis,
+                "ws": ws,
+                "plugin_files": files,
+                "values": values,
+            }
+        )
     workers = max(1, int(workers))
     if workers == 1 or len(jobs) < 2:
         results = [_point(j) for j in jobs]
@@ -307,7 +316,9 @@ def sweep(
 # Rust CLI
 
 
-def run_cli(project_path, *, out=None, plugins: list | None = None, set_options: dict | None = None, acd: str | None = None, timeout: float | None = None) -> dict:
+def run_cli(
+    project_path, *, out=None, plugins: list | None = None, set_options: dict | None = None, acd: str | None = None, timeout: float | None = None
+) -> dict:
     """Run ``acd mdo --json`` (the Rust front end, which calls this same engine) and return its result dict.
 
     ``acd`` is the executable (default: ``ACD_BIN``, then ``acd`` on PATH). The Rust path also runs the Rust
