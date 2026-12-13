@@ -231,27 +231,6 @@ fn infinite_inputs_are_rejected() {
             err.contains("error:") && !err.contains("panicked"),
             "{repl}: {err}"
         );
-#[test]
-fn oml_writes_stl_and_reports_for_examples() {
-    for ex in [
-        "class_fighter.toml",
-        "class_transport.toml",
-        "male_uav.toml",
-    ] {
-        let p = root().join("examples").join(ex);
-        let out = tmp("oml");
-        let r = acd(&["oml", p.to_str().unwrap(), "--out", out.to_str().unwrap()]);
-        assert!(
-            r.status.success(),
-            "{ex}: {}",
-            String::from_utf8_lossy(&r.stderr)
-        );
-        assert!(std::fs::metadata(out.join("airframe.stl")).unwrap().len() > 1000);
-        let j: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(out.join("oml-report.json")).unwrap()).unwrap();
-        assert!(!j["parameters"].as_array().unwrap().is_empty());
-        let md = std::fs::read_to_string(out.join("oml-report.md")).unwrap();
-        assert!(md.contains("## Centre of gravity cases"), "{ex}");
     }
 }
 
@@ -302,6 +281,33 @@ fn review_pdr_and_cdr_packages() {
     }
     let r = acd(&["review", ex.to_str().unwrap(), "--out", "x"]);
     assert!(!r.status.success());
+}
+
+#[test]
+fn oml_writes_stl_and_reports_for_examples() {
+    for ex in [
+        "class_fighter.toml",
+        "class_transport.toml",
+        "male_uav.toml",
+    ] {
+        let p = root().join("examples").join(ex);
+        let out = tmp("oml");
+        let r = acd(&["oml", p.to_str().unwrap(), "--out", out.to_str().unwrap()]);
+        assert!(
+            r.status.success(),
+            "{ex}: {}",
+            String::from_utf8_lossy(&r.stderr)
+        );
+        assert!(std::fs::metadata(out.join("airframe.stl")).unwrap().len() > 1000);
+        let j: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(out.join("oml-report.json")).unwrap()).unwrap();
+        assert!(!j["parameters"].as_array().unwrap().is_empty());
+        let md = std::fs::read_to_string(out.join("oml-report.md")).unwrap();
+        assert!(md.contains("## Centre of gravity cases"), "{ex}");
+    }
+}
+
+#[test]
 fn oml_class_formats_guided_and_errors() {
     let p = root().join("examples/class_fighter.toml");
     let p = p.to_str().unwrap();
