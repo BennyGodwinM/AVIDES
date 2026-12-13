@@ -10,6 +10,7 @@ optimizing
 reports
 calibration
 stability
+balance
 aircraft-database
 import
 ../requirements-library
