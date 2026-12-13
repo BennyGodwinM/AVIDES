@@ -412,8 +412,23 @@ pub fn workbook(r: &ReportInput) -> Result<Vec<u8>, ReportError> {
     if let Some(st) = &s.stability {
         let sh = wb.add_worksheet();
         sh.set_name("Stability")?;
-        sh.write_with_format(0, 0, format!("{} - static stability (design level)", s.name), &f.title)?;
-        headers(sh, 2, &["Item".into(), "Value".into(), "Range".into(), "Result".into()], &f)?;
+        sh.write_with_format(
+            0,
+            0,
+            format!("{} - static stability (design level)", s.name),
+            &f.title,
+        )?;
+        headers(
+            sh,
+            2,
+            &[
+                "Item".into(),
+                "Value".into(),
+                "Range".into(),
+                "Result".into(),
+            ],
+            &f,
+        )?;
         let mut row = 3u32;
         for (k, v) in st.rows() {
             sh.write(row, 0, k.as_str())?;
