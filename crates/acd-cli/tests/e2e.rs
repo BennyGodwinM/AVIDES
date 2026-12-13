@@ -188,7 +188,6 @@ fn infeasible_project_exits_nonzero() {
 }
 
 #[test]
-<<<<<<< HEAD
 fn learn_lists_examples_and_writes_a_project_that_matches_the_book() {
     let list = acd(&["learn"]);
     assert!(list.status.success());
@@ -201,7 +200,9 @@ fn learn_lists_examples_and_writes_a_project_that_matches_the_book() {
     assert!(String::from_utf8_lossy(&r.stdout).contains("44.8"));
     assert!(acd(&["check", out.to_str().unwrap()]).status.success());
     assert!(!acd(&["learn", "nope"]).status.success());
-=======
+}
+
+#[test]
 fn review_pdr_and_cdr_packages() {
     let ex = root().join("examples/fighter.toml");
     for kind in ["--pdr", "--cdr"] {
@@ -227,5 +228,4 @@ fn review_pdr_and_cdr_packages() {
     }
     let r = acd(&["review", ex.to_str().unwrap(), "--out", "x"]);
     assert!(!r.status.success());
->>>>>>> origin/main
 }
