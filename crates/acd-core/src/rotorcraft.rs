@@ -800,7 +800,9 @@ mod example_tests {
         let mut n = 0;
         for e in std::fs::read_dir(dir).unwrap() {
             let path = e.unwrap().path();
-            let text = std::fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
+            let text = std::fs::read_to_string(&path)
+                .unwrap()
+                .replace("\r\n", "\n");
             let p = VtolProject::from_toml(&text).unwrap_or_else(|e| panic!("{path:?}: {e}"));
             let s = size(&p).unwrap_or_else(|e| panic!("{path:?}: {e}"));
             assert!(s.gross_mass_kg > p.masses.payload);
