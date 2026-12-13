@@ -69,6 +69,9 @@ pub struct Project {
     /// Optional report-only subsystems first look (`acd subsystems`): fuel, power, thermal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subsystems: Option<crate::subsystems::Subsystems>,
+    /// Optional design-level stability and tail sizing check, reported next to the sized result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stability: Option<crate::stability::StabilityInputs>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -170,6 +173,7 @@ impl Project {
                 "mdo",
                 "tools",
                 "component_weights",
+                "stability",
                 "aero_buildup",
                 "aero_cfd",
                 "subsystems",
@@ -188,6 +192,9 @@ impl Project {
         }
         if let Some(ss) = &p.subsystems {
             ss.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(st) = &p.stability {
+            st.check().map_err(ProjectError::Invalid)?;
         }
         Ok(p)
     }
