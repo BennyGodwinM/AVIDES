@@ -10,6 +10,7 @@
 //! # Ok(()) }
 //! ```
 
+pub mod full;
 mod pdf;
 mod pdfw;
 mod review;
@@ -43,15 +44,18 @@ pub enum Format {
     Json,
     /// `curve.csv` and `surface.csv`.
     Csv,
+    /// Full engineering design report: `design_report.html`, `.pdf`, `.tex` and `design_report_data.xlsx`.
+    Full,
 }
 
 impl Format {
-    pub const ALL: [Format; 5] = [
+    pub const ALL: [Format; 6] = [
         Format::Pdf,
         Format::Xlsx,
         Format::Html,
         Format::Json,
         Format::Csv,
+        Format::Full,
     ];
 
     pub fn parse(s: &str) -> Result<Format, ReportError> {
@@ -61,6 +65,7 @@ impl Format {
             "html" => Ok(Format::Html),
             "json" => Ok(Format::Json),
             "csv" => Ok(Format::Csv),
+            "full" => Ok(Format::Full),
             other => Err(ReportError::UnknownFormat(other.to_string())),
         }
     }
@@ -183,6 +188,13 @@ pub fn write_all(
             Format::Xlsx => put("report.xlsx", &xlsx(r)?)?,
             Format::Html => put("report.html", html(r).as_bytes())?,
             Format::Json => put("solution.json", json(r)?.as_bytes())?,
+            Format::Full => {
+                let (h, t, p, x) = full::all(r)?;
+                put("design_report.html", h.as_bytes())?;
+                put("design_report.tex", t.as_bytes())?;
+                put("design_report.pdf", &p)?;
+                put("design_report_data.xlsx", &x)?;
+            }
             Format::Csv => {
                 put("curve.csv", curve_csv(r).as_bytes())?;
                 put("surface.csv", surface_csv(r).as_bytes())?;

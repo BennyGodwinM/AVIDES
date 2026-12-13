@@ -13,6 +13,8 @@ from .common import ToolError, have
 # name -> (module, python packages it needs, one-line description)
 TOOLS: dict[str, tuple[str, tuple[str, ...], str]] = {
     "oas": ("oas", ("openaerostruct",), "OpenAeroStruct coupled wing aerodynamics and structures"),
+    "dymos": ("dymos_tool", ("dymos",), "Dymos fuel-optimal mission profile (climb, cruise, loiter, descent)"),
+    "pycycle": ("pycycle_tool", ("pycycle.api",), "pyCycle turbojet deck: thrust lapse and TSFC over altitude and Mach"),
 }
 
 
