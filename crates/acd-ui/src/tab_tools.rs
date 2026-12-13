@@ -618,11 +618,7 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
         ui.set_width(ui.available_width());
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(title(id)).strong().size(15.0));
-            ui.label(
-                RichText::new(format!(" {badge} "))
-                    .color(Color32::WHITE)
-                    .background_color(color),
-            );
+            crate::controls::badge(ui, badge, color);
             if let Some(d) = state.detection(id) {
                 if d.found {
                     ui.colored_label(

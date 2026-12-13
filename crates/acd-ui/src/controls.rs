@@ -25,6 +25,8 @@ pub fn field(ui: &mut Ui, state: FieldState, add: impl FnOnce(&mut Ui) -> Respon
         .corner_radius(CornerRadius::same(radius))
         .inner_margin(margin);
     let mut prep = frame.begin(ui);
+    let h = ui.spacing().interact_size.y;
+    prep.content_ui.set_max_height(h);
     {
         let w = &mut prep.content_ui.visuals_mut().widgets;
         for x in [&mut w.inactive, &mut w.hovered, &mut w.active] {
