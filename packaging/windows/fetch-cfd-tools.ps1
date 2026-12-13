@@ -46,7 +46,11 @@ $s = $cfg.su2
 $api = "https://api.github.com/repos/$($s.repo)/releases/" + $(if ($s.tag -eq "latest") { "latest" } else { "tags/$($s.tag)" })
 $hdr = @{ "User-Agent" = "acd-release"; "Accept" = "application/vnd.github+json" }
 if ($env:GITHUB_TOKEN) { $hdr["Authorization"] = "Bearer $env:GITHUB_TOKEN" }
-$rel = Invoke-RestMethod -Uri $api -Headers $hdr
+$rel = $null
+foreach ($try in 1..4) {
+    try { $rel = Invoke-RestMethod -Uri $api -Headers $hdr; break }
+    catch { if ($try -eq 4) { throw }; Start-Sleep -Seconds (10 * $try) }
+}
 $asset = $rel.assets | Where-Object { $_.name -like "*$($s.asset_suffix)" } | Select-Object -First 1
 if (-not $asset) { throw "no asset ending in $($s.asset_suffix) in $($rel.tag_name)" }
 $szip = Join-Path $tmp "su2.zip"
