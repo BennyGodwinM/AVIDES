@@ -91,6 +91,9 @@ enum Cmd {
         /// Apply a rotorcraft requirement set before sizing: SET or SET:CLASS (far27, far29, ads33, sc-vtol; `list` prints them).
         #[arg(long, value_name = "SET[:CLASS]")]
         requirements: Option<String>,
+        /// Treat PROJECT as an OML project file: size its `[oml.rotorcraft]` table (what `acd oml` draws) and report mismatches.
+        #[arg(long)]
+        oml: bool,
     },
     /// Build a PDR or CDR review package (Markdown, HTML, PDF, SVG, traceability CSV).
     Review {
@@ -908,11 +911,23 @@ fn run(cli: Cli) -> Result<(), String> {
             bemt,
             json,
             requirements,
+            oml,
         } => {
             let text = fs::read_to_string(&project)
                 .map_err(|e| format!("cannot read {}: {e}", project.display()))?;
-            let mut ext = acd_core::rotorcraft_ext::VtolExtProject::from_toml(&text)
-                .map_err(|e| e.to_string())?;
+            let mut layout_dl = None;
+            let mut ext = if oml {
+                let (vp, dl) = acd_core::rotorcraft_oml::from_project_toml(&text)
+                    .map_err(|e| e.to_string())?;
+                layout_dl = dl;
+                acd_core::rotorcraft_ext::VtolExtProject {
+                    project: vp,
+                    mission: Vec::new(),
+                }
+            } else {
+                acd_core::rotorcraft_ext::VtolExtProject::from_toml(&text)
+                    .map_err(|e| e.to_string())?
+            };
             let mut p = ext.project.clone();
             if let Some(spec) = requirements {
                 if spec == "list" {
@@ -974,6 +989,11 @@ fn run(cli: Cli) -> Result<(), String> {
                 return Ok(());
             }
             let s = acd_core::rotorcraft::size(&p).map_err(|e| e.to_string())?;
+            if oml {
+                for m in acd_core::rotorcraft_oml::check(&p, &s, layout_dl) {
+                    eprintln!("oml mismatch: {m}");
+                }
+            }
             if json {
                 println!(
                     "{}",
@@ -982,6 +1002,24 @@ fn run(cli: Cli) -> Result<(), String> {
                 return Ok(());
             }
             println!("{}", s.name);
+            if oml {
+                for g in &s.groups {
+                    match g.radius_m {
+                        Some(r) => println!(
+                            "  group {:<14} {} x {:<6} radius {:.2} m, {} blades",
+                            g.name,
+                            g.count,
+                            format!("{:?}", g.role).to_lowercase(),
+                            r,
+                            g.blades
+                        ),
+                        None => println!(
+                            "  group {:<14} {} x cruise  radius sized by acd oml",
+                            g.name, g.count
+                        ),
+                    }
+                }
+            }
             println!(
                 "  gross mass        {:.0} kg ({} iterations)",
                 s.gross_mass_kg, s.iterations

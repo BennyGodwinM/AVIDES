@@ -35,6 +35,7 @@ pub mod requirements;
 pub mod rotor_requirements;
 pub mod rotorcraft;
 pub mod rotorcraft_ext;
+pub mod rotorcraft_oml;
 pub mod sizing;
 pub mod solar;
 pub mod solve;
