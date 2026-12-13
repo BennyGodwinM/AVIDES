@@ -67,6 +67,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - Editor "Requirements sets" menu: the FAR 25 engine-count buttons now sit under the FAR 25 label rather than under the FAR 23 row.
 ### Changed
 - `acd new --class fighter|uas-tactical --requirements mil3013` now lengthens the preset's takeoff distance to the first value that solves (fighter 1500 to 1800 ft, UAS tactical 492 to 700 ft) and says so, instead of writing a project that cannot be solved.
+- `acd oml <project> --out DIR [--class] [--formats] [--guided]` designs an airframe from the solved project and writes STL plus `oml-report.json` and `oml-report.md`; new optional `[oml]` project table holds layout overrides (ignored by the solver and the Python engine).
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
 
