@@ -151,6 +151,11 @@ fn typical_designs_pass() {
         "layout_vtol_lift_plus_cruise.toml",
         "layout_vtol_tiltrotor.toml",
         "supersonic_fighter.toml",
+        // The front surface share (canard, tandem) or the fuselage length (solar HALE) is adjusted so
+        // that the static margin target is reached; the gear table then passes too.
+        "layout_canard.toml",
+        "layout_tandem.toml",
+        "solar_hale_uav.toml",
     ] {
         let d = run(f);
         let bad: Vec<_> = d.report.gear.items.iter().filter(|i| !i.pass).collect();
@@ -159,23 +164,104 @@ fn typical_designs_pass() {
     }
 }
 
-/// A wide CG range (or a tall gear forced by a big propeller) can make Raymer's tipback angle and
-/// the 20 % nose-load limit conflict. The check reports it and nothing else fails. The solar HALE
-/// example is degenerate (the forward CG is 46 % of the wheelbase ahead of the main gear, so the
-/// wheelbase puts the main gear behind the tail cone): its tail strike angle fails as well.
+/// Examples whose forward-CG nose load cannot meet Raymer's 20 % limit with a tricycle gear: the CG
+/// range is too wide for the fuselage (bomber, blended wing body: wheelbase) or the tall gear under a
+/// large propeller needs the main gear far aft for the 15 deg tipback angle (male UAS, turboprop
+/// trainer). The row is marked infeasible with a note and nothing else fails.
+const NOSE_LOAD_INFEASIBLE: [&str; 4] = [
+    "class_bomber.toml",
+    "class_uas_male.toml",
+    "layout_blended_wing_body.toml",
+    "turboprop_trainer.toml",
+];
+
 #[test]
-fn known_nose_load_conflicts() {
+fn only_documented_nose_load_conflicts_remain() {
     for f in ALL {
         let d = run(f);
-        for i in d.report.gear.items.iter().filter(|i| !i.pass) {
+        let bad: Vec<_> = d.report.gear.items.iter().filter(|i| !i.pass).collect();
+        if NOSE_LOAD_INFEASIBLE.contains(&f) {
+            assert_eq!(bad.len(), 1, "{f}: {bad:#?}");
+            let i = bad[0];
+            assert!(i.item.starts_with("Nose load, forward CG"), "{f}: {i:?}");
+            assert!(i.infeasible, "{f}: {i:?}");
             assert!(
-                i.item.starts_with("Nose load")
-                    || i.item.starts_with("Tipback")
-                    || (f == "solar_hale_uav.toml" && i.item.starts_with("Tail strike")),
-                "{f}: {i:?}"
+                d.report
+                    .gear
+                    .notes
+                    .iter()
+                    .any(|n| n.starts_with("Infeasible: the nose load at the forward CG")),
+                "{f}: {:?}",
+                d.report.gear.notes
             );
+        } else {
+            assert!(bad.is_empty(), "{f}: {bad:#?}");
+            assert!(d.report.gear.ok, "{f}");
         }
+        assert!(
+            d.report.gear.items.iter().all(|i| !i.infeasible || !i.pass),
+            "{f}"
+        );
     }
+}
+
+#[test]
+fn static_margin_target_is_reached_by_adjusting_the_layout() {
+    for (f, what) in [
+        ("layout_canard.toml", "front surface share"),
+        ("layout_tandem.toml", "front surface share"),
+        ("solar_hale_uav.toml", "fuselage (tail boom) was lengthened"),
+    ] {
+        let d = run(f);
+        let s = &d.report.stability;
+        assert!(
+            (s.margin_aft - s.target_margin).abs() < 0.01,
+            "{f}: {} vs {}",
+            s.margin_aft,
+            s.target_margin
+        );
+        assert!(
+            d.report
+                .notes
+                .iter()
+                .any(|n| n.starts_with("Static margin:") && n.contains(what)),
+            "{f}: {:#?}",
+            d.report.notes
+        );
+        assert!(
+            !d.report
+                .notes
+                .iter()
+                .any(|n| n.starts_with("Static margin below")),
+            "{f}"
+        );
+        // The inputs still show what the user gave.
+        assert!(d.inputs.overrides.front_area_fraction.is_none(), "{f}");
+        assert!(d.inputs.overrides.fuselage_length.is_none(), "{f}");
+    }
+}
+
+#[test]
+fn user_overrides_are_not_adjusted() {
+    let path = format!(
+        "{}/../../examples/layout_tandem.toml",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let p = Project::from_toml(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let sol = acd_core::solve::solve(&p);
+    let ov = Overrides {
+        front_area_fraction: Some(0.5),
+        fuselage_length: Some(10.0),
+        ..Default::default()
+    };
+    let inp = OmlInputs::from_solution(&p, &sol, ov).expect("feasible");
+    let d = design(&inp);
+    assert!(d
+        .report
+        .notes
+        .iter()
+        .any(|n| n.starts_with("Static margin below")));
+    assert!(d.inputs.overrides.front_area_fraction == Some(0.5));
 }
 
 fn input_of<'a>(d: &'a Design) -> GearInput<'a> {

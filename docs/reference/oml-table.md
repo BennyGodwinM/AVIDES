@@ -22,7 +22,7 @@ pass silently.
 | `tail` | `"conventional"`, `"t_tail"`, `"v_tail"`, `"twin_fin"`, `"none"` | by layout and class | Tail arrangement. `none` for layouts with their own surfaces. |
 | `engine_mount` | `"buried"`, `"wing_pods"`, `"aft_fuselage"`, `"nose"`, `"wing_tractor"`, `"pusher"` | by class | Where the engines go. |
 | `n_engines` | integer | from thrust or power (1 or 2) | Number of engines. |
-| `fuselage_length` | number, m | Raymer Table 6.3, $aW_0^C$ | Fuselage length. |
+| `fuselage_length` | number, m | Raymer Table 6.3, $aW_0^C$ | Fuselage length. Left out, the design pass may stretch it (up to 3x) when the static margin target cannot otherwise be reached. |
 | `fineness` | number, dimensionless | class (6.5 to 9.5) | Fuselage length over equivalent diameter. |
 | `static_margin` | number, fraction of MAC | 0.05 fighters, 0.12 GA, 0.10 others | Target static margin at the aft CG; sets the wing position. |
 | `crew` | integer | by class (0 UAS, 1 fighter, 2 transports and trainers) | Crew at 95 kg each, sets the cockpit length. |
@@ -32,7 +32,7 @@ pass silently.
 | `vertical_tail_volume` | number, dimensionless | Raymer Table 6.4 | $C_\text{VT}$. |
 | `n_vertical_tails` | integer | 2 for twin-fin or a twin-engine fighter, else 1 | Number of vertical tails. |
 | `area_rule` | boolean | true when the highest Mach number is 0.95 or more | Waist the fuselage to follow the Sears-Haack area distribution. |
-| `front_area_fraction` | number, fraction of wing area | 0.20 canard, 0.5 tandem, joined and box wing | Share of the total lifting area carried by the canard or front wing. |
+| `front_area_fraction` | number, fraction of wing area | 0.20 canard, 0.5 tandem, joined and box wing | Share of the total lifting area carried by the canard or front wing. Left out for a canard or tandem layout, the design pass reduces it (down to 0.10) when the static margin target, or the gear table, cannot otherwise be met; the report notes it. |
 | `n_rotors` | integer | 2 tiltrotor, 4 lift-plus-cruise | Number of lift or tilt rotors. |
 | `rotorcraft` | table (`acd rotor` project format) | none | Rotor counts, per-group radii, blade counts, mounts, roles and tilt range from rotorcraft sizing (optional group keys `radius_m`, `blades`, `mount`, `stowed_in_cruise`; cruise propeller radius from Raymer Eq. 10.23, a rule of thumb); replaces `n_rotors` and the class-table rotors. See [Rotors from rotorcraft data](../workflow/layout-and-oml.md#rotors-from-rotorcraft-data). |
 | `taildragger` | boolean | false | Taildragger instead of tricycle gear. Recorded; the placement is still tricycle, but the propeller clearance check uses the taildragger value of 0.23 m (9 in). |
