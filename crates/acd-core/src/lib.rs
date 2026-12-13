@@ -18,6 +18,8 @@ pub mod sizing;
 pub mod solve;
 pub mod stability;
 pub mod symbols;
+pub mod stores;
+pub mod survivability;
 pub mod units;
 pub mod weights;
 

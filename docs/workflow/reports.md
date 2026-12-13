@@ -1,5 +1,22 @@
 # Reports and output files
 
+## Design review packages (PDR and CDR)
+
+`acd review --pdr project.toml --out DIR` (or `--cdr`) assembles a review package from the
+project and its solution: `review.md`, `review.html` (diagram inlined), `review.pdf`,
+`constraint_diagram.svg`, `requirements_trace.csv` and `design_buildup.pdf`. The sections follow
+the public NASA PDR template (NID 7120.99) and the AFSC technical-review outcomes for PDR and CDR:
+review purpose, system overview, mission, requirements traceability, constraint diagram, sizing
+results, mass buildup, trade study (when present), a generated risk and open-item list, entry
+criteria and success or exit criteria, action items and sign-off.
+
+Add `--class fighter` (any id from `acd classes`) to trace that requirements-library class to the
+project's constraints; unmatched requirements become open items. The checklist marks an item
+`[x]` only where the project data supports it, `[ ]` where the data shows a gap, and `[?]` where
+a person must decide. Interfaces, sponsor agreement, owners and dates are bracketed
+placeholders. The Report tab has "Write PDR package" and "Write CDR package" buttons (no class
+trace there). The output has no timestamp, so it is identical for identical input.
+
 ## The HTML buildup report
 
 `acd run --out DIR` writes `report.html`: a self-contained page (no network, no scripts needed
@@ -77,8 +94,12 @@ $ acd run examples/fighter.toml --format all --pareto w0,thrust --out report
 | File | Contents |
 |---|---|
 | `design_summary.pdf` | One page: headline numbers, the constraint diagram, design point, weight buildup bar, mission table, constraint margins |
-| `design_buildup.pdf` | The full buildup (5 pages for the fighter): weight table, weight surface over the design space, mission with weight at the end of each segment, margins, the model inputs and, with `--pareto`, the trade study |
-| `report.xlsx` | Workbook with sheets *Inputs*, *Constraint curves*, *Design point*, *Weight buildup*, *Mission*, *Surface grid* and (with `--pareto`) *Pareto* |
+| `design_buildup.pdf` | The full buildup (5 pages for the fighter): weight table, weight surface over the design space, mission with weight at the end of each segment, margins, the requirements traceability table, the model inputs and, with `--pareto`, the trade study |
+| `report.xlsx` | Workbook with sheets *Inputs*, *Constraint curves*, *Design point*, *Weight buildup*, *Mission*, *Requirements*, *Surface grid* and (with `--pareto`) *Pareto* |
+
+### Requirements traceability
+
+The buildup PDF, the HTML report and the *Requirements* sheet of the workbook list every enabled constraint with the requirement it traces to, the source (for example `MIL-STD-3013 3.2.8 (PDF p. 28)` or `FAR 25.121`) and the basis: `spec` (the number is printed in the cited specification), `derived`, `program` (the program sets the value), `regulation` (a regulation is named in the constraint) or `user` (no citation). Constraints written by the requirement presets carry their citation in the name; a constraint you write yourself shows as `user` unless you put the citation in its name, for example `Takeoff 1500 ft (MIL-STD-3013 3.2.8)`.
 
 :::{figure} /_static/screenshots/report-pdf-summary-1.png
 :alt: The one-page PDF design summary

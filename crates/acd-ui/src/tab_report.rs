@@ -143,6 +143,24 @@ fn write(
     Ok(files)
 }
 
+/// Write a PDR or CDR review package into `dir/review_pdr` or `dir/review_cdr`.
+fn write_review_package(
+    project: acd_core::Project,
+    sol: acd_core::Solution,
+    units: acd_core::units::UnitSystem,
+    kind: acd_report::ReviewKind,
+    dir: PathBuf,
+) -> Outcome {
+    let pareto = tab_pareto::last_result();
+    let mut input = ReportInput::new(&project, &sol, units);
+    if let Some(p) = pareto.as_deref() {
+        input = input.with_pareto(p);
+    }
+    let sub = dir.join(format!("review_{}", kind.short().to_lowercase()));
+    acd_report::write_review(&input, &acd_report::ReviewOptions::new(kind), &sub)
+        .map_err(|e| e.to_string())
+}
+
 pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     if let Some(rx) = &state.rx {
         match rx.try_recv() {
@@ -221,6 +239,27 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                         egui.request_repaint();
                     })
                     .expect("spawn report thread");
+            }
+            for kind in [acd_report::ReviewKind::Pdr, acd_report::ReviewKind::Cdr] {
+                let ok = !state.dir.trim().is_empty() && !busy;
+                if ui
+                    .add_enabled(ok, egui::Button::new(format!("Write {} package", kind.short())))
+                    .on_hover_text("Review package (Markdown, HTML, PDF) with requirements, sizing, mass, risks and entry/exit checklist. Use `acd review --class` to also trace a requirements class.")
+                    .clicked()
+                {
+                    let (tx, rx) = mpsc::channel();
+                    state.rx = Some(rx);
+                    state.outcome = None;
+                    let (p, s, dir) = (ctx.project.clone(), sol.clone(), PathBuf::from(state.dir.trim()));
+                    let egui = ctx.egui.clone();
+                    std::thread::Builder::new()
+                        .name("review".into())
+                        .spawn(move || {
+                            let _ = tx.send(write_review_package(p, s, u, kind, dir));
+                            egui.request_repaint();
+                        })
+                        .expect("spawn review thread");
+                }
             }
             if busy {
                 ui.spinner();

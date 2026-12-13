@@ -13,9 +13,11 @@
 pub mod full;
 mod pdf;
 mod pdfw;
+mod review;
 mod view;
 mod xlsx;
 
+pub use review::{review_markdown, write_review, ReviewKind, ReviewOptions};
 pub use view::ReportInput;
 
 use std::path::{Path, PathBuf};

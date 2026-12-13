@@ -4,17 +4,17 @@ use crate::pdfw::{fit, text_width, Doc, Font, Page, Rgb, A4};
 use crate::view::*;
 use acd_core::solve::DesignPoint;
 
-const INK: Rgb = Rgb(0.12, 0.16, 0.22);
-const MUTED: Rgb = Rgb(0.42, 0.45, 0.50);
-const RULE: Rgb = Rgb(0.82, 0.84, 0.86);
+pub(crate) const INK: Rgb = Rgb(0.12, 0.16, 0.22);
+pub(crate) const MUTED: Rgb = Rgb(0.42, 0.45, 0.50);
+pub(crate) const RULE: Rgb = Rgb(0.82, 0.84, 0.86);
 const GRID: Rgb = Rgb(0.92, 0.93, 0.94);
-const WHITE: Rgb = Rgb(1.0, 1.0, 1.0);
+pub(crate) const WHITE: Rgb = Rgb(1.0, 1.0, 1.0);
 const GREEN: Rgb = Rgb(0.20, 0.55, 0.30);
-const RED: Rgb = Rgb(0.75, 0.18, 0.18);
-const STRIPE: Rgb = Rgb(0.965, 0.97, 0.98);
-const MX: f64 = 36.0;
+pub(crate) const RED: Rgb = Rgb(0.75, 0.18, 0.18);
+pub(crate) const STRIPE: Rgb = Rgb(0.965, 0.97, 0.98);
+pub(crate) const MX: f64 = 36.0;
 
-fn accent() -> Rgb {
+pub(crate) fn accent() -> Rgb {
     Rgb::hex(0x1f3a5f)
 }
 fn palette(k: usize) -> Rgb {
@@ -28,7 +28,7 @@ fn weight_color(k: usize) -> Rgb {
     Rgb::hex(P[k % 5])
 }
 
-pub fn wrap(s: &str, font: Font, size: f64, maxw: f64) -> Vec<String> {
+pub(crate) fn wrap(s: &str, font: Font, size: f64, maxw: f64) -> Vec<String> {
     let mut lines = Vec::new();
     let mut cur = String::new();
     for word in s.split_whitespace() {
@@ -120,7 +120,7 @@ fn table(pg: &mut Page, x: f64, y: f64, cols: &[Col], rows: &[Row], rh: f64, siz
     yy
 }
 
-fn section(pg: &mut Page, x: f64, y: f64, w: f64, title: &str) -> f64 {
+pub(crate) fn section(pg: &mut Page, x: f64, y: f64, w: f64, title: &str) -> f64 {
     pg.text(x, y + 8.0, &title.to_uppercase(), Font::Bold, 8.0, accent());
     pg.line(x, y + 12.0, x + w, y + 12.0, RULE, 0.6);
     y + 18.0
@@ -234,7 +234,7 @@ fn axes(
 }
 
 /// Constraint diagram. `(x, y, w, h)` is the full area including axis labels.
-fn diagram(pg: &mut Page, r: &ReportInput, x: f64, y: f64, w: f64, h: f64) {
+pub(crate) fn diagram(pg: &mut Page, r: &ReportInput, x: f64, y: f64, w: f64, h: f64) {
     let s = r.solution;
     let ws_min = s.curve.first().map_or(0.0, |c| c.ws);
     let ws_max = s.curve.last().map_or(1.0, |c| c.ws);
@@ -360,7 +360,7 @@ fn diagram(pg: &mut Page, r: &ReportInput, x: f64, y: f64, w: f64, h: f64) {
 }
 
 /// Legend for the diagram; returns its height.
-fn diagram_legend(pg: &mut Page, r: &ReportInput, x: f64, y: f64, w: f64) -> f64 {
+pub(crate) fn diagram_legend(pg: &mut Page, r: &ReportInput, x: f64, y: f64, w: f64) -> f64 {
     let s = r.solution;
     let mut items: Vec<(Rgb, String, u8)> = s
         .constraint_names
@@ -625,7 +625,7 @@ fn no_design(pg: &mut Page, x: f64, y: f64, w: f64) {
     );
 }
 
-fn footer(doc: &mut Doc, label: &str) {
+pub(crate) fn footer(doc: &mut Doc, label: &str) {
     let n = doc.pages.len();
     for (i, p) in doc.pages.iter_mut().enumerate() {
         let y = p.h - 22.0;
@@ -1213,11 +1213,22 @@ pub fn buildup(r: &ReportInput) -> Vec<u8> {
             .into_iter()
             .map(|(k, v)| Row::new(vec![k, v]))
             .collect();
-        b.table(&[col("Item", cw - 260.0, false), col("Value", 260.0, true)], &rows, 8.5);
+        b.table(
+            &[col("Item", cw - 260.0, false), col("Value", 260.0, true)],
+            &rows,
+            8.5,
+        );
         let crows: Vec<Row> = st
             .checks
             .iter()
-            .map(|c| Row::new(vec![c.name.clone(), num(c.value, 3), c.range_text(), c.status_text().to_string()]))
+            .map(|c| {
+                Row::new(vec![
+                    c.name.clone(),
+                    num(c.value, 3),
+                    c.range_text(),
+                    c.status_text().to_string(),
+                ])
+            })
             .collect();
         b.table(
             &[
@@ -1248,6 +1259,36 @@ pub fn buildup(r: &ReportInput) -> Vec<u8> {
         &margin_table_rows(&d),
         8.5,
     );
+
+    let trace = acd_core::requirements::trace(r.project);
+    if !trace.is_empty() {
+        b.section("Requirements traceability");
+        let rows: Vec<Row> = trace
+            .iter()
+            .map(|t| {
+                Row::new(vec![
+                    t.constraint.clone(),
+                    if t.requirement.is_empty() {
+                        t.kind.replace('_', " ")
+                    } else {
+                        t.requirement.clone()
+                    },
+                    t.source.clone(),
+                    t.basis.to_string(),
+                ])
+            })
+            .collect();
+        b.table(
+            &[
+                col("Constraint", cw * 0.34, false),
+                col("Requirement", cw * 0.28, false),
+                col("Source", cw * 0.28, false),
+                col("Basis", cw * 0.10, false),
+            ],
+            &rows,
+            8.0,
+        );
+    }
 
     b.section("Model inputs (SI, as stored in the project)");
     let inputs = flatten_inputs(r.project);
