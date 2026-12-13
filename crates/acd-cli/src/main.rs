@@ -1288,6 +1288,12 @@ fn run(cli: Cli) -> Result<(), String> {
                     println!("  ! {n}");
                 }
             }
+            if let Some(f) = &s.family {
+                println!("\nAircraft family (variants against the sized base)");
+                for l in f.lines() {
+                    println!("  {l}");
+                }
+            }
             if let Some(b) = &s.balance {
                 println!("\nWeight and balance");
                 for (k, v) in b.rows() {
@@ -1370,6 +1376,9 @@ fn run(cli: Cli) -> Result<(), String> {
                 )?;
                 if let Some(m) = &s.multimission {
                     w("multimission.csv", m.csv())?;
+                }
+                if let Some(f) = &s.family {
+                    w("family.csv", f.csv())?;
                 }
                 w("curve.csv", curve_csv(&s))?;
                 w("surface.csv", surface_csv(&s))?;

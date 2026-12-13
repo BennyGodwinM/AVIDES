@@ -590,6 +590,9 @@ pub fn write_all(
                 if let Some(m) = &r.solution.multimission {
                     put("multimission.csv", m.csv().as_bytes())?;
                 }
+                if let Some(f) = &r.solution.family {
+                    put("family.csv", f.csv().as_bytes())?;
+                }
                 if let Some(c) = balance_csv(r) {
                     put("balance.csv", c.as_bytes())?;
                 }
