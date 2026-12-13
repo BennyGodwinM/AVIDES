@@ -617,7 +617,7 @@ def design_point(prob: om.Problem, p: dict, o: dict) -> dict:
     fr = _vec(prob, "segment_fraction")
     ld = _vec(prob, "segment_l_over_d")
     for k, s in enumerate(p["mission"]):
-        segs.append({"name": s["name"], "fraction": float(fr[k]), "l_over_d": float(ld[k]) if s["type"] != "fixed" else None})
+        segs.append({"name": s["name"], "fraction": float(fr[k]), "l_over_d": float(ld[k]) if s["type"] in ("cruise", "loiter") else None})
     d["mission"] = segs
     return d
 
