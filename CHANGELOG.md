@@ -30,11 +30,6 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - CI: heavy jobs (tests, lint, engine, perf, packaging) skip draft pull requests and run when a PR is marked ready; engine and perf runs cancel when superseded. Drafts no longer send failure emails.
 
 ### Added
-- Command bar in the header (Ctrl/Cmd+K): a centred "Search or run a command…" box that opens the command palette.
-- Command palette (Ctrl/Cmd+K) to jump to any tab or run an action, and a compact density mode (Aa panel or palette).
-- Bundled Inter and JetBrains Mono fonts; central engineering symbol table (`acd_core::symbols`) with subscript, superscript and bar rendering in the UI; underline inputs; Nuxt UI-style buttons, pill tabs and badges; component gallery under Aa.
-- Colour schemes: Graphite, Instrument, Blueprint and Paper, selectable in the Aa panel; accessibility options apply on top of each.
-- UI redesign step 1: true-black OLED theme with grey surfaces and one accent; the quick-controls sidebar only on live tabs; Reports tab in cards with one primary action; diagram legend moved out of the plot; accessibility panel (**Aa**): deuteranopia, protanopia and tritanopia-safe plot palettes, line-pattern cues, high contrast, text and UI size. Design tokens documented in `docs/design-system.md`; `tools/ui-shots.sh` takes headless screenshots of every tab.
 - Propulsion integration first look: `acd install project.toml [--json]` with a new `[installation]` project table (report only, jets). Installed thrust losses at chosen flight conditions from inlet ram recovery (MIL-E-5008B reference, duct recovery), bleed and power extraction, nozzle losses and nozzle drag (Raymer Ch. 13, Eqs. 13.5 to 13.8) with the resulting installed SFC; inlet capture and nozzle exit area from engine mass flow and Mach (Raymer Ch. 10, Eqs. 10.16 to 10.19); rubber-engine scaling of a reference engine's thrust, weight, length, diameter, SFC and mass flow (Eqs. 10.1 to 10.3). Spillage and trim drag are not modelled. Example: `crates/acd-core/tests/data/installation_fighter.toml`.
 - OpenMDAO analysis tools framework (`python -m acd_mdo --tools`, `--tool NAME project.toml`, stdin requests with a `tool` key) and the first tool, OpenAeroStruct: coupled aero-structural wing analysis and twist/thickness optimization on the sized design, reporting k1, span efficiency, cruise L/D, deflection and a wing mass per area to compare with the sizing assumption. The Python loader now accepts the `[tools]` table. See docs/analysis-tools.md.
 - Compliance matrix: every requirement traced to its source and checked against the solved design point, with required and provided loading, margin and pass / sizing / FAIL status. Replaces the traceability table in the PDF buildup and HTML reports and the Excel "Requirements" sheet (now "Compliance").
@@ -66,6 +61,13 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - Editor "Requirements sets" menu: the FAR 25 engine-count buttons now sit under the FAR 25 label rather than under the FAR 23 row.
 ### Changed
 - `acd new --class fighter|uas-tactical --requirements mil3013` now lengthens the preset's takeoff distance to the first value that solves (fighter 1500 to 1800 ft, UAS tactical 492 to 700 ft) and says so, instead of writing a project that cannot be solved.
+
+### UI redesign
+- Command bar in the header (Ctrl/Cmd+K): a centred "Search or run a command…" box that opens the command palette.
+- Command palette (Ctrl/Cmd+K) to jump to any tab or run an action, and a compact density mode (Aa panel or palette).
+- Bundled Inter and JetBrains Mono fonts; central engineering symbol table (`acd_core::symbols`) with subscript, superscript and bar rendering in the UI; underline inputs; Nuxt UI-style buttons, pill tabs and badges; component gallery under Aa.
+- Colour schemes: Graphite, Instrument, Blueprint and Paper, selectable in the Aa panel; accessibility options apply on top of each.
+- UI redesign step 1: true-black OLED theme with grey surfaces and one accent; the quick-controls sidebar only on live tabs; Reports tab in cards with one primary action; diagram legend moved out of the plot; accessibility panel (**Aa**): deuteranopia, protanopia and tritanopia-safe plot palettes, line-pattern cues, high contrast, text and UI size. Design tokens documented in `docs/design-system.md`; `tools/ui-shots.sh` takes headless screenshots of every tab.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
 
