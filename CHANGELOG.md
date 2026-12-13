@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- Docs: new pages for the FAR/CS climb gradient and balanced field theory, requirement sets and the Requirements tab, and the program cost model; live optimizer, auto-update (`acd update`), `acd new --requirements` and the `cost` objective added to the workflow, install, CLI and `[mdo]` references; help map rows for the new controls; MSRV 1.89 and the lint gates in the contributing page.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb

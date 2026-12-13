@@ -98,9 +98,18 @@ $ acd pareto examples/fighter.toml --objectives w0,thrust --sweep 0
 :language: text
 ```
 
+`acd new --requirements mil3013|far25|far23` also applies a requirement set to the new project (`--engines 2|3|4` for `far25`,
+`--turbine` and `--twin` for `far23`); see [Requirement sets](../workflow/requirements-presets.md).
 `acd classes` lists the aircraft-class presets (`--sources` adds the note on which numbers were read from a book and which are
 placeholders). `acd new --class trainer --payload "400 kg" --range "500 nmi" --out my.toml` writes a complete project
 scaled to your numbers. See [Start from an aircraft class](../examples/short/start-from-a-class.md).
+
+(cli-acd-update)=
+### `acd update`
+
+`acd update` asks GitHub Releases whether a newer version exists and prints its release notes. `acd update --install` downloads
+it, verifies the download against `SHA256SUMS.txt` and installs it (MSI or zip). `acd update --startup-check on|off` turns the
+desktop app's check at startup on or off and exits. See [Install](../getting-started/install.md).
 
 (cli-acd-tools)=
 ### `acd tools`
