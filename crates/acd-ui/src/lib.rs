@@ -6,6 +6,7 @@ mod surface3d;
 mod tab_analysis;
 mod tab_diagram;
 mod tab_editor;
+mod tab_explain;
 mod tab_loads;
 mod tab_mdo;
 mod tab_oml;
@@ -139,6 +140,9 @@ fn combo(ui: &mut egui::Ui, label: &str) -> egui::ComboBox {
 struct App {
     project: Project,
     results: Vec<(Method, Solution)>,
+    /// Generation of the solve that produced `results`.
+    results_gen: u64,
+    explain: tab_explain::State,
     overlay: Vec<Method>,
     units: UnitSystem,
     tab: Tab,
@@ -248,6 +252,8 @@ impl App {
             units: project.units,
             project,
             results: Vec::new(),
+            results_gen: 0,
+            explain: tab_explain::State::new(),
             overlay: Vec::new(),
             tab,
             worker: Worker::spawn(cc.egui_ctx.clone()),
@@ -534,11 +540,43 @@ impl App {
         while let Ok(r) = self.worker.rx.try_recv() {
             if r.generation == self.generation {
                 self.results = r.results;
+                self.results_gen = r.generation;
                 self.last_solve_ms = r.elapsed.as_secs_f64() * 1e3;
                 self.solving = false;
                 self.solve_started = None;
             }
         }
+    }
+
+    /// Constraint diagram with the collapsible "Explain this design" panel underneath.
+    fn diagram_tab(&mut self, ui: &mut egui::Ui) {
+        let sel = self.explain.selected.clone();
+        let avail = ui.available_height();
+        let open = self.explain.open;
+        let h = open.then(|| (avail * 0.52).max(260.0));
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                tab_diagram::diagram(ui, &self.results, self.units, sel.as_deref(), h);
+                ui.add_space(8.0);
+                let r = egui::CollapsingHeader::new(RichText::new("Explain this design").strong())
+                    .open(Some(open))
+                    .show(ui, |ui| {
+                        if let Some((_, s)) = self.results.first() {
+                            tab_explain::show(
+                                &mut self.explain,
+                                ui,
+                                self.results_gen,
+                                &self.project,
+                                s,
+                                self.units,
+                            );
+                        }
+                    });
+                if r.header_response.clicked() {
+                    self.explain.open = !open;
+                }
+            });
     }
 
     fn request_solve(&mut self) {
@@ -1356,7 +1394,7 @@ impl eframe::App for App {
                         self.dirty = true;
                     }
                 }
-                Tab::Diagram => tab_diagram::diagram(ui, &self.results, self.units),
+                Tab::Diagram => self.diagram_tab(ui),
                 Tab::Surface => {
                     theme::caption(ui, if touch::is_touch() { "Height and colour show the objective over wing loading and thrust or power loading; only feasible designs are drawn. Drag to rotate, pinch to zoom, tap to pick a design." } else { "Height and colour show the objective over wing loading and thrust or power loading; only feasible designs are drawn. Drag to rotate, scroll to zoom." }, "surface.reading");
                     let s = &self.results[0].1;
