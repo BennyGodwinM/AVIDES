@@ -120,6 +120,25 @@ pub struct ModelInputs {
     pub altitude_m: f64,
     /// Beam stations per half wing.
     pub n_elements: usize,
+    /// Horizontal tail volume coefficient S_h l_h / (S c_mac) (AVL stability, OpenVSP).
+    pub htail_volume: f64,
+    /// Vertical tail volume coefficient S_v l_v / (S b).
+    pub vtail_volume: f64,
+    /// Tail arm (wing quarter-MAC to tail quarter-chord) as a fraction of the wing span.
+    pub tail_arm_span_frac: f64,
+    /// Horizontal tail aspect ratio.
+    pub htail_aspect_ratio: f64,
+    /// Vertical tail aspect ratio (of the single fin).
+    pub vtail_aspect_ratio: f64,
+    /// Tail taper ratio (both tails).
+    pub tail_taper: f64,
+    /// Centre of gravity as a fraction of the wing mean aerodynamic chord, measured from the
+    /// MAC leading edge. Used for the static margin.
+    pub cg_frac_mac: f64,
+    /// Wing dihedral (deg), used by the vortex-lattice and OpenVSP models.
+    pub dihedral_deg: f64,
+    /// Wing section: four-digit NACA code ("2412"); empty derives "00tt" from thickness_ratio.
+    pub airfoil_naca: String,
 }
 
 impl Default for ModelInputs {
@@ -139,6 +158,46 @@ impl Default for ModelInputs {
             speed_ms: 60.0,
             altitude_m: 0.0,
             n_elements: 10,
+            htail_volume: 0.7,
+            vtail_volume: 0.05,
+            tail_arm_span_frac: 0.5,
+            htail_aspect_ratio: 4.0,
+            vtail_aspect_ratio: 1.5,
+            tail_taper: 0.6,
+            cg_frac_mac: 0.25,
+            dihedral_deg: 0.0,
+            airfoil_naca: String::new(),
+        }
+    }
+}
+
+/// XFOIL polar options.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct AirfoilOptions {
+    /// Reynolds number. Zero: derive from the model's speed, altitude and mean chord.
+    pub reynolds: f64,
+    /// Mach number. Zero: derive from the model's speed (capped at 0.7: XFOIL is subsonic).
+    pub mach: f64,
+    pub alpha_start_deg: f64,
+    pub alpha_end_deg: f64,
+    pub alpha_step_deg: f64,
+    /// e^N transition criterion (9 = average wind tunnel, 12 = clean tunnel).
+    pub n_crit: f64,
+    /// Viscous iteration limit per point.
+    pub iterations: u32,
+}
+
+impl Default for AirfoilOptions {
+    fn default() -> Self {
+        AirfoilOptions {
+            reynolds: 0.0,
+            mach: 0.0,
+            alpha_start_deg: -4.0,
+            alpha_end_deg: 20.0,
+            alpha_step_deg: 1.0,
+            n_crit: 9.0,
+            iterations: 200,
         }
     }
 }
@@ -152,6 +211,10 @@ pub struct ToolSettings {
     pub mystran: ToolConfig,
     pub calculix: ToolConfig,
     pub su2: ToolConfig,
+    pub avl: ToolConfig,
+    pub xfoil: ToolConfig,
+    pub openvsp: ToolConfig,
+    pub airfoil: AirfoilOptions,
     pub cfd: CfdOptions,
     pub inputs: ModelInputs,
     /// Parent of the per-run work directories (default: the system temp directory).
@@ -170,6 +233,9 @@ impl ToolSettings {
             ToolId::Mystran => &self.mystran,
             ToolId::Calculix => &self.calculix,
             ToolId::Su2 => &self.su2,
+            ToolId::Avl => &self.avl,
+            ToolId::Xfoil => &self.xfoil,
+            ToolId::Openvsp => &self.openvsp,
         }
     }
     pub fn config_mut(&mut self, id: ToolId) -> &mut ToolConfig {
@@ -180,6 +246,9 @@ impl ToolSettings {
             ToolId::Mystran => &mut self.mystran,
             ToolId::Calculix => &mut self.calculix,
             ToolId::Su2 => &mut self.su2,
+            ToolId::Avl => &mut self.avl,
+            ToolId::Xfoil => &mut self.xfoil,
+            ToolId::Openvsp => &mut self.openvsp,
         }
     }
 
