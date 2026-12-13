@@ -10,6 +10,7 @@ mod tab_pareto;
 mod tab_report;
 mod tab_tools;
 mod theme;
+mod updater;
 mod worker;
 
 use acd_core::layout::Layout;
@@ -112,6 +113,7 @@ struct App {
     surface_pick: Option<(f64, f64)>,
     pareto: tab_pareto::State,
     mdo: tab_mdo::State,
+    updater: updater::Updater,
     tools: tab_tools::State,
     report: tab_report::State,
     overview: tab_overview::State,
@@ -163,6 +165,7 @@ impl App {
             surface_pick: None,
             pareto: Default::default(),
             mdo: Default::default(),
+            updater: updater::Updater::start(std::env::var_os("ACD_UI_SELFTEST").is_some()),
             tools: Default::default(),
             report: Default::default(),
             overview: Default::default(),
@@ -744,6 +747,7 @@ impl eframe::App for App {
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.mdo.tick(ctx);
+        self.updater.show(ctx);
         if let Some((t0, n)) = &mut self.fps {
             *n += 1;
             let dt = t0.elapsed().as_secs_f64();
