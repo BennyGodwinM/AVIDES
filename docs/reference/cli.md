@@ -138,6 +138,15 @@ $ acd subsystems examples/subsystems_light_twin.toml [--json]
 
 Report only. Solves the project, then reports the `[subsystems]` fuel tanks: usable volume against the volume the fuel needs, tank capacity, fuel CG travel as fuel burns, and the book fuel-system weight, and the electrical and hydraulic power budgets (peak and essential load, generators, battery, system weight), and thermal management (waste heat, ram-air heat exchanger, cooling drag, battery pack temperature rise). See [`[subsystems]`](project-file.md).
 
+(cli-acd-structures)=
+### `acd structures`
+
+```console
+$ acd structures examples/structures_light.toml [--json out.json]
+```
+
+Report only. Solves the project, then sizes the wing box bending material and the fuselage shell at the sized design point from the `[structures]` table, using the limit load factor from `[loads]` when the table gives none. See [`[structures]`](project-file.md).
+
 (cli-acd-classes)=
 ### `acd classes` and `acd new`
 
@@ -191,6 +200,14 @@ desktop app's check at startup on or off and exits. See [Install](../getting-sta
 :language: text
 ```
 
+(cli-acd-environment)=
+### `acd environment`
+
+```text
+acd environment <project.toml>
+```
+
+Sizes the project and prints a report-only screening of mission fuel and CO2 (also per tonne-km), ICAO reference-cycle LTO NOx and a subsonic jet noise estimate at an observer distance. Settings come from the optional `[environment]` table ([project file reference](project-file.md)). LTO NOx needs `lto_fuel_flow_kg_s` and `nox_ei` from the ICAO Aircraft Engine Emissions Databank, and jet noise needs `jet_velocity_ms`; when an input is missing that part is skipped with a note. It exits with an error when there is no feasible design point. EPNL and propeller noise are not computed.
 (cli-acd-import)=
 ### `acd import`
 
