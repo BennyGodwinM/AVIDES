@@ -1,0 +1,11 @@
+[package]
+name = "acd-fleet"
+description = "Historical aircraft database, regressions and design-versus-fleet checks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+toml.workspace = true
+acd-core = { path = "../acd-core" }

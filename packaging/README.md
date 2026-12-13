@@ -2,7 +2,7 @@
 
 `.github/workflows/release.yml` builds, on every `v*` tag (and on manual runs and packaging PRs):
 
-- `acd-<tag>-windows-x64.msi`: installer (WiX v5). Per-machine, installs to `Program Files\Aircraft Constraint Designer`.
+- `acd-<tag>-windows-x64.msi`: installer (WiX v5). Per-machine, installs to `Program Files\AVIDES`.
   Optional features: bundled Python/OpenMDAO engine, Start menu shortcuts, `acd` on PATH. Newer versions upgrade in place; downgrades are refused.
   Silent install: `msiexec /i acd-...msi /qn`; without PATH: `ADDLOCAL=Main,Engine,StartMenu`.
 - `acd-<tag>-windows-x64.zip`: portable build, same contents.
