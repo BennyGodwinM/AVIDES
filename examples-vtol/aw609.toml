@@ -1,7 +1,8 @@
 # Leonardo AW609 (civil tiltrotor). Real aircraft; every value below has a source or is marked ASSUMED / DERIVED.
-# Model vs published (acd vtol): gross mass 10,274 kg vs MTOW 7,620 kg (+35%); installed power 2,605 kW vs 2,894 kW
-# (2 x 1,447 kW, Wikipedia) (-10%). The mass is high because the published 2,500 kg payload and 1,389 km range are not at MTOW
-# (MTOW - empty weight - payload leaves only 355 kg for fuel), so the pair cannot close at 7,620 kg in this model.
+# Model vs published (acd vtol, calibrated: payload and empty_fraction are solved so the mission closes at the published
+# MTOW and empty weight): gross mass 7,620 kg = MTOW; rotor radius 3.95 m = published; installed power 2,663 kW vs 2,894 kW
+# (2 x 1,447 kW, Wikipedia) (-8%). The solved payload is 1,281 kg for the 1,389 km range, not the published 2,500 kg: the
+# published payload and range are not both at MTOW (MTOW - empty weight - 2,500 kg leaves only 355 kg for fuel).
 name = "Leonardo AW609"
 kind = "tiltrotor"
 # DERIVED: MTOW 7,620 kg (Wikipedia AW609 specs) * 9.80665 / (2 x 49 m2 disk area, Wikipedia)
@@ -25,16 +26,21 @@ k = 0.06                        # ASSUMED
 download_fraction = 0.1         # ASSUMED
 
 [requirements]
+hover_altitude = 1219.0           # ASSUMED: 4,000 ft / ISA+26 K, the usual hot-and-high hover sizing point
+hover_delta_isa = 26.0
+engine_lapse_exponent = 0.8     # ASSUMED: typical turboshaft power lapse (rho/rho0)^0.8
+transmission_efficiency = 0.95  # ASSUMED: gearbox, cross-shaft and accessory losses
+max_speed = 141.0               # Wikipedia AW609: max cruise 275 kn
 engines = 2                     # 2 x PT6C-67A (Wikipedia AW609 specs)
 oei_hover_fraction = 0.0        # not modelled: no published OEI hover weight
 cruise_speed = 128.6            # Wikipedia AW609 specs: 463 km/h at the 1,389 km range point
 cruise_altitude = 4500.0        # ASSUMED
 
 [masses]
-payload = 2500.0                # Wikipedia AW609 specs: 2,500 kg (5,500 lb) payload at the 1,389 km range point
-# DERIVED: (empty weight 4,765 kg (Wikipedia) - powerplant) / MTOW 7,620 kg; powerplant = 2 x 1,447 kW
-# (Wikipedia, PT6C-67A) / 2.0 kW/kg ASSUMED = 1,447 kg  ->  (4,765 - 1,447) / 7,620
-empty_fraction = 0.435
+payload = 1280.7                # SOLVED: closes the mission at MTOW 7,620 kg and empty weight 4,765 kg (published payload 2,500 kg is not at this range)
+# SOLVED with the model powerplant mass: (empty weight 4,765 kg (Wikipedia) - powerplant 1,358 kg) / MTOW 7,620 kg; installed power = 2 x 1,447 kW
+# (Wikipedia, PT6C-67A)
+empty_fraction = 0.4472
 powerplant_specific = 200.0     # ASSUMED: about 2.0 kW/kg installed
 specific_fuel_consumption = 0.33  # ASSUMED: typical turboshaft
 hover_time = 300.0              # ASSUMED

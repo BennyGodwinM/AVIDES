@@ -274,6 +274,22 @@ Landing gear layout checks, report only (CLI, HTML report, JSON, `landing_gear.c
 | `wingtip_height`, `wing_span` | Lateral clearance; the span defaults to `[stability]` |
 | `main_tire_diameter`, `main_tire_width`, `main_tire_rated_load_kg`, `main_tire_pressure_kpa`, `surface` | Optional selected tire and surface for the rating and flotation first look |
 
+## `[carrier]` (optional)
+
+Carrier and austere-field operations, report only (CLI, HTML report, JSON, `carrier.csv`). See [Carrier and austere-field operations](../workflow/carrier.md) and `examples/carrier_trainer.toml`. It uses the sized mass, wing area and thrust, and the `[landing_gear]` report when present. Every key is optional.
+
+| Key | Meaning |
+|---|---|
+| `catapult_end_speed`, `thrust_speed_gain` | Catapult end speed (Raymer Fig. 5.5, PLACEHOLDER) and speed added by thrust (3 to 10 kt) |
+| `ship_speed`, `headwind`, `wind_over_deck` | Wind over deck is `wind_over_deck`, or the sum of ship speed and headwind (Raymer: 20 to 40 kt; 0 or less is often required) |
+| `launch_speed_margin`, `air_density_kg_m3` | Launch airspeed over takeoff stall (1.10) and density (1.13 kg/m3, tropical day) |
+| `landing_mass_fraction`, `approach_margin`, `glideslope_deg` | Landing mass over takeoff mass (PLACEHOLDER 0.85), approach over stall (1.2), glideslope (PLACEHOLDER 3.5 deg) |
+| `sink_rate_capability` | Design touchdown sink rate; default 6 m/s (20 ft/s, Raymer carrier) |
+| `arresting_limit_mass`, `arresting_limit_speed` | Arresting gear limit from Raymer Fig. 5.6; give both or neither |
+| `deck_run_available`, `rotation_time_s` | Deck length for a free deck run; rotation time (3 s large, 1 s small aircraft) |
+| `rolling_friction`, `ground_cl`, `field_length_available` | Austere field: mu (Raymer Table 17.1; PLACEHOLDER 0.07), ground lift coefficient and ground roll available |
+| `cbr`, `psi_per_cbr`, `tire_pressure_kpa`, `main_wheel_load_kg` | Flotation: CBR, allowable psi per CBR (PLACEHOLDER 6), and the tire data when `[landing_gear]` is absent |
+
 ## `[concepts]` (optional)
 
 Concept generation and down-select, report only (`acd concepts`, CLI run output, HTML report, JSON, `concepts.csv`). Needs no sized design point. See [Concept generation and down-select](../workflow/concepts.md) and `examples/concepts_light.toml`.
@@ -337,6 +353,21 @@ Aircraft family: stretch and shared-wing variants evaluated against the sized ba
 | `common_systems_fraction` | Placeholder share of the fixed mass common to all variants (0.5) |
 | `payload_per_seat` | Placeholder payload per added seat (100 kg) |
 | `[[family.variant]]` | `name`, `stretch`, `payload_delta`, `seats_delta`, `thrust_scale`, `shared_wing` |
+
+## `[ir_signature]` (optional)
+
+Infrared signature first look, report only (CLI, HTML report, JSON, `ir_signature.csv`). See [IR signature first look](../workflow/ir-signature.md) and `examples/ir_signature_fighter.toml`.
+
+| Key | Meaning |
+|---|---|
+| `exhaust_temperature_k`, `nozzle_area`, `engines` | Required exhaust gas temperature and nozzle exit area per engine; engines default to `[installation] engines` or 1 |
+| `tailpipe_temperature_fraction`, `tailpipe_emissivity` | Tailpipe wall temperature as a fraction of the exhaust temperature, and its emissivity |
+| `plume_temperature_fraction`, `plume_emissivity`, `plume_length_diameters` | Mean plume temperature fraction, effective grey emissivity and plume length in nozzle diameters |
+| `aspect_deg` | Viewing angle from the tail, 0 to 90 deg |
+| `skin_area`, `skin_emissivity`, `recovery_factor` | Heated skin seen by the sensor and its aerodynamic heating (omit `skin_area` for none) |
+| `altitude`, `mach`, `background_temperature_k` | Flight condition (default: first cruise segment) and background temperature (default: ambient) |
+| `max_detection_range_km` | Optional goal: warn when a band is detected from farther |
+| `[[ir_signature.band]]` | `name`, `lambda_min_um`, `lambda_max_um`, `nei_w_m2`, `snr`, `extinction_per_km` for each band, e.g. 3 to 5 and 8 to 12 um |
 
 ## Optional tables for higher fidelity
 

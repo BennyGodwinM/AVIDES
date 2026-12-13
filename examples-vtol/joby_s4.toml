@@ -1,7 +1,8 @@
 # Joby S4 (6 tilt-prop eVTOL, pilot + 4 passengers). Real aircraft, but Joby publishes little: propeller diameter, rpm,
 # motor power and battery size were NOT found, so many values below are ASSUMED. Treat as an approximation.
-# Model vs published (acd vtol): gross mass 2,721 kg vs MTOW 2,177 kg (+25%); installed power 611 kW vs not published.
-# The mass error is dominated by ASSUMED inputs (empty fraction, L/D, battery density): do not read this as a Joby prediction.
+# Model vs published (acd vtol): gross mass 2,176 kg vs MTOW 2,177 kg, but only because empty_fraction (not published) is
+# SOLVED to close at that MTOW (0.304). Installed power 489 kW is not published. The mission needs a 935 kg battery
+# (43% of MTOW), which is a model output to be checked against Joby data, not a Joby fact. Treat as an approximation.
 name = "Joby S4"
 kind = "tiltrotor"
 # DERIVED: MTOW 4,800 lb = 2,177 kg (evtol.news Joby S4 page, quoting Aviation Week) * 9.80665 / (6 x pi x 1.45^2 = 39.6 m2);
@@ -35,7 +36,7 @@ cruise_altitude = 1500.0        # ASSUMED
 [masses]
 # ASSUMED: pilot + 4 passengers at 91 kg (200 lb) each; no payload figure found
 payload = 455.0
-empty_fraction = 0.35           # ASSUMED: empty weight and battery mass not published
+empty_fraction = 0.3038           # SOLVED: not published; closes the mission at MTOW 2,177 kg
 powerplant_specific = 400.0     # ASSUMED: about 4 kW/kg installed electric drive
 energy_density = 230.0          # ASSUMED: NMC pack, usable Wh/kg (evtol.news names NMC chemistry only)
 drive_efficiency = 0.90         # ASSUMED

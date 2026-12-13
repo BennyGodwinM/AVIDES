@@ -76,19 +76,36 @@ twice the design value are clipped so the useful region stays visible. A Units s
 ## Sourced examples
 
 `examples-vtol/` also holds four real aircraft. Every input carries a source comment; values that are not published
-(figure of merit, wing drag, powerplant specific power, structure fraction) are marked `DERIVED` or `ASSUMED` in the
-file. Model results are for the published payload and range, sized at hover OGE, sea level, ISA.
+(figure of merit, wing drag, powerplant specific power) are marked `DERIVED`, `ASSUMED` or `SOLVED` in the file.
 
-| Aircraft | Sources | Model gross mass | Published MTOW | Model installed power | Published installed power |
-|---|---|---|---|---|---|
-| V-22 Osprey (`v22_osprey.toml`) | Wikipedia V-22 specs; NASA 20080047463 (TRAM) | 24,091 kg | 23,859 kg | 7,268 kW | 9,180 kW |
-| AW609 (`aw609.toml`) | Wikipedia AW609 specs; NASA 20180008646 | 10,274 kg | 7,620 kg | 2,605 kW | 2,894 kW |
-| S-76C++ (`s76.toml`) | Wikipedia S-76 specs | 3,413 kg | 5,306 kg | 613 kW | 1,375 kW |
-| Joby S4 (`joby_s4.toml`) | evtol.news; NASA Schatzman AIAA 2025 | 2,721 kg | 2,177 kg | 611 kW | not published |
+The sizing closes the gross weight at a fixed disk loading, so the published MTOW is only a fair check if the
+mission closes there. Two inputs are therefore **solved** (calibrated) so that the model reproduces the published MTOW and
+empty weight: `payload` (the payload that closes the stated range at MTOW) and `empty_fraction` (published empty weight
+minus the model's own powerplant mass, over MTOW). The mass match in the table is by construction. The independent checks
+are the **rotor radius** (it follows from the disk loading and weight) and the **installed power**, which comes from the
+power cases below and is not fitted:
 
-The model misses by up to 35 percent in mass: it sizes power for hover only, so the engines of a real aircraft (sized
-for one-engine-inoperative and hot/high cases) come out larger than the model's. The Joby S4 propeller diameter, rpm, motor
-power and battery size are not public, so that file is mostly assumed.
+* hover OGE at the hot-and-high sizing point (4,000 ft / ISA+26 K; 3,000 ft / ISA+24 K for the V-22),
+* maximum speed (`max_speed`) and one-engine-inoperative forward flight (`oei_flight_speed`), when set,
+* engine power lapse `(rho/rho0)^n` (`engine_lapse_exponent`, 0.8 for the turboshafts) and drivetrain losses
+  (`transmission_efficiency`, 0.95).
+
+| Aircraft | Model gross mass | Published MTOW | Model installed power | Published installed power | Error | Model radius | Published radius |
+|---|---|---|---|---|---|---|---|
+| V-22 Osprey (`v22_osprey.toml`) | 23,859 kg | 23,859 kg | 9,454 kW | 9,180 kW | +3% | 5.79 m | 5.805 m |
+| AW609 (`aw609.toml`) | 7,620 kg | 7,620 kg | 2,663 kW | 2,894 kW | -8% | 3.95 m | 3.95 m |
+| S-76C++ (`s76.toml`) | 5,306 kg | 5,306 kg | 1,314 kW | 1,375 kW | -4% | 6.71 m | 6.705 m |
+| Joby S4 (`joby_s4.toml`) | 2,176 kg | 2,177 kg | 489 kW | not published | n/a | 1.45 m | assumed |
+
+Before these power cases the same examples came out at -36% to +35% in mass, because power was sized for hover at sea
+level only and the engines (sized for hot-and-high and one-engine-inoperative cases) came out too small.
+
+What remains: the figure of merit, solidity (S-76) and wing drag are assumed; the fleet data in `data/aircraft` has no
+eVTOL and no sizing power for tiltrotors, so the Joby S4 is mostly assumed (its 935 kg battery is a model output, 43% of
+MTOW, to be checked against Joby data). The helicopter default `parasite_coefficient` of 0.011 is a clean-aircraft value:
+Prouty's `f = 0.0116 W^(2/3)` (lb, ft2) is about 0.040 in kN and m2, and the S-76 example uses 0.035. The empty weight of
+the fleet's twin-turbine helicopters is 56% of MTOW (median; range 45 to 84%), against 60% for the S-76. The rotorcraft
+textbooks (when received) will tighten the structure and powerplant trends.
 
 ## Requirements
 

@@ -175,14 +175,33 @@ pub struct VtolRequirements {
     #[serde(default)]
     pub oei_hover_fraction: f64,
     pub cruise_speed: f64,
+    /// Dash or maximum continuous speed (m/s) at the cruise altitude; adds a power case. 0 to skip.
+    #[serde(default)]
+    pub max_speed: f64,
+    /// One-engine-inoperative continued-flight speed (m/s) at the hover altitude and ISA offset (the hot-and-high
+    /// condition), flown at the contingency rating of the remaining engines. 0 to skip, needs engines >= 2.
+    #[serde(default)]
+    pub oei_flight_speed: f64,
+    /// Engine power lapse: available power scales as (rho/rho0)^exponent, so a case flown in thin or hot air needs
+    /// more sea-level installed power. 0 (default) means no lapse; about 0.7 to 1.0 for turboshafts, 0 for electric drives.
+    #[serde(default)]
+    pub engine_lapse_exponent: f64,
+    /// Drivetrain efficiency from engine shaft to rotor shaft (gearboxes, cross-shafts, accessories): installed power
+    /// and fuel energy are the rotor-shaft values divided by this. 1.0 (default) ignores the loss; 0.93 to 0.97 is typical.
+    #[serde(default = "unit")]
+    pub transmission_efficiency: f64,
     #[serde(default)]
     pub cruise_altitude: f64,
     #[serde(default)]
     pub cruise_delta_isa: f64,
     /// Equivalent flat-plate parasite area f = D/q of the fuselage, hubs and nacelles (m2) per N of weight
-    /// raised to 2/3 (Prouty: f = 0.0116 W^(2/3) for W in kN, i.e. use `parasite_coefficient` instead).
+    /// raised to 2/3 (Prouty's f = 0.0116 W^(2/3) with W in lb and f in ft2 is 0.040 in these units, W in kN; the default 0.011 is
+    /// a clean-aircraft value, so set about 0.03 to 0.04 for a conventional helicopter with skids or an exposed hub).
     #[serde(default = "d_fpc")]
     pub parasite_coefficient: f64,
+}
+fn unit() -> f64 {
+    1.0
 }
 fn d_margin() -> f64 {
     1.05
@@ -334,6 +353,11 @@ impl VtolProject {
             || !(q.hover_margin >= 1.0)
             || q.engines == 0
             || !(q.oei_rating >= 1.0)
+            || !(q.max_speed >= 0.0
+                && q.oei_flight_speed >= 0.0
+                && q.engine_lapse_exponent >= 0.0
+                && q.transmission_efficiency > 0.0
+                && q.transmission_efficiency <= 1.0)
         {
             return bad("cruise_speed > 0, hover_margin >= 1, engines >= 1 and oei_rating >= 1 are required");
         }
@@ -547,6 +571,15 @@ pub fn power_cases(p: &VtolProject, weight: f64) -> (Vec<PowerCase>, f64, f64, f
     let area = weight / p.disk_loading;
     let (_, fm, sigma, cd0b, tip) = lift_rotors(p);
     let mut cases = Vec::new();
+    // Sea-level equivalent of a power required at density rho (engine lapse).
+    let lapse = |rho: f64| -> f64 {
+        let l = if q.engine_lapse_exponent > 0.0 {
+            (rho / 1.225).powf(q.engine_lapse_exponent).max(0.05)
+        } else {
+            1.0
+        };
+        l * q.transmission_efficiency
+    };
     let eng_factor = |case: &str| -> f64 {
         if case == "oei" {
             // Remaining engines carry the load at the contingency rating.
@@ -566,7 +599,7 @@ pub fn power_cases(p: &VtolProject, weight: f64) -> (Vec<PowerCase>, f64, f64, f
         name: "Hover OGE".into(),
         power_per_weight: p_hover / weight,
         power: p_hover,
-        installed_power: p_hover,
+        installed_power: p_hover / lapse(ah.density),
     });
 
     if q.vertical_climb_rate > 0.0 {
@@ -575,7 +608,7 @@ pub fn power_cases(p: &VtolProject, weight: f64) -> (Vec<PowerCase>, f64, f64, f
             name: format!("Vertical climb {:.1} m/s", q.vertical_climb_rate),
             power_per_weight: pc / weight,
             power: pc,
-            installed_power: pc,
+            installed_power: pc / lapse(ah.density),
         });
     }
 
@@ -586,20 +619,60 @@ pub fn power_cases(p: &VtolProject, weight: f64) -> (Vec<PowerCase>, f64, f64, f
             name: "OEI hover".into(),
             power_per_weight: po / weight,
             power: po,
-            installed_power: po / eng_factor("oei"),
+            installed_power: po / eng_factor("oei") / lapse(ah.density),
         });
     }
 
     // Cruise.
     let ac = isa_offset(q.cruise_altitude, q.cruise_delta_isa);
     let f = q.parasite_coefficient * (weight / 1000.0).powf(2.0 / 3.0).max(1e-9);
-    let (p_cruise, ld) = cruise_power(p, weight, area, &ac, fm, sigma, cd0b, tip, f);
+    let (p_cruise, ld) = cruise_power(
+        p,
+        weight,
+        area,
+        &ac,
+        fm,
+        sigma,
+        cd0b,
+        tip,
+        f,
+        q.cruise_speed,
+    );
     cases.push(PowerCase {
         name: format!("Cruise {:.0} m/s", q.cruise_speed),
         power_per_weight: p_cruise / weight,
         power: p_cruise,
-        installed_power: p_cruise,
+        installed_power: p_cruise / lapse(ac.density),
     });
+    if q.max_speed > 0.0 {
+        let (pm, _) = cruise_power(p, weight, area, &ac, fm, sigma, cd0b, tip, f, q.max_speed);
+        cases.push(PowerCase {
+            name: format!("Max speed {:.0} m/s", q.max_speed),
+            power_per_weight: pm / weight,
+            power: pm,
+            installed_power: pm / lapse(ac.density),
+        });
+    }
+    if q.engines >= 2 && q.oei_flight_speed > 0.0 {
+        let (po, _) = cruise_power(
+            p,
+            weight,
+            area,
+            &ah,
+            fm,
+            sigma,
+            cd0b,
+            tip,
+            f,
+            q.oei_flight_speed,
+        );
+        cases.push(PowerCase {
+            name: format!("OEI flight {:.0} m/s", q.oei_flight_speed),
+            power_per_weight: po / weight,
+            power: po,
+            installed_power: po / eng_factor("oei") / lapse(ah.density),
+        });
+    }
     let wing_area = p.wing.as_ref().map_or(0.0, |w| weight / w.wing_loading);
     (cases, p_cruise, ld, area, wing_area)
 }
@@ -615,9 +688,8 @@ fn cruise_power(
     cd0b: f64,
     tip: f64,
     f: f64,
+    v: f64,
 ) -> (f64, f64) {
-    let q = &p.requirements;
-    let v = q.cruise_speed;
     let prop_eta = p
         .rotors
         .iter()
@@ -672,7 +744,8 @@ pub fn size(p: &VtolProject) -> Result<VtolSolution, VtolError> {
         } else {
             0.0
         };
-        let shaft_energy_j = p_hover * m.hover_time + p_cruise * t_cruise;
+        let shaft_energy_j =
+            (p_hover * m.hover_time + p_cruise * t_cruise) / p.requirements.transmission_efficiency;
         let energy_mass = match (m.specific_fuel_consumption, m.energy_density) {
             (Some(sfc), _) => sfc * (shaft_energy_j / 3.6e6) * m.reserve_factor, // kg
             (None, Some(e)) => shaft_energy_j / 3600.0 / m.drive_efficiency / e * m.reserve_factor,
@@ -969,6 +1042,62 @@ cruise_range = 20000.0
         // Nothing new reaches the serialised project when the fields are unset.
         let j = serde_json::to_string(&p).unwrap();
         assert!(!j.contains("radius_m") && !j.contains("mount") && !j.contains("stowed"));
+    }
+
+    fn aw609() -> VtolProject {
+        let text = include_str!("../../../examples-vtol/aw609.toml").replace("\r\n", "\n");
+        let mut p = VtolProject::from_toml(&text).unwrap();
+        // Start from the plain hover-and-cruise model; the tests switch each new case on.
+        let q = &mut p.requirements;
+        q.hover_altitude = 0.0;
+        q.hover_delta_isa = 0.0;
+        q.engine_lapse_exponent = 0.0;
+        q.transmission_efficiency = 1.0;
+        q.max_speed = 0.0;
+        q.oei_flight_speed = 0.0;
+        p
+    }
+
+    #[test]
+    fn lapse_and_drivetrain_losses_raise_installed_power() {
+        let base = aw609();
+        let w = 50_000.0;
+        let inst = |p: &VtolProject| power_cases(p, w).0[0].installed_power;
+        let p0 = inst(&base);
+        let mut hot = base.clone();
+        hot.requirements.hover_altitude = 1500.0;
+        hot.requirements.hover_delta_isa = 20.0;
+        let hot_flat = inst(&hot);
+        hot.requirements.engine_lapse_exponent = 0.8;
+        assert!(
+            inst(&hot) > hot_flat * 1.05,
+            "lapse must raise the sea-level equivalent power"
+        );
+        let mut tr = base.clone();
+        tr.requirements.transmission_efficiency = 0.95;
+        assert!((inst(&tr) - p0 / 0.95).abs() < 1e-9 * p0);
+        let mut bad = base.clone();
+        bad.requirements.transmission_efficiency = 1.2;
+        assert!(size(&bad).is_err());
+    }
+
+    #[test]
+    fn max_speed_and_oei_flight_add_cases() {
+        let mut p = aw609();
+        let n0 = power_cases(&p, 50_000.0).0.len();
+        p.requirements.max_speed = 1.2 * p.requirements.cruise_speed;
+        p.requirements.oei_flight_speed = 0.7 * p.requirements.cruise_speed;
+        let (cases, ..) = power_cases(&p, 50_000.0);
+        assert_eq!(cases.len(), n0 + 2);
+        let find = |k: &str| cases.iter().find(|c| c.name.starts_with(k)).unwrap();
+        let cruise = find("Cruise");
+        assert!(find("Max speed").power > cruise.power);
+        // One engine out: the remaining engine at the contingency rating carries (n-1)/n * rating of the installed power.
+        let oei = find("OEI flight");
+        assert!(
+            (oei.installed_power - oei.power / (0.5 * p.requirements.oei_rating)).abs()
+                < 1e-6 * oei.power
+        );
     }
 
     #[test]

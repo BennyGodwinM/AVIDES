@@ -78,6 +78,9 @@ pub struct Solution {
     /// Landing gear layout checks when the project has `[landing_gear]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landing_gear: Option<crate::landing_gear::LandingGearReport>,
+    /// Carrier and austere-field operations when the project has `[carrier]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carrier: Option<crate::carrier::CarrierReport>,
     /// Concept down-select (morphological matrix, Pugh, AHP) when the project has `[concepts]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub concepts: Option<crate::concepts::ConceptsReport>,
@@ -87,6 +90,9 @@ pub struct Solution {
     /// `[supersonic]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub supersonic: Option<crate::supersonic::SupersonicReport>,
+    /// Infrared signature first look when the project has `[ir_signature]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ir_signature: Option<crate::ir_signature::IrSignatureReport>,
     /// Metal-against-composite structural mass, takeoff mass and cost trade when the project
     /// has `[materials]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -479,6 +485,48 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             None
         }
     });
+    let carrier = p.carrier.as_ref().and_then(|c| match &design {
+        Some(d) => {
+            let (thrust_n, power_w) = if p.propulsion.is_propeller() {
+                (None, d.installed)
+            } else {
+                (Some(d.installed), 0.0)
+            };
+            let ctx = crate::carrier::CarrierContext {
+                weight_kg: d.sized.w0,
+                wing_area: d.wing_area,
+                thrust_n,
+                power_w,
+                prop_eta: p.propulsion.eta_at(0.0),
+                cd0_takeoff: aero.cd0 + aero.delta_cd0_takeoff,
+                k1: aero.k1,
+                k2: aero.k2,
+                cl_max_takeoff: aero.cl_max_takeoff,
+                cl_max_landing: aero.cl_max_landing,
+                gear_main_wheel_design_kg: landing_gear.as_ref().map(|g| g.main_wheel_design_kg),
+                gear_tire_pressure_kpa: p.landing_gear.as_ref().map(|g| g.main_tire_pressure_kpa),
+                gear_stroke_m: p
+                    .landing_gear
+                    .as_ref()
+                    .and_then(|g| g.strut_stroke.map(|s| s.0)),
+                gear_overturn_deg: landing_gear.as_ref().map(|g| g.overturn_deg),
+            };
+            match crate::carrier::analyse(c, &ctx) {
+                Ok(r) => Some(r),
+                Err(e) => {
+                    notes.push(format!("Carrier operations check failed: {e}"));
+                    None
+                }
+            }
+        }
+        None => {
+            notes.push(
+                "Carrier operations check skipped: no feasible design point to take the mass from."
+                    .to_string(),
+            );
+            None
+        }
+    });
     let concepts = p
         .concepts
         .as_ref()
@@ -512,6 +560,42 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             Ok(r) => Some(r),
             Err(e) => {
                 notes.push(format!("Supersonic check failed: {e}"));
+                None
+            }
+        }
+    });
+    let ir_signature = p.ir_signature.as_ref().and_then(|s| {
+        let cruise = p.mission.iter().find_map(|seg| match seg {
+            crate::mission::Segment::Cruise {
+                altitude,
+                mach,
+                speed,
+                ..
+            } => {
+                let m = mach.or_else(|| {
+                    speed.map(|v| v.0 / crate::atmosphere::isa(altitude.0).sound_speed)
+                })?;
+                Some((altitude.0, m))
+            }
+            _ => None,
+        });
+        let (sls_thrust_n, weight_kg) = match &design {
+            Some(d) => (
+                (!p.propulsion.is_propeller()).then_some(d.installed),
+                d.sized.w0,
+            ),
+            None => (None, 0.0),
+        };
+        let ctx = crate::ir_signature::IrSignatureContext {
+            cruise,
+            engines: p.installation.as_ref().map(|i| i.engines),
+            sls_thrust_n,
+            weight_kg,
+        };
+        match crate::ir_signature::analyse(s, &ctx) {
+            Ok(r) => Some(r),
+            Err(e) => {
+                notes.push(format!("IR signature check failed: {e}"));
                 None
             }
         }
@@ -578,9 +662,11 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         multimission,
         family,
         landing_gear,
+        carrier,
         concepts,
         qfd,
         supersonic,
+        ir_signature,
         materials: None,
         engine,
         axis_label: p.propulsion.axis_label().to_string(),
