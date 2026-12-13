@@ -695,6 +695,48 @@ fn supersonic_html(g: &crate::supersonic::SupersonicReport) -> String {
     h
 }
 
+/// "Concept down-select" section: weights, AHP consistency and the ranked concepts.
+fn concepts_html(c: &crate::concepts::ConceptsReport) -> String {
+    let mut h = String::from("<h2>Concept down-select</h2><table>");
+    for (k, v) in c.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Rank</th><th>Concept</th>");
+    for f in &c.functions {
+        let _ = write!(h, "<th>{}</th>", esc(f));
+    }
+    h.push_str("<th>+</th><th>-</th><th>S</th><th>Weighted</th></tr>");
+    for r in c.concepts.iter().take(25) {
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{}{}</td>",
+            r.rank,
+            esc(&r.id),
+            if r.is_datum { " (datum)" } else { "" }
+        );
+        for o in &r.options {
+            let _ = write!(h, "<td>{}</td>", esc(o));
+        }
+        let _ = write!(
+            h,
+            "<td>{}</td><td>{}</td><td>{}</td><td>{:+.3}</td></tr>",
+            r.plus, r.minus, r.same, r.weighted_total
+        );
+    }
+    h.push_str("</table>");
+    if c.concepts.len() > 25 {
+        let _ = write!(
+            h,
+            "<p><i>Top 25 of {} shown; all are in concepts.csv.</i></p>",
+            c.concepts.len()
+        );
+    }
+    for n in &c.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
 /// "Weight and balance" section: loading table, CG envelope plot, limits and checks.
 fn balance_html(b: &crate::balance::BalanceReport, u: UnitSystem) -> String {
     let mut h = String::from("<h2>Weight and balance</h2><table>");
@@ -947,6 +989,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             if let Some(g) = &s.supersonic {
                 h.push_str(&supersonic_html(g));
+            }
+            if let Some(c) = &s.concepts {
+                h.push_str(&concepts_html(c));
             }
             if let Some(b) = &s.balance {
                 h.push_str(&balance_html(b, u));

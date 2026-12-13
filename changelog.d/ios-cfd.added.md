@@ -1,0 +1,1 @@
+iOS CFD feasibility spike: build scripts and a macOS-runner workflow (`ios-cfd`) that cross-compile SU2 and Gmsh as static libraries for iOS device and simulator and run a NACA0012 Euler smoke case, with `docs/ios-cfd.md` covering the Rust FFI design, licence consequences for the App Store, and a LAN/shared-folder companion fallback. Not wired into the app.
