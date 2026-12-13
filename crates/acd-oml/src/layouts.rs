@@ -21,17 +21,20 @@ use crate::wing::{self, WingParams};
 use acd_core::layout::LayoutKind;
 
 /// Blended wing body: thickness ratios (Torenbeek 2013 Sec. 5.5.3).
-const BWB_TC_ROOT: f64 = 0.17;
+const BWB_TC_ROOT: f64 = 0.18;
 const BWB_TC_BODY_EDGE: f64 = 0.15;
 const BWB_TC_TIP: f64 = 0.11;
 /// Chord at the centre-body edge over the centreline chord (highly tapered centre body).
-const BWB_CHORD_RATIO_EDGE: f64 = 0.42;
+const BWB_CHORD_RATIO_EDGE: f64 = 0.30;
 /// Tip chord over the chord at the centre-body edge (outer wing taper).
 const BWB_CHORD_RATIO_TIP: f64 = 0.24;
 /// Usable cabin height over the local airfoil thickness (skin, floor, structure).
-const BWB_CABIN_HEIGHT_FRAC: f64 = 0.75;
+const BWB_CABIN_HEIGHT_FRAC: f64 = 0.78;
 /// Pod (cabin and bay) length over the centreline chord (aft spar is the pressure bulkhead).
 const BWB_POD_LENGTH_FRAC: f64 = 0.88;
+/// Body half-width as a fraction of the semi-span: search range around Torenbeek Sec. 5.5.3 (the
+/// centre body is a third to two thirds of the semi-span).
+const BWB_Y_BODY_FRAC: (f64, f64) = (0.25, 0.70);
 /// Overall aspect ratio limits of a blended wing body (Torenbeek Table 5.2: about 5 to 7).
 const BWB_AR_RANGE: (f64, f64) = (2.5, 7.0);
 
@@ -147,7 +150,7 @@ pub fn bwb_plan(wp: &WingParams, s_wing: f64, pod_volume: f64) -> BwbPlan {
     let mut ar = wp.aspect_ratio.clamp(BWB_AR_RANGE.0, BWB_AR_RANGE.1);
     loop {
         let p = bwb_plan_ar(wp, s_wing, pod_volume, ar);
-        if p.volume_provided >= 0.98 * pod_volume || ar <= BWB_AR_RANGE.0 {
+        if p.volume_provided >= 0.999 * pod_volume || ar <= BWB_AR_RANGE.0 {
             return p;
         }
         ar = (ar - 0.25).max(BWB_AR_RANGE.0);
@@ -161,20 +164,29 @@ fn bwb_plan_ar(wp: &WingParams, s_wing: f64, pod_volume: f64, ar: f64) -> BwbPla
     let area_per_root =
         |y1: f64| -> f64 { 2.0 * (y1 * (1.0 + r1) / 2.0 + (semi - y1) * (r1 + r1 * rt) / 2.0) };
     let k_pod = superellipse_area(1.0, 1.0, 3.0);
-    let (mut c0, mut y1) = (s_wing / area_per_root(0.25 * semi), 0.25 * semi);
-    let (mut w, mut h, mut lp) = (1.0, 1.0, 1.0);
-    let y_lo = 0.12 * semi;
-    let y_hi = 0.55 * semi;
-    for _ in 0..60 {
-        h = BWB_CABIN_HEIGHT_FRAC * BWB_TC_ROOT * c0;
-        lp = BWB_POD_LENGTH_FRAC * c0;
-        w = pod_volume / (lp * h * k_pod).max(1e-6);
-        let y_new = (0.56 * w).clamp(y_lo, y_hi);
-        y1 = 0.5 * y1 + 0.5 * y_new;
-        let c_new = s_wing / area_per_root(y1);
-        c0 = 0.5 * c0 + 0.5 * c_new;
+    // Scan the body half-width (fraction of the semi-span) and keep the one that offers most pod
+    // volume: the volume grows with the square of the centre chord and with the width, and the
+    // chord falls as the body widens, so there is one best width.
+    let mut best = (0.0, 0.0, 0.0, f64::NEG_INFINITY);
+    let n_scan = 50;
+    for i in 0..=n_scan {
+        let f =
+            BWB_Y_BODY_FRAC.0 + (BWB_Y_BODY_FRAC.1 - BWB_Y_BODY_FRAC.0) * i as f64 / n_scan as f64;
+        let y1 = f * semi;
+        let c0 = s_wing / area_per_root(y1);
+        let v = (2.0 * y1 / 1.12)
+            * (BWB_CABIN_HEIGHT_FRAC * BWB_TC_ROOT * c0)
+            * k_pod
+            * (BWB_POD_LENGTH_FRAC * c0);
+        if v > best.3 {
+            best = (y1, c0, 0.0, v);
+        }
     }
-    // Width limited by the centre body: the pod cannot be wider than 1.78 x half-width.
+    let (y1, c0) = (best.0, best.1);
+    let h = BWB_CABIN_HEIGHT_FRAC * BWB_TC_ROOT * c0;
+    let lp = BWB_POD_LENGTH_FRAC * c0;
+    // Width the volume asks for; the pod cannot be wider than 1.78 x half-width of the body.
+    let w = pod_volume / (lp * h * k_pod).max(1e-6);
     let w_max = 2.0 * y1 / 1.12;
     let w_used = w.min(w_max);
     let volume_provided = w_used * h * k_pod * lp;
@@ -266,7 +278,7 @@ impl BwbPlan {
             "BWB pod: {:.1} m long, {:.1} m wide, {:.2} m high from the cabin and bay volume ({:.0} m3); aspect ratio {:.2}.",
             self.pod.len, self.pod.w, self.pod.h, self.volume_needed, self.aspect_ratio
         ));
-        if self.volume_provided < 0.97 * self.volume_needed {
+        if self.volume_provided < 0.999 * self.volume_needed {
             n.push(format!(
                 "BWB centre body is too narrow for the requested volume ({:.0} of {:.0} m3 fits): the aspect ratio is already at its floor: lower the wing loading or the payload volume.",
                 self.volume_provided, self.volume_needed
@@ -632,5 +644,45 @@ pub fn dual_wing(a: &DualArgs) -> DualWing {
         notes,
         gap,
         span: b,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn params() -> WingParams {
+        WingParams {
+            area: 158.7,
+            sweep_le_deg: 35.0,
+            cl_design_section: 0.5,
+            mdd: 0.82,
+            notes: Vec::new(),
+            aspect_ratio: 7.0,
+            taper: 0.3,
+            sweep_c4_deg: 33.0,
+            tc_mean: 0.11,
+            twist_deg: -3.0,
+            dihedral_deg: 0.0,
+            camber: 0.02,
+            camber_pos: 0.4,
+            incidence_deg: 0.0,
+        }
+    }
+
+    #[test]
+    fn bwb_plan_fits_the_required_volume() {
+        // 160 m2 wing, 320 m3 of cabin and bay: the transport example.
+        let p = bwb_plan(&params(), 158.7, 320.0);
+        assert!(p.volume_provided >= 0.999 * p.volume_needed, "{p:?}");
+        assert!(p.aspect_ratio >= BWB_AR_RANGE.0 && p.aspect_ratio <= BWB_AR_RANGE.1);
+        assert!(p.pod.w <= 2.0 * p.y_body / 1.12 + 1e-9);
+    }
+
+    #[test]
+    fn bwb_plan_reports_a_shortfall() {
+        let p = bwb_plan(&params(), 40.0, 400.0);
+        assert!(p.volume_provided < 0.9 * p.volume_needed);
+        assert!(p.notes().iter().any(|n| n.contains("too narrow")));
     }
 }
