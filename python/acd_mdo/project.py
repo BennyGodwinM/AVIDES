@@ -128,6 +128,7 @@ def _fill(where: str, raw: dict, spec: dict, dims: dict) -> dict:
 # must fail loudly with its name, never be ignored (a silently ignored field gives a result
 # that differs from the Rust one without warning).
 
+# `component_weights`, `stability` and `subsystems` are Rust-side report-only tables; they never affect sizing, so they are accepted and ignored.
 # `installation` (propulsion integration first look) is likewise Rust-side and report-only.
 # `component_weights` is a Rust-side report-only buildup; it never affects sizing, so it is accepted and ignored (`loads` is the same: V-n report only).
 # `component_weights` and `stability` are Rust-side report-only sections; it never affects sizing, so it is accepted and ignored.
@@ -152,6 +153,7 @@ TOP_LEVEL = {
     "stores",
     "store_options",
     "component_weights",
+    "subsystems",
     "installation",
     "tools",
     "loads",
@@ -479,7 +481,7 @@ def normalise(raw: dict) -> dict:
     kind = prop_raw.get("kind")
     if kind not in PROPULSION_DEFAULTS:
         raise ProjectError(f"propulsion.kind must be one of {sorted(PROPULSION_DEFAULTS)}")
-    _strict("propulsion", prop_raw, {"kind", *PROPULSION_DEFAULTS[kind]})
+    _strict("propulsion", prop_raw, {"kind", "engine", *PROPULSION_DEFAULTS[kind]})
     prop = {"kind": kind}
     for k, d in PROPULSION_DEFAULTS[kind].items():
         v = prop_raw.get(k, d)
@@ -495,6 +497,17 @@ def normalise(raw: dict) -> dict:
             prop[k] = _num("propulsion", k, v, None)
     if kind == "propeller" and not 0 < prop["eta"] <= 1:
         raise ProjectError("propulsion.eta must be in (0, 1]")
+    if prop_raw.get("engine") is not None:
+        # Catalog engine: report-only (Rust `acd run` shows the scale factor); checked so a typo fails here too.
+        if not isinstance(prop_raw["engine"], str):
+            raise ProjectError("propulsion.engine must be a string (an id from `acd engines`)")
+        prop["engine"] = prop_raw["engine"]
+        try:
+            from . import engines
+
+            engines.check_selection(prop)
+        except ValueError as e:
+            raise ProjectError(str(e)) from None
     p["propulsion"] = prop
 
     m_raw = raw.get("masses") or {}

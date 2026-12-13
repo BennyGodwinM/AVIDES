@@ -271,11 +271,41 @@ const PROP_KINDS: [&str; 5] = [
 
 fn tr_of(p: &Propulsion) -> f64 {
     match p {
-        Propulsion::HighBypass { throttle_ratio }
-        | Propulsion::LowBypassDry { throttle_ratio }
-        | Propulsion::LowBypassMax { throttle_ratio }
+        Propulsion::HighBypass { throttle_ratio, .. }
+        | Propulsion::LowBypassDry { throttle_ratio, .. }
+        | Propulsion::LowBypassMax { throttle_ratio, .. }
         | Propulsion::Turbojet { throttle_ratio, .. } => *throttle_ratio,
         Propulsion::Propeller { .. } => 1.0,
+    }
+}
+
+/// Catalog engine picker: report-only, shows the engines that suit the chosen engine type.
+fn catalog_engine_picker(ui: &mut Ui, p: &mut Project) -> bool {
+    let options = acd_core::engine_catalog::compatible(&p.propulsion);
+    let current = p.propulsion.engine_id().map(str::to_string);
+    let text = match &current {
+        None => "None (rubber engine, no catalog match)".to_string(),
+        Some(id) => acd_core::engine_catalog::find(id).map_or(id.clone(), |e| e.name.clone()),
+    };
+    let mut pick = current.clone();
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 3.0;
+        crate::help::labelled(ui, "Catalog engine", "propulsion.engine");
+        egui::ComboBox::from_id_salt("catalog_engine")
+            .width(260.0)
+            .selected_text(text)
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut pick, None, "None (rubber engine, no catalog match)");
+                for e in &options {
+                    ui.selectable_value(&mut pick, Some(e.id.clone()), &e.name);
+                }
+            });
+    });
+    if pick != current {
+        *p.propulsion.engine_mut() = pick;
+        true
+    } else {
+        false
     }
 }
 
@@ -304,21 +334,26 @@ pub fn propulsion(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     p.propulsion = match k {
                         0 => Propulsion::HighBypass {
                             throttle_ratio: if before < 4 { tr } else { 1.07 },
+                            engine: None,
                         },
                         1 => Propulsion::LowBypassDry {
                             throttle_ratio: if before < 4 { tr } else { 1.0 },
+                            engine: None,
                         },
                         2 => Propulsion::LowBypassMax {
                             throttle_ratio: if before < 4 { tr } else { 1.0 },
+                            engine: None,
                         },
                         3 => Propulsion::Turbojet {
                             throttle_ratio: if before < 4 { tr } else { 1.0 },
                             military: false,
+                            engine: None,
                         },
                         _ => Propulsion::Propeller {
                             eta: 0.8,
                             lapse: PropLapse::Piston,
                             eta_curve: vec![],
+                            engine: None,
                         },
                     };
                 }
@@ -351,6 +386,7 @@ pub fn propulsion(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 Propulsion::Turbojet {
                     throttle_ratio,
                     military,
+                    ..
                 } => {
                     ch |= row(ui, "Throttle ratio", "prop.throttle_ratio", |ui| {
                         num(
@@ -366,9 +402,9 @@ pub fn propulsion(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                             .changed()
                     });
                 }
-                Propulsion::HighBypass { throttle_ratio }
-                | Propulsion::LowBypassDry { throttle_ratio }
-                | Propulsion::LowBypassMax { throttle_ratio } => {
+                Propulsion::HighBypass { throttle_ratio, .. }
+                | Propulsion::LowBypassDry { throttle_ratio, .. }
+                | Propulsion::LowBypassMax { throttle_ratio, .. } => {
                     ch |= row(ui, "Throttle ratio", "prop.throttle_ratio", |ui| {
                         num(
                             ui,
@@ -381,6 +417,7 @@ pub fn propulsion(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 }
             }
         });
+        ch |= catalog_engine_picker(ui, p);
         hint(
             ui,
             format!("Lapse α (installed / sea-level static): {:.2} at SL static · {:.2} at 36 000 ft, M 0.8", p.propulsion.alpha(0.0, 0.0), p.propulsion.alpha(10_972.0, 0.8)),

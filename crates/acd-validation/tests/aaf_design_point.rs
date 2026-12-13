@@ -11,9 +11,11 @@ use acd_validation::*;
 fn set() -> Vec<(Constraint, acd_core::constraints::Aero, Propulsion)> {
     let w = Propulsion::LowBypassMax {
         throttle_ratio: 1.07,
+        engine: None,
     };
     let d = Propulsion::LowBypassDry {
         throttle_ratio: 1.07,
+        engine: None,
     };
     vec![
         (

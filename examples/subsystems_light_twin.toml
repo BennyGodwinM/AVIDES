@@ -1,0 +1,233 @@
+# Light twin (FAR 23 cases) with a [subsystems] table: run `acd subsystems examples/subsystems_light_twin.toml`.
+name = "Light utility aircraft class preset (generic placeholders)"
+units = "imperial"
+objective = "takeoff_weight"
+method = "mattingly"
+
+[aero]
+cd0 = 0.025
+k1 = 0.075
+k2 = 0.0
+cl_max_clean = 1.4
+cl_max_takeoff = 1.7
+cl_max_landing = 2.0
+delta_cd0_takeoff = 0.012
+
+[propulsion]
+kind = "propeller"
+eta = 0.8
+lapse = "piston"
+
+[masses]
+payload = 400.0
+fixed_fraction = 0.3
+wing_mass_per_area = 12.0
+engine_specific = 75.0
+fuel_reserve_factor = 1.1
+
+[weight_model]
+kind = "simple"
+
+[layout]
+kind = "conventional"
+lift_system = "none"
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.99
+
+[[mission]]
+type = "fixed"
+name = "Climb"
+fraction = 0.992
+
+[[mission]]
+type = "cruise"
+name = "Cruise"
+range = 926000.0
+altitude = 2438.4
+speed = 66.87777777777778
+sfc = 0.00005277777777777778
+
+[[mission]]
+type = "loiter"
+name = "Reserve loiter"
+endurance = 2700.0
+sfc = 0.000041666666666666665
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing, shutdown"
+fraction = 0.986
+
+[[constraints]]
+name = "Takeoff 1500 ft (PLACEHOLDER)"
+type = "takeoff_roll"
+altitude = 0.0
+distance = 457.20000000000005
+mu = 0.04
+liftoff_speed_factor = 1.2
+rotation_time = 3.0
+beta = 1.0
+cdr = 0.0
+
+[[constraints]]
+name = "Landing 1500 ft (PLACEHOLDER)"
+type = "landing_roll"
+altitude = 0.0
+distance = 457.20000000000005
+decel_g = 0.3
+touchdown_speed_factor = 1.15
+beta = 0.95
+cdr = 0.0
+
+[[constraints]]
+name = "Stall 55 kt (PLACEHOLDER)"
+type = "stall"
+altitude = 0.0
+speed = 28.294444444444448
+beta = 1.0
+cdr = 0.0
+
+[[constraints]]
+name = "Cruise 135 kt at 8000 ft (PLACEHOLDER)"
+type = "cruise"
+altitude = 2438.4
+speed = 69.45
+beta = 0.95
+cdr = 0.0
+
+[[constraints]]
+name = "Initial climb 800 ft/min (PLACEHOLDER)"
+type = "climb"
+altitude = 0.0
+speed = 38.583333333333336
+rate = 4.064
+beta = 1.0
+cdr = 0.012
+
+[[constraints]]
+name = "Service ceiling 15 kft (PLACEHOLDER)"
+type = "climb"
+altitude = 4572.0
+speed = 46.300000000000004
+rate = 0.508
+beta = 0.9
+cdr = 0.0
+
+[[constraints]]
+name = "FAR 23.65 climb 1:12 (8.3 %) sea level"
+type = "climb_gradient"
+altitude = 0.0
+gradient = 0.08333333333333333
+speed_factor = 1.2
+configuration = "takeoff"
+beta = 1.0
+cdr = 0.0
+
+[[constraints]]
+name = "FAR 23.77 balked landing 1:30 (3.3 %)"
+type = "climb_gradient"
+altitude = 0.0
+gradient = 0.03333333333333333
+speed_factor = 1.3
+configuration = "landing"
+beta = 1.0
+cdr = 0.02
+
+[[constraints]]
+name = "FAR 23.67 one engine out, 0.027 Vso^2 at 5000 ft"
+type = "climb_gradient"
+altitude = 1524.0
+gradient = 0.0
+speed_factor = 1.3
+configuration = "clean"
+stall_rate_coefficient = 0.027
+beta = 1.0
+cdr = 0.005
+engines_total = 2
+
+[sweep]
+ws_min = 383.0420718426867
+ws_max = 1915.2103592134335
+n_ws = 400
+n_loading = 100
+
+# Report-only subsystems first look (never changes sizing). Fuel mass and takeoff mass come from the
+# sized design point unless given here.
+[subsystems]
+engines = 2
+weight_basis = "ga"
+
+[subsystems.fuel]
+kind = "avgas"
+max_fuel_flow_kg_s = 0.0075
+
+[[subsystems.fuel.tanks]]
+name = "left wing"
+kind = "wing_integral"
+volume_m3 = 0.17
+x_cg_m = 2.35
+burn_group = 0
+
+[[subsystems.fuel.tanks]]
+name = "right wing"
+kind = "wing_integral"
+volume_m3 = 0.17
+x_cg_m = 2.35
+burn_group = 0
+
+[[subsystems.fuel.tanks]]
+name = "aft fuselage"
+kind = "fuselage_bladder"
+volume_m3 = 0.08
+x_cg_m = 3.4
+burn_group = 1
+
+# Electrical budget (VA by phase) and hydraulics (landing gear and flaps) for the same airplane.
+[subsystems.electrical]
+generator_kva = 3.0
+routing_length_m = 6.0
+avionics_weight_kg = 25.0
+
+[[subsystems.electrical.loads]]
+name = "avionics"
+essential = true
+start = 300.0
+taxi = 600.0
+takeoff_climb = 900.0
+cruise = 900.0
+descent_land = 900.0
+
+[[subsystems.electrical.loads]]
+name = "lighting"
+taxi = 250.0
+takeoff_climb = 250.0
+cruise = 120.0
+descent_land = 250.0
+
+[[subsystems.electrical.loads]]
+name = "engine start"
+start = 2400.0
+
+[[subsystems.electrical.loads]]
+name = "pitot and cabin heat"
+takeoff_climb = 400.0
+cruise = 400.0
+descent_land = 400.0
+
+[subsystems.hydraulics]
+pressure_mpa = 10.3
+pumps = 1
+design_mach = 0.25
+k_h = 0.05
+
+[[subsystems.hydraulics.loads]]
+name = "landing gear"
+flow_l_min = 4.0
+
+[[subsystems.hydraulics.loads]]
+name = "flaps"
+flow_l_min = 2.0
+phases = ["takeoff_climb", "descent_land"]

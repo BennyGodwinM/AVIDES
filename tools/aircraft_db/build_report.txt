@@ -1,0 +1,113 @@
+DROP Mooney M20: no wing area
+DROP Cirrus SR20: no wing area
+DROP Cirrus SR22: no wing area
+DROP Cirrus Vision SF50: no wing area
+DROP Diamond DA20 Katana: no wing area
+DROP Maule M-7: no wing area
+DROP SOCATA TB family: no wing area
+DROP Aeronca Champion: no wing area
+DROP Taylorcraft B: no wing area
+FIX Yakovlev Yak-52: ef=0.778 outside [0.45,0.75] for trainer, empty_kg removed
+DROP Partenavia P.68: no wing area
+DROP Beechcraft 1900: no wing area
+FIX Fokker 50: ef=0.908 outside [0.45,0.75] for turboprop, empty_kg removed
+FIX Let L-410 Turbolet: ef=0.909 outside [0.45,0.75] for turboprop, empty_kg removed
+DROP Piaggio P.180 Avanti: wing area unit bug (1124 m2)
+DROP Cessna Citation Mustang: no wing area
+DROP Cessna Citation Excel: no wing area
+FIX Cessna Citation Longitude: ef=1 outside [0.45,0.7] for bizjet, empty_kg removed
+DROP Hawker 400: no wing area
+DROP Hawker 4000: no wing area
+DROP Dassault Falcon 2000: no wing area
+DROP Gulfstream G550: no wing area
+FIX Embraer Phenom 100: ef=0.84 outside [0.45,0.7] for bizjet, empty_kg removed
+DROP Eclipse 500: no wing area
+DROP Boeing 717: no wing area
+DROP Boeing 737 MAX: no wing area
+DROP Boeing 747: no wing area
+DROP Boeing 767: thrust unit bug (value in W, not N)
+DROP Boeing 787 Dreamliner: no wing area
+FIX Bombardier CRJ700 series: ef=0.828 outside [0.35,0.7] for airliner, empty_kg removed
+FIX Tupolev Tu-144: tw=0.473 outside [0.18,0.4] for airliner, thrust_n removed
+DROP Boeing 314 Clipper: no wing area
+DROP Northrop F-20 Tigershark: no wing area
+DROP Lockheed U-2: manned reconnaissance aircraft, does not fit any class
+DROP BAE Systems Hawk: no mtow
+DROP Boeing–Saab T-7 Red Hawk: no wing area
+DROP Embraer C-390 Millennium: no wing area
+DROP Kawasaki C-2: no wing area
+DROP Boeing KC-46 Pegasus: no wing area
+DROP Boeing P-8 Poseidon: no wing area
+DROP Rockwell B-1 Lancer: variable-sweep wing area ambiguity
+DROP Northrop Grumman B-21 Raider: no wing area
+DROP General Atomics MQ-9 Reaper: no wing area
+DROP Northrop Grumman RQ-4 Global Hawk: no wing area
+DROP Northrop Grumman MQ-4C Triton: no wing area
+DROP Boeing X-45: no mtow
+DROP General Atomics MQ-20 Avenger: no wing area
+DROP IAI Searcher: no wing area
+DROP AAI RQ-7 Shadow: no wing area
+DROP General Atomics MQ-1C Gray Eagle: no wing area
+DROP Baykar Bayraktar Akıncı: no wing area
+DROP Elbit Hermes 450: no wing area
+DROP Elbit Hermes 900: no wing area
+DROP Boeing Insitu RQ-21 Blackjack: no wing area
+DROP Lockheed Martin RQ-170 Sentinel: no mtow
+DROP Eta (glider): motorised experimental glider
+DROP Solar Impulse: solar record aircraft, out of scope
+DROP MacCready Gossamer Albatross: human powered, out of scope
+DROP Rutan Voyager: record aircraft, fuel fraction outlier
+DROP Scaled Composites Proteus: research aircraft
+DROP Scaled Composites White Knight: research aircraft
+DROP Bell X-1: rocket plane
+DROP North American X-15: rocket plane
+DROP Icon A5: no wing area
+DROP Beriev A-50: AEW variant of Il-76, duplicate of Il-76 data
+DROP Hughes H-4 Hercules: no mtow
+DROP Sikorsky CH-53K King Stallion: no disc area
+DROP Airbus Helicopters H160: disc area bug
+DROP Aérospatiale SA 330 Puma: no mtow
+DROP Leonardo Helicopters AW249 Fenice: no disc area
+DROP Kamov Ka-50: coaxial disc area ambiguity
+DROP Sikorsky X2: empty weight equals gross weight
+DROP Leonardo AW609: tiltrotor disc area bug
+DROP Bell MV-75 Cheyenne II: disc area per rotor ambiguity
+DROP Curtiss-Wright X-19: wing area unit bug
+DROP Bell X-22: no disc area
+DROP LTV XC-142: no disc area
+DROP Canadair CL-84 Dynavert: disc loading bug
+DROP Eurocopter X³: compound helicopter, disc area ambiguous
+DROP Piasecki 16H Pathfinder: compound helicopter, partial data
+DROP Lockheed AH-56 Cheyenne: compound helicopter, partial data
+DROP Fairey Rotodyne: compound gyrodyne, disc area ambiguous
+DROP Kaman K-225: experimental, partial data
+DROP Hiller X-18: experimental test bed, thrust-less data
+DROP Vertol VZ-2: no mtow
+DROP Doak VZ-4: wing area unit bug
+DROP Hawker Siddeley P.1127: no wing area
+DROP EWR VJ 101: no wing area
+DROP Archer Midnight: no mtow
+DROP Beta Technologies Alia: no mtow
+DROP Lilium Jet: no disc area
+DROP Eviation Alice: no disc area
+DROP Boeing Insitu MQ-27 ScanEagle: no wing area
+DROP Northrop Grumman MQ-8 Fire Scout: no wing area
+DROP AAI RQ-2 Pioneer: no wing area
+DROP IAI Harop: no mtow
+DROP CAIG Wing Loong II: no wing area
+DROP Lockheed Martin RQ-3 DarkStar: no wing area
+DROP DJI Agras: no wing area
+DROP Kratos XQ-58 Valkyrie: no wing area
+DROP Dassault nEUROn: no wing area
+DROP BAE Systems Taranis: no mtow
+DROP IAI Eitan: no mtow
+DROP Lockheed D-21: no wing area
+DROP EADS Barracuda: no wing area
+DROP Schiebel Camcopter S-100: no wing area
+DROP Skydio X2: no wing area
+DROP AAI Aerosonde: no wing area
+DROP Schempp-Hirth Nimbus-4: motor glider variant, power listed for sustainer
+DROP Saunders-Roe Princess: single prototype, outlier
+DROP Dornier Do X: 1929 outlier
+DROP Spencer Air Car: homebuilt amphibian, unverifiable
+KEPT 451: airliner=22, bizjet=25, bomber=19, fighter=119, ga_single=46, ga_twin=15, glider=22, helicopter=66, seaplane=31, tiltrotor=4, trainer=25, transport=28, turboprop=21, uav=4, vtol=4
