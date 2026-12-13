@@ -20,6 +20,13 @@
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>
+      <key>CFBundleTypeName</key><string>AVIDES project</string>
+      <key>CFBundleTypeIconFile</key><string>acd</string>
+      <key>CFBundleTypeExtensions</key><array><string>avides</string></array>
+      <key>CFBundleTypeRole</key><string>Editor</string>
+      <key>LSHandlerRank</key><string>Owner</string>
+    </dict>
+    <dict>
       <key>CFBundleTypeName</key><string>AVIDES project (TOML)</string>
       <key>CFBundleTypeIconFile</key><string>acd</string>
       <key>CFBundleTypeExtensions</key><array><string>toml</string></array>
