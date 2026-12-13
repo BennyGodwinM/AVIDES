@@ -143,6 +143,7 @@ propeller-validation
 :caption: Project
 
 development/status
+ipad
 research-brief
 development/building-the-docs
 development/contributing

@@ -169,6 +169,7 @@ pub fn apply(ctx: &Context, dark: bool) {
             .insert(TextStyle::Small, FontId::proportional(11.5));
         s.text_styles
             .insert(TextStyle::Monospace, FontId::monospace(12.5));
+        crate::touch::style(s);
     });
 }
 
@@ -430,7 +431,10 @@ pub fn icon_button(
     tip: &str,
     paint: impl FnOnce(&egui::Painter, Rect, Color32, Color32),
 ) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(28.0, 28.0), egui::Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(
+        vec2(crate::touch::target_h(28.0), crate::touch::target_h(28.0)),
+        egui::Sense::click(),
+    );
     let resp = resp.on_hover_text(tip);
     let p = pal(ui.ctx());
     let a = ui

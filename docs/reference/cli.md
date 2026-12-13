@@ -156,6 +156,15 @@ $ acd subsystems examples/subsystems_light_twin.toml [--json]
 
 Report only. Solves the project, then reports the `[subsystems]` fuel tanks: usable volume against the volume the fuel needs, tank capacity, fuel CG travel as fuel burns, and the book fuel-system weight, and the electrical and hydraulic power budgets (peak and essential load, generators, battery, system weight), and thermal management (waste heat, ram-air heat exchanger, cooling drag, battery pack temperature rise). See [`[subsystems]`](project-file.md).
 
+(cli-acd-structures)=
+### `acd structures`
+
+```console
+$ acd structures examples/structures_light.toml [--json out.json]
+```
+
+Report only. Solves the project, then sizes the wing box bending material and the fuselage shell at the sized design point from the `[structures]` table, using the limit load factor from `[loads]` when the table gives none. See [`[structures]`](project-file.md).
+
 (cli-acd-classes)=
 ### `acd classes` and `acd new`
 

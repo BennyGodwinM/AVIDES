@@ -13,6 +13,12 @@
 
 # AVIDES: Air Vehicle Integrated DEsign Synthesis
 
+**Air Vehicle Integrated DEsign Synthesis**
+
+> Free, open-source aircraft sizing and multidisciplinary optimization, from the constraint diagram to a closed, traceable design, with a Rust core, an OpenMDAO engine and a desktop app.
+
+[**User guide**](https://bennygodwinm.github.io/AVIDES/) · [Roadmap](https://bennygodwinm.github.io/AVIDES/roadmap/) · [Releases](https://github.com/BennyGodwinM/AVIDES/releases) · [Changelog](CHANGELOG.md)
+
 AVIDES is a free, open-source tool for the conceptual and preliminary design of aircraft. It starts where
 the textbooks start, with a **constraint diagram** (thrust-to-weight against wing loading), closes the weight
 of the aircraft over a mission, and then grows into full **multidisciplinary design optimization** (MDO) with
