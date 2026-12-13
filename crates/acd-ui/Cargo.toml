@@ -14,6 +14,7 @@ acd-core = { path = "../acd-core" }
 acd-report = { path = "../acd-report" }
 acd-tools = { path = "../acd-tools" }
 acd-mdo = { path = "../acd-mdo" }
+acd-prop = { path = "../acd-prop" }
 acd-requirements = { path = "../acd-requirements" }
 serde.workspace = true
 serde_json.workspace = true
