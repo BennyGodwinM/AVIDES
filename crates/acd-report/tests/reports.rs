@@ -178,6 +178,23 @@ fn landing_gear_example_writes_csv_and_html() {
 }
 
 #[test]
+fn materials_example_writes_csv_and_html() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/materials_light.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let m = s.materials.as_ref().expect("materials report");
+    assert!(m.rows.len() >= 8, "{:?}", s.notes);
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    let csv = acd_report::materials_csv(&r).expect("materials.csv");
+    assert!(csv.contains("\ncfrp_ud,") && csv.contains("\nal_li_2195,"));
+    assert!(html(&r).contains("Materials trade"));
+}
+
+#[test]
 fn solar_example_writes_csv_and_html_section() {
     let text = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),

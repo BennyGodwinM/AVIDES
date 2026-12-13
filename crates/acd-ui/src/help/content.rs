@@ -1186,6 +1186,23 @@ pub const TOPICS: &[Topic] = &[
         doc: "workflow/supersonic.md",
     },
     Topic {
+        key: "buildup.materials",
+        title: "Materials trade",
+        summary: "Metal against composite: the wing box and fuselage shell are re-sized with each material and compared on structural mass, takeoff-mass sensitivity and relative cost.",
+        equation: "A_cap = max(P/Fty, 1.5 P/Ftu), m_cap ~ rho A_cap;  dW0 = dM W0 / W_payload;  cost index = m rel_cost / (m rel_cost)_baseline",
+        symbols: &[
+            ("rho, Ftu, Fty, E", "density and tension allowables and modulus of the material (Raymer Table 14.3 metals; composite allowables are PLACEHOLDER design allowables)"),
+            ("rel_cost", "cost per kg of finished structure relative to aluminum 2024 (PLACEHOLDER for every material)"),
+            ("W0 / W_payload", "dead-weight growth factor of the sizing closure (Raymer Ch. 19), first order"),
+        ],
+        typical: "Add a [materials] section next to [structures] and [loads]. See examples/materials_light.toml. Carbon fiber saves structure mass at several times the aluminum cost per kg.",
+        effect: "Reports the structure mass and its share of takeoff mass, the change in structure and takeoff mass and the cost index against the baseline material for the built-in table plus any custom rows. It does not change the sizing.",
+        pitfalls: "Relative costs, composite allowables and the quasi-isotropic laminate are placeholders. The metal and composite numbers were read from OCR text of Raymer Tables 14.3 and 14.5. No fatigue, damage tolerance, joints, layup design or manufacturing cost model; the non-optimum factors of [structures] are used unchanged for every material.",
+        source: "Raymer Tables 14.3 and 14.5 (6th ed.), Ch. 15 structures group and Ch. 19 dead-weight growth sensitivity; Nicolai Ch. 19 and Torenbeek Eq. 11.71 through [structures]; docs/workflow/materials.md.",
+        related: &["buildup.supersonic"],
+        doc: "workflow/materials.md",
+    },
+    Topic {
         key: "weights.simple",
         title: "Simple weight model",
         summary: "Placeholder closure from a fixed fraction, wing mass per area and engine specific loading.",

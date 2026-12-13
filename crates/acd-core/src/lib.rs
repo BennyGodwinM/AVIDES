@@ -18,6 +18,7 @@ pub mod layout;
 pub mod learn;
 pub mod library;
 pub mod loads;
+pub mod materials;
 pub mod methods;
 pub mod mission;
 pub mod multimission;

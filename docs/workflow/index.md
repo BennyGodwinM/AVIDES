@@ -21,6 +21,7 @@ multi-mission
 landing-gear
 concepts
 supersonic
+materials
 aircraft-database
 import
 ../requirements-library

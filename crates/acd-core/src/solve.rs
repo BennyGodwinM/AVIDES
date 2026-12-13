@@ -79,6 +79,10 @@ pub struct Solution {
     /// `[supersonic]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub supersonic: Option<crate::supersonic::SupersonicReport>,
+    /// Metal-against-composite structural mass, takeoff mass and cost trade when the project
+    /// has `[materials]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub materials: Option<crate::materials::MaterialsReport>,
     /// Catalog engine scaled to the sized rating when `[propulsion] engine` is set (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub engine: Option<crate::engine_catalog::EngineReport>,
@@ -509,6 +513,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         landing_gear,
         concepts,
         supersonic,
+        materials: None,
         engine,
         axis_label: p.propulsion.axis_label().to_string(),
         objective_label: p.objective.label().to_string(),
@@ -529,5 +534,52 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         design,
     };
     sol.depth = crate::depth::analyse(p, &sol);
+    match materials_report(p, &sol) {
+        Some(Ok(r)) => sol.materials = Some(r),
+        Some(Err(e)) => sol.notes.push(format!("Materials trade failed: {e}")),
+        None => {}
+    }
     sol
+}
+
+/// Materials trade for the sized design; needs the V-n limit load factor from `[loads]` when
+/// `[structures]` does not give `n_limit`.
+fn materials_report(
+    p: &Project,
+    sol: &Solution,
+) -> Option<Result<crate::materials::MaterialsReport, String>> {
+    let inp = p.materials.as_ref()?;
+    let Some(d) = sol.design.as_ref() else {
+        return Some(Err("no feasible design point to take the mass from".into()));
+    };
+    let default_spec;
+    let spec = match &p.structures {
+        Some(s) => s,
+        None => {
+            default_spec = crate::structures::StructuresSpec::default();
+            &default_spec
+        }
+    };
+    let n_limit = p
+        .loads
+        .as_ref()
+        .and_then(|l| {
+            l.vn(
+                d.sized.w0 * crate::atmosphere::G0,
+                d.wing_area,
+                p.aero.cl_max_clean,
+                0.8,
+            )
+            .ok()
+        })
+        .map(|v| v.n_limit_pos);
+    let ctx = crate::materials::MaterialsContext {
+        w0_kg: d.sized.w0,
+        payload_kg: d.sized.payload,
+        wing_area_m2: d.wing_area,
+        n_limit,
+        structures: spec,
+        structures_given: p.structures.is_some(),
+    };
+    Some(crate::materials::analyse(inp, &ctx))
 }
