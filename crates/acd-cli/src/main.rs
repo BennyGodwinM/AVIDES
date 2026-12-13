@@ -43,6 +43,28 @@ enum Cmd {
         #[arg(long)]
         pareto: Option<String>,
     },
+    /// Build a PDR or CDR review package (Markdown, HTML, PDF, SVG, traceability CSV).
+    Review {
+        project: PathBuf,
+        /// Preliminary Design Review package.
+        #[arg(long, conflicts_with = "cdr")]
+        pdr: bool,
+        /// Critical Design Review package.
+        #[arg(long)]
+        cdr: bool,
+        /// Output directory.
+        #[arg(long)]
+        out: PathBuf,
+        /// Requirements-library class to trace (see `acd classes`), e.g. fighter.
+        #[arg(long)]
+        class: Option<String>,
+        /// Review date text to print (default: a placeholder).
+        #[arg(long)]
+        date: Option<String>,
+        /// Display units (default: the project's own setting).
+        #[arg(long, value_enum)]
+        units: Option<Units>,
+    },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
     /// Check a project file without solving it.
@@ -102,12 +124,59 @@ enum Cmd {
     },
     /// Historical aircraft database: list, stats, regress, and check a design against it.
     Fleet(fleet_cmd::FleetArgs),
+    /// Import an AVL (.avl), OpenVSP (.vsp3) or XFLR5 plane (.xml) model as a starter project.
+    Import {
+        /// Model file: .avl, .vsp3 or XFLR5 plane .xml.
+        file: PathBuf,
+        /// Write the starter project here (default: print to stdout).
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Multiply lengths by this factor to get metres (e.g. 0.3048 for a model in feet).
+        #[arg(long, default_value_t = 1.0)]
+        scale: f64,
+    },
     /// Detect and run external analysis tools (ASWING, DUST, MBDyn, MYSTRAN, CalculiX).
     Tools(tools_cmd::ToolsArgs),
     /// Gradient-based optimization with the OpenMDAO engine (needs Python; see `acd engine`).
     Mdo(acd_mdo::cli::MdoArgs),
     /// Show which Python and OpenMDAO the optimizer would use.
     Engine(acd_mdo::cli::EngineArgs),
+}
+
+fn import_cmd(file: &std::path::Path, out: Option<PathBuf>, scale: f64) -> Result<(), String> {
+    if !(scale.is_finite() && scale > 0.0) {
+        return Err("--scale must be a positive number".into());
+    }
+    let mut m = acd_tools::import::import_file(file).map_err(|e| e.to_string())?;
+    m.scale_lengths(scale);
+    let text = acd_tools::import::to_project_toml(&m);
+    // the file must load as a project before it is offered
+    Project::from_toml(&text)
+        .map_err(|e| format!("internal error: starter project invalid: {e}"))?;
+    eprintln!(
+        "{} model '{}'{}: S = {:.3} m2, b = {:.3} m, MAC = {:.3} m, AR {:.2}, taper {:.2}, LE sweep {:.1} deg, dihedral {:.1} deg",
+        m.format.label(),
+        m.name,
+        if m.experimental { " (EXPERIMENTAL importer)" } else { "" },
+        m.ref_area,
+        m.ref_span,
+        m.ref_mac,
+        m.aspect_ratio,
+        m.taper,
+        m.sweep_le_deg,
+        m.dihedral_deg
+    );
+    for n in &m.notes {
+        eprintln!("  note: {n}");
+    }
+    match out {
+        Some(p) => {
+            fs::write(&p, &text).map_err(|e| format!("cannot write {}: {e}", p.display()))?;
+            eprintln!("wrote {}", p.display());
+        }
+        None => print!("{text}"),
+    }
+    Ok(())
 }
 
 fn load(path: &PathBuf) -> Result<Project, String> {
@@ -227,9 +296,42 @@ fn run(cli: Cli) -> Result<(), String> {
             }
             Ok(())
         }
+        Cmd::Review {
+            project,
+            pdr,
+            cdr,
+            out,
+            class,
+            date,
+            units,
+        } => {
+            if !pdr && !cdr {
+                return Err("choose a review type: --pdr or --cdr".into());
+            }
+            let p = load(&project)?;
+            let u = match units {
+                Some(Units::Si) => UnitSystem::Si,
+                Some(Units::Imperial) => UnitSystem::Imperial,
+                None => p.units,
+            };
+            let s = solve(&p);
+            let mut opts = acd_report::ReviewOptions::new(if cdr {
+                acd_report::ReviewKind::Cdr
+            } else {
+                acd_report::ReviewKind::Pdr
+            });
+            opts.class = class;
+            opts.date = date;
+            let input = acd_report::ReportInput::new(&p, &s, u);
+            for f in acd_report::write_review(&input, &opts, &out).map_err(|e| e.to_string())? {
+                println!("wrote {}", f.display());
+            }
+            Ok(())
+        }
         Cmd::Pareto(a) => pareto_cmd::run(a),
         Cmd::Fleet(a) => fleet_cmd::run(a),
         Cmd::Tools(a) => tools_cmd::run(a),
+        Cmd::Import { file, out, scale } => import_cmd(&file, out, scale),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
         Cmd::Check { project } => {
@@ -323,13 +425,48 @@ fn run(cli: Cli) -> Result<(), String> {
                     b.format_table(s.design.as_ref().map(|d| d.sized.empty))
                 );
             }
+            if let Some(sv) = &p.survivability {
+                println!();
+                let e = acd_core::survivability::estimate(sv, &p.stores);
+                print!("{}", acd_core::survivability::format_table(&e, sv));
+            }
+            if !p.stores.is_empty() {
+                println!();
+                print!(
+                    "{}",
+                    acd_core::stores::format_table(
+                        &p.stores,
+                        &p.store_opts(),
+                        s.design.as_ref().map(|d| d.wing_area)
+                    )
+                );
+                if let Some(d) = &s.design {
+                    let t = acd_core::stores::size(&p.stores, &p.store_opts()).total_mass;
+                    if t > d.sized.payload {
+                        println!(
+                            "  note: stores ({t:.0} kg) exceed masses.payload ({:.0} kg); sizing uses masses.payload only",
+                            d.sized.payload
+                        );
+                    }
+                }
+            }
             if let Some(st) = &s.stability {
                 println!("\nStatic stability (design level)");
                 for (k, v) in st.rows() {
                     println!("  {k:<30} {v}");
                 }
-                for c in st.checks.iter().filter(|c| c.status != acd_core::stability::Status::Ok) {
-                    println!("  ! {}: {:.3} ({}), expected {}", c.name, c.value, c.status_text(), c.range_text());
+                for c in st
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
                 }
             }
             let out_dir = out.clone();
