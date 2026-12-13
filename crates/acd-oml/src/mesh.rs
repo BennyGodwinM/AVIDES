@@ -163,7 +163,7 @@ fn half_surface(s: &Surface, mirror: bool, n_chord: usize, n_span: usize) -> Mes
     let ring: Vec<u32> = ((rows.len() - 1) * w..rows.len() * w)
         .map(|i| i as u32)
         .collect();
-    m.cap(&ring, mirror);
+    m.cap(&ring, false);
     m
 }
 
@@ -176,8 +176,26 @@ pub fn surface_mesh(s: &Surface, n_chord: usize, n_span: usize) -> Mesh {
             t.swap(1, 2);
         }
         m.append(r);
+    } else {
+        // Single (unmirrored) surface: close the root section too.
+        let w = half_row_len(s, n_chord);
+        let root: Vec<u32> = (0..w as u32).collect();
+        m.cap(&root, true);
+    }
+    if !s.vertical {
+        // Horizontal surfaces are built with the opposite handedness to fins: flip to outward.
+        for t in m.t.iter_mut() {
+            t.swap(1, 2);
+        }
     }
     m
+}
+
+fn half_row_len(s: &Surface, n_chord: usize) -> usize {
+    let tc = s.interp(0.0, |q| q.tc);
+    let cam = s.interp(0.0, |q| q.camber);
+    let cp = s.interp(0.0, |q| q.camber_pos);
+    airfoil::outline(tc, cam, cp, n_chord).len()
 }
 
 fn superellipse_pt(w: f64, h: f64, n: f64, th: f64) -> (f64, f64) {
@@ -204,8 +222,8 @@ fn body_mesh_at(b: &Body, y_off: f64, n_ring: usize) -> Mesh {
     let w = n_ring as u32;
     let first: Vec<u32> = (0..w).collect();
     let last: Vec<u32> = ((rows.len() as u32 - 1) * w..rows.len() as u32 * w).collect();
-    m.cap(&first, false);
-    m.cap(&last, true);
+    m.cap(&first, true);
+    m.cap(&last, false);
     m
 }
 
