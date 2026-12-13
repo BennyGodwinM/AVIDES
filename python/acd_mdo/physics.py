@@ -904,7 +904,8 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
     tech = p.get("technology") or {"structure_factor": 1.0, "propulsion_factor": 1.0, "systems_factor": 1.0, "growth_margin": 0.0}
     gm = 1.0 + tech["growth_margin"]
     ok = True
-    if model["kind"] == "simple":
+    sz = p.get("structures_sizing")
+    if model["kind"] == "simple" and sz is None:
         wing_frac = m["wing_mass_per_area"] * wing_mass_factor(p) * tech["structure_factor"] * G0 / ws
         engine_frac = loading / m["engine_specific"] * tech["propulsion_factor"]
         fixed_frac = m["fixed_fraction"] * lay["fixed_fraction_factor"] * tech["systems_factor"]
@@ -912,24 +913,52 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
         ok = _re(denom) > DENOM_MIN
         w0 = payload / denom
     else:
-        r_ws, r_l = model.get("reference_wing_loading"), model.get("reference_loading")
-        wing_frac = 0.0 * ws if r_ws is None else m["wing_mass_per_area"] * wing_mass_factor(p) * tech["structure_factor"] * G0 * (1.0 / ws - 1.0 / r_ws)
-        engine_frac = 0.0 * loading if r_l is None else (loading - r_l) / m["engine_specific"] * tech["propulsion_factor"]
-        base = 1.0 - fuel_frac - gm * (lift_frac + wing_frac + engine_frac)
+        simple = model["kind"] == "simple"
+        plain_wing = m["wing_mass_per_area"] * wing_mass_factor(p) * tech["structure_factor"] * G0 / ws
+        simple_fixed = m["fixed_fraction"] * lay["fixed_fraction_factor"] * tech["systems_factor"]
+        if simple:
+            wing_frac = plain_wing
+            engine_frac = loading / m["engine_specific"] * tech["propulsion_factor"]
+            base = 1.0 - fuel_frac - gm * (simple_fixed + wing_frac + engine_frac + lift_frac)
+        else:
+            r_ws, r_l = model.get("reference_wing_loading"), model.get("reference_loading")
+            wing_frac = 0.0 * ws if r_ws is None else m["wing_mass_per_area"] * wing_mass_factor(p) * tech["structure_factor"] * G0 * (1.0 / ws - 1.0 / r_ws)
+            engine_frac = 0.0 * loading if r_l is None else (loading - r_l) / m["engine_specific"] * tech["propulsion_factor"]
+            base = 1.0 - fuel_frac - gm * (lift_frac + wing_frac + engine_frac)
         ewf = lay["empty_weight_factor"] * gm
+        aero_s = effective_aero(p) if sz is not None else None
+        cl_max = None if sz is None else aero_s["cl_max_clean"]
 
-        def frac(w):
+        def st_delta(w, ws_, cl_, pw, sf):
+            """Structures empty-mass change at takeoff mass ``w`` (kg), see ``structures.delta_mass``."""
+            from . import structures as st
+
+            return st.delta_mass(sz, w, ws_, cl_, pw, sf)
+
+        def stat(w):
+            if simple:
+                return 0.0 * w, 0.0 * w
             f, df = empty_fraction(model, w, p)
             return f * ewf, df * ewf
+
+        def frac(w):
+            f, df = stat(w)
+            if sz is not None:
+                f = f + gm * st_delta(w, ws, cl_max, plain_wing, tech["structure_factor"])[2] / w
+            return f, df
 
         # Rust iteration, real arithmetic.
         b_r = _re(base)
         pay_r = _re(payload)
         model_r = {k: (_re(v) if isinstance(v, (complex, np.complexfloating)) else v) for k, v in model.items()}
         ewf_r = _re(ewf)
+        ws_r, cl_r, pw_r, gm_r = _re(ws), None if sz is None else _re(cl_max), _re(plain_wing), _re(gm)
 
         def frac_r(w):
-            return empty_fraction(model_r, w, p)[0] * ewf_r
+            f = 0.0 if simple else empty_fraction(model_r, w, p)[0] * ewf_r
+            if sz is not None:
+                f = f + gm_r * st_delta(w, ws_r, cl_r, pw_r, tech["structure_factor"])[2] / w
+            return f
 
         if not b_r > DENOM_MIN:
             ok = False
@@ -953,16 +982,44 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
             if ok:
                 dn = b_r - frac_r(w)
                 ok = dn > DENOM_MIN
-        # Newton on R(W) = W (base - f(W)) - payload, in the input's number type.
+        # Newton on R(W) = W (base - f(W)) - payload, in the input's number type. The structures
+        # term has no analytic derivative; its slope (real part, central difference) only sets the
+        # step, so the complex perturbation still converges to the exact root.
         w0 = w + 0.0 * base
+        h = 1.0e-6
         for _ in range(4):
             f, df = frac(w0)
             r = w0 * (base - f) - payload
             dr = base - f - w0 * df
+            if sz is not None and ok:
+                wr = _re(w0)
+                sf = tech["structure_factor"]
+                g_hi = gm_r * st_delta(wr * (1 + h), ws_r, cl_r, pw_r, sf)[2]
+                g_lo = gm_r * st_delta(wr * (1 - h), ws_r, cl_r, pw_r, sf)[2]
+                g_mid = gm_r * st_delta(wr, ws_r, cl_r, pw_r, sf)[2]
+                # frac() carries G/W (G = gm delta) without its slope: add d(G/W)/dW * W = G' - G/W.
+                dr = dr - ((g_hi - g_lo) / (2.0 * h * wr) - g_mid / wr)
             w0 = w0 - r / dr
-        fixed_frac, _ = frac(w0)
-        denom = base - fixed_frac
-        fixed_frac = fixed_frac / gm
+        if sz is None:
+            fixed_frac, _ = frac(w0)
+            denom = base - fixed_frac
+            fixed_frac = fixed_frac / gm
+        else:
+            f, _ = frac(w0)
+            denom = base - f
+            bx, sh, _d = st_delta(w0, ws, cl_max, plain_wing, tech["structure_factor"])
+            fr = sz["fuselage_statistical_fraction"] if sz["fuselage_length_m"] is not None else 0.0
+            if simple:
+                wing_frac = bx / w0
+                fixed_frac = simple_fixed + sh / w0 - fr
+            else:
+                total = f / gm + wing_frac + engine_frac
+                wf, ef = bx / w0, loading / m["engine_specific"] * tech["propulsion_factor"]
+                if _re(wf + ef) > 0.9 * _re(total):
+                    k = 0.9 * total / (wf + ef)
+                    wf, ef = wf * k, ef * k
+                wing_frac, engine_frac = wf, ef
+                fixed_frac = total - wf - ef
     out = {
         "ok": bool(ok),
         "denominator": denom,

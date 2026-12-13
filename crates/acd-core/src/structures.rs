@@ -1,5 +1,5 @@
 //! First-pass structural sizing: wing box bending material and fuselage shell, feeding a
-//! structural weight. Report-only; it never changes the sizing result.
+//! structural weight. Report-only unless `use_in_sizing` is set.
 //!
 //! Wing (Nicolai and Carichner, *Fundamentals of Aircraft and Airship Design*, Vol. 1, Ch. 19,
 //! Example 19.2 and Eqs. 19.3 and 19.4; Raymer 6th ed., Ch. 14 for the load factors):
@@ -22,6 +22,9 @@
 //! `t = f dp R / Ftu` and the bending thickness `t = M / (pi R^2 Ftu)` (thin-wall section
 //! modulus `pi R^2 t`), with a minimum gauge. The bending moment is that of the loaded
 //! fuselage as a uniformly loaded beam supported at the wing, `M = n W_f L / 8`.
+//!
+//! With `use_in_sizing = true` the box and shell masses also feed the sizing weight closure
+//! (`structures_weight.rs`); the physics here is unchanged.
 //!
 //! Limits of this first pass: no buckling or compression knockdown, no concentrated masses,
 //! no torsion or shear-web sizing, one load condition (the positive limit factor), and the
@@ -100,6 +103,15 @@ pub struct StructuresSpec {
     /// Multiplier from bare skin to shell with frames, stringers and doors.
     #[serde(default = "d_fnon")]
     pub fuselage_non_optimum_factor: f64,
+    /// Use this module as the weight model: the wing box and fuselage shell replace the
+    /// statistical wing and fuselage structural mass in the sizing weight closure, iterating on
+    /// takeoff mass (see `structures_weight`). Default false (report only).
+    #[serde(default)]
+    pub use_in_sizing: bool,
+    /// With `use_in_sizing`, the fraction of takeoff mass the statistical model attributed to
+    /// the fuselage structure, removed when the shell is added (default 0: the shell is added on top).
+    #[serde(default)]
+    pub fuselage_statistical_fraction: f64,
 }
 
 fn d_ult() -> f64 {
@@ -246,6 +258,9 @@ impl StructuresSpec {
             "fuselage_non_optimum_factor",
             self.fuselage_non_optimum_factor,
         )?;
+        if !(0.0..1.0).contains(&self.fuselage_statistical_fraction) {
+            return Err("[structures] fuselage_statistical_fraction must be in [0, 1)".into());
+        }
         if let Some(n) = self.n_limit {
             pos("n_limit", n)?;
         }
