@@ -236,6 +236,20 @@ whether the program is installed, its **verification status** ("template only" o
 verified"), a **Write deck only** button that creates the input file without running anything, and a
 **Run** button. Nothing runs automatically. See [External tools](../external-tools/index.md).
 
+(tab-versions)=
+## Tab: Versions
+
+The **Versions** tab keeps snapshots of the design and compares any two of them (or one against your working
+copy): results with bars, margins, overlaid constraint diagrams, every changed input and the cause of each result change.
+Ctrl+Shift+S saves a quick snapshot from any tab. See [Versions and comparison](../workflow/versions.md).
+
+:::{figure} /_static/screenshots/ui-versions-results.png
+:alt: The Versions tab
+:class: screenshot
+
+The **Versions** tab.
+:::
+
 (tab-reports)=
 ## Tab: Reports
 

@@ -4,7 +4,7 @@ mod build;
 mod data;
 mod html;
 pub mod model;
-mod pdf;
+pub(crate) mod pdf;
 mod post;
 mod tex;
 
