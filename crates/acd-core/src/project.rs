@@ -81,6 +81,9 @@ pub struct Project {
     /// Optional flight-loads inputs (V-n diagram); report-only, never affects sizing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loads: Option<crate::loads::LoadsSpec>,
+    /// Optional first-pass structural sizing (wing box bending material, fuselage shell); report-only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structures: Option<crate::structures::StructuresSpec>,
     /// Optional first-look radar and IR survivability estimate (report only, never feeds sizing).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub survivability: Option<crate::survivability::Survivability>,
@@ -217,6 +220,7 @@ impl Project {
                 "subsystems",
                 "installation",
                 "loads",
+                "structures",
                 "survivability",
                 "stores",
                 "store_options",
@@ -253,6 +257,9 @@ impl Project {
         self.cost_inputs()?;
         crate::engine_catalog::check_selection(&self.propulsion).map_err(ProjectError::Invalid)?;
         if let Some(l) = &self.loads {
+            l.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(l) = &self.structures {
             l.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(c) = &self.aero_cfd {
