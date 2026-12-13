@@ -19,6 +19,19 @@ pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
     );
     let k = u.show(Dim::WingLoading, 1.0).0;
     let (_, unit) = u.show(Dim::WingLoading, 1.0);
+    // Uncertainty overlay: 5 to 95 % band of the envelope and the tested design's feasibility.
+    let unc = crate::tab_uncertainty::last_study();
+    let unc_id = egui::Id::new("diagram_uncertainty_band");
+    let mut unc_on = ui.ctx().data_mut(|d| d.get_persisted::<bool>(unc_id)).unwrap_or(false);
+    ui.horizontal(|ui| {
+        ui.add_enabled(unc.is_some(), egui::Checkbox::new(&mut unc_on, "Uncertainty band"))
+            .on_hover_text(match &unc {
+                Some(st) => format!("5 to 95 % envelope of the last uncertainty study ({} samples) and the feasibility of its tested design", st.samples),
+                None => "Run a study on the Uncertainty tab first".to_string(),
+            });
+        crate::help::tip(ui, "uncertainty.overview");
+    });
+    ui.ctx().data_mut(|d| d.insert_persisted(unc_id, unc_on));
     theme::plot_scope(ui, |ui| {
         Plot::new("diagram")
             .grid_spacing(36.0..=360.0)
@@ -27,6 +40,18 @@ pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
             .y_axis_label(s0.axis_label.clone())
             .include_y(0.0)
             .show(ui, |pu| {
+                if let (true, Some(st)) = (unc_on, &unc) {
+                    crate::tab_uncertainty::draw_band(pu, st, k, p.accent);
+                    pu.points(
+                        Points::new(
+                            format!("tested design: {:.0} % feasible", st.fixed.p_feasible * 100.0),
+                            vec![[st.fixed.ws * k, st.fixed.loading]],
+                        )
+                        .shape(egui_plot::MarkerShape::Diamond)
+                        .radius(8.0_f32)
+                        .color(Color32::WHITE),
+                    );
+                }
                 for (mi, (m, s)) in results.iter().enumerate() {
                     let tag = if mi == 0 {
                         String::new()
