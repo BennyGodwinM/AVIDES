@@ -282,3 +282,87 @@ fn review_pdr_and_cdr_packages() {
     let r = acd(&["review", ex.to_str().unwrap(), "--out", "x"]);
     assert!(!r.status.success());
 }
+
+#[test]
+fn oml_writes_stl_and_reports_for_examples() {
+    for ex in [
+        "class_fighter.toml",
+        "class_transport.toml",
+        "male_uav.toml",
+    ] {
+        let p = root().join("examples").join(ex);
+        let out = tmp("oml");
+        let r = acd(&["oml", p.to_str().unwrap(), "--out", out.to_str().unwrap()]);
+        assert!(
+            r.status.success(),
+            "{ex}: {}",
+            String::from_utf8_lossy(&r.stderr)
+        );
+        assert!(std::fs::metadata(out.join("airframe.stl")).unwrap().len() > 1000);
+        let j: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(out.join("oml-report.json")).unwrap()).unwrap();
+        assert!(!j["parameters"].as_array().unwrap().is_empty());
+        let md = std::fs::read_to_string(out.join("oml-report.md")).unwrap();
+        assert!(md.contains("## Centre of gravity cases"), "{ex}");
+    }
+}
+
+#[test]
+fn oml_class_formats_guided_and_errors() {
+    let p = root().join("examples/class_fighter.toml");
+    let p = p.to_str().unwrap();
+    let out = tmp("oml2");
+    let o = out.to_str().unwrap();
+    let r = acd(&[
+        "oml",
+        p,
+        "--out",
+        o,
+        "--class",
+        "jet_trainer",
+        "--formats",
+        "json",
+        "--guided",
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    assert!(!out.join("airframe.stl").exists());
+    assert!(String::from_utf8_lossy(&r.stdout).contains("Guided walkthrough"));
+    let r = acd(&["oml", p, "--out", o, "--formats", "bogus"]);
+    assert!(!r.status.success());
+    assert!(String::from_utf8_lossy(&r.stderr).contains("unknown format"));
+    let r = acd(&["oml", p, "--out", o, "--class", "bogus"]);
+    assert!(String::from_utf8_lossy(&r.stderr).contains("unknown aircraft class"));
+}
+
+#[test]
+fn oml_table_in_project_is_read_and_unknown_keys_rejected() {
+    let base = std::fs::read_to_string(root().join("examples/class_fighter.toml")).unwrap();
+    let d = tmp("oml3");
+    let good = d.join("good.toml");
+    std::fs::write(
+        &good,
+        format!("{base}\n[oml]\nclass = \"jet_trainer\"\naspect_ratio = 4.5\n"),
+    )
+    .unwrap();
+    assert!(acd(&["check", good.to_str().unwrap()]).status.success());
+    let r = acd(&[
+        "oml",
+        good.to_str().unwrap(),
+        "--out",
+        d.join("o").to_str().unwrap(),
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let j: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(d.join("o/oml-report.json")).unwrap()).unwrap();
+    assert_eq!(j["class"], "jet_trainer");
+    let bad = d.join("bad.toml");
+    std::fs::write(&bad, format!("{base}\n[oml]\nwingspan = 3.0\n")).unwrap();
+    let r = acd(&[
+        "oml",
+        bad.to_str().unwrap(),
+        "--out",
+        d.join("o2").to_str().unwrap(),
+    ]);
+    assert!(!r.status.success());
+    assert!(String::from_utf8_lossy(&r.stderr).contains("[oml]"));
+}
