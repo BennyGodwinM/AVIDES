@@ -9,6 +9,8 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
+## [0.2.3] - Balanced field length
+
 ### Added
 - FAR 23.67 one-engine-out climb: `climb_gradient` accepts `stall_rate_coefficient` (rate of climb = c Vso², 0.027 for the light twin), with `acd new --requirements far23 --twin` and a "twin piston" editor button adding the case (Roskam Part I Sec. 3.4.5).
 
