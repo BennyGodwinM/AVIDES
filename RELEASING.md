@@ -16,6 +16,12 @@ formats or CLI flags; patch releases (`0.x.y`) only fix bugs. The workspace vers
 | Release and docs | v1.0.0 |
 | Commercial certification (Part 23/25) | after 1.0 |
 
+## Release notes are what users see
+
+The app's update prompt shows the release notes, which are the CHANGELOG section for the version. Start each
+version section with one or two plain-language sentences about what changed for the user (before the
+Added/Changed/Fixed lists), and keep the entries readable without knowing the code.
+
 ## Every pull request
 
 - Add a line to `CHANGELOG.md` under **Unreleased** (Added, Changed, Fixed, Removed).

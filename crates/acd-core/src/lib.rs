@@ -2,6 +2,7 @@
 pub mod aero_buildup;
 pub mod aero_cfd;
 pub mod atmosphere;
+pub mod compliance;
 pub mod component_weights;
 pub mod constraints;
 pub mod cost;
@@ -17,6 +18,7 @@ pub mod propulsion_install;
 pub mod report;
 pub mod requirements;
 pub mod rotorcraft;
+pub mod rotorcraft_ext;
 pub mod sizing;
 pub mod solve;
 pub mod stability;
