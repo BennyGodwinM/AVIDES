@@ -1,1 +1,0 @@
-Added a `[landing_gear]` section with report-only landing gear checks: static load split on the nose and main gear over the CG range, tip-back and lateral overturn angles, tail and wingtip clearance, statistical tire sizing (Raymer Table 11.1) and a tire pressure flotation first look, with `landing_gear.csv`, a help topic and an example.

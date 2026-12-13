@@ -95,7 +95,7 @@ costs about a second, so with fewer than 48 runs a single process is faster; the
 | `SLSQP` (default) | Gradient, SQP {cite:p}`kraft1988` | Best choice for these problems |
 | `COBYLA` | Derivative-free | Useful cross-check |
 | `trust-constr` | Gradient, trust region | Driven directly through SciPy with the model's analytic totals (a workaround for OpenMDAO's wrapper) |
-| `IPOPT`, `SNOPT`, `PSQP`, `NSGA2`, `ALPSO` | pyOptSparse | Wired up; install pyOptSparse yourself; not exercised in CI |
+| `IPOPT`, `SNOPT`, `PSQP`, `NSGA2`, `ALPSO` | pyOptSparse | Only with a self-installed pyOptSparse (no PyPI wheel, no Windows build); otherwise a clear error. Not exercised in CI. SNOPT also needs a licence |
 
 ## Wing geometry as design variables
 

@@ -55,10 +55,29 @@ pub enum Propulsion {
         eta: f64,
         #[serde(default)]
         lapse: PropLapse,
+        /// Optional efficiency versus true airspeed, `[[v m/s, eta], ...]` with increasing speeds
+        /// (for example from the propeller module). Linear between points, constant outside.
+        /// When empty the constant `eta` applies at every speed.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        eta_curve: Vec<[f64; 2]>,
         /// Catalog engine id (`acd engines`); report-only, see `engine_catalog`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         engine: Option<String>,
     },
+}
+
+/// Piecewise-linear interpolation of `[x, y]` points (constant outside); `None` when empty.
+pub fn interp_curve(c: &[[f64; 2]], x: f64) -> Option<f64> {
+    let (first, last) = (c.first()?, c.last()?);
+    if x <= first[0] {
+        return Some(first[1]);
+    }
+    if x >= last[0] {
+        return Some(last[1]);
+    }
+    let i = c.partition_point(|p| p[0] <= x);
+    let (a, b) = (c[i - 1], c[i]);
+    Some(a[1] + (x - a[0]) / (b[0] - a[0]) * (b[1] - a[1]))
 }
 
 fn tr_hb() -> f64 {
@@ -82,6 +101,17 @@ pub enum PropLapse {
 }
 
 impl Propulsion {
+    /// Propeller efficiency at true airspeed `v` (m/s): the `eta_curve` when given, else the
+    /// constant `eta`. 1.0 for jets (thrust-based sizing).
+    pub fn eta_at(&self, v: f64) -> f64 {
+        match self {
+            Propulsion::Propeller { eta, eta_curve, .. } => {
+                interp_curve(eta_curve, v).unwrap_or(*eta)
+            }
+            _ => 1.0,
+        }
+    }
+
     pub fn is_propeller(&self) -> bool {
         matches!(self, Propulsion::Propeller { .. })
     }
@@ -164,6 +194,34 @@ impl Propulsion {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn eta_curve_interpolates_and_falls_back() {
+        let flat = Propulsion::Propeller {
+            eta: 0.8,
+            lapse: PropLapse::Piston,
+            eta_curve: vec![],
+            engine: None,
+        };
+        assert_eq!(flat.eta_at(10.0), 0.8);
+        let p = Propulsion::Propeller {
+            eta: 0.8,
+            lapse: PropLapse::Piston,
+            eta_curve: vec![[20.0, 0.5], [60.0, 0.9]],
+            engine: None,
+        };
+        assert_eq!(p.eta_at(0.0), 0.5);
+        assert!((p.eta_at(40.0) - 0.7).abs() < 1e-12);
+        assert_eq!(p.eta_at(200.0), 0.9);
+        assert_eq!(
+            Propulsion::HighBypass {
+                throttle_ratio: 1.0,
+                engine: None
+            }
+            .eta_at(50.0),
+            1.0
+        );
+    }
+
     use super::*;
     #[test]
     fn sea_level_static_is_unity_for_max_power() {
