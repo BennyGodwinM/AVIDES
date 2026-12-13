@@ -1,0 +1,20 @@
+id = "nicolai-6-6-best-ws-combat"
+title = "Best wing loading for air combat (n = 5)"
+source = "Nicolai and Carichner, Fundamentals of Aircraft and Airship Design, Vol. 1: Aircraft Design (AIAA, 2010)"
+chapter = "Chapter 6, Example 6.6 (Eq. 6.8)"
+pages = "pp. 161-162"
+given = [
+  "Mach 0.8 at 25 000 ft, q = 352 psf",
+  "F-4C aerodynamics: CD0 = 0.022, K = 0.169, KB = 0; load factor n = 5",
+  "Ps = 0 requirement",
+]
+published = "W/S = 27 lbf/ft2 as printed (Eq. 6.8 evaluates to 25.4 lbf/ft2; the check allows the book rounding)."
+look_at = "On the Diagram tab the Ps = 0 curve has a minimum thrust loading; the check scans the curve and reports the wing loading of that minimum. Compare n = 1 (high W/S) with n = 5 (low W/S)."
+project = "nicolai-6-6-best-ws-combat.project.toml"
+
+[[check]]
+label = "Wing loading at minimum T/W (psf)"
+kind = "best_wing_loading"
+constraint = "Ps = 0 M 0.8 25 kft"
+book = 27.0
+tol = 0.07
