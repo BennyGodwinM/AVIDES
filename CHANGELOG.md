@@ -14,6 +14,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ### Added
 - `CONTRACTS.md` and `contracts.yaml` at the repo root: interface contracts for the other tools ALDER and ORION (what AVIDES provides and expects, stability guarantees, requirements with the reason each was added or removed, change log), regenerated nightly by `tools/contracts/gen.py`.
+- Optimizer tab: **Engine** selector (OpenMDAO or Native Rust, no Python). The result says when the native optimizer solved it or why the run fell back to OpenMDAO.
 
 ### Changed
 - Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
