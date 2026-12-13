@@ -34,7 +34,7 @@ class ProjectError(ValueError):
 
 # Dimension of each quantity-valued field (others are dimensionless).
 CONSTRAINT_DIMS = {"altitude": "length", "speed": "speed", "rate": "speed", "ps": "speed", "distance": "length", "obstacle_height": "length"}
-SEGMENT_DIMS = {"range": "length", "altitude": "length", "speed": "speed", "sfc": "sfc", "endurance": "time"}
+SEGMENT_DIMS = {"range": "length", "altitude": "length", "speed": "speed", "sfc": "sfc", "endurance": "time", "duration": "time"}
 MASS_DIMS = {"payload": "mass"}
 SWEEP_DIMS = {"ws_min": "wing_loading", "ws_max": "wing_loading"}
 
@@ -62,6 +62,9 @@ SEGMENT_FIELDS = {
     "fixed": {"fraction": None},
     "cruise": {"range": None, "altitude": None, "mach": "opt", "speed": "opt", "sfc": None},
     "loiter": {"endurance": None, "sfc": None},
+    "climb": {"mach": None},
+    "combat": {"duration": None, "thrust_ratio": None, "sfc": None},
+    "hover": {"duration": None, "thrust_ratio": 1.0, "sfc": None},
 }
 PROPULSION_DEFAULTS = {
     "high_bypass": {"throttle_ratio": 1.07},
@@ -125,7 +128,7 @@ def _fill(where: str, raw: dict, spec: dict, dims: dict) -> dict:
 # must fail loudly with its name, never be ignored (a silently ignored field gives a result
 # that differs from the Rust one without warning).
 
-# `component_weights` is a Rust-side report-only buildup; it never affects sizing, so it is accepted and ignored.
+# `component_weights`, `stability`, `survivability`, `stores` and `store_options` are Rust-side report-only sections; they never affect sizing, so they are accepted and ignored.
 TOP_LEVEL = {
     "name",
     "units",
@@ -142,7 +145,11 @@ TOP_LEVEL = {
     "mdo",
     "aero_buildup",
     "aero_cfd",
+    "survivability",
+    "stores",
+    "store_options",
     "component_weights",
+    "stability",
 }
 METHODS = ("mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam")
 STALL_CONFIGS = ("clean", "takeoff", "landing")
@@ -494,6 +501,10 @@ def normalise(raw: dict) -> dict:
             raise ProjectError(f"mission segment '{seg['name']}' needs range >= 0 and sfc > 0")
         if t == "loiter" and not (seg["endurance"] >= 0 and seg["sfc"] > 0):
             raise ProjectError(f"mission segment '{seg['name']}' needs endurance >= 0 and sfc > 0")
+        if t == "climb" and not 0.0 < seg["mach"] < 5.0:
+            raise ProjectError(f"mission segment '{seg['name']}' needs 0 < mach < 5")
+        if t in ("combat", "hover") and not (seg["duration"] >= 0 and seg["sfc"] > 0 and seg["thrust_ratio"] > 0):
+            raise ProjectError(f"mission segment '{seg['name']}' needs duration >= 0, thrust_ratio > 0 and sfc > 0")
         p["mission"].append(seg)
 
     cons = raw.get("constraints") or []
@@ -821,6 +832,8 @@ def with_params(p: dict, values: dict) -> dict:
         q["aero_cfd"] = dict(p["aero_cfd"])
     if p.get("cost"):
         q["cost"] = dict(p["cost"])
+    if p.get("plugin"):
+        q["plugin"] = p["plugin"]
     for path, v in values.items():
         parts = path.split(".")
         if len(parts) == 2:
