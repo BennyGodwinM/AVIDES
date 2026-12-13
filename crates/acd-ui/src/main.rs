@@ -10,6 +10,7 @@ mod tab_pareto;
 mod tab_report;
 mod tab_requirements;
 mod tab_tools;
+mod tab_trades;
 mod theme;
 mod updater;
 mod worker;
@@ -55,13 +56,14 @@ enum Tab {
     Surface,
     Buildup,
     Pareto,
+    Sensitivity,
     Optimizer,
     Tools,
     Report,
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 10] = [
+    const ALL: [(Tab, &'static str); 11] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
@@ -69,6 +71,7 @@ impl Tab {
         (Tab::Surface, "3D surface"),
         (Tab::Buildup, "Buildup"),
         (Tab::Pareto, "Trade study"),
+        (Tab::Sensitivity, "Sensitivity"),
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
         (Tab::Report, "Reports"),
@@ -115,6 +118,7 @@ struct App {
     view: surface3d::View,
     surface_pick: Option<(f64, f64)>,
     pareto: tab_pareto::State,
+    trades: tab_trades::State,
     mdo: tab_mdo::State,
     updater: updater::Updater,
     tools: tab_tools::State,
@@ -139,6 +143,7 @@ impl App {
             Some("surface") => Tab::Surface,
             Some("buildup") => Tab::Buildup,
             Some("pareto") => Tab::Pareto,
+            Some("sensitivity") | Some("trades") => Tab::Sensitivity,
             Some("mdo") => Tab::Optimizer,
             Some("tools") => Tab::Tools,
             Some("report") => Tab::Report,
@@ -169,6 +174,7 @@ impl App {
             view: surface3d::View::default(),
             surface_pick: None,
             pareto: Default::default(),
+            trades: Default::default(),
             mdo: Default::default(),
             updater: updater::Updater::start(std::env::var_os("ACD_UI_SELFTEST").is_some()),
             tools: Default::default(),
@@ -864,6 +870,7 @@ impl eframe::App for App {
                     };
                     match self.tab {
                         Tab::Pareto => tab_pareto::show(&mut self.pareto, ui, &c),
+                        Tab::Sensitivity => tab_trades::show(&mut self.trades, ui, &c),
                         Tab::Optimizer => tab_mdo::show(&mut self.mdo, ui, &c),
                         Tab::Tools => {
                             tab_tools::show(&mut self.tools, ui, &c);

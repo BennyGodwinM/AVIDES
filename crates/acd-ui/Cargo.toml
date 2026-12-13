@@ -21,6 +21,7 @@ eframe = { version = "0.33", default-features = false, features = ["glow", "defa
 egui_plot = "0.34"
 toml.workspace = true
 acd-update = { path = "../acd-update" }
+acd-trades = { path = "../acd-trades" }
 
 [target.'cfg(windows)'.dependencies]
 rfd = "0.15"
