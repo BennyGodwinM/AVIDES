@@ -48,6 +48,9 @@ enum Cmd {
         /// Sweep disk loading from MIN to MAX (N/m2) and print the constraint diagram table, e.g. 100,1200.
         #[arg(long, value_name = "MIN,MAX")]
         sweep: Option<String>,
+        /// Print the tilt-conversion corridor table (tiltrotor, tiltwing, tilt-prop projects).
+        #[arg(long)]
+        corridor: bool,
         /// Print the solution as JSON.
         #[arg(long)]
         json: bool,
@@ -399,12 +402,21 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Vtol {
             project,
             sweep,
+            corridor,
             json,
         } => {
             let text = fs::read_to_string(&project)
                 .map_err(|e| format!("cannot read {}: {e}", project.display()))?;
-            let p =
-                acd_core::rotorcraft::VtolProject::from_toml(&text).map_err(|e| e.to_string())?;
+            let ext = acd_core::rotorcraft_ext::VtolExtProject::from_toml(&text)
+                .map_err(|e| e.to_string())?;
+            let p = ext.project.clone();
+            if corridor {
+                let s = acd_core::rotorcraft::size(&p).map_err(|e| e.to_string())?;
+                let c = acd_core::rotorcraft_ext::tilt_corridor(&p, s.gross_weight_n, 26)
+                    .map_err(|e| e.to_string())?;
+                print!("{}", acd_core::rotorcraft_ext::corridor_table(&c));
+                return Ok(());
+            }
             if let Some(r) = sweep {
                 let (a, b) = r.split_once(',').ok_or("--sweep wants MIN,MAX")?;
                 let (a, b): (f64, f64) = (
@@ -472,6 +484,8 @@ fn run(cli: Cli) -> Result<(), String> {
                     c.installed_power / 1e3
                 );
             }
+            let x = acd_core::rotorcraft_ext::solve_ext(&ext).map_err(|e| e.to_string())?;
+            print!("{}", acd_core::rotorcraft_ext::extras_text(&x));
             Ok(())
         }
         Cmd::Check { project } => {

@@ -89,6 +89,10 @@ pub struct WingSpec {
     /// Fraction of wing area washed by rotor slipstream in hover (download), 0 for none.
     #[serde(default)]
     pub download_fraction: f64,
+    /// Maximum wing lift coefficient (with flaperons) used by the tilt-conversion corridor
+    /// (`rotorcraft_ext`); `None` uses the extension's default.
+    #[serde(default)]
+    pub cl_max: Option<f64>,
 }
 fn d_cd0w() -> f64 {
     0.030
