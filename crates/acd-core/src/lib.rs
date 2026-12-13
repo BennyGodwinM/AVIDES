@@ -4,6 +4,7 @@ pub mod aero_cfd;
 pub mod aeroelastics;
 pub mod atmosphere;
 pub mod balance;
+pub mod carrier;
 pub mod compliance;
 pub mod component_weights;
 pub mod concepts;

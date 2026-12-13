@@ -1004,6 +1004,31 @@ fn landing_gear_html(g: &crate::landing_gear::LandingGearReport) -> String {
     h
 }
 
+/// "Carrier and austere-field operations" section: rows, checks and notes.
+fn carrier_html(g: &crate::carrier::CarrierReport) -> String {
+    let mut h = String::from("<h2>Carrier and austere-field operations</h2><table>");
+    for (k, v) in g.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+    for c in &g.checks {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+            esc(&c.note),
+            esc(&c.name),
+            c.value,
+            c.range_text(),
+            c.status_text()
+        );
+    }
+    h.push_str("</table>");
+    for n in &g.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
 /// "Materials trade" section: baseline rows, one line per material and notes.
 fn materials_html(m: &crate::materials::MaterialsReport) -> String {
     let mut h = String::from("<h2>Materials trade</h2><table>");
@@ -1199,6 +1224,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             if let Some(g) = &s.landing_gear {
                 h.push_str(&landing_gear_html(g));
+            }
+            if let Some(c) = &s.carrier {
+                h.push_str(&carrier_html(c));
             }
             if let Some(sr) = &s.solar {
                 h.push_str(&solar_html(sr));
