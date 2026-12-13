@@ -128,11 +128,12 @@ def _fill(where: str, raw: dict, spec: dict, dims: dict) -> dict:
 # must fail loudly with its name, never be ignored (a silently ignored field gives a result
 # that differs from the Rust one without warning).
 
+# `component_weights` is a Rust-side report-only buildup; it never affects sizing, so it is accepted and ignored (`loads` and `structures` are the same: report only).
 # `component_weights`, `stability` and `subsystems` are Rust-side report-only tables; they never affect sizing, so they are accepted and ignored.
 # `installation` (propulsion integration first look) is likewise Rust-side and report-only.
 # `component_weights` is a Rust-side report-only buildup; it never affects sizing, so it is accepted and ignored (`loads` is the same: V-n report only).
 # `component_weights` and `stability` are Rust-side report-only sections; it never affects sizing, so it is accepted and ignored.
-# `component_weights`, `stability`, `survivability`, `stores` and `store_options` are Rust-side report-only sections; they never affect sizing, so they are accepted and ignored.
+# `component_weights`, `stability`, `balance`, `survivability`, `stores` and `store_options` are Rust-side report-only sections; they never affect sizing, so they are accepted and ignored.
 TOP_LEVEL = {
     "name",
     "units",
@@ -157,7 +158,9 @@ TOP_LEVEL = {
     "installation",
     "tools",
     "loads",
+    "structures",
     "stability",
+    "balance",
 }
 METHODS = ("mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam")
 STALL_CONFIGS = ("clean", "takeoff", "landing")
