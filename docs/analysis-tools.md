@@ -42,6 +42,7 @@ usually well below a statistical estimate. Span efficiency above 1 on a coarse m
 discretisation effect; raise `num_y` to see it approach 1. The viscous drag is OAS's own flat-plate
 estimate, and the rest of the aircraft's drag defaults to 70 % of the sizing CD0 (`cd0_other`).
 
+<<<<<<< HEAD
 
 ## Dymos (`dymos`)
 
@@ -83,3 +84,29 @@ Limits to know: with `cruise = "fixed"` the fuel is a check on the Breguet fract
 "optimize"` the answer often sits on a window edge (altitude cap, lowest Mach) because speed is not valued; the
 tool warns when it does, and `fuel_and_time` gives speed a price. Climb fuel for an afterburning engine uses
 maximum thrust at the cruise sfc and is approximate. SLSQP is a local optimizer; check `converged`.
+=======
+## pyCycle (`pycycle`)
+
+NASA's pyCycle thermodynamic engine cycle, as a single-spool turbojet matched to the project's sea-level
+static thrust. It is run off-design over an altitude and Mach grid at maximum power (turbine inlet
+temperature held at its design value, reduced where the corrected shaft speed would exceed `nmech_limit`
+times design) and compared with the project's own thrust lapse model and mission sfc. The table is
+uninstalled thrust: inlet and nozzle installation losses are not included.
+
+```toml
+[tools.pycycle]
+opr = 13.5          # overall pressure ratio
+t4_k = 1317         # turbine inlet total temperature, K
+comp_eff = 0.83
+turb_eff = 0.86
+altitudes_m = [0, 3000, 6000, 9000]
+machs = [0.0, 0.3, 0.6, 0.85]
+```
+
+`suggest` carries the TSFC at the grid point nearest the mission cruise. Points that fail to converge are
+reported as "outside the maps" (typically very high altitude at low Mach, where the bundled compressor and
+turbine maps run out); the other points are unaffected. Turbofan and turboshaft decks are not included yet,
+and the component maps are pyCycle's generic ones, so the numbers are cycle-level estimates for a
+representative engine, not a specific one. Install: `pip install --no-deps` the om-pycycle archive named in
+`python/requirements-analysis.txt` (the PyPI package called `pycycle` is an unrelated tool).
+>>>>>>> origin/main

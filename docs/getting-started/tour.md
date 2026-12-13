@@ -1,7 +1,7 @@
 # A tour of the window
 
 The desktop app, `acd-ui.exe`, has one window: a **sidebar** on the left (the project and the
-inputs you change most often) and nine **tabs** across the top. It is built with
+inputs you change most often) and ten **tabs** across the top. It is built with
 [egui](https://github.com/emilk/egui), draws everything itself, and looks the same on every
 machine. Anything that changes re-solves the project on a background thread, so the window never
 freezes; if you drag a slider faster than the solver can follow, stale results are dropped and
@@ -209,6 +209,17 @@ press **Run optimizer**. The result lists the optimum against the Rust solution,
 derivative check, the active constraints with their multipliers, and the post-optimal sensitivities.
 **Engine** shows whether Python with OpenMDAO was found ("ready: Python 3.13, OpenMDAO 3.45") and
 **Engine location** lets you point to another. See [The `[mdo]` table](../reference/mdo-table.md).
+
+Set `engine = "native"` in `[mdo]` to use the built-in Rust optimizer instead: it needs no Python and starts instantly. It covers the standard sizing problem (wing loading and thrust loading, any blend of weight, wing area, installed-thrust and cost objectives, with optional multistart, and extra design variables on any numeric project parameter such as `aero.cd0`). Anything else (wing-geometry variables, bounds written with units, Pareto, parametric, other optimizers) automatically falls back to OpenMDAO, and the result's `native_fallback` field says why.
+
+(tab-requirements)=
+## Tab: Requirements
+
+Browse the bundled requirements library by aircraft class. Each requirement shows its wording, values, basis
+(specification, book, derived or program-defined), the source paragraph and page with the quoted text, the definitions it
+follows, and the sizing constraint it maps to, marked when the open project already has one. Further views list the
+definitions, the textbook typical values and the source documents. The tab never changes the project; apply a set from
+the Editor's constraint menus. See [Requirements library](../requirements-library.md).
 
 (tab-tools)=
 ## Tab: Tools
