@@ -1,1 +1,1 @@
-Native macOS menu bar (App, File, Edit, View, Window, Help) with Cmd shortcuts, the theme follows the system light or dark appearance until you choose one, `acd-ui project.toml` opens a project on every platform, and dropping a `.toml` file on the window opens it.
+Native macOS menu bar (App, File, Edit, View, Window, Help) with Cmd shortcuts, and the theme follows the system light or dark appearance until you choose one. `acd-ui project.toml` opens a project on every platform, and dropping a `.toml` file on the window opens it.
