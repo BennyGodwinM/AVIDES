@@ -102,6 +102,24 @@ pub trait Tool: Send + Sync {
     ) -> Result<ToolResult, ToolError> {
         self.parse_results(workdir, log, model)
     }
+    /// Like [`Tool::build_deck`] with the airfoil options; only XFOIL uses them.
+    fn build_deck_airfoil(
+        &self,
+        model: &AircraftModel,
+        cfg: &ToolConfig,
+        _o: &crate::AirfoilOptions,
+    ) -> Result<Deck, ToolError> {
+        self.build_deck(model, cfg)
+    }
+    /// Like [`Tool::parse_results`] with the airfoil options.
+    fn parse_airfoil(
+        &self,
+        workdir: &Path,
+        model: &AircraftModel,
+        _o: &crate::AirfoilOptions,
+    ) -> Result<ToolResult, ToolError> {
+        self.parse_results(workdir, &[], model)
+    }
     /// Parse results from the work directory and the captured log.
     fn parse_results(
         &self,
@@ -186,9 +204,10 @@ pub fn find_executable(
     (DetectSource::NotFound, None)
 }
 
-/// Directories searched for tools: on macOS the tools bundled in the app
-/// (`<exe>/../Resources/tools/*/bin`), then PATH, then the Homebrew prefixes (a GUI app launched
-/// from Finder gets a minimal PATH); elsewhere just PATH.
+/// Folders searched for the external programs: PATH first, then the copies shipped with the app
+/// (Windows: `tools\su2`, `tools\gmsh` next to the exe; macOS: `Contents/Resources/tools/*/bin`),
+/// then on macOS the Homebrew prefixes (an app started from Finder gets a minimal PATH). A program
+/// on PATH or configured by path therefore always wins over the bundled one.
 pub fn path_dirs() -> Vec<PathBuf> {
     let exe = std::env::current_exe().ok();
     search_dirs(
@@ -196,6 +215,14 @@ pub fn path_dirs() -> Vec<PathBuf> {
         std::env::var_os("PATH"),
         cfg!(target_os = "macos"),
     )
+}
+
+/// The folders under `<app folder>\tools` that hold bundled programs.
+pub fn bundled_dirs(app_dir: &Path) -> Vec<PathBuf> {
+    ["su2", "gmsh"]
+        .iter()
+        .map(|n| app_dir.join("tools").join(n))
+        .collect()
 }
 
 /// Bundled tool directories for an executable inside `Contents/MacOS` of an app bundle.
@@ -212,14 +239,15 @@ pub fn macos_bundled_dirs(exe: &Path) -> Vec<PathBuf> {
 
 /// Pure form of [`path_dirs`] so the order can be tested on any platform.
 pub fn search_dirs(exe: Option<&Path>, path_env: Option<OsString>, macos: bool) -> Vec<PathBuf> {
-    let mut dirs = Vec::new();
-    if macos {
-        if let Some(exe) = exe {
+    let mut dirs: Vec<PathBuf> = path_env
+        .map(|v| std::env::split_paths(&v).collect())
+        .unwrap_or_default();
+    if let Some(exe) = exe {
+        if macos {
             dirs.extend(macos_bundled_dirs(exe));
+        } else if let Some(app_dir) = exe.parent() {
+            dirs.extend(bundled_dirs(app_dir));
         }
-    }
-    if let Some(v) = path_env {
-        dirs.extend(std::env::split_paths(&v));
     }
     if macos {
         for d in ["/opt/homebrew/bin", "/usr/local/bin"] {
@@ -270,6 +298,31 @@ pub fn detect(
 }
 
 #[cfg(test)]
+mod bundled_tests {
+    use super::*;
+
+    #[test]
+    fn bundled_dirs_are_searched_after_path() {
+        let d = bundled_dirs(Path::new("/app"));
+        assert_eq!(d[0], Path::new("/app/tools/su2"));
+        assert_eq!(d[1], Path::new("/app/tools/gmsh"));
+        // a bundled program is found when its folder is in the search list
+        let dir = std::env::temp_dir().join(format!("acd-bundled-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("tools/su2")).unwrap();
+        let exe = dir.join("tools/su2/SU2_CFD");
+        std::fs::write(&exe, "x").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let (src, found) = find_executable(&["SU2_CFD"], None, &bundled_dirs(&dir));
+        assert_eq!(src, DetectSource::Path);
+        assert_eq!(found.unwrap(), exe);
+    }
+}
+
+#[cfg(test)]
 mod search_tests {
     use super::*;
 
@@ -283,19 +336,26 @@ mod search_tests {
         );
         let res =
             Path::new("/Applications/Aircraft Constraint Designer.app/Contents/Resources/tools");
-        assert_eq!(d[0], res.join("su2/bin"));
-        assert_eq!(d[1], res.join("gmsh/bin"));
-        assert_eq!(d[2], Path::new("/usr/bin"));
-        assert_eq!(d[3], Path::new("/usr/local/bin"));
+        assert_eq!(d[0], Path::new("/usr/bin"));
+        assert_eq!(d[1], Path::new("/usr/local/bin"));
+        assert_eq!(d[2], res.join("su2/bin"));
+        assert_eq!(d[3], res.join("gmsh/bin"));
         assert_eq!(d[4], Path::new("/opt/homebrew/bin"));
         assert_eq!(d.len(), 5, "no duplicate /usr/local/bin");
     }
 
     #[test]
-    fn other_platforms_only_path() {
-        let exe = Path::new("/x/Contents/MacOS/acd");
+    fn other_platforms_path_then_tools_next_to_exe() {
+        let exe = Path::new("/x/acd");
         let d = search_dirs(Some(exe), Some("/usr/bin".into()), false);
-        assert_eq!(d, vec![PathBuf::from("/usr/bin")]);
+        assert_eq!(
+            d,
+            vec![
+                PathBuf::from("/usr/bin"),
+                PathBuf::from("/x/tools/su2"),
+                PathBuf::from("/x/tools/gmsh")
+            ]
+        );
     }
 
     #[cfg(unix)]

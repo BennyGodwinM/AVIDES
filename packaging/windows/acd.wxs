@@ -26,6 +26,7 @@
         <Directory Id="ExamplesDir" Name="examples" />
         <Directory Id="RuntimeDir" Name="runtime" />
         <Directory Id="EngineDir" Name="engine" />
+        <Directory Id="ToolsDir" Name="tools" />
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder">
@@ -48,6 +49,11 @@
     </ComponentGroup>
     <ComponentGroup Id="EngineFiles" Directory="EngineDir">
       <Files Include="$(var.Source)\engine\**" />
+    </ComponentGroup>
+
+    <!-- SU2 and Gmsh as separate programs (tools\su2, tools\gmsh), found by acd next to the exes. -->
+    <ComponentGroup Id="CfdToolFiles" Directory="ToolsDir">
+      <Files Include="$(var.Source)\tools\**" />
     </ComponentGroup>
 
     <ComponentGroup Id="Shortcuts" Directory="StartMenuDir">
@@ -81,6 +87,10 @@
                Description="Private Python and OpenMDAO so the optimizer works without installing anything else.">
         <ComponentGroupRef Id="RuntimeFiles" />
         <ComponentGroupRef Id="EngineFiles" />
+      </Feature>
+      <Feature Id="CfdTools" Title="CFD tools (SU2 and Gmsh)" Level="1" AllowAbsent="yes"
+               Description="SU2 (LGPL) and Gmsh (GPL) as separate programs for the CFD drag polar. About 150 MB.">
+        <ComponentGroupRef Id="CfdToolFiles" />
       </Feature>
       <Feature Id="StartMenu" Title="Start menu shortcuts" Level="1" AllowAbsent="yes">
         <ComponentGroupRef Id="Shortcuts" />
