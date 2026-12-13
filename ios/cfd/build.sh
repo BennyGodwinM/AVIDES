@@ -44,6 +44,10 @@ if [ "$PLAT" = macos ]; then
   cmake_args+=(-DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0)
 else
   p=device; [ "$PLAT" = simulator ] && p=simulator
+  # iOS forbids system(): stub it out in the three Gmsh files that call it (idempotent).
+  sed -i '' -E 's/([^a-zA-Z_:>.])system\(/\1acd_no_system(/g' \
+    "$GMSH_SRC/src/common/OS.cpp" "$GMSH_SRC/src/common/onelab.h" "$GMSH_SRC/src/graphics/gl2pgf.cpp"
+  cmake_args+=(-DCMAKE_CXX_FLAGS="-include $HERE/no_system.h" -DCMAKE_C_FLAGS="-include $HERE/no_system.h")
   cmake_args+=(-DCMAKE_TOOLCHAIN_FILE="$HERE/ios.toolchain.cmake" -DACD_IOS_PLATFORM=$p)
 fi
 cmake "${cmake_args[@]}"
