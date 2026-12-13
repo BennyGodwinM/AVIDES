@@ -912,6 +912,39 @@ fn landing_gear_html(g: &crate::landing_gear::LandingGearReport) -> String {
     h
 }
 
+/// "Materials trade" section: baseline rows, one line per material and notes.
+fn materials_html(m: &crate::materials::MaterialsReport) -> String {
+    let mut h = String::from("<h2>Materials trade</h2><table>");
+    for (k, v) in m.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Material</th><th>Density (kg/m3)</th><th>Ftu (MPa)</th><th>E (GPa)</th><th>Wing box (kg)</th><th>Fuselage (kg)</th><th>Structure (kg)</th><th>% of W0</th><th>Structure change (kg)</th><th>Takeoff mass change (kg)</th><th>Takeoff mass change</th><th>Relative cost index</th></tr>");
+    for r in &m.rows {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.0}</td><td>{:.0}</td><td>{:.1}</td><td>{:.1}</td><td>{:.1}</td><td>{:.1}</td><td>{:.1}</td><td>{:+.1}</td><td>{:+.1}</td><td>{:+.1} %</td><td>{:.2}</td></tr>",
+            esc(&r.source),
+            esc(&r.label),
+            r.density_kg_m3,
+            r.ftu_mpa,
+            r.modulus_mpa / 1000.0,
+            r.wing_box_kg,
+            r.fuselage_kg,
+            r.structure_kg,
+            100.0 * r.structure_fraction,
+            r.delta_structure_kg,
+            r.delta_w0_kg,
+            r.delta_w0_pct,
+            r.cost_index
+        );
+    }
+    h.push_str("</table>");
+    for n in &m.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
 /// Weight-c.g. excursion diagram (Roskam Part II Fig. 10.2, Raymer Fig. 15.1): CG as a fraction
 /// of the MAC on the horizontal axis, mass on the vertical, the loading sequence as a line, the
 /// envelope of every loading state shaded and the forward and aft limits dashed.
@@ -1056,6 +1089,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             if let Some(g) = &s.supersonic {
                 h.push_str(&supersonic_html(g));
+            }
+            if let Some(m) = &s.materials {
+                h.push_str(&materials_html(m));
             }
             if let Some(c) = &s.concepts {
                 h.push_str(&concepts_html(c));

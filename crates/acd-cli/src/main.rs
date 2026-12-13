@@ -1294,6 +1294,18 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
             }
+            if let Some(m) = &s.materials {
+                println!("\nMaterials trade (report only)");
+                for (k, v) in m.rows() {
+                    println!("  {k:<40} {v}");
+                }
+                for l in m.table_lines() {
+                    println!("  {l}");
+                }
+                if let Some(n) = m.notes.first() {
+                    println!("  ! {n}");
+                }
+            }
             if let Some(b) = &s.landing_gear {
                 println!("\nLanding gear");
                 for (k, v) in b.rows() {

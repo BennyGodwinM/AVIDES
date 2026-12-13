@@ -175,6 +175,7 @@ TOP_LEVEL = {
     "landing_gear",
     "supersonic",
     "concepts",
+    "materials",  # report-only structural materials trade (Rust: acd run); ignored here
     "qfd",  # report-only requirements derivation (Rust: acd run); ignored here
 }
 METHODS = ("mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam")

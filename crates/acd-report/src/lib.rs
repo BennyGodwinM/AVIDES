@@ -379,6 +379,40 @@ pub fn concepts_csv(r: &ReportInput) -> Option<String> {
     Some(s)
 }
 
+/// Material table and per-material structural mass, takeoff-mass and cost trade as CSV, or
+/// `None` without `[materials]`.
+pub fn materials_csv(r: &ReportInput) -> Option<String> {
+    let m = r.solution.materials.as_ref()?;
+    let q = |t: &str| format!("\"{}\"", t.replace('"', "\"\""));
+    let mut s = String::from(
+        "material,label,density_kg_m3,ftu_mpa,fty_mpa,modulus_mpa,rel_cost,wing_box_kg,fuselage_kg,structure_kg,structure_fraction,delta_structure_kg,delta_structure_pct,delta_w0_kg,delta_w0_pct,cost_index,delta_cost,source\n",
+    );
+    for x in &m.rows {
+        s += &format!(
+            "{},{},{:.1},{:.1},{:.1},{:.0},{:.3},{:.3},{:.3},{:.3},{:.5},{:.3},{:.3},{:.3},{:.3},{:.4},{},{}\n",
+            x.key,
+            q(&x.label),
+            x.density_kg_m3,
+            x.ftu_mpa,
+            x.fty_mpa,
+            x.modulus_mpa,
+            x.rel_cost,
+            x.wing_box_kg,
+            x.fuselage_kg,
+            x.structure_kg,
+            x.structure_fraction,
+            x.delta_structure_kg,
+            x.delta_structure_pct,
+            x.delta_w0_kg,
+            x.delta_w0_pct,
+            x.cost_index,
+            x.delta_cost.map_or(String::new(), |v| format!("{v:.2}")),
+            q(&x.source)
+        );
+    }
+    Some(s)
+}
+
 /// Gear load split, angles, tire sizes and checks as CSV, or `None` without `[landing_gear]`.
 pub fn landing_gear_csv(r: &ReportInput) -> Option<String> {
     let g = r.solution.landing_gear.as_ref()?;
@@ -567,6 +601,9 @@ pub fn write_all(
                 }
                 if let Some(c) = supersonic_csv(r) {
                     put("supersonic.csv", c.as_bytes())?;
+                }
+                if let Some(c) = materials_csv(r) {
+                    put("materials.csv", c.as_bytes())?;
                 }
                 if let Some(c) = landing_gear_csv(r) {
                     put("landing_gear.csv", c.as_bytes())?;

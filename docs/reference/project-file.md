@@ -300,6 +300,18 @@ Supersonic first look, report only (CLI, HTML report, JSON, `supersonic.csv`). S
 | `ref_area` | Reference area; default the sized wing area |
 | `mach` | Mach numbers of the drag table; default 0.8 to 2.2 |
 
+## `[materials]` (optional)
+
+Materials trade (metal against composite), report only (CLI, HTML report, JSON, `materials.csv`). See [Materials trade](../workflow/materials.md) and `examples/materials_light.toml`. It re-sizes the `[structures]` wing box and fuselage shell (or the `[structures]` defaults) with each material; the limit load factor comes from `[structures] n_limit` or `[loads]`.
+
+| Key | Meaning |
+|---|---|
+| `baseline` | Material the others are compared with: `al_2024` (default), `al_7075`, `ti_6al_4v`, `steel_4130`, `cfrp_qi`, `cfrp_ud`, `gfrp` or a custom key |
+| `only` | List of keys to include (the baseline is always kept); default the whole table |
+| `baseline_cost_per_kg` | Cost per kg of finished baseline structure; with it the cost delta is also given in currency units (default 0: relative cost only) |
+| `growth_factor` | Overrides the takeoff growth factor dW0/dM (default W0 divided by the payload mass) |
+| `[[materials.custom]]` | Extra material: `key`, `label`, `density_kg_m3`, `ftu_mpa`, `fty_mpa` (omit for a brittle composite), `modulus_mpa`, `rel_cost` |
+
 ## Optional tables for higher fidelity
 
 | Table | Purpose |

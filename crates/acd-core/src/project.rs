@@ -138,6 +138,10 @@ pub struct Project {
     /// table and CD0 buildup (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub supersonic: Option<crate::supersonic::SupersonicInputs>,
+    /// Optional materials trade (metal against composite) of the wing box and fuselage shell
+    /// (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub materials: Option<crate::materials::MaterialsInputs>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -283,6 +287,7 @@ impl Project {
                 "concepts",
                 "qfd",
                 "supersonic",
+                "materials",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -326,6 +331,9 @@ impl Project {
         }
         if let Some(s) = &p.supersonic {
             s.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(m) = &p.materials {
+            m.check().map_err(ProjectError::Invalid)?;
         }
         Ok(p)
     }

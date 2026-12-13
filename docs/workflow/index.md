@@ -23,6 +23,7 @@ landing-gear
 concepts
 qfd
 supersonic
+materials
 aircraft-database
 import
 ../requirements-library
