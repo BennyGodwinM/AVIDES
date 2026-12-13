@@ -44,7 +44,7 @@ enum Cmd {
     },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
-    /// Report-only subsystems first look from the `[subsystems]` table: fuel tanks and fuel CG travel.
+    /// Report-only subsystems first look from the `[subsystems]` table: fuel, electrical and hydraulic budgets, thermal.
     Subsystems {
         project: PathBuf,
         /// Print the report as JSON instead of text.
