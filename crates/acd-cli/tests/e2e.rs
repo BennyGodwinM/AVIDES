@@ -207,6 +207,9 @@ fn fleet_commands_list_stats_regress_and_check() {
     assert!(!acd(&["fleet", "list", "--class", "zeppelin"])
         .status
         .success());
+}
+
+#[test]
 fn review_pdr_and_cdr_packages() {
     let ex = root().join("examples/fighter.toml");
     for kind in ["--pdr", "--cdr"] {
