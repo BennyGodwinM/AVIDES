@@ -1213,11 +1213,22 @@ pub fn buildup(r: &ReportInput) -> Vec<u8> {
             .into_iter()
             .map(|(k, v)| Row::new(vec![k, v]))
             .collect();
-        b.table(&[col("Item", cw - 260.0, false), col("Value", 260.0, true)], &rows, 8.5);
+        b.table(
+            &[col("Item", cw - 260.0, false), col("Value", 260.0, true)],
+            &rows,
+            8.5,
+        );
         let crows: Vec<Row> = st
             .checks
             .iter()
-            .map(|c| Row::new(vec![c.name.clone(), num(c.value, 3), c.range_text(), c.status_text().to_string()]))
+            .map(|c| {
+                Row::new(vec![
+                    c.name.clone(),
+                    num(c.value, 3),
+                    c.range_text(),
+                    c.status_text().to_string(),
+                ])
+            })
             .collect();
         b.table(
             &[
