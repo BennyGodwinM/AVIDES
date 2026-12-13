@@ -53,6 +53,21 @@ safety_factor = 1.5
 objective = "fuel_burn"   # or structural_mass
 ```
 
+### Wing-box structure
+
+`structure = "wingbox"` (default `"tube"`) swaps the tube for OpenAeroStruct's thin-walled wing box: spar and skin
+thickness are the structural design variables (three spline control points each, minimum `min_thickness`, default
+2 mm), and the failure constraint uses the box section properties. The section is an analytic symmetric NACA 4-digit-style
+airfoil of `[tools.inputs] thickness_ratio` between 10 % and 60 % chord, and the material comes from the usual options.
+`wing_weight_ratio` defaults to 1.25 here (the box already carries the skins). The result has the same shape as the tube
+result (`structural_mass_kg`, `ratio_to_sized`, `suggest`, `converged`) and adds `spar_thickness_cp_m`, `skin_thickness_cp_m`
+and the per-element `spar_thickness_m`, `skin_thickness_m` instead of `thickness_cp_m`.
+
+Limits: no ribs, buckling, fuel volume or point masses, and the airfoil is symmetric. Both example aircraft end up at
+the minimum gauge nearly everywhere (the loads are light), so the mass is set by that gauge and is a lower bound. Expect
+roughly 8-10 kg/m2 of wing, still well under the 32 kg/m2 of the fighter example: the sizing figure includes flaps, controls,
+ribs and attachments that the box does not model. Use it as a structural-only lower bound, not as a replacement.
+
 Limits to know: the tube beam is a lower bound on wing mass (no ribs, spars or buckling), so the OAS mass is
 usually well below a statistical estimate. Span efficiency above 1 on a coarse mesh is a vortex-lattice
 discretisation effect; raise `num_y` to see it approach 1. The viscous drag is OAS's own flat-plate
