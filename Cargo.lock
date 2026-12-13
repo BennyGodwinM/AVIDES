@@ -108,6 +108,7 @@ dependencies = [
  "acd-report",
  "acd-requirements",
  "acd-tools",
+ "acd-uncertainty",
  "acd-update",
  "eframe",
  "egui_plot",
