@@ -25,6 +25,7 @@ pub mod design;
 pub mod export;
 pub mod gear;
 pub mod inputs;
+pub mod layouts;
 pub mod mesh;
 pub mod model;
 pub mod prop;

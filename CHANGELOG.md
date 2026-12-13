@@ -67,6 +67,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - Editor "Requirements sets" menu: the FAR 25 engine-count buttons now sit under the FAR 25 label rather than under the FAR 23 row.
 ### Changed
 - `acd new --class fighter|uas-tactical --requirements mil3013` now lengthens the preset's takeoff distance to the first value that solves (fighter 1500 to 1800 ft, UAS tactical 492 to 700 ft) and says so, instead of writing a project that cannot be solved.
+- `acd-oml`: blended wing body, joined wing and box wing layouts replace the flying-wing and tandem fallbacks. The blended wing body gets a thick lofted centre body (17 % at the centreline, 15 % at the body edge, Torenbeek Sec. 5.5.3) sized from the payload and fuel volume, an outer swept wing and tip fins; the joined wing has a low front wing, a high forward-swept rear wing on a fin and joined tips; the box wing adds vertical tip connectors, gap/span 0.17 and stagger (Raymer ch. 12 and 23, Torenbeek Sec. 6.6).
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
 
