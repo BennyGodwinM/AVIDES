@@ -1,0 +1,124 @@
+# Rotorcraft sizing requirement sets applied to VtolProject.requirements (acd vtol --requirements <set>[:<class>]).
+# basis = "verified": value read from the primary text (14 CFR eCFR, fetched 2026-12-13, text current to 2025-01-01).
+# basis = "placeholder": not verified against the primary text; typical or recalled value, replace before relying on it.
+# Only fields present in a class are written; absent fields leave the project value alone.
+# Units: hover_altitude_ft pressure altitude, hover_delta_isa_k kelvin, vertical_climb_fpm ft/min.
+schema = 1
+
+[[set]]
+id = "far27"
+title = "14 CFR Part 27 / CS-27 normal category rotorcraft"
+source = "14 CFR 27.49, 27.65; EASA CS-27 (not read, placeholder for CS values)"
+
+  [[set.class]]
+  id = "turbine-helicopter"
+  description = "Turbine helicopter hovering ceiling in ground effect, takeoff power, max weight"
+  hover_altitude_ft = 2500.0
+  hover_delta_isa_k = 22.0
+  engines = 1
+  basis = "verified"
+  source = "14 CFR 27.49(a)(2)(ii): at least 2,500 ft pressure altitude at max weight, ISA+22 C (ISA+40 F)"
+
+  [[set.class]]
+  id = "piston-helicopter"
+  description = "Reciprocating-engine helicopter hovering ceiling in ground effect"
+  hover_altitude_ft = 4000.0
+  hover_delta_isa_k = 0.0
+  engines = 1
+  basis = "verified"
+  source = "14 CFR 27.49(a)(2)(i): at least 4,000 ft at max weight, standard atmosphere"
+
+  [[set.class]]
+  id = "twin-turbine-helicopter"
+  description = "Multiengine turbine helicopter: Part 27 hover ceiling; no OEI hover requirement in Part 27 (OEI data only if the applicant requests it)"
+  hover_altitude_ft = 2500.0
+  hover_delta_isa_k = 22.0
+  engines = 2
+  oei_hover_fraction = 0.0
+  basis = "verified"
+  source = "14 CFR 27.49(a)(2)(ii); 27.65(b) all-engines climb is determined, not bounded (no minimum rate stated for helicopters)"
+
+[[set]]
+id = "far29"
+title = "14 CFR Part 29 / CS-29 transport category rotorcraft"
+source = "14 CFR 29.49, 29.59, 29.60, 29.65, 29.67; EASA CS-29 (not read)"
+
+  [[set.class]]
+  id = "category-a"
+  description = "Category A (multiengine, engine isolation, CDP/TDP): OEI climb 100 ft/min at 200 ft AGL without ground effect, 150 ft/min at 1000 ft. Approximated as an OEI hover capability (fraction 1.0) at the rated 2-minute OEI power."
+  engines = 2
+  oei_hover_fraction = 1.0
+  oei_rating = 1.25
+  basis = "verified"
+  source = "14 CFR 29.67(a)(1) 100 ft/min at 200 ft, 29.67(a)(2) 150 ft/min at 1000 ft, 29.59 takeoff path (VTOSS, 15 ft minimum height); the OEI hover mapping and the 1.25 rating are placeholder modelling choices"
+
+  [[set.class]]
+  id = "category-a-hover-oge"
+  description = "Category A sizing with hovering performance out of ground effect at takeoff power (altitude and temperature are applicant-scheduled; hover altitude is left unchanged)"
+  engines = 2
+  oei_hover_fraction = 1.0
+  hover_margin = 1.0
+  basis = "verified"
+  source = "14 CFR 29.49(a), (c); 29.67(a)"
+
+  [[set.class]]
+  id = "category-b"
+  description = "Category B (single engine or no engine isolation): no OEI climb requirement; OGE hover performance determined at takeoff power"
+  engines = 1
+  oei_hover_fraction = 0.0
+  basis = "verified"
+  source = "14 CFR 29.49(b), (c); 29.65(a); 29.67(b) applies only to multiengine Category B with Category A isolation"
+
+[[set]]
+id = "ads33"
+title = "ADS-33E-PRF military handling qualities and MIL-HDBK/MIL-STD hover and OEI sizing"
+source = "ADS-33E-PRF (public PDF could not be fetched in this session): ALL VALUES ARE PLACEHOLDERS"
+
+  [[set.class]]
+  id = "utility-hover-4k95"
+  description = "Utility/attack helicopter sized at 4000 ft / 95 F (95 F = 35 C is about ISA+28 K at 4000 ft) hover, vertical rate of climb 500 ft/min, OEI hover capability, 10 percent control margin"
+  hover_altitude_ft = 4000.0
+  hover_delta_isa_k = 28.0
+  vertical_climb_fpm = 500.0
+  engines = 2
+  oei_hover_fraction = 1.0
+  oei_rating = 1.25
+  hover_margin = 1.10
+  basis = "placeholder"
+  source = "ADS-33E-PRF hover and vertical maneuver mission task elements (para 3.x, not verified); MIL-STD-3013 and MIL-HDBK-516 hover and OEI conditions (not verified). 4000 ft / 95 F is the common US Army design point."
+
+  [[set.class]]
+  id = "shipboard-hover"
+  description = "Maritime helicopter: sea-level ISA+15 hover, 300 ft/min vertical climb, OEI hover"
+  hover_altitude_ft = 0.0
+  hover_delta_isa_k = 15.0
+  vertical_climb_fpm = 300.0
+  engines = 2
+  oei_hover_fraction = 1.0
+  hover_margin = 1.10
+  basis = "placeholder"
+  source = "Typical naval requirement; not verified against ADS-33E-PRF or any primary text"
+
+[[set]]
+id = "sc-vtol"
+title = "Powered-lift / eVTOL: EASA SC-VTOL and FAA powered-lift (SFAR, 14 CFR Part 194)"
+source = "EASA SC-VTOL-01 (2019) Basic and Enhanced categories; FAA 14 CFR Part 194 SFAR covers pilot certification and operations, not sizing. Values below are PLACEHOLDERS, primary text not read."
+
+  [[set.class]]
+  id = "enhanced"
+  description = "Enhanced category (commercial passenger over congested area): continued safe flight and landing after a critical failure; modelled as OEI-equivalent (loss of one lift unit) hover at full weight"
+  engines = 2
+  oei_hover_fraction = 1.0
+  oei_rating = 1.0
+  hover_margin = 1.05
+  basis = "placeholder"
+  source = "EASA SC-VTOL-01 Enhanced category (not verified from primary text); the 1.05 margin and OEI mapping are modelling choices"
+
+  [[set.class]]
+  id = "basic"
+  description = "Basic category: controlled emergency landing after failure, no OEI hover capability required"
+  engines = 2
+  oei_hover_fraction = 0.0
+  hover_margin = 1.05
+  basis = "placeholder"
+  source = "EASA SC-VTOL-01 Basic category (not verified from primary text)"

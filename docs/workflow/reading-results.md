@@ -38,6 +38,11 @@ Click a card to thicken its curve on the diagram. Nothing is sent anywhere: the 
 from the solver, so the same project always gives the same explanation. Costs are local, so a
 large relaxation can hand the design to another requirement.
 
+The **Compliance** view of the Requirements tab (and `acd compliance project.toml`) lists every
+requirement with its source, the loading it demands, the loading the design provides, and the
+margin, with an "N of M met" count. A requirement within half a percent of its limit is marked
+*sizing*: it is the one driving the design. Click a row to open the constraint in the Editor.
+
 ## Minimum on the envelope versus the edge of the feasible region
 
 The design point is the minimum of the objective along the envelope. The envelope falls as W/S
