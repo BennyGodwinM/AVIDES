@@ -308,6 +308,31 @@ fn military_html(p: &Project, s: &Solution) -> String {
     h
 }
 
+/// "Static stability" section: tail sizing, neutral point, static margin, derivatives, checks.
+fn stability_html(s: &crate::stability::StabilityReport) -> String {
+    let mut h = String::from("<h2>Static stability (design level)</h2><table>");
+    for (k, v) in s.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+    for c in &s.checks {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+            esc(&c.note),
+            esc(&c.name),
+            c.value,
+            c.range_text(),
+            c.status_text()
+        );
+    }
+    h.push_str("</table>");
+    for n in &s.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
 pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
     let mut h = String::new();
     let _ = write!(h, "<!doctype html><meta charset='utf-8'><title>{0}</title><style>body{{font:14px/1.4 sans-serif;max-width:900px;margin:24px auto;padding:0 12px}}table{{border-collapse:collapse;margin:8px 0}}td,th{{border:1px solid #ccc;padding:3px 8px;text-align:right}}th:first-child,td:first-child{{text-align:left}}h2{{margin-top:22px;border-bottom:1px solid #ddd}}</style><h1>{0}</h1>", esc(&s.name));
@@ -344,6 +369,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             h.push_str("</table>");
             if let Some(b) = &s.component_weights {
                 h.push_str(&buildup_html(b, d.sized.empty));
+            }
+            if let Some(st) = &s.stability {
+                h.push_str(&stability_html(st));
             }
             h.push_str("<h2>Mission</h2><table><tr><th>Segment</th><th>Wf/Wi</th><th>L/D</th></tr>");
             for sg in &d.sized.mission.segments {

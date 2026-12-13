@@ -56,6 +56,9 @@ The bundled projects (`examples\fighter.toml`, `turboprop_trainer.toml`, `tactic
 | `fixed` | `name`, `fraction` |
 | `cruise` | `name`, `range`, `altitude`, `mach` or `speed`, `sfc` |
 | `loiter` | `name`, `endurance`, `sfc` |
+| `climb` | `name`, `mach` |
+| `combat` | `name`, `duration`, `thrust_ratio`, `sfc` |
+| `hover` | `name`, `duration`, `thrust_ratio` (default 1), `sfc` |
 
 `sfc` is thrust-specific fuel consumption in 1/h (or `"lb/lbf/h"`, equivalent); see
 [Mission and fuel](../theory/mission.md). The mission may be empty; then the fuel fraction is zero.
@@ -119,6 +122,21 @@ See [Layouts and lift systems](../theory/layouts.md) and `examples/layout_*.toml
 | `reference_loading`, `reference_wing_loading` | Optional adjustments that tie a statistical regression to the design point |
 
 See [Weight models](../theory/weights.md) and `examples/weights_*.toml`. The custom kinds take your own regression constants.
+
+## `[stability]` (optional)
+
+Design-level static stability and tail sizing, reported with the design point (CLI, report, PDF, XLSX, `stability.csv`, Diagram tab). Never changes the sizing.
+
+| Key | Meaning |
+|---|---|
+| `class` | `ga_single` (default), `ga_twin`, `sailplane`, `homebuilt`, `agricultural`, `twin_turboprop`, `flying_boat`, `jet_trainer`, `jet_fighter`, `military_cargo`, `jet_transport`: picks the typical tail volume coefficients (Raymer Table 6.4) and the static margin band |
+| `aspect_ratio`, `taper`, `sweep_quarter_deg`, `dihedral_deg`, `mach` | Wing geometry for the lift slope and the dihedral effect |
+| `htail_volume`, `vtail_volume` | Tail volume coefficients; 0 takes the class value |
+| `htail_aspect_ratio`, `vtail_aspect_ratio`, `tail_sweep_quarter_deg`, `tail_efficiency` | Tail lift slopes and dynamic pressure ratio |
+| `fuselage_length_m`, `fuselage_diameter_m`, `tail_arm_fuselage_frac` | Fuselage (0 derives from the span) and tail arm over fuselage length (Raymer: 0.6 front propeller, 0.5 to 0.55 wing engines, 0.45 to 0.5 aft engines) |
+| `wing_ac_mac`, `cg_mac` | Wing aerodynamic centre and CG as fractions of the MAC |
+
+Outputs: tail areas, neutral point, static margin, aft CG limit, Cm_alpha, Cn_beta, Cl_beta, and checks against textbook ranges. See [Static stability](../workflow/stability.md) and `examples/stability_light.toml`.
 
 ## Optional tables for higher fidelity
 
