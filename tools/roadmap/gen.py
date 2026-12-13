@@ -12,7 +12,14 @@ here = os.path.dirname(os.path.abspath(__file__))
 repo = os.environ.get("GITHUB_REPOSITORY", "BennyGodwinM/AVIDES")
 
 def gh(path, pag=True):
-    out = subprocess.run(["gh", "api"] + (["--paginate"] if pag else []) + ["-X", "GET", path], capture_output=True, text=True, check=True).stdout
+    import time
+    for attempt in range(4):  # retry rate limits and transient proxy errors
+        r = subprocess.run(["gh", "api"] + (["--paginate"] if pag else []) + ["-X", "GET", path], capture_output=True, text=True)
+        if r.returncode == 0: break
+        time.sleep(3 * (attempt + 1))
+    else:
+        raise RuntimeError(f"gh api {path} failed: {r.stderr[:300]}")
+    out = r.stdout
     return json.loads("[" + out.replace("][", ",").strip()[1:-1] + "]") if out.startswith("[") else json.loads(out)
 
 prs = {}
@@ -56,9 +63,10 @@ def enrich(n):
 want = {p for t in cfg["tracks"] for p in t["prs"]}
 for n, info in prs.items():
     if info["created_full"] >= "2026-12-12": want.add(n)
-with cf.ThreadPoolExecutor(8) as ex:
-    for n, e in ex.map(enrich, sorted(want & set(prs))):
-        prs[n].update(e)
+if not os.environ.get("ROADMAP_LIGHT"):  # PR builds skip the ~200 per-PR calls to spare the API rate limit
+    with cf.ThreadPoolExecutor(8) as ex:
+        for n, e in ex.map(enrich, sorted(want & set(prs))):
+            prs[n].update(e)
 out = []
 for t in cfg["tracks"]:
     ps = [p for p in t["prs"] if p in prs]
