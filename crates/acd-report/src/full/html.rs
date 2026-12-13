@@ -1,0 +1,292 @@
+//! Self-contained HTML renderer: sidebar TOC, numbered sections, tables, SVG figures.
+
+use super::model::*;
+use std::fmt::Write;
+
+pub fn esc(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+fn nice_ticks(lo: f64, hi: f64, n: usize) -> Vec<f64> {
+    if !(hi > lo) {
+        return vec![lo];
+    }
+    let raw = (hi - lo) / n as f64;
+    let mag = 10f64.powf(raw.log10().floor());
+    let step = [1.0, 2.0, 2.5, 5.0, 10.0]
+        .iter()
+        .map(|m| m * mag)
+        .find(|s| *s >= raw)
+        .unwrap_or(10.0 * mag);
+    let mut t = (lo / step).ceil() * step;
+    let mut v = Vec::new();
+    while t <= hi + 1e-9 * step {
+        v.push(t);
+        t += step;
+    }
+    v
+}
+
+pub fn tick_label(v: f64) -> String {
+    if v.abs() < 1e-9 {
+        return "0".into();
+    }
+    if v != 0.0 && (v.abs() >= 1e5 || v.abs() < 1e-3) {
+        format!("{v:.1e}")
+    } else {
+        let s = format!("{v:.3}");
+        s.trim_end_matches('0').trim_end_matches('.').to_string()
+    }
+}
+
+pub fn bounds(f: &Figure) -> (f64, f64, f64, f64) {
+    let (mut x0, mut x1, mut y0, mut y1) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+    for s in &f.series {
+        for &(x, y) in &s.pts {
+            if x.is_finite() && y.is_finite() {
+                x0 = x0.min(x);
+                x1 = x1.max(x);
+                y0 = y0.min(y);
+                y1 = y1.max(y);
+            }
+        }
+    }
+    if x0 > x1 {
+        return (0.0, 1.0, 0.0, 1.0);
+    }
+    let pad = |a: f64, b: f64| {
+        if b - a < 1e-12 {
+            (a - 0.5, b + 0.5)
+        } else {
+            (a, b)
+        }
+    };
+    let (x0, x1) = pad(x0, x1);
+    let (y0, y1) = pad(y0, y1);
+    let dy = (y1 - y0) * 0.05;
+    (x0, x1, y0 - dy, y1 + dy)
+}
+
+pub fn svg(f: &Figure) -> String {
+    let (w, h, ml, mr, mt, mb) = (720.0, 400.0, 62.0, 16.0, 14.0, 70.0);
+    let (x0, x1, y0, y1) = bounds(f);
+    let px = |x: f64| ml + (x - x0) / (x1 - x0) * (w - ml - mr);
+    let py = |y: f64| h - mb - (y - y0) / (y1 - y0) * (h - mt - mb);
+    let mut s = format!(
+        "<svg viewBox='0 0 {w} {h}' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='{}'>",
+        esc(&f.caption)
+    );
+    let _ = write!(
+        s,
+        "<rect x='{ml}' y='{mt}' width='{}' height='{}' class='plotbg'/>",
+        w - ml - mr,
+        h - mt - mb
+    );
+    for t in nice_ticks(x0, x1, 8) {
+        let _ = write!(s, "<line x1='{0:.1}' x2='{0:.1}' y1='{mt}' y2='{1}' class='grid'/><text x='{0:.1}' y='{2}' text-anchor='middle' class='tick'>{3}</text>", px(t), h - mb, h - mb + 14.0, tick_label(t));
+    }
+    for t in nice_ticks(y0, y1, 6) {
+        let _ = write!(s, "<line y1='{0:.1}' y2='{0:.1}' x1='{ml}' x2='{1}' class='grid'/><text x='{2}' y='{3:.1}' text-anchor='end' class='tick'>{4}</text>", py(t), w - mr, ml - 5.0, py(t) + 3.0, tick_label(t));
+    }
+    let _ = write!(
+        s,
+        "<text x='{}' y='{}' text-anchor='middle' class='axl'>{}</text>",
+        (ml + w - mr) / 2.0,
+        h - mb + 32.0,
+        esc(&f.x_label)
+    );
+    let _ = write!(
+        s,
+        "<text transform='translate(14 {}) rotate(-90)' text-anchor='middle' class='axl'>{}</text>",
+        (mt + h - mb) / 2.0,
+        esc(&f.y_label)
+    );
+    for (i, ser) in f.series.iter().enumerate() {
+        let col = format!("#{:06X}", PALETTE[i % PALETTE.len()]);
+        if ser.marker {
+            for &(x, y) in &ser.pts {
+                let _ = write!(s, "<circle cx='{:.1}' cy='{:.1}' r='5' fill='{col}' stroke='#fff' stroke-width='1.2'/>", px(x), py(y));
+            }
+        } else {
+            let mut d = String::new();
+            let mut pen = false;
+            for &(x, y) in &ser.pts {
+                if x.is_finite() && y.is_finite() {
+                    let _ = write!(
+                        d,
+                        "{}{:.1},{:.1} ",
+                        if pen { "L" } else { "M" },
+                        px(x),
+                        py(y)
+                    );
+                    pen = true;
+                } else {
+                    pen = false;
+                }
+            }
+            let dash = if i >= 8 {
+                " stroke-dasharray='5 3'"
+            } else {
+                ""
+            };
+            let _ = write!(
+                s,
+                "<path d='{d}' fill='none' stroke='{col}' stroke-width='1.8'{dash}/>"
+            );
+        }
+        // legend
+        let (lx, ly) = (
+            ml + 8.0 + (i % 3) as f64 * 230.0,
+            h - 24.0 + (i / 3) as f64 * 13.0,
+        );
+        let _ = write!(s, "<rect x='{lx}' y='{}' width='10' height='3' fill='{col}'/><text x='{}' y='{}' class='leg'>{}</text>", ly - 4.0, lx + 14.0, ly, esc(&ser.name));
+    }
+    s.push_str("</svg>");
+    s
+}
+
+pub fn render(r: &Report) -> String {
+    let flat = r.flat();
+    let mut h = String::new();
+    let _ = write!(h, "<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>{}</title><style>{CSS}</style></head><body>", esc(&r.title));
+    h.push_str("<nav id='toc'><div class='tt'>Contents</div>");
+    for it in &flat {
+        let id = format!("s{}", it.number.replace('.', "_"));
+        let _ = write!(
+            h,
+            "<a class='d{}' href='#{id}'>{} {}</a>",
+            it.depth.min(2),
+            it.number,
+            esc(&it.section.title)
+        );
+    }
+    h.push_str("<a class='d0' href='#refs'>References</a></nav><main>");
+    let _ = write!(
+        h,
+        "<header class='cover'><h1>{}</h1><p class='sub'>{}</p><table class='meta'>",
+        esc(&r.title),
+        esc(&r.subtitle)
+    );
+    for (k, v) in &r.meta {
+        let _ = write!(h, "<tr><th>{}</th><td>{}</td></tr>", esc(k), esc(v));
+    }
+    let _ = write!(
+        h,
+        "</table><p class='sub'>{} tables, {} figures, {} tabulated data items.</p></header>",
+        r.tables().len(),
+        r.figures().len(),
+        r.data_items()
+    );
+    let (mut tn, mut fnum) = (0, 0);
+    for it in &flat {
+        let id = format!("s{}", it.number.replace('.', "_"));
+        let lvl = match it.depth {
+            0 => "h2",
+            1 => "h3",
+            _ => "h4",
+        };
+        let pre = if it.appendix && it.depth == 0 {
+            "Appendix "
+        } else {
+            ""
+        };
+        let _ = write!(
+            h,
+            "<section id='{id}'><{lvl}>{pre}{} {}</{lvl}>",
+            it.number,
+            esc(&it.section.title)
+        );
+        for b in &it.section.blocks {
+            match b {
+                Block::Para(t) => {
+                    let _ = write!(h, "<p>{}</p>", esc(t));
+                }
+                Block::Eq { text, .. } => {
+                    let _ = write!(h, "<div class='eq'>{}</div>", esc(text));
+                }
+                Block::List(v) => {
+                    h.push_str("<ul>");
+                    for i in v {
+                        let _ = write!(h, "<li>{}</li>", esc(i));
+                    }
+                    h.push_str("</ul>");
+                }
+                Block::Hook(t) => {
+                    let _ = write!(
+                        h,
+                        "<div class='hook'><b>Pending module.</b> {}</div>",
+                        esc(t)
+                    );
+                }
+                Block::Table(t) => {
+                    tn += 1;
+                    let _ = write!(h, "<figure class='tbl'><figcaption><b>Table {tn}.</b> {}</figcaption><div class='scroll'><table><thead><tr>", esc(&t.caption));
+                    for c in &t.header {
+                        let _ = write!(h, "<th>{}</th>", esc(c));
+                    }
+                    h.push_str("</tr></thead><tbody>");
+                    for row in &t.rows {
+                        h.push_str("<tr>");
+                        for (i, c) in row.iter().enumerate() {
+                            let cls = if i > 0 && c.parse::<f64>().is_ok() {
+                                " class='n'"
+                            } else {
+                                ""
+                            };
+                            let _ = write!(h, "<td{cls}>{}</td>", esc(c));
+                        }
+                        h.push_str("</tr>");
+                    }
+                    h.push_str("</tbody></table></div>");
+                    if !t.note.is_empty() {
+                        let _ = write!(h, "<div class='note'>{}</div>", esc(&t.note));
+                    }
+                    h.push_str("</figure>");
+                }
+                Block::Fig(f) => {
+                    fnum += 1;
+                    let _ = write!(
+                        h,
+                        "<figure class='fig'>{}<figcaption><b>Figure {fnum}.</b> {}</figcaption>",
+                        svg(f),
+                        esc(&f.caption)
+                    );
+                    if !f.note.is_empty() {
+                        let _ = write!(h, "<div class='note'>{}</div>", esc(&f.note));
+                    }
+                    h.push_str("</figure>");
+                }
+            }
+        }
+        h.push_str("</section>");
+    }
+    h.push_str("<section id='refs'><h2>References</h2><ol class='refs'>");
+    for rf in &r.refs {
+        let _ = write!(h, "<li id='ref-{}'>{}</li>", esc(&rf.key), esc(&rf.text));
+    }
+    h.push_str("</ol></section></main></body></html>");
+    h
+}
+
+const CSS: &str = r#"
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--line:#d8d8d8;--acc:#0072B2;--card:#f6f6f6}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--fg:#e6e6e6;--mut:#999;--line:#2a2a2a;--acc:#56B4E9;--card:#0d0d0d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,Segoe UI,sans-serif;display:flex}
+#toc{position:sticky;top:0;height:100vh;overflow:auto;width:300px;flex:none;padding:14px;border-right:1px solid var(--line);font-size:13px}
+#toc a{display:block;color:var(--fg);text-decoration:none;padding:2px 4px;border-radius:4px}#toc a:hover{background:var(--card);color:var(--acc)}
+#toc a.d1{padding-left:18px;color:var(--mut)}#toc a.d2{padding-left:34px;color:var(--mut);font-size:12px}#toc .tt{font-weight:700;margin-bottom:8px}
+main{max-width:1000px;padding:24px 36px 80px;min-width:0}
+h1{font-size:30px;margin:0 0 4px}h2{margin-top:44px;border-bottom:1px solid var(--line);padding-bottom:4px}h3{margin-top:26px}
+.sub{color:var(--mut)}table.meta th{text-align:left;padding-right:18px;color:var(--mut);font-weight:500}
+table{border-collapse:collapse;font-size:12.5px;width:100%}th,td{border-bottom:1px solid var(--line);padding:3px 8px;text-align:left;vertical-align:top}
+th{background:var(--card);position:sticky;top:0}td.n{text-align:right;font-variant-numeric:tabular-nums}
+figure{margin:16px 0}figcaption{font-size:13px;margin-bottom:4px}.scroll{overflow-x:auto;max-height:70vh;overflow-y:auto}
+.note{font-size:12px;color:var(--mut);margin-top:3px}.eq{font-family:Cambria Math,Georgia,serif;background:var(--card);padding:8px 14px;margin:8px 0;border-left:3px solid var(--acc);overflow-x:auto;white-space:pre}
+.hook{border:1px dashed var(--mut);padding:8px 12px;margin:10px 0;color:var(--mut);border-radius:6px}
+svg{width:100%;height:auto}.plotbg{fill:var(--card)}.grid{stroke:var(--line)}.tick,.leg{font-size:10px;fill:var(--mut)}.axl{font-size:11px;fill:var(--fg)}
+.refs li{margin:3px 0;font-size:13px}
+@media(max-width:800px){#toc{display:none}main{padding:14px}}
+@media print{#toc{display:none}.scroll{max-height:none}}
+"#;

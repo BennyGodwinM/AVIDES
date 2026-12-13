@@ -27,6 +27,7 @@ enum Units {
 #[derive(Subcommand)]
 enum Cmd {
     /// Solve a project file and print a summary; optionally write reports.
+    #[command(alias = "report")]
     Run {
         project: PathBuf,
         /// Display units (default: the project's own setting).
@@ -41,6 +42,9 @@ enum Cmd {
         /// Include a trade study in the PDF/XLSX reports: comma-separated objectives (w0, empty, fuel, area, thrust, cost).
         #[arg(long)]
         pareto: Option<String>,
+        /// Write the full engineering design report (HTML with contents, LaTeX source, PDF and an Excel data workbook) to --out (default ./report).
+        #[arg(long)]
+        full: bool,
     },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
@@ -244,7 +248,16 @@ fn run(cli: Cli) -> Result<(), String> {
             out,
             format,
             pareto,
+            full,
         } => {
+            let format = if full {
+                Some(match format {
+                    Some(f) => format!("{f},full"),
+                    None => "full".to_string(),
+                })
+            } else {
+                format
+            };
             // Validate the output arguments before solving or printing anything.
             let parsed_formats = match &format {
                 Some(list) => {
@@ -324,8 +337,18 @@ fn run(cli: Cli) -> Result<(), String> {
                 for (k, v) in st.rows() {
                     println!("  {k:<30} {v}");
                 }
-                for c in st.checks.iter().filter(|c| c.status != acd_core::stability::Status::Ok) {
-                    println!("  ! {}: {:.3} ({}), expected {}", c.name, c.value, c.status_text(), c.range_text());
+                for c in st
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
                 }
             }
             let out_dir = out.clone();

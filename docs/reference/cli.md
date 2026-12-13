@@ -28,7 +28,7 @@ Exit status is 0 on success and 1 on error; errors are printed to standard error
 Solves the project and prints the summary. The solve time and thread count are printed on the
 first line; the solver uses every logical core. With `--out DIR` it creates `DIR` if needed and
 writes the four [output files](outputs.md). `--units` changes only the display, never the files.
-`--format` writes reports in the formats you list (`pdf`, `xlsx`, `html`, `json`, `csv`, or `all`) into `--out` (default `./report`), and `--pareto w0,thrust` adds a trade study to the PDF and Excel reports. See [Reports](../workflow/reports.md).
+`--format` writes reports in the formats you list (`pdf`, `xlsx`, `html`, `json`, `csv`, `full`, or `all`) into `--out` (default `./report`), and `--pareto w0,thrust` adds a trade study to the PDF and Excel reports. See [Reports](../workflow/reports.md). `--full` adds the full engineering design report (HTML, PDF, LaTeX source and an Excel data workbook), and `acd report` is an alias of `acd run`.
 
 **Example.**
 
