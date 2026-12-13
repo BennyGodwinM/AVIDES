@@ -45,8 +45,8 @@ if [ "$PLAT" = macos ]; then
 else
   p=device; [ "$PLAT" = simulator ] && p=simulator
   # iOS forbids system(): stub it out in the three Gmsh files that call it (idempotent).
-  sed -i '' -E 's/([^a-zA-Z_:>.])system\(/\1acd_no_system(/g' \
-    "$GMSH_SRC/src/common/OS.cpp" "$GMSH_SRC/src/common/onelab.h" "$GMSH_SRC/src/graphics/gl2pgf.cpp"
+  (cd "$GMSH_SRC" && grep -rlE '[^a-zA-Z_:>.]system\(' src contrib --include='*.c' --include='*.cpp' --include='*.h' \
+    | xargs sed -i '' -E 's/([^a-zA-Z_:>.])system\(/\1acd_no_system(/g')
   cmake_args+=(-DCMAKE_CXX_FLAGS="-include $HERE/no_system.h" -DCMAKE_C_FLAGS="-include $HERE/no_system.h")
   cmake_args+=(-DCMAKE_TOOLCHAIN_FILE="$HERE/ios.toolchain.cmake" -DACD_IOS_PLATFORM=$p)
 fi
@@ -56,10 +56,9 @@ GMSH_LIB=$(find "$OUT/gmsh-build" -name 'libgmsh.a' | head -1)
 GMSH_INC=$(dirname "$(find "$GMSH_SRC" "$OUT/gmsh-build" -name gmsh.h -path '*api*' -o -name gmsh.h | head -1)")
 
 # ---- SU2: Meson, MPI off, static libs only (LGPL-2.1) ----
-# SU2 8.6.0 has a header whose relative include only resolves by accident of -I order (one level short
-# from its own directory); make it explicit. Harmless if already correct.
-sed -i.bak 's#"\.\./\.\./\.\./Common/include/containers/C2DContainer.hpp"#"../../../../Common/include/containers/C2DContainer.hpp"#' \
-  "$SU2_SRC/SU2_CFD/include/interfaces/cfd/CMixingPlaneInterface.hpp"
+# Some SU2 8.6.0 files include "../../../Common/include/..." from SU2_CFD/{src,include}/interfaces/*, which
+# resolves to SU2_CFD/Common. A symlink makes that path valid.
+[ -e "$SU2_SRC/SU2_CFD/Common" ] || ln -s ../Common "$SU2_SRC/SU2_CFD/Common"
 if [ ! -f "$SU2_SRC/su2preconfig.timestamp" ]; then
   # Fetches the bundled externals (Eigen, CLI11, CoDiPack, ...). Needs network.
   (cd "$SU2_SRC" && python3 preconfigure.py)
