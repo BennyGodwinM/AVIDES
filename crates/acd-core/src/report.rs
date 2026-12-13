@@ -689,6 +689,51 @@ fn balance_html(b: &crate::balance::BalanceReport, u: UnitSystem) -> String {
     h
 }
 
+/// "Solar energy balance" section: closure table, seasonal table and checks.
+fn solar_html(r: &crate::solar::SolarReport) -> String {
+    let mut h = String::from("<h2>Solar energy balance</h2><table>");
+    for (k, v) in r.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Day</th><th>Day length</th><th>Solar energy</th><th>Margin</th><th>Cell coverage to close</th></tr>");
+    for s in &r.seasonal {
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{:.1} h</td><td>{:.0} Wh</td><td>{}</td><td>{}</td></tr>",
+            s.day_of_year,
+            s.day_length_h,
+            s.solar_wh,
+            if s.margin > 1.0e5 {
+                "no battery use".to_string()
+            } else {
+                format!("{:.2}", s.margin)
+            },
+            s.required_coverage
+                .map_or("not possible".to_string(), |c| format!(
+                    "{:.0} %",
+                    100.0 * c
+                ))
+        );
+    }
+    h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+    for c in &r.checks {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+            esc(&c.note),
+            esc(&c.name),
+            c.value,
+            c.range_text(),
+            c.status_text()
+        );
+    }
+    h.push_str("</table>");
+    for n in &r.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
 /// "Landing gear" section: layout rows and checks.
 fn landing_gear_html(g: &crate::landing_gear::LandingGearReport) -> String {
     let mut h = String::from("<h2>Landing gear</h2><table>");
@@ -861,6 +906,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             if let Some(g) = &s.landing_gear {
                 h.push_str(&landing_gear_html(g));
+            }
+            if let Some(sr) = &s.solar {
+                h.push_str(&solar_html(sr));
             }
             if let Some(e) = &s.engine {
                 h.push_str(&engine_html(e));
