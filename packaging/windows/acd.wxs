@@ -98,9 +98,8 @@
           <Extension Id="avides" ContentType="application/x-avides">
             <Verb Id="open" Command="Open" Argument="&quot;%1&quot;" TargetProperty="ACDUIEXE" />
           </Extension>
-          <Extension Id="acdx" ContentType="application/x-avides">
-            <Verb Id="open" Command="Open" Argument="&quot;%1&quot;" TargetProperty="ACDUIEXE" />
-          </Extension>
+          <!-- Earlier .acdx name: same ProgId, so it shares the open verb above. -->
+          <Extension Id="acdx" ContentType="application/x-avides" />
         </ProgId>
         <RegistryValue Root="HKLM" Key="Software\BennyGodwinM\AircraftConstraintDesigner" Name="acdx" Type="integer" Value="1" KeyPath="yes" />
       </Component>
