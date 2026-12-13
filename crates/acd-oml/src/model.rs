@@ -361,6 +361,10 @@ pub struct Airframe {
     pub surfaces: Vec<Surface>,
     pub bodies: Vec<Body>,
     pub rotors: Vec<Rotor>,
+    /// Optional blade stations: propeller and tilting rotors are meshed with lofted blades
+    /// instead of a flat disk (see `blades::BladeSet`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blades: Option<crate::blades::BladeSet>,
     pub gear: Vec<GearLeg>,
     pub masses: Vec<MassItem>,
     pub compartments: Vec<Compartment>,

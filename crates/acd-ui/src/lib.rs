@@ -195,19 +195,23 @@ struct App {
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let mut project = Project::from_toml(EXAMPLE).expect("bundled example is valid");
-        // Screenshot and demo aid: ACD_UI_PROJECT=<file.toml> starts with that project.
-        if let Some(p) = std::env::var_os("ACD_UI_PROJECT") {
-            match std::fs::read_to_string(&p)
-                .map_err(|e| e.to_string())
-                .and_then(|t| Project::from_toml(&t).map_err(|e| e.to_string()))
-            {
-                Ok(loaded) => project = loaded,
-                Err(e) => eprintln!("ACD_UI_PROJECT: {e}"),
+        // Screenshot and demo aid: ACD_UI_PROJECT=<file.toml> starts with that project. A file that
+        // cannot be loaded is reported in the status bar (and on stderr), never silently ignored.
+        let mut env_status = None;
+        match env_project(std::env::var_os("ACD_UI_PROJECT").as_deref()) {
+            EnvProject::Unset => {}
+            EnvProject::Loaded(loaded, msg) => {
+                project = *loaded;
+                env_status = Some(msg);
+            }
+            EnvProject::Failed(msg) => {
+                eprintln!("{msg}");
+                env_status = Some(msg);
             }
         }
         let mut tab = Tab::Overview;
         let mut path_text = String::new();
-        let mut status = "Example project loaded.".to_string();
+        let mut status = env_status.unwrap_or_else(|| "Example project loaded.".to_string());
         // Browser: pick up where the last visit left off.
         #[cfg(target_arch = "wasm32")]
         if let Some(p) =
@@ -1574,6 +1578,34 @@ fn is_project_path(p: &std::path::Path) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("toml"))
 }
 
+/// Outcome of the `ACD_UI_PROJECT` environment variable at startup.
+#[derive(Debug)]
+enum EnvProject {
+    Unset,
+    /// The project and a status-bar message.
+    Loaded(Box<Project>, String),
+    /// Why the file could not be used; the bundled example stays loaded.
+    Failed(String),
+}
+
+fn env_project(path: Option<&std::ffi::OsStr>) -> EnvProject {
+    let Some(path) = path else {
+        return EnvProject::Unset;
+    };
+    let p = std::path::Path::new(path);
+    match read_project(p) {
+        Ok(project) => EnvProject::Loaded(
+            Box::new(project),
+            format!("Loaded {} (ACD_UI_PROJECT)", p.display()),
+        ),
+        Err(e) => EnvProject::Failed(format!(
+            "ACD_UI_PROJECT {} could not be loaded, showing the bundled example instead: {}",
+            p.display(),
+            e.replace('\n', " ")
+        )),
+    }
+}
+
 fn read_project(path: &std::path::Path) -> Result<Project, String> {
     std::fs::read_to_string(path)
         .map_err(|e| e.to_string())
@@ -1675,6 +1707,41 @@ fn app_icon() -> egui::IconData {
 #[cfg(test)]
 mod start_tests {
     use super::*;
+
+    #[test]
+    fn bad_ui_project_is_reported_not_swallowed() {
+        let dir = std::env::temp_dir().join(format!("acd-ui-env-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // A fragment with only [loads] lacks the required tables (aero, propulsion, ...).
+        let frag = dir.join("fragment.toml");
+        std::fs::write(&frag, "name = \"x\"\n[loads]\nvc_eas_ms = 60.0\n").unwrap();
+        match env_project(Some(frag.as_os_str())) {
+            EnvProject::Failed(m) => {
+                assert!(
+                    m.contains("ACD_UI_PROJECT") && m.contains("fragment.toml"),
+                    "{m}"
+                );
+                assert!(m.contains("missing field `aero`"), "{m}");
+                assert!(m.contains("bundled example"), "{m}");
+            }
+            o => panic!("expected failure, got {o:?}"),
+        }
+        match env_project(Some(dir.join("nope.toml").as_os_str())) {
+            EnvProject::Failed(m) => assert!(m.contains("nope.toml"), "{m}"),
+            o => panic!("expected failure, got {o:?}"),
+        }
+        let ok = dir.join("ok.toml");
+        std::fs::write(&ok, include_str!("../../../examples/loads_light.toml")).unwrap();
+        match env_project(Some(ok.as_os_str())) {
+            EnvProject::Loaded(p, m) => {
+                assert!(p.loads.is_some());
+                assert!(m.starts_with("Loaded "), "{m}");
+            }
+            o => panic!("expected load, got {o:?}"),
+        }
+        assert!(matches!(env_project(None), EnvProject::Unset));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn argv_is_tab_or_path() {

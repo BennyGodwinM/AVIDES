@@ -8,6 +8,7 @@ pub mod compliance;
 pub mod component_weights;
 pub mod constraints;
 pub mod cost;
+pub mod depth;
 pub mod engine_catalog;
 pub mod environment;
 pub mod explain;
