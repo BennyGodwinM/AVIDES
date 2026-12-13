@@ -1,1 +1,0 @@
-The pyCycle analysis tool gains a two-spool high-bypass turbofan architecture (`[tools.pycycle] architecture = "turbofan"`, automatic for `high_bypass` projects) with `bpr` and `fan_pr` options, reporting the same lapse and TSFC table against the project's lapse model and mission sfc.
