@@ -807,6 +807,13 @@ fn build(r: &ReportInput, o: &ReviewOptions, a: &Analysis) -> Pkg {
                 pct(z.fixed),
             ],
         ];
+        if z.growth > 0.0 {
+            rows.push(vec![
+                "Weight growth margin".into(),
+                u.fmt(Dim::Mass, z.growth),
+                pct(z.growth),
+            ]);
+        }
         if z.lift_system > 0.0 {
             rows.push(vec![
                 "Lift system".into(),

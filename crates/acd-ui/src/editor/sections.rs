@@ -1920,6 +1920,82 @@ pub fn cost(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     false
 }
 
+// ------------------------------------------------------------- technology
+
+/// `[technology]`: component mass multipliers and the weight-growth margin (Raymer sec. 15.3).
+pub fn technology(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    let mut t = p.technology.unwrap_or_default();
+    let before = t;
+    let sum = if t.is_identity() {
+        "none".to_string()
+    } else {
+        format!(
+            "structure x{:.2} · growth {:.1} %",
+            t.structure_factor,
+            100.0 * t.growth_margin
+        )
+    };
+    card(
+        ui,
+        "sec_technology",
+        "Technology and weight margin",
+        &sum,
+        false,
+        |ui| {
+            let ch = &mut false;
+            let none = U::None;
+            grid(ui, "g_technology", |ui| {
+                *ch |= row(ui, "Structure factor", "weights.technology", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/technology/structure_factor",
+                        &mut t.structure_factor,
+                        spec(none, Rule::Pos).typ(0.8, 1.2),
+                    )
+                });
+                *ch |= row(ui, "Propulsion factor", "weights.technology", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/technology/propulsion_factor",
+                        &mut t.propulsion_factor,
+                        spec(none, Rule::Pos).typ(0.8, 1.2),
+                    )
+                });
+                *ch |= row(ui, "Systems factor", "weights.technology", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/technology/systems_factor",
+                        &mut t.systems_factor,
+                        spec(none, Rule::Pos).typ(0.8, 1.2),
+                    )
+                });
+                *ch |= row(ui, "Growth margin", "weights.technology", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/technology/growth_margin",
+                        &mut t.growth_margin,
+                        spec(none, Rule::NonNeg).typ(0.03, 0.15),
+                    )
+                });
+            });
+            hint(
+            ui,
+            "Factors scale the wing, engine and fixed-fraction masses of the simple weight model; the margin is a fraction of empty weight added in every model. Raymer sec. 15.3 and Table 15.4. Stored as [technology].",
+        );
+            *ch
+        },
+    );
+    if t != before {
+        p.technology = if t.is_identity() { None } else { Some(t) };
+        return true;
+    }
+    false
+}
+
 // ----------------------------------------------------------- layout/weights
 
 fn overrides_ui(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {

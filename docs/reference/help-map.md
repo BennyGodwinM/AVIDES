@@ -23,6 +23,7 @@ them. The site lives at <https://bennygodwinm.github.io/Constraint-Optimization/
 | Optimize button (top bar), Cancel | `workflow/optimizing.html#running-it-from-the-app` |
 | Requirements sets (Editor) | `workflow/requirements-presets.html` |
 | Program cost (Editor) | `workflow/program-cost.html` |
+| Technology and weight margin (Editor) | `workflow/technology-factors.html` |
 | Climb gradient, Balanced field constraints | `theory/far-constraints.html` |
 | Tools tab | `getting-started/tour.html#tab-tools` and `external-tools/index.html` |
 | Reports tab | `getting-started/tour.html#tab-reports` and `workflow/reports.html` |

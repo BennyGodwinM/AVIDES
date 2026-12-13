@@ -25,6 +25,7 @@ pub mod solve;
 pub mod stability;
 pub mod stores;
 pub mod survivability;
+pub mod technology;
 pub mod units;
 pub mod weights;
 

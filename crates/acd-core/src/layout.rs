@@ -377,6 +377,8 @@ impl<'de> Deserialize<'de> for Layout {
 #[derive(Clone, Debug, Serialize)]
 pub struct ResolvedLayout {
     pub deltas: Deltas,
+    /// Technology factors and growth margin (`[technology]`); identity when absent.
+    pub tech: crate::technology::Technology,
     /// Lift-system mass as a fraction of W0 (added to the empty weight).
     pub lift_system_fraction: f64,
     /// Hover requirement as a floor on installed T/W (or P/W): `(name, value)`.
@@ -389,6 +391,7 @@ impl Default for ResolvedLayout {
     fn default() -> Self {
         ResolvedLayout {
             deltas: Deltas::default(),
+            tech: Default::default(),
             lift_system_fraction: 0.0,
             hover_floor: None,
             extra_constraints: Vec::new(),
@@ -399,6 +402,7 @@ impl Default for ResolvedLayout {
 impl ResolvedLayout {
     pub fn is_identity(&self) -> bool {
         self.deltas == Deltas::default()
+            && self.tech.is_identity()
             && self.lift_system_fraction == 0.0
             && self.hover_floor.is_none()
             && self.extra_constraints.is_empty()
@@ -581,6 +585,7 @@ impl Layout {
         d.empty_weight_factor = o.empty_weight_factor.unwrap_or(d.empty_weight_factor);
         ResolvedLayout {
             deltas: d,
+            tech: Default::default(),
             lift_system_fraction: o.lift_system_fraction.unwrap_or(fraction),
             hover_floor: floor,
             extra_constraints: extra,
