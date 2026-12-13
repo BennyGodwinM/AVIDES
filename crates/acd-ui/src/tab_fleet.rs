@@ -139,6 +139,11 @@ pub struct State {
     ascending: bool,
     selected: Option<String>,
     show_check: bool,
+    /// Diagram overlay: draw historical aircraft, and of which class (None: pick from the engine type).
+    pub ov_on: bool,
+    pub ov_class: Option<Class>,
+    /// Buildup card: class to compare with (None: all fixed-wing aircraft with the same engine type).
+    bu_class: Option<Class>,
 }
 
 impl Default for State {
@@ -162,6 +167,9 @@ impl Default for State {
             ascending: true,
             selected: None,
             show_check: true,
+            ov_on: false,
+            ov_class: None,
+            bu_class: None,
         }
     }
 }
@@ -850,6 +858,57 @@ fn verdict_color(v: Verdict, p: &theme::Pal) -> Color32 {
     }
 }
 
+/// Percentile bars with verdicts, shared by the tab and the Buildup card.
+fn check_rows(ui: &mut egui::Ui, rows: &[MetricCheck], u: UnitSystem) {
+    let p = theme::pal(ui.ctx());
+    for r in rows {
+        ui.horizontal(|ui| {
+            ui.add_sized([150.0, 16.0], egui::Label::new(r.metric.label()));
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(260.0, 14.0), egui::Sense::hover());
+            let pt = ui.painter();
+            pt.rect_filled(rect, 3.0, p.border);
+            let lo = rect.left() + rect.width() * 0.10;
+            let hi = rect.left() + rect.width() * 0.90;
+            pt.rect_filled(
+                egui::Rect::from_min_max(egui::pos2(lo, rect.top()), egui::pos2(hi, rect.bottom())),
+                3.0,
+                p.accent.gamma_multiply(0.22),
+            );
+            let x = rect.left() + rect.width() * (r.percentile / 100.0) as f32;
+            pt.circle_filled(
+                egui::pos2(x, rect.center().y),
+                6.0,
+                verdict_color(r.verdict, &p),
+            );
+            ui.label(
+                RichText::new(format!("{:.0}% below", r.percentile.clamp(0.0, 100.0))).strong(),
+            );
+            ui.label(
+                RichText::new(r.verdict.label())
+                    .strong()
+                    .color(verdict_color(r.verdict, &p)),
+            );
+            let (k, unit) = display(r.metric, u);
+            let unit = if unit == "-" { String::new() } else { unit };
+            ui.label(
+                RichText::new(format!("median {} {unit}", fmt_val(r.median * k)))
+                    .small()
+                    .weak(),
+            )
+            .on_hover_text(format!(
+                "Design {} {unit}; {} peers; middle 80% {} to {}; range {} to {}; nearest peer: {}",
+                fmt_val(r.value * k),
+                r.n,
+                fmt_val(r.p10 * k),
+                fmt_val(r.p90 * k),
+                fmt_val(r.min * k),
+                fmt_val(r.max * k),
+                r.nearest
+            ));
+        });
+    }
+}
+
 fn check_card(
     st: &mut State,
     ui: &mut egui::Ui,
@@ -857,7 +916,6 @@ fn check_card(
     propeller: Option<bool>,
     u: UnitSystem,
 ) {
-    let p = theme::pal(ui.ctx());
     let mut flt = st.filter();
     let default = default_peers(propeller.unwrap_or(false));
     if flt.classes.is_empty() {
@@ -889,51 +947,7 @@ fn check_card(
             .small()
             .weak(),
         );
-        for r in &rows {
-            ui.horizontal(|ui| {
-                ui.add_sized([150.0, 16.0], egui::Label::new(r.metric.label()));
-                let (rect, _) = ui.allocate_exact_size(egui::vec2(260.0, 14.0), egui::Sense::hover());
-                let pt = ui.painter();
-                pt.rect_filled(rect, 3.0, p.border);
-                let lo = rect.left() + rect.width() * 0.10;
-                let hi = rect.left() + rect.width() * 0.90;
-                pt.rect_filled(
-                    egui::Rect::from_min_max(egui::pos2(lo, rect.top()), egui::pos2(hi, rect.bottom())),
-                    3.0,
-                    p.accent.gamma_multiply(0.22),
-                );
-                let x = rect.left() + rect.width() * (r.percentile / 100.0) as f32;
-                pt.circle_filled(egui::pos2(x, rect.center().y), 6.0, verdict_color(r.verdict, &p));
-                ui.label(
-                    RichText::new(format!("{:.0}% below", r.percentile.clamp(0.0, 100.0))).strong(),
-                );
-                ui.label(
-                    RichText::new(r.verdict.label())
-                        .strong()
-                        .color(verdict_color(r.verdict, &p)),
-                );
-                let (k, unit) = display(r.metric, u);
-                let unit = if unit == "-" { String::new() } else { unit };
-                ui.label(
-                    RichText::new(format!(
-                        "median {} {unit}",
-                        fmt_val(r.median * k)
-                    ))
-                    .small()
-                    .weak(),
-                )
-                .on_hover_text(format!(
-                    "Design {} {unit}; {} peers; middle 80% {} to {}; range {} to {}; nearest peer: {}",
-                    fmt_val(r.value * k),
-                    r.n,
-                    fmt_val(r.p10 * k),
-                    fmt_val(r.p90 * k),
-                    fmt_val(r.min * k),
-                    fmt_val(r.max * k),
-                    r.nearest
-                ));
-            });
-        }
+        check_rows(ui, &rows, u);
     });
 }
 
@@ -1066,6 +1080,201 @@ fn table_card(st: &mut State, ui: &mut egui::Ui, shown: &[&Aircraft], u: UnitSys
     });
 }
 
+// ---------------------------------------------------------------------------------------------
+// Diagram overlay and Buildup card (used by tab_diagram).
+// ---------------------------------------------------------------------------------------------
+
+/// Class shown by default on the diagram: fighters for jets, light singles for propellers.
+fn auto_class(power_axis: bool) -> Class {
+    if power_axis {
+        Class::GaSingle
+    } else {
+        Class::Fighter
+    }
+}
+
+fn overlay_class(st: &State, power_axis: bool) -> Class {
+    st.ov_class.unwrap_or_else(|| auto_class(power_axis))
+}
+
+/// The diagram's metric on the y axis.
+fn axis_metric(power_axis: bool) -> Metric {
+    if power_axis {
+        Metric::PowerToWeight
+    } else {
+        Metric::ThrustToWeight
+    }
+}
+
+/// Check box and class picker above the diagram.
+pub fn overlay_bar(st: &mut State, ui: &mut egui::Ui, power_axis: bool) {
+    let cl = overlay_class(st, power_axis);
+    let n = st
+        .db
+        .filter(&Filter::class(cl))
+        .filter(|a| a.wing_loading().is_some() && axis_metric(power_axis).value(a).is_some())
+        .count();
+    ui.horizontal_wrapped(|ui| {
+        ui.checkbox(&mut st.ov_on, "Historical aircraft")
+            .on_hover_text("Show real aircraft of one class as translucent points on this diagram (approximate public data).");
+        ui.add_enabled_ui(st.ov_on, |ui| {
+            egui::ComboBox::from_id_salt("fleet_overlay_class")
+                .selected_text(format!("{} ({n})", cl.label()))
+                .show_ui(ui, |ui| {
+                    if ui
+                        .selectable_label(st.ov_class.is_none(), "Automatic (from the engine type)")
+                        .clicked()
+                    {
+                        st.ov_class = None;
+                    }
+                    for (c, _) in st.db.class_counts() {
+                        let has = st
+                            .db
+                            .filter(&Filter::class(c))
+                            .any(|a| a.wing_loading().is_some() && axis_metric(power_axis).value(a).is_some());
+                        if has && ui.selectable_label(st.ov_class == Some(c), c.label()).clicked() {
+                            st.ov_class = Some(c);
+                        }
+                    }
+                });
+        });
+        crate::help::tip(ui, "fleet.overlay");
+    });
+}
+
+/// Points of the chosen class (plot coordinates: W/S in display units, T/W or P/W as is) inside the
+/// plot window, as `(aircraft, x, y)`.
+pub fn overlay_points(
+    st: &State,
+    power_axis: bool,
+    kx: f64,
+    x_max: f64,
+    y_max: f64,
+) -> Vec<(&Aircraft, f64, f64)> {
+    if !st.ov_on {
+        return Vec::new();
+    }
+    let m = axis_metric(power_axis);
+    let cl = overlay_class(st, power_axis);
+    st.db
+        .aircraft
+        .iter()
+        .filter(|a| a.class == cl)
+        .filter_map(|a| Some((a, a.wing_loading()? * kx, m.value(a)?)))
+        .filter(|(_, x, y)| *x <= x_max && *y <= y_max)
+        .collect()
+}
+
+/// Draw the overlay and return the aircraft nearest the pointer when it is within reach.
+pub fn draw_overlay<'a>(
+    pu: &mut egui_plot::PlotUi,
+    pts: &[(&'a Aircraft, f64, f64)],
+    class: Class,
+    count_all: usize,
+) -> Option<&'a Aircraft> {
+    if pts.is_empty() {
+        return None;
+    }
+    let v: Vec<[f64; 2]> = pts.iter().map(|q| [q.1, q.2]).collect();
+    pu.points(
+        Points::new(
+            format!(
+                "historical {} ({} of {count_all})",
+                class.label(),
+                pts.len()
+            ),
+            PlotPoints::from(v),
+        )
+        .shape(class_shape(class))
+        .radius(5.0_f32)
+        .color(class_color(class).gamma_multiply(0.75)),
+    );
+    let pc = pu.pointer_coordinate()?;
+    let t = pu.transform();
+    let ps = t.position_from_point(&pc);
+    let mut best: (f32, Option<&Aircraft>) = (f32::MAX, None);
+    for q in pts {
+        let d = t
+            .position_from_point(&PlotPoint::new(q.1, q.2))
+            .distance(ps);
+        if d < best.0 {
+            best = (d, Some(q.0));
+        }
+    }
+    (best.0 < 12.0).then_some(best.1).flatten()
+}
+
+/// Number of aircraft of the overlay class that have both loadings (for the "n of N" label).
+pub fn overlay_total(st: &State, power_axis: bool) -> usize {
+    let m = axis_metric(power_axis);
+    st.db
+        .filter(&Filter::class(overlay_class(st, power_axis)))
+        .filter(|a| a.wing_loading().is_some() && m.value(a).is_some())
+        .count()
+}
+
+pub fn overlay_class_of(st: &State, power_axis: bool) -> Class {
+    overlay_class(st, power_axis)
+}
+
+/// Tooltip text for a hovered historical aircraft.
+pub fn overlay_tip(ui: &mut egui::Ui, a: &Aircraft, u: UnitSystem) {
+    aircraft_tip(ui, a, u);
+}
+
+/// "Design vs fleet" card for the Buildup tab: percentiles of the sized design among the aircraft of
+/// one class (or all fixed-wing aircraft with the same engine type).
+pub fn buildup_card(st: &mut State, ui: &mut egui::Ui, s: &acd_core::Solution, u: UnitSystem) {
+    let Some(d) = DesignMetrics::from_solution(s) else {
+        return;
+    };
+    let power_axis = s.axis_label.starts_with("P/W");
+    let mut flt = default_peers(power_axis);
+    if let Some(c) = st.bu_class {
+        flt.classes = vec![c];
+    }
+    let rows = check_design(&st.db, &flt, &d);
+    let peers = st.db.filter(&flt).count();
+    theme::card_frame(ui.ctx()).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.horizontal(|ui| {
+            theme::card_title(ui, "Design vs historical aircraft");
+            crate::help::tip(ui, "fleet.percentile");
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Compare with");
+            egui::ComboBox::from_id_salt("fleet_buildup_class")
+                .selected_text(
+                    st.bu_class
+                        .map_or("all fixed-wing, same engine type".to_string(), |c| {
+                            c.label().to_string()
+                        }),
+                )
+                .show_ui(ui, |ui| {
+                    if ui.selectable_label(st.bu_class.is_none(), "All fixed-wing, same engine type").clicked() {
+                        st.bu_class = None;
+                    }
+                    for (c, _) in st.db.class_counts() {
+                        if ui.selectable_label(st.bu_class == Some(c), c.label()).clicked() {
+                            st.bu_class = Some(c);
+                        }
+                    }
+                });
+            ui.label(RichText::new(format!("{peers} aircraft")).small().weak());
+        });
+        if rows.is_empty() {
+            ui.label("No peers for this class and engine type.");
+            return;
+        }
+        check_rows(ui, &rows, u);
+        ui.label(
+            RichText::new("Percentile = share of the historical aircraft below your design. Approximate public data; see the Aircraft database tab for sources.")
+                .small()
+                .weak(),
+        );
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1082,6 +1291,21 @@ mod tests {
             .filter(|a| a.class == Class::Fighter)
             .count();
         assert_eq!(shown, fighters);
+    }
+
+    #[test]
+    fn overlay_points_respect_the_plot_window_and_the_toggle() {
+        let mut st = State::default();
+        assert!(overlay_points(&st, false, 1.0, 1e9, 1e9).is_empty());
+        st.ov_on = true;
+        let all = overlay_points(&st, false, 1.0, 1e9, 1e9);
+        assert!(all.len() > 50, "{}", all.len());
+        let some = overlay_points(&st, false, 1.0, 4000.0, 0.5);
+        assert!(!some.is_empty() && some.len() < all.len());
+        assert!(some.iter().all(|(_, x, y)| *x <= 4000.0 && *y <= 0.5));
+        // propeller axis defaults to light singles with P/W
+        let p = overlay_points(&st, true, 1.0, 1e9, 1e9);
+        assert!(p.iter().all(|(a, _, _)| a.class == Class::GaSingle));
     }
 
     #[test]

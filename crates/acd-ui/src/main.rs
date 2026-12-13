@@ -900,13 +900,13 @@ impl eframe::App for App {
                         self.dirty = true;
                     }
                 }
-                Tab::Diagram => tab_diagram::diagram(ui, &self.results, self.units),
+                Tab::Diagram => tab_diagram::diagram(ui, &self.results, self.units, &mut self.fleet),
                 Tab::Surface => {
                     theme::caption(ui, "Height and colour show the objective over wing loading and thrust or power loading; only feasible designs are drawn. Drag to rotate, scroll to zoom.", "surface.reading");
                     let s = &self.results[0].1;
                     surface3d::show(ui, s, self.units, &mut self.view, &mut self.surface_pick);
                 }
-                Tab::Buildup => tab_diagram::buildup(ui, &self.results, self.units),
+                Tab::Buildup => tab_diagram::buildup(ui, &self.results, self.units, &mut self.fleet),
                 _ => {
                     let c = Ctx {
                         project: &self.project,

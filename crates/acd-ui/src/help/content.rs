@@ -1169,6 +1169,18 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "fleet.overlay",
+        title: "Historical aircraft on the diagram",
+        summary: "Real aircraft of one class drawn as translucent points on the constraint diagram, at their wing loading and thrust or power loading.",
+        effect: "Points far from your design point show where the class has actually lived: a design above every point asks for more thrust than any historical aircraft of that class had; one far to the right has a higher wing loading than any of them. Hover a point for the aircraft and its source. Only points inside the plot window are drawn.",
+        typical: "Jet fighters cluster around W/S 2300 to 6400 N/m2 and T/W 0.3 to 0.6; light piston singles around 500 to 1600 N/m2 and 11 to 19 W/N.",
+        pitfalls: "Historical T/W is the dry static rating at take-off weight; the diagram's loading is the value your sizing needs at sea level, so compare them as a guide, not as a limit. The values are approximate public data.",
+        source: "docs/workflow/aircraft-database.md; Raymer Ch. 5 (matching-diagram comparisons); Roskam Part I Ch. 3.",
+        related: &["fleet.database", "fleet.percentile", "diagram.reading"],
+        doc: "workflow/aircraft-database.md",
+        ..E
+    },
+    Topic {
         key: "fleet.regression",
         title: "Regression and prediction band",
         summary: "A least-squares line through the shown aircraft, straight on the chosen axes (log-log when both axes are logarithmic), with R2, residual sigma and a 95 percent band.",
