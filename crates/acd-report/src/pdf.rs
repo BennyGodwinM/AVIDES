@@ -1225,6 +1225,36 @@ pub fn buildup(r: &ReportInput) -> Vec<u8> {
         8.5,
     );
 
+    let trace = acd_core::requirements::trace(r.project);
+    if !trace.is_empty() {
+        b.section("Requirements traceability");
+        let rows: Vec<Row> = trace
+            .iter()
+            .map(|t| {
+                Row::new(vec![
+                    t.constraint.clone(),
+                    if t.requirement.is_empty() {
+                        t.kind.replace('_', " ")
+                    } else {
+                        t.requirement.clone()
+                    },
+                    t.source.clone(),
+                    t.basis.to_string(),
+                ])
+            })
+            .collect();
+        b.table(
+            &[
+                col("Constraint", cw * 0.34, false),
+                col("Requirement", cw * 0.28, false),
+                col("Source", cw * 0.28, false),
+                col("Basis", cw * 0.10, false),
+            ],
+            &rows,
+            8.0,
+        );
+    }
+
     b.section("Model inputs (SI, as stored in the project)");
     let inputs = flatten_inputs(r.project);
     let half_n = inputs.len().div_ceil(2);

@@ -408,6 +408,106 @@ pub fn apply_far23(
     Ok(out)
 }
 
+/// One constraint of a project with the requirement it traces to, for the reports.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TraceRow {
+    pub constraint: String,
+    /// Constraint type as written in the project file (`takeoff_roll`, `climb_gradient`, ...).
+    pub kind: &'static str,
+    /// Requirement or definition title from the library; empty when the name cites a regulation only.
+    pub requirement: String,
+    /// "MIL-STD-3013 3.2.8 (PDF p. 28)", "FAR 25.121", or "user-defined".
+    pub source: String,
+    /// `spec`, `derived`, `book`, `program`, `regulation` or `user`.
+    pub basis: &'static str,
+}
+
+fn kind_tag(k: &ConstraintKind) -> &'static str {
+    match k {
+        ConstraintKind::Cruise { .. } => "cruise",
+        ConstraintKind::Turn { .. } => "turn",
+        ConstraintKind::Climb { .. } => "climb",
+        ConstraintKind::SpecificExcessPower { .. } => "specific_excess_power",
+        ConstraintKind::ClimbGradient { .. } => "climb_gradient",
+        ConstraintKind::BalancedField { .. } => "balanced_field",
+        ConstraintKind::TakeoffRoll { .. } => "takeoff_roll",
+        ConstraintKind::LandingRoll { .. } => "landing_roll",
+        ConstraintKind::Stall { .. } => "stall",
+    }
+}
+
+/// The word after `marker` ("MIL-STD-3013 3.2.8" -> "3.2.8"), trailing punctuation removed.
+fn cite_after<'a>(name: &'a str, marker: &str) -> Option<&'a str> {
+    let i = name.find(marker)? + marker.len();
+    let w = name[i..].split_whitespace().next()?;
+    let w = w.trim_end_matches([')', ',', ';', '.']);
+    (!w.is_empty()).then_some(w)
+}
+
+/// Trace every enabled constraint to its source. Constraints written by the requirement presets
+/// carry their citation in the name ("(MIL-STD-3013 3.2.8)", "(FAR 25.121)"); the paragraph is
+/// looked up in the bundled library for the requirement title, basis and PDF page.
+pub fn trace(p: &Project) -> Vec<TraceRow> {
+    let lib = Library::bundled().ok();
+    let mut out = Vec::new();
+    for c in p.constraints.iter().filter(|c| c.enabled) {
+        let mut row = TraceRow {
+            constraint: c.name.clone(),
+            kind: kind_tag(&c.kind),
+            requirement: String::new(),
+            source: "user-defined".into(),
+            basis: "user",
+        };
+        if let Some(para) = cite_after(&c.name, "MIL-STD-3013") {
+            row.source = format!("MIL-STD-3013 {para}");
+            row.basis = "spec";
+            if let Some(lib) = &lib {
+                let hit = lib
+                    .classes
+                    .iter()
+                    .flat_map(|cl| cl.requirement.iter())
+                    .find_map(|r| {
+                        r.source
+                            .iter()
+                            .find(|s| s.doc == "mil-std-3013" && s.para == para)
+                            .map(|s| (r.title.clone(), r.basis, s.pdf_page))
+                    })
+                    .or_else(|| {
+                        lib.rules.iter().find_map(|r| {
+                            r.source
+                                .iter()
+                                .find(|s| s.doc == "mil-std-3013" && s.para == para)
+                                .map(|s| (r.title.clone(), r.basis, s.pdf_page))
+                        })
+                    });
+                if let Some((title, basis, page)) = hit {
+                    row.requirement = title;
+                    row.basis = match basis {
+                        acd_requirements::Basis::Spec => "spec",
+                        acd_requirements::Basis::Textbook => "book",
+                        acd_requirements::Basis::Derived => "derived",
+                        acd_requirements::Basis::Typical => "program",
+                    };
+                    if page > 0 {
+                        row.source = format!("MIL-STD-3013 {para} (PDF p. {page})");
+                    }
+                }
+            }
+        } else if c.name.contains("MIL-STD-3013") {
+            row.source = "MIL-STD-3013 (definition of the case)".into();
+            row.basis = "spec";
+        } else if let Some(r) = cite_after(&c.name, "FAR") {
+            row.source = format!("FAR {r}");
+            row.basis = "regulation";
+        } else if let Some(r) = cite_after(&c.name, "CS") {
+            row.source = format!("CS {r}");
+            row.basis = "regulation";
+        }
+        out.push(row);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -482,5 +582,21 @@ mod tests {
             .find(|c| c.name.contains("turbine climb"))
             .unwrap();
         assert!((hot.delta_isa - 22.1).abs() < 0.3, "{}", hot.delta_isa);
+    }
+
+    #[test]
+    fn trace_finds_the_spec_paragraph_and_regulation_cites() {
+        let mut p = crate::library::instantiate_by_id("transport", &Default::default()).unwrap();
+        apply_mil3013(&mut p, "transport").unwrap();
+        apply_far25(&mut p, 2).unwrap();
+        let rows = trace(&p);
+        let spec = rows
+            .iter()
+            .find(|r| r.source.starts_with("MIL-STD-3013"))
+            .expect("a spec-cited row");
+        assert_eq!(spec.basis, "spec");
+        assert!(spec.source.contains("PDF p."), "{}", spec.source);
+        assert!(!spec.requirement.is_empty());
+        assert!(rows.iter().any(|r| r.source.starts_with("FAR 25.")));
     }
 }
