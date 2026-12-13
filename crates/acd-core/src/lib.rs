@@ -27,6 +27,7 @@ pub mod performance;
 pub mod project;
 pub mod propulsion;
 pub mod propulsion_install;
+pub mod qfd;
 pub mod report;
 pub mod requirements;
 pub mod rotor_requirements;
