@@ -158,11 +158,11 @@ def test_far25_inputs_are_validated():
 
 def test_von_karman_psd_limits_and_normalization():
     """25.341(b)(2): Phi(0) = L/pi, slope -5/3, integral 0..inf = 1 (matches the Rust tests)."""
-    l = st.FAR25_TURB_L_FT * 0.3048
-    assert st.von_karman_phi(0.0, l) == pytest.approx(l / np.pi, rel=1e-12)
-    slope = np.log(st.von_karman_phi(10.0, l) / st.von_karman_phi(1.0, l)) / np.log(10.0)
+    scale = st.FAR25_TURB_L_FT * 0.3048
+    assert st.von_karman_phi(0.0, scale) == pytest.approx(scale / np.pi, rel=1e-12)
+    slope = np.log(st.von_karman_phi(10.0, scale) / st.von_karman_phi(1.0, scale)) / np.log(10.0)
     assert slope == pytest.approx(-5.0 / 3.0, abs=1e-3)
-    assert st.rms_response_sq(lambda om: np.ones_like(om), l) == pytest.approx(1.0, abs=2e-5)
+    assert st.rms_response_sq(lambda om: np.ones_like(om), scale) == pytest.approx(1.0, abs=2e-5)
     assert st.rms_response_sq(lambda om: 4.0 * np.ones_like(om), 100.0) == pytest.approx(4.0, abs=8e-5)
 
 

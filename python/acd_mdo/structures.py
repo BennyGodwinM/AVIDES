@@ -164,13 +164,13 @@ def far25_sigma_ms(ld: dict, v, vc, vd):
     return u * (1.0 - 0.5 * t)
 
 
-def von_karman_phi(omega, l):
+def von_karman_phi(omega, scale):
     """``loads::von_karman_phi``: normalized von Karman PSD per rad/length (integral 0..inf is 1)."""
-    x = VK_K * l * omega
-    return l / np.pi * (1.0 + 8.0 / 3.0 * x * x) / (1.0 + x * x) ** (11.0 / 6.0)
+    x = VK_K * scale * omega
+    return scale / np.pi * (1.0 + 8.0 / 3.0 * x * x) / (1.0 + x * x) ** (11.0 / 6.0)
 
 
-def rms_response_sq(h2, l):
+def rms_response_sq(h2, scale):
     """``loads::rms_response_sq``: ``A^2 = int h2(Omega) Phi(Omega) dOmega`` of 25.341(b)(2).
 
     ``h2`` maps an array of spatial frequencies (rad/length) to ``|H|^2`` (complex-step safe: no
@@ -179,10 +179,10 @@ def rms_response_sq(h2, l):
     lx0, lx1 = np.log(TURB_X_MIN), np.log(TURB_X_MAX)
     dl = (lx1 - lx0) / TURB_N
     x = np.exp(lx0 + dl * np.arange(TURB_N + 1))
-    om = x / (VK_K * l)
-    f = h2(om) * von_karman_phi(om, l) * om
+    om = x / (VK_K * scale)
+    f = h2(om) * von_karman_phi(om, scale) * om
     total = (np.sum(f) - 0.5 * (f[0] + f[-1])) * dl
-    om_max = TURB_X_MAX / (VK_K * l)
+    om_max = TURB_X_MAX / (VK_K * scale)
     tail = 4.0 / (np.pi * VK_K) * TURB_X_MAX ** (-2.0 / 3.0)
     return total + h2(np.array([om_max]))[0] * tail
 
