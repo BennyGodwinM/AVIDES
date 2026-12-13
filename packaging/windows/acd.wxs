@@ -29,6 +29,8 @@
         <Directory Id="RuntimeDir" Name="runtime" />
         <Directory Id="EngineDir" Name="engine" />
         <Directory Id="ToolsDir" Name="tools">
+          <Directory Id="Su2Dir" Name="su2" />
+          <Directory Id="GmshDir" Name="gmsh" />
           <Directory Id="AvlDir" Name="avl" />
           <Directory Id="XfoilDir" Name="xfoil" />
         </Directory>
@@ -57,10 +59,10 @@
     </ComponentGroup>
 
     <!-- SU2 and Gmsh as separate programs (tools\su2, tools\gmsh), found by acd next to the exes. -->
-    <ComponentGroup Id="CfdToolFiles" Directory="ToolsDir">
-      <Files Include="$(var.Source)\tools\su2\**" />
-      <Files Include="$(var.Source)\tools\gmsh\**" />
-      <Files Include="$(var.Source)\tools\THIRD-PARTY-NOTICES.txt" />
+    <ComponentGroup Id="CfdToolFiles">
+      <Files Directory="Su2Dir" Include="$(var.Source)\tools\su2\**" />
+      <Files Directory="GmshDir" Include="$(var.Source)\tools\gmsh\**" />
+      <Files Directory="ToolsDir" Include="$(var.Source)\tools\THIRD-PARTY-NOTICES.txt" />
     </ComponentGroup>
 
     <!-- AVL and XFOIL (GPL) as separate programs, in tools\avl and tools\xfoil: same ToolsDir, own feature. -->
