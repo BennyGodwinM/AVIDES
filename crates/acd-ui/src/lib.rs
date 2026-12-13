@@ -8,12 +8,15 @@ mod tab_diagram;
 mod tab_editor;
 mod tab_loads;
 mod tab_mdo;
+mod tab_oml;
+mod tab_oml_view;
 mod tab_overview;
 mod tab_pareto;
 mod tab_prop;
 mod tab_report;
 mod tab_requirements;
 mod tab_tools;
+mod tab_uncertainty;
 mod tab_versions;
 mod theme;
 mod touch;
@@ -74,15 +77,17 @@ enum Tab {
     Buildup,
     Loads,
     Pareto,
+    Uncertainty,
     Optimizer,
     Tools,
     Propeller,
+    Layout,
     Report,
     Versions,
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 13] = [
+    const ALL: [(Tab, &'static str); 15] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
@@ -91,9 +96,11 @@ impl Tab {
         (Tab::Buildup, "Buildup"),
         (Tab::Loads, "Loads and structures"),
         (Tab::Pareto, "Trade study"),
+        (Tab::Uncertainty, "Uncertainty"),
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
         (Tab::Propeller, "Propeller"),
+        (Tab::Layout, "Layout / OML"),
         (Tab::Report, "Reports"),
         (Tab::Versions, "Versions"),
     ];
@@ -151,11 +158,13 @@ struct App {
     surface_pick: Option<(f64, f64)>,
     pareto: tab_pareto::State,
     versions: tab_versions::State,
+    uncertainty: tab_uncertainty::State,
     mdo: tab_mdo::State,
     updater: updater::Updater,
     tools: tab_tools::State,
     prop: tab_prop::State,
     report: tab_report::State,
+    oml: tab_oml::State,
     requirements: tab_requirements::State,
     loads: tab_loads::State,
     overview: tab_overview::State,
@@ -194,6 +203,14 @@ impl App {
         let mut tab = Tab::Overview;
         let mut path_text = String::new();
         let mut status = "Example project loaded.".to_string();
+        // Browser: pick up where the last visit left off.
+        #[cfg(target_arch = "wasm32")]
+        if let Some(p) =
+            plat::web::local_get("avides.project").and_then(|t| Project::from_toml(&t).ok())
+        {
+            project = p;
+            status = "Restored your last project from this browser.".into();
+        }
         match startup_arg(std::env::args().nth(1).as_deref()) {
             StartArg::Tab(t) => tab = t,
             StartArg::Project(path) => match read_project(&path) {
@@ -255,6 +272,7 @@ impl App {
             surface_pick: None,
             pareto: Default::default(),
             versions: Default::default(),
+            uncertainty: Default::default(),
             mdo: Default::default(),
             updater: updater::Updater::start(
                 std::env::var_os("ACD_UI_SELFTEST").is_some() || touch::forced(),
@@ -262,6 +280,7 @@ impl App {
             tools: Default::default(),
             prop: Default::default(),
             report: Default::default(),
+            oml: Default::default(),
             requirements: Default::default(),
             loads: Default::default(),
             overview: Default::default(),
@@ -366,7 +385,7 @@ impl App {
     /// Choose a project file and load it (Windows and macOS only; elsewhere the path box is used).
     fn open_dialog(&mut self, ctx: &egui::Context) {
         #[cfg(target_arch = "wasm32")]
-        plat::web::pick(self.inbox.clone(), ctx.clone(), &["acdx", "toml"]);
+        plat::web::pick(self.inbox.clone(), ctx.clone(), &["avides", "acdx", "toml"]);
         #[cfg(not(target_arch = "wasm32"))]
         let _ = ctx;
         #[cfg(any(windows, target_os = "macos"))]
@@ -453,7 +472,7 @@ impl App {
         p.units = self.units;
         self.status = match toml::to_string_pretty(&p) {
             Ok(t) => {
-                plat::web::download("project.acdx", t.into_bytes());
+                plat::web::download("project.avides", t.into_bytes());
                 "Project downloaded.".into()
             }
             Err(e) => format!("Could not save project: {e}"),
@@ -528,6 +547,15 @@ impl App {
     }
 
     fn request_solve(&mut self) {
+        // Browser: keep the latest project in localStorage so a reload or a return visit restores it.
+        #[cfg(target_arch = "wasm32")]
+        {
+            let mut p = self.project.clone();
+            p.units = self.units;
+            if let Ok(t) = toml::to_string_pretty(&p) {
+                plat::web::local_set("avides.project", &t);
+            }
+        }
         self.generation += 1;
         self.worker.post(Request {
             generation: self.generation,
@@ -572,10 +600,10 @@ impl App {
                 }
                 #[cfg(target_arch = "wasm32")]
                 {
-                    if ui.button("Open…").on_hover_text("Open a .acdx or .toml project from this device").clicked() {
-                        plat::web::pick(self.inbox.clone(), ui.ctx().clone(), &["acdx", "toml"]);
+                    if ui.button("Open…").on_hover_text("Open an .avides (or older .acdx / .toml) project from this device").clicked() {
+                        plat::web::pick(self.inbox.clone(), ui.ctx().clone(), &["avides", "acdx", "toml"]);
                     }
-                    if ui.button("Save as…").on_hover_text("Download the project as a .acdx file").clicked() {
+                    if ui.button("Save as…").on_hover_text("Download the project as an .avides file").clicked() {
                         self.download_project();
                     }
                 }
@@ -1298,10 +1326,12 @@ impl eframe::App for App {
         let p = theme::pal(ctx);
         let mut jump = None;
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
+        let mut oml_apply: Option<Option<toml::Value>> = None;
         let mut suggested: Option<(Project, String)> = None;
         let mut eta_apply: Option<f64> = None;
         let mut loads_action: Option<tab_loads::Action> = None;
         let mut versions_action: Option<tab_versions::Action> = None;
+        let mut unc_action = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
             let k = ((now - self.tab_since) / TAB_FADE_S).clamp(0.0, 1.0);
@@ -1356,6 +1386,7 @@ impl eframe::App for App {
                     };
                     match self.tab {
                         Tab::Pareto => tab_pareto::show(&mut self.pareto, ui, &c),
+                        Tab::Uncertainty => unc_action = tab_uncertainty::show(&mut self.uncertainty, ui, &c),
                         Tab::Optimizer => tab_mdo::show(&mut self.mdo, ui, &c),
                         Tab::Tools => {
                             tab_tools::show(&mut self.tools, ui, &c);
@@ -1372,6 +1403,7 @@ impl eframe::App for App {
                                 eta_apply = Some(e);
                             }
                         }
+                        Tab::Layout => oml_apply = tab_oml::show(&mut self.oml, ui, &c),
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
                         Tab::Versions => {
                             let sol = self.results.first().map(|r| &r.1);
@@ -1395,6 +1427,11 @@ impl eframe::App for App {
         if let Some(tab_versions::Action::Restore { project, label }) = versions_action {
             self.set_project(*project, format!("Restored version \"{label}\""));
         }
+        if let Some(tab_uncertainty::Action::SetSpec(spec)) = unc_action {
+            if spec.write_to(&mut self.project).is_ok() {
+                self.status = "Uncertainty inputs stored in the project.".into();
+            }
+        }
         if let Some(a) = loads_action {
             self.status = tab_loads::apply(&mut self.project, a);
         }
@@ -1414,6 +1451,10 @@ impl eframe::App for App {
                 );
                 self.dirty = true;
             }
+        }
+        if let Some(oml) = oml_apply {
+            self.project.oml = oml;
+            self.dirty = true;
         }
         if let Some(polar) = cfd_apply {
             self.versions.auto_snapshot(
@@ -1494,10 +1535,12 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "loads" => StartArg::Tab(Tab::Loads),
         "pareto" => StartArg::Tab(Tab::Pareto),
         "versions" => StartArg::Tab(Tab::Versions),
+        "uncertainty" => StartArg::Tab(Tab::Uncertainty),
         "mdo" => StartArg::Tab(Tab::Optimizer),
         "tools" => StartArg::Tab(Tab::Tools),
         "propeller" => StartArg::Tab(Tab::Propeller),
         "report" => StartArg::Tab(Tab::Report),
+        "oml" | "layout" => StartArg::Tab(Tab::Layout),
         "editor" => StartArg::Tab(Tab::Editor),
         "requirements" => StartArg::Tab(Tab::Requirements),
         "diagram" => StartArg::Tab(Tab::Diagram),
@@ -1599,6 +1642,7 @@ fn lslider(
 }
 
 /// Window icon (256 px RGBA from `assets/icons`).
+#[cfg(not(target_arch = "wasm32"))]
 fn app_icon() -> egui::IconData {
     egui::IconData {
         rgba: include_bytes!("../../../assets/icons/icon-256.rgba").to_vec(),
