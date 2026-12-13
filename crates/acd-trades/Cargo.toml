@@ -1,0 +1,12 @@
+[package]
+name = "acd-trades"
+description = "Sensitivity tornado, carpet plots, growth factors and DOE sweeps for the constraint-analysis engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acd-core = { path = "../acd-core" }
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true

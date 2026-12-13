@@ -8,6 +8,7 @@ mod pareto_cmd;
 mod prop_cmd;
 mod tools_cmd;
 mod trade_cmd;
+mod trades_cmd;
 mod uncertainty_cmd;
 mod versions_cmd;
 use clap::{Parser, Subcommand, ValueEnum};
@@ -218,6 +219,8 @@ enum Cmd {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Sensitivity tornado, carpet plots, growth factors and DOE sweeps.
+    Trades(trades_cmd::TradesArgs),
     /// Uncertainty analysis: seeded Monte Carlo / Latin hypercube over the project's `[uncertainty]` inputs, feasibility of a fixed design and the robust design point.
     Uncertainty(uncertainty_cmd::UncertaintyArgs),
     /// Design snapshots (`<project>.acd-snapshots/`): save, list, show, restore, delete.
@@ -502,6 +505,7 @@ fn run(cli: Cli) -> Result<(), String> {
             Ok(())
         }
         Cmd::Pareto(a) => pareto_cmd::run(a),
+        Cmd::Trades(a) => trades_cmd::run(a),
         Cmd::Trade(a) => trade_cmd::run(a),
         Cmd::Fleet(a) => fleet_cmd::run(a),
         Cmd::Loads { project, json } => {
