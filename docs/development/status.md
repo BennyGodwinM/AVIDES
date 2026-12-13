@@ -76,7 +76,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | OpenMDAO analysis tools (OpenAeroStruct, pyCycle, Dymos, OpenConcept) | {bdg-info}`partial` see [Analysis tools](../analysis-tools.md) |
 | PDR and CDR review packages (`acd review`) | {bdg-success}`available` |
 | Requirements traceability sheet in PDF, HTML and Excel reports | {bdg-success}`available` |
-| Model import from AVL, OpenVSP and XFLR5 (`acd import`, app Import button) | {bdg-info}`partial` AVL verified; OpenVSP and XFLR5 experimental |
+| Model import from AVL, OpenVSP and XFLR5 (`acd import`, app Import button) | {bdg-info}`partial` AVL verified; OpenVSP and XFLR5 experimental; reads twist, airfoils, bodies and VSPAERO reference data, see [Import](../workflow/import.md) |
 | Python scripting API and plugin SDK (`acd_mdo.api`, `acd_mdo.plugins`) | {bdg-success}`available` Python engine only; see [Scripting](../reference/scripting.md) |
 | High-lift buildup (`[high_lift]`, flap and slat CLmax, flap drag) | {bdg-success}`available` see [High lift](../workflow/high-lift.md) |
 | Materials trade (`[materials]`, metal and composite wing box and shell) | {bdg-info}`partial` report only; costs and allowables are placeholders; see [Materials](../workflow/materials.md) |
@@ -88,6 +88,8 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Solar and HALE energy balance (`[solar]`) | {bdg-info}`partial` report only; see [Solar](../workflow/solar.md) |
 | Vertical-lift tab in the app and blade-element rotor check (`acd vtol --bemt`) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
 | Learn tab (`acd learn`: textbook examples with live checks, guided tutorial) | {bdg-success}`available` |
+| Design-check summary (`acd run --strict`, Design checks section in the report) | {bdg-success}`available` see [Design checks](../workflow/design-checks.md) |
+| Decision log (`[[decision]]`, `acd decisions`) and design-space summary | {bdg-success}`available` see [Decisions](../workflow/decisions.md) |
 | Carrier and austere-field checks (`[carrier]`: catapult, arrestment, soft field, CBR) | {bdg-info}`partial` report only; see [Carrier](../workflow/carrier.md) |
 | Infrared signature first look (`[ir_signature]`) | {bdg-info}`partial` report only; see [IR signature](../workflow/ir-signature.md) |
 | CPACS 3.4 export and import for the OML (`acd oml --formats cpacs`, `acd import`) | {bdg-info}`partial` see [Layout and OML](../workflow/layout-and-oml.md) |
