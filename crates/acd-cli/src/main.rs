@@ -36,6 +36,7 @@ enum ComplianceFormat {
 #[derive(Subcommand)]
 enum Cmd {
     /// Solve a project file and print a summary; optionally write reports.
+    #[command(alias = "report")]
     Run {
         project: PathBuf,
         /// Display units (default: the project's own setting).
@@ -50,6 +51,9 @@ enum Cmd {
         /// Include a trade study in the PDF/XLSX reports: comma-separated objectives (w0, empty, fuel, area, thrust, cost).
         #[arg(long)]
         pareto: Option<String>,
+        /// Write the full engineering design report (HTML with contents, LaTeX source, PDF and an Excel data workbook) to --out (default ./report).
+        #[arg(long)]
+        full: bool,
     },
     /// Size a rotorcraft, tiltrotor, lift+cruise or multicopter project (vertical lift).
     Vtol {
@@ -195,6 +199,12 @@ enum Cmd {
     Install {
         project: PathBuf,
         /// Print the report as JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// List the bundled engine catalog (select one with `[propulsion] engine = "<id>"`).
+    Engines {
+        /// Print the catalog as JSON.
         #[arg(long)]
         json: bool,
     },
@@ -444,6 +454,18 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Analyze(a) => acd_mdo::cli::run_analyze(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
+        Cmd::Engines { json } => {
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(acd_core::engine_catalog::catalog())
+                        .map_err(|e| e.to_string())?
+                );
+            } else {
+                print!("{}", acd_core::engine_catalog::list_text());
+            }
+            Ok(())
+        }
         Cmd::Subsystems { project, json } => {
             let p = load(&project)?;
             let ss = p
@@ -689,7 +711,16 @@ fn run(cli: Cli) -> Result<(), String> {
             out,
             format,
             pareto,
+            full,
         } => {
+            let format = if full {
+                Some(match format {
+                    Some(f) => format!("{f},full"),
+                    None => "full".to_string(),
+                })
+            } else {
+                format
+            };
             // Validate the output arguments before solving or printing anything.
             let parsed_formats = match &format {
                 Some(list) => {
@@ -769,6 +800,10 @@ fn run(cli: Cli) -> Result<(), String> {
                     "{}",
                     b.format_table(s.design.as_ref().map(|d| d.sized.empty))
                 );
+            }
+            if let Some(e) = &s.engine {
+                println!();
+                print!("{}", e.render());
             }
             if let Some(sv) = &p.survivability {
                 println!();

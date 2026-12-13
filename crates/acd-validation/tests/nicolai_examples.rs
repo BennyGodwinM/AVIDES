@@ -118,6 +118,7 @@ fn argmin_ws_psf(n: f64) -> f64 {
     let a = aero(0.022, 0.169, 1.6);
     let p = acd_core::propulsion::Propulsion::HighBypass {
         throttle_ratio: 1.07,
+        engine: None,
     };
     let c = constraint(&format!("name='ps'\ntype='specific_excess_power'\naltitude='25000 ft'\nmach=0.8\nn={n}\nps='0 ft/s'"));
     let (mut best, mut at) = (f64::INFINITY, 0.0);

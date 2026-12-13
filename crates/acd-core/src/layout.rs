@@ -596,6 +596,7 @@ mod tests {
     fn conventional_is_identity() {
         let r = Layout::default().resolve(&Propulsion::HighBypass {
             throttle_ratio: 1.07,
+            engine: None,
         });
         assert!(r.is_identity());
     }
