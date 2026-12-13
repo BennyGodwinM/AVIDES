@@ -207,3 +207,30 @@ def test_cli_prints_on_legacy_windows_code_page():
     r = subprocess.run([sys.executable, "-m", "acd_mdo", str(ROOT / "examples" / "fighter.toml")], cwd=ENGINE, capture_output=True, env=env, timeout=300)
     assert r.returncode == 0, r.stderr.decode("utf-8", "replace")
     assert "λ" in r.stdout.decode("utf-8")
+
+
+def test_pyoptsparse_optimizers_report_clear_error_or_work():
+    import pytest
+
+    from acd_mdo import optimize as opt
+
+    caps = opt.capabilities()
+    assert {"SLSQP", "COBYLA", "trust-constr"} <= set(caps["optimizers"])
+    assert set(caps["optimizers"]) | set(caps["unavailable"]) == set(opt.SCIPY_OPTIMIZERS + opt.PYOPTSPARSE_OPTIMIZERS)
+    for name in opt.PYOPTSPARSE_OPTIMIZERS:
+        if name in caps["unavailable"]:
+            with pytest.raises(opt.MdoError, match=f"optimizer {name} is not available"):
+                opt._driver({"optimizer": name, "tol": 1e-6, "maxiter": 10})
+            assert caps["unavailable"][name]
+            assert "Windows" in str(opt.optimizer_status(name)) or "not usable" in str(opt.optimizer_status(name))
+        else:
+            opt._driver({"optimizer": name, "tol": 1e-6, "maxiter": 10})
+
+
+def test_version_lists_capabilities(capsys):
+    import json
+
+    from acd_mdo.__main__ import main
+
+    assert main(["--version"]) == 0
+    assert "SLSQP" in json.loads(capsys.readouterr().out)["capabilities"]["optimizers"]
