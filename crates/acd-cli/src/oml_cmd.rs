@@ -27,9 +27,26 @@ type Writer = fn(&Design) -> Result<Vec<u8>, String>;
 
 /// Format table: (name, file name, writer). Add one line per new format; `report` files
 /// (`json`, `md`) are written separately below.
-const FORMATS: &[(&str, &str, Writer)] = &[("stl", "airframe.stl", |d| {
-    Ok(acd_oml::export::stl::binary(&d.airframe, true, true))
-})];
+const FORMATS: &[(&str, &str, Writer)] = &[
+    ("stl", "airframe.stl", |d| {
+        Ok(acd_oml::export::stl::binary(&d.airframe, true, true))
+    }),
+    ("step", "airframe.step", |d| {
+        Ok(acd_oml::export::step::step(&d.airframe, true, true).into_bytes())
+    }),
+    ("iges", "airframe.igs", |d| {
+        Ok(acd_oml::export::iges::iges(&d.airframe, true, true).into_bytes())
+    }),
+    ("svg", "three-view.svg", |d| {
+        Ok(
+            acd_oml::export::svg::drawing(d, &acd_oml::export::svg::Options::default())
+                .into_bytes(),
+        )
+    }),
+    ("vspscript", "airframe.vspscript", |d| {
+        Ok(acd_oml::export::vsp::script(&d.airframe).into_bytes())
+    }),
+];
 
 /// Report-only formats, always handled by this module.
 const REPORT_FORMATS: &[&str] = &["json", "md"];
@@ -71,7 +88,16 @@ pub fn run(a: OmlArgs) -> Result<(), String> {
     let inp = OmlInputs::from_solution(&p, &sol, ov).ok_or(
         "no feasible design point: cannot lay out an airframe (run `acd run` for details)",
     )?;
-    let d = design(&inp);
+    let mut d = design(&inp);
+    if let Some(rel) = inp.overrides.propeller.clone() {
+        let base = a
+            .project
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_default();
+        let set = load_propeller(&base.join(&rel)).map_err(|e| format!("[oml] propeller: {e}"))?;
+        d.set_propeller(set)?;
+    }
     fs::create_dir_all(&a.out).map_err(|e| format!("cannot create {}: {e}", a.out.display()))?;
     let mut written = Vec::new();
     for (name, file, w) in FORMATS {
@@ -101,6 +127,21 @@ pub fn run(a: OmlArgs) -> Result<(), String> {
         println!("\n{}", guided(&d));
     }
     Ok(())
+}
+
+/// Design the propeller in a `prop.toml` and return its blade stations for the OML.
+fn load_propeller(path: &std::path::Path) -> Result<acd_oml::blades::BladeSet, String> {
+    let text =
+        fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let f = acd_prop::config::PropFile::from_toml(&text).map_err(|e| e.to_string())?;
+    let dir = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let polar = f
+        .polar(|p| fs::read_to_string(dir.join(p)))
+        .map_err(|e| e.to_string())?;
+    let r = acd_prop::analysis::analyze(&f, polar).map_err(|e| e.to_string())?;
+    let ex = acd_prop::export::blade_export(&r.design.propeller);
+    let json = serde_json::to_string(&ex).map_err(|e| e.to_string())?;
+    acd_oml::blades::BladeSet::from_blade_json(&json)
 }
 
 fn report_json(d: &Design) -> serde_json::Value {
@@ -176,7 +217,7 @@ fn report_md(d: &Design) -> String {
         "\n## Landing gear\n\nWheelbase {:.2} m, track {:.2} m, height {:.2} m. Tip-back {:.1} deg (needs {:.1}), \
          overturn {:.1} deg, tail strike {:.1} deg, rotation {:.1} deg. Nose load {:.1} % (aft CG) to {:.1} % (fwd CG). {}",
         g.wheelbase, g.track, g.height, g.tipback_deg, g.tipback_required_deg, g.overturn_deg,
-        g.tail_strike_deg, g.rotation_deg, g.nose_load_aft_cg, g.nose_load_fwd_cg,
+        g.tail_strike_deg, g.rotation_deg, 100.0 * g.nose_load_aft_cg, 100.0 * g.nose_load_fwd_cg,
         if g.ok { "Checks pass." } else { "Checks FAILED." }
     );
     for n in &g.notes {

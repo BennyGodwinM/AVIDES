@@ -210,7 +210,7 @@ derivative check, the active constraints with their multipliers, and the post-op
 **Engine** shows whether Python with OpenMDAO was found ("ready: Python 3.13, OpenMDAO 3.45") and
 **Engine location** lets you point to another. See [The `[mdo]` table](../reference/mdo-table.md).
 
-Pick **Engine: Native Rust (no Python)** on this tab (or set `engine = "native"` in `[mdo]`) to use the built-in Rust optimizer instead: it needs no Python and starts instantly. It covers the standard sizing problem (wing loading and thrust loading, any blend of weight, wing area, installed-thrust and cost objectives, with optional multistart, and extra design variables on any numeric project parameter such as `aero.cd0`). It also computes Pareto fronts (epsilon-constraint). Anything else (parametric studies, wing-geometry variables, bounds written with units, Pareto, parametric, other optimizers) automatically falls back to OpenMDAO, and the result's `native_fallback` field says why.
+Pick **Engine: Native Rust (no Python)** on this tab (or set `engine = "native"` in `[mdo]`) to use the built-in Rust optimizer instead: it needs no Python and starts instantly. It covers the standard sizing problem (wing loading and thrust loading, any blend of weight, wing area, installed-thrust and cost objectives, with optional multistart, and extra design variables on any numeric project parameter such as `aero.cd0`). It also computes Pareto fronts (epsilon-constraint) and parametric studies on numeric project parameters. Anything else (wing-geometry variables, bounds written with units, Pareto, parametric, other optimizers) automatically falls back to OpenMDAO, and the result's `native_fallback` field says why.
 
 (tab-requirements)=
 ## Tab: Requirements
@@ -235,6 +235,20 @@ Hooks to external analysis programs: ASWING, DUST, MBDyn, MYSTRAN and CalculiX. 
 whether the program is installed, its **verification status** ("template only" or "partly
 verified"), a **Write deck only** button that creates the input file without running anything, and a
 **Run** button. Nothing runs automatically. See [External tools](../external-tools/index.md).
+
+(tab-versions)=
+## Tab: Versions
+
+The **Versions** tab keeps snapshots of the design and compares any two of them (or one against your working
+copy): results with bars, margins, overlaid constraint diagrams, every changed input and the cause of each result change.
+Ctrl+Shift+S saves a quick snapshot from any tab. See [Versions and comparison](../workflow/versions.md).
+
+:::{figure} /_static/screenshots/ui-versions-results.png
+:alt: The Versions tab
+:class: screenshot
+
+The **Versions** tab.
+:::
 
 (tab-reports)=
 ## Tab: Reports

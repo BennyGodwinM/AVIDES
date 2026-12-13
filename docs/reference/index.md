@@ -6,6 +6,8 @@
 cli
 project-file
 mdo-table
+oml-table
+uncertainty-table
 ui
 outputs
 units
