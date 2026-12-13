@@ -15,7 +15,8 @@
    "cd0": 0.0185,
    "cl_alpha_per_deg": 0.075,
    "k1": 0.118,
-   "source": "example: SU2 Euler, 4 angles, wing only"
+   "source": "example: SU2 Euler, 4 angles, wing only",
+   "surrogate": null
   },
   "constraints": [
    {

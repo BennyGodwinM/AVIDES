@@ -665,6 +665,17 @@ def _roskam(c: dict, aero: dict, prop: dict, ws) -> ConstraintEval | None:
 # Layouts (acd-core layout.rs)
 
 
+def surrogate_polar(sg: dict, g: dict):
+    """cd0 and k1 from the CFD response surface (``acd_core::aero_cfd::Surrogate::eval``), complex-step safe."""
+    u = [2.0 * (g[v] - lo) / (hi - lo) - 1.0 for v, lo, hi in zip(sg["vars"], sg["lo"], sg["hi"])]
+    n = len(u)
+    t = [1.0, *u, *[x * x for x in u]]
+    for i in range(n):
+        for j in range(i + 1, n):
+            t.append(u[i] * u[j])
+    return sum(c * x for c, x in zip(sg["cd0_coeffs"], t)), sum(c * x for c, x in zip(sg["k1_coeffs"], t))
+
+
 def effective_aero(p: dict) -> dict:
     """``ResolvedLayout::apply_aero``: the user's polar with the layout deltas applied."""
     a, d = p["aero"], p["layout"]
@@ -679,6 +690,10 @@ def effective_aero(p: dict) -> dict:
         k1 = ab.k1(b["aspect_ratio"], b["le_sweep_deg"])
     if p.get("aero_cfd"):  # the CFD polar wins over the buildup and aero.cd0/k1
         cd0, k1 = p["aero_cfd"]["cd0"], p["aero_cfd"]["k1"]
+    cfd = p.get("aero_cfd")
+    cfd_sg = cfd["surrogate"] if cfd and cfd.get("surrogate") and p.get("geometry") else None
+    if cfd_sg:  # geometry moves: the CFD response surface gives cd0 and k1 directly
+        cd0, k1 = surrogate_polar(cfd_sg, p["geometry"])
     out = {
         "cd0": cd0 * d["cd0_factor"] + d["delta_cd0"],
         "k1": k1 * d["k1_factor"],
@@ -691,12 +706,15 @@ def effective_aero(p: dict) -> dict:
     g = p.get("geometry")
     if g:
         s = geometry_scales(g)
-        if not p.get("aero_buildup") or p.get("aero_cfd"):  # with a buildup, the geometry already enters cd0 and k1 through its components
+        # with a buildup the geometry already enters cd0 and k1 through its components; with a CFD
+        # polar the analytic scaling applies unless a CFD response surface replaced it above
+        if not cfd_sg and (not p.get("aero_buildup") or p.get("aero_cfd")):
             out["cd0"] = out["cd0"] * s["cd0"]
             out["k1"] = out["k1"] * s["k1"]
         for k in ("cl_max_clean", "cl_max_takeoff", "cl_max_landing"):
             out[k] = out[k] * s["cl_max"]
-        out["wave"] = {"kappa": g["kappa"], "tc": g["thickness"], "cos": s["cos"]} if g["wave_drag"] else None
+        # the Euler CFD already contains wave drag, so the response surface replaces the wave term
+        out["wave"] = {"kappa": g["kappa"], "tc": g["thickness"], "cos": s["cos"]} if g["wave_drag"] and not cfd_sg else None
     return out
 
 

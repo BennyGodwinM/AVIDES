@@ -33,6 +33,41 @@ enum ToolsCmd {
         #[arg(long)]
         verbose: bool,
     },
+    /// Run SU2 over a Latin-hypercube of wing geometries and fit a CFD response surface of CD0
+    /// and K1 for the optimizer (`[aero_cfd.surrogate]`). Slow: one meshed CFD polar per point.
+    Su2Doe {
+        project: PathBuf,
+        /// Number of CFD points (at least 10 for the three-variable quadratic).
+        #[arg(long, default_value_t = 20)]
+        points: usize,
+        /// Aspect-ratio range LO:HI.
+        #[arg(long, default_value = "6:12")]
+        ar: String,
+        /// Leading-edge sweep range LO:HI (deg).
+        #[arg(long, default_value = "0:30")]
+        sweep: String,
+        /// Thickness-ratio range LO:HI.
+        #[arg(long, default_value = "0.08:0.14")]
+        tc: String,
+        /// Random seed of the design.
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// Write the `[aero_cfd]` block to this file as well as printing it.
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+}
+
+fn range(s: &str) -> Result<(f64, f64), String> {
+    let (a, b) = s
+        .split_once(':')
+        .ok_or(format!("range '{s}' must be LO:HI"))?;
+    let f = |x: &str| {
+        x.trim()
+            .parse::<f64>()
+            .map_err(|e| format!("bad number in '{s}': {e}"))
+    };
+    Ok((f(a)?, f(b)?))
 }
 
 fn settings_of(project: &Option<PathBuf>) -> Result<ToolSettings, String> {
@@ -69,6 +104,54 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
                     ),
                     None => println!("{:<9} missing [{v}]", d.tool),
                 }
+            }
+            Ok(())
+        }
+        ToolsCmd::Su2Doe {
+            project,
+            points,
+            ar,
+            sweep,
+            tc,
+            seed,
+            out,
+        } => {
+            let text = std::fs::read_to_string(&project)
+                .map_err(|e| format!("cannot read {}: {e}", project.display()))?;
+            let p = Project::from_toml(&text).map_err(|e| e.to_string())?;
+            let settings = ToolSettings::from_project_toml(&text).map_err(|e| e.to_string())?;
+            let sol = solve(&p);
+            let model = AircraftModel::from_solution(&p.name, &sol, &settings.inputs)
+                .map_err(|e| e.to_string())?;
+            let (a, s, t) = (range(&ar)?, range(&sweep)?, range(&tc)?);
+            let res = acd_tools::doe::run_su2_doe(
+                &model,
+                &settings,
+                [a.0, s.0, t.0],
+                [a.1, s.1, t.1],
+                points,
+                seed,
+                &AtomicBool::new(false),
+                |i, n, e| match e {
+                    RunEvent::StepStarted(step) => eprintln!("[{i}/{n}] {step} ..."),
+                    RunEvent::Workdir(_) | RunEvent::Log(..) => {}
+                },
+            )
+            .map_err(|e| e.to_string())?;
+            for l in &res.skipped {
+                eprintln!("skipped: {l}");
+            }
+            let sg = &res.surrogate;
+            eprintln!(
+                "fitted {} points; rms error cd0 {:.5}, k1 {:.5}",
+                sg.points, sg.rms_cd0, sg.rms_k1
+            );
+            let toml = acd_tools::doe::to_toml(&model, sg).map_err(|e| e.to_string())?;
+            println!("{toml}");
+            if let Some(o) = out {
+                std::fs::write(&o, &toml)
+                    .map_err(|e| format!("cannot write {}: {e}", o.display()))?;
+                eprintln!("wrote {}", o.display());
             }
             Ok(())
         }

@@ -9,8 +9,11 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
+## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
+
 ### Added
 - Help topic for the program cost model (DAPCA IV) behind the "Program cost" editor rows.
+- CFD response surface for the optimizer: `acd tools su2-doe project.toml --points 20` runs SU2 over a Latin-hypercube of aspect ratio, leading-edge sweep and thickness, fits a quadratic surface of CD0 and K1 and prints an `[aero_cfd]` block with `[aero_cfd.surrogate]`. When the optimizer varies wing geometry, the surface replaces the analytic CD0/K1 scaling and the wave-drag term (Python engine; Rust validates the table). `acd tools run su2 --deck-only` and the Tools tab now honour `[tools.cfd]`.
 - Editor section "CFD drag polar" for `[aero_cfd]`, and on the Tools tab SU2 gets "Apply the fitted polar to the project when a run finishes" (on by default) plus an "Apply to project now" button: one click runs SU2 and feeds the constraint diagram and optimizer. New help topic.
 - `[aero_cfd]` project table (cd0, k1, optional cl_alpha_per_deg and source) takes the CFD polar from the SU2 tool as the sizing polar in the constraint diagram, Pareto sweep and OpenMDAO engine (Python parity and golden fixture included); `acd tools run su2` prints the block to paste.
 - SU2 CFD tool hook (`acd tools run su2`, Tools tab): builds a half wing from the sizing result, meshes it with Gmsh, runs `SU2_CFD` (Euler) at the angles in `[tools.cfd] alphas_deg`, and fits the CFD polar (CD0, k1, CL-alpha, Oswald e). Both programs run as separate executables; SU2 is not bundled. Partly verified: the Gmsh half ran for real, the solver half is tested against SU2's documented option and history names.
@@ -164,7 +167,9 @@ First release: Windows only, free and open source (MIT).
 - Windows release pipeline that bundles a private Python/OpenMDAO runtime.
 - Release management: changelog, versioning policy (`RELEASING.md`), pull request template.
 
-[Unreleased]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.4...HEAD
+[0.2.4]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.3...v0.2.4
+[0.2.3]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.1.1...v0.2.0
