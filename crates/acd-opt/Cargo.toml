@@ -1,0 +1,9 @@
+[package]
+name = "acd-opt"
+description = "Pure-Rust SLSQP-class constrained optimizer (no Python), used by the native MDO engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+thiserror.workspace = true
