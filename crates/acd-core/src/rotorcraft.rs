@@ -16,6 +16,7 @@
 #![allow(clippy::neg_cmp_op_on_partial_ord)]
 
 use crate::atmosphere::{isa_offset, G0};
+use crate::ndarc_weights::{ndarc_weights, NdarcInputs, WeightLine};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -194,10 +195,11 @@ pub struct VtolRequirements {
     pub cruise_altitude: f64,
     #[serde(default)]
     pub cruise_delta_isa: f64,
-    /// Equivalent flat-plate parasite area f = D/q of the fuselage, hubs and nacelles (m2) per N of weight
-    /// raised to 2/3 (Prouty's f = 0.0116 W^(2/3) with W in lb and f in ft2 is 0.040 in these units, W in kN; the default 0.011 is
-    /// a clean-aircraft value, so set about 0.03 to 0.04 for a conventional helicopter with skids or an exposed hub).
-    #[serde(default = "d_fpc")]
+    /// Equivalent flat-plate parasite area of the fuselage, hubs and nacelles, f = D/q = coefficient (W/kN)^(2/3) m2
+    /// for W in kN. 0 (default) takes the NDARC trend for the kind: 0.086 helicopter and compound (current
+    /// low-drag helicopters, k = 2.5; old helicopters are 0.31), 0.055 tiltrotor and tiltwing (k = 1.6), 0.048
+    /// lift+cruise (turboprop trend, k = 1.4), 0.011 multicopter (no trend).
+    #[serde(default)]
     pub parasite_coefficient: f64,
 }
 fn unit() -> f64 {
@@ -212,17 +214,20 @@ fn two() -> u32 {
 fn d_oei() -> f64 {
     1.25
 }
-fn d_fpc() -> f64 {
-    0.011
-}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VtolMasses {
     /// Payload plus crew (kg).
     pub payload: f64,
-    /// Structure, systems and furnishings as a fraction of gross weight (without powerplant).
+    /// Structure, systems and furnishings as a fraction of gross weight (without powerplant). Used by
+    /// `weight_model = "fraction"`; ignored by `"ndarc"`.
+    #[serde(default)]
     pub empty_fraction: f64,
+    /// How the empty weight is found: a fixed fraction of gross weight, or predicted from the NDARC
+    /// parametric weight equations (helicopter, compound, tiltrotor and tiltwing with fuel engines).
+    #[serde(default)]
+    pub weight_model: WeightModel,
     /// Installed powerplant (engines or motors, transmission, cooling) specific power in W per N of its weight
     /// (1 kW/kg = 102 W/N; about 2 kW/kg = 200 W/N for a turboshaft installed with its gearbox; 3 to 8 kW/kg for electric drives).
     pub powerplant_specific: f64,
@@ -253,6 +258,14 @@ fn d_ed() -> f64 {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
+pub enum WeightModel {
+    #[default]
+    Fraction,
+    Ndarc,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
 pub enum VtolKind {
     #[default]
     Helicopter,
@@ -276,6 +289,9 @@ pub struct VtolProject {
     pub wing: Option<WingSpec>,
     pub requirements: VtolRequirements,
     pub masses: VtolMasses,
+    /// Inputs of the NDARC weight model (`masses.weight_model = "ndarc"`); all have defaults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ndarc: Option<NdarcInputs>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -288,7 +304,19 @@ pub enum VtolError {
 
 impl VtolProject {
     pub fn from_toml(s: &str) -> Result<Self, VtolError> {
-        let p: Self = toml::from_str(s)?;
+        let mut p: Self = toml::from_str(s)?;
+        // NDARC drag-area trends (D/q = k (W/1000)^(2/3), W in lb, k in ft2 per klb^(2/3)): 2.5 current
+        // low-drag helicopters, 1.6 current tiltrotors, 1.4 turboprop aircraft. In m2 per kN^(2/3) these
+        // are 0.0343 k: 0.086, 0.055 and 0.048.
+        if p.requirements.parasite_coefficient <= 0.0 {
+            p.requirements.parasite_coefficient = match p.kind {
+                VtolKind::Helicopter | VtolKind::Compound => 0.086,
+                // No NDARC trend for multicopters: the earlier clean-body default.
+                VtolKind::Multicopter => 0.011,
+                VtolKind::Tiltrotor | VtolKind::Tiltwing => 0.055,
+                VtolKind::LiftCruise => 0.048,
+            };
+        }
         p.validate()?;
         Ok(p)
     }
@@ -362,14 +390,31 @@ impl VtolProject {
             return bad("cruise_speed > 0, hover_margin >= 1, engines >= 1 and oei_rating >= 1 are required");
         }
         let m = &self.masses;
-        if !(m.payload > 0.0
-            && m.empty_fraction > 0.0
-            && m.empty_fraction < 1.0
-            && m.powerplant_specific > 0.0)
-        {
+        let fraction_ok = m.weight_model == WeightModel::Ndarc
+            || (m.empty_fraction > 0.0 && m.empty_fraction < 1.0);
+        if !(m.payload > 0.0 && fraction_ok && m.powerplant_specific > 0.0) {
             return bad(
                 "payload, empty_fraction in (0,1) and powerplant_specific must be positive",
             );
+        }
+        if m.weight_model == WeightModel::Ndarc {
+            if !matches!(
+                self.kind,
+                VtolKind::Helicopter
+                    | VtolKind::Compound
+                    | VtolKind::Tiltrotor
+                    | VtolKind::Tiltwing
+            ) {
+                return bad("weight_model = \"ndarc\" applies to helicopter, compound, tiltrotor and tiltwing");
+            }
+            if m.specific_fuel_consumption.is_none() {
+                return bad("weight_model = \"ndarc\" needs specific_fuel_consumption (turboshaft or piston engines)");
+            }
+            if let Some(n) = &self.ndarc {
+                n.validate()?;
+            }
+        } else if self.ndarc.is_some() {
+            return bad("[ndarc] needs masses.weight_model = \"ndarc\"");
         }
         if !(m.cruise_range >= 0.0 && m.hover_time >= 0.0 && m.reserve_factor >= 1.0) {
             return bad("cruise_range, hover_time must be >= 0 and reserve_factor >= 1");
@@ -475,6 +520,9 @@ pub struct VtolSolution {
     pub cases: Vec<PowerCase>,
     pub powerplant_mass_kg: f64,
     pub structure_mass_kg: f64,
+    /// Predicted weight lines (NDARC weight model only).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub weight_lines: Vec<WeightLine>,
     pub energy_mass_kg: f64,
     pub payload_mass_kg: f64,
     pub hover_power_loading_n_per_kw: f64,
@@ -751,8 +799,24 @@ pub fn size(p: &VtolProject) -> Result<VtolSolution, VtolError> {
             (None, Some(e)) => shaft_energy_j / 3600.0 / m.drive_efficiency / e * m.reserve_factor,
             _ => unreachable!("validated"),
         };
-        let pp_n = inst / m.powerplant_specific;
-        let w_new = (payload_n + pp_n + energy_mass * G0) / (1.0 - m.empty_fraction);
+        let (pp_n, w_new, struct_kg, lines) = if m.weight_model == WeightModel::Ndarc {
+            let nw = ndarc_weights(p, w, inst, energy_mass)?;
+            let pp = nw.powerplant_kg * G0;
+            (
+                pp,
+                payload_n + nw.empty_kg * G0 + energy_mass * G0,
+                nw.structure_kg,
+                nw.lines,
+            )
+        } else {
+            let pp = inst / m.powerplant_specific;
+            (
+                pp,
+                (payload_n + pp + energy_mass * G0) / (1.0 - m.empty_fraction),
+                m.empty_fraction * w / G0,
+                Vec::new(),
+            )
+        };
         let w_next = 0.5 * w + 0.5 * w_new;
         last = Some((
             cases,
@@ -764,6 +828,8 @@ pub fn size(p: &VtolProject) -> Result<VtolSolution, VtolError> {
             inst,
             pp_n,
             energy_mass,
+            struct_kg,
+            lines,
         ));
         if (w_next - w).abs() / w < 1e-9 {
             w = w_next;
@@ -774,7 +840,8 @@ pub fn size(p: &VtolProject) -> Result<VtolSolution, VtolError> {
             return Err(VtolError::Invalid("weight closure diverged: powerplant or energy mass exceeds what the aircraft can lift".into()));
         }
     }
-    let (cases, p_cruise, ld, area, wing_area, idx, inst, pp_n, energy_mass) = last.unwrap();
+    let (cases, p_cruise, ld, area, wing_area, idx, inst, pp_n, energy_mass, struct_kg, lines) =
+        last.unwrap();
     let hover = &cases[0];
     let groups = group_sizes(p, area)?;
     Ok(VtolSolution {
@@ -789,7 +856,8 @@ pub fn size(p: &VtolProject) -> Result<VtolSolution, VtolError> {
         installed_power_to_weight: inst / w,
         driving_case: cases[idx].name.clone(),
         powerplant_mass_kg: pp_n / G0,
-        structure_mass_kg: m.empty_fraction * w / G0,
+        structure_mass_kg: struct_kg,
+        weight_lines: lines,
         energy_mass_kg: energy_mass,
         payload_mass_kg: m.payload,
         hover_power_loading_n_per_kw: w / (hover.power / 1000.0),
@@ -1079,6 +1147,60 @@ cruise_range = 20000.0
         let mut bad = base.clone();
         bad.requirements.transmission_efficiency = 1.2;
         assert!(size(&bad).is_err());
+    }
+
+    fn example(name: &str) -> VtolProject {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples-vtol")
+            .join(name);
+        let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+        VtolProject::from_toml(&text).unwrap()
+    }
+
+    #[test]
+    fn ndarc_model_predicts_the_empty_weight() {
+        let p = example("s76_ndarc.toml");
+        let s = size(&p).unwrap();
+        assert!(s.weight_lines.len() > 15);
+        let empty: f64 = s.weight_lines.iter().map(|l| l.kg).sum();
+        assert!((empty - (s.structure_mass_kg + s.powerplant_mass_kg)).abs() < 1e-6 * empty);
+        // Closure: payload + empty + fuel = gross mass.
+        let sum = s.payload_mass_kg + empty + s.energy_mass_kg;
+        assert!((sum - s.gross_mass_kg).abs() < 1e-5 * s.gross_mass_kg);
+        // Published S-76C++: empty weight is 60% of MTOW; the prediction is within 10% of that.
+        let frac = empty / s.gross_mass_kg;
+        assert!((frac - 0.599).abs() < 0.06, "{frac}");
+        // Setting the unpredicted equipment explicitly changes only that line.
+        let mut q = p.clone();
+        q.ndarc = Some(crate::ndarc_weights::NdarcInputs {
+            fixed_equipment: Some(0.0),
+            ..Default::default()
+        });
+        let s2 = size(&q).unwrap();
+        assert!(s2.gross_mass_kg < s.gross_mass_kg);
+    }
+
+    #[test]
+    fn ndarc_model_is_validated_and_drag_defaults_follow_the_kind() {
+        let mut p = example("s76_ndarc.toml");
+        assert!((p.requirements.parasite_coefficient - 0.086).abs() < 1e-12);
+        assert!(
+            (example("v22_osprey_ndarc.toml")
+                .requirements
+                .parasite_coefficient
+                - 0.055)
+                .abs()
+                < 1e-12
+        );
+        p.masses.specific_fuel_consumption = None;
+        p.masses.energy_density = Some(200.0);
+        assert!(p.validate().is_err());
+        let mut f = example("s76.toml");
+        f.ndarc = Some(Default::default());
+        assert!(f.validate().is_err());
+        let mut m = example("multicopter.toml");
+        m.masses.weight_model = WeightModel::Ndarc;
+        assert!(m.validate().is_err());
     }
 
     #[test]

@@ -18,6 +18,7 @@ k = 0.06
 download_fraction = 0.1
 
 [requirements]
+parasite_coefficient = 0.011   # clean-body value with the wing cd0 below (NDARC trends are whole-aircraft drag areas)
 engines = 2
 oei_hover_fraction = 0.9
 cruise_speed = 130.0

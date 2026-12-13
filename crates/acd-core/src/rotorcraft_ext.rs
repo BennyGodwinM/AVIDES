@@ -735,6 +735,7 @@ wing_loading = 3500.0
 cd0 = 0.030
 k = 0.06
 [requirements]
+parasite_coefficient = 0.011
 engines = 2
 oei_hover_fraction = 1.0
 cruise_speed = 130.0

@@ -1,0 +1,368 @@
+{
+ "source": "aw609_ndarc.toml",
+ "project": {
+  "name": "Leonardo AW609, PREDICTED mass (NDARC weight model)",
+  "kind": "tiltrotor",
+  "disk_loading": 763.0,
+  "rotors": [
+   {
+    "name": "proprotor",
+    "count": 2,
+    "role": "tilt",
+    "figure_of_merit": 0.74,
+    "solidity": 0.097,
+    "tip_speed": 236.0,
+    "radius_m": 3.95,
+    "blades": 3
+   }
+  ],
+  "wing": {
+   "wing_loading": 4000.0,
+   "cd0": 0.004,
+   "k": 0.06,
+   "download_fraction": 0.1
+  },
+  "requirements": {
+   "hover_altitude": 1219.0,
+   "hover_delta_isa": 26.0,
+   "engine_lapse_exponent": 0.8,
+   "transmission_efficiency": 0.95,
+   "max_speed": 141.0,
+   "engines": 2,
+   "oei_hover_fraction": 0.0,
+   "cruise_speed": 128.6,
+   "cruise_altitude": 4500.0
+  },
+  "masses": {
+   "payload": 2500.0,
+   "weight_model": "ndarc",
+   "powerplant_specific": 200.0,
+   "specific_fuel_consumption": 0.33,
+   "hover_time": 300.0,
+   "cruise_range": 300000.0
+  }
+ },
+ "solution": {
+  "name": "Leonardo AW609, PREDICTED mass (NDARC weight model)",
+  "gross_weight_n": 80717.55601424054,
+  "gross_mass_kg": 8230.900053967516,
+  "disk_area_m2": 105.78971944946025,
+  "rotor_radius_m": 4.103286095154275,
+  "wing_area_m2": 20.179388984984545,
+  "installed_power_w": 2883155.297840623,
+  "installed_power_to_weight": 35.71906088598575,
+  "driving_case": "Max speed 141 m/s",
+  "cases": [
+   {
+    "name": "Hover OGE",
+    "power_per_weight": 28.675793886078992,
+    "power": 2314639.9971217182,
+    "installed_power": 2876177.543712175
+   },
+   {
+    "name": "Cruise 129 m/s",
+    "power_per_weight": 19.687033586527065,
+    "power": 1589089.23481194,
+    "installed_power": 2408228.495217851
+   },
+   {
+    "name": "Max speed 141 m/s",
+    "power_per_weight": 23.569513979456154,
+    "power": 1902473.563113907,
+    "installed_power": 2883155.297840623
+   }
+  ],
+  "powerplant_mass_kg": 1579.5557881975901,
+  "structure_mass_kg": 3641.703494361812,
+  "weight_lines": [
+   {
+    "name": "Rotor blades",
+    "kg": 233.50067734099835,
+    "group": "structure"
+   },
+   {
+    "name": "Rotor hubs",
+    "kg": 113.14862380899099,
+    "group": "structure"
+   },
+   {
+    "name": "Tail surfaces",
+    "kg": 59.08913744637579,
+    "group": "structure"
+   },
+   {
+    "name": "Gear boxes and rotor shafts",
+    "kg": 483.707404440621,
+    "group": "powerplant"
+   },
+   {
+    "name": "Interconnect drive shaft",
+    "kg": 35.36307336903298,
+    "group": "powerplant"
+   },
+   {
+    "name": "Rotor brake",
+    "kg": 12.192714597487019,
+    "group": "powerplant"
+   },
+   {
+    "name": "Fuselage",
+    "kg": 762.9819763471635,
+    "group": "structure"
+   },
+   {
+    "name": "Wing",
+    "kg": 498.4330142017252,
+    "group": "structure"
+   },
+   {
+    "name": "Engines",
+    "kg": 588.0000403482582,
+    "group": "powerplant"
+   },
+   {
+    "name": "Engine accessories",
+    "kg": 107.30464780948408,
+    "group": "powerplant"
+   },
+   {
+    "name": "Engine support",
+    "kg": 55.65882986540472,
+    "group": "powerplant"
+   },
+   {
+    "name": "Air induction",
+    "kg": 23.853784228030595,
+    "group": "powerplant"
+   },
+   {
+    "name": "Engine cowling",
+    "kg": 189.28258496875287,
+    "group": "powerplant"
+   },
+   {
+    "name": "Landing gear",
+    "kg": 329.35123445628085,
+    "group": "structure"
+   },
+   {
+    "name": "Fuel tanks",
+    "kg": 9.063987971681609,
+    "group": "powerplant"
+   },
+   {
+    "name": "Fuel plumbing",
+    "kg": 75.12872059883686,
+    "group": "powerplant"
+   },
+   {
+    "name": "Flight controls: boost mechanisms and hydraulics",
+    "kg": 45.774202716395386,
+    "group": "structure"
+   },
+   {
+    "name": "Flight controls: boosted",
+    "kg": 94.5515062934017,
+    "group": "structure"
+   },
+   {
+    "name": "Flight controls: non-boosted",
+    "kg": 130.31281400322013,
+    "group": "structure"
+   },
+   {
+    "name": "Fixed equipment (not predicted)",
+    "kg": 1374.5603077472608,
+    "group": "structure"
+   }
+  ],
+  "energy_mass_kg": 509.6407789848504,
+  "payload_mass_kg": 2500.0,
+  "hover_power_loading_n_per_kw": 34.87261782161103,
+  "cruise_power_w": 1589089.23481194,
+  "cruise_lift_to_drag": 7.966119811976648,
+  "iterations": 97
+ },
+ "sweep_100_1200": [
+  [
+   329.0,
+   18.83,
+   null,
+   null,
+   16.25,
+   28.85,
+   21008.0
+  ],
+  [
+   375.0,
+   20.1,
+   null,
+   null,
+   17.34,
+   31.04,
+   15080.0
+  ],
+  [
+   421.0,
+   21.3,
+   null,
+   null,
+   17.98,
+   32.3,
+   12650.0
+  ],
+  [
+   467.0,
+   22.43,
+   null,
+   null,
+   18.41,
+   33.17,
+   11272.0
+  ],
+  [
+   512.0,
+   23.5,
+   null,
+   null,
+   18.74,
+   33.82,
+   10371.0
+  ],
+  [
+   558.0,
+   24.53,
+   null,
+   null,
+   18.99,
+   34.33,
+   9731.0
+  ],
+  [
+   604.0,
+   25.52,
+   null,
+   null,
+   19.2,
+   34.74,
+   9252.0
+  ],
+  [
+   650.0,
+   26.47,
+   null,
+   null,
+   19.37,
+   35.08,
+   8878.0
+  ],
+  [
+   696.0,
+   27.38,
+   null,
+   null,
+   19.51,
+   35.37,
+   8578.0
+  ],
+  [
+   742.0,
+   28.27,
+   null,
+   null,
+   19.64,
+   35.62,
+   8331.0
+  ],
+  [
+   788.0,
+   29.13,
+   null,
+   null,
+   19.72,
+   36.2,
+   8169.0
+  ],
+  [
+   833.0,
+   29.97,
+   null,
+   null,
+   19.76,
+   37.24,
+   8087.0
+  ],
+  [
+   879.0,
+   30.78,
+   null,
+   null,
+   19.8,
+   38.25,
+   8023.0
+  ],
+  [
+   925.0,
+   31.57,
+   null,
+   null,
+   19.82,
+   39.23,
+   7971.0
+  ],
+  [
+   971.0,
+   32.35,
+   null,
+   null,
+   19.85,
+   40.19,
+   7930.0
+  ],
+  [
+   1017.0,
+   33.1,
+   null,
+   null,
+   19.86,
+   41.13,
+   7898.0
+  ],
+  [
+   1062.0,
+   33.84,
+   null,
+   null,
+   19.88,
+   42.05,
+   7874.0
+  ],
+  [
+   1108.0,
+   34.56,
+   null,
+   null,
+   19.89,
+   42.95,
+   7856.0
+  ],
+  [
+   1154.0,
+   35.27,
+   null,
+   null,
+   19.89,
+   43.82,
+   7844.0
+  ],
+  [
+   1200.0,
+   35.96,
+   null,
+   null,
+   19.9,
+   44.69,
+   7836.0
+  ]
+ ]
+}

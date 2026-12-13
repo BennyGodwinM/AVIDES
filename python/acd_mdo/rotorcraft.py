@@ -68,11 +68,12 @@ _REQ = {
     "transmission_efficiency": 1.0,
     "cruise_altitude": 0.0,
     "cruise_delta_isa": 0.0,
-    "parasite_coefficient": 0.011,
+    "parasite_coefficient": 0.0,
 }
 _MASS = {
     "payload": None,
-    "empty_fraction": None,
+    "empty_fraction": 0.0,
+    "weight_model": "fraction",
     "powerplant_specific": None,
     "energy_density": None,
     "specific_fuel_consumption": None,
@@ -81,7 +82,7 @@ _MASS = {
     "reserve_factor": 1.20,
     "drive_efficiency": 0.90,
 }
-_TOP = {"name": None, "kind": "helicopter", "disk_loading": None, "rotors": None, "wing": None, "requirements": None, "masses": None}
+_TOP = {"name": None, "kind": "helicopter", "disk_loading": None, "rotors": None, "wing": None, "requirements": None, "masses": None, "ndarc": None}
 
 
 def _table(raw, schema: dict, where: str) -> dict:
@@ -95,7 +96,7 @@ def _table(raw, schema: dict, where: str) -> dict:
     for k, default in schema.items():
         if k in raw:
             out[k] = raw[k]
-        elif default is None and k not in ("energy_density", "specific_fuel_consumption", "wing", "radius_m", "blades"):
+        elif default is None and k not in ("energy_density", "specific_fuel_consumption", "wing", "radius_m", "blades", "ndarc"):
             raise VtolError(f"missing field `{k}` in {where}")
         else:
             out[k] = default
@@ -119,6 +120,17 @@ def normalise(raw: dict) -> dict:
         p["wing"] = _table(p["wing"], _WING, "wing")
     p["requirements"] = _table(p["requirements"], _REQ, "requirements")
     p["masses"] = _table(p["masses"], _MASS, "masses")
+    q = p["requirements"]
+    if q["parasite_coefficient"] <= 0.0:
+        # NDARC drag-area trends in m2 per kN^(2/3): 0.0343 k with k = 2.5 (helicopter), 1.6 (tiltrotor), 1.4 (turboprop).
+        q["parasite_coefficient"] = {
+            "helicopter": 0.086,
+            "compound": 0.086,
+            "multicopter": 0.011,
+            "tiltrotor": 0.055,
+            "tiltwing": 0.055,
+            "lift_cruise": 0.048,
+        }[p["kind"]]
     _validate(p)
     return p
 
@@ -177,8 +189,24 @@ def _validate(p: dict) -> None:
     if not (0.0 < q["transmission_efficiency"] <= 1.0):
         bad("transmission_efficiency must be in (0, 1]")
     m = p["masses"]
-    if not (m["payload"] > 0.0 and 0.0 < m["empty_fraction"] < 1.0 and m["powerplant_specific"] > 0.0):
+    if m["weight_model"] not in ("fraction", "ndarc"):
+        raise VtolError(f"unknown weight_model `{m['weight_model']}`")
+    fraction_ok = m["weight_model"] == "ndarc" or 0.0 < m["empty_fraction"] < 1.0
+    if not (m["payload"] > 0.0 and fraction_ok and m["powerplant_specific"] > 0.0):
         bad("payload, empty_fraction in (0,1) and powerplant_specific must be positive")
+    if m["weight_model"] == "ndarc":
+        from .ndarc_weights import nd_inputs
+
+        if p["kind"] not in ("helicopter", "compound", "tiltrotor", "tiltwing"):
+            bad('weight_model = "ndarc" applies to helicopter, compound, tiltrotor and tiltwing')
+        if m["specific_fuel_consumption"] is None:
+            bad('weight_model = "ndarc" needs specific_fuel_consumption (turboshaft or piston engines)')
+        try:
+            nd_inputs(p["ndarc"])
+        except ValueError as e:
+            bad(str(e))
+    elif p["ndarc"] is not None:
+        bad('[ndarc] needs masses.weight_model = "ndarc"')
     if not (m["cruise_range"] >= 0.0 and m["hover_time"] >= 0.0 and m["reserve_factor"] >= 1.0):
         bad("cruise_range, hover_time must be >= 0 and reserve_factor >= 1")
     if m["energy_density"] is None and m["specific_fuel_consumption"] is None:
@@ -252,6 +280,7 @@ class Solution:
     cruise_lift_to_drag: float = 0.0
     iterations: int = 0
     groups: list = field(default_factory=list)
+    weight_lines: list = field(default_factory=list)
 
 
 def group_sizes(p: dict, area) -> list[dict]:
@@ -374,9 +403,18 @@ def _closure_step(p: dict, w):
         energy_mass = m["specific_fuel_consumption"] * (shaft_energy_j / 3.6e6) * m["reserve_factor"]
     else:
         energy_mass = shaft_energy_j / 3600.0 / m["drive_efficiency"] / m["energy_density"] * m["reserve_factor"]
-    pp_n = inst / m["powerplant_specific"]
-    w_new = (payload_n + pp_n + energy_mass * G0) / (1.0 - m["empty_fraction"])
-    return w_new, (cases, p_cruise, ld, area, wing_area, idx, inst, pp_n, energy_mass)
+    if m["weight_model"] == "ndarc":
+        from .ndarc_weights import ndarc_weights
+
+        nw = ndarc_weights(p, w, inst, energy_mass)
+        pp_n = nw["powerplant_kg"] * G0
+        w_new = payload_n + nw["empty_kg"] * G0 + energy_mass * G0
+        struct_kg, lines = nw["structure_kg"], nw["lines"]
+    else:
+        pp_n = inst / m["powerplant_specific"]
+        w_new = (payload_n + pp_n + energy_mass * G0) / (1.0 - m["empty_fraction"])
+        struct_kg, lines = m["empty_fraction"] * w / G0, []
+    return w_new, (cases, p_cruise, ld, area, wing_area, idx, inst, pp_n, energy_mass, struct_kg, lines)
 
 
 def size(p: dict, tol: float = 1e-9) -> Solution:
@@ -395,7 +433,7 @@ def size(p: dict, tol: float = 1e-9) -> Solution:
         w = w_next
         if not math.isfinite(_re(w)) or _re(w) > 1e12:
             raise VtolError("invalid project: weight closure diverged: powerplant or energy mass exceeds what the aircraft can lift")
-    cases, p_cruise, ld, area, wing_area, idx, inst, pp_n, energy_mass = last
+    cases, p_cruise, ld, area, wing_area, idx, inst, pp_n, energy_mass, struct_kg, lines = last
     hover = cases[0]
     n = lift_rotors(p)[0]
     return Solution(
@@ -409,7 +447,8 @@ def size(p: dict, tol: float = 1e-9) -> Solution:
         installed_power_to_weight=inst / w,
         driving_case=cases[idx].name,
         powerplant_mass_kg=pp_n / G0,
-        structure_mass_kg=m["empty_fraction"] * w / G0,
+        structure_mass_kg=struct_kg,
+        weight_lines=lines,
         energy_mass_kg=energy_mass,
         payload_mass_kg=m["payload"],
         hover_power_loading_n_per_kw=w / (hover.power / 1000.0),

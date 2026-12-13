@@ -25,6 +25,7 @@
    "cruise_lift_fraction": 0.4
   },
   "requirements": {
+   "parasite_coefficient": 0.011,
    "engines": 2,
    "oei_hover_fraction": 0.0,
    "vertical_climb_rate": 2.5,
@@ -73,7 +74,7 @@
    }
   ],
   "powerplant_mass_kg": 322.841978215549,
-  "structure_mass_kg": 1259.628255710341,
+  "structure_mass_kg": 1259.6282566848683,
   "energy_mass_kg": 366.6004038881711,
   "payload_mass_kg": 1200.0,
   "hover_power_loading_n_per_kw": 50.975270533162806,

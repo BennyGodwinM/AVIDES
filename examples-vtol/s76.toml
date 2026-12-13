@@ -21,7 +21,7 @@ hover_altitude = 1219.0           # ASSUMED: 4,000 ft / ISA+26 K, the usual hot-
 hover_delta_isa = 26.0
 engine_lapse_exponent = 0.8     # ASSUMED: typical turboshaft power lapse (rho/rho0)^0.8
 transmission_efficiency = 0.95  # ASSUMED: gearbox and accessory losses
-parasite_coefficient = 0.035    # ASSUMED: Prouty f = 0.0116 W^(2/3) (lb, ft2) is 0.040 in kN and m2 for a clean helicopter
+parasite_coefficient = 0.035    # ASSUMED, calibrated with the earlier default; the NDARC low-drag helicopter trend (0.086) is used in s76_ndarc.toml
 max_speed = 79.7                # Wikipedia S-76C++: 155 kn max cruise
 engines = 2                     # 2 x Turbomeca Arriel 2S2, 922 shp each (Wikipedia S-76C++ specs)
 cruise_speed = 79.7             # Wikipedia S-76C++ specs: 155 kn (287 km/h)

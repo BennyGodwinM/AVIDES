@@ -1,0 +1,350 @@
+{
+ "source": "v22_osprey_ndarc.toml",
+ "project": {
+  "name": "Bell Boeing V-22 Osprey, PREDICTED mass (NDARC weight model)",
+  "kind": "tiltrotor",
+  "disk_loading": 1110.0,
+  "rotors": [
+   {
+    "name": "proprotor",
+    "count": 2,
+    "role": "tilt",
+    "figure_of_merit": 0.75,
+    "solidity": 0.105,
+    "tip_speed": 241.0,
+    "radius_m": 5.805,
+    "blades": 3
+   }
+  ],
+  "wing": {
+   "wing_loading": 8357.0,
+   "cd0": 0.004,
+   "k": 0.057,
+   "download_fraction": 0.1
+  },
+  "requirements": {
+   "hover_altitude": 914.0,
+   "hover_delta_isa": 24.0,
+   "engine_lapse_exponent": 0.8,
+   "transmission_efficiency": 0.95,
+   "max_speed": 141.0,
+   "engines": 2,
+   "oei_hover_fraction": 0.0,
+   "cruise_speed": 130.0,
+   "cruise_altitude": 3000.0
+  },
+  "masses": {
+   "payload": 7939.5,
+   "weight_model": "ndarc",
+   "powerplant_specific": 200.0,
+   "specific_fuel_consumption": 0.3,
+   "hover_time": 300.0,
+   "cruise_range": 400000.0
+  }
+ },
+ "solution": {
+  "name": "Bell Boeing V-22 Osprey, PREDICTED mass (NDARC weight model)",
+  "gross_weight_n": 249679.1653310761,
+  "gross_mass_kg": 25460.189293089497,
+  "disk_area_m2": 224.93618478735243,
+  "rotor_radius_m": 5.983285526292317,
+  "wing_area_m2": 29.876650127313773,
+  "installed_power_w": 10089001.557773134,
+  "installed_power_to_weight": 40.407863204745404,
+  "driving_case": "Hover OGE",
+  "cases": [
+   {
+    "name": "Hover OGE",
+    "power_per_weight": 33.49861610089081,
+    "power": 8363906.500543515,
+    "installed_power": 10089001.557773134
+   },
+   {
+    "name": "Cruise 130 m/s",
+    "power_per_weight": 21.051037480778078,
+    "power": 5256005.462983375,
+    "installed_power": 7023335.141391601
+   },
+   {
+    "name": "Max speed 141 m/s",
+    "power_per_weight": 23.380213472260305,
+    "power": 5837552.179940141,
+    "installed_power": 7800426.703097287
+   }
+  ],
+  "powerplant_mass_kg": 5174.643584118907,
+  "structure_mass_kg": 10379.57242041011,
+  "weight_lines": [
+   {
+    "name": "Rotor blades",
+    "kg": 617.7496169690663,
+    "group": "structure"
+   },
+   {
+    "name": "Rotor hubs",
+    "kg": 348.37135740981023,
+    "group": "structure"
+   },
+   {
+    "name": "Tail surfaces",
+    "kg": 96.02355480244258,
+    "group": "structure"
+   },
+   {
+    "name": "Gear boxes and rotor shafts",
+    "kg": 1715.758194287635,
+    "group": "powerplant"
+   },
+   {
+    "name": "Interconnect drive shaft",
+    "kg": 97.11069482309338,
+    "group": "powerplant"
+   },
+   {
+    "name": "Rotor brake",
+    "kg": 33.638361030314854,
+    "group": "powerplant"
+   },
+   {
+    "name": "Fuselage",
+    "kg": 2025.2466806909624,
+    "group": "structure"
+   },
+   {
+    "name": "Wing",
+    "kg": 1449.4508295669632,
+    "group": "structure"
+   },
+   {
+    "name": "Engines",
+    "kg": 2057.5836922441677,
+    "group": "powerplant"
+   },
+   {
+    "name": "Engine accessories",
+    "kg": 225.2165939752125,
+    "group": "powerplant"
+   },
+   {
+    "name": "Engine support",
+    "kg": 233.05937691986534,
+    "group": "powerplant"
+   },
+   {
+    "name": "Air induction",
+    "kg": 99.88259010851371,
+    "group": "powerplant"
+   },
+   {
+    "name": "Engine cowling",
+    "kg": 521.1362110578352,
+    "group": "powerplant"
+   },
+   {
+    "name": "Landing gear",
+    "kg": 1018.7640134877909,
+    "group": "structure"
+   },
+   {
+    "name": "Fuel tanks",
+    "kg": 25.695828975098536,
+    "group": "powerplant"
+   },
+   {
+    "name": "Fuel plumbing",
+    "kg": 165.5620406971721,
+    "group": "powerplant"
+   },
+   {
+    "name": "Flight controls: boost mechanisms and hydraulics",
+    "kg": 87.74476571169912,
+    "group": "structure"
+   },
+   {
+    "name": "Flight controls: boosted",
+    "kg": 279.6766114504269,
+    "group": "structure"
+   },
+   {
+    "name": "Flight controls: non-boosted",
+    "kg": 204.69338207230814,
+    "group": "structure"
+   },
+   {
+    "name": "Fixed equipment (not predicted)",
+    "kg": 4251.85160824864,
+    "group": "structure"
+   }
+  ],
+  "energy_mass_kg": 1966.4733107000382,
+  "payload_mass_kg": 7939.5,
+  "hover_power_loading_n_per_kw": 29.851979492459787,
+  "cruise_power_w": 5256005.462983375,
+  "cruise_lift_to_drag": 7.531058054056246,
+  "iterations": 110
+ },
+ "sweep_100_1200": [
+  [
+   421.0,
+   20.63,
+   null,
+   null,
+   18.37,
+   26.66,
+   60955.0
+  ],
+  [
+   467.0,
+   21.72,
+   null,
+   null,
+   19.18,
+   28.05,
+   45464.0
+  ],
+  [
+   512.0,
+   22.76,
+   null,
+   null,
+   19.67,
+   28.89,
+   38630.0
+  ],
+  [
+   558.0,
+   23.76,
+   null,
+   null,
+   20.02,
+   29.48,
+   34599.0
+  ],
+  [
+   604.0,
+   24.71,
+   null,
+   null,
+   20.28,
+   29.93,
+   31898.0
+  ],
+  [
+   650.0,
+   25.63,
+   null,
+   null,
+   20.45,
+   30.92,
+   30336.0
+  ],
+  [
+   696.0,
+   26.52,
+   null,
+   null,
+   20.57,
+   31.99,
+   29233.0
+  ],
+  [
+   742.0,
+   27.38,
+   null,
+   null,
+   20.67,
+   33.03,
+   28383.0
+  ],
+  [
+   788.0,
+   28.22,
+   null,
+   null,
+   20.75,
+   34.04,
+   27713.0
+  ],
+  [
+   833.0,
+   29.03,
+   null,
+   null,
+   20.82,
+   35.01,
+   27176.0
+  ],
+  [
+   879.0,
+   29.81,
+   null,
+   null,
+   20.88,
+   35.96,
+   26740.0
+  ],
+  [
+   925.0,
+   30.58,
+   null,
+   null,
+   20.93,
+   36.89,
+   26382.0
+  ],
+  [
+   971.0,
+   31.33,
+   null,
+   null,
+   20.97,
+   37.79,
+   26086.0
+  ],
+  [
+   1017.0,
+   32.06,
+   null,
+   null,
+   21.0,
+   38.67,
+   25841.0
+  ],
+  [
+   1062.0,
+   32.77,
+   null,
+   null,
+   21.03,
+   39.53,
+   25636.0
+  ],
+  [
+   1108.0,
+   33.47,
+   null,
+   null,
+   21.05,
+   40.38,
+   25466.0
+  ],
+  [
+   1154.0,
+   34.16,
+   null,
+   null,
+   21.07,
+   41.2,
+   25324.0
+  ],
+  [
+   1200.0,
+   34.83,
+   null,
+   null,
+   21.09,
+   42.01,
+   25207.0
+  ]
+ ]
+}
