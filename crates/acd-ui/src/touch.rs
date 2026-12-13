@@ -63,6 +63,7 @@ pub fn compact(ctx: &Context) -> bool {
 }
 
 /// Picking radius in points: generous for a finger, tight for the Pencil or a mouse.
+#[allow(dead_code)] // used by the plot picking added on top of this change
 pub fn pick_radius() -> f32 {
     if is_touch() && !PENCIL_OR_MOUSE.load(Ordering::Relaxed) {
         24.0
