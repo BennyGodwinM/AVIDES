@@ -11,6 +11,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ### Added
 - New `acd-oml` crate: automatic layout from the sizing result to an outer mold line. Wing and tail planform (Korn sweep, Mach-angle sweep, Raymer tail volumes), NACA sections with thin-airfoil camber, fuselage with compartments (Raymer Table 6.3), engines, inlets and nacelles, rotors (tilt and lift), landing gear (Raymer ch. 11), fuel volume, mass and balance with the wing placed for the static margin, area rule, triangle meshes and STL export.
+- `acd oml <project> --out DIR [--class] [--formats] [--guided]` designs an airframe from the solved project and writes STL plus `oml-report.json` and `oml-report.md`; new optional `[oml]` project table holds layout overrides (ignored by the solver and the Python engine).
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
 

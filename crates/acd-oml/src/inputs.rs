@@ -272,6 +272,37 @@ pub struct Overrides {
     pub notes: Option<String>,
 }
 
+impl Overrides {
+    /// Read the project's optional `[oml]` table; an absent table gives all defaults.
+    pub fn from_project(p: &Project) -> Result<Overrides, String> {
+        match &p.oml {
+            None => Ok(Overrides::default()),
+            Some(v) => v
+                .clone()
+                .try_into::<Overrides>()
+                .map_err(|e| format!("[oml]: {}", e.message())),
+        }
+    }
+}
+
+impl std::str::FromStr for AircraftClass {
+    type Err = String;
+    /// Accepts the snake_case id (`jet_fighter`) or the same with dashes (`jet-fighter`).
+    fn from_str(s: &str) -> Result<Self, String> {
+        let id = s.trim().to_lowercase().replace('-', "_");
+        serde_json::from_value(serde_json::Value::String(id.clone())).map_err(|_| {
+            let ids: Vec<String> = AircraftClass::ALL
+                .iter()
+                .filter_map(|c| serde_json::to_value(c).ok()?.as_str().map(String::from))
+                .collect();
+            format!(
+                "unknown aircraft class `{id}` (expected one of: {})",
+                ids.join(", ")
+            )
+        })
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct OmlInputs {
     pub name: String,

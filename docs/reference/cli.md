@@ -117,6 +117,20 @@ scaled to your numbers. See [Start from an aircraft class](../examples/short/sta
 :language: text
 ```
 
+(cli-acd-oml)=
+### `acd oml`
+
+```text
+acd oml <project.toml> --out DIR [--class C] [--formats stl,json,md] [--guided]
+```
+
+Solves the project, lays out an airframe from the result (wing, tails, fuselage, engines, gear, balance, area rule) and
+writes the model files into `DIR`. `--formats` picks from the available model formats (`stl` today, plus the report
+formats `json` and `md`); the default is all of them. `oml-report.json` and `oml-report.md` are always written and hold
+every parameter with its source, the notes, the centre-of-gravity cases, static margin, gear, fuel volume and area-rule
+check. `--class` takes a snake_case class id (for example `jet_fighter`, `ga_twin`, `uav_male`) and wins over `[oml] class`.
+`--guided` also prints the parameter walkthrough. Layout overrides go in the project's [`[oml]` table](project-file.md).
+
 (cli-acd-mdo)=
 ## `acd-mdo`
 

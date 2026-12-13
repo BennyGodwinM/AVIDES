@@ -24,6 +24,7 @@ version = "0.2.4"
 dependencies = [
  "acd-core",
  "acd-mdo",
+ "acd-oml",
  "acd-report",
  "acd-tools",
  "acd-update",
@@ -74,6 +75,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 1.0.69",
+ "toml",
 ]
 
 [[package]]

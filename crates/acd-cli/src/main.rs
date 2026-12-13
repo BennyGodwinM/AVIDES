@@ -2,6 +2,7 @@ use acd_core::library::{self, AircraftClass, Basis, Params};
 use acd_core::report::{curve_csv, html, surface_csv};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::{solve, Project};
+mod oml_cmd;
 mod pareto_cmd;
 mod tools_cmd;
 use clap::{Parser, Subcommand, ValueEnum};
@@ -99,6 +100,8 @@ enum Cmd {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Design an airframe (outer mold line) from the solved project and write model files and a report.
+    Oml(oml_cmd::OmlArgs),
     /// Detect and run external analysis tools (ASWING, DUST, MBDyn, MYSTRAN, CalculiX).
     Tools(tools_cmd::ToolsArgs),
     /// Gradient-based optimization with the OpenMDAO engine (needs Python; see `acd engine`).
@@ -220,6 +223,7 @@ fn run(cli: Cli) -> Result<(), String> {
             Ok(())
         }
         Cmd::Pareto(a) => pareto_cmd::run(a),
+        Cmd::Oml(a) => oml_cmd::run(a),
         Cmd::Tools(a) => tools_cmd::run(a),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
