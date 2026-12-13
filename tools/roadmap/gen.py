@@ -109,7 +109,42 @@ openn = sum(1 for i in prs.values() if i["open"])
 feed = sorted([(i.get("updated") or i["created"], n, i["title"], "merged" if i["merged"] else "draft" if i["draft"] else "open") for n, i in prs.items() if n in want], reverse=True)[:25]
 summary = dict(merged_today=sum(1 for i in prs.values() if i["merged"] and i["mdate"] == today), open=openn, drafts=sum(1 for i in prs.values() if i["open"] and i["draft"]), merged_total=len(merged_by and [1 for i in prs.values() if i["merged"]]),
     failing=[n for n, i in prs.items() if i.get("ci") == "failing" and i["open"]], days=days, cum=cum, feed=[list(x) for x in feed])
-data = json.dumps(dict(summary=summary, today=today, deadline=cfg["deadline"], tracks=out, rel=rel, queue=queue, waves=qc["waves"], repo=repo))
+# hourly log: diff against the previous published page (live site, or a local file given as argv[2])
+def prev_data():
+    import re, urllib.request
+    try:
+        h = open(sys.argv[2]).read() if len(sys.argv) > 2 else urllib.request.urlopen(f"https://{repo.split('/')[0].lower()}.github.io/{repo.split('/')[1]}/roadmap/", timeout=20).read().decode()
+        return json.loads(re.search(r"const D=(\{.*?\});\nconst base", h, re.S).group(1))
+    except Exception:
+        return None
+prev = prev_data()
+snap = dict(prs={str(n): ("merged" if i["merged"] else "draft" if i["draft"] else "open" if i["open"] else "closed") + ("!" if i.get("ci") == "failing" else "") for n, i in prs.items() if n in want},
+            pct={t["name"]: t["pct"] for t in out}, rel=[r[0] for r in rel if r[2]], queue=[q["n"] for q in queue], risk=[t["name"] for t in out if t["risk"]])
+now = datetime.datetime.now(datetime.timezone.utc).strftime("%m-%d %H:00 UTC")
+log = (prev or {}).get("log", [])
+if prev and prev.get("snap"):
+    ps = prev["snap"]; ch = []
+    for n, s_ in snap["prs"].items():
+        o = ps["prs"].get(n)
+        if o is None: ch.append(f"#{n} opened ({prs[int(n)]['title'][:60]})")
+        elif o != s_:
+            if s_.startswith("merged"): ch.append(f"#{n} merged ({prs[int(n)]['title'][:60]})")
+            elif s_.endswith("!"): ch.append(f"#{n} CI started failing")
+            elif o.endswith("!"): ch.append(f"#{n} CI recovered")
+            elif o == "draft" and s_ == "open": ch.append(f"#{n} marked ready for review")
+            else: ch.append(f"#{n}: {o} to {s_}")
+    for k, v in snap["pct"].items():
+        o = ps["pct"].get(k)
+        if o is not None and abs(o - v) >= 3: ch.append(f"{k}: {o}% to {v}%")
+    ch += [f"release {r} published" for r in snap["rel"] if r not in ps.get("rel", [])]
+    ch += [f"queue issue #{q} added" for q in snap["queue"] if q not in ps.get("queue", [])]
+    ch += [f"{k} became at risk" for k in snap["risk"] if k not in ps.get("risk", [])]
+    ch += [f"{k} no longer at risk" for k in ps.get("risk", []) if k not in snap["risk"]]
+    if not log or log[0]["t"] != now: log.insert(0, dict(t=now, c=ch or ["no change"]))
+    else: log[0]["c"] = sorted(set(log[0]["c"] + ch) - {"no change"}) or ["no change"]
+elif not log:
+    log = [dict(t=now, c=["first snapshot"])]
+data = json.dumps(dict(log=log[:72], snap=snap, summary=summary, today=today, deadline=cfg["deadline"], tracks=out, rel=rel, queue=queue, waves=qc["waves"], repo=repo))
 html = open(os.path.join(here, "template.html")).read().replace("/*DATA*/", data)
 os.makedirs(sys.argv[1], exist_ok=True)
 open(os.path.join(sys.argv[1], "index.html"), "w").write(html)

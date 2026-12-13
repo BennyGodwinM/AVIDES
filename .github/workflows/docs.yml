@@ -15,7 +15,7 @@ on:
     paths: ["docs/**", "tools/roadmap/**", ".github/workflows/docs.yml"]
     tags: ["v*"]
   schedule:
-    - cron: "23 */4 * * *"   # refresh the roadmap page
+    - cron: "23 * * * *"   # hourly roadmap refresh
   workflow_dispatch:
 
 permissions:
