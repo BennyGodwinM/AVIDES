@@ -1532,6 +1532,7 @@ impl eframe::App for App {
                         Tab::Requirements => {
                             if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
                                 self.status = format!("Constraint '{name}' is in the Editor under Constraints.");
+                                tab_editor::focus_constraint(ui.ctx(), &name);
                                 jump = Some(Tab::Editor);
                             }
                         }

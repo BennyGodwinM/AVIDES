@@ -1489,6 +1489,35 @@ fn constraint_form(ui: &mut Ui, cx: &Cx, pfx: &str, c: &mut Constraint) -> bool 
     ch
 }
 
+/// How long (seconds) a constraint row stays highlighted after the Compliance view jumps to it.
+const FOCUS_SECS: f64 = 2.0;
+
+fn focus_id() -> egui::Id {
+    egui::Id::new("editor_focus_constraint")
+}
+
+/// Ask the Editor to scroll to the named constraint, expand it and flash its row.
+pub fn focus_constraint(ctx: &egui::Context, name: &str) {
+    let now = ctx.input(|i| i.time);
+    ctx.data_mut(|d| d.insert_temp(focus_id(), (name.to_string(), now)));
+    ctx.request_repaint();
+}
+
+/// Highlight strength (0 to 1) of the pending focus request for `name`, if it is for this row.
+fn focus_strength(ctx: &egui::Context, name: &str) -> Option<(f32, bool)> {
+    let (target, t0) = ctx.data(|d| d.get_temp::<(String, f64)>(focus_id()))?;
+    if target != name {
+        return None;
+    }
+    let age = ctx.input(|i| i.time) - t0;
+    if age > FOCUS_SECS {
+        ctx.data_mut(|d| d.remove::<(String, f64)>(focus_id()));
+        return None;
+    }
+    ctx.request_repaint();
+    Some((((1.0 - age / FOCUS_SECS) as f32).clamp(0.0, 1.0), age < 0.5))
+}
+
 pub fn constraints(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     let on = p.constraints.iter().filter(|c| c.enabled).count();
     let sum = format!("{on} of {} enabled", p.constraints.len());
@@ -1509,11 +1538,16 @@ pub fn constraints(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 .unwrap_or(usize::MAX);
             let pfx = format!("/constraints/{bi}");
             let id = ui.make_persistent_id(("con", i));
-            let state = egui::collapsing_header::CollapsingState::load_with_default_open(
+            let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(
                 ui.ctx(),
                 id,
                 false,
             );
+            let focus = focus_strength(ui.ctx(), &c.name);
+            if matches!(focus, Some((_, true))) {
+                state.set_open(true);
+            }
+            let row_top = ui.cursor().min.y;
             let kidx = kind_index(&c.kind);
             let sm = summary(c, cx);
             state
@@ -1555,6 +1589,19 @@ pub fn constraints(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 .body(|ui| {
                     ch |= constraint_form(ui, cx, &pfx, c);
                 });
+            if let Some((k, first)) = focus {
+                let area = ui.max_rect();
+                let rect = egui::Rect::from_min_max(
+                    egui::pos2(area.left(), row_top),
+                    egui::pos2(area.right(), ui.min_rect().bottom()),
+                );
+                if first {
+                    ui.scroll_to_rect(rect, Some(egui::Align::Center));
+                }
+                let col = ui.visuals().selection.bg_fill;
+                ui.painter()
+                    .rect_filled(rect, 4.0, col.gamma_multiply(0.6 * k));
+            }
             ui.add_space(2.0);
         }
         if let Some(a) = act {
