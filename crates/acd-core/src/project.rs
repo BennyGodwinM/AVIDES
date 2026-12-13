@@ -146,6 +146,10 @@ pub struct Project {
     /// table and CD0 buildup (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub supersonic: Option<crate::supersonic::SupersonicInputs>,
+    /// Optional infrared signature first look: exhaust plume, hot tailpipe and skin heating
+    /// band intensities and a detection-range estimate (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ir_signature: Option<crate::ir_signature::IrSignatureInputs>,
     /// Optional materials trade (metal against composite) of the wing box and fuselage shell
     /// (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -297,6 +301,7 @@ impl Project {
                 "concepts",
                 "qfd",
                 "supersonic",
+                "ir_signature",
                 "materials",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
@@ -346,6 +351,9 @@ impl Project {
             q.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(s) = &p.supersonic {
+            s.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(s) = &p.ir_signature {
             s.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(m) = &p.materials {

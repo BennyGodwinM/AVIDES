@@ -16,6 +16,7 @@ pub mod explain;
 pub mod explain_mdo;
 pub mod family;
 pub mod high_lift;
+pub mod ir_signature;
 pub mod landing_gear;
 pub mod layout;
 pub mod learn;
