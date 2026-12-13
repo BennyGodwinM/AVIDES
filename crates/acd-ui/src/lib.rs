@@ -1,0 +1,1394 @@
+mod files;
+mod help;
+mod plat;
+mod surface3d;
+mod tab_analysis;
+mod tab_diagram;
+mod tab_editor;
+mod tab_mdo;
+mod tab_overview;
+mod tab_pareto;
+mod tab_prop;
+mod tab_report;
+mod tab_requirements;
+mod tab_tools;
+mod theme;
+mod touch;
+#[cfg(not(target_arch = "wasm32"))]
+mod updater;
+#[cfg(target_arch = "wasm32")]
+#[path = "updater_web.rs"]
+mod updater;
+mod worker;
+
+use acd_core::layout::Layout;
+use acd_core::library::{self, Params};
+use acd_core::methods::Method;
+use acd_core::sizing::Objective;
+use acd_core::units::{Dim, UnitSystem};
+use acd_core::weights::{Adjust, RaymerClass, RoskamClass, WeightModel};
+use acd_core::{Project, Solution};
+use eframe::egui::{
+    self, vec2, Align, Color32, CornerRadius, Id, Pos2, Rect, RichText, Sense, Stroke, UiBuilder,
+};
+use std::path::PathBuf;
+use worker::{Request, Worker};
+
+const EXAMPLE: &str = include_str!("../../../examples/fighter.toml");
+const SIDEBAR_W_DESKTOP: f32 = 310.0;
+const TAB_FADE_S: f64 = 0.14;
+
+fn sidebar_w() -> f32 {
+    if touch::is_touch() {
+        360.0
+    } else {
+        SIDEBAR_W_DESKTOP
+    }
+}
+
+/// Read-only view of the application state handed to each tab.
+pub struct Ctx<'a> {
+    pub project: &'a Project,
+    /// Result for the project's own method (None while the first solve runs).
+    pub solution: Option<&'a Solution>,
+    /// Primary result first, then overlay methods.
+    pub results: &'a [(Method, Solution)],
+    pub units: UnitSystem,
+    pub egui: &'a egui::Context,
+    /// Duration of the last completed solve (ms).
+    pub solve_ms: f64,
+    /// True while a solve is running in the worker.
+    pub solving: bool,
+}
+
+#[derive(PartialEq, Clone, Copy)]
+enum Tab {
+    Overview,
+    Editor,
+    Requirements,
+    Diagram,
+    Surface,
+    Buildup,
+    Pareto,
+    Optimizer,
+    Tools,
+    Propeller,
+    Report,
+}
+
+impl Tab {
+    const ALL: [(Tab, &'static str); 11] = [
+        (Tab::Overview, "Overview"),
+        (Tab::Editor, "Editor"),
+        (Tab::Requirements, "Requirements"),
+        (Tab::Diagram, "Diagram"),
+        (Tab::Surface, "3D surface"),
+        (Tab::Buildup, "Buildup"),
+        (Tab::Pareto, "Trade study"),
+        (Tab::Optimizer, "OpenMDAO"),
+        (Tab::Tools, "Tools"),
+        (Tab::Propeller, "Propeller"),
+        (Tab::Report, "Reports"),
+    ];
+
+    /// Tabs shown in the tab bar. The optimizer and external-tool tabs start Python and other
+    /// programs, which an iPad cannot do, so they are hidden there (see `touch::companion_note`).
+    fn shown() -> Vec<(Tab, &'static str)> {
+        Self::ALL
+            .into_iter()
+            .filter(|(t, _)| !(touch::forced() && matches!(t, Tab::Optimizer | Tab::Tools)))
+            .collect()
+    }
+}
+
+#[derive(PartialEq, Clone, Copy)]
+enum Family {
+    Simple,
+    Raymer,
+    Roskam,
+}
+
+fn family(w: &WeightModel) -> Family {
+    match w {
+        WeightModel::Simple => Family::Simple,
+        WeightModel::Raymer { .. } | WeightModel::RaymerCustom { .. } => Family::Raymer,
+        _ => Family::Roskam,
+    }
+}
+
+/// Full-width combo box with its caption above it (keeps long entries from pushing the label out of the sidebar).
+fn combo(ui: &mut egui::Ui, label: &str) -> egui::ComboBox {
+    ui.add_space(2.0);
+    ui.label(RichText::new(label).small().weak());
+    egui::ComboBox::from_id_salt(label)
+        .width(ui.available_width() - 6.0)
+        .truncate()
+}
+
+struct App {
+    project: Project,
+    results: Vec<(Method, Solution)>,
+    overlay: Vec<Method>,
+    units: UnitSystem,
+    tab: Tab,
+    worker: Worker,
+    generation: u64,
+    dirty: bool,
+    solving: bool,
+    last_solve_ms: f64,
+    path_text: String,
+    /// In-app project browser (iOS / `ACD_UI_TOUCH=1`), replacing the native file dialogs.
+    browser: Option<files::Browser>,
+    status: String,
+    view: surface3d::View,
+    surface_pick: Option<(f64, f64)>,
+    pareto: tab_pareto::State,
+    mdo: tab_mdo::State,
+    updater: updater::Updater,
+    tools: tab_tools::State,
+    prop: tab_prop::State,
+    report: tab_report::State,
+    requirements: tab_requirements::State,
+    overview: tab_overview::State,
+    editor: tab_editor::State,
+    help: help::State,
+    dark: bool,
+    sidebar_open: bool,
+    /// Last frame's compact-layout state, to close the drawer when the window narrows.
+    was_compact: Option<bool>,
+    tab_since: f64,
+    solve_started: Option<web_time::Instant>,
+    fps: Option<(web_time::Instant, u32)>,
+    /// ACD_UI_SELFTEST=1: visit every tab for a few frames once results exist, then exit (CI smoke test).
+    selftest: Option<u32>,
+    #[cfg(target_arch = "wasm32")]
+    inbox: plat::web::Inbox,
+}
+
+impl App {
+    fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        let project = Project::from_toml(EXAMPLE).expect("bundled example is valid");
+        let tab = match std::env::args().nth(1).as_deref() {
+            Some("surface") => Tab::Surface,
+            Some("buildup") => Tab::Buildup,
+            Some("pareto") => Tab::Pareto,
+            Some("mdo") => Tab::Optimizer,
+            Some("tools") => Tab::Tools,
+            Some("propeller") => Tab::Propeller,
+            Some("report") => Tab::Report,
+            Some("editor") => Tab::Editor,
+            Some("requirements") => Tab::Requirements,
+            Some("diagram") => Tab::Diagram,
+            _ => Tab::Overview,
+        };
+        touch::init();
+        let tab = if Tab::shown().iter().any(|(t, _)| *t == tab) {
+            tab
+        } else {
+            Tab::Overview
+        };
+        let dark = match std::env::var("ACD_THEME").as_deref() {
+            Ok("light") => false,
+            Ok("dark") => true,
+            _ => theme::load_pref().unwrap_or(true),
+        };
+        touch::init();
+        theme::apply(&cc.egui_ctx, dark);
+        App {
+            units: project.units,
+            project,
+            results: Vec::new(),
+            overlay: Vec::new(),
+            tab,
+            worker: Worker::spawn(cc.egui_ctx.clone()),
+            generation: 0,
+            dirty: true,
+            solving: false,
+            last_solve_ms: 0.0,
+            path_text: String::new(),
+            browser: files::docs_dir().map(|d| {
+                files::seed(&d, EXAMPLE);
+                let mut b = files::Browser::new(d);
+                // Screenshot aid: ACD_UI_PROJECTS=1 starts with the browser open.
+                b.open = std::env::var_os("ACD_UI_PROJECTS").is_some();
+                b
+            }),
+            status: "Example project loaded.".into(),
+            view: surface3d::View::default(),
+            surface_pick: None,
+            pareto: Default::default(),
+            mdo: Default::default(),
+            updater: updater::Updater::start(
+                std::env::var_os("ACD_UI_SELFTEST").is_some() || touch::forced(),
+            ),
+            tools: Default::default(),
+            prop: Default::default(),
+            report: Default::default(),
+            requirements: Default::default(),
+            overview: Default::default(),
+            editor: Default::default(),
+            help: Default::default(),
+            dark,
+            sidebar_open: std::env::var_os("ACD_NO_SIDEBAR").is_none(),
+            was_compact: None,
+            tab_since: f64::NEG_INFINITY,
+            solve_started: None,
+            selftest: std::env::var_os("ACD_UI_SELFTEST").map(|_| 0),
+            #[cfg(target_arch = "wasm32")]
+            inbox: Default::default(),
+            fps: std::env::var_os("ACD_UI_FPS").map(|_| (web_time::Instant::now(), 0)),
+        }
+    }
+
+    /// Build a starter project from an existing AVL, OpenVSP or XFLR5 model.
+    fn import_model(&mut self, path: PathBuf) {
+        let m = match acd_tools::import::import_file(&path) {
+            Ok(m) => m,
+            Err(e) => {
+                self.status = format!("Could not import model: {e}");
+                return;
+            }
+        };
+        match Project::from_toml(&acd_tools::import::to_project_toml(&m)) {
+            Ok(p) => {
+                let note = if m.experimental {
+                    " (experimental importer: check the geometry)"
+                } else {
+                    ""
+                };
+                self.set_project(
+                    p,
+                    format!(
+                        "Imported {} model '{}'{note}. Sizing values are placeholders, edit them.",
+                        m.format.label(),
+                        m.name
+                    ),
+                );
+            }
+            Err(e) => self.status = format!("Imported model is not a valid project: {e}"),
+        }
+    }
+
+    fn set_project(&mut self, p: Project, msg: String) {
+        self.units = p.units;
+        self.project = p;
+        self.status = msg;
+        self.dirty = true;
+    }
+
+    /// Standard desktop shortcuts: Cmd on macOS, Ctrl elsewhere. O opens a project, S saves it, 1..9 and 0 pick a tab,
+    /// B shows or hides the sidebar.
+    fn shortcuts(&mut self, ctx: &egui::Context) {
+        use egui::{Key, Modifiers};
+        let cmd = Modifiers::COMMAND;
+        let (open, save, side, tab) = ctx.input_mut(|i| {
+            let digits = [
+                Key::Num1,
+                Key::Num2,
+                Key::Num3,
+                Key::Num4,
+                Key::Num5,
+                Key::Num6,
+                Key::Num7,
+                Key::Num8,
+                Key::Num9,
+                Key::Num0,
+            ];
+            let tab = digits.iter().position(|k| i.consume_key(cmd, *k));
+            (
+                i.consume_key(cmd, Key::O),
+                i.consume_key(cmd, Key::S),
+                i.consume_key(cmd, Key::B),
+                tab,
+            )
+        });
+        if let Some(t) = tab.and_then(|k| Tab::ALL.get(k)) {
+            self.tab = t.0;
+        }
+        if side {
+            self.sidebar_open = !self.sidebar_open;
+        }
+        #[cfg(any(windows, target_os = "macos"))]
+        {
+            if open {
+                if let Some(p) = rfd::FileDialog::new()
+                    .add_filter("Project", &["toml"])
+                    .pick_file()
+                {
+                    self.load(p);
+                }
+            }
+            if save {
+                if !self.path_text.is_empty() {
+                    self.save(PathBuf::from(self.path_text.clone()));
+                } else if let Some(p) = rfd::FileDialog::new()
+                    .add_filter("Project", &["toml"])
+                    .set_file_name("project.toml")
+                    .save_file()
+                {
+                    self.save(p);
+                }
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            if open {
+                plat::web::pick(self.inbox.clone(), ctx.clone(), &["acdx", "toml"]);
+            }
+            if save {
+                self.download_project();
+            }
+        }
+        #[cfg(not(any(windows, target_os = "macos", target_arch = "wasm32")))]
+        let _ = (open, save);
+    }
+
+    /// Browser: hand the project to the browser as a `.acdx` download.
+    #[cfg(target_arch = "wasm32")]
+    fn download_project(&mut self) {
+        let mut p = self.project.clone();
+        p.units = self.units;
+        self.status = match toml::to_string_pretty(&p) {
+            Ok(t) => {
+                plat::web::download("project.acdx", t.into_bytes());
+                "Project downloaded.".into()
+            }
+            Err(e) => format!("Could not save project: {e}"),
+        };
+    }
+
+    fn load(&mut self, path: PathBuf) {
+        match std::fs::read_to_string(&path)
+            .map_err(|e| e.to_string())
+            .and_then(|t| Project::from_toml(&t).map_err(|e| e.to_string()))
+        {
+            Ok(p) => {
+                self.path_text = path.display().to_string();
+                self.set_project(p, format!("Loaded {}", path.display()));
+            }
+            Err(e) => self.status = format!("Could not load project: {e}"),
+        }
+    }
+
+    /// The project as TOML, exactly as the desktop app writes it.
+    fn project_toml(&self) -> Result<String, String> {
+        let mut p = self.project.clone();
+        p.units = self.units;
+        toml::to_string_pretty(&p).map_err(|e| e.to_string())
+    }
+
+    fn browser_action(&mut self, a: files::Action) {
+        let Some(dir) = self.browser.as_ref().map(|b| b.dir().to_path_buf()) else {
+            return;
+        };
+        let made = match a {
+            files::Action::Close => return,
+            files::Action::Open(p) => Ok(p),
+            files::Action::New(n) => files::create(&dir, &n, EXAMPLE),
+            files::Action::SaveCurrent(n) => self
+                .project_toml()
+                .and_then(|t| files::create(&dir, &n, &t)),
+        };
+        match made {
+            Ok(p) => {
+                self.load(p);
+                if let Some(b) = &mut self.browser {
+                    b.message.clear();
+                    b.open = false;
+                    b.refresh();
+                }
+            }
+            Err(e) => {
+                if let Some(b) = &mut self.browser {
+                    b.message = e;
+                }
+            }
+        }
+    }
+
+    fn save(&mut self, path: PathBuf) {
+        self.status = match self
+            .project_toml()
+            .and_then(|t| std::fs::write(&path, t).map_err(|e| e.to_string()))
+        {
+            Ok(()) => format!("Saved {}", path.display()),
+            Err(e) => format!("Could not save project: {e}"),
+        };
+    }
+
+    fn poll_worker(&mut self) {
+        while let Ok(r) = self.worker.rx.try_recv() {
+            if r.generation == self.generation {
+                self.results = r.results;
+                self.last_solve_ms = r.elapsed.as_secs_f64() * 1e3;
+                self.solving = false;
+                self.solve_started = None;
+            }
+        }
+    }
+
+    fn request_solve(&mut self) {
+        self.generation += 1;
+        self.worker.post(Request {
+            generation: self.generation,
+            project: self.project.clone(),
+            overlay: self.overlay.clone(),
+        });
+        self.solving = true;
+        self.solve_started
+            .get_or_insert_with(web_time::Instant::now);
+        self.dirty = false;
+    }
+
+    fn controls(&mut self, ui: &mut egui::Ui) {
+        let mut ch = false;
+        egui::CollapsingHeader::new("Project").default_open(true).show(ui, |ui| {
+            ui.label(egui::RichText::new(&self.project.name).strong());
+            ui.horizontal(|ui| {
+                #[cfg(any(windows, target_os = "macos"))]
+                {
+                    if ui.button("Open…").clicked() {
+                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["toml"]).pick_file() {
+                            self.load(p);
+                        }
+                    }
+                    if ui
+                        .button("Import model…")
+                        .on_hover_text("Start from an AVL (.avl), OpenVSP (.vsp3) or XFLR5 (.xml) model")
+                        .clicked()
+                    {
+                        if let Some(p) = rfd::FileDialog::new()
+                            .add_filter("Aircraft model", &["avl", "vsp3", "xml"])
+                            .pick_file()
+                        {
+                            self.import_model(p);
+                        }
+                    }
+                    if ui.button("Save as…").clicked() {
+                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["toml"]).set_file_name("project.toml").save_file() {
+                            self.save(p);
+                        }
+                    }
+                }
+                #[cfg(target_arch = "wasm32")]
+                {
+                    if ui.button("Open…").on_hover_text("Open a .acdx or .toml project from this device").clicked() {
+                        plat::web::pick(self.inbox.clone(), ui.ctx().clone(), &["acdx", "toml"]);
+                    }
+                    if ui.button("Save as…").on_hover_text("Download the project as a .acdx file").clicked() {
+                        self.download_project();
+                    }
+                }
+                if ui.button("Reset").on_hover_text("Reload the bundled example").clicked() {
+                    self.set_project(Project::from_toml(EXAMPLE).unwrap(), "Example project loaded.".into());
+                }
+            });
+            if self.browser.is_some() {
+                ui.horizontal(|ui| {
+                    if ui.button("Projects…").clicked() {
+                        if let Some(b) = &mut self.browser {
+                            b.open = true;
+                            b.refresh();
+                        }
+                    }
+                    let can = !self.path_text.is_empty();
+                    if ui.add_enabled(can, egui::Button::new("Save")).clicked() {
+                        self.save(PathBuf::from(self.path_text.clone()));
+                    }
+                });
+            } else if !plat::WEB {
+            ui.horizontal(|ui| {
+                ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.toml").desired_width(if touch::is_touch() { ui.available_width() - 200.0 } else { 150.0 }));
+                if ui.button("Load").clicked() && !self.path_text.is_empty() {
+                    self.load(PathBuf::from(self.path_text.clone()));
+                }
+                if ui
+                    .button("Import")
+                    .on_hover_text("Start from the AVL, OpenVSP or XFLR5 model at this path")
+                    .clicked()
+                    && !self.path_text.is_empty()
+                {
+                    self.import_model(PathBuf::from(self.path_text.clone()));
+                }
+                if ui.button("Save").clicked() && !self.path_text.is_empty() {
+                    self.save(PathBuf::from(self.path_text.clone()));
+                }
+            });
+            }
+            combo(ui, "New from class").selected_text("choose…").show_ui(ui, |ui| {
+                for &c in library::classes() {
+                    if ui.selectable_label(false, c.label()).clicked() {
+                        match library::instantiate(c, &Params::default()) {
+                            Ok(p) => self.set_project(p, format!("New {} project (starting values are placeholders, edit them).", c.label())),
+                            Err(e) => self.status = format!("Could not create project: {e}"),
+                        }
+                    }
+                }
+            });
+        });
+        egui::CollapsingHeader::new("Setup")
+            .default_open(true)
+            .show(ui, |ui| {
+                combo(ui, "Units")
+                    .selected_text(format!("{:?}", self.units))
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut self.units, UnitSystem::Si, "SI");
+                        ui.selectable_value(&mut self.units, UnitSystem::Imperial, "Imperial");
+                    });
+                let mut obj = self.project.objective;
+                combo(ui, "Minimize")
+                    .selected_text(obj.label())
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut obj, Objective::TakeoffWeight, "takeoff weight");
+                        ui.selectable_value(&mut obj, Objective::EmptyWeight, "empty weight");
+                        ui.selectable_value(&mut obj, Objective::FuelWeight, "fuel weight");
+                    });
+                if obj != self.project.objective {
+                    self.project.objective = obj;
+                    ch = true;
+                }
+                let mut m = self.project.method;
+                combo(ui, "Method")
+                    .selected_text(m.label())
+                    .show_ui(ui, |ui| {
+                        for &x in Method::ALL.iter() {
+                            ui.selectable_value(&mut m, x, x.label())
+                                .on_hover_text(x.citation());
+                        }
+                    });
+                if m != self.project.method {
+                    self.project.method = m;
+                    ch = true;
+                }
+                ui.label("Overlay methods on the diagram:");
+                ui.horizontal_wrapped(|ui| {
+                    for &x in Method::ALL.iter() {
+                        let mut on = self.overlay.contains(&x);
+                        if ui.checkbox(&mut on, x.label()).changed() {
+                            if on {
+                                self.overlay.push(x);
+                            } else {
+                                self.overlay.retain(|y| *y != x);
+                            }
+                            ch = true;
+                        }
+                    }
+                });
+                let mut kind = self.project.layout.kind;
+                combo(ui, "Layout")
+                    .selected_text(kind.label())
+                    .show_ui(ui, |ui| {
+                        for &k in Layout::all() {
+                            ui.selectable_value(&mut kind, k, k.label())
+                                .on_hover_text(k.description());
+                        }
+                    });
+                let mut lift = self.project.layout.lift_system;
+                combo(ui, "Lift system")
+                    .selected_text(lift.label())
+                    .show_ui(ui, |ui| {
+                        for &l in Layout::all_lift_systems() {
+                            ui.selectable_value(&mut lift, l, l.label())
+                                .on_hover_text(l.description());
+                        }
+                    });
+                if kind != self.project.layout.kind || lift != self.project.layout.lift_system {
+                    self.project.layout.kind = kind;
+                    self.project.layout.lift_system = lift;
+                    ch = true;
+                }
+                let fam = family(&self.project.weight_model);
+                let mut new_fam = fam;
+                combo(ui, "Weight model")
+                    .selected_text(self.project.weight_model.label())
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut new_fam, Family::Simple, "Simple");
+                        ui.selectable_value(&mut new_fam, Family::Raymer, "Raymer (Table 3.1)");
+                        ui.selectable_value(&mut new_fam, Family::Roskam, "Roskam Part I");
+                    });
+                if new_fam != fam {
+                    self.project.weight_model = match new_fam {
+                        Family::Simple => WeightModel::Simple,
+                        Family::Raymer => WeightModel::Raymer {
+                            class: RaymerClass::all()[0],
+                            composite: false,
+                            variable_sweep: false,
+                            adjust: Adjust::default(),
+                        },
+                        Family::Roskam => WeightModel::Roskam {
+                            class: RoskamClass::all()[0],
+                            adjust: Adjust::default(),
+                        },
+                    };
+                    ch = true;
+                }
+                match &mut self.project.weight_model {
+                    WeightModel::Raymer {
+                        class,
+                        composite,
+                        variable_sweep,
+                        ..
+                    } => {
+                        let mut c = *class;
+                        combo(ui, "Raymer class")
+                            .selected_text(c.label())
+                            .show_ui(ui, |ui| {
+                                for &x in RaymerClass::all() {
+                                    ui.selectable_value(&mut c, x, x.label());
+                                }
+                            });
+                        ch |= c != *class;
+                        *class = c;
+                        ch |= ui.checkbox(composite, "Composite structure").changed();
+                        ch |= ui.checkbox(variable_sweep, "Variable sweep").changed();
+                    }
+                    WeightModel::Roskam { class, .. } => {
+                        let mut c = *class;
+                        combo(ui, "Roskam class")
+                            .selected_text(c.label())
+                            .show_ui(ui, |ui| {
+                                for &x in RoskamClass::all() {
+                                    ui.selectable_value(&mut c, x, x.label());
+                                }
+                            });
+                        ch |= c != *class;
+                        *class = c;
+                    }
+                    _ => {}
+                }
+            });
+        egui::CollapsingHeader::new("Aerodynamics")
+            .default_open(true)
+            .show(ui, |ui| {
+                let a = &mut self.project.aero;
+                ch |= lslider(ui, "CD0", &mut a.cd0, 0.008..=0.05);
+                ch |= lslider(ui, "K1", &mut a.k1, 0.03..=0.25);
+                ch |= lslider(ui, "CLmax clean", &mut a.cl_max_clean, 0.8..=2.2);
+                ch |= lslider(ui, "CLmax takeoff", &mut a.cl_max_takeoff, 1.0..=3.0);
+                ch |= lslider(ui, "CLmax landing", &mut a.cl_max_landing, 1.0..=3.5);
+            });
+        egui::CollapsingHeader::new("Weights")
+            .default_open(true)
+            .show(ui, |ui| {
+                let m = &mut self.project.masses;
+                let scale = self.units.show(Dim::Mass, 1.0).0;
+                let unit = self.units.show(Dim::Mass, 1.0).1;
+                let mut payload = m.payload.0 * scale;
+                ui.label(format!("payload ({unit})"));
+                if ui
+                    .add_sized(
+                        [ui.available_width(), touch::target_h(18.0)],
+                        egui::Slider::new(&mut payload, 100.0 * scale..=60000.0 * scale)
+                            .logarithmic(true)
+                            .clamping(egui::SliderClamping::Never),
+                    )
+                    .changed()
+                {
+                    m.payload.0 = payload / scale;
+                    ch = true;
+                }
+                ch |= lslider(ui, "fixed fraction", &mut m.fixed_fraction, 0.05..=0.45);
+                ch |= lslider(ui, "wing kg/m²", &mut m.wing_mass_per_area, 5.0..=80.0);
+                ch |= lslider(ui, "engine T/W", &mut m.engine_specific, 2.0..=15.0);
+            });
+        if ch {
+            self.dirty = true;
+        }
+    }
+}
+
+impl App {
+    fn goto(&mut self, t: Tab, now: f64) {
+        if t != self.tab {
+            self.tab = t;
+            self.tab_since = now;
+        }
+    }
+
+    fn set_dark(&mut self, ctx: &egui::Context, dark: bool) {
+        self.dark = dark;
+        theme::apply(ctx, dark);
+        theme::save_pref(dark);
+    }
+
+    fn top_bar(&mut self, ctx: &egui::Context) {
+        let p = theme::pal(ctx);
+        let compact = touch::compact(ctx);
+        let frame = egui::Frame::NONE
+            .fill(p.panel)
+            .inner_margin(egui::Margin::symmetric(12, 0))
+            .stroke(Stroke::new(1.0_f32, p.border));
+        egui::TopBottomPanel::top("top")
+            .exact_height(touch::target_h(46.0) + if touch::is_touch() { 8.0 } else { 0.0 })
+            .show_separator_line(false)
+            .frame(frame)
+            .show(ctx, |ui| {
+                ui.horizontal_centered(|ui| {
+                    if theme::icon_button(ui, "menu", "Show or hide the sidebar", |pt, r, c, _| {
+                        theme::paint_menu(pt, r, c)
+                    })
+                    .clicked()
+                    {
+                        self.sidebar_open = !self.sidebar_open;
+                    }
+                    // Logo: accent tile with a constraint-curve glyph.
+                    let (r, _) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::hover());
+                    ui.painter().rect_filled(r, CornerRadius::same(6), p.accent);
+                    let g = r.shrink(5.0);
+                    let pts: Vec<Pos2> = (0..=10)
+                        .map(|i| {
+                            let t = i as f32 / 10.0;
+                            Pos2::new(
+                                g.left() + t * g.width(),
+                                g.bottom() - g.height() * (0.15 + 0.85 * (1.0 - t).powi(2)),
+                            )
+                        })
+                        .collect();
+                    ui.painter()
+                        .add(egui::Shape::line(pts, Stroke::new(1.8_f32, Color32::WHITE)));
+                    if !compact {
+                        ui.label(RichText::new("AVIDES").strong().size(15.0));
+                        ui.add_space(6.0);
+                    }
+                    ui.add(
+                        egui::Label::new(RichText::new(&self.project.name).color(p.dim)).truncate(),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                        // The optimizer needs Python, so it is a Mac/PC companion feature.
+                        if !touch::forced() {
+                            let running = self.mdo.is_running();
+                            let label = if running {
+                                "Optimizing…"
+                            } else {
+                                "▶ Optimize"
+                            };
+                            let label = if compact && !running { "▶" } else { label };
+                            let opt = egui::Button::new(
+                                RichText::new(label).strong().color(Color32::WHITE),
+                            )
+                            .fill(p.accent)
+                            .corner_radius(CornerRadius::same(14))
+                            .min_size(vec2(0.0, touch::target_h(26.0)));
+                            if ui
+                                .add_enabled(!running, opt)
+                                .on_hover_text(
+                                    "Run the OpenMDAO optimizer on this project in the background",
+                                )
+                                .on_disabled_hover_text(
+                                    "An optimizer run is in progress; see the Optimizer tab",
+                                )
+                                .clicked()
+                            {
+                                self.mdo.request_run();
+                                self.tab = Tab::Optimizer;
+                            }
+                        }
+                        let guide = egui::Button::new(
+                            RichText::new(if compact { "?" } else { "? Guide" }).strong(),
+                        )
+                        .corner_radius(CornerRadius::same(14))
+                        .min_size(vec2(0.0, touch::target_h(26.0)));
+                        if ui
+                            .add(guide)
+                            .on_hover_text("Open the searchable guide")
+                            .clicked()
+                        {
+                            self.help.open = !self.help.open;
+                        }
+                        let dark = self.dark;
+                        let tip = if dark {
+                            "Switch to the light theme"
+                        } else {
+                            "Switch to the dark theme"
+                        };
+                        if theme::icon_button(ui, "theme", tip, |pt, r, c, bg| {
+                            theme::paint_theme(pt, r, c, bg, dark)
+                        })
+                        .clicked()
+                        {
+                            self.set_dark(ctx, !dark);
+                        }
+                    });
+                });
+            });
+    }
+
+    /// Tab strip with an animated selection underline. Returns the clicked tab and the strip's rect.
+    fn tab_strip(&mut self, ctx: &egui::Context) -> (Option<Tab>, Rect) {
+        let p = theme::pal(ctx);
+        let frame = egui::Frame::NONE
+            .fill(p.panel)
+            .inner_margin(egui::Margin::symmetric(10, 0))
+            .stroke(Stroke::new(1.0_f32, p.border));
+        let mut clicked = None;
+        let tab_h = touch::target_h(36.0) + if touch::is_touch() { 4.0 } else { 0.0 };
+        let out = egui::TopBottomPanel::top("tabs")
+            .exact_height(tab_h)
+            .show_separator_line(false)
+            .frame(frame)
+            .show(ctx, |ui| {
+                let mut sel = Rect::NOTHING;
+                egui::ScrollArea::horizontal()
+                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 2.0;
+                            for (t, label) in Tab::shown() {
+                                let selected = t == self.tab;
+                                let font = egui::FontId::proportional(13.5);
+                                let galley = ui.painter().layout_no_wrap(
+                                    label.to_string(),
+                                    font.clone(),
+                                    p.text,
+                                );
+                                let (rect, resp) = ui.allocate_exact_size(
+                                    vec2(
+                                        galley.size().x
+                                            + if touch::is_touch() { 36.0 } else { 26.0 },
+                                        tab_h,
+                                    ),
+                                    Sense::click(),
+                                );
+                                let h = ctx.animate_bool_with_time(
+                                    Id::new(("tab-h", label)),
+                                    resp.hovered() && !selected,
+                                    0.12,
+                                );
+                                let bg = rect.shrink2(vec2(0.0, 5.0));
+                                ui.painter().rect_filled(
+                                    bg,
+                                    CornerRadius::same(6),
+                                    p.card_hover.gamma_multiply(h),
+                                );
+                                let col = if selected {
+                                    p.text
+                                } else {
+                                    p.dim.lerp_to_gamma(p.text, h)
+                                };
+                                ui.painter().text(
+                                    rect.center(),
+                                    egui::Align2::CENTER_CENTER,
+                                    label,
+                                    font,
+                                    col,
+                                );
+                                if selected {
+                                    sel = rect;
+                                }
+                                if resp.clicked() {
+                                    clicked = Some(t);
+                                }
+                            }
+                        });
+                        // Underline glides between tabs (animated edges, no layout change).
+                        let l =
+                            ctx.animate_value_with_time(Id::new("ul-l"), sel.left() + 8.0, 0.16);
+                        let r =
+                            ctx.animate_value_with_time(Id::new("ul-r"), sel.right() - 8.0, 0.16);
+                        let y = sel.bottom() - 1.0;
+                        ui.painter().rect_filled(
+                            Rect::from_min_max(Pos2::new(l, y - 2.5), Pos2::new(r.max(l + 1.0), y)),
+                            CornerRadius::same(2),
+                            p.accent,
+                        );
+                    });
+            });
+        (clicked, out.response.rect)
+    }
+
+    fn status_bar(&mut self, ctx: &egui::Context, busy: bool) {
+        let p = theme::pal(ctx);
+        let frame = egui::Frame::NONE
+            .fill(p.panel)
+            .inner_margin(egui::Margin::symmetric(12, 0))
+            .stroke(Stroke::new(1.0_f32, p.border));
+        egui::TopBottomPanel::bottom("status")
+            .exact_height(touch::target_h(26.0).min(32.0))
+            .show_separator_line(false)
+            .frame(frame)
+            .show(ctx, |ui| {
+                ui.horizontal_centered(|ui| {
+                    ui.label(RichText::new(&self.status).small().color(p.dim));
+                    ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                        let threads = crate::plat::threads();
+                        let state = if self.solving {
+                            "solving".to_string()
+                        } else {
+                            format!("solved in {:.1} ms", self.last_solve_ms)
+                        };
+                        ui.label(
+                            RichText::new(format!("{state} · {threads} threads"))
+                                .small()
+                                .color(p.dim),
+                        );
+                        if ctx.animate_bool_with_time(Id::new("busy-ind"), busy, 0.15) > 0.01 {
+                            ui.add(egui::Spinner::new().size(12.0).color(p.accent));
+                        }
+                    });
+                });
+            });
+    }
+
+    /// Thin indeterminate bar along the top of the tab strip while a slow solve runs.
+    fn busy_line(&self, ctx: &egui::Context, strip: Rect, busy: bool) {
+        let a = ctx.animate_bool_with_time(Id::new("busy-line"), busy, 0.2);
+        if a <= 0.01 {
+            return;
+        }
+        let p = theme::pal(ctx);
+        let t = ctx.input(|i| i.time);
+        let painter = ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Foreground,
+            Id::new("busy-layer"),
+        ));
+        let w = strip.width();
+        let seg = w * 0.28;
+        let x = strip.left() + ((t * 0.9) % 1.0) as f32 * (w + seg) - seg;
+        let r = Rect::from_min_max(
+            Pos2::new(x.max(strip.left()), strip.top()),
+            Pos2::new((x + seg).min(strip.right()), strip.top() + 2.0),
+        );
+        painter.rect_filled(r, 0.0, p.accent.gamma_multiply(a));
+        ctx.request_repaint();
+    }
+
+    /// Narrow windows (iPad split view, Slide Over): the controls slide over the content as a
+    /// drawer with a scrim instead of taking 310 px permanently.
+    fn drawer(&mut self, ctx: &egui::Context) {
+        if !self.sidebar_open {
+            return;
+        }
+        let p = theme::pal(ctx);
+        let area = ctx.available_rect();
+        let w = (area.width() - 44.0).clamp(240.0, sidebar_w() + 20.0);
+        let scrim = egui::Area::new(Id::new("drawer-scrim"))
+            .order(egui::Order::Middle)
+            .fixed_pos(area.min)
+            .show(ctx, |ui| {
+                let (r, resp) = ui.allocate_exact_size(area.size(), Sense::click());
+                ui.painter()
+                    .rect_filled(r, 0.0, Color32::from_black_alpha(110));
+                resp
+            });
+        egui::Area::new(Id::new("drawer"))
+            .order(egui::Order::Middle)
+            .fixed_pos(area.min)
+            .show(ctx, |ui| {
+                egui::Frame::NONE
+                    .fill(p.panel)
+                    .stroke(Stroke::new(1.0_f32, p.border))
+                    .inner_margin(egui::Margin {
+                        left: 8,
+                        right: 0,
+                        top: 8,
+                        bottom: 0,
+                    })
+                    .shadow(ctx.style().visuals.popup_shadow)
+                    .show(ui, |ui| {
+                        ui.set_width(w - 8.0);
+                        ui.set_height(area.height() - 8.0);
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                ui.set_max_width(w - 30.0);
+                                self.controls(ui);
+                                ui.add_space(12.0);
+                            });
+                    });
+            });
+        // Tap on the scrim (outside the drawer) closes it.
+        if scrim.inner.clicked() {
+            self.sidebar_open = false;
+        }
+    }
+
+    fn sidebar(&mut self, ctx: &egui::Context) {
+        let compact = touch::compact(ctx);
+        if self.was_compact != Some(compact) {
+            // Entering a narrow window starts with the drawer closed; widening restores the sidebar.
+            self.sidebar_open = !compact && std::env::var_os("ACD_NO_SIDEBAR").is_none();
+            if compact && self.was_compact.is_none() && std::env::var_os("ACD_UI_DRAWER").is_some()
+            {
+                self.sidebar_open = true;
+            }
+            self.was_compact = Some(compact);
+        }
+        if compact {
+            return self.drawer(ctx);
+        }
+        let p = theme::pal(ctx);
+        let w = ctx.animate_value_with_time(
+            Id::new("sidebar-w"),
+            if self.sidebar_open { sidebar_w() } else { 0.0 },
+            0.18,
+        );
+        if w < 2.0 {
+            return;
+        }
+        let frame = egui::Frame::NONE
+            .fill(p.panel)
+            .inner_margin(egui::Margin {
+                left: 8,
+                right: 0,
+                top: 8,
+                bottom: 0,
+            })
+            .stroke(Stroke::new(1.0_f32, p.border));
+        egui::SidePanel::left("controls")
+            .exact_width(w)
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(frame)
+            .show(ctx, |ui| {
+                // Lay the content out at its full width and let the panel clip it while it slides.
+                let full = Rect::from_min_size(
+                    ui.max_rect().min,
+                    vec2(sidebar_w() - 8.0, ui.max_rect().height()),
+                );
+                let mut child = ui.new_child(
+                    UiBuilder::new()
+                        .max_rect(full)
+                        .layout(egui::Layout::top_down(Align::Min)),
+                );
+                child.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
+                child.set_opacity((w / sidebar_w()).clamp(0.0, 1.0));
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(&mut child, |ui| {
+                        ui.set_max_width(sidebar_w() - 26.0);
+                        self.controls(ui);
+                        ui.add_space(12.0);
+                    });
+            });
+    }
+}
+
+impl eframe::App for App {
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        let c = theme::palette(self.dark).bg;
+        egui::Rgba::from(c).to_array()
+    }
+
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if touch::note_input(ctx) {
+            theme::apply(ctx, self.dark);
+        }
+        self.mdo.tick(ctx);
+        self.updater.show(ctx);
+        if let Some((t0, n)) = &mut self.fps {
+            *n += 1;
+            let dt = t0.elapsed().as_secs_f64();
+            if dt >= 1.0 {
+                eprintln!(
+                    "ACD_UI_FPS: {n} frames in {dt:.2} s = {:.1} fps",
+                    *n as f64 / dt
+                );
+                *t0 = web_time::Instant::now();
+                *n = 0;
+            }
+            ctx.request_repaint_after(std::time::Duration::from_secs(1));
+        }
+        save_screenshots(ctx);
+        self.shortcuts(ctx);
+        let now = ctx.input(|i| i.time);
+        self.poll_worker();
+        #[cfg(target_arch = "wasm32")]
+        {
+            let files: Vec<_> = self.inbox.lock().unwrap().drain(..).collect();
+            for (name, bytes) in files {
+                match Project::from_toml(&String::from_utf8_lossy(&bytes)) {
+                    Ok(p) => self.set_project(p, format!("Loaded {name}")),
+                    Err(e) => self.status = format!("Could not load {name}: {e}"),
+                }
+            }
+        }
+        if let Some(n) = &mut self.selftest {
+            if !self.results.is_empty() {
+                *n += 1;
+                let step = (*n / 8) as usize;
+                if let Some((t, label)) = Tab::shown().get(step) {
+                    self.tab = *t;
+                    // ACD_UI_SHOT_DIR=<dir>: save a PNG of every tab (CI screenshots, docs).
+                    if *n % 8 == 6 && std::env::var_os("ACD_UI_SHOT_DIR").is_some() {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(
+                            egui::UserData::new(label.to_lowercase().replace(' ', "-")),
+                        ));
+                    }
+                    ctx.request_repaint();
+                } else {
+                    eprintln!(
+                        "ACD_UI_SELFTEST: visited {} tabs without a panic",
+                        Tab::shown().len()
+                    );
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_millis(50));
+            }
+        }
+        if self.dirty {
+            self.request_solve();
+        }
+        // Only show the busy indicators for solves that take noticeable time, so fast ones do not flicker.
+        let busy = self
+            .solve_started
+            .is_some_and(|t| t.elapsed().as_millis() > 120);
+        if self.solving && !busy {
+            ctx.request_repaint_after(std::time::Duration::from_millis(130));
+        }
+        help::show_guide(ctx, &mut self.help);
+        self.top_bar(ctx);
+        let (clicked, strip) = self.tab_strip(ctx);
+        if let Some(t) = clicked {
+            self.goto(t, now);
+        }
+        self.busy_line(ctx, strip, busy);
+        self.status_bar(ctx, busy);
+        self.sidebar(ctx);
+        if let Some(b) = &mut self.browser {
+            let cur = (!self.path_text.is_empty()).then(|| PathBuf::from(&self.path_text));
+            if let Some(a) = b.show(ctx, cur.as_deref()) {
+                self.browser_action(a);
+            }
+        }
+
+        let p = theme::pal(ctx);
+        let mut jump = None;
+        let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
+        let mut suggested: Option<(Project, String)> = None;
+        let mut eta_apply: Option<f64> = None;
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
+            // Quick fade-in on tab change; opacity only, so nothing moves.
+            let k = ((now - self.tab_since) / TAB_FADE_S).clamp(0.0, 1.0);
+            if k < 1.0 {
+                ui.set_opacity((0.25 + 0.75 * theme::ease_out_cubic(k)) as f32);
+                ctx.request_repaint();
+            }
+            if self.results.is_empty() && self.tab != Tab::Overview {
+                let w = ui.available_width();
+                theme::skeleton(ui, vec2(w, 40.0));
+                theme::skeleton(ui, vec2(w, (ui.available_height() - 20.0).max(80.0)));
+                return;
+            }
+            match self.tab {
+                Tab::Overview => {
+                    let c = Ctx {
+                        project: &self.project,
+                        solution: self.results.first().map(|r| &r.1),
+                        results: &self.results,
+                        units: self.units,
+                        egui: ctx,
+                        solve_ms: self.last_solve_ms,
+                        solving: self.solving,
+                    };
+                    jump = tab_overview::show(&mut self.overview, ui, &c).map(|r| match r {
+                        tab_overview::TabRequest::Diagram => Tab::Diagram,
+                        tab_overview::TabRequest::Surface => Tab::Surface,
+                        tab_overview::TabRequest::Buildup => Tab::Buildup,
+                    });
+                }
+                Tab::Editor => {
+                    if tab_editor::show(&mut self.editor, ui, &mut self.project, self.units) {
+                        self.dirty = true;
+                    }
+                }
+                Tab::Diagram => tab_diagram::diagram(ui, &self.results, self.units),
+                Tab::Surface => {
+                    theme::caption(ui, if touch::is_touch() { "Height and colour show the objective over wing loading and thrust or power loading; only feasible designs are drawn. Drag to rotate, pinch to zoom, tap to pick a design." } else { "Height and colour show the objective over wing loading and thrust or power loading; only feasible designs are drawn. Drag to rotate, scroll to zoom." }, "surface.reading");
+                    let s = &self.results[0].1;
+                    surface3d::show(ui, s, self.units, &mut self.view, &mut self.surface_pick);
+                }
+                Tab::Buildup => tab_diagram::buildup(ui, &self.results, self.units),
+                _ => {
+                    let c = Ctx {
+                        project: &self.project,
+                        solution: self.results.first().map(|r| &r.1),
+                        results: &self.results,
+                        units: self.units,
+                        egui: ctx,
+                        solve_ms: self.last_solve_ms,
+                        solving: self.solving,
+                    };
+                    match self.tab {
+                        Tab::Pareto => tab_pareto::show(&mut self.pareto, ui, &c),
+                        Tab::Optimizer => tab_mdo::show(&mut self.mdo, ui, &c),
+                        Tab::Tools => {
+                            tab_tools::show(&mut self.tools, ui, &c);
+                            if let Some(polar) = self.tools.take_cfd_polar() {
+                                cfd_apply = Some(polar);
+                            }
+                            if let Some(a) = self.tools.take_suggested_project() {
+                                suggested = Some(a);
+                            }
+                        }
+                        Tab::Propeller => {
+                            tab_prop::show(&mut self.prop, ui, &c);
+                            if let Some(e) = self.prop.take_eta() {
+                                eta_apply = Some(e);
+                            }
+                        }
+                        Tab::Report => tab_report::show(&mut self.report, ui, &c),
+                        Tab::Requirements => {
+                            if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
+                                self.status = format!("Constraint '{name}' is in the Editor under Constraints.");
+                                jump = Some(Tab::Editor);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        });
+        if let Some(t) = jump {
+            self.goto(t, now);
+        }
+        if let Some((p, msg)) = suggested {
+            self.project = p;
+            self.status = msg;
+            self.dirty = true;
+        }
+        if let Some(e) = eta_apply {
+            if let acd_core::propulsion::Propulsion::Propeller { eta, .. } =
+                &mut self.project.propulsion
+            {
+                *eta = (e * 1000.0).round() / 1000.0;
+                self.status = format!(
+                    "Propeller efficiency set to {:.3} from the propeller design",
+                    *eta
+                );
+                self.dirty = true;
+            }
+        }
+        if let Some(polar) = cfd_apply {
+            self.status = format!(
+                "CFD polar applied: CD0 {:.4}, K1 {:.3}",
+                polar.cd0, polar.k1
+            );
+            self.project.aero_cfd = Some(polar);
+            self.dirty = true;
+        }
+    }
+}
+
+/// Write screenshots requested with `ViewportCommand::Screenshot` to `$ACD_UI_SHOT_DIR/<name>.png`.
+fn save_screenshots(ctx: &egui::Context) {
+    let Some(dir) = std::env::var_os("ACD_UI_SHOT_DIR") else {
+        return;
+    };
+    let shots: Vec<(String, std::sync::Arc<egui::ColorImage>)> = ctx.input(|i| {
+        i.events
+            .iter()
+            .filter_map(|e| match e {
+                egui::Event::Screenshot {
+                    image, user_data, ..
+                } => {
+                    let name = user_data
+                        .data
+                        .as_ref()
+                        .and_then(|d| d.downcast_ref::<String>().cloned())
+                        .unwrap_or_else(|| "shot".into());
+                    Some((name, image.clone()))
+                }
+                _ => None,
+            })
+            .collect()
+    });
+    for (name, img) in shots {
+        let dir = PathBuf::from(&dir);
+        let _ = std::fs::create_dir_all(&dir);
+        let rgba: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
+        if let Ok(f) = std::fs::File::create(dir.join(format!("{name}.png"))) {
+            let mut enc = png::Encoder::new(
+                std::io::BufWriter::new(f),
+                img.width() as u32,
+                img.height() as u32,
+            );
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            if let Ok(mut w) = enc.write_header() {
+                let _ = w.write_image_data(&rgba);
+            }
+        }
+    }
+}
+
+/// Desktop entry point (Windows, Linux, macOS).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn run_native() -> eframe::Result {
+    touch::init();
+    let size = std::env::var("ACD_UI_SIZE")
+        .ok()
+        .and_then(|s| {
+            s.split_once('x')
+                .and_then(|(w, h)| Some([w.parse::<f32>().ok()?, h.parse::<f32>().ok()?]))
+        })
+        .unwrap_or([1360.0, 820.0]);
+    let opts = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size(size)
+            .with_min_inner_size(if touch::forced() {
+                [320.0, 400.0]
+            } else {
+                [900.0, 600.0]
+            })
+            .with_title("AVIDES"),
+        ..Default::default()
+    };
+    eframe::run_native("acd-ui", opts, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+}
+
+/// Browser entry point: start the app on the `#acd_canvas` element of the host page.
+#[cfg(target_arch = "wasm32")]
+pub fn run_web() {
+    use eframe::wasm_bindgen::JsCast as _;
+    touch::init();
+    let window = web_sys::window().expect("window");
+    let canvas = window
+        .document()
+        .and_then(|d| d.get_element_by_id("acd_canvas"))
+        .and_then(|c| c.dyn_into::<web_sys::HtmlCanvasElement>().ok())
+        .expect("canvas #acd_canvas");
+    wasm_bindgen_futures::spawn_local(async move {
+        let r = eframe::WebRunner::new()
+            .start(
+                canvas,
+                eframe::WebOptions::default(),
+                Box::new(|cc| Ok(Box::new(App::new(cc)))),
+            )
+            .await;
+        if let Some(el) = web_sys::window()
+            .and_then(|w| w.document())
+            .and_then(|d| d.get_element_by_id("acd_loading"))
+        {
+            el.set_inner_html(&match r {
+                Ok(()) => String::new(),
+                Err(e) => format!("Could not start: {e:?}"),
+            });
+        }
+    });
+}
+
+#[cfg(feature = "touch")]
+/// Entry point for touch platforms (iPad): full-screen, no minimum window size.
+pub fn run_touch() -> eframe::Result {
+    let opts = eframe::NativeOptions {
+        renderer: eframe::Renderer::Wgpu,
+        ..Default::default()
+    };
+    eframe::run_native("acd-ui", opts, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+}
+
+/// A slider with its full label on its own line above a full-width track, so labels never truncate.
+fn lslider(
+    ui: &mut egui::Ui,
+    label: &str,
+    v: &mut f64,
+    range: std::ops::RangeInclusive<f64>,
+) -> bool {
+    ui.label(label);
+    ui.add_sized(
+        [ui.available_width(), touch::target_h(18.0)],
+        egui::Slider::new(v, range).clamping(egui::SliderClamping::Never),
+    )
+    .changed()
+}

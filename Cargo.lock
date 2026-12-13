@@ -20,7 +20,7 @@ checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 
 [[package]]
 name = "acd"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "acd-fleet",
@@ -37,7 +37,7 @@ dependencies = [
 
 [[package]]
 name = "acd-bench"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "criterion",
@@ -47,7 +47,7 @@ dependencies = [
 
 [[package]]
 name = "acd-core"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-requirements",
  "rayon",
@@ -59,7 +59,7 @@ dependencies = [
 
 [[package]]
 name = "acd-fleet"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "serde",
@@ -67,8 +67,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "acd-ios"
+version = "0.6.0"
+dependencies = [
+ "acd-ui",
+]
+
+[[package]]
 name = "acd-mdo"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "acd-opt",
@@ -82,7 +89,7 @@ dependencies = [
 
 [[package]]
 name = "acd-oml"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "serde",
@@ -92,14 +99,14 @@ dependencies = [
 
 [[package]]
 name = "acd-opt"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "thiserror 1.0.69",
 ]
 
 [[package]]
 name = "acd-prop"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "rayon",
@@ -111,7 +118,7 @@ dependencies = [
 
 [[package]]
 name = "acd-report"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "acd-requirements",
@@ -123,7 +130,7 @@ dependencies = [
 
 [[package]]
 name = "acd-requirements"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "serde",
@@ -133,7 +140,7 @@ dependencies = [
 
 [[package]]
 name = "acd-tools"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "roxmltree",
@@ -145,7 +152,7 @@ dependencies = [
 
 [[package]]
 name = "acd-ui"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "acd-mdo",
@@ -169,7 +176,7 @@ dependencies = [
 
 [[package]]
 name = "acd-update"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -179,7 +186,7 @@ dependencies = [
 
 [[package]]
 name = "acd-validation"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "rayon",
@@ -189,7 +196,7 @@ dependencies = [
 
 [[package]]
 name = "acd-versions"
-version = "0.2.4"
+version = "0.6.0"
 dependencies = [
  "acd-core",
  "proptest",
@@ -1216,6 +1223,7 @@ dependencies = [
  "objc2-foundation 0.2.2",
  "parking_lot",
  "percent-encoding",
+ "pollster",
  "profiling",
  "raw-window-handle",
  "static_assertions",
@@ -1223,6 +1231,7 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "web-time",
+ "wgpu",
  "windows-sys 0.61.2",
  "winit",
 ]
