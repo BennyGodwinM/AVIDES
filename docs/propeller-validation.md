@@ -127,6 +127,14 @@ percent (10x6). The residual low-J power under-prediction (about 15 to 30 percen
 low-Reynolds-number section drag, which a measured or XFOIL polar for the actual section would
 replace. Rerun with `cargo test -p acd-prop --release --test validation -- --nocapture`.
 
+## XFOIL polar set (untuned)
+
+Running the same APC Sport 10x6 and 14x13 cases with XFOIL NACA 4412 polars at Re 6e4 to 1.2e6
+(`polar_files`, Ncrit 9; no fitting) gives, for max |error| against the UIUC data: J <= 0.35
+thrust 13% / 13% and power 11% / 7% (10x6 / 14x13), J 0.4 to 0.7 thrust 13% / 3% and power 14% / 5%.
+The 14x13 low-J power error falls from 30% with the parametric section to 7%, which confirms that
+the earlier gap was low-Reynolds section drag. The APC sections are thinner than a 4412, so treat
+this as a check of the method, not of a particular airfoil. Test: `xfoil_polar_set_on_apc_sport`.
 ## Full-scale GA propeller (NACA Report 640)
 
 The 10 ft, 2-blade Clark Y propeller 5868-9 of NACA Report 640 (Hartman and Biermann, 1938),

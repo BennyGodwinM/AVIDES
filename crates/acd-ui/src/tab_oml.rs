@@ -280,7 +280,7 @@ impl Plan {
 pub fn fingerprint(ctx: &Ctx, o: &Overrides) -> Option<String> {
     let d = ctx.solution?.design.as_ref()?;
     Some(format!(
-        "{}|{}|{:.6}|{:.6}|{:.6}|{}|{:?}",
+        "{}|{}|{:.6}|{:.6}|{:.6}|{}|{:?}|{}",
         ctx.project.name,
         serde_json::to_string(o).unwrap_or_default(),
         d.sized.w0,
@@ -288,6 +288,10 @@ pub fn fingerprint(ctx: &Ctx, o: &Overrides) -> Option<String> {
         d.installed,
         ctx.project.layout.kind as u8,
         ctx.project.layout.lift_system,
+        // The blades are read relative to the project folder.
+        ctx.project_path
+            .map(|p| p.display().to_string())
+            .unwrap_or_default(),
     ))
 }
 
@@ -396,6 +400,10 @@ impl State {
             project: ctx.project.clone(),
             solution: sol.clone(),
             overrides: self.plan.overrides.clone(),
+            base_dir: ctx
+                .project_path
+                .and_then(|p| p.parent())
+                .map(|p| p.to_path_buf()),
         });
     }
 }

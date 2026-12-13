@@ -1,0 +1,27 @@
+id = "roskam-3-3-6-navy-landing"
+title = "Navy attack airplane: shore and carrier landing"
+source = "Roskam, Airplane Design Part I: Preliminary Sizing of Airplanes (DARcorporation, 1985)"
+chapter = "Chapter 3, Sec. 3.3, military landing sizing"
+pages = "pp. 115-116"
+given = [
+  "Shore: stall 90.5 kt, landing weight 0.8 of takeoff weight",
+  "Carrier: stall 126.1 kt, same weight ratio",
+  "Reported per unit CL max (CL max set to 1.0)",
+]
+published = "(W/S)_TO = 34.7 CL max (shore) and 67.3 CL max (carrier) lbf/ft2."
+look_at = "With CL max = 1.0 the stall limit reads directly as the book coefficient. Set CL max to your high-lift value to scale it."
+project = "roskam-3-3-6-navy-landing.project.toml"
+
+[[check]]
+label = "Shore landing, W/S per CL max (psf)"
+kind = "max_wing_loading"
+constraint = "Shore landing"
+book = 34.7
+tol = 0.006
+
+[[check]]
+label = "Carrier landing, W/S per CL max (psf)"
+kind = "max_wing_loading"
+constraint = "Carrier landing"
+book = 67.3
+tol = 0.006
