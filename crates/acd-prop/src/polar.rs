@@ -8,6 +8,9 @@ use serde::{Deserialize, Serialize};
 pub enum Polar {
     Parametric(ParametricPolar),
     Table(TablePolar),
+    /// Several tables at different Reynolds numbers (for example XFOIL runs); the result is blended
+    /// between the two bracketing tables in log Reynolds number.
+    TableSet(Vec<TablePolar>),
 }
 
 impl Default for Polar {
@@ -145,6 +148,25 @@ impl ParametricPolar {
 }
 
 impl TablePolar {
+    /// Build a table from rows in any order (XFOIL runs outward from zero in both directions);
+    /// rows are sorted by angle and repeated angles dropped.
+    pub fn sorted(a: Vec<f64>, cl: Vec<f64>, cd: Vec<f64>, re_ref: f64) -> TablePolar {
+        let mut rows: Vec<(f64, f64, f64)> = a
+            .into_iter()
+            .zip(cl)
+            .zip(cd)
+            .map(|((a, l), d)| (a, l, d))
+            .collect();
+        rows.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap_or(std::cmp::Ordering::Equal));
+        rows.dedup_by(|x, y| x.0 == y.0);
+        TablePolar {
+            alpha_deg: rows.iter().map(|r| r.0).collect(),
+            cl: rows.iter().map(|r| r.1).collect(),
+            cd: rows.iter().map(|r| r.2).collect(),
+            re_ref,
+        }
+    }
+
     pub fn validate(&self) -> Result<()> {
         let n = self.alpha_deg.len();
         if n < 3 || self.cl.len() != n || self.cd.len() != n {
@@ -212,12 +234,35 @@ impl TablePolar {
     }
 }
 
+/// Blend the tables bracketing `re` (log Reynolds). Outside the range the nearest table applies
+/// with its own `(Re/re_ref)^-0.2` drag scaling.
+fn eval_set(v: &[TablePolar], alpha: f64, re: f64, mach: f64) -> (f64, f64) {
+    if v.len() == 1 || re <= 1.0 {
+        return v[v.len() / 2].eval(alpha, re, mach);
+    }
+    let mut idx: Vec<usize> = (0..v.len()).collect();
+    idx.sort_by(|&i, &j| v[i].re_ref.partial_cmp(&v[j].re_ref).unwrap());
+    let k = idx.partition_point(|&i| v[i].re_ref <= re);
+    if k == 0 {
+        return v[idx[0]].eval(alpha, re, mach);
+    }
+    if k == idx.len() {
+        return v[idx[k - 1]].eval(alpha, re, mach);
+    }
+    let (a, b) = (&v[idx[k - 1]], &v[idx[k]]);
+    let t = ((re / a.re_ref).ln() / (b.re_ref / a.re_ref).ln()).clamp(0.0, 1.0);
+    let (cla, cda) = a.eval(alpha, re, mach);
+    let (clb, cdb) = b.eval(alpha, re, mach);
+    (cla + t * (clb - cla), cda + t * (cdb - cda))
+}
+
 impl Polar {
     /// Lift and drag coefficients at angle of attack `alpha` (rad), Reynolds `re`, Mach `mach`.
     pub fn eval(&self, alpha: f64, re: f64, mach: f64) -> (f64, f64) {
         match self {
             Polar::Parametric(p) => p.eval(alpha, re, mach),
             Polar::Table(t) => t.eval(alpha, re, mach),
+            Polar::TableSet(v) => eval_set(v, alpha, re, mach),
         }
     }
 
@@ -263,10 +308,9 @@ impl Polar {
     pub fn linear_lift(&self) -> (f64, f64) {
         match self {
             Polar::Parametric(p) => (p.a0, p.alpha0_deg.to_radians()),
-            Polar::Table(t) => {
+            Polar::Table(_) | Polar::TableSet(_) => {
                 let lo = self.eval((-2.0f64).to_radians(), 0.0, 0.0).0;
                 let hi = self.eval(4.0f64.to_radians(), 0.0, 0.0).0;
-                let _ = t;
                 let a0 = (hi - lo) / 6.0f64.to_radians();
                 (a0, (-2.0f64).to_radians() - lo / a0)
             }
@@ -278,6 +322,10 @@ impl Polar {
         match self {
             Polar::Parametric(p) => p.cd0,
             Polar::Table(t) => t.cd.iter().cloned().fold(f64::INFINITY, f64::min),
+            Polar::TableSet(v) => v
+                .iter()
+                .flat_map(|t| t.cd.iter().cloned())
+                .fold(f64::INFINITY, f64::min),
         }
     }
 
@@ -297,6 +345,17 @@ impl Polar {
     pub fn validate(&self) -> Result<()> {
         match self {
             Polar::Table(t) => t.validate(),
+            Polar::TableSet(v) => {
+                if v.is_empty() {
+                    return Err(PropError::Invalid("polar set is empty".into()));
+                }
+                if v.len() > 1 && v.iter().any(|t| t.re_ref <= 0.0) {
+                    return Err(PropError::Invalid(
+                        "every polar in a set needs its Reynolds number (re_ref > 0)".into(),
+                    ));
+                }
+                v.iter().try_for_each(|t| t.validate())
+            }
             Polar::Parametric(p) => {
                 if p.a0 <= 0.0 || p.cl_max <= 0.0 || p.cd0 <= 0.0 {
                     Err(PropError::Invalid(
@@ -339,12 +398,7 @@ impl Polar {
                 cd.push(f[2]);
             }
         }
-        let t = TablePolar {
-            alpha_deg: a,
-            cl,
-            cd,
-            re_ref,
-        };
+        let t = TablePolar::sorted(a, cl, cd, re_ref);
         t.validate()
             .map_err(|_| PropError::Parse("no polar rows found in the XFOIL file".into()))?;
         Ok(Polar::Table(t))
@@ -369,12 +423,7 @@ impl Polar {
                 cd.push(f[2]);
             }
         }
-        let t = TablePolar {
-            alpha_deg: a,
-            cl,
-            cd,
-            re_ref,
-        };
+        let t = TablePolar::sorted(a, cl, cd, re_ref);
         t.validate()?;
         Ok(Polar::Table(t))
     }

@@ -62,6 +62,9 @@ fn mc() -> f64 {
 pub struct AirfoilInput {
     #[serde(default)]
     pub polar_file: Option<String>,
+    /// Several XFOIL save files at different Reynolds numbers (each needs its `Re =` header).
+    #[serde(default)]
+    pub polar_files: Vec<String>,
     #[serde(default)]
     pub re_ref: f64,
     #[serde(default)]
@@ -133,6 +136,19 @@ impl PropFile {
 
     /// Resolve the polar; `read` loads a file by path (so the UI and CLI can differ).
     pub fn polar(&self, read: impl Fn(&str) -> std::io::Result<String>) -> Result<Polar> {
+        if !self.airfoil.polar_files.is_empty() {
+            let mut v = vec![];
+            for f in &self.airfoil.polar_files {
+                let text = read(f).map_err(|e| PropError::Parse(format!("{f}: {e}")))?;
+                match Polar::from_xfoil_text(&text)? {
+                    Polar::Table(t) => v.push(t),
+                    _ => unreachable!(),
+                }
+            }
+            let p = Polar::TableSet(v);
+            p.validate()?;
+            return Ok(p);
+        }
         if let Some(f) = &self.airfoil.polar_file {
             let text = read(f).map_err(|e| PropError::Parse(format!("{f}: {e}")))?;
             let p = if f.to_ascii_lowercase().ends_with(".csv") {
