@@ -150,6 +150,14 @@ $ acd trades doe examples/fighter.toml --var aero.k1:-20%:20% --var mass.fixed_f
 ({cite:t}`mckay1979`) and `random` uniform points. Any number of `--var` axes; up to 200 000 runs.
 Results are one row per run with the inputs, a feasibility flag and every output (SI units).
 
+## In reports
+
+`acd run project.toml --format pdf,xlsx --trades` adds a **Sensitivity** page to the PDF buildup report
+(tornado figure, the table of the 14 largest inputs with elasticities, and the growth-factor ranking)
+and a *Sensitivity* sheet to the workbook (every input, low and high values and elasticities of takeoff
+mass, fuel, wing area, T/W, W/S and cost, then the growth factors). The Reports tab includes the
+sections whenever the Sensitivity tab has results.
+
 ## Which metric is what
 
 | key | metric | unit in files |

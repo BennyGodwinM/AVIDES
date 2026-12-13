@@ -128,6 +128,7 @@ version = "0.6.3"
 dependencies = [
  "acd-core",
  "acd-requirements",
+ "acd-trades",
  "calamine",
  "rust_xlsxwriter",
  "serde_json",
