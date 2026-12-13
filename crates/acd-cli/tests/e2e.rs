@@ -200,10 +200,15 @@ fn infeasible_error_names_the_unreachable_constraint() {
         f.to_str().unwrap(),
     ]);
     assert!(out.status.success());
+    // The preset solves; shorten its 50 ft obstacle takeoff to a distance nothing can meet.
+    let text = std::fs::read_to_string(&f).unwrap();
+    let text = text.replace("distance = 548.64", "distance = 243.84");
+    assert!(text.contains("distance = 243.84"), "takeoff row not found");
+    std::fs::write(&f, text).unwrap();
     let r = acd(&["run", f.to_str().unwrap()]);
     assert_eq!(r.status.code(), Some(1));
     let err = String::from_utf8_lossy(&r.stderr);
-    assert!(err.contains("Takeoff 1500 ft over 50 ft"), "{err}");
+    assert!(err.contains("Takeoff 1800 ft over 50 ft"), "{err}");
 }
 
 /// Non-finite numbers in a project file are rejected with a message, never solved into `inf`.
