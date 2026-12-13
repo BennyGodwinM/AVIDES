@@ -17,6 +17,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - CI: heavy jobs (tests, lint, engine, perf, packaging) skip draft pull requests and run when a PR is marked ready; engine and perf runs cancel when superseded. Drafts no longer send failure emails.
 
 ### Added
+- CI: Docs gate check (code changes need a `docs/` change or the `docs-none` label); the guide site now redeploys on every merge to main.
 - Review packages: `acd review --pdr|--cdr project.toml --out DIR [--class fighter]` builds a PDR or CDR document package (Markdown, HTML with the constraint diagram, PDF, SVG, requirements-trace CSV, plus the buildup PDF) structured after the public NASA PDR template and AFSC technical-review outcomes: requirements traceability to the library, sizing results, mass buildup, mission, generated risk and open-item list, entry and exit criteria checklist, and action-item placeholders. Report tab buttons "Write PDR package" and "Write CDR package".
 - Python scripting API (`acd_mdo.api`: load, size, constraint analysis, optimize, parallel sweeps, CSV/JSON helpers, `run_cli`) and a plugin SDK (`acd_mdo.plugins`: custom aero models, weight models, constraint kinds and mission segments from `.py` files via `--plugin`, `ACD_PLUGIN_DIR` or `%APPDATA%/acd/plugins`, selected in `[mdo.plugin]`; Python engine only). See docs/reference/scripting.md and examples/scripting/.
 - App: "Import model…" and an Import button next to the project path load an AVL, OpenVSP or XFLR5 model as a starter project (same importer as `acd import`).
