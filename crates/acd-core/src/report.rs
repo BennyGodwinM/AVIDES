@@ -527,6 +527,39 @@ fn stability_html(s: &crate::stability::StabilityReport) -> String {
     h
 }
 
+/// "Multi-mission envelope" section: one row per mission, the driving one marked.
+fn multimission_html(m: &crate::multimission::MultiMissionReport) -> String {
+    let mut h = String::from("<h2>Multi-mission envelope</h2><table><tr><th>Mission</th><th>W0 (kg)</th><th>Fuel (kg)</th><th>Payload (kg)</th><th>W0 / envelope</th><th>Status</th></tr>");
+    for r in &m.rows {
+        let f = |x: Option<f64>| x.map_or("-".into(), |x| format!("{x:.0}"));
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{:.0}</td><td>{}</td><td>{}</td></tr>",
+            esc(&r.name),
+            f(r.w0),
+            f(r.fuel),
+            r.payload,
+            r.w0_ratio
+                .map_or("-".into(), |x| format!("{:.1} %", 100.0 * x)),
+            if r.drives {
+                "drives the design"
+            } else if r.w0.is_none() {
+                "no closure"
+            } else {
+                "slack"
+            }
+        );
+    }
+    let _ = write!(
+        h,
+        "</table><p>Envelope: W0 {:.0} kg, wing area {:.2} m2, driven by {}. The design point (W/S, loading) is that of the primary solve.</p>",
+        m.w0,
+        m.wing_area,
+        esc(&m.driver)
+    );
+    h
+}
+
 /// V-n diagram as an SVG: maneuver envelope, gust lines and the characteristic speeds.
 pub fn vn_svg(v: &crate::loads::VnDiagram) -> String {
     let (w, hgt, ml, mr, mt, mb) = (640.0, 360.0, 52.0, 14.0, 12.0, 44.0);
@@ -864,6 +897,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             if let Some(perf) = &s.performance {
                 h.push_str(&performance_html(perf));
+            }
+            if let Some(m) = &s.multimission {
+                h.push_str(&multimission_html(m));
             }
             if let Some(b) = &s.balance {
                 h.push_str(&balance_html(b, u));

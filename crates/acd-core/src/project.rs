@@ -115,6 +115,10 @@ pub struct Project {
     /// Optional solar / HALE energy balance at cruise power: day and night closure (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub solar: Option<crate::solar::SolarInputs>,
+    /// Alternate missions (ferry, strike, training ...): the aircraft is sized to the heaviest of
+    /// these and the primary `[[mission]]` at the same design point (see `multimission.rs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alt_mission: Vec<crate::multimission::AltMission>,
     /// Optional landing gear layout checks: load split, tip-over, clearance, tire sizing and
     /// flotation first look (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -251,6 +255,7 @@ impl Project {
                 "technology",
                 "balance",
                 "solar",
+                "alt_mission",
                 "landing_gear",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
@@ -283,6 +288,7 @@ impl Project {
         if let Some(s) = &p.solar {
             s.check().map_err(ProjectError::Invalid)?;
         }
+        crate::multimission::check(&p.alt_mission).map_err(ProjectError::Invalid)?;
         if let Some(g) = &p.landing_gear {
             g.check().map_err(ProjectError::Invalid)?;
         }

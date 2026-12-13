@@ -1,6 +1,6 @@
 # The project file
 
-A project is a [TOML](https://toml.io) file. Every dimensional quantity may be a **number in SI**
+A project is a [TOML](https://toml.io) file. Save it with the **`.avides`** extension: the installer registers it with its own icon and double-clicking one opens it in the app (the Mac and iPad apps declare the same type). The content is plain TOML, so `.toml` files still open everywhere, and the command line accepts any extension. Every dimensional quantity may be a **number in SI**
 or a **string with a unit** (`"5000 ft"`, `"250 kt"`, `"100 psf"`); see [Units](units.md).
 `acd` **ignores keys it does not know**, so a misspelled optional key silently falls back to its default: check spelling against this page when a number seems to have no effect.
 
@@ -151,7 +151,7 @@ Subsystems first look, report only; read by `acd subsystems`. Keys: `mtow_kg` (d
 
 ## `[structures]` (optional)
 
-First-pass structures, report only; read by `acd structures`. An empty table uses the defaults. Keys include `n_limit` (default: the limit load factor from `[loads]`), `ultimate_factor`, `aspect_ratio`, `taper_ratio`, `thickness_to_chord`, `box_depth_fraction`, `wing_non_optimum_factor`, and material properties `fty_mpa`, `ftu_mpa`, `density_kg_m3`, plus an optional fuselage shell section. Gives the wing root bending moment, bending material and box weight, and fuselage shell thickness and weight at the sized design point. By default it never affects sizing. Set `use_in_sizing = true` to use it as a weight model: the wing box and fuselage shell then replace the statistical wing and fuselage structural mass in the sizing weight closure, which iterates on takeoff mass because the loads depend on weight (see [Weight models](../theory/weights.md#structures-as-a-weight-model)). Extra keys for this: `use_in_sizing` (default `false`) and `fuselage_statistical_fraction` (default 0; the share of takeoff mass that the statistical model attributed to the fuselage structure, removed when the shell is added; for the simple model it comes out of `fixed_fraction`). Without `n_limit`, `use_in_sizing` needs a `[loads]` table with `vc_eas_ms`. First-pass limits: no buckling, torsion or shear-web sizing, one load case; the box weight is spar cap bending material times `wing_non_optimum_factor`, so it is optimistic until that factor is calibrated. Examples: `examples/structures_light.toml` (report only), `examples/structures_sizing_light.toml` (weight model). `[component_weights] method = "structures"` lists the same two items in the buildup table.
+First-pass structures, report only; read by `acd structures`. An empty table uses the defaults. Keys include `n_limit` (default: the limit load factor from `[loads]`), `ultimate_factor`, `aspect_ratio`, `taper_ratio`, `thickness_to_chord`, `box_depth_fraction`, `wing_non_optimum_factor`, and material properties `fty_mpa`, `ftu_mpa`, `density_kg_m3`, plus an optional fuselage shell section. Gives the wing root bending moment, bending material and box weight, and fuselage shell thickness and weight at the sized design point. By default it never affects sizing. Set `use_in_sizing = true` to use it as a weight model: the wing box and fuselage shell then replace the statistical wing and fuselage structural mass in the sizing weight closure, which iterates on takeoff mass because the loads depend on weight (see [Weight models](../theory/weights.md#structures-as-a-weight-model)). Extra keys for this: `use_in_sizing` (default `false`) and `fuselage_statistical_fraction` (default 0; the share of takeoff mass that the statistical model attributed to the fuselage structure, removed when the shell is added; for the simple model it comes out of `fixed_fraction`). Without `n_limit`, `use_in_sizing` needs a `[loads]` table with `vc_eas_ms`. By default the box weight is spar cap bending material times `wing_non_optimum_factor` (one load case, no buckling, torsion or shear webs), so it is optimistic until that factor is calibrated. Optional switches add the missing terms (all default off; see [Weight models](../theory/weights.md#optional-terms-buckling-second-case-torsion-vertical-tail)): `buckling` (Torenbeek stiffened-cover stress, web shear buckling, shell crippling; with `elastic_modulus_mpa` 71000, `poisson_ratio` 0.3, `farrar_efficiency` 0.85, `compression_stress_cap_mpa` 420, `rib_pitch_m` 0.75, `box_width_fraction` 0.45), `n_negative` (magnitude of a second, negative limit bending case), `torsion` (wing torque about the elastic axis and spar web sizing; with `elastic_axis_fraction` 0.40, `sweep_qc_deg`, `elastic_axis_sweep_deg`, `cm0`, `dive_speed_eas_ms` (required when `cm0` is nonzero) and `shear_allowable_fraction` 0.5 of `ftu_mpa`), and a fuselage vertical-tail side-load case, given together as `vtail_area_m2`, `vtail_arm_m`, `vtail_cp_height_m` and `maneuver_speed_eas_ms`. Examples: `examples/structures_light.toml` (report only), `examples/structures_sizing_light.toml` (weight model). `[component_weights] method = "structures"` lists the same two items in the buildup table.
 
 ## `[aeroelastics]` (optional)
 
@@ -227,6 +227,17 @@ Solar and HALE UAV energy balance at cruise power, report only (CLI, HTML report
 | `required_margin` | Required surplus over battery discharge (1.05) |
 
 All defaults are placeholders.
+
+## `[[alt_mission]]` (optional)
+
+Alternate missions for a multi-mission sizing envelope, report only (CLI table, HTML report, JSON, `multimission.csv`). The heaviest of the primary `[[mission]]` and these missions sets the takeoff weight. See [Multi-mission design](../workflow/multi-mission.md) and `examples/multimission_trainer.toml`.
+
+| Key | Meaning |
+|---|---|
+| `name` | Unique mission name |
+| `payload` | Payload plus crew for this mission; default `masses.payload` |
+| `fuel_reserve_factor` | Reserve scaling; default `masses.fuel_reserve_factor` |
+| `[[alt_mission.segments]]` | Segment tables, same types as `[[mission]]` |
 
 ## `[landing_gear]` (optional)
 
