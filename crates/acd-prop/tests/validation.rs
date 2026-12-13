@@ -157,8 +157,8 @@ fn apc_sport_10x6() {
     assert!(ct < 15.0, "CT {ct}");
     assert!(cp < 20.0, "CP {cp}");
     assert!(eta < 14.0, "eta {eta}");
-    // Known limitation: thrust and power are under-predicted at low J (no rotational stall delay).
-    assert!(max_err(&r, 0.0, 0.2, |x| x.ct_err) < 35.0);
+    // Known limitation: thrust and power are under-predicted at low J (post-stall section model, rotor stall delay only partly captured).
+    assert!(max_err(&r, 0.0, 0.2, |x| x.ct_err) < 15.0);
     assert!(r
         .iter()
         .filter(|x| x.j < 0.3)
@@ -181,7 +181,7 @@ fn apc_sport_14x13() {
     assert!(cp < 20.0, "CP {cp}");
     assert!(eta < 10.0, "eta {eta}");
     // Low J: large under-prediction is expected and bounded, not hidden.
-    assert!(max_err(&r, 0.0, 0.3, |x| x.ct_err) < 65.0);
+    assert!(max_err(&r, 0.0, 0.3, |x| x.ct_err) < 25.0);
     assert!(r
         .iter()
         .filter(|x| x.j < 0.3)
