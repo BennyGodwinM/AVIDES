@@ -505,6 +505,31 @@ fn mission_rows(r: &ReportInput) -> Vec<Vec<String>> {
                     "loiter",
                     format!("endurance {}", u.fmt(Dim::Time, endurance.0)),
                 ),
+                Segment::Climb { name, mach } => (
+                    name.clone(),
+                    "climb",
+                    format!("climb and accelerate to Mach {mach:.2}"),
+                ),
+                Segment::Combat {
+                    name,
+                    duration,
+                    thrust_ratio,
+                    ..
+                } => (
+                    name.clone(),
+                    "combat",
+                    format!("{} at T/W {thrust_ratio:.2}", u.fmt(Dim::Time, duration.0)),
+                ),
+                Segment::Hover {
+                    name,
+                    duration,
+                    thrust_ratio,
+                    ..
+                } => (
+                    name.clone(),
+                    "hover",
+                    format!("{} at T/W {thrust_ratio:.2}", u.fmt(Dim::Time, duration.0)),
+                ),
             };
             let (f, ld) = fractions
                 .get(i)
