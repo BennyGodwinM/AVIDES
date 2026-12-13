@@ -13,7 +13,6 @@ for f in favicon.ico favicon-32.png apple-touch-icon.png icon-256.png icon-1024.
   cp "assets/icons/$f" "$out/$f"
 done
 if command -v wasm-opt >/dev/null; then
-  wasm-opt -Oz --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals \
-    "$out/acd-ui_bg.wasm" -o "$out/acd-ui_bg.wasm" || true
+  wasm-opt -Oz --all-features "$out/acd-ui_bg.wasm" -o "$out/acd-ui_bg.wasm" || true
 fi
 ls -la "$out"
