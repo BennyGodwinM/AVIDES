@@ -48,6 +48,22 @@ pub mod web {
         });
     }
 
+    fn storage() -> Option<web_sys::Storage> {
+        web_sys::window()?.local_storage().ok()?
+    }
+
+    /// Read a value kept in the browser's localStorage (survives closing the tab).
+    pub fn local_get(key: &str) -> Option<String> {
+        storage()?.get_item(key).ok()?
+    }
+
+    /// Keep a value in localStorage; silently ignored if the browser refuses (private mode, full).
+    pub fn local_set(key: &str, value: &str) {
+        if let Some(s) = storage() {
+            let _ = s.set_item(key, value);
+        }
+    }
+
     /// Hand `bytes` to the browser as a download called `name`.
     pub fn download(name: &str, bytes: Vec<u8>) {
         let name = name.to_string();

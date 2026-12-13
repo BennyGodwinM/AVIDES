@@ -37,6 +37,22 @@ pub fn diagram(
     let hist_class = tab_fleet::overlay_class_of(fleet, power_axis);
     let hist_total = tab_fleet::overlay_total(fleet, power_axis);
     let mut hovered: Option<&acd_fleet::Aircraft> = None;
+    // Uncertainty overlay: 5 to 95 % band of the envelope and the tested design's feasibility.
+    let unc = crate::tab_uncertainty::last_study();
+    let unc_id = egui::Id::new("diagram_uncertainty_band");
+    let mut unc_on = ui
+        .ctx()
+        .data_mut(|d| d.get_persisted::<bool>(unc_id))
+        .unwrap_or(false);
+    ui.horizontal(|ui| {
+        ui.add_enabled(unc.is_some(), egui::Checkbox::new(&mut unc_on, "Uncertainty band"))
+            .on_hover_text(match &unc {
+                Some(st) => format!("5 to 95 % envelope of the last uncertainty study ({} samples) and the feasibility of its tested design", st.samples),
+                None => "Run a study on the Uncertainty tab first".to_string(),
+            });
+        crate::help::tip(ui, "uncertainty.overview");
+    });
+    ui.ctx().data_mut(|d| d.insert_persisted(unc_id, unc_on));
     // Touch: no hover tooltips, so a tap picks the nearest curve point and shows it in a readout.
     let touch = crate::touch::is_touch();
     let pick_id = egui::Id::new("diagram-pick");
@@ -63,6 +79,21 @@ pub fn diagram(
                             .radius(10.0_f32)
                             .filled(false)
                             .color(Color32::from_rgb(255, 220, 0)),
+                    );
+                }
+                if let (true, Some(st)) = (unc_on, &unc) {
+                    crate::tab_uncertainty::draw_band(pu, st, k, p.accent);
+                    pu.points(
+                        Points::new(
+                            format!(
+                                "tested design: {:.0} % feasible",
+                                st.fixed.p_feasible * 100.0
+                            ),
+                            vec![[st.fixed.ws * k, st.fixed.loading]],
+                        )
+                        .shape(egui_plot::MarkerShape::Diamond)
+                        .radius(8.0_f32)
+                        .color(Color32::WHITE),
                     );
                 }
                 for (mi, (m, s)) in results.iter().enumerate() {
