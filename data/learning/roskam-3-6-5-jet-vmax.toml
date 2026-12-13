@@ -1,0 +1,49 @@
+id = "roskam-3-6-5-jet-vmax"
+title = "Jet airplane: maximum speed thrust loading"
+source = "Roskam, Airplane Design Part I: Preliminary Sizing of Airplanes (DARcorporation, 1985)"
+chapter = "Chapter 3, Sec. 3.6, Example 3.6.5"
+pages = "p. 168"
+given = [
+  "Mach 0.9 at sea level, beta = 1",
+  "CD0 = 0.0192 + 0.0030 compressibility = 0.0222",
+  "Aspect ratio 5, e = 0.8, so K = 1/(pi A e)",
+]
+published = "T/W = 26.6/(W/S) + (W/S)/15 080, tabulated: 0.668, 0.447, 0.338, 0.273 at W/S = 40, 60, 80, 100 lbf/ft2 (installed thrust)."
+look_at = "The curve falls as W/S rises (less wetted area per lb). The book table is installed thrust; the check multiplies our sea-level static loading by the engine lapse."
+project = "roskam-3-6-5-jet-vmax.project.toml"
+
+[[check]]
+label = "Installed T/W at W/S = 40 psf"
+kind = "required_loading"
+constraint = "Vmax M 0.9 sea level"
+ws_psf = 40.0
+installed = true
+book = 0.668
+tol = 0.015
+
+[[check]]
+label = "Installed T/W at W/S = 60 psf"
+kind = "required_loading"
+constraint = "Vmax M 0.9 sea level"
+ws_psf = 60.0
+installed = true
+book = 0.447
+tol = 0.015
+
+[[check]]
+label = "Installed T/W at W/S = 80 psf"
+kind = "required_loading"
+constraint = "Vmax M 0.9 sea level"
+ws_psf = 80.0
+installed = true
+book = 0.338
+tol = 0.015
+
+[[check]]
+label = "Installed T/W at W/S = 100 psf"
+kind = "required_loading"
+constraint = "Vmax M 0.9 sea level"
+ws_psf = 100.0
+installed = true
+book = 0.273
+tol = 0.015
