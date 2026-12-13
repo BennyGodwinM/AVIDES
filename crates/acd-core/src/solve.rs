@@ -72,6 +72,9 @@ pub struct Solution {
     /// Landing gear layout checks when the project has `[landing_gear]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landing_gear: Option<crate::landing_gear::LandingGearReport>,
+    /// Concept down-select (morphological matrix, Pugh, AHP) when the project has `[concepts]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub concepts: Option<crate::concepts::ConceptsReport>,
     /// Supersonic wave drag, area-rule check and Mach drag table when the project has
     /// `[supersonic]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -446,6 +449,16 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             None
         }
     });
+    let concepts = p
+        .concepts
+        .as_ref()
+        .and_then(|c| match crate::concepts::analyse(c) {
+            Ok(r) => Some(r),
+            Err(e) => {
+                notes.push(format!("Concept down-select failed: {e}"));
+                None
+            }
+        });
     let supersonic = p.supersonic.as_ref().and_then(|s| {
         let wing_area = match (&design, s.ref_area) {
             (Some(d), _) => d.wing_area,
@@ -494,6 +507,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         solar,
         multimission,
         landing_gear,
+        concepts,
         supersonic,
         engine,
         axis_label: p.propulsion.axis_label().to_string(),

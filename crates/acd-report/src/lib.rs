@@ -350,6 +350,35 @@ pub fn supersonic_csv(r: &ReportInput) -> Option<String> {
     Some(s)
 }
 
+/// Ranked concepts with their options, ratings against the datum and Pugh scores as CSV, or
+/// `None` without `[concepts]`.
+pub fn concepts_csv(r: &ReportInput) -> Option<String> {
+    let c = r.solution.concepts.as_ref()?;
+    let q = |t: &str| format!("\"{}\"", t.replace('"', "\"\""));
+    let mut s = String::from("rank,id,datum");
+    for f in &c.functions {
+        s += &format!(",{}", q(f));
+    }
+    for k in &c.criteria {
+        s += &format!(",{}", q(&format!("rating {}", k.name)));
+    }
+    s += ",plus,minus,same,total,weighted_total,weighted_rating\n";
+    for x in &c.concepts {
+        s += &format!("{},{},{}", x.rank, x.id, x.is_datum);
+        for o in &x.options {
+            s += &format!(",{}", q(o));
+        }
+        for v in &x.ratings {
+            s += &format!(",{v:.4}");
+        }
+        s += &format!(
+            ",{},{},{},{},{:.6},{:.6}\n",
+            x.plus, x.minus, x.same, x.total, x.weighted_total, x.weighted_rating
+        );
+    }
+    Some(s)
+}
+
 /// Gear load split, angles, tire sizes and checks as CSV, or `None` without `[landing_gear]`.
 pub fn landing_gear_csv(r: &ReportInput) -> Option<String> {
     let g = r.solution.landing_gear.as_ref()?;
@@ -529,6 +558,9 @@ pub fn write_all(
                 }
                 if let Some(c) = balance_csv(r) {
                     put("balance.csv", c.as_bytes())?;
+                }
+                if let Some(c) = concepts_csv(r) {
+                    put("concepts.csv", c.as_bytes())?;
                 }
                 if let Some(c) = supersonic_csv(r) {
                     put("supersonic.csv", c.as_bytes())?;
