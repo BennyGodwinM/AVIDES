@@ -52,10 +52,9 @@ GMSH_LIB=$(find "$OUT/gmsh-build" -name 'libgmsh.a' | head -1)
 GMSH_INC=$(dirname "$(find "$GMSH_SRC" "$OUT/gmsh-build" -name gmsh.h -path '*api*' -o -name gmsh.h | head -1)")
 
 # ---- SU2: Meson, MPI off, static libs only (LGPL-2.1) ----
-(cd "$SU2_SRC" && python3 preconfigure.py --help >/dev/null 2>&1 || true)
 if [ ! -f "$SU2_SRC/su2preconfig.timestamp" ]; then
   # Fetches the bundled externals (Eigen, CLI11, CoDiPack, ...). Needs network.
-  (cd "$SU2_SRC" && python3 preconfigure.py --prefix "$OUT/su2-prefix" -Dwith-mpi=disabled >/dev/null 2>&1 || true)
+  (cd "$SU2_SRC" && python3 preconfigure.py)
 fi
 CROSS="$OUT/su2-cross.ini"
 cat > "$CROSS" <<INI
@@ -77,7 +76,8 @@ endian = 'little'
 [properties]
 needs_exe_wrapper = true
 INI
-python3 -m pip install --quiet 'meson>=1.8.2' ninja
+python3 -m venv "$OUT/venv" && "$OUT/venv/bin/pip" install --quiet 'meson>=1.8.2' ninja
+export PATH="$OUT/venv/bin:$PATH"
 meson setup "$OUT/su2-build" "$SU2_SRC" --cross-file "$CROSS" --default-library=static \
   -Dwith-mpi=disabled -Dwith-omp=false -Dcpu-arch= -Denable-tecio=false -Denable-cgns=false \
   -Denable-pywrapper=false -Dbuildtype=release
