@@ -1109,11 +1109,12 @@ fn pareto_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
                 ])
             })
             .collect();
-        Plot::new("mdo_pareto_plot")
+        crate::touch::plot_nav(Plot::new("mdo_pareto_plot"), ui.ctx(), true)
             .height(220.0)
             .x_axis_label(objective_label(&keys[0]).to_string())
             .y_axis_label(objective_label(&keys[1]).to_string())
             .show(ui, |pu| {
+                crate::touch::plot_pan(pu);
                 pu.line(Line::new("front", PlotPoints::from(pts.clone())).color(BLUE));
                 pu.points(
                     Points::new("points", PlotPoints::from(pts))
