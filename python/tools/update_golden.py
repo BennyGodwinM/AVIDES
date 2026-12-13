@@ -41,7 +41,7 @@ def rust(example: Path, method: str | None, tmp: Path) -> dict:
     sol = json.loads((out / "solution.json").read_text())
     req = json.loads(subprocess.run([str(mdo), "run", str(src), "--dump-request"], check=True, capture_output=True, text=True).stdout)
     d = sol["design"]
-    return {
+    fixture = {
         "source": f"{example.name}" + (f" with method = {method}" if method else ""),
         "project": req["project"],
         "design": None
@@ -59,6 +59,9 @@ def rust(example: Path, method: str | None, tmp: Path) -> dict:
         "wing_loading_limits": sol["wing_loading_limits"],
         "curve": [{"ws": c["ws"], "required": c["required"], "per_constraint": c["per_constraint"], "objective": c["objective"]} for c in sol["curve"][::20]],
     }
+    if sol.get("engine"):  # catalog engine scaling (only for projects with `[propulsion] engine`)
+        fixture["engine"] = sol["engine"]
+    return fixture
 
 
 def vtol_fixture(example: Path) -> dict:

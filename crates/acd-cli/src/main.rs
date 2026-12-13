@@ -2,6 +2,7 @@ use acd_core::library::{self, AircraftClass, Basis, Params};
 use acd_core::report::{curve_csv, html, surface_csv};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::{solve, Project};
+mod fleet_cmd;
 mod pareto_cmd;
 mod prop_cmd;
 mod tools_cmd;
@@ -90,7 +91,7 @@ enum Cmd {
     },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
-    /// Report-only subsystems first look from the `[subsystems]` table: fuel tanks and fuel CG travel.
+    /// Report-only subsystems first look from the `[subsystems]` table: fuel, electrical and hydraulic budgets, thermal.
     Subsystems {
         project: PathBuf,
         /// Print the report as JSON instead of text.
@@ -169,6 +170,8 @@ enum Cmd {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Historical aircraft database: list, stats, regress, and check a design against it.
+    Fleet(fleet_cmd::FleetArgs),
     /// Import an AVL (.avl), OpenVSP (.vsp3) or XFLR5 plane (.xml) model as a starter project.
     Import {
         /// Model file: .avl, .vsp3 or XFLR5 plane .xml.
@@ -186,10 +189,18 @@ enum Cmd {
     Prop(prop_cmd::PropArgs),
     /// Gradient-based optimization with the OpenMDAO engine (needs Python; see `acd engine`).
     Mdo(acd_mdo::cli::MdoArgs),
+    /// Run an OpenMDAO analysis tool (OpenAeroStruct, ...) on a project; `acd analyze --list` shows them.
+    Analyze(acd_mdo::cli::AnalyzeArgs),
     /// Propulsion integration first look: installed thrust losses, inlet and nozzle sizing, rubber-engine scaling (report only).
     Install {
         project: PathBuf,
         /// Print the report as JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// List the bundled engine catalog (select one with `[propulsion] engine = "<id>"`).
+    Engines {
+        /// Print the catalog as JSON.
         #[arg(long)]
         json: bool,
     },
@@ -383,6 +394,7 @@ fn run(cli: Cli) -> Result<(), String> {
             Ok(())
         }
         Cmd::Pareto(a) => pareto_cmd::run(a),
+        Cmd::Fleet(a) => fleet_cmd::run(a),
         Cmd::Loads { project, json } => {
             let p = load(&project)?;
             let spec = p
@@ -436,7 +448,20 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Prop(a) => prop_cmd::run(a),
         Cmd::Import { file, out, scale } => import_cmd(&file, out, scale),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
+        Cmd::Analyze(a) => acd_mdo::cli::run_analyze(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
+        Cmd::Engines { json } => {
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(acd_core::engine_catalog::catalog())
+                        .map_err(|e| e.to_string())?
+                );
+            } else {
+                print!("{}", acd_core::engine_catalog::list_text());
+            }
+            Ok(())
+        }
         Cmd::Subsystems { project, json } => {
             let p = load(&project)?;
             let ss = p
@@ -762,6 +787,10 @@ fn run(cli: Cli) -> Result<(), String> {
                     "{}",
                     b.format_table(s.design.as_ref().map(|d| d.sized.empty))
                 );
+            }
+            if let Some(e) = &s.engine {
+                println!();
+                print!("{}", e.render());
             }
             if let Some(sv) = &p.survivability {
                 println!();

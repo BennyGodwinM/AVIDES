@@ -308,6 +308,44 @@ fn military_html(p: &Project, s: &Solution) -> String {
     h
 }
 
+/// "Engine" section: the selected catalog engine and its scale factor.
+fn engine_html(e: &crate::engine_catalog::EngineReport) -> String {
+    let mut h = String::from("<h2>Engine (catalog, rubber-scaled)</h2><table>");
+    let mut row = |k: &str, v: String| {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(k), esc(&v));
+    };
+    row("Engine", format!("{} ({})", e.name, e.manufacturer));
+    row("Scale factor", format!("{:.3}", e.scale_factor));
+    row(
+        "Required per engine",
+        format!("{:.1} {} x {}", e.required_rating, e.rating_unit, e.engines),
+    );
+    row(
+        "Catalog rating",
+        format!(
+            "{:.1} {} ({})",
+            e.reference_rating, e.rating_unit, e.rating_basis
+        ),
+    );
+    row(
+        "Scaled mass",
+        format!(
+            "{:.0} kg (catalog {:.0} kg)",
+            e.mass_kg, e.reference_mass_kg
+        ),
+    );
+    if let (Some(l), Some(d)) = (e.length_m, e.diameter_m) {
+        row("Scaled length x diameter", format!("{l:.2} m x {d:.2} m"));
+    }
+    row("SFC", format!("{:.2} {}", e.sfc, e.sfc_unit));
+    row("Source", e.source.clone());
+    h.push_str("</table>");
+    for n in &e.notes {
+        let _ = write!(h, "<p>{}</p>", esc(n));
+    }
+    h
+}
+
 /// "Static stability" section: tail sizing, neutral point, static margin, derivatives, checks.
 fn stability_html(s: &crate::stability::StabilityReport) -> String {
     let mut h = String::from("<h2>Static stability (design level)</h2><table>");
@@ -506,6 +544,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             if let Some(b) = &s.balance {
                 h.push_str(&balance_html(b, u));
+            }
+            if let Some(e) = &s.engine {
+                h.push_str(&engine_html(e));
             }
             h.push_str("<h2>Mission</h2><table><tr><th>Segment</th><th>Wf/Wi</th><th>L/D</th></tr>");
             for sg in &d.sized.mission.segments {

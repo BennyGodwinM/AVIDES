@@ -465,7 +465,7 @@ def normalise(raw: dict) -> dict:
     kind = prop_raw.get("kind")
     if kind not in PROPULSION_DEFAULTS:
         raise ProjectError(f"propulsion.kind must be one of {sorted(PROPULSION_DEFAULTS)}")
-    _strict("propulsion", prop_raw, {"kind", *PROPULSION_DEFAULTS[kind]})
+    _strict("propulsion", prop_raw, {"kind", "engine", *PROPULSION_DEFAULTS[kind]})
     prop = {"kind": kind}
     for k, d in PROPULSION_DEFAULTS[kind].items():
         v = prop_raw.get(k, d)
@@ -479,6 +479,17 @@ def normalise(raw: dict) -> dict:
             prop[k] = _num("propulsion", k, v, None)
     if kind == "propeller" and not 0 < prop["eta"] <= 1:
         raise ProjectError("propulsion.eta must be in (0, 1]")
+    if prop_raw.get("engine") is not None:
+        # Catalog engine: report-only (Rust `acd run` shows the scale factor); checked so a typo fails here too.
+        if not isinstance(prop_raw["engine"], str):
+            raise ProjectError("propulsion.engine must be a string (an id from `acd engines`)")
+        prop["engine"] = prop_raw["engine"]
+        try:
+            from . import engines
+
+            engines.check_selection(prop)
+        except ValueError as e:
+            raise ProjectError(str(e)) from None
     p["propulsion"] = prop
 
     m_raw = raw.get("masses") or {}
