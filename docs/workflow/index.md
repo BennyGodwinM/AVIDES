@@ -16,6 +16,8 @@ uncertainty
 stability
 performance-charts
 balance
+solar
+multi-mission
 landing-gear
 aircraft-database
 import

@@ -305,6 +305,15 @@ pub struct Rotor {
     pub axis_cruise: V3,
     /// Current tilt, 0 = hover axis, 90 = cruise axis (deg).
     pub tilt_deg: f64,
+    /// Tilt pivot (on the nacelle, m) of a tilting rotor built from rotorcraft data.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pivot: Option<V3>,
+    /// Unit tilt axis through `pivot` (the y axis for the rotors built here).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tilt_axis: Option<V3>,
+    /// Tilt range `[min, max]` in degrees from the hover axis (conversion corridor).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tilt_range_deg: Option<[f64; 2]>,
 }
 
 impl Rotor {

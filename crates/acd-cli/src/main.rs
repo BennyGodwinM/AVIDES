@@ -141,6 +141,10 @@ enum Cmd {
         /// Also write the result as JSON to this file.
         #[arg(long)]
         json: Option<PathBuf>,
+        /// Run ASWING (when found) and compare its flutter/divergence speeds with the margin.
+        /// Needs `[tools.aswing] commands` and scan rules `flutter_speed_ms` (m/s EAS); see docs.
+        #[arg(long)]
+        aswing: bool,
     },
     /// Check a project file without solving it.
     Check { project: PathBuf },
@@ -156,6 +160,14 @@ enum Cmd {
     },
     /// Print the bundled example project to stdout.
     Example,
+    /// List the worked textbook examples; with an id, write its project file and print our result against the book's.
+    Learn {
+        /// Example id (see `acd learn`).
+        id: Option<String>,
+        /// Project file to write (default: ./<id>.toml).
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
     /// Check GitHub Releases for a newer version; with --install, download, verify and install it.
     Update {
         /// Download, verify (SHA256SUMS) and install the new version after showing the release notes.
@@ -316,12 +328,62 @@ fn main() -> ExitCode {
     }
 }
 
+fn learn_cmd(id: Option<String>, out: Option<PathBuf>) -> Result<(), String> {
+    let Some(id) = id else {
+        for e in acd_core::learn::examples() {
+            println!("{:<26} {}", e.id, e.title);
+            println!("{:<26} {}, {}, {}", "", e.source, e.chapter, e.pages);
+        }
+        println!("\nRun `acd learn <id>` to write the project file and compare with the book.");
+        return Ok(());
+    };
+    let e = acd_core::learn::find(&id)
+        .ok_or_else(|| format!("unknown example '{id}' (run `acd learn`)"))?;
+    let path = out.unwrap_or_else(|| PathBuf::from(format!("{}.toml", e.id)));
+    fs::write(&path, e.project_text())
+        .map_err(|err| format!("cannot write {}: {err}", path.display()))?;
+    println!("{}\n{}, {}, {}", e.title, e.source, e.chapter, e.pages);
+    println!("Given:");
+    for g in &e.given {
+        println!("  - {g}");
+    }
+    println!("Published: {}", e.published);
+    println!("Look at: {}", e.look_at);
+    println!(
+        "\n{:<26} {:>10} {:>10} {:>8} {:>6}",
+        "check", "ours", "book", "error", ""
+    );
+    let mut ok = true;
+    for r in e.compare()? {
+        ok &= r.pass;
+        println!(
+            "{:<26} {:>10.4} {:>10.4} {:>7.2}% {:>6}",
+            r.label,
+            r.ours,
+            r.book,
+            r.rel_err * 100.0,
+            if r.pass { "ok" } else { "OFF" }
+        );
+    }
+    println!(
+        "\nwrote {}; open it with `acd run {}` or in the app",
+        path.display(),
+        path.display()
+    );
+    if ok {
+        Ok(())
+    } else {
+        Err("a check is outside its tolerance".into())
+    }
+}
+
 fn run(cli: Cli) -> Result<(), String> {
     match cli.cmd {
         Cmd::Example => {
             print!("{}", include_str!("../../../examples/fighter.toml"));
             Ok(())
         }
+        Cmd::Learn { id, out } => learn_cmd(id, out),
         Cmd::Update {
             install,
             startup_check,
@@ -547,7 +609,11 @@ fn run(cli: Cli) -> Result<(), String> {
             }
             Ok(())
         }
-        Cmd::Aeroelastics { project, json } => {
+        Cmd::Aeroelastics {
+            project,
+            json,
+            aswing,
+        } => {
             let p = load(&project)?;
             let spec = p
                 .aeroelastics
@@ -565,7 +631,10 @@ fn run(cli: Cli) -> Result<(), String> {
                 }
                 None => None,
             };
-            let r = spec.evaluate(d.sized.w0, d.wing_area, vd_loads)?;
+            let mut r = spec.evaluate(d.sized.w0, d.wing_area, vd_loads)?;
+            if aswing {
+                r = tools_cmd::aswing_margin(&project, &sol, r)?;
+            }
             println!(
                 "Aeroelastics for '{}' (W0 = {:.0} kg, S = {:.2} m2, b = {:.2} m); VD = {:.1} m/s EAS, required {:.1} m/s ({:.2} x VD)",
                 p.name, d.sized.w0, d.wing_area, r.span_m, r.vd_eas_ms, r.required_eas_ms, spec.margin_factor
@@ -602,6 +671,29 @@ fn run(cli: Cli) -> Result<(), String> {
                         if ok { "ok" } else { "BELOW requirement" }
                     );
                 }
+            }
+            if let Some(x) = &r.external {
+                let line = |what: &str, v: Option<f64>, ratio: Option<f64>, ok: Option<bool>| {
+                    if let (Some(v), Some(q), Some(ok)) = (v, ratio, ok) {
+                        println!(
+                            "  {} {what} V = {v:.1} m/s EAS = {q:.2} x VD  [{}]",
+                            x.source,
+                            if ok { "ok" } else { "BELOW requirement" }
+                        );
+                    }
+                };
+                line(
+                    "flutter  ",
+                    x.v_flutter_eas_ms,
+                    x.flutter_ratio_to_vd,
+                    x.flutter_meets_requirement,
+                );
+                line(
+                    "divergence",
+                    x.v_divergence_eas_ms,
+                    x.divergence_ratio_to_vd,
+                    x.divergence_meets_requirement,
+                );
             }
             for n in &r.notes {
                 println!("  note: {n}");
@@ -1080,6 +1172,12 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
             }
+            if let Some(m) = &s.multimission {
+                println!("\nMulti-mission envelope (heaviest mission sets the design)");
+                for l in m.lines() {
+                    println!("  {l}");
+                }
+            }
             if let Some(b) = &s.balance {
                 println!("\nWeight and balance");
                 for (k, v) in b.rows() {
@@ -1118,6 +1216,25 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
             }
+            if let Some(sr) = &s.solar {
+                println!("\nSolar energy balance");
+                for (k, v) in sr.rows() {
+                    println!("  {k:<30} {v}");
+                }
+                for c in sr
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
+                }
+            }
             let out_dir = out.clone();
             if let Some(dir) = out.filter(|_| format.is_none()) {
                 fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -1129,6 +1246,9 @@ fn run(cli: Cli) -> Result<(), String> {
                     "solution.json",
                     serde_json::to_string_pretty(&s).map_err(|e| e.to_string())?,
                 )?;
+                if let Some(m) = &s.multimission {
+                    w("multimission.csv", m.csv())?;
+                }
                 w("curve.csv", curve_csv(&s))?;
                 w("surface.csv", surface_csv(&s))?;
                 if let Some(perf) = &s.performance {

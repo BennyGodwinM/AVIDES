@@ -30,8 +30,9 @@
 //!
 //! Not modelled: sweep, compressibility, control-surface or store flutter, fuselage and tail
 //! flutter, and bending-torsion coupling. The torsion frequency drives everything, so use
-//! a ground vibration estimate or the MYSTRAN/CalculiX hooks for it. The ASWING hook in
-//! `acd tools` is template-only (its deck syntax is unverified), so no flutter deck is written.
+//! a ground vibration estimate or the MYSTRAN/CalculiX hooks for it. `acd aeroelastics --aswing`
+//! can fold in flutter and divergence speeds from an ASWING run (partly verified deck, see
+//! `acd-tools`); [`AeroelasticsResult::with_external`] compares them with the same requirement.
 
 use serde::{Deserialize, Serialize};
 
@@ -119,7 +120,45 @@ pub struct AeroelasticsResult {
     pub frequency_ratio_bending_to_torsion: Option<f64>,
     pub divergence: Option<DivergenceResult>,
     pub flutter: Option<FlutterResult>,
+    /// Flutter/divergence speeds from an external solver (ASWING), when supplied.
+    pub external: Option<ExternalResult>,
     pub notes: Vec<String>,
+}
+
+/// Flutter and divergence speeds computed by an external aeroelastic solver, in m/s EAS,
+/// compared with the required `margin_factor * VD`.
+#[derive(Clone, Debug, Serialize)]
+pub struct ExternalResult {
+    pub source: String,
+    pub v_flutter_eas_ms: Option<f64>,
+    pub flutter_ratio_to_vd: Option<f64>,
+    pub flutter_meets_requirement: Option<bool>,
+    pub v_divergence_eas_ms: Option<f64>,
+    pub divergence_ratio_to_vd: Option<f64>,
+    pub divergence_meets_requirement: Option<bool>,
+}
+
+impl AeroelasticsResult {
+    /// Fold in solver speeds (m/s EAS). The closed-form results stay for comparison.
+    pub fn with_external(
+        mut self,
+        source: &str,
+        v_flutter: Option<f64>,
+        v_divergence: Option<f64>,
+    ) -> Self {
+        let req = self.required_eas_ms;
+        let vd = self.vd_eas_ms;
+        self.external = Some(ExternalResult {
+            source: source.to_string(),
+            v_flutter_eas_ms: v_flutter,
+            flutter_ratio_to_vd: v_flutter.map(|v| v / vd),
+            flutter_meets_requirement: v_flutter.map(|v| v >= req),
+            v_divergence_eas_ms: v_divergence,
+            divergence_ratio_to_vd: v_divergence.map(|v| v / vd),
+            divergence_meets_requirement: v_divergence.map(|v| v >= req),
+        });
+        self
+    }
 }
 
 /// Typical-section divergence dynamic pressure `q_D = K_theta / (e S a)` (any consistent units).
@@ -253,6 +292,7 @@ impl AeroelasticsSpec {
                 .map(|f| f / self.torsion_frequency_hz),
             divergence,
             flutter,
+            external: None,
             notes,
         })
     }
@@ -297,6 +337,19 @@ mod tests {
         );
         assert!((r.required_eas_ms - 115.0).abs() < 1e-9);
         assert!(vf > 0.0 && r.divergence.is_some());
+    }
+
+    #[test]
+    fn external_speeds_use_the_same_margin() {
+        let r = spec().evaluate(1000.0, 16.0, None).unwrap().with_external(
+            "ASWING",
+            Some(120.0),
+            Some(110.0),
+        );
+        let x = r.external.unwrap();
+        assert_eq!(x.flutter_meets_requirement, Some(true)); // 120 >= 1.15 x 100
+        assert_eq!(x.divergence_meets_requirement, Some(false));
+        assert!((x.flutter_ratio_to_vd.unwrap() - 1.2).abs() < 1e-12);
     }
 
     #[test]

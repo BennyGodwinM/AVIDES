@@ -60,7 +60,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Compliance matrix (`acd compliance`, Reports tab) | {bdg-success}`available` |
 | Rotorcraft requirement sets (`acd vtol --requirements`) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
 | Propeller design module with acoustics | {bdg-info}`partial` see [Propeller design](../propeller.md) |
-| OpenMDAO analysis tools (OpenAeroStruct and others) | {bdg-info}`partial` see [Analysis tools](../analysis-tools.md) |
+| OpenMDAO analysis tools (OpenAeroStruct, pyCycle, Dymos, OpenConcept) | {bdg-info}`partial` see [Analysis tools](../analysis-tools.md) |
 | PDR and CDR review packages (`acd review`) | {bdg-success}`available` |
 | Requirements traceability sheet in PDF, HTML and Excel reports | {bdg-success}`available` |
 | Model import from AVL, OpenVSP and XFLR5 (`acd import`, app Import button) | {bdg-info}`partial` AVL verified; OpenVSP and XFLR5 experimental |
@@ -77,7 +77,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | HTML, JSON, CSV, PDF and Excel reports | {bdg-success}`available` |
 | LaTeX and Markdown reports of a project | {bdg-warning}`planned` |
 | External tools: CalculiX, MYSTRAN | {bdg-info}`partial` partly verified formats |
-| External tools: ASWING, DUST, MBDyn | {bdg-info}`partial` template decks only |
+| External tools: ASWING, DUST, MBDyn | {bdg-info}`partial` ASWING deck partly verified (no eigenvalue parser); DUST and MBDyn template decks only |
 | External tools: AVL and XFOIL (bundled in the Windows installer), OpenVSP | {bdg-info}`partial` OpenVSP script not yet run against the program |
 | External tool: SU2 with Gmsh (CFD polar and surrogate) | {bdg-info}`partial` mesh half verified |
 | Auto-update from GitHub Releases (`acd update`, UI check at startup) | {bdg-success}`available` |

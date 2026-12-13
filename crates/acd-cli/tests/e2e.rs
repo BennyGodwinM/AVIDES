@@ -301,6 +301,21 @@ fn compliance_prints_text_csv_and_json() {
 }
 
 #[test]
+fn learn_lists_examples_and_writes_a_project_that_matches_the_book() {
+    let list = acd(&["learn"]);
+    assert!(list.status.success());
+    let text = String::from_utf8_lossy(&list.stdout);
+    assert!(text.contains("mattingly-aaf-supercruise"), "{text}");
+    let dir = tmp("learn");
+    let out = dir.join("x.toml");
+    let r = acd(&["learn", "sadraey-4-4-stall", "--out", out.to_str().unwrap()]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    assert!(String::from_utf8_lossy(&r.stdout).contains("44.8"));
+    assert!(acd(&["check", out.to_str().unwrap()]).status.success());
+    assert!(!acd(&["learn", "nope"]).status.success());
+}
+
+#[test]
 fn fleet_commands_list_stats_regress_and_check() {
     let o = acd(&["fleet", "list", "--class", "fighter", "--search", "F-16"]);
     assert!(o.status.success());
@@ -348,6 +363,19 @@ fn review_pdr_and_cdr_packages() {
     }
     let r = acd(&["review", ex.to_str().unwrap(), "--out", "x"]);
     assert!(!r.status.success());
+}
+
+/// Project files may use the `.avides` (or earlier `.acdx`) extension (TOML inside); the content decides.
+#[test]
+fn avides_and_acdx_extensions_run_like_toml() {
+    let d = tmp("avides");
+    for ext in ["avides", "acdx"] {
+        let f = d.join(format!("fighter.{ext}"));
+        std::fs::copy(root().join("examples/fighter.toml"), &f).unwrap();
+        let r = acd(&["run", f.to_str().unwrap()]);
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        assert!(acd(&["check", f.to_str().unwrap()]).status.success());
+    }
 }
 
 #[test]

@@ -1,0 +1,114 @@
+# oml rotorcraft tiltrotor: the layout example with [oml.rotorcraft] taken from examples-vtol/tiltrotor.toml. Run `acd oml examples/oml_rotorcraft_tiltrotor.toml`.
+# Tiltrotor / tilt-prop utility aircraft. Hover power from actuator-disk momentum theory:
+# P/W = margin sqrt(DL / 2 rho) / FM. disk_loading, figure_of_merit, hover_margin are
+# PLACEHOLDERS (see docs/research-brief.md); edit them for your rotor.
+name = "VTOL tiltrotor (layout example)"
+units = "imperial"
+objective = "takeoff_weight"
+
+[layout]
+kind = "conventional"
+lift_system = "tiltrotor"
+disk_loading = 500.0     # N/m2
+figure_of_merit = 0.7
+hover_margin = 1.15
+
+[aero]
+cd0 = 0.030
+k1 = 0.060
+cl_max_clean = 1.5
+cl_max_takeoff = 1.8
+cl_max_landing = 2.0
+delta_cd0_takeoff = 0.0
+
+[propulsion]
+kind = "propeller"
+eta = 0.80
+lapse = "pressure_ratio"
+
+[masses]
+payload = "1200 kg"
+fixed_fraction = 0.28
+wing_mass_per_area = 25.0
+engine_specific = 300.0     # installed W per N of engine weight (about 3 kW/kg, incl. gearbox)
+fuel_reserve_factor = 1.10
+
+[[mission]]
+type = "fixed"
+name = "Takeoff, climb"
+fraction = 0.97
+
+[[mission]]
+type = "cruise"
+name = "Cruise"
+range = "300 nmi"
+altitude = "10000 ft"
+speed = "180 kt"
+sfc = "0.5 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing"
+fraction = 0.995
+
+[[constraints]]
+name = "Cruise 180 kt at 10k"
+type = "cruise"
+altitude = "10000 ft"
+speed = "180 kt"
+beta = 0.9
+
+[[constraints]]
+name = "Climb 1500 ft/min at 5k"
+type = "climb"
+altitude = "5000 ft"
+speed = "140 kt"
+rate = "1500 ft/min"
+beta = 0.95
+
+[[constraints]]
+name = "Stall 80 kt"
+type = "stall"
+altitude = "0 ft"
+speed = "80 kt"
+beta = 0.9
+
+[sweep]
+ws_min = "1000 N/m2"
+ws_max = "4500 N/m2"
+n_ws = 200
+n_loading = 100
+
+# Rotor data for acd oml: counts, radii, roles and tilt range come from here (see docs/workflow/layout-and-oml.md).
+[oml.rotorcraft]
+name = "Medium tiltrotor"
+kind = "tiltrotor"
+disk_loading = 600.0
+
+[[oml.rotorcraft.rotors]]
+name = "proprotor"
+count = 2
+role = "tilt"
+figure_of_merit = 0.74
+solidity = 0.11
+tip_speed = 230.0
+
+[oml.rotorcraft.wing]
+wing_loading = 3500.0
+cd0 = 0.030
+k = 0.06
+download_fraction = 0.1
+
+[oml.rotorcraft.requirements]
+engines = 2
+oei_hover_fraction = 0.9
+cruise_speed = 130.0
+cruise_altitude = 3000.0
+
+[oml.rotorcraft.masses]
+payload = 2000.0
+empty_fraction = 0.40
+powerplant_specific = 200.0
+specific_fuel_consumption = 0.30
+hover_time = 300.0
+cruise_range = 800000.0

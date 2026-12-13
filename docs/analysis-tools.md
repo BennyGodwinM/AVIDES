@@ -25,7 +25,12 @@ number arrays, or a list of objects) and warnings. If the result has a `suggest`
 that still validate, and lists the rest as skipped. The Python field overrides the interpreter (default: `ACD_PYTHON`, the bundled
 runtime, then `PATH`).
 
-The Windows bundle ships the packages; elsewhere install `python/requirements-analysis.txt`.
+Available tools: `oas` (OpenAeroStruct, tube beam or `structure = "wingbox"`), `pycycle` (turbojet, or turbofan for high-bypass projects),
+`dymos` (mission trajectory optimization) and `openconcept` (electric and series-hybrid screening, propeller projects only).
+
+The Windows bundle ships the packages; elsewhere install `python/requirements-analysis.txt`. pyCycle is installed from the
+`om-pycycle` GitHub archive pinned in that file's header (the PyPI package named `pycycle` is an unrelated tool); use
+`pip install --no-deps` on the archive. IPOPT and SNOPT through pyOptSparse are not shipped (see the optimizer row of the MDO table).
 
 ## OpenAeroStruct (`oas`)
 

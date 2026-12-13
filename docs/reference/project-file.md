@@ -1,6 +1,6 @@
 # The project file
 
-A project is a [TOML](https://toml.io) file. Every dimensional quantity may be a **number in SI**
+A project is a [TOML](https://toml.io) file. Save it with the **`.avides`** extension: the installer registers it with its own icon and double-clicking one opens it in the app (the Mac and iPad apps declare the same type). The content is plain TOML, so `.toml` files still open everywhere, and the command line accepts any extension. Every dimensional quantity may be a **number in SI**
 or a **string with a unit** (`"5000 ft"`, `"250 kt"`, `"100 psf"`); see [Units](units.md).
 `acd` **ignores keys it does not know**, so a misspelled optional key silently falls back to its default: check spelling against this page when a number seems to have no effect.
 
@@ -157,7 +157,7 @@ First-pass structures, report only; read by `acd structures`. An empty table use
 
 Aeroelastics first look, report only; read by `acd aeroelastics`. Required: `torsion_frequency_hz`. Optional: `bending_frequency_hz` (reported as a ratio), `aspect_ratio` (8), `taper_ratio` (0.4), `wing_mass_kg` or `wing_mass_fraction` (of takeoff mass), `ea_offset_chords` and `radius_of_gyration_chords` (both needed for divergence), `cl_alpha_per_rad` (5.0), `flutter_speed_index` (from a test or flutter solution), `vd_eas_ms` (default: VD from `[loads]`) and `margin_factor` (1.15, 14 CFR 25.629(b)(1)).
 
-Divergence uses the typical-section result `q_D = K_theta / (e S a)` with `K_theta` taken from the torsion frequency and section inertia. Flutter uses the AGARD 445.6 flutter speed index `V_f / (b_s w_a sqrt(mu))`; with no index given the report states the index the wing needs. Unswept, incompressible, wing only: not a clearance. The ASWING hook in `acd tools` is template-only, so no flutter deck is written yet (follow-up). It never affects sizing. Example: `examples/aeroelastics_light.toml`.
+Divergence uses the typical-section result `q_D = K_theta / (e S a)` with `K_theta` taken from the torsion frequency and section inertia. Flutter uses the AGARD 445.6 flutter speed index `V_f / (b_s w_a sqrt(mu))`; with no index given the report states the index the wing needs. Unswept, incompressible, wing only: not a clearance. `acd aeroelastics --aswing` can add ASWING flutter and divergence speeds from the partly verified ASWING hook (see [External tools](../external-tools/index.md)). It never affects sizing. Example: `examples/aeroelastics_light.toml`.
 
 ## `[stability]` (optional)
 
@@ -207,6 +207,37 @@ Weight and balance, report only (CLI, HTML report with the CG envelope plot, JSO
 | `[[balance.empty]]` | Empty-weight groups: `name`, `fraction` (adds to 1), and `station` or `mac_frac` |
 | `[[balance.crew]]`, `[[balance.payload]]` | `fraction` of `masses.payload` or absolute `mass`, plus a station |
 | `[[balance.fuel_tank]]` | Tanks in burn order: `fraction` of the sized fuel, plus a station |
+
+## `[solar]` (optional)
+
+Solar and HALE UAV energy balance at cruise power, report only (CLI, HTML report, JSON, `solar.csv`). See [Solar and HALE energy balance](../workflow/solar.md) and `examples/solar_hale_uav.toml`.
+
+| Key | Meaning |
+|---|---|
+| `latitude_deg`, `day_of_year` | Sun position (default 0 deg, day 172) |
+| `altitude`, `speed` | Cruise altitude (default 20 km) and true airspeed (required) |
+| `wing_area_m2`, `mass` | Override the sized wing area and takeoff mass |
+| `cell_coverage`, `cell_efficiency`, `array_efficiency` | Cells over wing area (0.75), cell efficiency at 1000 W/m2 (0.22), wiring and tracker efficiency (0.92) |
+| `clear_sky_transmittance` | Beam transmittance for one sea-level air mass (0.76) |
+| `array_mass_per_area` | kg/m2 of covered area including installation (0.6) |
+| `battery_specific_energy`, `battery_round_trip`, `battery_usable_fraction` | 250 Wh/kg, 0.92, 0.90 |
+| `battery_mass` | Fitted battery; omitted: sized for the night |
+| `drive_efficiency` | Battery to thrust power (0.72) |
+| `payload_power_w`, `avionics_power_w` | Constant electrical loads |
+| `required_margin` | Required surplus over battery discharge (1.05) |
+
+All defaults are placeholders.
+
+## `[[alt_mission]]` (optional)
+
+Alternate missions for a multi-mission sizing envelope, report only (CLI table, HTML report, JSON, `multimission.csv`). The heaviest of the primary `[[mission]]` and these missions sets the takeoff weight. See [Multi-mission design](../workflow/multi-mission.md) and `examples/multimission_trainer.toml`.
+
+| Key | Meaning |
+|---|---|
+| `name` | Unique mission name |
+| `payload` | Payload plus crew for this mission; default `masses.payload` |
+| `fuel_reserve_factor` | Reserve scaling; default `masses.fuel_reserve_factor` |
+| `[[alt_mission.segments]]` | Segment tables, same types as `[[mission]]` |
 
 ## `[landing_gear]` (optional)
 
