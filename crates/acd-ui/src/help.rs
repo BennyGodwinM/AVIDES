@@ -141,7 +141,7 @@ impl Default for State {
             Some("tour") => s.tour = Some(0),
             Some(key) => open(&mut s, key),
             None => {
-                if !tour::is_dismissed() {
+                if !tour::is_dismissed() && std::env::var_os("ACD_UI_SELFTEST").is_none() {
                     s.tour = Some(0);
                 }
             }
