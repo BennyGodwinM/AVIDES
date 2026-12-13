@@ -129,7 +129,7 @@ def axis_label(prop: dict) -> str:
 # Constraints
 
 BFL_REFERENCE_HEIGHT = 21.0  # m, twice the 35 ft obstacle (Torenbeek)
-THRUST_TYPES = ("cruise", "turn", "climb", "specific_excess_power", "takeoff_roll", "climb_gradient", "balanced_field", "hover_floor")
+THRUST_TYPES = ("cruise", "turn", "climb", "specific_excess_power", "takeoff_roll", "climb_gradient", "balanced_field", "hover_floor", "plugin")
 WS_TYPES = ("stall", "landing_roll")
 
 ALPHA_FLOOR = 1e-4
@@ -228,6 +228,10 @@ def _evaluate(c: dict, aero: dict, prop: dict, ws, method: str = "mattingly", la
     """
     if c["type"] == "hover_floor":
         return ConstraintEval("loading", hover_floor(layout, prop) + 0.0 * ws)
+    if c["type"] == "plugin":
+        from . import plugins
+
+        return ConstraintEval("loading", plugins.run_constraint(c, aero, prop, ws) + 0.0 * ws)
     if method == "torenbeek":
         ev = _torenbeek(c, aero, prop, ws)
         if ev is not None:
@@ -715,6 +719,10 @@ def effective_aero(p: dict) -> dict:
             out[k] = out[k] * s["cl_max"]
         # the Euler CFD already contains wave drag, so the response surface replaces the wave term
         out["wave"] = {"kappa": g["kappa"], "tc": g["thickness"], "cos": s["cos"]} if g["wave_drag"] and not cfd_sg else None
+    if p.get("plugin"):
+        from . import plugins
+
+        out = plugins.run_aero(p, out)
     return out
 
 
@@ -809,13 +817,24 @@ def lift_system_fraction(layout: dict):
 # Mission and sizing
 
 
+def _raymer_climb(m):
+    """Raymer Eqs. 6.9 (subsonic) and 6.10 (supersonic) climb/accelerate weight fraction."""
+    if np.real(m) < 1.0:
+        return 1.0065 - 0.0325 * m
+    return 0.991 - 0.007 * m - 0.01 * m * m
+
+
 def fuel_fraction(p: dict, ws) -> dict:
     aero = effective_aero(p)
     beta = 1.0
     segs = []
     for s in p["mission"]:
         ld = None
-        if s["type"] == "fixed":
+        if s["type"] == "plugin":
+            from . import plugins
+
+            frac, ld = plugins.run_segment(p, s, aero, ws, beta)
+        elif s["type"] == "fixed":
             frac = s["fraction"]
         elif s["type"] == "cruise":
             a = isa(s["altitude"])
@@ -830,6 +849,10 @@ def fuel_fraction(p: dict, ws) -> dict:
                 cd = cd + wave_drag(aero, v / a.sound_speed, cl)
             ld = cl / cd
             frac = np.exp(-s["range"] * s["sfc"] / (v * ld))
+        elif s["type"] == "climb":
+            frac = _raymer_climb(s["mach"])
+        elif s["type"] in ("combat", "hover"):
+            frac = np.exp(-s["sfc"] * s["thrust_ratio"] * s["duration"])
         else:
             ld = 0.5 / np.sqrt(aero["cd0"] * aero["k1"])
             frac = np.exp(-s["endurance"] * s["sfc"] / ld)
@@ -846,8 +869,12 @@ DENOM_MIN = 0.02
 KG_TO_LB = 2.204_622_621_848_776
 
 
-def empty_fraction(model: dict, w0):
+def empty_fraction(model: dict, w0, p: dict | None = None):
     """Statistical ``We/W0`` at takeoff mass ``w0`` (kg) and its derivative d/dW0."""
+    if model["kind"] == "plugin":
+        from . import plugins
+
+        return plugins.empty_fraction(p, model, w0)
     if model["kind"] == "raymer":
         k = (1.04 if model["variable_sweep"] else 1.0) * (0.95 if model["composite"] else 1.0)
         f = model["a"] * w0 ** model["c"] * k
@@ -888,7 +915,7 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
         ewf = lay["empty_weight_factor"]
 
         def frac(w):
-            f, df = empty_fraction(model, w)
+            f, df = empty_fraction(model, w, p)
             return f * ewf, df * ewf
 
         # Rust iteration, real arithmetic.
@@ -898,7 +925,7 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
         ewf_r = _re(ewf)
 
         def frac_r(w):
-            return empty_fraction(model_r, w)[0] * ewf_r
+            return empty_fraction(model_r, w, p)[0] * ewf_r
 
         if not b_r > DENOM_MIN:
             ok = False

@@ -134,6 +134,8 @@ reference/index
 external-tools/index
 analysis-tools
 military-requirements
+propeller
+propeller-validation
 ```
 
 ```{toctree}

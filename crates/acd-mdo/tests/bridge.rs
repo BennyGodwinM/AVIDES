@@ -292,3 +292,48 @@ fn live_run_can_be_cancelled_quickly_body() {
     assert!(matches!(r, Err(acd_mdo::MdoError::Cancelled)), "{r:?}");
     assert!(t0.elapsed().as_secs() < 100, "cancel took too long");
 }
+
+/// The native optimizer must reach the same optimum as OpenMDAO on every example it supports.
+#[test]
+fn native_engine_matches_openmdao_on_every_example() {
+    if !engine_available() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut compared = 0;
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        let path = e.path();
+        if path.extension().is_none_or(|x| x != "toml") {
+            continue;
+        }
+        let p = Project::from_toml(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let Some(d) = solve(&p).design else { continue };
+        let slow = serde_json::json!({ "check_totals": false, "sensitivities": false });
+        let py = run(&p, slow, None, None, None, &EngineConfig::default())
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let native = run(
+            &p,
+            serde_json::json!({ "engine": "native" }),
+            None,
+            None,
+            None,
+            &EngineConfig::default(),
+        )
+        .unwrap();
+        if native["engine"] != "native" {
+            continue;
+        }
+        let (a, b) = (
+            native["design"]["w0"].as_f64().unwrap(),
+            py["design"]["w0"].as_f64().unwrap(),
+        );
+        assert!(
+            (a - b).abs() / b < 1e-4,
+            "{}: native {a} vs OpenMDAO {b} (Rust {})",
+            path.display(),
+            d.sized.w0
+        );
+        compared += 1;
+    }
+    assert!(compared >= 10, "only {compared} examples compared");
+}
