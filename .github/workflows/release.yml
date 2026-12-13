@@ -61,6 +61,8 @@ jobs:
           ./python/bundle_windows.ps1 -Dest dist/acd
       - name: Fetch SU2 and Gmsh (separate programs, shipped under tools/)
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./packaging/windows/fetch-cfd-tools.ps1 -Dest dist/acd
       - name: Build AVL and XFOIL (separate GPL programs, shipped under tools/)
         shell: msys2 {0}
