@@ -27,4 +27,4 @@ The project is unsigned. Installing on a physical iPad needs an Apple Developer 
 
 ## Related
 
-On-device OpenMDAO is blocked by missing SciPy iOS wheels (see {doc}`ios-python`). On-device CFD is feasible for small cases but has licence limits (see {doc}`ios-cfd`).
+On-device OpenMDAO is blocked by missing SciPy iOS wheels (see `docs/ios-python.md`). On-device CFD is feasible for small cases but has licence limits (see `docs/ios-cfd.md`).
