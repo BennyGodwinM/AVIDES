@@ -235,7 +235,10 @@ fn run(cli: Cli) -> Result<(), String> {
             let sol = acd_core::solve(&p);
             let r = acd_core::propulsion_install::analyze(&p, &sol)?;
             if json {
-                println!("{}", serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?
+                );
             } else {
                 print!("{}", r.render());
             }
