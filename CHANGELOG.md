@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- Trade studies (new `acd-trades` crate, `acd trades` command): one-at-a-time sensitivity tornado with elasticities d ln y / d ln x over every numeric input (aero, propulsion, masses, mission segments, constraint targets) for takeoff mass, empty and fuel mass, wing area, T/W, W/S and cost; takeoff-weight growth and trade factors with the "what drives my weight" ranking (Roskam Part I Sec. 2.7, Raymer Sec. 19.5; closed-form Breguet partials checked in tests); carpet plots over any two inputs or the T/W-W/S design point with feasibility flags and the optimum cell (Raymer Sec. 19.4); generic N-parameter DOE (grid, Latin hypercube, random) with CSV/JSON export. User guide page "Sensitivity, carpet plots and growth factors".
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb

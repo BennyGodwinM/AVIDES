@@ -7,6 +7,7 @@ from-requirements
 choosing-inputs
 reading-results
 optimizing
+trades
 reports
 calibration
 ../requirements-library

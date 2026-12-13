@@ -112,6 +112,10 @@ def main() -> int:
     run([acd, "new", "--class", "trainer", "--payload", "400 kg", "--range", "500 nmi", "--name", "My trainer", "--out", "docs/_generated/short/variants/my-trainer.toml"])
     run([acd, "run", "docs/_generated/short/variants/my-trainer.toml"], GEN / "short" / "my-trainer.txt")
     run([acd, "pareto", "examples/fighter.toml", "--objectives", "w0,thrust", "--sweep", "0"], GEN / "short" / "pareto-rust.txt")
+    (GEN / "trades").mkdir(exist_ok=True)
+    run([acd, "trades", "tornado", "examples/fighter.toml"], GEN / "trades" / "tornado.txt")
+    run([acd, "trades", "growth", "examples/fighter.toml"], GEN / "trades" / "growth.txt")
+    run([acd, "trades", "carpet", "examples/fighter.toml", "--a", "design.ws:-20%:+20%:3", "--b", "design.loading:-30%:+30%:3", "--x", "ws", "--y", "loading"], GEN / "trades" / "carpet.txt")
     run([mdo, "run", "examples/mdo_geometry_fighter.toml"], GEN / "short" / "geometry.txt")
     run([acd, "tools", "detect"], GEN / "short" / "tools-detect.txt")
 

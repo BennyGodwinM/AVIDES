@@ -4,6 +4,7 @@ use acd_core::units::{Dim, UnitSystem};
 use acd_core::{solve, Project};
 mod pareto_cmd;
 mod tools_cmd;
+mod trades_cmd;
 use clap::{Parser, Subcommand, ValueEnum};
 use std::{fs, path::PathBuf, process::ExitCode};
 
@@ -99,6 +100,8 @@ enum Cmd {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Sensitivity tornado, carpet plots, growth factors and DOE sweeps.
+    Trades(trades_cmd::TradesArgs),
     /// Detect and run external analysis tools (ASWING, DUST, MBDyn, MYSTRAN, CalculiX).
     Tools(tools_cmd::ToolsArgs),
     /// Gradient-based optimization with the OpenMDAO engine (needs Python; see `acd engine`).
@@ -220,6 +223,7 @@ fn run(cli: Cli) -> Result<(), String> {
             Ok(())
         }
         Cmd::Pareto(a) => pareto_cmd::run(a),
+        Cmd::Trades(a) => trades_cmd::run(a),
         Cmd::Tools(a) => tools_cmd::run(a),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),

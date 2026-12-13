@@ -26,6 +26,7 @@ dependencies = [
  "acd-mdo",
  "acd-report",
  "acd-tools",
+ "acd-trades",
  "acd-update",
  "clap",
  "serde_json",
@@ -96,6 +97,16 @@ dependencies = [
  "serde_json",
  "thiserror 1.0.69",
  "toml",
+]
+
+[[package]]
+name = "acd-trades"
+version = "0.2.4"
+dependencies = [
+ "acd-core",
+ "rayon",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
