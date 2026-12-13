@@ -154,6 +154,7 @@ TOP_LEVEL = {
     "stores",
     "store_options",
     "component_weights",
+    "environment",  # report-only (Rust: acd environment); ignored here
     "subsystems",
     "installation",
     "tools",
