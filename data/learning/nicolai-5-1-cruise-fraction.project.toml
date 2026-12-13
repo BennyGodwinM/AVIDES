@@ -1,0 +1,59 @@
+name = "Nicolai Example 5.1 cruise leg"
+units = "imperial"
+objective = "takeoff_weight"
+method = "mattingly"
+
+[aero]
+cd0 = 0.016
+k1 = 0.177778
+cl_max_clean = 1.6
+cl_max_takeoff = 1.6
+cl_max_landing = 1.6
+
+[propulsion]
+kind = "low_bypass_dry"
+throttle_ratio = 1.0
+
+[masses]
+payload = "2000 kg"
+fixed_fraction = 0.22
+wing_mass_per_area = 32.0
+engine_specific = 8.0
+fuel_reserve_factor = 1.06
+
+[[mission]]
+type = "fixed"
+name = "Takeoff, climb"
+fraction = 0.95
+
+[[mission]]
+type = "cruise"
+name = "Cruise out"
+range = "250 nmi"
+altitude = "36000 ft"
+mach = 0.9
+sfc = "0.93 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing"
+fraction = 0.995
+
+[[constraints]]
+name = "Stall 140 kt"
+type = "stall"
+altitude = "0 m"
+speed = "140 kt"
+
+[[constraints]]
+name = "Cruise M 0.9 36 kft"
+type = "cruise"
+altitude = "36000 ft"
+mach = 0.9
+beta = 0.9
+
+[sweep]
+ws_min = "40 psf"
+ws_max = "150 psf"
+n_ws = 200
+n_loading = 80
