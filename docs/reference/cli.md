@@ -224,7 +224,7 @@ what was ignored go to stderr. The OpenVSP and XFLR5 importers are experimental.
 ### `acd oml`
 
 ```text
-acd oml <project.toml> --out DIR [--class C] [--formats stl,json,md] [--guided]
+acd oml <project.toml> --out DIR [--class C] [--formats stl,step,iges,svg,vspscript,json,md] [--guided]
 ```
 
 ```{literalinclude} /_generated/cli/acd-oml-help.txt
@@ -232,7 +232,7 @@ acd oml <project.toml> --out DIR [--class C] [--formats stl,json,md] [--guided]
 ```
 
 Solves the project, lays out an airframe from the result (wing, tails, fuselage, engines, gear, balance, area rule) and
-writes the model files into `DIR`. `--formats` picks from the available model formats (`stl` today, plus the report
+writes the model files into `DIR`. `--formats` picks from the available model formats (`stl`, `step`, `iges`, `svg`, `vspscript`, plus the report
 formats `json` and `md`); the default is all of them. `oml-report.json` and `oml-report.md` are always written and hold
 every parameter with its source, the notes, the centre-of-gravity cases, static margin, gear, fuel volume and area-rule
 check. `--class` takes a snake_case class id (for example `jet_fighter`, `ga_twin`, `uav_male`) and wins over `[oml] class`.

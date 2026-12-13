@@ -15,6 +15,11 @@
 //!   forward;
 //! - fin: `Cn_beta_v = eta_v CLa_v (S_v l_v / S b)` and the fuselage term
 //!   `Cn_beta_wf = -1.3 Vol_f / (S b) (D_f / W_f)` (Nelson Ch. 3);
+//! - control surfaces (Raymer Sec. 6.6 / Table 6.5, Roskam Part II Table 8.3b, design level only):
+//!   chord ratios and areas of the aileron, elevator and rudder, a strip-integral aileron
+//!   rolling-moment effectiveness `Cl_da` and roll damping `Cl_p` (Raymer Eq. 16.63/16.64) giving
+//!   the wing helix angle `p b / 2 V`, and the rudder deflection to hold the Raymer Ch. 16.5
+//!   crosswind sideslip (11.5 deg). No flight simulation and no trim solution.
 //! - dihedral: strip theory for a tapered wing, `Cl_beta = -CLa Gamma (1 + 2 taper) /
 //!   (6 (1 + taper))`; sweep, wing height and fuselage interference are not included, so
 //!   AVL (or VSPAERO) should be preferred for Cl_beta.
@@ -54,6 +59,39 @@ impl TailClass {
             TailClass::JetFighter => (0.40, 0.09),
             TailClass::MilitaryCargo => (1.00, 0.08),
             TailClass::JetTransport => (1.00, 0.09),
+        }
+    }
+
+    /// Raymer Table 6.5 control surface guidelines: (elevator Ce/C, rudder Cr/C) chord ratios.
+    /// Classes the table does not list map to the nearest one (homebuilt and agricultural to GA
+    /// single; twin turboprop and flying boat to GA twin; military cargo to jet transport).
+    pub fn typical_tail_control_chords(self) -> (f64, f64) {
+        match self {
+            TailClass::JetFighter => (0.30, 0.30),
+            TailClass::JetTransport | TailClass::MilitaryCargo => (0.25, 0.32),
+            TailClass::JetTrainer => (0.35, 0.35),
+            TailClass::GaSingle | TailClass::Homebuilt | TailClass::Agricultural => (0.45, 0.40),
+            TailClass::GaTwin | TailClass::TwinTurboprop | TailClass::FlyingBoat => (0.36, 0.46),
+            TailClass::Sailplane => (0.43, 0.40),
+        }
+    }
+
+    /// Typical aileron chord over wing chord. Raymer Sec. 6.6: 15 to 25 %; Roskam Part II
+    /// Sec. 6.8 (twin propeller airplanes, Table 8.3b): 22 to 30 %. Mid values.
+    pub fn typical_aileron_chord(self) -> f64 {
+        match self {
+            TailClass::GaTwin | TailClass::TwinTurboprop => 0.25,
+            _ => 0.20,
+        }
+    }
+
+    /// Required helix angle `p b / 2 V` (rad): 0.07, 0.09 for fighters (NACA 715 via Raymer
+    /// Sec. 16.6.2).
+    pub fn min_helix_angle(self) -> f64 {
+        if self == TailClass::JetFighter {
+            0.09
+        } else {
+            0.07
         }
     }
 
@@ -102,6 +140,23 @@ pub struct StabilityInputs {
     pub wing_ac_mac: f64,
     /// CG of the aircraft as a fraction of the MAC (from the MAC leading edge).
     pub cg_mac: f64,
+    /// Aileron chord over local wing chord; zero takes the class value.
+    pub aileron_chord_ratio: f64,
+    /// Inboard end of the aileron as a fraction of the semispan (Raymer: about 0.5).
+    pub aileron_span_inner: f64,
+    /// Outboard end of the aileron as a fraction of the semispan (Raymer: about 0.9).
+    pub aileron_span_outer: f64,
+    /// Aileron deflection (deg, each side, opposite senses) for the helix angle check.
+    /// PLACEHOLDER: 20 deg is a common maximum; take the value of the control system.
+    pub aileron_deflection_deg: f64,
+    /// Elevator chord over tail chord; zero takes Raymer Table 6.5.
+    pub elevator_chord_ratio: f64,
+    /// Rudder chord over fin chord; zero takes Raymer Table 6.5.
+    pub rudder_chord_ratio: f64,
+    /// Elevator and rudder span as a fraction of the tail span (Raymer: to about 0.9).
+    pub tail_control_span: f64,
+    /// Taper ratio of the horizontal and vertical tails (control surface areas).
+    pub tail_taper: f64,
 }
 
 impl Default for StabilityInputs {
@@ -124,6 +179,14 @@ impl Default for StabilityInputs {
             tail_arm_fuselage_frac: 0.6,
             wing_ac_mac: 0.25,
             cg_mac: 0.25,
+            aileron_chord_ratio: 0.0,
+            aileron_span_inner: 0.5,
+            aileron_span_outer: 0.9,
+            aileron_deflection_deg: 20.0,
+            elevator_chord_ratio: 0.0,
+            rudder_chord_ratio: 0.0,
+            tail_control_span: 0.9,
+            tail_taper: 0.5,
         }
     }
 }
@@ -143,11 +206,23 @@ impl StabilityInputs {
             && self.htail_volume >= 0.0
             && self.vtail_volume >= 0.0
             && self.fuselage_length_m >= 0.0
-            && self.fuselage_diameter_m >= 0.0;
+            && self.fuselage_diameter_m >= 0.0
+            && (0.0..0.6).contains(&self.aileron_chord_ratio)
+            && (0.0..0.6).contains(&self.elevator_chord_ratio)
+            && (0.0..0.6).contains(&self.rudder_chord_ratio)
+            && self.aileron_span_inner >= 0.0
+            && self.aileron_span_inner < self.aileron_span_outer
+            && self.aileron_span_outer <= 1.0
+            && self.aileron_deflection_deg > 0.0
+            && self.aileron_deflection_deg <= 45.0
+            && self.tail_control_span > 0.0
+            && self.tail_control_span <= 1.0
+            && self.tail_taper > 0.0
+            && self.tail_taper <= 1.0;
         if ok {
             Ok(())
         } else {
-            Err("[stability] has a value out of range (aspect ratios, taper, efficiency, arm fraction, Mach)".into())
+            Err("[stability] has a value out of range (aspect ratios, taper, efficiency, arm fraction, Mach, control surface ratios)".into())
         }
     }
 }
@@ -202,6 +277,21 @@ pub struct StabilityReport {
     pub aft_cg_limit_mac: f64,
     pub cn_beta: f64,
     pub cl_beta: f64,
+    pub aileron_chord_ratio: f64,
+    /// Both ailerons together (m2).
+    pub aileron_area: f64,
+    pub elevator_chord_ratio: f64,
+    pub elevator_area: f64,
+    pub rudder_chord_ratio: f64,
+    pub rudder_area: f64,
+    /// Aileron rolling-moment derivative, per rad of aileron deflection (positive: right roll).
+    pub cl_delta_a: f64,
+    /// Roll damping derivative per `p b / 2 V` (negative).
+    pub cl_p: f64,
+    /// Steady roll helix angle `p b / 2 V` at the given aileron deflection (rad).
+    pub helix_angle: f64,
+    /// Rudder deflection (deg) that balances `Cn_beta` at the 11.5 deg crosswind sideslip.
+    pub rudder_crosswind_deg: f64,
     pub checks: Vec<Check>,
     pub notes: Vec<String>,
 }
@@ -236,6 +326,39 @@ impl StabilityReport {
             (
                 "Cl_beta (dihedral only)".into(),
                 format!("{:.3} per rad", self.cl_beta),
+            ),
+            (
+                "Aileron (both)".into(),
+                format!(
+                    "{:.3} m2, chord ratio {:.2}",
+                    self.aileron_area, self.aileron_chord_ratio
+                ),
+            ),
+            (
+                "Elevator".into(),
+                format!(
+                    "{:.3} m2, chord ratio {:.2}",
+                    self.elevator_area, self.elevator_chord_ratio
+                ),
+            ),
+            (
+                "Rudder".into(),
+                format!(
+                    "{:.3} m2, chord ratio {:.2}",
+                    self.rudder_area, self.rudder_chord_ratio
+                ),
+            ),
+            (
+                "Cl_delta_a / Cl_p".into(),
+                format!("{:.3} / {:.3} per rad", self.cl_delta_a, self.cl_p),
+            ),
+            (
+                "Helix angle p b / 2V".into(),
+                format!("{:.3} rad", self.helix_angle),
+            ),
+            (
+                "Rudder for 11.5 deg sideslip".into(),
+                format!("{:.1} deg", self.rudder_crosswind_deg),
             ),
         ]
     }
@@ -274,6 +397,70 @@ fn band(name: &str, v: f64, lo: Option<f64>, hi: Option<f64>, note: &str) -> Che
         },
         note: note.to_string(),
     }
+}
+
+/// Aileron span fraction band of Raymer Fig. 6.3 ("Historical guidelines") against the aileron
+/// chord ratio: (chord ratio, lower, upper) read off the figure at 220 dpi, about +/- 0.02.
+const AILERON_BAND: [(f64, f64, f64); 6] = [
+    (0.12, 0.67, 0.89),
+    (0.15, 0.53, 0.70),
+    (0.20, 0.40, 0.48),
+    (0.25, 0.34, 0.40),
+    (0.30, 0.31, 0.37),
+    (0.33, 0.30, 0.35),
+];
+
+/// (lower, upper) aileron span over wing span for a chord ratio, clamped to the figure range.
+pub fn aileron_span_band(chord_ratio: f64) -> (f64, f64) {
+    let x = chord_ratio.clamp(AILERON_BAND[0].0, AILERON_BAND[5].0);
+    for w in AILERON_BAND.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        if x <= b.0 {
+            let t = (x - a.0) / (b.0 - a.0);
+            return (a.1 + t * (b.1 - a.1), a.2 + t * (b.2 - a.2));
+        }
+    }
+    (AILERON_BAND[5].1, AILERON_BAND[5].2)
+}
+
+/// Lift effectiveness `tau` of a plain flap of chord ratio `cf`: thin-airfoil (Glauert) value
+/// `1 - (theta - sin theta)/pi`, `theta = acos(2 cf - 1)`, times 0.8 for viscous losses.
+/// The 0.8 is a PLACEHOLDER typical reduction, not a book value.
+pub fn flap_effectiveness(cf: f64) -> f64 {
+    let th = (2.0 * cf.clamp(0.0, 1.0) - 1.0).acos();
+    0.8 * (1.0 - (th - th.sin()) / std::f64::consts::PI)
+}
+
+/// Fraction of the planform area (both halves of a tapered surface, taper `lambda`) that lies
+/// between the semispan fractions `e1` and `e2`.
+fn planform_fraction(lambda: f64, e1: f64, e2: f64) -> f64 {
+    let part = |e: f64| e - (1.0 - lambda) * e * e / 2.0;
+    (part(e2) - part(e1)) / ((1.0 + lambda) / 2.0)
+}
+
+/// Aileron rolling moment derivative per rad of deflection (each aileron, opposite senses),
+/// strip integral `2 CLa tau cr / (S b) * int_y1^y2 (1 - (1 - lambda) 2 y / b) y dy`
+/// (Nelson, Flight Stability and Automatic Control, Ch. 5; Roskam Part VI). Returns the value
+/// for the lift slope `cl_a`, root chord `cr`, area `s`, span `b`.
+#[allow(clippy::too_many_arguments)]
+pub fn aileron_roll_power(
+    cl_a: f64,
+    tau: f64,
+    cr: f64,
+    s: f64,
+    b: f64,
+    lambda: f64,
+    e1: f64,
+    e2: f64,
+) -> f64 {
+    let f = |y: f64| y * y / 2.0 - 2.0 * (1.0 - lambda) * y.powi(3) / (3.0 * b);
+    2.0 * cl_a * tau * cr / (s * b) * (f(e2 * b / 2.0) - f(e1 * b / 2.0))
+}
+
+/// Roll damping derivative per `p b / 2 V`: `-4 CLa / (S b^2) int_0^(b/2) c y^2 dy`; for a
+/// straight taper this is `-CLa (1 + 3 lambda) / (12 (1 + lambda))` (Nelson Ch. 5).
+pub fn roll_damping(cl_a: f64, lambda: f64) -> f64 {
+    -cl_a * (1.0 + 3.0 * lambda) / (12.0 * (1.0 + lambda))
 }
 
 /// Analyse the stability of the sized aircraft; `wing_area` is in m2.
@@ -340,6 +527,37 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
     let cl_beta =
         -a_w * inp.dihedral_deg.to_radians() * (1.0 + 2.0 * inp.taper) / (6.0 * (1.0 + inp.taper));
 
+    // Control surfaces (design level, Raymer Sec. 6.6; no simulation).
+    let (el0, ru0) = inp.class.typical_tail_control_chords();
+    let ca = if inp.aileron_chord_ratio > 0.0 {
+        inp.aileron_chord_ratio
+    } else {
+        inp.class.typical_aileron_chord()
+    };
+    let ce = if inp.elevator_chord_ratio > 0.0 {
+        inp.elevator_chord_ratio
+    } else {
+        el0
+    };
+    let cr_ratio = if inp.rudder_chord_ratio > 0.0 {
+        inp.rudder_chord_ratio
+    } else {
+        ru0
+    };
+    let (e1, e2) = (inp.aileron_span_inner, inp.aileron_span_outer);
+    let aileron_area = ca * s * planform_fraction(inp.taper, e1, e2);
+    // Elevator and rudder start at the fuselage side and end at tail_control_span of the span.
+    let tail_frac = planform_fraction(inp.tail_taper, 0.0, inp.tail_control_span);
+    let elevator_area = ce * sh * tail_frac;
+    let rudder_area = cr_ratio * sv * tail_frac;
+    let tau_a = flap_effectiveness(ca);
+    let cl_da = aileron_roll_power(a_w, tau_a, cr, s, b, inp.taper, e1, e2);
+    let cl_p = roll_damping(a_w, inp.taper);
+    let helix = cl_da * inp.aileron_deflection_deg.to_radians() / cl_p.abs();
+    // Rudder: Cn_dr = Cn_beta_v tau_r (span fraction), Raymer Eq. 16.38 balance at 11.5 deg.
+    let cn_dr = cn_v * flap_effectiveness(cr_ratio) * inp.tail_control_span;
+    let rudder_cw = (cn_beta * 11.5_f64.to_radians() / cn_dr).to_degrees();
+
     let mut checks = vec![];
     checks.push(band(
         "Horizontal tail volume coefficient",
@@ -402,10 +620,62 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
         Some(-0.16),
         "Nicolai Ch. 23 example aircraft: -0.16 to -1.5 per rad",
     ));
+    checks.push(band(
+        "Aileron chord ratio",
+        ca,
+        Some(0.15),
+        Some(0.30),
+        "Raymer Sec. 6.6: 15 to 25 % of the wing chord; Roskam Part II Sec. 6.8: 0.22 to 0.30",
+    ));
+    let (sp_lo, sp_hi) = aileron_span_band(ca);
+    checks.push(band(
+        "Aileron span ratio",
+        e2 - e1,
+        Some(sp_lo),
+        Some(sp_hi),
+        "Raymer Fig. 6.3 historical band for this chord ratio (approximate read-off); Roskam: 0.60 to 1.00 for twins",
+    ));
+    checks.push(band(
+        "Elevator chord ratio",
+        ce,
+        Some(0.25),
+        Some(0.50),
+        "Raymer Sec. 6.6: elevators and rudders typically 25 to 50 % of the tail chord (Table 6.5 class values 0.25 to 0.45)",
+    ));
+    checks.push(band(
+        "Rudder chord ratio",
+        cr_ratio,
+        Some(0.25),
+        Some(0.50),
+        "Raymer Sec. 6.6: elevators and rudders typically 25 to 50 % of the tail chord (Table 6.5 class values 0.30 to 0.46)",
+    ));
+    let mut c = band(
+        "Helix angle p b / 2V (rad)",
+        helix,
+        Some(inp.class.min_helix_angle()),
+        None,
+        "Raymer Sec. 16.6.2 (NACA 715): at least 0.07, 0.09 for fighters. Strip theory, rigid wing, no aileron reversal or adverse yaw; the military roll-time tables (Raymer Table 16.2) are not evaluated",
+    );
+    if helix <= 0.0 {
+        c.status = Status::Fail;
+    }
+    checks.push(c);
+    let mut c = band(
+        "Rudder for 11.5 deg sideslip (deg)",
+        rudder_cw,
+        None,
+        Some(20.0),
+        "Raymer Sec. 16.5: crosswind equal to 20 % of takeoff speed is about 11.5 deg of sideslip; no more than 20 deg of rudder. Cn_dr is an estimate (placeholder effectiveness factor 0.8)",
+    );
+    if !rudder_cw.is_finite() || rudder_cw < 0.0 {
+        c.status = Status::Fail;
+    }
+    checks.push(c);
 
     let notes = vec![
         "Power-off, rigid, subsonic estimate. Propeller and inlet normal forces, flaps, ground effect and fuselage shape corrections are not included; apply a static margin allowance (Raymer: about 1 to 3 % for jets, 2 % per MAC of propeller ahead of the CG)."
             .to_string(),
+        "Control surfaces are sized from handbook ratios and a strip-integral aileron effectiveness (rigid, no sweep, adverse yaw or reversal). Engine-out rudder, rotation elevator and the military roll-time requirements are not evaluated; final sizing needs dynamic analysis (Raymer Sec. 6.6).".to_string(),
         "Dihedral-only Cl_beta and a Munk fuselage term are estimates; run the AVL tool for a vortex-lattice check of the same geometry.".to_string(),
     ];
     Ok(StabilityReport {
@@ -428,6 +698,16 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
         aft_cg_limit_mac: aft_limit,
         cn_beta,
         cl_beta,
+        aileron_chord_ratio: ca,
+        aileron_area,
+        elevator_chord_ratio: ce,
+        elevator_area,
+        rudder_chord_ratio: cr_ratio,
+        rudder_area,
+        cl_delta_a: cl_da,
+        cl_p,
+        helix_angle: helix,
+        rudder_crosswind_deg: rudder_cw,
         checks,
         notes,
     })
@@ -515,5 +795,113 @@ mod tests {
         .is_err());
         assert!(analyse(&StabilityInputs::default(), 0.0).is_err());
         assert!(toml::from_str::<StabilityInputs>("bogus = 1").is_err());
+    }
+
+    #[test]
+    fn roll_damping_matches_rectangular_and_tapered_wing() {
+        // Rectangular wing: -CLa/6.
+        assert!((roll_damping(5.0, 1.0) + 5.0 / 6.0).abs() < 1e-12);
+        // Numerical strip integral at taper 0.5 agrees with the closed form.
+        let (s, b, lam, a) = (16.0, 11.0_f64, 0.5, 4.7);
+        let cr = 2.0 * s / (b * (1.0 + lam));
+        let n = 20000;
+        let mut i = 0.0;
+        for k in 0..n {
+            let y = (k as f64 + 0.5) / n as f64 * b / 2.0;
+            i += cr * (1.0 - (1.0 - lam) * 2.0 * y / b) * y * y * (b / 2.0 / n as f64);
+        }
+        assert!((-4.0 * a / (s * b * b) * i - roll_damping(a, lam)).abs() < 1e-6);
+    }
+
+    #[test]
+    fn aileron_power_matches_numerical_strip_integral() {
+        let (s, b, lam, a, tau) = (16.0, 11.0_f64, 0.45, 4.7, 0.5);
+        let cr = 2.0 * s / (b * (1.0 + lam));
+        let (e1, e2) = (0.5, 0.9);
+        let n = 20000;
+        let (y1, y2) = (e1 * b / 2.0, e2 * b / 2.0);
+        let mut i = 0.0;
+        for k in 0..n {
+            let y = y1 + (k as f64 + 0.5) / n as f64 * (y2 - y1);
+            i += cr * (1.0 - (1.0 - lam) * 2.0 * y / b) * y * ((y2 - y1) / n as f64);
+        }
+        let exact = 2.0 * a * tau / (s * b) * i;
+        assert!((aileron_roll_power(a, tau, cr, s, b, lam, e1, e2) - exact).abs() < 1e-6);
+    }
+
+    #[test]
+    fn control_surface_ratios_follow_raymer_table_6_5() {
+        let r = analyse(&StabilityInputs::default(), 16.0).unwrap();
+        assert!((r.elevator_chord_ratio - 0.45).abs() < 1e-12);
+        assert!((r.rudder_chord_ratio - 0.40).abs() < 1e-12);
+        assert!((r.aileron_chord_ratio - 0.20).abs() < 1e-12);
+        // Areas are a fraction of the surface they sit on.
+        assert!(r.elevator_area < 0.45 * r.htail_area && r.elevator_area > 0.3 * r.htail_area);
+        assert!(r.rudder_area < 0.40 * r.vtail_area && r.rudder_area > 0.25 * r.vtail_area);
+        assert!(r.aileron_area < 0.20 * 16.0 * 0.5);
+        let fighter = analyse(
+            &StabilityInputs {
+                class: TailClass::JetFighter,
+                ..Default::default()
+            },
+            16.0,
+        )
+        .unwrap();
+        assert!((fighter.elevator_chord_ratio - 0.30).abs() < 1e-12);
+    }
+
+    #[test]
+    fn light_aircraft_roll_and_rudder_are_plausible() {
+        let r = analyse(&StabilityInputs::default(), 16.0).unwrap();
+        assert!(r.cl_delta_a > 0.1 && r.cl_delta_a < 0.5, "{r:?}");
+        assert!(r.cl_p < -0.3 && r.cl_p > -0.8, "{r:?}");
+        assert!(r.helix_angle > 0.07, "{r:?}");
+        assert!(
+            r.rudder_crosswind_deg > 0.0 && r.rudder_crosswind_deg < 20.0,
+            "{r:?}"
+        );
+        let tiny = analyse(
+            &StabilityInputs {
+                aileron_span_inner: 0.8,
+                aileron_span_outer: 0.9,
+                ..Default::default()
+            },
+            16.0,
+        )
+        .unwrap();
+        let h = tiny
+            .checks
+            .iter()
+            .find(|c| c.name.starts_with("Helix"))
+            .unwrap();
+        assert_eq!(h.status, Status::Warn);
+    }
+
+    #[test]
+    fn aileron_band_interpolates_and_clamps() {
+        assert_eq!(aileron_span_band(0.20), (0.40, 0.48));
+        assert_eq!(aileron_span_band(0.05), (0.67, 0.89));
+        let (lo, hi) = aileron_span_band(0.175);
+        assert!(lo > 0.40 && lo < 0.53 && hi > 0.48 && hi < 0.70);
+    }
+
+    #[test]
+    fn rejects_bad_control_inputs() {
+        for bad in [
+            StabilityInputs {
+                aileron_span_inner: 0.95,
+                ..Default::default()
+            },
+            StabilityInputs {
+                aileron_span_outer: 1.2,
+                ..Default::default()
+            },
+            StabilityInputs {
+                elevator_chord_ratio: 0.8,
+                ..Default::default()
+            },
+        ] {
+            assert!(analyse(&bad, 16.0).is_err());
+        }
     }
 }

@@ -11,6 +11,7 @@ reports
 layout-and-oml
 calibration
 stability
+performance-charts
 balance
 aircraft-database
 import
