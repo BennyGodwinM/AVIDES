@@ -120,7 +120,14 @@ pub fn stability_csv(r: &ReportInput) -> Option<String> {
         s += &format!("{},{},,,\n", q(&k), q(&v));
     }
     for c in &st.checks {
-        s += &format!("{},{:.4},{},{},{}\n", q(&c.name), c.value, q(&c.range_text()), c.status_text(), q(&c.note));
+        s += &format!(
+            "{},{:.4},{},{},{}\n",
+            q(&c.name),
+            c.value,
+            q(&c.range_text()),
+            c.status_text(),
+            q(&c.note)
+        );
     }
     Some(s)
 }
