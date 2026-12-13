@@ -12,3 +12,12 @@ so a PDF always matches the version it documents.
 
 To rebuild the LaTeX source yourself: `sphinx-build -b latex docs docs/_build/latex`, then `make -C docs/_build/latex`
 (needs XeLaTeX, `latexmk` and the TeX Gyre fonts). See [Building the guide](development/building-the-docs.md).
+
+## Updating
+
+The app checks GitHub Releases at startup (turn it off in the update dialog or with
+`acd update --startup-check off`). When a newer version exists it shows the release notes and tells you
+the release passed its CI checks; nothing is installed unless you accept. On "Update now" the app
+downloads the MSI (installed copies) or the zip (portable copies), verifies it against the release's
+`SHA256SUMS.txt`, then closes, installs and restarts. From a terminal: `acd update` shows what is new,
+`acd update --install` installs it.

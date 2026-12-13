@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- Auto-update from GitHub Releases (new `acd-update` crate): the UI checks at startup (opt-out), shows the release notes and the checks-passed status, and installs only if the user accepts; the download is verified against `SHA256SUMS.txt`, installed (MSI or zip) and the app restarts. CLI: `acd update [--install] [--startup-check on|off]`.
 - FAR 23.67 one-engine-out climb: `climb_gradient` accepts `stall_rate_coefficient` (rate of climb = c Vso², 0.027 for the light twin), with `acd new --requirements far23 --twin` and a "twin piston" editor button adding the case (Roskam Part I Sec. 3.4.5).
 
 ## [0.2.3] - Balanced field length
