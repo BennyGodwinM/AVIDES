@@ -90,7 +90,7 @@
      "empty_fraction": 0.38,
      "energy_density": 230.0,
      "hover_time": 120.0,
-     "payload": 400.0,
+     "payload": 2250.0,
      "powerplant_specific": 450.0,
      "reserve_factor": 1.3
     },
@@ -104,15 +104,19 @@
     },
     "rotors": [
      {
+      "blades": 3,
       "count": 8,
       "figure_of_merit": 0.68,
       "name": "lift rotors",
       "role": "lift",
       "solidity": 0.12,
+      "stowed_in_cruise": true,
       "tip_speed": 180.0
      },
      {
+      "blades": 4,
       "count": 1,
+      "mount": "tail",
       "name": "pusher",
       "prop_efficiency": 0.8,
       "role": "cruise"
