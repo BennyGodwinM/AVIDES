@@ -17,6 +17,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - Optimizer tab: **Engine** selector (OpenMDAO or Native Rust, no Python). The result says when the native optimizer solved it or why the run fell back to OpenMDAO.
 
 ### Changed
+- Rotorcraft requirement sets (`acd vtol --requirements`): re-checked against ADS-33E-PRF, SC-VTOL-01 Issue 1 and 14 CFR 29.67. Category A OEI climb (100 ft/min at 200 ft, 150 ft/min at 1000 ft) stays verified; the ADS-33E and SC-VTOL classes stay placeholder because those documents give no sizing numbers, and each `source` now says exactly what was read.
 - Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
 
 ### Added
