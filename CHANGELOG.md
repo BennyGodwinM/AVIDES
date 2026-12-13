@@ -9,11 +9,12 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
-## [0.2.5] - Stability, loads, rotorcraft sizing, CI and release hardening
+## [0.6.0] - Stability, loads, rotorcraft, requirements compliance and release hardening
 
-This update adds design-level static stability and V-n and gust loads, rotorcraft (vertical-lift) sizing, more requirement presets, and many fixes to testing and release packaging. Installed copies offer it automatically.
+This update adds design-level static stability, V-n and gust loads, rotorcraft (vertical-lift) sizing, requirements compliance checks, an analysis-tools framework and many fixes to testing and release packaging. It is numbered 0.6.0 to match the roadmap milestone; installed copies offer it automatically.
 
 ### Added
+- Propeller: Du-Selig rotational augmentation (replaces the Snel stall delay) cuts the low-J thrust error on the validation propellers (14x13: 39 to 36 percent, 10x6: 13 to 12 percent), and `acd prop --out` writes `blade.json` (schema `acd-prop-blade/1`, 3D sections with leading/trailing edges) for the OML and rotor tools.
 - Public roadmap (Gantt chart) page at `/roadmap/` on the docs site, regenerated every hour (with an hourly change log), PR timeline bars, phase, milestone and per-day charts, epics and PR tables from GitHub PRs, releases and the Queued milestone, with expandable PRs and steps per track, detail panels, dependency arrows, critical path, burn-up, recent activity and a queue table by theme by `tools/roadmap/gen.py` (track plan in `tools/roadmap/tracks.json`).
 - Propeller design module (new `acd-prop` crate, `acd prop`, Propeller tab): Adkins-Liebeck minimum-induced-loss design for a thrust or power target, blade-element-momentum analysis with Prandtl tip/hub loss and stall delay (also at zero speed), efficiency maps, constant-speed pitch trim, XFOIL/CSV section polars, tonal (Gutin-checked) and BPM broadband noise, A-weighted flyover, FAR 36 Appendix G and ICAO Annex 16 Chapter 10 checks, and a button that puts the design efficiency into the sizing. Validated against UIUC APC Sport 10x6 and 14x13 data (`docs/propeller-validation.md`).
 - Compliance panel (Requirements tab, first view) and `acd compliance project.toml [--format text|csv|json]`: the live compliance matrix with source, basis, required and provided loading (in the display units), a margin bar and pass / sizing / FAIL chips, an "N of M met" header, click a row to open the Editor. New help topic.
@@ -23,6 +24,7 @@ This update adds design-level static stability and V-n and gust loads, rotorcraf
 - Python mirror of the vertical-lift sizing (`acd_mdo.rotorcraft`): strict loader, power cases, weight closure and disk-loading sweep checked against `acd vtol --json` golden fixtures (`tests/data/golden/vtol/`), plus an OpenMDAO problem minimising gross mass over disk loading, wing loading, figure of merit and tip speed: `python -m acd_mdo --vtol project.toml [--sweep MIN,MAX | --optimize]`.
 - Rotorcraft requirement sets (`acd_core::rotor_requirements`, data in `data/rotorcraft/requirement_sets.toml`) and `acd vtol --requirements SET[:CLASS]` (`list` prints them): FAR 27.49 hover ceilings, FAR 29 Category A/B OEI climb (29.67) and hover (29.49) values verified against the eCFR text; ADS-33E / military hover-OEI and EASA SC-VTOL / powered-lift classes are marked placeholder.
 - Tilt-conversion corridor, NDARC-style `[[mission]]` segments and rotor sanity checks (`acd_core::rotorcraft_ext`): feasible nacelle-tilt range per airspeed from wing-lift plus rotor-thrust force balance (optional `[wing] cl_max`), power vs speed, stall-limited minimum speed, mission fuel/energy closure, and `C_T/sigma` and tip-Mach warnings; `acd vtol project.toml --corridor` prints the corridor table.
+- Propulsion integration first look: `acd install project.toml [--json]` with a new `[installation]` project table (report only, jets). Installed thrust losses at chosen flight conditions from inlet ram recovery (MIL-E-5008B reference, duct recovery), bleed and power extraction, nozzle losses and nozzle drag (Raymer Ch. 13, Eqs. 13.5 to 13.8) with the resulting installed SFC; inlet capture and nozzle exit area from engine mass flow and Mach (Raymer Ch. 10, Eqs. 10.16 to 10.19); rubber-engine scaling of a reference engine's thrust, weight, length, diameter, SFC and mass flow (Eqs. 10.1 to 10.3). Spillage and trim drag are not modelled. Example: `crates/acd-core/tests/data/installation_fighter.toml`.
 - OpenMDAO analysis tools framework (`python -m acd_mdo --tools`, `--tool NAME project.toml`, stdin requests with a `tool` key) and the first tool, OpenAeroStruct: coupled aero-structural wing analysis and twist/thickness optimization on the sized design, reporting k1, span efficiency, cruise L/D, deflection and a wing mass per area to compare with the sizing assumption. The Python loader now accepts the `[tools]` table. See docs/analysis-tools.md.
 - Compliance matrix: every requirement traced to its source and checked against the solved design point, with required and provided loading, margin and pass / sizing / FAIL status. Replaces the traceability table in the PDF buildup and HTML reports and the Excel "Requirements" sheet (now "Compliance").
 - Requirements traceability in the reports (PDF buildup, HTML and Excel "Requirements" sheet): each constraint with the requirement it traces to, the source document, paragraph and PDF page, and whether the value is spec, derived, program-defined or a regulation named in the constraint.
@@ -44,9 +46,9 @@ This update adds design-level static stability and V-n and gust loads, rotorcraf
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
 ### Changed
-- Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
 - Examples: every conventional-layout example project now carries a `[stability]` table (class, wing geometry, CG set for about 10 percent static margin; 15 percent for UAS), so its reports include the static stability section. Geometry is placeholder.
 - CI: heavy jobs (tests, lint, engine, perf, packaging) skip draft pull requests and run when a PR is marked ready; engine and perf runs cancel when superseded. Drafts no longer send failure emails.
+- Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
 - `acd new --class fighter|uas-tactical --requirements mil3013` now lengthens the preset's takeoff distance to the first value that solves (fighter 1500 to 1800 ft, UAS tactical 492 to 700 ft) and says so, instead of writing a project that cannot be solved.
 
 ### Fixed
@@ -214,8 +216,8 @@ First release: Windows only, free and open source (MIT).
 - Windows release pipeline that bundles a private Python/OpenMDAO runtime.
 - Release management: changelog, versioning policy (`RELEASING.md`), pull request template.
 
-[Unreleased]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.5...HEAD
-[0.2.5]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.4...v0.2.5
+[Unreleased]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.4...v0.6.0
 [0.2.4]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.1...v0.2.2
