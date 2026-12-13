@@ -17,7 +17,8 @@ use acd_tools::{
 use eframe::egui::{self, Color32, RichText};
 use std::path::PathBuf;
 use std::sync::mpsc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use web_time::Instant;
 
 const GREEN: Color32 = Color32::from_rgb(70, 170, 90);
 const RED: Color32 = Color32::from_rgb(225, 87, 89);
@@ -92,7 +93,14 @@ impl Default for State {
             jobs: ToolId::ALL.iter().map(|_| Job::default()).collect(),
             job_tx,
             job_rx,
-            deck_dir: std::env::temp_dir().join("acd-decks").display().to_string(),
+            deck_dir: (if crate::plat::WEB {
+                std::path::PathBuf::from(".")
+            } else {
+                std::env::temp_dir()
+            })
+            .join("acd-decks")
+            .display()
+            .to_string(),
             selected: 0,
             autorun_pending: std::env::var_os("ACD_UI_AUTORUN").is_some(),
             apply_on_finish: true,
@@ -250,13 +258,10 @@ impl State {
             self.detect_tx.clone(),
             ctx.clone(),
         );
-        std::thread::Builder::new()
-            .name("tools-detect".into())
-            .spawn(move || {
-                let _ = tx.send(detect_all(&settings, true));
-                ctx.request_repaint();
-            })
-            .expect("spawn detect thread");
+        crate::plat::spawn("tools-detect", move || {
+            let _ = tx.send(detect_all(&settings, true));
+            ctx.request_repaint();
+        });
     }
 
     fn poll(&mut self, ctx: &egui::Context) {
@@ -373,6 +378,13 @@ impl State {
 // UI
 
 pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
+    if crate::plat::WEB {
+        ui.add_space(12.0);
+        ui.heading("Analysis tools");
+        ui.label("SU2, AVL, XFOIL, OpenVSP, ASWING, DUST, MBDyn, MYSTRAN, CalculiX and the other external solvers are programs that run on your computer, so they are not available in the browser. Install the desktop app to use them.");
+        ui.add_enabled(false, egui::Button::new("Run tool (desktop app only)"));
+        return;
+    }
     state.poll(ctx.egui);
     if state.detections.is_empty() && !state.detecting {
         state.start_detect(ctx.egui);
