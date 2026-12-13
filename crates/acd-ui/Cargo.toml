@@ -25,6 +25,7 @@ acd-mdo = { path = "../acd-mdo" }
 acd-oml = { path = "../acd-oml" }
 acd-prop = { path = "../acd-prop" }
 acd-requirements = { path = "../acd-requirements" }
+acd-versions = { path = "../acd-versions" }
 acd-uncertainty = { path = "../acd-uncertainty" }
 serde.workspace = true
 serde_json.workspace = true
