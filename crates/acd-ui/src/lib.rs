@@ -5,6 +5,7 @@ mod surface3d;
 mod tab_analysis;
 mod tab_diagram;
 mod tab_editor;
+mod tab_fleet;
 mod tab_loads;
 mod tab_mdo;
 mod tab_overview;
@@ -76,10 +77,11 @@ enum Tab {
     Tools,
     Propeller,
     Report,
+    Fleet,
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 12] = [
+    const ALL: [(Tab, &'static str); 13] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
@@ -92,6 +94,7 @@ impl Tab {
         (Tab::Tools, "Tools"),
         (Tab::Propeller, "Propeller"),
         (Tab::Report, "Reports"),
+        (Tab::Fleet, "Aircraft database"),
     ];
 
     /// Tabs shown in the tab bar. The optimizer and external-tool tabs start Python and other
@@ -146,6 +149,7 @@ struct App {
     view: surface3d::View,
     surface_pick: Option<(f64, f64)>,
     pareto: tab_pareto::State,
+    fleet: tab_fleet::State,
     mdo: tab_mdo::State,
     updater: updater::Updater,
     tools: tab_tools::State,
@@ -187,6 +191,7 @@ impl App {
             Some("buildup") => Tab::Buildup,
             Some("loads") => Tab::Loads,
             Some("pareto") => Tab::Pareto,
+            Some("fleet") => Tab::Fleet,
             Some("mdo") => Tab::Optimizer,
             Some("tools") => Tab::Tools,
             Some("propeller") => Tab::Propeller,
@@ -232,6 +237,7 @@ impl App {
             view: surface3d::View::default(),
             surface_pick: None,
             pareto: Default::default(),
+            fleet: Default::default(),
             mdo: Default::default(),
             updater: updater::Updater::start(
                 std::env::var_os("ACD_UI_SELFTEST").is_some() || touch::forced(),
@@ -1232,6 +1238,7 @@ impl eframe::App for App {
                     };
                     match self.tab {
                         Tab::Pareto => tab_pareto::show(&mut self.pareto, ui, &c),
+                        Tab::Fleet => tab_fleet::show(&mut self.fleet, ui, &c),
                         Tab::Optimizer => tab_mdo::show(&mut self.mdo, ui, &c),
                         Tab::Tools => {
                             tab_tools::show(&mut self.tools, ui, &c);

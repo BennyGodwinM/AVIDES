@@ -2,7 +2,7 @@
 
 (aircraft-database)=
 
-The `acd fleet` command and the crate `acd-fleet` put about 450
+The **Aircraft database** tab, the `acd fleet` command and the crate `acd-fleet` put about 450
 historical aircraft next to your design. Designers have always sized new aircraft against old ones: the
 typical wing loading, thrust-to-weight ratio and empty-weight fraction of a class are the first sanity
 check on any constraint diagram (Raymer Ch. 3 and 5, Roskam Part I Ch. 2 and 3, Nicolai Ch. 3).
@@ -53,6 +53,25 @@ is blanked rather than the whole aircraft dropped.
 | P/W | total shaft power over `W0 g` (W/N, the unit of the constraint diagram for propeller aircraft) |
 | We/W0 | empty mass over take-off mass |
 | Disc loading | `W0 g / A_disc` (N/m2) |
+
+## The tab
+
+Choose classes (colour and marker shape identify them), propulsion, first-flight years and a search
+text on the left. **Quick plots** sets the axes for the usual comparisons: We/W0 against W0, We
+against W0, T/W or P/W against W/S, span against area, W/S or T/W against maximum speed, disc loading
+against W0. Any two quantities can be plotted, on linear or logarithmic axes. Hovering a point shows the
+aircraft's numbers and source; clicking pins the full details under the plot. Your open design is the
+star.
+
+The **fit** is a least-squares line through the shown aircraft, straight on the chosen axes, so with both axes
+logarithmic it is the power law `y = a x^b` of Raymer's Table 3.1 and Roskam's `log10 W0 = A + B log10 We`.
+The shaded **95 percent band** is the prediction band for a new aircraft. The line shows R2, the
+residual sigma (in natural-log units on a log axis, so 0.1 means about 10 percent) and how many sigma your
+design is from the fit.
+
+**Where my design sits** gives the percentile and a verdict for take-off mass, wing loading, thrust or power
+loading, empty fraction and wing area among the selected aircraft. With no class selected the peers are all
+fixed-wing aircraft with the same engine kind.
 
 ## Command line
 

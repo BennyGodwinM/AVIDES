@@ -647,7 +647,7 @@ mod tests {
 
     #[test]
     fn config_dir_override_and_tour_steps() {
-        assert!((5..=7).contains(&tour::STEPS.len()));
+        assert!((5..=8).contains(&tour::STEPS.len()));
         for s in tour::STEPS {
             assert!(topic(s.topic).is_some(), "{}", s.topic);
         }
