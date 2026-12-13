@@ -129,7 +129,7 @@ def axis_label(prop: dict) -> str:
 # Constraints
 
 BFL_REFERENCE_HEIGHT = 21.0  # m, twice the 35 ft obstacle (Torenbeek)
-THRUST_TYPES = ("cruise", "turn", "climb", "specific_excess_power", "takeoff_roll", "climb_gradient", "balanced_field", "hover_floor")
+THRUST_TYPES = ("cruise", "turn", "climb", "specific_excess_power", "takeoff_roll", "climb_gradient", "balanced_field", "hover_floor", "plugin")
 WS_TYPES = ("stall", "landing_roll")
 
 ALPHA_FLOOR = 1e-4
@@ -228,6 +228,10 @@ def _evaluate(c: dict, aero: dict, prop: dict, ws, method: str = "mattingly", la
     """
     if c["type"] == "hover_floor":
         return ConstraintEval("loading", hover_floor(layout, prop) + 0.0 * ws)
+    if c["type"] == "plugin":
+        from . import plugins
+
+        return ConstraintEval("loading", plugins.run_constraint(c, aero, prop, ws) + 0.0 * ws)
     if method == "torenbeek":
         ev = _torenbeek(c, aero, prop, ws)
         if ev is not None:
@@ -715,6 +719,10 @@ def effective_aero(p: dict) -> dict:
             out[k] = out[k] * s["cl_max"]
         # the Euler CFD already contains wave drag, so the response surface replaces the wave term
         out["wave"] = {"kappa": g["kappa"], "tc": g["thickness"], "cos": s["cos"]} if g["wave_drag"] and not cfd_sg else None
+    if p.get("plugin"):
+        from . import plugins
+
+        out = plugins.run_aero(p, out)
     return out
 
 
@@ -822,7 +830,11 @@ def fuel_fraction(p: dict, ws) -> dict:
     segs = []
     for s in p["mission"]:
         ld = None
-        if s["type"] == "fixed":
+        if s["type"] == "plugin":
+            from . import plugins
+
+            frac, ld = plugins.run_segment(p, s, aero, ws, beta)
+        elif s["type"] == "fixed":
             frac = s["fraction"]
         elif s["type"] == "cruise":
             a = isa(s["altitude"])
@@ -857,8 +869,12 @@ DENOM_MIN = 0.02
 KG_TO_LB = 2.204_622_621_848_776
 
 
-def empty_fraction(model: dict, w0):
+def empty_fraction(model: dict, w0, p: dict | None = None):
     """Statistical ``We/W0`` at takeoff mass ``w0`` (kg) and its derivative d/dW0."""
+    if model["kind"] == "plugin":
+        from . import plugins
+
+        return plugins.empty_fraction(p, model, w0)
     if model["kind"] == "raymer":
         k = (1.04 if model["variable_sweep"] else 1.0) * (0.95 if model["composite"] else 1.0)
         f = model["a"] * w0 ** model["c"] * k
@@ -883,23 +899,27 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
         fuel_frac = fuel_fraction(p, ws)["fuel_fraction"]
     lift_frac = lift_system_fraction(lay)
     payload = m["payload"]
+    # Technology factors scale wing, engine and fixed fractions; the growth margin g multiplies every
+    # empty-weight term by (1 + g), as in acd_core::sizing::size_core.
+    tech = p.get("technology") or {"structure_factor": 1.0, "propulsion_factor": 1.0, "systems_factor": 1.0, "growth_margin": 0.0}
+    gm = 1.0 + tech["growth_margin"]
     ok = True
     if model["kind"] == "simple":
-        wing_frac = m["wing_mass_per_area"] * wing_mass_factor(p) * G0 / ws
-        engine_frac = loading / m["engine_specific"]
-        fixed_frac = m["fixed_fraction"] * lay["fixed_fraction_factor"]
-        denom = 1.0 - fuel_frac - fixed_frac - wing_frac - engine_frac - lift_frac
+        wing_frac = m["wing_mass_per_area"] * wing_mass_factor(p) * tech["structure_factor"] * G0 / ws
+        engine_frac = loading / m["engine_specific"] * tech["propulsion_factor"]
+        fixed_frac = m["fixed_fraction"] * lay["fixed_fraction_factor"] * tech["systems_factor"]
+        denom = 1.0 - fuel_frac - gm * (fixed_frac + wing_frac + engine_frac + lift_frac)
         ok = _re(denom) > DENOM_MIN
         w0 = payload / denom
     else:
         r_ws, r_l = model.get("reference_wing_loading"), model.get("reference_loading")
-        wing_frac = 0.0 * ws if r_ws is None else m["wing_mass_per_area"] * wing_mass_factor(p) * G0 * (1.0 / ws - 1.0 / r_ws)
-        engine_frac = 0.0 * loading if r_l is None else (loading - r_l) / m["engine_specific"]
-        base = 1.0 - fuel_frac - lift_frac - wing_frac - engine_frac
-        ewf = lay["empty_weight_factor"]
+        wing_frac = 0.0 * ws if r_ws is None else m["wing_mass_per_area"] * wing_mass_factor(p) * tech["structure_factor"] * G0 * (1.0 / ws - 1.0 / r_ws)
+        engine_frac = 0.0 * loading if r_l is None else (loading - r_l) / m["engine_specific"] * tech["propulsion_factor"]
+        base = 1.0 - fuel_frac - gm * (lift_frac + wing_frac + engine_frac)
+        ewf = lay["empty_weight_factor"] * gm
 
         def frac(w):
-            f, df = empty_fraction(model, w)
+            f, df = empty_fraction(model, w, p)
             return f * ewf, df * ewf
 
         # Rust iteration, real arithmetic.
@@ -909,7 +929,7 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
         ewf_r = _re(ewf)
 
         def frac_r(w):
-            return empty_fraction(model_r, w)[0] * ewf_r
+            return empty_fraction(model_r, w, p)[0] * ewf_r
 
         if not b_r > DENOM_MIN:
             ok = False
@@ -942,6 +962,7 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
             w0 = w0 - r / dr
         fixed_frac, _ = frac(w0)
         denom = base - fixed_frac
+        fixed_frac = fixed_frac / gm
     out = {
         "ok": bool(ok),
         "denominator": denom,
@@ -953,7 +974,8 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
         "fixed": w0 * fixed_frac,
         "lift_system": w0 * lift_frac,
     }
-    out["empty"] = out["wing"] + out["engine"] + out["fixed"] + out["lift_system"]
+    out["growth"] = tech["growth_margin"] * (out["wing"] + out["engine"] + out["fixed"] + out["lift_system"])
+    out["empty"] = out["wing"] + out["engine"] + out["fixed"] + out["lift_system"] + out["growth"]
     out["wing_area"] = w0 * G0 / ws
     out["installed"] = loading * w0 * G0
     out["cost"] = program_cost(p, w0, out["empty"], out["installed"], _max_mach(p))["unit"] if "propulsion" in p else 0.0 * w0

@@ -57,6 +57,29 @@ The summary lines mean:
 `vs Rust`
 : The check against the Rust engine's design point. They should agree to $10^{-6}$.
 
+## Running it from the app
+
+The **▶ Optimize** button in the top bar (visible on every tab) and **Run optimizer** on the **OpenMDAO** tab start the
+same run on the current project, in the background; the button then reads "Optimizing…" and is disabled until the run ends. The
+tab opens and shows the engine's progress while it works, instead of waiting for the final answer: the **stage**
+(for example the first optimization or a multistart) with its position, the **job count** for multistart, Pareto and
+parametric runs, the **objective trace** so far, and the **design point found so far**. **Cancel** stops the engine process
+itself; nothing is left running, and the result of a cancelled run is discarded.
+
+:::{figure} /_static/screenshots/ui-mdo-topbar.png
+:alt: The OpenMDAO tab with the Optimize button in the top bar and a finished run
+:class: screenshot
+:name: fig-mdo-topbar
+
+The **OpenMDAO** tab after a run: **Optimize** in the top bar, the options on the left, the engine
+summary, the comparison with the Rust solution and the multipliers on the right.
+:::
+
+If the engine is not found the tab says "engine unavailable"; see [Troubleshooting](../reference/troubleshooting.md).
+The objective drop-down offers takeoff, empty and fuel weight, wing area and installed thrust or power. To
+optimize [program cost](program-cost.md), set `objective = "cost"` (or a weighted table) in the project's
+[`[mdo]` table](../reference/mdo-table.md).
+
 ## Sensitivities: what drives the answer?
 
 :::{figure} /_static/figures/sensitivities-tactical_airlifter.png

@@ -59,8 +59,8 @@ pub fn workbook(r: &ReportInput) -> Result<Vec<u8>, ReportError> {
     let mut wb = Workbook::new();
     wb.set_properties(
         &DocProperties::new()
-            .set_title(format!("{} - acd report", s.name))
-            .set_author("acd")
+            .set_title(format!("{} - AVIDES report", s.name))
+            .set_author("AVIDES")
             .set_creation_datetime(&ExcelDateTime::from_ymd(2024, 1, 1)?),
     );
     let (ws_scale, ws_unit) = r.ws(1.0);
@@ -241,6 +241,65 @@ pub fn workbook(r: &ReportInput) -> Result<Vec<u8>, ReportError> {
             .set_column_width(3, 10.0)?;
     }
 
+    // ---- Compliance matrix
+    {
+        let rows = acd_core::compliance::matrix(r.project, r.solution);
+        if !rows.is_empty() {
+            let sh = wb.add_worksheet();
+            sh.set_name("Compliance")?;
+            let (met, total) = acd_core::compliance::tally(&rows);
+            sh.write_with_format(
+                0,
+                0,
+                format!("{} - compliance matrix ({met} of {total} met)", s.name),
+                &f.title,
+            )?;
+            headers(
+                sh,
+                2,
+                &[
+                    "Requirement".into(),
+                    "Type".into(),
+                    "Title".into(),
+                    "Source".into(),
+                    "Basis".into(),
+                    "Required".into(),
+                    "Provided".into(),
+                    "Margin".into(),
+                    "Status".into(),
+                ],
+                &f,
+            )?;
+            for (i, t) in rows.iter().enumerate() {
+                let rr = 3 + i as u32;
+                sh.write(rr, 0, t.constraint.as_str())?;
+                sh.write(rr, 1, t.kind.as_str())?;
+                sh.write(rr, 2, t.requirement.as_str())?;
+                sh.write(rr, 3, t.source.as_str())?;
+                sh.write(rr, 4, t.basis.as_str())?;
+                if let Some(v) = t.required {
+                    sh.write(rr, 5, v)?;
+                }
+                if let Some(v) = t.provided {
+                    sh.write(rr, 6, v)?;
+                }
+                if let Some(v) = t.margin {
+                    sh.write(rr, 7, v)?;
+                }
+                sh.write(rr, 8, t.status.label())?;
+            }
+            sh.set_column_width(0, 46.0)?
+                .set_column_width(1, 20.0)?
+                .set_column_width(2, 36.0)?
+                .set_column_width(3, 30.0)?
+                .set_column_width(4, 12.0)?
+                .set_column_width(5, 11.0)?
+                .set_column_width(6, 11.0)?
+                .set_column_width(7, 10.0)?
+                .set_column_width(8, 14.0)?;
+        }
+    }
+
     // ---- Weight buildup
     if let Some(d) = &s.design {
         let sh = wb.add_worksheet();
@@ -372,8 +431,23 @@ pub fn workbook(r: &ReportInput) -> Result<Vec<u8>, ReportError> {
     if let Some(st) = &s.stability {
         let sh = wb.add_worksheet();
         sh.set_name("Stability")?;
-        sh.write_with_format(0, 0, format!("{} - static stability (design level)", s.name), &f.title)?;
-        headers(sh, 2, &["Item".into(), "Value".into(), "Range".into(), "Result".into()], &f)?;
+        sh.write_with_format(
+            0,
+            0,
+            format!("{} - static stability (design level)", s.name),
+            &f.title,
+        )?;
+        headers(
+            sh,
+            2,
+            &[
+                "Item".into(),
+                "Value".into(),
+                "Range".into(),
+                "Result".into(),
+            ],
+            &f,
+        )?;
         let mut row = 3u32;
         for (k, v) in st.rows() {
             sh.write(row, 0, k.as_str())?;

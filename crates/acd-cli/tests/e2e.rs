@@ -174,9 +174,7 @@ fn units_switch_changes_labels_not_physics() {
     assert!((ratio - 2.2046).abs() < 0.005, "kg/lb ratio {ratio}");
 }
 
-/// Known bug: infeasible projects exit 0. Remove `#[ignore]` when fixed.
 #[test]
-#[ignore = "known bug: 'No feasible design point' exits 0"]
 fn infeasible_project_exits_nonzero() {
     let d = tmp("infeasible");
     let t = std::fs::read_to_string(root().join("examples/fighter.toml"))
@@ -185,4 +183,242 @@ fn infeasible_project_exits_nonzero() {
     let f = d.join("x.toml");
     std::fs::write(&f, t).unwrap();
     assert!(!acd(&["run", f.to_str().unwrap()]).status.success());
+}
+
+/// An infeasible constraint is named in the error, not just "relax a constraint".
+#[test]
+fn infeasible_error_names_the_unreachable_constraint() {
+    let d = tmp("infeasible-named");
+    let f = d.join("x.toml");
+    let out = acd(&[
+        "new",
+        "--class",
+        "fighter",
+        "--requirements",
+        "mil3013",
+        "--out",
+        f.to_str().unwrap(),
+    ]);
+    assert!(out.status.success());
+    // The preset solves; shorten its 50 ft obstacle takeoff to a distance nothing can meet.
+    let text = std::fs::read_to_string(&f).unwrap();
+    let text = text.replace("distance = 548.64", "distance = 243.84");
+    assert!(text.contains("distance = 243.84"), "takeoff row not found");
+    std::fs::write(&f, text).unwrap();
+    let r = acd(&["run", f.to_str().unwrap()]);
+    assert_eq!(r.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&r.stderr);
+    assert!(err.contains("Takeoff 1800 ft over 50 ft"), "{err}");
+}
+
+/// Non-finite numbers in a project file are rejected with a message, never solved into `inf`.
+#[test]
+fn infinite_inputs_are_rejected() {
+    let d = tmp("nonfinite");
+    let base = std::fs::read_to_string(root().join("examples/fighter.toml")).unwrap();
+    for repl in [
+        "payload = inf",
+        "payload = \"inf kg\"",
+        "payload = \"1e999 kg\"",
+    ] {
+        let t = base.replace("payload = \"1800 kg\"", repl);
+        let f = d.join("x.toml");
+        std::fs::write(&f, t).unwrap();
+        let r = acd(&["run", f.to_str().unwrap()]);
+        assert_eq!(r.status.code(), Some(1), "{repl}");
+        let err = String::from_utf8_lossy(&r.stderr);
+        assert!(
+            err.contains("error:") && !err.contains("panicked"),
+            "{repl}: {err}"
+        );
+    }
+}
+
+#[test]
+fn compliance_prints_text_csv_and_json() {
+    let ex = root().join("examples/fighter.toml");
+    let path = ex.to_str().unwrap();
+    let text = String::from_utf8(acd(&["compliance", path]).stdout).unwrap();
+    assert!(text.contains(" of ") && text.contains("met"), "{text}");
+    let csv = String::from_utf8(acd(&["compliance", path, "--format", "csv"]).stdout).unwrap();
+    assert!(csv.starts_with(
+        "constraint,requirement,source,basis,quantity,required,provided,margin,status"
+    ));
+    assert!(csv.lines().count() > 2, "{csv}");
+    let out = acd(&["compliance", path, "--format", "json"]);
+    assert!(out.status.success());
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["met"], v["total"]);
+    assert!(v["rows"].as_array().unwrap().len() > 1);
+    assert!(!acd(&["compliance", path, "--format", "xml"])
+        .status
+        .success());
+}
+
+#[test]
+fn fleet_commands_list_stats_regress_and_check() {
+    let o = acd(&["fleet", "list", "--class", "fighter", "--search", "F-16"]);
+    assert!(o.status.success());
+    assert!(String::from_utf8_lossy(&o.stdout).contains("F-16"));
+    let o = acd(&["fleet", "stats"]);
+    assert!(o.status.success());
+    assert!(String::from_utf8_lossy(&o.stdout).contains("aircraft in total"));
+    let o = acd(&[
+        "fleet", "regress", "--class", "fighter", "--x", "w0", "--y", "ws", "--at", "20000",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(String::from_utf8_lossy(&o.stdout).contains("R2 ="));
+    let p = root().join("examples/fighter.toml");
+    let o = acd(&["fleet", "check", p.to_str().unwrap(), "--class", "fighter"]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(String::from_utf8_lossy(&o.stdout).contains("Wing loading"));
+    assert!(!acd(&["fleet", "list", "--class", "zeppelin"])
+        .status
+        .success());
+}
+
+#[test]
+fn review_pdr_and_cdr_packages() {
+    let ex = root().join("examples/fighter.toml");
+    for kind in ["--pdr", "--cdr"] {
+        let out = tmp(&format!("review{kind}"));
+        let r = acd(&[
+            "review",
+            ex.to_str().unwrap(),
+            kind,
+            "--class",
+            "fighter",
+            "--out",
+            out.to_str().unwrap(),
+        ]);
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        for f in [
+            "review.md",
+            "review.html",
+            "review.pdf",
+            "requirements_trace.csv",
+        ] {
+            assert!(out.join(f).exists(), "{kind}: missing {f}");
+        }
+    }
+    let r = acd(&["review", ex.to_str().unwrap(), "--out", "x"]);
+    assert!(!r.status.success());
+}
+
+#[test]
+fn oml_writes_stl_and_reports_for_examples() {
+    for ex in [
+        "class_fighter.toml",
+        "class_transport.toml",
+        "male_uav.toml",
+    ] {
+        let p = root().join("examples").join(ex);
+        let out = tmp("oml");
+        let r = acd(&["oml", p.to_str().unwrap(), "--out", out.to_str().unwrap()]);
+        assert!(
+            r.status.success(),
+            "{ex}: {}",
+            String::from_utf8_lossy(&r.stderr)
+        );
+        assert!(std::fs::metadata(out.join("airframe.stl")).unwrap().len() > 1000);
+        let j: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(out.join("oml-report.json")).unwrap()).unwrap();
+        assert!(!j["parameters"].as_array().unwrap().is_empty());
+        let md = std::fs::read_to_string(out.join("oml-report.md")).unwrap();
+        assert!(md.contains("## Centre of gravity cases"), "{ex}");
+    }
+}
+
+#[test]
+fn oml_class_formats_guided_and_errors() {
+    let p = root().join("examples/class_fighter.toml");
+    let p = p.to_str().unwrap();
+    let out = tmp("oml2");
+    let o = out.to_str().unwrap();
+    let r = acd(&[
+        "oml",
+        p,
+        "--out",
+        o,
+        "--class",
+        "jet_trainer",
+        "--formats",
+        "json",
+        "--guided",
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    assert!(!out.join("airframe.stl").exists());
+    assert!(String::from_utf8_lossy(&r.stdout).contains("Guided walkthrough"));
+    let r = acd(&["oml", p, "--out", o, "--formats", "bogus"]);
+    assert!(!r.status.success());
+    assert!(String::from_utf8_lossy(&r.stderr).contains("unknown format"));
+    let r = acd(&["oml", p, "--out", o, "--class", "bogus"]);
+    assert!(String::from_utf8_lossy(&r.stderr).contains("unknown aircraft class"));
+}
+
+#[test]
+fn oml_table_in_project_is_read_and_unknown_keys_rejected() {
+    let base = std::fs::read_to_string(root().join("examples/class_fighter.toml")).unwrap();
+    let d = tmp("oml3");
+    let good = d.join("good.toml");
+    std::fs::write(
+        &good,
+        format!("{base}\n[oml]\nclass = \"jet_trainer\"\naspect_ratio = 4.5\n"),
+    )
+    .unwrap();
+    assert!(acd(&["check", good.to_str().unwrap()]).status.success());
+    let r = acd(&[
+        "oml",
+        good.to_str().unwrap(),
+        "--out",
+        d.join("o").to_str().unwrap(),
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let j: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(d.join("o/oml-report.json")).unwrap()).unwrap();
+    assert_eq!(j["class"], "jet_trainer");
+    let bad = d.join("bad.toml");
+    std::fs::write(&bad, format!("{base}\n[oml]\nwingspan = 3.0\n")).unwrap();
+    let r = acd(&[
+        "oml",
+        bad.to_str().unwrap(),
+        "--out",
+        d.join("o2").to_str().unwrap(),
+    ]);
+    assert!(!r.status.success());
+    assert!(String::from_utf8_lossy(&r.stderr).contains("[oml]"));
+}
+
+#[test]
+fn engines_lists_the_catalog_and_examples_show_the_scale_factor() {
+    let o = acd(&["engines"]);
+    assert!(o.status.success());
+    let t = String::from_utf8_lossy(&o.stdout);
+    assert!(t.contains("cfm56-7b27") && t.contains("f100-pw-229"), "{t}");
+    let j = acd(&["engines", "--json"]);
+    let v: serde_json::Value = serde_json::from_slice(&j.stdout).unwrap();
+    assert!(v.as_array().unwrap().len() >= 10);
+    let ex = root().join("examples/engine_catalog_transport.toml");
+    let out = tmp("engine");
+    let r = acd(&["run", ex.to_str().unwrap(), "--out", out.to_str().unwrap()]);
+    assert!(r.status.success());
+    let text = String::from_utf8_lossy(&r.stdout);
+    assert!(
+        text.contains("Engine: CFM56-7B27") && text.contains("scale factor"),
+        "{text}"
+    );
+    let html = std::fs::read_to_string(out.join("report.html")).unwrap();
+    assert!(
+        html.contains("Scale factor"),
+        "report lacks the engine section"
+    );
+    // A mismatched engine is rejected when the project loads.
+    let bad = std::fs::read_to_string(ex)
+        .unwrap()
+        .replace("cfm56-7b27", "j79-ge-17");
+    let p = out.join("bad.toml");
+    std::fs::write(&p, bad).unwrap();
+    let c = acd(&["check", p.to_str().unwrap()]);
+    assert!(!c.status.success());
+    assert!(String::from_utf8_lossy(&c.stderr).contains("turbojet"));
 }

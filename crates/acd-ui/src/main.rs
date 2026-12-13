@@ -905,35 +905,12 @@ impl eframe::App for App {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn main() -> eframe::Result {
-    let size = std::env::var("ACD_UI_SIZE")
-        .ok()
-        .and_then(|s| {
-            s.split_once('x')
-                .and_then(|(w, h)| Some([w.parse::<f32>().ok()?, h.parse::<f32>().ok()?]))
-        })
-        .unwrap_or([1360.0, 820.0]);
-    let opts = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size(size)
-            .with_min_inner_size([900.0, 600.0])
-            .with_title("Aircraft Constraint Designer"),
-        ..Default::default()
-    };
-    eframe::run_native("acd-ui", opts, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+    acd_ui::run_native()
 }
 
-/// A slider with its full label on its own line above a full-width track, so labels never truncate.
-fn lslider(
-    ui: &mut egui::Ui,
-    label: &str,
-    v: &mut f64,
-    range: std::ops::RangeInclusive<f64>,
-) -> bool {
-    ui.label(label);
-    ui.add_sized(
-        [ui.available_width(), 18.0],
-        egui::Slider::new(v, range).clamping(egui::SliderClamping::Never),
-    )
-    .changed()
+#[cfg(target_arch = "wasm32")]
+fn main() {
+    acd_ui::run_web();
 }

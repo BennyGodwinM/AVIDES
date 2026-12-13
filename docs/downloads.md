@@ -4,20 +4,38 @@ This guide is also available as a PDF and as LaTeX source, built from the same p
 
 | Format | File |
 |---|---|
-| PDF (A4, about 130 pages, with all figures and the bibliography) | [acd-user-guide.pdf](https://bennygodwinm.github.io/Constraint-Optimization/downloads/acd-user-guide.pdf) |
-| LaTeX sources (XeLaTeX; includes figures, fonts and style files) | [acd-user-guide-latex.zip](https://bennygodwinm.github.io/Constraint-Optimization/downloads/acd-user-guide-latex.zip) |
+| PDF (A4, about 130 pages, with all figures and the bibliography) | [acd-user-guide.pdf](https://bennygodwinm.github.io/AVIDES/downloads/acd-user-guide.pdf) |
+| LaTeX sources (XeLaTeX; includes figures, fonts and style files) | [acd-user-guide-latex.zip](https://bennygodwinm.github.io/AVIDES/downloads/acd-user-guide-latex.zip) |
 
-Release builds attach the PDF to each [GitHub release](https://github.com/BennyGodwinM/Constraint-Optimization/releases),
+Release builds attach the PDF to each [GitHub release](https://github.com/BennyGodwinM/AVIDES/releases),
 so a PDF always matches the version it documents.
 
 To rebuild the LaTeX source yourself: `sphinx-build -b latex docs docs/_build/latex`, then `make -C docs/_build/latex`
 (needs XeLaTeX, `latexmk` and the TeX Gyre fonts). See [Building the guide](development/building-the-docs.md).
+
+## macOS
+
+Download `acd-<version>-macos-arm64.dmg` (Apple silicon: M1 and later) or `acd-<version>-macos-x64.dmg`
+(Intel) from the [releases page](https://github.com/BennyGodwinM/Constraint-Optimization/releases), open it
+and drag **AVIDES** onto the Applications shortcut. macOS 11 or later. The app includes
+its own Python and OpenMDAO runtime, so nothing else needs installing.
+
+Builds are not notarized unless the project has Apple signing credentials configured. If macOS says the app
+cannot be opened because the developer cannot be verified, right-click (or Control-click) the app in
+Applications, choose **Open**, then **Open** again; this is needed only the first time. Alternatively, run
+`xattr -dr com.apple.quarantine "/Applications/AVIDES.app"`.
+
+The command line tools live inside the app: `/Applications/AVIDES.app/Contents/MacOS/acd`.
+To use them as `acd`, add a link, for example
+`ln -s "/Applications/AVIDES.app/Contents/MacOS/acd" /usr/local/bin/acd`.
 
 ## Updating
 
 The app checks GitHub Releases at startup (turn it off in the update dialog or with
 `acd update --startup-check off`). When a newer version exists it shows the release notes and tells you
 the release passed its CI checks; nothing is installed unless you accept. On "Update now" the app
-downloads the MSI (installed copies) or the zip (portable copies), verifies it against the release's
-`SHA256SUMS.txt`, then closes, installs and restarts. From a terminal: `acd update` shows what is new,
+downloads the MSI (installed copies) or the zip (portable copies) on Windows, or the disk image for your Mac's architecture (arm64 or x64) on macOS, verifies it against the release's
+`SHA256SUMS.txt`, then closes, installs and restarts. On macOS the app bundle is replaced in place (or in
+/Applications if its folder is not writable); if neither is writable the disk image opens so you can
+drag the app across. From a terminal: `acd update` shows what is new,
 `acd update --install` installs it.

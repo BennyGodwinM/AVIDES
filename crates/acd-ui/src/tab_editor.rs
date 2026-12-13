@@ -8,7 +8,7 @@
 //! Help topic keys used (for the help developer):
 //! project.name project.objective project.method
 //! aero.cd0 aero.k1 aero.k2 aero.cl_max_clean aero.cl_max_takeoff aero.cl_max_landing aero.delta_cd0_takeoff
-//! prop.kind prop.throttle_ratio prop.military prop.eta prop.lapse
+//! propulsion.engine prop.kind prop.throttle_ratio prop.military prop.eta prop.lapse
 //! mass.payload mass.fixed_fraction mass.wing_mass_per_area mass.engine_specific mass.fuel_reserve_factor
 //! mission.segments mission.fixed_fraction mission.range mission.altitude mission.sfc mission.endurance
 //! constraint.add constraint.cruise constraint.turn constraint.climb constraint.ps constraint.takeoff_roll
@@ -20,6 +20,7 @@
 //! layout.figure_of_merit layout.lift_power_specific layout.cd0_factor layout.k1_factor layout.cl_max_factor
 //! layout.delta_cd0 layout.mass_factor layout.lift_system_fraction
 //! weights.model weights.class weights.options weights.raymer_custom weights.roskam_custom
+//! weights.technology
 //! weights.reference_loading weights.reference_wing_loading
 //! presets.picker presets.user presets.diff presets.import_export
 
@@ -322,7 +323,10 @@ pub fn show(
             edited |= sections::sweep(ui, &cx, project);
             edited |= sections::layout(ui, &cx, project);
             edited |= sections::weights(ui, &cx, project);
+            edited |= sections::technology(ui, &cx, project);
             edited |= sections::cost(ui, &cx, project);
+            edited |= sections::survivability(ui, &cx, project);
+            edited |= sections::stores(ui, &cx, project);
             ui.add_space(20.0);
         });
         if let Some(e) = cx.parse_err.borrow_mut().take() {
@@ -638,7 +642,7 @@ fn side_panel(state: &mut State, ui: &mut egui::Ui, _units: UnitSystem) -> SideA
                 if ui.add_enabled(has, egui::Button::new("Export")).clicked() {
                     act = SideAction::Export(path);
                 }
-                #[cfg(windows)]
+                #[cfg(any(windows, target_os = "macos"))]
                 {
                     if ui.button("Browse…").clicked() {
                         if let Some(p) = rfd::FileDialog::new()

@@ -590,6 +590,7 @@ def design_point(prob: om.Problem, p: dict, o: dict) -> dict:
         "engine": _val(prob, "engine"),
         "fixed": _val(prob, "fixed"),
         "lift_system": _val(prob, "lift_system"),
+        "growth": _val(prob, "growth"),
         "empty": _val(prob, "empty"),
         "wing_area": _val(prob, "wing_area"),
         "installed": _val(prob, "installed"),
@@ -837,6 +838,9 @@ def compare_reference(p: dict, design: dict, reference: dict | None) -> dict | N
 
 def run(p: dict, raw_options: dict | None = None, reference: dict | None = None) -> dict:
     t0 = time.perf_counter()
+    from . import plugins
+
+    p, raw_options = plugins.apply(p, raw_options)
     if raw_options and raw_options.get("geometry") is not None:
         p = {**p, "geometry": normalise_geometry(raw_options["geometry"])}
     if raw_options and raw_options.get("cost") is not None:

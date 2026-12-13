@@ -6,15 +6,20 @@ on:
   workflow_dispatch:
   # Packaging changes are built and install-tested on the PR itself (no release is published).
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "packaging/**"
+      - "assets/icons/acd.icns"
       - "python/bundle_windows.ps1"
+      - "python/bundle_macos.sh"
+      - "crates/acd-mdo/**"
       - "python/requirements.txt"
       - ".github/workflows/release.yml"
 permissions:
   contents: write
 jobs:
   windows:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: windows-latest
     env:
       # Optional code signing. When the secrets are not set, signing is skipped and files ship unsigned.
@@ -28,6 +33,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: mingw-w64-x86_64-gcc-fortran mingw-w64-x86_64-gcc curl tar
       - name: Version
         id: ver
         shell: pwsh
@@ -54,7 +64,12 @@ jobs:
           ./python/bundle_windows.ps1 -Dest dist/acd
       - name: Fetch SU2 and Gmsh (separate programs, shipped under tools/)
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./packaging/windows/fetch-cfd-tools.ps1 -Dest dist/acd
+      - name: Build AVL and XFOIL (separate GPL programs, shipped under tools/)
+        shell: msys2 {0}
+        run: bash packaging/windows/build-avl-xfoil.sh dist/acd
       - name: Sign executables (skipped without a certificate)
         shell: pwsh
         run: ./packaging/windows/sign.ps1 dist/acd/acd.exe dist/acd/acd-ui.exe dist/acd/acd-mdo.exe
@@ -77,14 +92,14 @@ jobs:
           $msi = (Resolve-Path "acd-${{ steps.ver.outputs.label }}-windows-x64.msi").Path
           $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 60; throw "install failed: $($p.ExitCode)" }
-          $dir = "$env:ProgramFiles\Aircraft Constraint Designer"
-          foreach ($f in "acd.exe", "acd-ui.exe", "acd-mdo.exe", "runtime\python.exe", "engine\acd_mdo\__init__.py", "examples", "tools\gmsh\gmsh.exe", "tools\su2\SU2_CFD.exe", "tools\THIRD-PARTY-NOTICES.txt") {
+          $dir = "$env:ProgramFiles\AVIDES"
+          foreach ($f in "acd.exe", "acd-ui.exe", "acd-mdo.exe", "runtime\python.exe", "engine\acd_mdo\__init__.py", "examples", "tools\gmsh\gmsh.exe", "tools\su2\SU2_CFD.exe", "tools\THIRD-PARTY-NOTICES.txt", "tools\avl\avl.exe", "tools\avl\gpl.txt", "tools\xfoil\xfoil.exe", "tools\xfoil\gpl.txt", "tools\THIRD-PARTY-AVL-XFOIL.txt") {
             if (-not (Test-Path "$dir\$f")) { Get-ChildItem $dir | Out-String | Write-Host; throw "missing after install: $f" }
           }
-          if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Aircraft Constraint Designer\Aircraft Constraint Designer.lnk")) { throw "missing Start menu shortcut" }
+          if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\AVIDES\AVIDES.lnk")) { throw "missing Start menu shortcut" }
           # PATH was written to the machine environment; read it back as a fresh terminal would.
           $machine = [Environment]::GetEnvironmentVariable("PATH", "Machine")
-          if ($machine -notlike "*Aircraft Constraint Designer*") { throw "PATH entry missing" }
+          if ($machine -notlike "*AVIDES*") { throw "PATH entry missing" }
           $env:PATH = $machine
           acd --version
           acd-mdo engine
@@ -93,26 +108,21 @@ jobs:
           $det = acd tools detect | Out-String
           Write-Host $det
           if ($det -notmatch "su2\s+found") { throw "bundled SU2 not detected by acd tools detect" }
+          if ($det -notmatch "avl\s+found") { throw "bundled AVL not detected by acd tools detect" }
+          if ($det -notmatch "xfoil\s+found") { throw "bundled XFOIL not detected by acd tools detect" }
           # Reinstall over itself (upgrade path) then uninstall.
           $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn REINSTALL=ALL REINSTALLMODE=vomus /l*v reinstall.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "reinstall failed: $($p.ExitCode)" }
           $p = Start-Process msiexec -ArgumentList "/x `"$msi`" /qn /l*v uninstall.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "uninstall failed: $($p.ExitCode)" }
           if (Test-Path $dir) { throw "install folder left behind" }
-          if ([Environment]::GetEnvironmentVariable("PATH", "Machine") -like "*Aircraft Constraint Designer*") { throw "PATH entry left behind" }
-      - name: Checksums
-        shell: pwsh
-        run: |
-          Get-FileHash acd-*-windows-x64.* -Algorithm SHA256 |
-            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content SHA256SUMS.txt
-          Get-Content SHA256SUMS.txt
+          if ([Environment]::GetEnvironmentVariable("PATH", "Machine") -like "*AVIDES*") { throw "PATH entry left behind" }
       - uses: actions/upload-artifact@v4
         with:
           name: acd-windows-x64
           path: |
             acd-*-windows-x64.zip
             acd-*-windows-x64.msi
-            SHA256SUMS.txt
           if-no-files-found: error
       - name: Upload install logs on failure
         if: failure()
@@ -120,11 +130,98 @@ jobs:
         with:
           name: install-logs
           path: "*.log"
+
+  macos:
+    name: macos-${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-latest
+          - arch: x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      # Optional signing and notarization. Without these secrets the app is ad-hoc signed and ships unsigned.
+      MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+      MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+      MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Version
+        id: ver
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            v="${{ github.ref_name }}"; v="${v#v}"; label="${{ github.ref_name }}"
+          else
+            v=$(grep -m1 '^version[[:space:]]*=' Cargo.toml | sed -E 's/version[[:space:]]*=[[:space:]]*"([^"]+)"/\1/'); label=preview
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "label=$label" >> "$GITHUB_OUTPUT"
+      - run: cargo test -p acd-mdo --lib --locked
+      - run: cargo build --release --locked -p acd -p acd-ui -p acd-mdo
+      - name: Import signing certificate (skipped without a certificate)
+        if: env.MACOS_CERT_P12_BASE64 != '' && env.MACOS_SIGN_IDENTITY != ''
+        run: |
+          kc="$RUNNER_TEMP/build.keychain-db"; pw="$(uuidgen)"
+          echo "$MACOS_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          security import "$RUNNER_TEMP/cert.p12" -P "$MACOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$kc"
+          security set-key-partition-list -S apple-tool:,apple: -k "$pw" "$kc"
+          security list-keychains -d user -s "$kc" login.keychain
+          rm "$RUNNER_TEMP/cert.p12"
+      - name: Build app and dmg
+        run: |
+          # An empty secret must not select a signing identity.
+          [ -n "$MACOS_CERT_P12_BASE64" ] || unset MACOS_SIGN_IDENTITY
+          packaging/macos/build-app.sh --version "${{ steps.ver.outputs.version }}" --arch ${{ matrix.arch }} \
+            --out "acd-${{ steps.ver.outputs.label }}-macos-${{ matrix.arch }}.dmg"
+      - name: Install test (mount dmg, run the bundled acd and engine)
+        run: packaging/macos/test-dmg.sh "acd-${{ steps.ver.outputs.label }}-macos-${{ matrix.arch }}.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acd-macos-${{ matrix.arch }}
+          path: acd-*-macos-${{ matrix.arch }}.dmg
+          if-no-files-found: error
+
+  # One combined SHA256SUMS.txt covers every platform (the auto-updater reads it), so it is written
+  # here after all builds, never by the individual platform jobs.
+  publish:
+    needs: [windows, macos]
+    # The windows job is skipped on draft pull requests; still publish what was built.
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: acd-*
+          path: artifacts
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          cd artifacts
+          sha256sum acd-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SHA256SUMS
+          path: artifacts/SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: |
-            acd-*-windows-x64.zip
-            acd-*-windows-x64.msi
-            SHA256SUMS.txt
+            artifacts/acd-*.zip
+            artifacts/acd-*.msi
+            artifacts/acd-*.dmg
+            artifacts/SHA256SUMS.txt
           generate_release_notes: true

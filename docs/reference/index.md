@@ -10,6 +10,7 @@ uncertainty-table
 ui
 outputs
 units
+scripting
 troubleshooting
 parameters
 help-map

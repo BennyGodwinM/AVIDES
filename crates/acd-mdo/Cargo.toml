@@ -14,8 +14,10 @@ path = "src/main.rs"
 
 [dependencies]
 acd-core = { path = "../acd-core" }
+acd-opt = { path = "../acd-opt" }
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+web-time = "1"
 toml.workspace = true

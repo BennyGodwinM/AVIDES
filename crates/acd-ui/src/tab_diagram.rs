@@ -34,6 +34,19 @@ pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
     ui.ctx().data_mut(|d| d.insert_persisted(unc_id, unc_on));
     theme::plot_scope(ui, |ui| {
         Plot::new("diagram")
+    // Touch: no hover tooltips, so a tap picks the nearest curve point and shows it in a readout.
+    let touch = crate::touch::is_touch();
+    let pick_id = egui::Id::new("diagram-pick");
+    let picked: Option<Pick> = ui.data(|d| d.get_temp(pick_id));
+    if touch {
+        let text = match &picked {
+            Some(p) => p.text.clone(),
+            None => "Tap the plot to read a value. Pinch to zoom, drag or two-finger drag to pan, double-tap to reset.".into(),
+        };
+        ui.label(egui::RichText::new(text).strong());
+    }
+    let plot_resp = theme::plot_scope(ui, |ui| {
+        crate::touch::plot_nav(Plot::new("diagram"), ui.ctx(), false)
             .grid_spacing(36.0..=360.0)
             .legend(Legend::default().position(egui_plot::Corner::LeftBottom))
             .x_axis_label(format!("W/S ({unit})"))
@@ -50,6 +63,13 @@ pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
                         .shape(egui_plot::MarkerShape::Diamond)
                         .radius(8.0_f32)
                         .color(Color32::WHITE),
+                crate::touch::plot_pan(pu);
+                if let Some(p) = &picked {
+                    pu.points(
+                        Points::new("", vec![[p.x, p.y]])
+                            .radius(10.0_f32)
+                            .filled(false)
+                            .color(Color32::from_rgb(255, 220, 0)),
                     );
                 }
                 for (mi, (m, s)) in results.iter().enumerate() {
@@ -112,8 +132,87 @@ pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
                         );
                     }
                 }
-            });
+            })
     });
+    if touch && plot_resp.response.clicked() {
+        if let Some(pos) = plot_resp.response.interact_pointer_pos() {
+            let mut best: Option<(f32, Pick)> = None;
+            let mut consider = |x: f64, y: f64, text: String| {
+                let d = plot_resp
+                    .transform
+                    .position_from_point(&egui_plot::PlotPoint::new(x, y))
+                    .distance(pos);
+                if d <= crate::touch::pick_radius() * 2.5 && best.as_ref().is_none_or(|b| d < b.0) {
+                    best = Some((d, Pick { x, y, text }));
+                }
+            };
+            for (mi, (m, s)) in results.iter().enumerate() {
+                let tag = if mi == 0 {
+                    String::new()
+                } else {
+                    format!(" [{}]", m.label())
+                };
+                for (i, name) in s.constraint_names.iter().enumerate() {
+                    for c in &s.curve {
+                        if let Some(v) = c.per_constraint.get(i).copied().flatten() {
+                            consider(
+                                c.ws * k,
+                                v,
+                                format!(
+                                    "{name}{tag}: W/S {:.1} {unit}, {} {:.3}",
+                                    c.ws * k,
+                                    s.axis_label,
+                                    v
+                                ),
+                            );
+                        }
+                    }
+                }
+                for c in &s.curve {
+                    if let Some(v) = c.required {
+                        consider(
+                            c.ws * k,
+                            v,
+                            format!(
+                                "Feasible above{tag}: W/S {:.1} {unit}, {} {:.3}",
+                                c.ws * k,
+                                s.axis_label,
+                                v
+                            ),
+                        );
+                    }
+                }
+                if let Some(d) = &s.design {
+                    consider(
+                        d.ws * k,
+                        d.loading,
+                        format!(
+                            "Design point{tag}: W/S {:.1} {unit}, {} {:.3}, min {} {}",
+                            d.ws * k,
+                            s.axis_label,
+                            d.loading,
+                            s.objective_label,
+                            u.fmt(Dim::Mass, d.objective)
+                        ),
+                    );
+                }
+            }
+            let new_pick = best.map(|b| b.1);
+            ui.data_mut(|d| match &new_pick {
+                Some(p) => d.insert_temp(pick_id, p.clone()),
+                None => {
+                    d.remove::<Pick>(pick_id);
+                }
+            });
+        }
+    }
+}
+
+#[derive(Clone)]
+struct Pick {
+    x: f64,
+    y: f64,
+    text: String,
 }
 
 pub fn buildup(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem) {
