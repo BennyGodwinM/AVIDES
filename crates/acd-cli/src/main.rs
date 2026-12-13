@@ -14,7 +14,7 @@ use std::{fs, path::PathBuf, process::ExitCode};
 #[command(
     name = "acd",
     version,
-    about = "Aircraft constraint-diagram and sizing tool"
+    about = "AVIDES: Air Vehicle Integrated DEsign Synthesis (command-line interface)"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -843,6 +843,25 @@ fn run(cli: Cli) -> Result<(), String> {
                     println!("  {k:<30} {v}");
                 }
                 for c in st
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
+                }
+            }
+            if let Some(b) = &s.balance {
+                println!("\nWeight and balance");
+                for (k, v) in b.rows() {
+                    println!("  {k:<30} {v}");
+                }
+                for c in b
                     .checks
                     .iter()
                     .filter(|c| c.status != acd_core::stability::Status::Ok)

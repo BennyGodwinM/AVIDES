@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Aircraft Constraint Designer</string>
-  <key>CFBundleDisplayName</key><string>Aircraft Constraint Designer</string>
+  <key>CFBundleName</key><string>AVIDES</string>
+  <key>CFBundleDisplayName</key><string>AVIDES</string>
   <key>CFBundleIdentifier</key><string>io.github.bennygodwinm.acd</string>
   <key>CFBundleExecutable</key><string>acd-ui</string>
   <key>CFBundleIconFile</key><string>acd</string>

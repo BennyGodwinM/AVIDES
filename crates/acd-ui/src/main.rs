@@ -617,11 +617,7 @@ impl App {
                         .collect();
                     ui.painter()
                         .add(egui::Shape::line(pts, Stroke::new(1.8_f32, Color32::WHITE)));
-                    ui.label(
-                        RichText::new("Aircraft Constraint Designer")
-                            .strong()
-                            .size(15.0),
-                    );
+                    ui.label(RichText::new("AVIDES").strong().size(15.0));
                     ui.add_space(6.0);
                     ui.label(RichText::new(&self.project.name).color(p.dim));
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
@@ -1101,7 +1097,7 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(size)
             .with_min_inner_size([900.0, 600.0])
-            .with_title("Aircraft Constraint Designer"),
+            .with_title("AVIDES"),
         ..Default::default()
     };
     eframe::run_native("acd-ui", opts, Box::new(|cc| Ok(Box::new(App::new(cc)))))

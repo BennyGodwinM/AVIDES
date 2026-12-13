@@ -3,7 +3,7 @@
 #   packaging/macos/test-dmg.sh acd-preview-macos-arm64.dmg
 set -euo pipefail
 DMG="${1:?usage: test-dmg.sh <file.dmg>}"
-APP_NAME="Aircraft Constraint Designer"
+APP_NAME="AVIDES"
 MNT="$(mktemp -d)"
 DEST="$(mktemp -d)"
 cleanup() { hdiutil detach "$MNT" -quiet -force 2>/dev/null || true; }

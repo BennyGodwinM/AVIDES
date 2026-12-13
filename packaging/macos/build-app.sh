@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Assemble "Aircraft Constraint Designer.app" and a .dmg (Applications symlink) from release builds.
+# Assemble "AVIDES.app" and a .dmg (Applications symlink) from release builds.
 #
 #   packaging/macos/build-app.sh --version 0.2.4 --out acd-preview-macos-arm64.dmg [--arch arm64|x64]
 #
@@ -11,7 +11,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 HERE="$ROOT/packaging/macos"
-APP_NAME="Aircraft Constraint Designer"
+APP_NAME="AVIDES"
 VERSION="" OUT="" ARCH="$(uname -m)" BIN="$ROOT/target/release" STAGE="$ROOT/dist/macos"
 while [ $# -gt 0 ]; do
   case "$1" in

@@ -4,10 +4,10 @@ This guide is also available as a PDF and as LaTeX source, built from the same p
 
 | Format | File |
 |---|---|
-| PDF (A4, about 130 pages, with all figures and the bibliography) | [acd-user-guide.pdf](https://bennygodwinm.github.io/Constraint-Optimization/downloads/acd-user-guide.pdf) |
-| LaTeX sources (XeLaTeX; includes figures, fonts and style files) | [acd-user-guide-latex.zip](https://bennygodwinm.github.io/Constraint-Optimization/downloads/acd-user-guide-latex.zip) |
+| PDF (A4, about 130 pages, with all figures and the bibliography) | [acd-user-guide.pdf](https://bennygodwinm.github.io/AVIDES/downloads/acd-user-guide.pdf) |
+| LaTeX sources (XeLaTeX; includes figures, fonts and style files) | [acd-user-guide-latex.zip](https://bennygodwinm.github.io/AVIDES/downloads/acd-user-guide-latex.zip) |
 
-Release builds attach the PDF to each [GitHub release](https://github.com/BennyGodwinM/Constraint-Optimization/releases),
+Release builds attach the PDF to each [GitHub release](https://github.com/BennyGodwinM/AVIDES/releases),
 so a PDF always matches the version it documents.
 
 To rebuild the LaTeX source yourself: `sphinx-build -b latex docs docs/_build/latex`, then `make -C docs/_build/latex`
@@ -17,17 +17,17 @@ To rebuild the LaTeX source yourself: `sphinx-build -b latex docs docs/_build/la
 
 Download `acd-<version>-macos-arm64.dmg` (Apple silicon: M1 and later) or `acd-<version>-macos-x64.dmg`
 (Intel) from the [releases page](https://github.com/BennyGodwinM/Constraint-Optimization/releases), open it
-and drag **Aircraft Constraint Designer** onto the Applications shortcut. macOS 11 or later. The app includes
+and drag **AVIDES** onto the Applications shortcut. macOS 11 or later. The app includes
 its own Python and OpenMDAO runtime, so nothing else needs installing.
 
 Builds are not notarized unless the project has Apple signing credentials configured. If macOS says the app
 cannot be opened because the developer cannot be verified, right-click (or Control-click) the app in
 Applications, choose **Open**, then **Open** again; this is needed only the first time. Alternatively, run
-`xattr -dr com.apple.quarantine "/Applications/Aircraft Constraint Designer.app"`.
+`xattr -dr com.apple.quarantine "/Applications/AVIDES.app"`.
 
-The command line tools live inside the app: `/Applications/Aircraft Constraint Designer.app/Contents/MacOS/acd`.
+The command line tools live inside the app: `/Applications/AVIDES.app/Contents/MacOS/acd`.
 To use them as `acd`, add a link, for example
-`ln -s "/Applications/Aircraft Constraint Designer.app/Contents/MacOS/acd" /usr/local/bin/acd`.
+`ln -s "/Applications/AVIDES.app/Contents/MacOS/acd" /usr/local/bin/acd`.
 
 ## Updating
 

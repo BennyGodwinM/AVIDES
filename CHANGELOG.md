@@ -22,6 +22,7 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 - Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
 
 ### Added
+- Weight and balance (`[balance]`, `examples/balance_light.toml`): component stations (fuselage station or fraction of MAC) for empty-weight groups, crew, payload and fuel tanks, loading sequence and CG envelope over every crew/payload/fuel-burn state (Roskam Part II Ch. 10, Raymer Ch. 15), forward limit from trim (Raymer Eq. 16.7, placeholder Cm_w and tail CL) and aft limit from the minimum static margin; CLI lines, HTML envelope plot, `balance.csv` and a help topic.
 - Engine catalog with rubber-engine scaling: a bundled `data/engines/catalog.toml` of real engines (SLS thrust or power, SFC, mass, envelope, each with a source and its approximate fields), `acd engines [--json]`, and `[propulsion] engine = "<id>"` which adds the engine, its scale factor and scaled mass and size to `acd run` and the HTML report (Raymer Eqs. 10.1 to 10.3, Nicolai Eqs. 18.1 to 18.4; report only). Editor picker, help topic, Python mirror (`acd_mdo.engines`), examples `engine_catalog_transport.toml` and `engine_catalog_trainer.toml`.
 - `INTERFACE-CONTRACT.md`: what this tool must implement for sibling tools, with reasons, source contract versions and priorities. Maintained by the interface-contracts project; documentation only.
 - Propeller: Viterna-Corrigan post-stall extension for the section polar (parametric and XFOIL/CSV tables), which cuts the low-speed thrust error on the 14x13 validation propeller from 36 to 15 percent and the high-J thrust error to about 5 percent.
@@ -248,11 +249,11 @@ First release: Windows only, free and open source (MIT).
 - Windows release pipeline that bundles a private Python/OpenMDAO runtime.
 - Release management: changelog, versioning policy (`RELEASING.md`), pull request template.
 
-[Unreleased]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.4...HEAD
-[0.2.4]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.3...v0.2.4
-[0.2.3]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.2...v0.2.3
-[0.2.2]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.1...v0.2.2
-[0.2.1]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.1.1...v0.2.0
-[0.1.1]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/BennyGodwinM/Constraint-Optimization/releases/tag/v0.1.0
+[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.4...HEAD
+[0.2.4]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.3...v0.2.4
+[0.2.3]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.2...v0.2.3
+[0.2.2]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/BennyGodwinM/AVIDES/compare/v0.1.1...v0.2.0
+[0.1.1]: https://github.com/BennyGodwinM/AVIDES/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/BennyGodwinM/AVIDES/releases/tag/v0.1.0
