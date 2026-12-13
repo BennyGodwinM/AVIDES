@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/acd-core", "crates/acd-requirements", "crates/acd-cli", "crates/acd-report", "crates/acd-tools", "crates/acd-mdo", "crates/acd-ui", "crates/acd-update", "crates/acd-validation", "crates/acd-bench"]
+members = ["crates/acd-core", "crates/acd-oml", "crates/acd-prop", "crates/acd-requirements", "crates/acd-cli", "crates/acd-report", "crates/acd-tools", "crates/acd-mdo", "crates/acd-opt", "crates/acd-ui", "crates/acd-update", "crates/acd-validation", "crates/acd-bench", "crates/acd-fleet"]
 
 [workspace.package]
 version = "0.2.4"

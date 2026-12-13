@@ -11,6 +11,8 @@
 //! This is a preliminary envelope, not a certification loads analysis: the airplane is a rigid
 //! quasi-steady body with a single lift-curve slope.
 
+#![allow(clippy::neg_cmp_op_on_partial_ord)]
+
 use crate::atmosphere::{isa, G0};
 use serde::{Deserialize, Serialize};
 
@@ -168,7 +170,7 @@ fn ude_ms(profile: GustProfile, alt_m: f64, v: f64, vb: f64, vc: f64, vd: f64) -
 impl LoadsSpec {
     pub fn check(&self) -> Result<(), String> {
         let pos = |name: &str, v: Option<f64>| match v {
-            Some(x) if !(x > 0.0) => Err(format!("[loads] {name} must be positive")),
+            Some(x) if x.is_nan() || x <= 0.0 => Err(format!("[loads] {name} must be positive")),
             _ => Ok(()),
         };
         pos("vc_eas_ms", self.vc_eas_ms)?;
@@ -177,12 +179,12 @@ impl LoadsSpec {
         pos("aspect_ratio", self.aspect_ratio)?;
         pos("negative_clmax_ratio", self.negative_clmax_ratio)?;
         if let Some(n) = self.n_max {
-            if !(n > 1.0) {
+            if n.is_nan() || n <= 1.0 {
                 return Err("[loads] n_max must exceed 1".into());
             }
         }
         if let Some(n) = self.n_min {
-            if !(n < 0.0) {
+            if n.is_nan() || n >= 0.0 {
                 return Err("[loads] n_min must be negative".into());
             }
         }
@@ -261,7 +263,10 @@ impl LoadsSpec {
         // Raymer: straight line from n_min at cruise to zero at dive speed.
         maneuver.push(VnPoint { v: vc, n: n_min });
         let neg_corner = va_neg.min(vc);
-        maneuver.push(VnPoint { v: neg_corner, n: n_min });
+        maneuver.push(VnPoint {
+            v: neg_corner,
+            n: n_min,
+        });
         for k in (0..12).rev() {
             let v = neg_corner * k as f64 / 12.0;
             maneuver.push(VnPoint {
@@ -273,9 +278,18 @@ impl LoadsSpec {
         let line = |sign: f64| {
             vec![
                 VnPoint { v: 0.0, n: 1.0 },
-                VnPoint { v: vb, n: 1.0 + sign * dn_gust[0] },
-                VnPoint { v: vc, n: 1.0 + sign * dn_gust[1] },
-                VnPoint { v: vd, n: 1.0 + sign * dn_gust[2] },
+                VnPoint {
+                    v: vb,
+                    n: 1.0 + sign * dn_gust[0],
+                },
+                VnPoint {
+                    v: vc,
+                    n: 1.0 + sign * dn_gust[1],
+                },
+                VnPoint {
+                    v: vd,
+                    n: 1.0 + sign * dn_gust[2],
+                },
             ]
         };
         let gust_up = line(1.0);
@@ -301,10 +315,14 @@ impl LoadsSpec {
             notes.push("Gust speeds are the FAR 23.333(c) values; they are also used for the transport and military categories as a first look. FAR 25.341 and MIL-A-8861 use their own profiles.".into());
         }
         if vb >= vc - 1e-6 {
-            notes.push("The stall line never meets the gust line below VC: VB is set to VC.".into());
+            notes
+                .push("The stall line never meets the gust line below VC: VB is set to VC.".into());
         }
         if self.n_max.is_none() {
-            notes.push(format!("Limit load factors are the default for category {:?} (Raymer Table 14.2).", self.category));
+            notes.push(format!(
+                "Limit load factors are the default for category {:?} (Raymer Table 14.2).",
+                self.category
+            ));
         }
         Ok(VnDiagram {
             weight_n,

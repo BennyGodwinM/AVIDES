@@ -36,6 +36,7 @@ const E: Topic = Topic {
 pub const RB: &str = "research-brief.md";
 pub const RL: &str = "requirements-library.md";
 pub const ET: &str = "external-tools.md";
+pub const AT: &str = "analysis-tools.md";
 
 /// Group names in display order, with the key prefix that selects them.
 pub const AREAS: &[(&str, &str)] = &[
@@ -58,6 +59,7 @@ pub const AREAS: &[(&str, &str)] = &[
     ("OpenMDAO optimizer", "mdo"),
     ("Analysis tools and reports", "tools"),
     ("Analysis tools and reports", "report"),
+    ("Military extras", "mil"),
     ("Reference", "units"),
     ("Reference", "glossary"),
 ];
@@ -77,6 +79,7 @@ pub const GROUPS: &[&str] = &[
     "Objectives and trade study",
     "OpenMDAO optimizer",
     "Analysis tools and reports",
+    "Military extras",
     "Reference",
 ];
 
@@ -337,6 +340,18 @@ pub const TOPICS: &[Topic] = &[
         pitfalls: "SPEC means the number is printed in the cited specification. PROGRAM means the specification only defines the quantity and the program sets the value, so check it against your own requirement. MIL-STD-3013 is the 2003 text; later revisions were not available.",
         source: "MIL-STD-3013 (2003) and the textbooks listed under Sources in the tab.",
         related: &["constraint.requirements"],
+        ..E
+    },
+    Topic {
+        key: "constraint.compliance_matrix",
+        title: "Compliance matrix",
+        summary: "Every enabled requirement checked at the solved design point: what it demands, what the design provides, the margin and whether it passes.",
+        equation: "margin = provided / required - 1",
+        symbols: &[("required", "thrust or power loading the requirement demands at the design wing loading (or the wing loading ceiling)"), ("provided", "the installed loading of the design (or its wing loading)")],
+        effect: "Green is met with margin. Amber (sizing) is met with under half a percent to spare: that requirement sizes the design. Red FAIL means the design does not meet it. Click a row to open the constraint in the Editor.",
+        pitfalls: "Loadings follow the unit system in the sidebar. With no feasible design there is nothing to check against and rows show no design.",
+        source: "Computed from the project's constraints and the requirement traceability of the Requirements tab.",
+        related: &["constraint.requirements_browser"],
         ..E
     },
     Topic {
@@ -681,6 +696,28 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "mission.climb",
+        title: "Climb and accelerate segment",
+        summary: "Fuel burned climbing and accelerating from Mach 0.1 to the final Mach.",
+        equation: "W_end/W_start = f(M),  f = 1.0065 - 0.0325 M (M < 1);  0.991 - 0.007 M - 0.01 M^2 (M >= 1)",
+        effect: "Independent of wing loading. Mach 0.1 to 0.8 gives about 0.9805; Mach 0.1 to 2.0 about 0.937.",
+        source: "Raymer, Aircraft Design 6th ed., Eqs. 6.9 and 6.10.",
+        related: &["mission.fixed", "mission.cruise"],
+        ..E
+    },
+    Topic {
+        key: "mission.combat",
+        title: "Combat, dash and hover segments",
+        summary: "Fuel burned at a constant thrust-to-weight ratio for a set time.",
+        equation: "W_end/W_start = exp(-c (T/W) t)",
+        symbols: &[("c", "thrust-specific fuel consumption"), ("T/W", "thrust over current weight (1 for a hover)"), ("t", "duration")],
+        effect: "Independent of wing loading. Use T/W near the afterburning or military-thrust loading for combat; drag-limited segments are better modelled as cruise.",
+        pitfalls: "Dropped stores and expended ammunition are not removed from the weight; the sizing still carries the payload for the whole mission.",
+        source: "Integration of dW/dt = -c T with constant T/W (Raymer ch. 6 combat segment; Nicolai ch. 6).",
+        related: &["mission.climb", "mission.fixed"],
+        ..E
+    },
+    Topic {
         key: "mission.fixed",
         title: "Fixed-fraction segment",
         summary: "Start, taxi, takeoff, climb, descent or landing, as a fixed weight ratio.",
@@ -898,6 +935,41 @@ pub const TOPICS: &[Topic] = &[
         doc: RB,
         ..E
     },
+    // ---- Military extras (report only) -----------------------------------------------
+    Topic {
+        key: "mil.survivability",
+        title: "Survivability first look (RCS and IR)",
+        summary: "A rough radar cross section from simple shapes, the detection range it implies, and an optional IR intensity. Report only.",
+        equation: "plate 4 pi A^2/l^2 · cylinder 2 pi a L/l · sphere pi a^2 · dihedral 8 pi a^4/l^2 · R = R_ref (s/s_ref)^(1/4)",
+        symbols: &[
+            ("A", "flat plate area, m2"),
+            ("a, L", "cylinder radius and length, m"),
+            ("l", "radar wavelength, m (0.03 m at 10 GHz)"),
+            ("s", "RCS in m2; dBsm = 10 log10(s)"),
+        ],
+        typical: "Untreated non-stealth fighter about 10 dBsm nose-on; B-52 about 20 dBsm; B-1B about 0 dBsm; stealth design -20 to -10 dBsm (Raymer Ch. 8).",
+        effect: "Add a [survivability] section (and optionally [survivability.ir]). The aircraft is split into a fuselage cylinder, vertical tails, aligned wing edges, an inlet, dihedral corners, a sphere and the external stores, each with a lobe about its specular direction, summed as power. The table gives nose, beam, tail, all-aspect and peak RCS and the radar detection range. Shaping and RAM credits (dB) are inputs, and fin cant moves the tail spike out of the horizontal plane. Detection range scales with the fourth root of RCS, so 16 times less RCS halves the range. IR uses Planck band radiance of the nozzle and plume, range scaling with the square root of intensity.",
+        pitfalls: "Rust-only post-processing: it never feeds the constraint diagram, the sizing or the optimizer. Components add without phase, lobes are averaged over the lobe width, and the edge term is an order-of-magnitude placeholder. Use it to compare shaping choices, not to quote a signature. Real values are classified; do not treat the output as one.",
+        source: "AIAA Aerospace Design Engineer's Guide, Sec. 8 Radar Cross Section (primitives, sphere, plate, cylinder, radar equation, design guidelines); Raymer, Aircraft Design, Ch. 8 RCS discussion and Figs. 8.16 and 8.17; Nicolai and Carichner; acd-core survivability module.",
+        related: &["mil.stores"],
+        ..E
+    },
+    Topic {
+        key: "mil.stores",
+        title: "Stores and weapons-bay sizing",
+        summary: "Total store mass, internal bay size and the drag area of external stores from a list of weapons and tanks. Report only.",
+        equation: "bay length = longest column of stores x (1 + clearance) · CD0 increment = (D/q) / S_ref",
+        symbols: &[
+            ("D/q", "drag area of the external stores, m2: count x (CD x frontal area x interference + pylon drag area)"),
+            ("S_ref", "wing reference area at the design point, m2"),
+        ],
+        typical: "Built-in table: AIM-9X, AIM-120C, Mk-82, GBU-12, GBU-38 and GBU-31 JDAM, with public dimensions (rounded; check your variant).",
+        effect: "[[stores]] rows give name, count, mass, length, diameter and carriage (internal or external). Internal stores are packed into columns across the bay (abreast) with a clearance; the bay length, width, height and volume follow. External stores give a drag area and a CD0 increment you can add to Aerodynamics. External stores also add to the RCS estimate, internal ones do not.",
+        pitfalls: "Report only: the sizing still uses masses.payload, and the drag increment is not added to the polar automatically, so the optimizer and constraint diagram are unchanged. The frontal drag coefficient (0.30), pylon drag area and interference factor are assumptions, set in [store_options]. Bay doors, ejector racks and structure are not sized.",
+        source: "Raymer Sec. 9.5 Weapons Carriage and Ch. 12 Miscellaneous Drags (D/q, Figs. 12.24 to 12.26), Table 15.3; Nicolai and Carichner Fig. 13.24; store dimensions from public USAF and US Navy fact sheets.",
+        related: &["mil.survivability"],
+        ..E
+    },
     // ---- Weight models ---------------------------------------------------------------
     Topic {
         key: "buildup.components",
@@ -915,6 +987,23 @@ pub const TOPICS: &[Topic] = &[
         source: "acd-core component_weights module; equations from Raymer, Roskam Part V, Torenbeek and Nicolai as cited on each line.",
         related: &["buildup.reading", "weights.raymer", "weights.roskam"],
         ..E
+    },
+    Topic {
+        key: "buildup.stability",
+        title: "Static stability (design level)",
+        summary: "Tail sizing, neutral point, static margin and the main stability derivatives of the sized aircraft, checked against textbook ranges.",
+        equation: "SM = (x_np - x_cg)/MAC;  Cm_alpha = -CLa_total SM;  x_np from Raymer Eq. 16.9 (power off)",
+        symbols: &[
+            ("class", "picks typical tail volume coefficients (Raymer Table 6.4) and the static margin band"),
+            ("cg_mac", "CG as a fraction of the MAC; the static margin follows from it"),
+            ("htail_volume / vtail_volume", "tail volume coefficients; 0 takes the class value"),
+        ],
+        typical: "Add a [stability] section. See examples/stability_light.toml. Transports 5 to 10 % margin, light aircraft up to about 19 %.",
+        effect: "Reported only: it does not change the constraint diagram or the optimizer. A negative margin, Cn_beta <= 0 or Cl_beta >= 0 is a failure; other values outside the textbook range are flagged.",
+        pitfalls: "Power-off and rigid. Propeller, inlet, flap and ground effects are not included, so leave extra margin. Cl_beta has the dihedral term only: run the AVL tool for a vortex-lattice check of the same geometry.",
+        source: "Raymer Ch. 6 and 16; Nicolai Ch. 21 and 23; Nelson, Flight Stability and Automatic Control, Ch. 2 and 3; docs/workflow/stability.md.",
+        related: &["buildup.components", "tools.verified"],
+        doc: "workflow/stability.md",
     },
     Topic {
         key: "weights.simple",
@@ -1044,6 +1133,72 @@ pub const TOPICS: &[Topic] = &[
         source: "docs/external-tools.md.",
         related: &["tools.verified", "report.export"],
         doc: ET,
+        ..E
+    },
+    Topic {
+        key: "tools.openmdao",
+        title: "OpenMDAO analysis tools",
+        summary: "Python analysis packages (OpenAeroStruct, pyCycle, Dymos, OpenConcept) run on the sized design through the OpenMDAO engine.",
+        effect: "The list comes from the engine, so a tool appears here when it is registered in acd_mdo.analysis. Each tool reads the sized design point and the planform in [tools.inputs], plus its own [tools.NAME] table in the project file. Results are shown as key numbers (in your unit system), tables and warnings. Unknown keys in [tools.NAME] are errors, not silently ignored.",
+        pitfalls: "Needs Python with the tool's package installed (shown as not installed otherwise; pip install it into the interpreter named in the Python field). Runs can take from seconds to minutes and use their own thread, so the app stays responsive. A tool result is a higher-fidelity check of one design point, not a replacement for the sizing result.",
+        source: "docs/analysis-tools.md; python/acd_mdo/analysis.",
+        related: &["tools.suggest", "tools.oas", "mdo.openmdao", "tools.analysis"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.suggest",
+        title: "Copy suggested values into the project",
+        summary: "Writes the tool's suggested inputs (such as aero.k1 and masses.wing_mass_per_area) into the project so every tab uses them.",
+        effect: "Only keys that exist in the project are written, and the changed project must still validate; anything else is listed as skipped. The project is marked modified and re-solved, and you can undo by editing the field or reloading the file.",
+        pitfalls: "Suggested values come from one analysed design point. After a large change of wing area or planform, run the tool again before trusting them.",
+        source: "docs/analysis-tools.md.",
+        related: &["tools.openmdao", "tools.oas"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.oas",
+        title: "OpenAeroStruct (oas)",
+        summary: "Coupled vortex-lattice aerodynamics and wing-box structure of the sized wing at cruise and at a manoeuvre.",
+        effect: "Reports the induced-drag factor k1 and span efficiency, cruise L/D, aeroelastic deflection, yield margin at the manoeuvre and a wing mass to compare with masses.wing_mass_per_area. Options (material, panels, load factor, objective) are in [tools.oas]; the planform is in [tools.inputs].",
+        pitfalls: "Beam-tube structure and vortex lattice: k1 is a lower bound of real induced drag (no fuselage or tail), the wing mass is a primary-structure estimate scaled by wing_weight_ratio. Check the converged flag.",
+        source: "Jasa, Hwang and Martins, OpenAeroStruct, 2018; docs/analysis-tools.md.",
+        related: &["tools.openmdao", "tools.suggest"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.pycycle",
+        title: "pyCycle (pycycle)",
+        summary: "A thermodynamic engine cycle model that gives thrust, fuel flow and a thrust lapse table for the sized engine.",
+        effect: "Replaces the lapse and TSFC assumptions of the sizing with a cycle calculation: thrust and SFC over Mach and altitude, shown as a table. Settings are in [tools.pycycle].",
+        pitfalls: "Needs the om-pycycle package (the PyPI name pycycle is a different project). Component efficiencies are assumptions; treat the lapse as a model, not engine data.",
+        source: "NASA pyCycle; docs/analysis-tools.md.",
+        related: &["tools.openmdao", "tools.suggest"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.dymos",
+        title: "Dymos (dymos)",
+        summary: "Trajectory optimization: the mission flown as an optimal-control problem on the sized aircraft.",
+        effect: "Gives the optimal climb, cruise and descent profile, time and fuel, shown as key numbers and a trajectory table, to compare with the closed-form mission segments. Settings are in [tools.dymos].",
+        pitfalls: "Needs an optimizer that handles the collocation problem; results depend on the grid and bounds. A non-converged run is flagged in the warnings.",
+        source: "Dymos documentation; docs/analysis-tools.md.",
+        related: &["tools.openmdao"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.openconcept",
+        title: "OpenConcept (openconcept)",
+        summary: "Conceptual-design mission analysis with electric and hybrid propulsion models.",
+        effect: "Flies the sized aircraft over a mission with OpenConcept's propulsion and weight components, giving fuel or energy burn, battery mass and mission time. Settings are in [tools.openconcept].",
+        pitfalls: "Component models are simplified; check the mission definition and the propulsion architecture against your concept.",
+        source: "Brelje and Martins, OpenConcept; docs/analysis-tools.md.",
+        related: &["tools.openmdao"],
+        doc: AT,
         ..E
     },
     Topic {

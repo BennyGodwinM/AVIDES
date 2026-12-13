@@ -56,6 +56,9 @@ pub struct Project {
     /// The `[mdo]` section as written (read by the Python engine); kept so it survives a round trip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mdo: Option<toml::Value>,
+    /// The `[tools]` section as written (analysis-tool settings read by the Python engine); kept so it survives a round trip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tools: Option<toml::Value>,
     /// Configuration layout (airframe arrangement and lift system); default conventional.
     #[serde(default)]
     pub layout: Layout,
@@ -66,12 +69,30 @@ pub struct Project {
     /// Optional Tier 2 component weight buildup, reported next to the sized result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component_weights: Option<crate::component_weights::ComponentWeights>,
+    /// Optional report-only subsystems first look (`acd subsystems`): fuel, power, thermal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subsystems: Option<crate::subsystems::Subsystems>,
+    /// Optional propulsion integration first look (report-only; `acd install`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub installation: Option<crate::propulsion_install::Installation>,
     /// Optional flight-loads inputs (V-n diagram); report-only, never affects sizing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loads: Option<crate::loads::LoadsSpec>,
     /// Optional first-pass structural sizing (wing box bending material, fuselage shell); report-only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub structures: Option<crate::structures::StructuresSpec>,
+    /// Optional first-look radar and IR survivability estimate (report only, never feeds sizing).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub survivability: Option<crate::survivability::Survivability>,
+    /// Stores carried (report only: bay size, external drag, total mass).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stores: Vec<crate::stores::Store>,
+    /// Layout and drag assumptions for the stores.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub store_options: Option<crate::stores::StoreOptions>,
+    /// Optional design-level stability and tail sizing check, reported next to the sized result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stability: Option<crate::stability::StabilityInputs>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -108,6 +129,18 @@ impl Project {
             a.k1 = c.k1;
         }
         a
+    }
+
+    /// Store layout options, defaults when `[store_options]` is absent.
+    pub fn store_opts(&self) -> crate::stores::StoreOptions {
+        self.store_options.clone().unwrap_or_default()
+    }
+
+    /// First-look survivability estimate, when `[survivability]` is present.
+    pub fn survivability_estimate(&self) -> Option<crate::survivability::Estimate> {
+        self.survivability
+            .as_ref()
+            .map(|s| crate::survivability::estimate(s, &self.stores))
     }
 
     /// Apply the layout to the aero model and constraint list.
@@ -173,10 +206,16 @@ impl Project {
                 "mdo",
                 "tools",
                 "component_weights",
+                "stability",
                 "aero_buildup",
                 "aero_cfd",
+                "subsystems",
+                "installation",
                 "loads",
                 "structures",
+                "survivability",
+                "stores",
+                "store_options",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -187,8 +226,17 @@ impl Project {
         }
         let p: Project = toml::from_str(text)?;
         p.validate()?;
+        if let Some(i) = &p.installation {
+            i.check().map_err(ProjectError::Invalid)?;
+        }
         if let Some(cw) = &p.component_weights {
             cw.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(ss) = &p.subsystems {
+            ss.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(st) = &p.stability {
+            st.check().map_err(ProjectError::Invalid)?;
         }
         Ok(p)
     }
@@ -204,9 +252,20 @@ impl Project {
         if let Some(c) = &self.aero_cfd {
             c.validate().map_err(ProjectError::Invalid)?;
         }
+        if let Some(sv) = &self.survivability {
+            sv.validate().map_err(ProjectError::Invalid)?;
+        }
+        crate::stores::validate(
+            &self.stores,
+            &self.store_options.clone().unwrap_or_default(),
+        )
+        .map_err(ProjectError::Invalid)?;
         let bad = |m: &str| Err(ProjectError::Invalid(m.to_string()));
         if !self.constraints.iter().any(|c| c.enabled) {
             return bad("at least one enabled constraint is required");
+        }
+        if !(self.sweep.ws_min.0.is_finite() && self.sweep.ws_max.0.is_finite()) {
+            return bad("sweep.ws_min and ws_max must be finite numbers");
         }
         if self.sweep.ws_min.0 <= 0.0 || self.sweep.ws_max.0 <= self.sweep.ws_min.0 {
             return bad("sweep needs 0 < ws_min < ws_max");
@@ -216,6 +275,17 @@ impl Project {
         }
         if self.aero.k1 <= 0.0 || self.aero.cd0 <= 0.0 {
             return bad("aero.cd0 and aero.k1 must be positive");
+        }
+        if !(self.aero.cd0.is_finite() && self.aero.k1.is_finite()) {
+            return bad("aero.cd0 and aero.k1 must be finite numbers");
+        }
+        if !(self.masses.payload.0.is_finite()
+            && self.masses.engine_specific.is_finite()
+            && self.masses.wing_mass_per_area.is_finite())
+        {
+            return bad(
+                "masses.payload, engine_specific and wing_mass_per_area must be finite numbers",
+            );
         }
         if !(self.masses.payload.0 > 0.0) {
             return bad("masses.payload must be positive");
@@ -291,6 +361,29 @@ impl Project {
                         ));
                     }
                 }
+                Segment::Climb { name, mach } => {
+                    if !(*mach > 0.0 && *mach < 5.0) {
+                        return bad(&format!("mission segment '{name}' needs 0 < mach < 5"));
+                    }
+                }
+                Segment::Combat {
+                    name,
+                    duration,
+                    thrust_ratio,
+                    sfc,
+                }
+                | Segment::Hover {
+                    name,
+                    duration,
+                    thrust_ratio,
+                    sfc,
+                } => {
+                    if !(duration.0 >= 0.0) || !(sfc.0 > 0.0) || !(*thrust_ratio > 0.0) {
+                        return bad(&format!(
+                            "mission segment '{name}' needs duration >= 0, thrust_ratio > 0 and sfc > 0"
+                        ));
+                    }
+                }
             }
         }
         self.weight_model
@@ -321,5 +414,36 @@ mod aero_cfd_tests {
         assert_eq!(a.cl_max_clean, plain.aero.cl_max_clean);
         let bad = text.replace("k1 = 0.118", "k1 = -1.0");
         assert!(Project::from_toml(&bad).is_err());
+    }
+}
+
+#[cfg(test)]
+mod military_tests {
+    use super::*;
+
+    #[test]
+    fn military_example_loads_and_does_not_change_sizing() {
+        let base = include_str!("../../../examples/fighter.toml");
+        let text = include_str!("../../../examples/military_extras_fighter.toml");
+        let p = Project::from_toml(text).unwrap();
+        let plain = Project::from_toml(base).unwrap();
+        let (a, b) = (p.effective_aero(), plain.effective_aero());
+        assert_eq!((a.cd0, a.k1), (b.cd0, b.k1));
+        assert!(p.survivability_estimate().is_some());
+        assert_eq!(p.stores.len(), 4);
+        // round trip keeps the sections
+        let again = Project::from_toml(&toml::to_string(&p).unwrap()).unwrap();
+        assert_eq!(again.stores, p.stores);
+        assert_eq!(again.survivability, p.survivability);
+    }
+
+    #[test]
+    fn bad_military_sections_are_rejected() {
+        let text = include_str!("../../../examples/military_extras_fighter.toml");
+        assert!(
+            Project::from_toml(&text.replace("frequency_ghz = 10.0", "frequency_ghz = -1.0"))
+                .is_err()
+        );
+        assert!(Project::from_toml(&text.replace("count = 4", "count = 0")).is_err());
     }
 }
