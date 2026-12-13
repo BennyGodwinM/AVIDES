@@ -1,0 +1,151 @@
+# Versions and comparison
+
+Design work is a sequence of "what if" steps. The **Versions** tab (and the `acd snapshot` and
+`acd diff` commands) keep every step you want to keep, and answer three questions about any two
+of them: *what did I change*, *what happened to the result*, and *which change caused it*.
+
+:::{figure} /_static/screenshots/ui-versions-results.png
+:alt: The Versions tab comparing two versions of the fighter
+:class: screenshot
+:name: fig-versions-results
+
+The Versions tab. The timeline on the left shows the history with its branch; the right side compares
+version A with version B. Bars are centred on zero and saturate at 50 %; green is an improvement, red a penalty.
+:::
+
+## Snapshots
+
+A snapshot is a named copy of the project file together with the result it produced. Snapshots live in a folder
+named after the project, next to it: `fighter.toml` keeps its history in `fighter.acd-snapshots/`. Each
+snapshot is one small JSON file holding
+
+- the project text exactly as saved (comments and layout included),
+- a name, a free-text note, tags and a time stamp,
+- the **parent** it descended from, which makes the history a tree, and
+- a summary of the result (design point, masses, per-constraint margins, driving constraints, method).
+
+Because the result is stored, comparing two snapshots needs no solve. **Re-solve** (or `acd snapshot resolve`) refreshes
+the stored result after the models change, and `acd diff --resolve` re-solves both sides on the spot.
+
+Saving after you restored an older version starts a **branch**: the new snapshot's parent is the one you restored, and
+the timeline draws it in its own lane. Tags name one snapshot at a time, like git tags, and a tag, a name, an id
+(`s0003`) or `latest` / `head` all identify a snapshot on the command line.
+
+A project that has never been saved to a file keeps its history in the per-user config folder (`unsaved.acd-snapshots`)
+until you give it a path.
+
+### Automatic snapshots
+
+Before the app replaces many inputs at once it keeps your current state as an *automatic* snapshot, badged `auto` in the
+timeline: before a restore, and before a CFD polar is applied to the project. An automatic snapshot is skipped when the
+project equals the latest snapshot, and only the newest 30 are kept (named and tagged ones are never pruned).
+
+## The Versions tab
+
+| Control | Effect |
+|---|---|
+| **Save snapshot** | Save the working copy with the name and note typed above (a default name `v3` is used when empty) |
+| **Ctrl+Shift+S** | Quick snapshot from any tab |
+| **A** and **B** chips | Choose what to compare. The *Working copy* row stands for your unsaved current inputs |
+| Click a version | Show its note and actions: **Restore…**, **Edit** (rename, note, tags), **Re-solve**, **Delete…** |
+| **swap** | Exchange A and B |
+
+**Restore** replaces the working copy with the version after a confirmation. Your current inputs are first kept as an
+automatic snapshot, and the file on disk changes only when you save.
+
+### Results
+
+The headline shows how the objective moved. The table lists every sizing output for A and B with the change and the
+percentage, and a bar centred on zero. **Constraint margins** shows how much headroom each requirement has at the design
+point (0 % means it sets the design); a change of *driving constraint* is called out in words. When the project has a
+component weight buildup, the component masses that moved are listed too.
+
+### Diagram overlay
+
+Both constraint diagrams on one plot. Each constraint keeps its colour; A is dashed and B solid. The arrow joins the two
+design points, so you see how the optimum moved relative to the constraints.
+
+:::{figure} /_static/screenshots/ui-versions-diagram.png
+:alt: Overlaid constraint diagrams of two versions
+:class: screenshot
+
+A shorter takeoff roll (dashed A, solid B): the takeoff constraint moves and the design point slides along the envelope.
+:::
+
+### Inputs changed
+
+Every field that differs, grouped by section, amber for changed, green for added, red for removed. Constraints that were
+added, removed, enabled, disabled or edited are listed on top. Values are shown in the project's unit system.
+
+The comparison is by **value**, not text: comments, key order, number formatting, and the unit a value was written in
+(`5000 ft` or `1524`) are ignored, and constraints are matched by *name*, so reordering them is not a change. A renamed
+constraint shows as one removed and one added.
+
+:::{figure} /_static/screenshots/ui-versions-inputs.png
+:alt: Field-level diff of two versions
+:class: screenshot
+
+The field diff of two versions.
+:::
+
+### What caused it
+
+A result moves because inputs moved, but not all inputs matter equally, and they interact. The attribution replays each
+changed input **on its own**:
+
+$$
+s_i = \tfrac12\big[f(A + c_i) - f(A)\big] + \tfrac12\big[f(B) - f(B - c_i)\big],
+\qquad
+r = f(B) - f(A) - \sum_i s_i
+$$
+
+where $f$ is the solved result (objective, fuel, wing loading, ...), $c_i$ is one change, $f(A + c_i)$ applies it to A
+alone and $f(B - c_i)$ undoes it from B. Averaging the forward and backward estimates cancels the first-order
+interaction. With two changes the split is exact; with more, the leftover $r$ is reported as **interaction between
+inputs** rather than hidden, so the shares and the residual always add up to the total change. A large residual
+means no single input explains the change. A share marked *infeasible* means that input alone breaks the design.
+
+With more than 24 changed inputs the replays are merged by constraint (or by section) to keep the number of solves small.
+
+:::{figure} /_static/screenshots/ui-versions-causes.png
+:alt: Attribution waterfall
+:class: screenshot
+
+The waterfall runs from the objective of A to the objective of B; each bar is one input's share.
+:::
+
+## Command line
+
+```{literalinclude} /_generated/cli/acd-snapshot-help.txt
+:language: text
+```
+
+```text
+acd snapshot save fighter.toml --name baseline --note "as delivered" --tag ref
+acd snapshot list fighter.toml
+acd snapshot restore fighter.toml baseline
+```
+
+`restore` writes the snapshot back over the file; unsaved changes in the file are kept as an automatic snapshot first.
+
+```{literalinclude} /_generated/cli/acd-diff-help.txt
+:language: text
+```
+
+Either side is a project file or `project.toml@snapshot`; with one argument a snapshot is compared with its current file.
+`--markdown` writes a report-ready document (headings and tables, reused by the report writers), `--json` the full
+structured comparison (with `--why`, the attribution), and `--why` adds the attribution to the text and Markdown output.
+
+```{literalinclude} /_generated/short/diff-example.txt
+:language: text
+```
+
+The last block is a real run: payload, drag and engine changes between two versions of the fighter. The three inputs
+explain +495.5 kg, and the interaction between them is -0.6 kg.
+
+## Tips
+
+- Save a snapshot before a big change, name it for the *idea* ("short field", "clean-up drag") and keep a note on why.
+- Tag the versions you would show someone (`--tag ref`, or the **Edit** dialog); a tag finds one snapshot.
+- Compare a branch against its parent to see exactly what that experiment cost or bought.
+- Snapshots are separate from undo: undo is per session, snapshots persist.

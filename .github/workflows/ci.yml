@@ -4,6 +4,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  workflow_dispatch:
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -24,7 +25,9 @@ jobs:
       - run: cargo test --workspace --locked
       - run: cargo build --release --workspace --locked
 
+  # macOS runners are scarce: run on main (and on demand), not on every PR push.
   test-macos:
+    if: github.event_name != 'pull_request'
     name: test (macOS)
     runs-on: macos-latest
     steps:

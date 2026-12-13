@@ -75,6 +75,10 @@ pub struct Solution {
     /// Payload-range and Ps charts of the sized design (see `performance.rs`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub performance: Option<crate::performance::Performance>,
+    /// Loads, structures, subsystems, installation, environment and aeroelastics first looks
+    /// (report only) for the tables the project has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depth: Option<crate::depth::Depth>,
 }
 
 fn linspace(a: f64, b: f64, n: usize) -> Vec<f64> {
@@ -295,6 +299,25 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             }
             (None, false) => cw.clone(),
         };
+        let mut cw = cw;
+        if cw.method == crate::component_weights::CwMethod::Structures {
+            // The structures entry reads the project's [structures] and [loads] tables unless the
+            // method inputs carry their own, and the design's clean CLmax for the gust line.
+            if let (Some(s), false) = (&p.structures, cw.inputs.contains_key("structures")) {
+                if let Ok(v) = toml::Value::try_from(s) {
+                    cw.inputs.insert("structures".into(), v);
+                }
+            }
+            if let (Some(l), false) = (&p.loads, cw.inputs.contains_key("loads")) {
+                if let Ok(v) = toml::Value::try_from(l) {
+                    cw.inputs.insert("loads".into(), v);
+                }
+            }
+            if cw.from_sizing {
+                cw.inputs
+                    .insert("cl_max".into(), toml::Value::Float(aero.cl_max_clean));
+            }
+        }
         match cw.estimate() {
             Ok(mut b) => {
                 b.apply_technology(&p.technology.unwrap_or_default());
@@ -406,9 +429,10 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             &mut notes,
         )
     });
-    Solution {
+    let mut sol = Solution {
         name: p.name.clone(),
         performance,
+        depth: None,
         notes,
         component_weights,
         stability,
@@ -433,5 +457,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         curve,
         surface,
         design,
-    }
+    };
+    sol.depth = crate::depth::analyse(p, &sol);
+    sol
 }
