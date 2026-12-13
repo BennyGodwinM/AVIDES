@@ -1,1 +1,0 @@
-Learn: eight more worked examples from Roskam Part I (stall, FAR 23 and Navy landing, jet maximum speed), Nicolai Vol. 1 (best wing loading for Ps, cruise fraction) and Raymer 6e (ASW segment fractions), with new check kinds `best_wing_loading`, `mission_fraction` and installed thrust loading.

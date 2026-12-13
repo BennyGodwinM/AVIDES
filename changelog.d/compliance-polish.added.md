@@ -1,1 +1,0 @@
-Compliance view: clicking a row now scrolls the Editor to that constraint and highlights it, filter chips (All, Sizing, Fail, by source) and a tightest-margin-first toggle sit above the table, and `acd compliance --sort margin` lists the tightest requirement first.

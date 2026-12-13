@@ -1,1 +1,0 @@
-The Propeller tab can write a full efficiency-versus-airspeed curve for a fixed-pitch or a constant-speed (variable-pitch) propeller into the project, and `acd prop --out` saves both as `eta_curve.toml`.

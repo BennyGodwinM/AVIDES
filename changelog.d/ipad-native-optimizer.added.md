@@ -1,1 +1,0 @@
-iPad: the Optimizer tab and Optimize button are available on the iPad and run the built-in native Rust optimizer (engine fixed to native, no Python needed); native results also fill the 'Optimum vs the Rust solution' table.

@@ -1,1 +1,0 @@
-OML: the lofted propeller blades now also show in the Layout / OML tab (loaded from `[oml] propeller` next to the saved project), the 3-view SVG (blade planforms, swept disc edge, tilt pivot marker) and the OpenVSP script and .vsp3 (blade chord, twist and thickness curves and station table); rotors without blade data stay discs.
