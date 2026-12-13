@@ -72,6 +72,16 @@ fn exe_dir() -> Option<PathBuf> {
         .and_then(|p| p.parent().map(Path::to_path_buf))
 }
 
+/// Folders that can hold `runtime/` and `engine/`: next to the executable (Windows install,
+/// portable zip, Linux) and `../Resources` (macOS app bundle: `Contents/MacOS/` + `Contents/Resources/`).
+fn resource_dirs(exe_dir: &Path) -> Vec<PathBuf> {
+    let mut v = vec![exe_dir.to_path_buf()];
+    if let Some(parent) = exe_dir.parent() {
+        v.push(parent.join("Resources"));
+    }
+    v
+}
+
 /// The source tree's `python/` folder, for development builds only: release builds must not
 /// carry the build machine's path, and find the engine next to the executable instead.
 #[cfg(debug_assertions)]
@@ -92,10 +102,12 @@ pub fn find_python(cfg: &EngineConfig) -> Option<PathBuf> {
         return Some(PathBuf::from(p));
     }
     if let Some(d) = exe_dir() {
-        for rel in ["runtime/python.exe", "runtime/bin/python3"] {
-            let c = d.join(rel);
-            if c.is_file() {
-                return Some(c);
+        for base in resource_dirs(&d) {
+            for rel in ["runtime/python.exe", "runtime/bin/python3"] {
+                let c = base.join(rel);
+                if c.is_file() {
+                    return Some(c);
+                }
             }
         }
     }
@@ -127,7 +139,7 @@ pub fn find_engine(cfg: &EngineConfig) -> Option<PathBuf> {
         cands.push(PathBuf::from(e));
     }
     if let Some(d) = exe_dir() {
-        cands.push(d.join("engine"));
+        cands.extend(resource_dirs(&d).into_iter().map(|b| b.join("engine")));
     }
     cands.extend(source_engine());
     // A binary run from a checkout's target/{debug,release} folder: look for python/ in the parents.
@@ -450,6 +462,13 @@ mod tests {
     fn source_tree_engine_is_found() {
         assert!(find_engine(&EngineConfig::default()).is_some());
     }
+
+    #[test]
+    fn bundle_resources_are_searched_next_to_exe_and_in_macos_resources() {
+        let dirs = resource_dirs(Path::new("/Apps/ACD.app/Contents/MacOS"));
+        assert_eq!(dirs[0], Path::new("/Apps/ACD.app/Contents/MacOS"));
+        assert_eq!(dirs[1], Path::new("/Apps/ACD.app/Contents/Resources"));
+    }
 }
 
 #[cfg(test)]
@@ -473,9 +492,9 @@ mod engine_choice_tests {
         let mut o = serde_json::json!({"engine": "native"});
         assert_eq!(choose_engine(&p, &mut o).unwrap(), (true, None));
         assert!(o.get("engine").is_none());
-        let mut o = serde_json::json!({"engine": "native", "parametric": [{"param": "aero.cd0", "values": [0.02]}]});
+        let mut o = serde_json::json!({"engine": "native", "optimizer": "COBYLA"});
         let (native, why) = choose_engine(&p, &mut o).unwrap();
-        assert!(!native && why.unwrap().contains("parametric"));
+        assert!(!native && why.unwrap().contains("COBYLA"));
         let mut o = serde_json::json!({});
         assert_eq!(choose_engine(&p, &mut o).unwrap(), (false, None));
         let mut o = serde_json::json!({"engine": "bogus"});
