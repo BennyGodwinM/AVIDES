@@ -627,16 +627,20 @@ pub fn design(inp: &OmlInputs) -> Design {
         let (b, _) = build(&ctx, xw);
         let m = metrics(&ctx, &b.airframe, &b);
         let fus = b.airframe.fuselage().unwrap().clone();
-        let (legs, _) = gear::place(&GearInput {
-            class: cls,
-            w0: inp.w0,
-            x_cg_aft: m.stab.x_cg_aft,
-            x_cg_fwd: m.stab.x_cg_fwd,
-            z_cg: b.airframe.cg()[2],
-            fuselage: &fus,
-            lowest: None,
-            taildragger: false,
-        });
+        let legs = gear::design(
+            &GearInput {
+                class: cls,
+                w0: inp.w0,
+                x_cg_aft: m.stab.x_cg_aft,
+                x_cg_fwd: m.stab.x_cg_fwd,
+                z_cg: b.airframe.cg()[2],
+                fuselage: &fus,
+                lowest: None,
+                taildragger: o.taildragger.unwrap_or(false),
+            },
+            &b.airframe,
+        )
+        .legs;
         let new_hint = (legs[1].wheel[0], legs[0].wheel[0]);
         let done = ctx
             .gear_hint
@@ -662,26 +666,20 @@ pub fn design(inp: &OmlInputs) -> Design {
     let m = metrics(&ctx, &built.airframe, &built);
     // Landing gear (needs the CG range).
     let fus = built.airframe.fuselage().unwrap().clone();
-    let lowest = built
-        .airframe
-        .bodies
-        .iter()
-        .filter(|b| b.role == BodyRole::Nacelle)
-        .flat_map(|b| b.sections.iter().map(move |s| (s.zc - s.height / 2.0, s.x)))
-        .fold(None, |acc: Option<(f64, f64)>, v| match acc {
-            Some(a) if a.0 <= v.0 => Some(a),
-            _ => Some(v),
-        });
-    let (legs, gcheck) = gear::place(&GearInput {
-        class: cls,
-        w0: inp.w0,
-        x_cg_aft: m.stab.x_cg_aft,
-        x_cg_fwd: m.stab.x_cg_fwd,
-        z_cg: built.airframe.cg()[2],
-        fuselage: &fus,
-        lowest,
-        taildragger: o.taildragger.unwrap_or(false),
-    });
+    let gres = gear::design(
+        &GearInput {
+            class: cls,
+            w0: inp.w0,
+            x_cg_aft: m.stab.x_cg_aft,
+            x_cg_fwd: m.stab.x_cg_fwd,
+            z_cg: built.airframe.cg()[2],
+            fuselage: &fus,
+            lowest: None,
+            taildragger: o.taildragger.unwrap_or(false),
+        },
+        &built.airframe,
+    );
+    let (legs, gcheck) = (gres.legs, gres.check);
     built.airframe.ground_z = -gcheck.height;
     built.airframe.gear = legs;
     let m = metrics(&ctx, &built.airframe, &built);
@@ -2192,6 +2190,13 @@ fn build_report(
     );
     add("Gear", "Tipback margin", gear.tipback_deg, "deg", ">= 15");
     add("Gear", "Overturn angle", gear.overturn_deg, "deg", "<= 63");
+    add(
+        "Gear",
+        "Checks failed",
+        gear.items.iter().filter(|i| !i.pass).count() as f64,
+        "-",
+        "gear_checks table",
+    );
     for r in &af.rotors {
         add(
             "Rotors",

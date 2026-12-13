@@ -39,7 +39,7 @@ How each stage got there:
   does not apply to the supersonic wing; it is listed for completeness.
 * **Fuselage.** Table 6.3 gives $L = 0.389 \times 4427^{0.39} = 10.28$ m for a jet fighter, the engine is buried, and the section
   is the larger of the fineness-ratio diameter and 1.15 engine diameters (the 0.65 m engine, from $0.0033\sqrt{T}$).
-* **Tail.** With $C_\text{HT} = 0.40$ and the tail arm of 2.864 m, $S_\text{HT} = 0.40 \times 2.062 \times 12.714 / 2.864 = 3.66$ m²
+* **Tail.** With $C_\text{HT} = 0.40$ and the tail arm of 2.924 m, $S_\text{HT} = 0.40 \times 2.062 \times 12.714 / 2.924 = 3.59$ m²
   (Eq. 6.28). The vertical tail is sized with the same arm, so its recomputed coefficient is 0.085, below the
   Table 6.4 value of 0.09, because the fin's own arm is a little shorter than the horizontal tail's.
 * **Fuel.** 757 kg at 800 kg/m³ plus 3 % is 0.975 m³; the wing tank holds only 0.326 m³ of it (a 5 % thick, low-aspect-ratio wing), so
@@ -51,8 +51,11 @@ How each stage got there:
 * **Area rule.** Applied because the dash Mach is 1.2: the fuselage is waisted to the 80 % limit of the section area
   (the minimum scale is 0.800, the clamp), and the rms deviation from the Sears-Haack body is still 15 % of the peak
   area. The waist limit is reached and the match is still loose: the layout is a first-look contour, not a tuned area distribution.
-* **Gear.** The nose gear takes 8 % of the weight at the aft CG and 12.5 % at the forward CG; the tipback angle is 21.0 deg
-  against 15 deg needed, the overturn angle 57.4 deg against the 63 deg limit, so no gear note is raised.
+* **Gear.** The nose gear takes 8 % of the weight at the aft CG and 12.2 % at the forward CG; the tipback angle is 17.6 deg
+  against 15 deg needed, the overturn angle 62.0 deg against the 63 deg limit. The full gear check (the *Gear checks* table in
+  `oml-report.md`, 19 rows) also passes. The textbook placement gave a 1.19 m strut; the clearance rows of the table (inlet, fuselage and tail clearances
+  at the static, rotation and bottomed-strut cases) needed 1.38 m, which the automatic fix applied and the report notes
+  ("Gear fix: lengthen the struts ...").
 
 ## The airlifter
 
@@ -90,7 +93,8 @@ and a 20 t payload.
   the payload is carried well forward of the wing's mean chord, so the margin at the forward CG is 79 % of MAC. The CG range is
   2.4 m, 0.7 of the MAC: much wider than an aircraft can trim. The report prints the cases but does not fix them. To fix it, move the
   payload bay (a longer aft fuselage), or accept it as a result that shows the aircraft needs a different arrangement.
-* **Gear.** The check passes, but only because the wheelbase has been stretched to 21.5 m to cope with the wide CG range: the
+* **Gear.** The check passes (all 18 rows of the gear table; the automatic fix has nothing to change, because the placement
+  already uses the whole aft fuselage for the tail strike and the engine nacelles for the strut height), but only because the wheelbase has been stretched to 21.5 m to cope with the wide CG range: the
   nose gear carries 8 % at the aft CG and 19 % at the forward CG, just under the 20 % threshold. A narrower CG range would
   allow a much shorter wheelbase, so the long wheelbase is another symptom of the CG problem above.
 * **Area rule.** Not applied (dash Mach 0.72 is below 0.95); the analysis is in the report but the fuselage is not waisted.
