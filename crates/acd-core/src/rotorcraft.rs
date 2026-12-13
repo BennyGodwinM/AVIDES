@@ -785,3 +785,23 @@ cruise_range = 800000.0
         assert!(VtolProject::from_toml(&s).is_err());
     }
 }
+
+#[cfg(test)]
+mod example_tests {
+    use super::*;
+
+    #[test]
+    fn every_vtol_example_sizes() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples-vtol");
+        let mut n = 0;
+        for e in std::fs::read_dir(dir).unwrap() {
+            let path = e.unwrap().path();
+            let text = std::fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
+            let p = VtolProject::from_toml(&text).unwrap_or_else(|e| panic!("{path:?}: {e}"));
+            let s = size(&p).unwrap_or_else(|e| panic!("{path:?}: {e}"));
+            assert!(s.gross_mass_kg > p.masses.payload);
+            n += 1;
+        }
+        assert!(n >= 3);
+    }
+}
