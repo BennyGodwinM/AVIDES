@@ -263,3 +263,18 @@ fn installation_and_subsystems_reports_and_unevaluable_tables() {
     let h = html(&ReportInput::new(&p, &s, UnitSystem::Si));
     assert!(h.contains("Subsystems") && h.contains("Not evaluated"));
 }
+
+#[test]
+fn multimission_example_writes_csv_and_html_table() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/multimission_trainer.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let m = s.multimission.as_ref().expect("multimission");
+    assert!(m.csv().contains("\"Light strike\",false"));
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    assert!(html(&r).contains("Multi-mission envelope"));
+}
