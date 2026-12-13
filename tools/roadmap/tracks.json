@@ -119,6 +119,30 @@
     "avl",
     "xfoil",
     "stability"
+   ],
+   "steps": [
+    [
+     "AVL and XFOIL hooks",
+     "12-12",
+     "12-13",
+     [
+      123
+     ]
+    ],
+    [
+     "OpenVSP hook",
+     "12-13",
+     "12-16",
+     [
+      149
+     ]
+    ],
+    [
+     "Static stability outputs",
+     "12-14",
+     "12-17",
+     []
+    ]
    ]
   },
   {
@@ -140,6 +164,30 @@
     "pycycle",
     "dymos",
     "openconcept"
+   ],
+   "steps": [
+    [
+     "Framework and OpenAeroStruct",
+     "12-12",
+     "12-15",
+     [
+      128
+     ]
+    ],
+    [
+     "Honest pyOptSparse/IPOPT handling",
+     "12-13",
+     "12-15",
+     [
+      146
+     ]
+    ],
+    [
+     "pyCycle, Dymos, OpenConcept",
+     "12-15",
+     "12-18",
+     []
+    ]
    ]
   },
   {
@@ -159,6 +207,36 @@
    "keywords": [
     "oml",
     "outer mold"
+   ],
+   "steps": [
+    [
+     "Core: automatic layout to OML",
+     "12-12",
+     "12-16",
+     [
+      138
+     ]
+    ],
+    [
+     "CLI: acd oml and project table",
+     "12-13",
+     "12-16",
+     [
+      151
+     ]
+    ],
+    [
+     "Exports: 3-view, STEP, IGES, .vsp3, STL",
+     "12-15",
+     "12-18",
+     []
+    ],
+    [
+     "Guided mode in the UI",
+     "12-16",
+     "12-18",
+     []
+    ]
    ]
   },
   {
@@ -177,6 +255,34 @@
     "vtol",
     "vertical-lift",
     "tilt"
+   ],
+   "steps": [
+    [
+     "Vertical-lift sizing core and acd vtol",
+     "12-12",
+     "12-15",
+     [
+      129
+     ]
+    ],
+    [
+     "Tilt-rotor and mixed rotor/wing layouts",
+     "12-15",
+     "12-17",
+     []
+    ],
+    [
+     "Mil and FAR/CS 27/29 requirement sets",
+     "12-15",
+     "12-18",
+     []
+    ],
+    [
+     "UI and guide",
+     "12-17",
+     "12-18",
+     []
+    ]
    ]
   },
   {
@@ -197,6 +303,32 @@
     "review package",
     "scripting",
     "plugin"
+   ],
+   "steps": [
+    [
+     "Mission editor",
+     "12-12",
+     "12-16",
+     [
+      134
+     ]
+    ],
+    [
+     "PDR/CDR review packages",
+     "12-13",
+     "12-16",
+     [
+      152
+     ]
+    ],
+    [
+     "Python scripting API and plugin SDK",
+     "12-13",
+     "12-17",
+     [
+      153
+     ]
+    ]
    ]
   },
   {
@@ -223,6 +355,48 @@
     "propulsion integration",
     "noise",
     "emission"
+   ],
+   "steps": [
+    [
+     "V-n and gust loads",
+     "12-12",
+     "12-15",
+     [
+      135
+     ]
+    ],
+    [
+     "Wing box and fuselage shell",
+     "12-13",
+     "12-16",
+     [
+      158
+     ]
+    ],
+    [
+     "Fuel system and CG travel",
+     "12-13",
+     "12-17",
+     [
+      157
+     ]
+    ],
+    [
+     "Propulsion integration",
+     "12-13",
+     "12-17",
+     [
+      150
+     ]
+    ],
+    [
+     "Noise and emissions",
+     "12-13",
+     "12-17",
+     [
+      160
+     ]
+    ]
    ]
   },
   {
@@ -243,6 +417,38 @@
     "traceability",
     "learning",
     "tutorial"
+   ],
+   "steps": [
+    [
+     "Compliance matrix core",
+     "12-12",
+     "12-15",
+     [
+      137
+     ]
+    ],
+    [
+     "Panel and CLI",
+     "12-13",
+     "12-16",
+     [
+      154
+     ]
+    ],
+    [
+     "Report traceability",
+     "12-13",
+     "12-16",
+     [
+      130
+     ]
+    ],
+    [
+     "In-app learning layer",
+     "12-15",
+     "12-18",
+     []
+    ]
    ]
   },
   {
@@ -281,6 +487,54 @@
     "macos",
     "mac ",
     "dmg"
+   ],
+   "steps": [
+    [
+     "Foundations: dialogs, config dir, Cmd keys, CI",
+     "12-12",
+     "12-15",
+     [
+      131
+     ]
+    ],
+    [
+     "App bundle and dmg packaging",
+     "12-13",
+     "12-16",
+     [
+      140
+     ]
+    ],
+    [
+     "Bundle SU2, Gmsh, find Homebrew tools",
+     "12-13",
+     "12-16",
+     [
+      142
+     ]
+    ],
+    [
+     "Auto-updater for macOS",
+     "12-13",
+     "12-16",
+     [
+      143
+     ]
+    ],
+    [
+     "Menu bar, system theme, file open",
+     "12-13",
+     "12-17",
+     [
+      156
+     ]
+    ],
+    [
+     "Release and screenshots",
+     "12-17",
+     "12-19",
+     []
+    ]
    ]
   },
   {
@@ -304,6 +558,54 @@
     "ipad",
     "ios",
     "touch mode"
+   ],
+   "steps": [
+    [
+     "Scaffold: egui on Metal, simulator CI",
+     "12-12",
+     "12-14",
+     [
+      133
+     ]
+    ],
+    [
+     "Touch UI: 44 pt targets, drawer",
+     "12-13",
+     "12-16",
+     [
+      148
+     ]
+    ],
+    [
+     "Native Rust optimizer",
+     "12-13",
+     "12-16",
+     [
+      159
+     ]
+    ],
+    [
+     "In-process OpenMDAO via CPython",
+     "12-13",
+     "12-17",
+     [
+      147
+     ]
+    ],
+    [
+     "SU2 and Gmsh for iOS",
+     "12-13",
+     "12-18",
+     [
+      139
+     ]
+    ],
+    [
+     "Device test, screenshots, TestFlight notes",
+     "12-17",
+     "12-19",
+     []
+    ]
    ]
   },
   {
