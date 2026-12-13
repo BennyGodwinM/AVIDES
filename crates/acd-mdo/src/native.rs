@@ -117,6 +117,42 @@ fn json_slot<'a>(v: &'a mut Value, path: &str) -> Option<&'a mut Value> {
     Some(cur)
 }
 
+/// Dimension of a project parameter, so bounds can be written with units (`"5000 ft"`).
+fn param_dim(path: &str) -> Option<acd_core::units::Dim> {
+    use acd_core::units::Dim;
+    let parts: Vec<&str> = path.split('.').collect();
+    let key = *parts.last()?;
+    match (*parts.first()?, key) {
+        ("constraints", "altitude" | "distance" | "obstacle_height") => Some(Dim::Length),
+        ("constraints", "speed" | "rate" | "ps") => Some(Dim::Speed),
+        ("mission", "range" | "altitude") => Some(Dim::Length),
+        ("mission", "speed") => Some(Dim::Speed),
+        ("mission", "sfc") => Some(Dim::Sfc),
+        ("mission", "endurance" | "duration") => Some(Dim::Time),
+        ("masses", "payload") => Some(Dim::Mass),
+        _ if path == "weight_model.reference_wing_loading" => Some(Dim::WingLoading),
+        _ => None,
+    }
+}
+
+/// A numeric bound, or a string with units for parameters that have a dimension.
+fn bound(d: &Value, key: &str, path: &str) -> Result<f64, String> {
+    match d.get(key) {
+        Some(Value::Number(n)) => n
+            .as_f64()
+            .ok_or_else(|| format!("design variable '{path}': bad {key}")),
+        Some(Value::String(t)) => match param_dim(path) {
+            Some(dim) => acd_core::units::parse_quantity(t, dim)
+                .map_err(|e| format!("design variable '{path}' {key}: {e}")),
+            None => t
+                .trim()
+                .parse()
+                .map_err(|_| format!("design variable '{path}': {key} '{t}' needs a number (this parameter has no unit)")),
+        },
+        _ => Err(format!("design variable '{path}' needs a {key} bound")),
+    }
+}
+
 fn parse_dvs(p: &Project, opts: &Value) -> Result<Vec<Dv>, String> {
     let Some(list) = opts.get("design_variables").and_then(Value::as_array) else {
         return Ok(vec![]);
@@ -128,15 +164,7 @@ fn parse_dvs(p: &Project, opts: &Value) -> Result<Vec<Dv>, String> {
             .get("param")
             .and_then(Value::as_str)
             .ok_or("design variable without a param")?;
-        let (lo, hi) = (
-            d.get("lower").and_then(Value::as_f64),
-            d.get("upper").and_then(Value::as_f64),
-        );
-        let (Some(lo), Some(hi)) = (lo, hi) else {
-            return Err(format!(
-                "design variable '{path}': bounds with units need the Python engine"
-            ));
-        };
+        let (lo, hi) = (bound(d, "lower", path)?, bound(d, "upper", path)?);
         if lo >= hi {
             return Err(format!("design variable '{path}' needs lower < upper"));
         }
@@ -972,6 +1000,19 @@ fn study_rows(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bounds_accept_units() {
+        let d = json!({"param": "constraints.0.altitude", "lower": "1000 ft", "upper": 2000.0});
+        assert!((bound(&d, "lower", "constraints.0.altitude").unwrap() - 304.8).abs() < 1e-9);
+        assert_eq!(
+            bound(&d, "upper", "constraints.0.altitude").unwrap(),
+            2000.0
+        );
+        let e = json!({"lower": "3 ft"});
+        assert!(bound(&e, "lower", "aero.cd0").is_err());
+        assert!(bound(&json!({}), "upper", "aero.cd0").is_err());
+    }
 
     #[test]
     fn matches_rust_envelope_optimum() {
