@@ -18,6 +18,16 @@ Exit status is 0 on success and 1 on error; errors are printed to standard error
 :language: text
 ```
 
+(cli-acd-compliance)=
+### `acd compliance`
+
+`acd compliance project.toml [--format text|csv|json] [--units si|imperial]` solves the project
+and prints the compliance matrix: every requirement with its source and basis, the loading it
+demands at the design wing loading, the loading the design provides, the margin and a status
+(`pass`, `pass (sizing)` for the requirement that sizes the design, or `FAIL`). The first line
+reads `N of M met`. CSV and JSON are always in SI. The same matrix is the first view of the
+Requirements tab in the desktop app.
+
 (cli-acd-run)=
 ### `acd review`
 
