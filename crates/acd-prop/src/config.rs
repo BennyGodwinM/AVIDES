@@ -79,6 +79,35 @@ pub struct PropFile {
     pub points: Vec<Point>,
     #[serde(default)]
     pub constant_speed: bool,
+    #[serde(default)]
+    pub noise: NoiseInput,
+}
+
+/// `[noise]`: observer arc for tonal and broadband noise, and the certification check.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct NoiseInput {
+    /// Arc radius from the hub, m.
+    pub distance_m: f64,
+    /// Name of the `[[points]]` entry the noise is computed at (default: the design point).
+    pub point: Option<String>,
+    pub harmonics: usize,
+    /// Maximum take-off mass for the FAR 36 App. G and ICAO Annex 16 limits, kg.
+    pub mtow_kg: Option<f64>,
+    /// Overhead height for the flyover level, m (default 300 m, the ICAO Chapter 6 height).
+    pub flyover_height_m: f64,
+}
+
+impl Default for NoiseInput {
+    fn default() -> Self {
+        NoiseInput {
+            distance_m: 30.0,
+            point: None,
+            harmonics: 6,
+            mtow_kg: None,
+            flyover_height_m: 300.0,
+        }
+    }
 }
 
 impl PropFile {

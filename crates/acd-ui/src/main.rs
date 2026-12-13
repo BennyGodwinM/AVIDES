@@ -7,6 +7,7 @@ mod tab_editor;
 mod tab_mdo;
 mod tab_overview;
 mod tab_pareto;
+mod tab_prop;
 mod tab_report;
 mod tab_requirements;
 mod tab_tools;
@@ -57,11 +58,12 @@ enum Tab {
     Pareto,
     Optimizer,
     Tools,
+    Propeller,
     Report,
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 10] = [
+    const ALL: [(Tab, &'static str); 11] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
@@ -71,6 +73,7 @@ impl Tab {
         (Tab::Pareto, "Trade study"),
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
+        (Tab::Propeller, "Propeller"),
         (Tab::Report, "Reports"),
     ];
 }
@@ -118,6 +121,7 @@ struct App {
     mdo: tab_mdo::State,
     updater: updater::Updater,
     tools: tab_tools::State,
+    prop: tab_prop::State,
     report: tab_report::State,
     requirements: tab_requirements::State,
     overview: tab_overview::State,
@@ -141,6 +145,7 @@ impl App {
             Some("pareto") => Tab::Pareto,
             Some("mdo") => Tab::Optimizer,
             Some("tools") => Tab::Tools,
+            Some("propeller") => Tab::Propeller,
             Some("report") => Tab::Report,
             Some("editor") => Tab::Editor,
             Some("requirements") => Tab::Requirements,
@@ -172,6 +177,7 @@ impl App {
             mdo: Default::default(),
             updater: updater::Updater::start(std::env::var_os("ACD_UI_SELFTEST").is_some()),
             tools: Default::default(),
+            prop: Default::default(),
             report: Default::default(),
             requirements: Default::default(),
             overview: Default::default(),
@@ -810,6 +816,7 @@ impl eframe::App for App {
         let p = theme::pal(ctx);
         let mut jump = None;
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
+        let mut eta_apply: Option<f64> = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
             let k = ((now - self.tab_since) / TAB_FADE_S).clamp(0.0, 1.0);
@@ -871,6 +878,12 @@ impl eframe::App for App {
                                 cfd_apply = Some(polar);
                             }
                         }
+                        Tab::Propeller => {
+                            tab_prop::show(&mut self.prop, ui, &c);
+                            if let Some(e) = self.prop.take_eta() {
+                                eta_apply = Some(e);
+                            }
+                        }
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
                         Tab::Requirements => tab_requirements::show(&mut self.requirements, ui, &c),
                         _ => {}
@@ -880,6 +893,18 @@ impl eframe::App for App {
         });
         if let Some(t) = jump {
             self.goto(t, now);
+        }
+        if let Some(e) = eta_apply {
+            if let acd_core::propulsion::Propulsion::Propeller { eta, .. } =
+                &mut self.project.propulsion
+            {
+                *eta = (e * 1000.0).round() / 1000.0;
+                self.status = format!(
+                    "Propeller efficiency set to {:.3} from the propeller design",
+                    *eta
+                );
+                self.dirty = true;
+            }
         }
         if let Some(polar) = cfd_apply {
             self.status = format!(

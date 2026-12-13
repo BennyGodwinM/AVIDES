@@ -181,6 +181,7 @@ pub fn directivity(
 
 /// Gutin's static formula for the rms pressure (Pa) of harmonic `m` (loading only), for tests and
 /// quick checks. `theta` from the axis; effective radius 0.8 R.
+#[allow(clippy::too_many_arguments)]
 pub fn gutin_rms(
     b: usize,
     m: usize,

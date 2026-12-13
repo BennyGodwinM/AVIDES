@@ -100,3 +100,12 @@ sign. Tolerances sit just above the observed errors, they were not tuned.
   static CT of about 0.11 could be added but the solver is in the same stalled regime).
 - The polar is a generic model, not measured sections. Absolute agreement is therefore a statement
   about the whole model (polar plus BEMT), not about the BEMT alone.
+
+## Update: rotational stall delay
+
+After this comparison the BEMT gained a Snel stall-delay correction (`cl += 3 (c/r)^2 (cl_inviscid
+- cl)` where the section has stalled). Re-running the sensitivity sweep with the default tuning
+shows the low-J (J <= 0.35) thrust error of the 14x13 falling to about 39 percent and of the 10x6
+to about 13 percent, and the high-J errors staying at about 11 and 4 percent. The tests assert the
+current numbers. Static thrust and a general-aviation propeller are still not validated against
+measurements.

@@ -9,6 +9,7 @@
 //!
 //! Everything is SI unless a name says otherwise (`rpm`, `*_deg`).
 pub mod acoustics;
+pub mod analysis;
 pub mod bemt;
 pub mod blade;
 pub mod config;

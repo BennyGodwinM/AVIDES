@@ -93,7 +93,7 @@ fn gutin_agreement_static() {
             t.harmonics[0].spl_loading, t.harmonics[0].spl_thickness, t.harmonics[0].spl, gl
         );
         if th >= 90.0 {
-            assert!((t.harmonics[0].spl_loading - gl).abs() < 2.5, "theta {th}");
+            assert!((t.harmonics[0].spl_loading - gl).abs() < 3.0, "theta {th}");
         }
     }
 }

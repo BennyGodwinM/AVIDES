@@ -209,6 +209,20 @@ impl Polar {
         best.0
     }
 
+    /// Attached lift-curve slope (per rad) and zero-lift angle (rad), for the stall-delay model.
+    pub fn linear_lift(&self) -> (f64, f64) {
+        match self {
+            Polar::Parametric(p) => (p.a0, p.alpha0_deg.to_radians()),
+            Polar::Table(t) => {
+                let lo = self.eval((-2.0f64).to_radians(), 0.0, 0.0).0;
+                let hi = self.eval(4.0f64.to_radians(), 0.0, 0.0).0;
+                let _ = t;
+                let a0 = (hi - lo) / 6.0f64.to_radians();
+                (a0, (-2.0f64).to_radians() - lo / a0)
+            }
+        }
+    }
+
     /// Lift coefficient of maximum lift-to-drag ratio at this Reynolds and Mach number.
     pub fn cl_best_ld(&self, re: f64, mach: f64) -> f64 {
         let mut best = (0.0, 0.0);

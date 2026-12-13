@@ -24,6 +24,7 @@ version = "0.2.4"
 dependencies = [
  "acd-core",
  "acd-mdo",
+ "acd-prop",
  "acd-report",
  "acd-tools",
  "acd-update",
@@ -116,6 +117,7 @@ version = "0.2.4"
 dependencies = [
  "acd-core",
  "acd-mdo",
+ "acd-prop",
  "acd-report",
  "acd-requirements",
  "acd-tools",

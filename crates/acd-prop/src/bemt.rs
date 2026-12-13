@@ -121,7 +121,14 @@ fn element(inp: &Inputs, r: f64, dr: f64, chord: f64, beta: f64, tc: f64) -> Ele
         let mach = w_est / c.sound_speed;
         let resid = |phi: f64| -> (f64, f64, f64, f64, f64, f64, f64) {
             let alpha = beta - phi;
-            let (cl, cd) = inp.prop.polar.eval(alpha, re, mach);
+            let (mut cl, cd) = inp.prop.polar.eval(alpha, re, mach);
+            // Rotational stall delay (Snel et al.): spanwise flow raises post-stall lift near the
+            // root, cl += 3 (c/r)^2 (cl_inviscid - cl), applied only where the section has stalled.
+            let (a0, al0) = inp.prop.polar.linear_lift();
+            let cl_inv = a0 * (alpha - al0);
+            if cl_inv > cl && cl_inv > 0.0 {
+                cl += (3.0 * (chord / r).powi(2)).min(1.0) * (cl_inv - cl);
+            }
             let (sp, cp) = (phi.sin(), phi.cos());
             let f = prandtl(b, r, rt, rh, phi);
             let cn = cl * cp - cd * sp;
