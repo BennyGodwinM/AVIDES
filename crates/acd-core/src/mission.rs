@@ -27,6 +27,37 @@ pub enum Segment {
         endurance: Time,
         sfc: Sfc,
     },
+    /// Climb and acceleration to Mach `mach` from Mach 0.1 (Raymer Eqs. 6.9/6.10).
+    Climb { name: String, mach: f64 },
+    /// Combat or dash at constant thrust ratio `T/W` (of the current weight):
+    /// `dW/dt = -c T`, so `W_end/W_start = exp(-c (T/W) t)`.
+    Combat {
+        name: String,
+        duration: Time,
+        thrust_ratio: f64,
+        sfc: Sfc,
+    },
+    /// Hover (VTOL): thrust equals weight times `thrust_ratio` (default 1), same burn law as combat.
+    Hover {
+        name: String,
+        duration: Time,
+        #[serde(default = "one")]
+        thrust_ratio: f64,
+        sfc: Sfc,
+    },
+}
+
+fn one() -> f64 {
+    1.0
+}
+
+/// Raymer's climb-and-accelerate weight fraction at Mach `m` (Eqs. 6.9 and 6.10).
+pub fn raymer_climb_fraction(m: f64) -> f64 {
+    if m < 1.0 {
+        1.0065 - 0.0325 * m
+    } else {
+        0.991 - 0.007 * m - 0.01 * m * m
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -80,6 +111,23 @@ pub fn fuel_fraction(segments: &[Segment], aero: &Aero, ws: f64, reserve: f64) -
                 let ld = 0.5 / (aero.cd0 * aero.k1).sqrt();
                 (name.clone(), (-endurance.0 * sfc.0 / ld).exp(), Some(ld))
             }
+            Segment::Climb { name, mach } => (name.clone(), raymer_climb_fraction(*mach), None),
+            Segment::Combat {
+                name,
+                duration,
+                thrust_ratio,
+                sfc,
+            }
+            | Segment::Hover {
+                name,
+                duration,
+                thrust_ratio,
+                sfc,
+            } => (
+                name.clone(),
+                (-sfc.0 * thrust_ratio * duration.0).exp(),
+                None,
+            ),
         };
         beta *= frac;
         out.push(SegmentResult {
@@ -99,6 +147,42 @@ pub fn fuel_fraction(segments: &[Segment], aero: &Aero, ws: f64, reserve: f64) -
 mod tests {
     use super::*;
     use crate::units::Qty;
+
+    #[test]
+    fn climb_and_burn_segments() {
+        let aero = Aero {
+            cd0: 0.02,
+            k1: 0.08,
+            k2: 0.0,
+            cl_max_clean: 1.4,
+            cl_max_takeoff: 1.8,
+            cl_max_landing: 2.2,
+            delta_cd0_takeoff: 0.0,
+        };
+        let seg = vec![
+            Segment::Climb {
+                name: "c".into(),
+                mach: 0.8,
+            },
+            Segment::Combat {
+                name: "b".into(),
+                duration: Qty(120.0),
+                thrust_ratio: 0.8,
+                sfc: Qty(1.8 / 3600.0),
+            },
+            Segment::Hover {
+                name: "h".into(),
+                duration: Qty(60.0),
+                thrust_ratio: 1.0,
+                sfc: Qty(0.5 / 3600.0),
+            },
+        ];
+        let r = fuel_fraction(&seg, &aero, 3000.0, 1.0);
+        // Raymer: Mach 0.1-0.8 is about 0.9805.
+        assert!((r.segments[0].fraction - 0.9805).abs() < 1e-3);
+        assert!((r.segments[1].fraction - (-1.8 / 3600.0 * 0.8 * 120.0f64).exp()).abs() < 1e-12);
+        assert!((r.segments[2].fraction - (-0.5 / 3600.0 * 60.0f64).exp()).abs() < 1e-12);
+    }
 
     #[test]
     fn breguet_matches_hand_calc() {

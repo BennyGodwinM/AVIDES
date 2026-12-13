@@ -284,6 +284,29 @@ impl Project {
                         ));
                     }
                 }
+                Segment::Climb { name, mach } => {
+                    if !(*mach > 0.0 && *mach < 5.0) {
+                        return bad(&format!("mission segment '{name}' needs 0 < mach < 5"));
+                    }
+                }
+                Segment::Combat {
+                    name,
+                    duration,
+                    thrust_ratio,
+                    sfc,
+                }
+                | Segment::Hover {
+                    name,
+                    duration,
+                    thrust_ratio,
+                    sfc,
+                } => {
+                    if !(duration.0 >= 0.0) || !(sfc.0 > 0.0) || !(*thrust_ratio > 0.0) {
+                        return bad(&format!(
+                            "mission segment '{name}' needs duration >= 0, thrust_ratio > 0 and sfc > 0"
+                        ));
+                    }
+                }
             }
         }
         self.weight_model
