@@ -9,6 +9,9 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
+### Added
+- OpenMDAO analysis tools framework (`python -m acd_mdo --tools`, `--tool NAME project.toml`, stdin requests with a `tool` key) and the first tool, OpenAeroStruct: coupled aero-structural wing analysis and twist/thickness optimization on the sized design, reporting k1, span efficiency, cruise L/D, deflection and a wing mass per area to compare with the sizing assumption. The Python loader now accepts the `[tools]` table. See docs/analysis-tools.md.
+
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
 
 ### Added
