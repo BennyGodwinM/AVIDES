@@ -94,6 +94,10 @@ All exports come from the same airframe model, so they agree with each other and
 | **IGES** (library: `export::iges`) | IGES 5.3, each triangle an Entity 128 degree 1 by 1 patch | A **surface set**, not a solid: patches a CAD system can sew. Use STEP when you need a solid. |
 | **OpenVSP script** (library: `export::vsp`) | An AngelScript `.vspscript` that rebuilds one `WING` per surface, one `FUSELAGE` per body, one `PROP` per rotor, then writes the `.vsp3` | {bdg-info}`partial` The API names follow the public OpenVSP scripting documentation, but the script has not been run against OpenVSP. A `.vsp3` file is not written directly; let OpenVSP write it by running the script. Gear, compartments and mass items appear only as comments. |
 
+### Propeller blades
+
+By default a propeller or tilt rotor is a flat disk in the meshes. Add `[oml] propeller = "prop.toml"` (path relative to the project file, same format as `acd prop`) and `acd oml` designs that propeller and meshes `blade_count` blades from its stations instead: an airfoil-like lens per station with the station thickness ratio, chord and twist about the quarter-chord line, placed around the rotor axis (also at the tilt angle). Each blade is a closed shell, so STL, STEP and IGES stay valid. If the airframe rotor radius differs from the propeller design, the blades are scaled uniformly (radius, chord, thickness) so the tip lands on the airframe radius, and the report notes say so; the airframe blade count is used. Not modelled: hub, spinner, blade root fillets. The library does no file IO: pass a `blades::BladeSet` (for example from `blade.json`, schema `acd-prop-blade/1`) to `Design::set_propeller`.
+
 ## Checking the result
 
 1. Open the notes in `oml-report.md`. A failed check is spelled out.
