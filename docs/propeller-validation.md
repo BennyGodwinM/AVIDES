@@ -101,7 +101,7 @@ sign. Tolerances sit just above the observed errors, they were not tuned.
 - The polar is a generic model, not measured sections. Absolute agreement is therefore a statement
   about the whole model (polar plus BEMT), not about the BEMT alone.
 
-## Update: rotational stall delay
+## Update: rotational augmentation
 
 After this comparison the BEMT gained a Snel stall-delay correction (`cl += 3 (c/r)^2 (cl_inviscid
 - cl)` where the section has stalled). Re-running the sensitivity sweep with the default tuning
@@ -109,3 +109,9 @@ shows the low-J (J <= 0.35) thrust error of the 14x13 falling to about 39 percen
 to about 13 percent, and the high-J errors staying at about 11 and 4 percent. The tests assert the
 current numbers. Static thrust and a general-aviation propeller are still not validated against
 measurements.
+
+The Snel correction was then replaced by Du and Selig (1998), which also relieves drag. Max
+low-J (J <= 0.35) thrust errors with the default tuning: no correction 57 percent (14x13) and 27
+percent (10x6); Snel 39 and 13; Du-Selig 36 and 12. The remaining low-J gap of the high-pitch
+14x13 is dominated by the post-stall section data (the flat-plate model after stall), not by
+rotation, so measured or XFOIL-extended polars are the next lever.

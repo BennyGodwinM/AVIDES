@@ -61,6 +61,19 @@ def rust(example: Path, method: str | None, tmp: Path) -> dict:
     }
 
 
+def vtol_fixture(example: Path) -> dict:
+    """Rust `acd vtol --json` solution and `--sweep` table for one examples-vtol project, with the parsed project."""
+    try:
+        import tomllib
+    except ModuleNotFoundError:
+        import tomli as tomllib  # type: ignore
+    acd = str(ROOT / "target" / "release" / f"acd{EXE}")
+    sol = json.loads(subprocess.run([acd, "vtol", str(example), "--json"], check=True, capture_output=True, text=True).stdout)
+    table = subprocess.run([acd, "vtol", str(example), "--sweep", "100,1200"], check=True, capture_output=True, text=True).stdout.strip().splitlines()[1:]
+    rows = [[None if x.strip() == "-" else float(x) for x in line.split(",")] for line in table]
+    return {"source": example.name, "project": tomllib.loads(example.read_text(encoding="utf-8")), "solution": sol, "sweep_100_1200": rows}
+
+
 def main() -> int:
     out = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else OUT
     subprocess.run(["cargo", "build", "-q", "--release", "-p", "acd", "-p", "acd-mdo"], cwd=ROOT, check=True)
@@ -80,6 +93,14 @@ def main() -> int:
         name = example.stem + (f"__{method}" if method else "")
         (out / f"{name}.json").write_text(json.dumps(g, indent=1) + "\n", encoding="utf-8", newline="\n")
         print(f"wrote {name}")
+    # Vertical-lift fixtures live in a vtol/ subfolder so the fixed-wing parity glob above is untouched.
+    vout = out / "vtol"
+    vout.mkdir(parents=True, exist_ok=True)
+    for old in vout.glob("*.json"):
+        old.unlink()
+    for example in sorted((ROOT / "examples-vtol").glob("*.toml")):
+        (vout / f"{example.stem}.json").write_text(json.dumps(vtol_fixture(example), indent=1) + "\n", encoding="utf-8", newline="\n")
+        print(f"wrote vtol/{example.stem}")
     return 0
 
 
