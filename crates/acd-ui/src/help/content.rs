@@ -1105,6 +1105,7 @@ pub const TOPICS: &[Topic] = &[
         pitfalls: "Snapshots are separate from undo: undo steps are lost when you close the app, snapshots are not. A project that was never saved keeps its snapshots in your config folder until you save it.",
         source: "docs/workflow/versions.md.",
         related: &["versions.compare", "versions.causes"],
+        doc: "workflow/versions.md",
         ..E
     },
     Topic {
@@ -1160,6 +1161,7 @@ pub const TOPICS: &[Topic] = &[
         effect: "Each change is replayed from A towards B and undone from B, and the two estimates are averaged. The bars of the waterfall add up from A to B; the hatched bar is the interaction between inputs (a heavier payload costs more at higher drag), so the shares plus that bar always equal the total. With two changes the split is exact.",
         pitfalls: "A large hatched bar means the inputs interact strongly and no single input explains the change. A share marked infeasible means that input alone breaks the design. With many changes the replays are merged by constraint or section.",
         related: &["versions.compare"],
+        doc: "workflow/versions.md",
         ..E
     },
     // ---- Reference -------------------------------------------------------------------

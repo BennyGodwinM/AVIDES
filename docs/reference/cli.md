@@ -117,6 +117,10 @@ scaled to your numbers. See [Start from an aircraft class](../examples/short/sta
 :language: text
 ```
 
+:::{admonition} Versioning
+`acd snapshot` (save, list, show, restore, delete, rename, tag, resolve) and `acd diff` are described on [Versions and comparison](../workflow/versions.md).
+:::
+
 (cli-acd-mdo)=
 ## `acd-mdo`
 
