@@ -22,6 +22,7 @@
 
 pub mod airfoil;
 pub mod arearule;
+pub mod blades;
 pub mod design;
 pub mod export;
 pub mod gear;

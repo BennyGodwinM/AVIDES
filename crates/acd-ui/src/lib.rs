@@ -19,6 +19,7 @@ mod tab_report;
 mod tab_requirements;
 mod tab_tools;
 mod tab_uncertainty;
+mod tab_versions;
 mod theme;
 mod touch;
 #[cfg(not(target_arch = "wasm32"))]
@@ -85,10 +86,11 @@ enum Tab {
     Layout,
     Report,
     Learn,
+    Versions,
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 15] = [
+    const ALL: [(Tab, &'static str); 16] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
@@ -104,6 +106,7 @@ impl Tab {
         (Tab::Layout, "Layout / OML"),
         (Tab::Report, "Reports"),
         (Tab::Learn, "Learn"),
+        (Tab::Versions, "Versions"),
     ];
 
     /// Tabs shown in the tab bar. The optimizer and external-tool tabs start Python and other
@@ -161,6 +164,7 @@ struct App {
     view: surface3d::View,
     surface_pick: Option<(f64, f64)>,
     pareto: tab_pareto::State,
+    versions: tab_versions::State,
     uncertainty: tab_uncertainty::State,
     mdo: tab_mdo::State,
     updater: updater::Updater,
@@ -194,19 +198,23 @@ struct App {
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let mut project = Project::from_toml(EXAMPLE).expect("bundled example is valid");
-        // Screenshot and demo aid: ACD_UI_PROJECT=<file.toml> starts with that project.
-        if let Some(p) = std::env::var_os("ACD_UI_PROJECT") {
-            match std::fs::read_to_string(&p)
-                .map_err(|e| e.to_string())
-                .and_then(|t| Project::from_toml(&t).map_err(|e| e.to_string()))
-            {
-                Ok(loaded) => project = loaded,
-                Err(e) => eprintln!("ACD_UI_PROJECT: {e}"),
+        // Screenshot and demo aid: ACD_UI_PROJECT=<file.toml> starts with that project. A file that
+        // cannot be loaded is reported in the status bar (and on stderr), never silently ignored.
+        let mut env_status = None;
+        match env_project(std::env::var_os("ACD_UI_PROJECT").as_deref()) {
+            EnvProject::Unset => {}
+            EnvProject::Loaded(loaded, msg) => {
+                project = *loaded;
+                env_status = Some(msg);
+            }
+            EnvProject::Failed(msg) => {
+                eprintln!("{msg}");
+                env_status = Some(msg);
             }
         }
         let mut tab = Tab::Overview;
         let mut path_text = String::new();
-        let mut status = "Example project loaded.".to_string();
+        let mut status = env_status.unwrap_or_else(|| "Example project loaded.".to_string());
         // Browser: pick up where the last visit left off.
         #[cfg(target_arch = "wasm32")]
         if let Some(p) =
@@ -277,6 +285,7 @@ impl App {
             view: surface3d::View::default(),
             surface_pick: None,
             pareto: Default::default(),
+            versions: Default::default(),
             uncertainty: Default::default(),
             mdo: Default::default(),
             updater: updater::Updater::start(
@@ -1362,6 +1371,11 @@ impl eframe::App for App {
         let busy = self
             .solve_started
             .is_some_and(|t| t.elapsed().as_millis() > 120);
+        if tab_versions::shortcut_pressed(ctx) {
+            self.status = self
+                .versions
+                .quick_snapshot(&self.project, self.units, &self.path_text);
+        }
         if self.solving && !busy {
             ctx.request_repaint_after(std::time::Duration::from_millis(130));
         }
@@ -1400,6 +1414,7 @@ impl eframe::App for App {
         let mut suggested: Option<(Project, String)> = None;
         let mut eta_apply: Option<f64> = None;
         let mut loads_action: Option<tab_loads::Action> = None;
+        let mut versions_action: Option<tab_versions::Action> = None;
         let mut unc_action = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
@@ -1477,6 +1492,10 @@ impl eframe::App for App {
                         }
                         Tab::Layout => oml_apply = tab_oml::show(&mut self.oml, ui, &c),
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
+                        Tab::Versions => {
+                            let sol = self.results.first().map(|r| &r.1);
+                            versions_action = tab_versions::show(&mut self.versions, ui, &self.project, sol, self.units, &self.path_text);
+                        }
                         Tab::Loads => loads_action = tab_loads::show(&mut self.loads, ui, &c),
                         Tab::Requirements => {
                             if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
@@ -1494,6 +1513,9 @@ impl eframe::App for App {
         }
         if let Some(a) = learn_req {
             self.learn_action(a, now);
+        }
+        if let Some(tab_versions::Action::Restore { project, label }) = versions_action {
+            self.set_project(*project, format!("Restored version \"{label}\""));
         }
         if let Some(tab_uncertainty::Action::SetSpec(spec)) = unc_action {
             if spec.write_to(&mut self.project).is_ok() {
@@ -1525,6 +1547,12 @@ impl eframe::App for App {
             self.dirty = true;
         }
         if let Some(polar) = cfd_apply {
+            self.versions.auto_snapshot(
+                &self.project,
+                self.units,
+                &self.path_text,
+                acd_versions::AutoReason::BulkEdit,
+            );
             self.status = format!(
                 "CFD polar applied: CD0 {:.4}, K1 {:.3}",
                 polar.cd0, polar.k1
@@ -1596,6 +1624,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "buildup" => StartArg::Tab(Tab::Buildup),
         "loads" => StartArg::Tab(Tab::Loads),
         "pareto" => StartArg::Tab(Tab::Pareto),
+        "versions" => StartArg::Tab(Tab::Versions),
         "uncertainty" => StartArg::Tab(Tab::Uncertainty),
         "mdo" => StartArg::Tab(Tab::Optimizer),
         "tools" => StartArg::Tab(Tab::Tools),
@@ -1613,6 +1642,34 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
 fn is_project_path(p: &std::path::Path) -> bool {
     p.extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("toml"))
+}
+
+/// Outcome of the `ACD_UI_PROJECT` environment variable at startup.
+#[derive(Debug)]
+enum EnvProject {
+    Unset,
+    /// The project and a status-bar message.
+    Loaded(Box<Project>, String),
+    /// Why the file could not be used; the bundled example stays loaded.
+    Failed(String),
+}
+
+fn env_project(path: Option<&std::ffi::OsStr>) -> EnvProject {
+    let Some(path) = path else {
+        return EnvProject::Unset;
+    };
+    let p = std::path::Path::new(path);
+    match read_project(p) {
+        Ok(project) => EnvProject::Loaded(
+            Box::new(project),
+            format!("Loaded {} (ACD_UI_PROJECT)", p.display()),
+        ),
+        Err(e) => EnvProject::Failed(format!(
+            "ACD_UI_PROJECT {} could not be loaded, showing the bundled example instead: {}",
+            p.display(),
+            e.replace('\n', " ")
+        )),
+    }
 }
 
 fn read_project(path: &std::path::Path) -> Result<Project, String> {
@@ -1716,6 +1773,41 @@ fn app_icon() -> egui::IconData {
 #[cfg(test)]
 mod start_tests {
     use super::*;
+
+    #[test]
+    fn bad_ui_project_is_reported_not_swallowed() {
+        let dir = std::env::temp_dir().join(format!("acd-ui-env-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // A fragment with only [loads] lacks the required tables (aero, propulsion, ...).
+        let frag = dir.join("fragment.toml");
+        std::fs::write(&frag, "name = \"x\"\n[loads]\nvc_eas_ms = 60.0\n").unwrap();
+        match env_project(Some(frag.as_os_str())) {
+            EnvProject::Failed(m) => {
+                assert!(
+                    m.contains("ACD_UI_PROJECT") && m.contains("fragment.toml"),
+                    "{m}"
+                );
+                assert!(m.contains("missing field `aero`"), "{m}");
+                assert!(m.contains("bundled example"), "{m}");
+            }
+            o => panic!("expected failure, got {o:?}"),
+        }
+        match env_project(Some(dir.join("nope.toml").as_os_str())) {
+            EnvProject::Failed(m) => assert!(m.contains("nope.toml"), "{m}"),
+            o => panic!("expected failure, got {o:?}"),
+        }
+        let ok = dir.join("ok.toml");
+        std::fs::write(&ok, include_str!("../../../examples/loads_light.toml")).unwrap();
+        match env_project(Some(ok.as_os_str())) {
+            EnvProject::Loaded(p, m) => {
+                assert!(p.loads.is_some());
+                assert!(m.starts_with("Loaded "), "{m}");
+            }
+            o => panic!("expected load, got {o:?}"),
+        }
+        assert!(matches!(env_project(None), EnvProject::Unset));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn argv_is_tab_or_path() {

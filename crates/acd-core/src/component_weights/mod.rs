@@ -22,6 +22,7 @@ pub mod raymer_fighter;
 pub mod raymer_ga;
 pub mod raymer_transport;
 pub mod roskam_part5;
+pub mod structures;
 pub mod torenbeek;
 
 use serde::{Deserialize, Serialize};
@@ -129,6 +130,8 @@ pub enum CwMethod {
     Nicolai,
     /// Nicolai section 20.2.2 (light utility aircraft).
     NicolaiLightUtility,
+    /// Wing box and fuselage shell from `structures.rs` (first pass, structure items only).
+    Structures,
 }
 
 impl CwMethod {
@@ -141,6 +144,7 @@ impl CwMethod {
             CwMethod::Torenbeek => "torenbeek",
             CwMethod::Nicolai => "nicolai",
             CwMethod::NicolaiLightUtility => "nicolai_light_utility",
+            CwMethod::Structures => "structures",
         }
     }
 }
@@ -175,6 +179,7 @@ const G0: f64 = 9.806_65;
 /// | `torenbeek` | `w_mto` (N) | `s_w` (m2) | `t_to` (N, jet only) |
 /// | `nicolai` | `w_to` (lb) | `s_w` (ft2) | none |
 /// | `nicolai_light_utility` | `w_to` (lb) | `s_w` (ft2) | none |
+/// | `structures` | `w_to` (lb) | `s_w` (ft2) | none |
 ///
 /// Thrust is `T/W * W0` at sea-level static; power is `P/W * W0`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -336,7 +341,7 @@ impl ComponentWeights {
                     set("t_to", installed);
                 }
             }
-            CwMethod::Nicolai | CwMethod::NicolaiLightUtility => {
+            CwMethod::Nicolai | CwMethod::NicolaiLightUtility | CwMethod::Structures => {
                 set("w_to", lb);
                 set("s_w", ft2);
             }
@@ -359,6 +364,21 @@ impl ComponentWeights {
         Ok(f(&i))
     }
 
+    fn run_try<T: serde::de::DeserializeOwned>(
+        &self,
+        f: impl Fn(&T) -> Result<Buildup, String>,
+    ) -> Result<Buildup, String> {
+        let i: T = toml::Value::Table(self.inputs.clone())
+            .try_into()
+            .map_err(|e| {
+                format!(
+                    "[component_weights.inputs] for method `{}`: {e}",
+                    self.method.name()
+                )
+            })?;
+        f(&i)
+    }
+
     /// Evaluate the buildup on the inputs as they stand (apply [`Self::with_sizing`] first).
     pub fn estimate(&self) -> Result<Buildup, String> {
         let b = match self.method {
@@ -369,6 +389,7 @@ impl ComponentWeights {
             CwMethod::Torenbeek => self.run(torenbeek::estimate)?,
             CwMethod::Nicolai => self.run(nicolai::estimate)?,
             CwMethod::NicolaiLightUtility => self.run(nicolai::estimate_light_utility)?,
+            CwMethod::Structures => self.run_try(structures::estimate)?,
         };
         if !b.total_lb().is_finite() {
             return Err(format!(
@@ -397,6 +418,9 @@ impl ComponentWeights {
             CwMethod::Nicolai => c.run::<nicolai::Inputs>(|_| Buildup::default()).map(drop),
             CwMethod::NicolaiLightUtility => c
                 .run::<nicolai::LightUtilityInputs>(|_| Buildup::default())
+                .map(drop),
+            CwMethod::Structures => c
+                .run::<structures::Inputs>(|_| Buildup::default())
                 .map(drop),
         }
     }
