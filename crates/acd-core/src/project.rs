@@ -45,6 +45,9 @@ pub struct Project {
     /// Optional component drag buildup; when present its CD0 and K1 replace `aero.cd0` and `aero.k1`.
     #[serde(default)]
     pub aero_buildup: Option<crate::aero_buildup::AeroBuildupSpec>,
+    /// Optional CFD polar (SU2 tool output); its CD0 and K1 win over `aero` and `aero_buildup`.
+    #[serde(default)]
+    pub aero_cfd: Option<crate::aero_cfd::AeroCfd>,
     pub propulsion: Propulsion,
     pub masses: Masses,
     /// Weight model; default `simple` keeps the original closure.
@@ -93,6 +96,10 @@ impl Project {
             let p = b.polar();
             a.cd0 = p.cd0;
             a.k1 = p.k1;
+        }
+        if let Some(c) = &self.aero_cfd {
+            a.cd0 = c.cd0;
+            a.k1 = c.k1;
         }
         a
     }
@@ -161,6 +168,7 @@ impl Project {
                 "tools",
                 "component_weights",
                 "aero_buildup",
+                "aero_cfd",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -179,6 +187,9 @@ impl Project {
 
     pub fn validate(&self) -> Result<(), ProjectError> {
         self.cost_inputs()?;
+        if let Some(c) = &self.aero_cfd {
+            c.validate().map_err(ProjectError::Invalid)?;
+        }
         let bad = |m: &str| Err(ProjectError::Invalid(m.to_string()));
         if !self.constraints.iter().any(|c| c.enabled) {
             return bad("at least one enabled constraint is required");
@@ -278,5 +289,23 @@ impl Project {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod aero_cfd_tests {
+    use super::*;
+
+    #[test]
+    fn cfd_polar_replaces_cd0_and_k1() {
+        let base = include_str!("../../../examples/fighter.toml");
+        let plain = Project::from_toml(base).unwrap();
+        let text = include_str!("../../../examples/aero_cfd_fighter.toml");
+        let p = Project::from_toml(text).unwrap();
+        let a = p.effective_aero();
+        assert_eq!((a.cd0, a.k1), (0.0185, 0.118));
+        assert_eq!(a.cl_max_clean, plain.aero.cl_max_clean);
+        let bad = text.replace("k1 = 0.118", "k1 = -1.0");
+        assert!(Project::from_toml(&bad).is_err());
     }
 }

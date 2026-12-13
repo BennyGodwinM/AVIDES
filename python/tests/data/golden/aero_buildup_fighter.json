@@ -53,6 +53,7 @@
    "misc_d_over_q": 0.01,
    "roughness": 6.34e-06
   },
+  "aero_cfd": null,
   "constraints": [
    {
     "altitude": 0.0,

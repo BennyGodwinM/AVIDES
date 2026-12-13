@@ -122,6 +122,13 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
             for a in &res.artifacts {
                 println!("  file: {}", a.display());
             }
+            if let (Some(cd0), Some(k1)) = (res.extra.get("cd0"), res.extra.get("k1")) {
+                println!("\nPaste into the project file to size with this CFD polar:\n[aero_cfd]\ncd0 = {cd0:.5}\nk1 = {k1:.5}");
+                if let Some(a) = res.extra.get("cl_alpha_per_deg") {
+                    println!("cl_alpha_per_deg = {a:.5}");
+                }
+                println!("source = \"{id} CFD polar\"");
+            }
             Ok(())
         }
     }
