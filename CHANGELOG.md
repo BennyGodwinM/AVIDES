@@ -11,6 +11,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ### Added
 - Vertical-lift sizing core (`acd_core::rotorcraft`) and `acd vtol project.toml [--sweep MIN,MAX] [--json]`: one airframe model with any mix of lifting, tilting and cruise-only rotor groups plus an optional wing, covering helicopters, compound, tiltrotors, tiltwings, lift+cruise eVTOL and multicopters. Hover and climb by momentum theory with figure of merit, edgewise forward flight (Glauert induced, profile, parasite), wing-borne cruise, OEI hover, gross-weight closure with fuel or battery energy, and a disk-loading sweep for the vertical-lift constraint diagram. Examples `examples-vtol/*.toml`.
+- Python mirror of the vertical-lift sizing (`acd_mdo.rotorcraft`): strict loader, power cases, weight closure and disk-loading sweep checked against `acd vtol --json` golden fixtures (`tests/data/golden/vtol/`), plus an OpenMDAO problem minimising gross mass over disk loading, wing loading, figure of merit and tip speed: `python -m acd_mdo --vtol project.toml [--sweep MIN,MAX | --optimize]`.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
 

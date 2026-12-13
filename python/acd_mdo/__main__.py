@@ -45,6 +45,30 @@ def _leave(code: int, live: bool) -> int:
     return code
 
 
+def _vtol(a) -> int:
+    from dataclasses import asdict
+
+    from . import rotorcraft as rc
+
+    if not a.project:
+        print("error: give a vertical-lift project file", file=sys.stderr)
+        return 2
+    try:
+        p = rc.load(a.project)
+        if a.sweep:
+            lo, _, hi = a.sweep.partition(",")
+            out = rc.disk_loading_sweep(p, float(lo), float(hi))
+        elif a.optimize:
+            out = rc.optimize(p)
+        else:
+            out = asdict(rc.size(p))
+    except (rc.VtolError, ValueError, OSError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(out, indent=2))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="acd_mdo", description="OpenMDAO optimization for acd project files")
     ap.add_argument("project", nargs="?", help="project .toml (or a bridge request .json)")
@@ -58,6 +82,9 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="with --stdin: first line is the request, then stream ACD-PROGRESS events on stderr; 'cancel' on stdin stops the run",
     )
+    ap.add_argument("--vtol", action="store_true", help="treat PROJECT as a vertical-lift project (examples-vtol/*.toml): size it, or with --optimize minimise gross mass")
+    ap.add_argument("--sweep", metavar="MIN,MAX", help="with --vtol: disk-loading sweep (N/m2)")
+    ap.add_argument("--optimize", action="store_true", help="with --vtol: OpenMDAO minimisation of gross mass over disk loading, wing loading, figure of merit and tip speed")
     ap.add_argument("--version", action="store_true", help="print engine and library versions as JSON")
     a = ap.parse_args(argv)
     warnings.simplefilter("ignore")
@@ -85,6 +112,9 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         return 0
+
+    if a.vtol:
+        return _vtol(a)
 
     from .optimize import MdoError, run
     from .project import ProjectError, load, request
