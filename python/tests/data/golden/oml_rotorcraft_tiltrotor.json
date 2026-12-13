@@ -87,7 +87,7 @@
      "cruise_range": 800000.0,
      "empty_fraction": 0.4,
      "hover_time": 300.0,
-     "payload": 2000.0,
+     "payload": 1300.0,
      "powerplant_specific": 200.0,
      "specific_fuel_consumption": 0.3
     },
@@ -100,8 +100,10 @@
     },
     "rotors": [
      {
+      "blades": 3,
       "count": 2,
       "figure_of_merit": 0.74,
+      "mount": "wingtip",
       "name": "proprotor",
       "role": "tilt",
       "solidity": 0.11,

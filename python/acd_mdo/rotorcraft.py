@@ -24,6 +24,8 @@ except ModuleNotFoundError:  # Python 3.10
 
 KINDS = ("helicopter", "compound", "tiltrotor", "tiltwing", "lift_cruise", "multicopter")
 ROLES = ("lift", "tilt", "cruise")
+MOUNTS = ("auto", "wingtip", "boom", "tail", "nose")
+DEFAULT_BLADES = 3
 
 
 class VtolError(ValueError):
@@ -36,7 +38,20 @@ def _re(x) -> float:
 
 # ---- strict loader -------------------------------------------------------------------------------------
 
-_ROTOR = {"name": None, "count": 1, "role": "lift", "figure_of_merit": 0.72, "solidity": 0.10, "tip_speed": 200.0, "cd0_blade": 0.010, "prop_efficiency": 0.82}
+_ROTOR = {
+    "name": None,
+    "count": 1,
+    "role": "lift",
+    "figure_of_merit": 0.72,
+    "solidity": 0.10,
+    "tip_speed": 200.0,
+    "cd0_blade": 0.010,
+    "prop_efficiency": 0.82,
+    "radius_m": None,
+    "blades": None,
+    "mount": "auto",
+    "stowed_in_cruise": False,
+}
 _WING = {"wing_loading": None, "cd0": 0.030, "k": 0.055, "cruise_lift_fraction": 1.0, "download_fraction": 0.0}
 _REQ = {
     "hover_altitude": 0.0,
@@ -76,7 +91,7 @@ def _table(raw, schema: dict, where: str) -> dict:
     for k, default in schema.items():
         if k in raw:
             out[k] = raw[k]
-        elif default is None and k not in ("energy_density", "specific_fuel_consumption", "wing"):
+        elif default is None and k not in ("energy_density", "specific_fuel_consumption", "wing", "radius_m", "blades"):
             raise VtolError(f"missing field `{k}` in {where}")
         else:
             out[k] = default
@@ -94,6 +109,8 @@ def normalise(raw: dict) -> dict:
     for r in p["rotors"]:
         if r["role"] not in ROLES:
             raise VtolError(f"unknown rotor role `{r['role']}`")
+        if r["mount"] not in MOUNTS:
+            raise VtolError(f"unknown rotor mount `{r['mount']}`")
     if p["wing"] is not None:
         p["wing"] = _table(p["wing"], _WING, "wing")
     p["requirements"] = _table(p["requirements"], _REQ, "requirements")
@@ -132,6 +149,14 @@ def _validate(p: dict) -> None:
             bad("rotor solidity, tip_speed and cd0_blade must be positive")
         if not (0.0 < _re(r["prop_efficiency"]) <= 1.0):
             bad("prop_efficiency must be in (0, 1]")
+        if r["radius_m"] is not None and not _re(r["radius_m"]) > 0.0:
+            bad("rotor radius_m must be positive")
+        if r["blades"] is not None and not 2 <= r["blades"] <= 12:
+            bad("rotor blades must be in 2 to 12")
+        if r["stowed_in_cruise"] and r["role"] != "lift":
+            bad("stowed_in_cruise applies to lift groups only")
+    if any(r["stowed_in_cruise"] for r in p["rotors"]) and p["wing"] is None:
+        bad("stowed_in_cruise needs a [wing] table (the wing carries the weight in cruise)")
     w = p["wing"]
     if w is not None:
         if not (_re(w["wing_loading"]) > 0.0 and w["cd0"] > 0.0 and w["k"] > 0.0):
@@ -218,6 +243,40 @@ class Solution:
     cruise_power_w: float = 0.0
     cruise_lift_to_drag: float = 0.0
     iterations: int = 0
+    groups: list = field(default_factory=list)
+
+
+def group_sizes(p: dict, area) -> list[dict]:
+    """Radius and disk area of every rotor group for a total lifting disk area ``area`` (m2), like ``rotorcraft::group_sizes``.
+
+    Groups with ``radius_m`` keep it; the other lift and tilt groups share the remaining area with one common radius.
+    A cruise group without ``radius_m`` has radius ``None`` (the OML sizes the propeller).
+    """
+    lifting = [r for r in p["rotors"] if r["role"] != "cruise"]
+    fixed = sum(r["count"] * math.pi * r["radius_m"] ** 2 for r in lifting if r["radius_m"] is not None)
+    n_free = sum(r["count"] for r in lifting if r["radius_m"] is None)
+    r_free = 0.0
+    if n_free:
+        rest = area - fixed
+        if not _re(rest) > 0.0:
+            raise VtolError(
+                f"invalid project: rotor groups with radius_m take {fixed:.2f} m2 of disk, but the disk loading leaves only {_re(area):.2f} m2 for all lifting rotors"
+            )
+        r_free = (rest / (n_free * math.pi)) ** 0.5
+    out = []
+    for r in p["rotors"]:
+        rad = r["radius_m"] if r["radius_m"] is not None else (None if r["role"] == "cruise" else r_free)
+        out.append(
+            {
+                "name": r["name"],
+                "role": r["role"],
+                "count": r["count"],
+                "radius_m": rad,
+                "disk_area_m2": None if rad is None else math.pi * rad**2,
+                "blades": r["blades"] if r["blades"] is not None else DEFAULT_BLADES,
+            }
+        )
+    return out
 
 
 def lift_rotors(p: dict):
@@ -339,6 +398,7 @@ def size(p: dict, tol: float = 1e-9) -> Solution:
         cruise_lift_to_drag=ld,
         iterations=iters,
         cases=cases,
+        groups=group_sizes(p, area),
     )
 
 
