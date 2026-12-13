@@ -70,10 +70,10 @@ $ acd oml my.toml --out out-oml --class jet_trainer
 | `<project.toml>` | The project to size and lay out. |
 | `--out DIR` | Output directory, created if needed (required). |
 | `--class C` | Aircraft class as a snake_case id (`jet_fighter`, `ga_twin`, `uav_male`, ...; dashes are accepted). Wins over `[oml] class`. |
-| `--formats a,b` | Comma-separated model formats to write; the default is all that are available. These are `stl`, `step`, `step-smooth`, `iges`, `svg`, `vsp3`, `vspscript`, `json` and `md`. An unknown name is an error that lists the available ones. |
+| `--formats a,b` | Comma-separated model formats to write; the default is all that are available. These are `stl`, `step`, `step-smooth`, `iges`, `svg`, `vsp3`, `vspscript`, `json` and `md`, plus the opt-in `step-united` (not in the default set; see [United STEP](#united-step)). An unknown name is an error that lists the available ones. |
 | `--guided` | Also print the parameter walkthrough: every parameter, value, unit and source, then the notes. |
 
-The files written: `airframe.stl`, `airframe.step`, `airframe_smooth.step`, `airframe.igs`, `three-view.svg`, `airframe.vsp3`, `airframe.vspscript` (each only if its format is listed; all by default) and, **always**, `oml-report.json` and
+The files written: `airframe.stl`, `airframe.step`, `airframe_smooth.step`, `airframe.igs`, `three-view.svg`, `airframe.vsp3`, `airframe.vspscript`, and with `step-united` `airframe_united.step` (each only if its format is listed; all by default) and, **always**, `oml-report.json` and
 `oml-report.md` (all parameters with sources, notes, CG cases, stability, fuel, gear and area-rule results), whatever
 `--formats` says. The command prints one summary line (name, class, takeoff mass, aft-CG static margin) and the path
 of each file. `acd oml` stops with an error if the project has no feasible design point.
@@ -93,8 +93,9 @@ All exports come from the same airframe model, so they agree with each other and
 | **STEP** (library: `export::step`) | ISO 10303-21 AP214, one closed `FACETED_BREP` solid per part, millimetres | **Faceted, not smooth**: the triangles of the STL, so CAD sees solids it cannot re-blend. The crate's tests check the file structure (closed shells, entity counts); it has not been verified here by loading it into a CAD system. |
 | **IGES** (library: `export::iges`) | IGES 5.3, each triangle an Entity 128 degree 1 by 1 patch | A **surface set**, not a solid: patches a CAD system can sew. Use STEP when you need a solid. |
 | **Smooth STEP** (`--formats step-smooth`, library: `export::step_smooth`) | ISO 10303-21 AP214, one `MANIFOLD_SOLID_BREP` per part on `B_SPLINE_SURFACE_WITH_KNOTS` and analytic (`PLANE`, `CYLINDRICAL_SURFACE`) faces, millimetres | **Smooth**, pure Rust (no CAD kernel). See below for what is lofted and what was checked. |
+| **United STEP** (`--formats step-united`, post-process `tools/occ/unite.py`) | The smooth STEP's solids fused by OpenCASCADE, `airframe_united.step` | {bdg-info}`partial` Optional, needs Python with `cadquery-ocp`. Valid and mostly merged on three of four examples; see [United STEP](#united-step). |
 | **OpenVSP `.vsp3`** (`--formats vsp3`, library: `export::vsp3`) | OpenVSP 3 XML: one `Wing` per surface, `Fuselage` per body, `Propeller` per rotor, with the parameter values of the script below | {bdg-info}`partial` Well-formed and checked against the model, **not opened in OpenVSP**. See below. |
-| **OpenVSP script** (library: `export::vsp`) | An AngelScript `.vspscript` that rebuilds one `WING` per surface, one `FUSELAGE` per body, one `PROP` per rotor (with the blade chord, twist and thickness curves when blades are given), then writes the `.vsp3` | {bdg-info}`partial` The API names follow the public OpenVSP scripting documentation, but the script has not been run against OpenVSP. Gear, compartments and mass items appear only as comments. The `SetPCurve` blade calls and their constant names (`PROP_CHORD`, `PROP_TWIST`, `PROP_THICKNESS`) are likewise unverified. |
+| **OpenVSP script** (library: `export::vsp`) | An AngelScript `.vspscript` that rebuilds one `WING` per surface, one `FUSELAGE` per body, one `PROP` per rotor (with the blade chord, twist and thickness curves when blades are given), then writes the `.vsp3` | {bdg-info}`partial` The API names follow the public OpenVSP scripting documentation, but the script has not been run against OpenVSP (an install of the OpenVSP Python package was tried and no package exists on the package index here, so nothing in the script or the `.vsp3` has been verified). Gear, compartments and mass items appear only as comments. The `SetPCurve` blade calls and their constant names (`PROP_CHORD`, `PROP_TWIST`, `PROP_THICKNESS`) are likewise unverified. |
 
 ### Smooth STEP
 
@@ -112,7 +113,7 @@ so a CAD system sees faces it can offset, blend, section and mesh at any density
   faces run the full length; the ends are planar caps (a pointed nose or tail closes with a 0.1 mm cap, as in the mesh).
 - **Rotor disks and tires** are exact cylinders. A propeller or tilt rotor with `[oml] propeller` gets one lofted solid per blade.
 - Every part is a closed shell: each edge is shared by exactly two faces with opposite senses. Parts are separate solids
-  (not boolean-united): wing, fuselage and the rest overlap where they meet, as in the STL.
+  (not boolean-united, see [United STEP](#united-step) for the optional fuse): wing, fuselage and the rest overlap where they meet, as in the STL.
 
 The OpenCASCADE check is `python3 -I tools/occ/occ_check.py airframe_smooth.step` after `pip install cadquery-ocp`.
 
@@ -123,7 +124,33 @@ edge tolerance below 0.0005 mm, bounding box identical to the STL, total volume 
 is inscribed), and the STL vertices lie within 0.25 mm of the STEP surfaces (fighter example). Tested on the trainer,
 fighter, tiltrotor, box-wing and twin-boom examples, with and without blades, and with a canted tail. **Not checked**: other
 CAD systems (SolidWorks, CATIA, Fusion, FreeCAD's own importer), G1 continuity across the nose and quadrant seams as seen by a
-CAD kernel (it is constructed, not measured), and boolean operations on the parts.
+CAD kernel (it is constructed, not measured), and boolean operations inside the Rust crate (there are none; see below for the OpenCASCADE post-process).
+
+### United STEP
+
+`acd oml --formats step-united` writes the smooth STEP (as `airframe_smooth.step`, or temporarily if that format was
+not asked for) and then runs `tools/occ/unite.py`: it reads the solids with OpenCASCADE, fuses them with
+`BRepAlgoAPI_Fuse`, merges same-domain faces with `ShapeUpgrade_UnifySameDomain`, checks the result with
+`BRepCheck_Analyzer` and writes `airframe_united.step`. There is no boolean in Rust; the step needs Python 3.10+ with
+`pip install cadquery-ocp`. Python is found like for the other tools (`ACD_PYTHON`, a bundled runtime, then `python3`);
+the script is found through `ACD_OCC_TOOLS` (the `tools/occ` folder), next to the executable, or in the checkout. If
+Python, OCP or the script is missing, the command prints `step-united skipped: <reason>` and still writes everything else.
+The format is not in the default set, so a plain `acd oml` never needs Python.
+
+Results on the examples (OpenCASCADE 8.0, `BRepCheck_Analyzer` on the whole shape):
+
+| Example | Solids in | Solids out | Valid |
+| --- | ---: | ---: | --- |
+| fighter | 9 | 4 | yes |
+| turboprop trainer | 9 | 4 | yes |
+| box wing | 10 | 4 | yes |
+| tilt-rotor (`layout_vtol_tiltrotor`) | 11 | 13 | **no**: two invalid solids, one with negative volume |
+
+The airframe itself becomes one solid in the first three; the other three are the landing-gear units, which do not touch
+the fuselage in the model (the wheels hang below the fuselage), so a fuse cannot join them. The tilt-rotor case fails:
+the nacelles, rotor disks and wing overlap in ways the fuse turns into extra and invalid solids, so do not rely on
+`airframe_united.step` there (the command warns when the result is invalid or not one solid). Use the separate-solid
+`airframe_smooth.step` instead.
 
 ### OpenVSP `.vsp3`
 
@@ -160,11 +187,22 @@ A project can carry the rotorcraft data of `acd rotor` (the `examples-vtol/*.tom
 | --- | --- | --- |
 | `lift` | `lift`: fixed, vertical axis | Rows beside the fuselage, ahead of the wing leading edge and behind the trailing edge, so no disc sits over the wing or the body; a boom each side. Odd counts put the extra rotor on the right. |
 | `tilt` | `tilting`: hover axis up, cruise axis forward | On a nacelle at the wing tip (more than two: further in, staggered ahead of the wing when the span runs out). The nacelle is 1.3 R long and 0.3 R wide, the **pivot** is on its axis near the nose and the tilt axis is the y axis; a pin 0.45 R long is meshed at the pivot (part `Tilt pivot (...)`). `tilt_range_deg` is the smallest and largest tilt over the conversion corridor of `rotorcraft_ext::tilt_corridor` (0 is hover, 90 is airplane mode). |
-| `cruise` | `propeller`: fixed, forward | One at the tail, the others in pairs on the wing trailing edge outboard of the lift rows. |
+| `cruise` | `propeller`: fixed, forward | By default one at the tail, the others in pairs on the wing trailing edge outboard of the lift rows; see `mount` below. |
 
-All lifting rotors (lift and tilt) have the radius `rotor_radius_m` of the rotorcraft sizing; the groups' counts add up to the rotor count. The rotorcraft data has no propeller diameter, so a cruise propeller is 40 % of that radius, and every rotor has 3 blades. Lift rotors are moved away from the wing in 0.25 R steps if they would touch a tilt disc, in hover or in cruise configuration.
+Optional keys of each `[[oml.rotorcraft.rotors]]` group (and of `[[rotors]]` in `examples-vtol/*.toml`); all default to the old behaviour:
 
-The notes in `oml-report.md` and `oml-report.json` report: the counts and radii; the **disk loading** at the rotorcraft gross weight and at the OML takeoff mass, with a CHECK if it differs from the input by more than 5 % or if the two masses differ by more than 10 %; the tilt range; the tip speeds; and the **spacing**: the closest pair of discs in hover and in cruise configuration (a tip gap in metres and in radii, CHECK if negative), the lateral gap from the fuselage side to the nearest lift or tilt disc, and the gap from the lift discs to the wing planform. The airframe takeoff mass still comes from the project's own sizing, so the two masses agree only if the rotorcraft table describes the same aircraft.
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `radius_m` | none | Radius of every rotor in the group (m). Without it, lift and tilt groups share the radius the project disk loading leaves over (the total disk area `W / disk_loading` is unchanged, so is the hover power). A fixed radius that uses up the whole disk area is an error. For a cruise group it is the propeller radius. |
+| `blades` | 3 | Blades per rotor, 2 to 12. |
+| `mount` | `auto` | `wingtip`, `boom`, `tail`, `nose` or `auto`. Lift: `auto`/`boom` rows beside the fuselage, `wingtip` the rows at the wing tip. Tilt: wing-tip nacelles (`auto`/`wingtip`). Cruise: `tail` or `nose` put the whole group in a row on the fuselage, `wingtip` pairs at the wing tip, `boom` one pusher at the aft end of each lift boom (needs lift rotors), `auto` the odd one at the tail and pairs on the trailing edge. A mount that does not fit the role is ignored and a note says so. |
+| `stowed_in_cruise` | false | Lift groups only: the rotors are stopped in cruise. They are drawn as a bar along the flow (a dashed disc shows the hover disc in the SVG) and are left out of the cruise overlap check; the hover check still applies. Needs a `[wing]`. |
+
+`rotorcraft::size` returns the radius, disk area and blade count of every group (`VtolSolution::groups`); `rotor_radius_m` and `disk_area_m2` stay as the totals and the equal-radius value. The counts of the groups add up to the rotor count, and lift rotors are moved away from the wing in 0.25 R steps if they would touch a tilt disc, in hover or in cruise configuration.
+
+**Cruise propeller radius.** The rotorcraft data has no propeller diameter. For a cruise group without `radius_m` the OML takes the cruise shaft power of the rotorcraft sizing (`cruise_power_w`), divides it by the number of propellers (cruise rotors and tilt rotors), and uses Raymer Eq. 10.23 (metric), `D = K_p P^0.25` with P in kW per propeller and `K_p` 0.56, 0.52 or 0.49 for 2, 3 or 4 or more blades, the same rule the class propellers use. This is a **rule of thumb** fitted to existing propellers: it does not check tip speed, noise or the disk loading of the propeller. If there is no cruise power the radius is the old fixed 40 % of the lifting rotor radius, and the note says which rule was used. Set `radius_m` to override it.
+
+The notes in `oml-report.md` and `oml-report.json` report: the counts and, per group, the radius and how it was found, the blade count and the mount; the **disk loading** at the rotorcraft gross weight and at the OML takeoff mass, with a CHECK if it differs from the input by more than 5 % or if the two masses differ by more than 10 %; the tilt range; the tip speeds; and the **spacing**: the closest pair of discs in hover and in cruise configuration (a tip gap in metres and in radii, CHECK if negative), the lateral gap from the fuselage side to the nearest lift or tilt disc, and the gap from the lift discs to the wing planform. The airframe takeoff mass still comes from the project's own sizing, so the two masses agree only if the rotorcraft table describes the same aircraft. In the two example projects the rotorcraft `payload` is the mass-closure payload that makes the rotorcraft gross mass equal to the OML takeoff mass (about 3880 kg and 5370 kg); it is not the payload of the project.
 
 ## Checking the result
 

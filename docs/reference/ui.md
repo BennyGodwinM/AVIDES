@@ -9,7 +9,7 @@ The [tour](../getting-started/tour.md) explains the window; this page is the com
 | Menu button (top left) | Show or hide the sidebar |
 | **? Guide** (top right) | Open the in-app guide (search, topics, equations, **Quick tour**) |
 | Moon / sun icon | Switch dark and light theme (remembered) |
-| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Trade study, Uncertainty, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
+| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Trade study, Sensitivity, Uncertainty, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
 | Status bar | Messages and the solve time ("solved in 1.2 ms on 4 threads") |
 
 ## Sidebar controls
@@ -65,7 +65,7 @@ Settings and presets live in `~/Library/Application Support/acd` on macOS. Set `
 
 ## Startup
 
-The first argument is either a project file (`acd-ui path/to/project.toml`) or selects the opening tab: `acd-ui overview|editor|diagram|surface|buildup|loads|pareto|mdo|requirements|tools|report`.
+The first argument is either a project file (`acd-ui path/to/project.toml`) or selects the opening tab: `acd-ui overview|editor|diagram|surface|buildup|loads|pareto|sensitivity|mdo|requirements|tools|report`.
 
 | Environment variable | Effect |
 |---|---|
@@ -83,8 +83,8 @@ The first argument is either a project file (`acd-ui path/to/project.toml`) or s
 * **Live solve.** Each change starts a re-solve on a worker thread. Results carry a generation number; any result
   older than the latest request is discarded, so fast slider drags never display stale data.
 * **Threads.** The solver uses all cores (Rayon).
-* **What each tab runs.** Diagram, 3D surface, Buildup and Overview use the Rust engine; Trade study uses the Rust solver in
-  parallel; OpenMDAO runs the Python engine on request; Tools runs external programs only when you press a button; Reports writes files only when you press **Write reports**.
+* **What each tab runs.** Diagram, 3D surface, Buildup and Overview use the Rust engine; Trade study and Sensitivity use the Rust solver in
+  parallel (Sensitivity recomputes in the background and can be cancelled); OpenMDAO runs the Python engine on request; Tools runs external programs only when you press a button; Reports writes files only when you press **Write reports**.
 * **Preferences** (theme, the "tour done" marker, your presets) live in `acd` under `%APPDATA%` on Windows.
 
 ## Loads and structures tab

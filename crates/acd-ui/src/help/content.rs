@@ -57,6 +57,7 @@ pub const AREAS: &[(&str, &str)] = &[
     ("Weight models", "weights"),
     ("Objectives and trade study", "objective"),
     ("Objectives and trade study", "pareto"),
+    ("Objectives and trade study", "trades"),
     ("OpenMDAO optimizer", "mdo"),
     ("Uncertainty and robust design", "uncertainty"),
     ("Analysis tools and reports", "tools"),
@@ -1305,6 +1306,63 @@ pub const TOPICS: &[Topic] = &[
         doc: "workflow/requirements-trades.md",
         ..E
     },
+    // ---- Sensitivity and trades ------------------------------------------------------
+    Topic {
+        key: "trades.overview",
+        title: "Sensitivity tab",
+        summary: "Shows which inputs drive takeoff weight and what a change in any of them costs.",
+        effect: "Three views of one question. The tornado changes every numeric input by the same percentage and re-sizes the aircraft. The carpet plot varies two inputs over a full grid and flags the cells that fail a constraint. The growth view gives the weight partial derivatives and ranks the drivers. Everything is recomputed in the background when the project changes (switch off \"live\" to freeze it).",
+        pitfalls: "A tornado ranks inputs by what a plus or minus X percent change does, so an input you could never change by X percent still ranks high. Read the elasticity column next to the real range of each input.",
+        source: "Roskam, Airplane Design Part I, Sec. 2.7 (sensitivity studies and growth factors); Raymer, Aircraft Design: A Conceptual Approach, Secs. 19.4 and 19.5.",
+        related: &["trades.tornado", "trades.carpet", "trades.drivers", "pareto.trade_study"],
+        doc: "workflow/trades.md",
+        ..E
+    },
+    Topic {
+        key: "trades.tornado",
+        title: "Tornado chart and elasticity",
+        summary: "One bar pair per input: the change of a metric when the input is lowered and raised by the same percentage.",
+        equation: "elasticity = d ln y / d ln x ~ (ln y+ - ln y-) / (ln x+ - ln x-)",
+        symbols: &[
+            ("x", "an input, for example CD0 or payload"),
+            ("y", "an output, for example takeoff mass"),
+            ("+, -", "the input raised or lowered by the chosen percentage"),
+        ],
+        typical: "Payload has an elasticity near 1 (heavier payload, proportionally heavier aircraft). Most drag and SFC inputs lie between 0.1 and 0.5.",
+        effect: "An elasticity of 0.4 means a 1 percent rise of the input raises the output by 0.4 percent, whatever the units, so unlike bar lengths in different units elasticities compare directly. With re-optimise on, the design point moves for every case, which includes the change of the active constraint. With hold W/S and T/W on, only the weight closure responds.",
+        pitfalls: "Inputs of zero are left out (a relative change of zero changes nothing). A side marked n/a has an invalid input or no feasible design. Large steps through a constraint switch are not linear.",
+        source: "Roskam, Airplane Design Part I, Sec. 2.7; docs/workflow/trades.md.",
+        related: &["trades.overview", "trades.drivers"],
+        doc: "workflow/trades.md",
+    },
+    Topic {
+        key: "trades.carpet",
+        title: "Carpet plot",
+        summary: "Two inputs over a full grid, drawn as two families of curves in a plane of two outputs, with infeasible cells flagged.",
+        effect: "Blue curves hold the first input fixed and run along the second; orange curves do the opposite. The classic Raymer carpet puts W/S and T/W as the two inputs (choose the preset T/W against W/S) and shows the constraints as crosses where the pinned design point misses a requirement. The diamond is the feasible cell with the lowest chosen objective. An optional limit (for example takeoff mass at most a value) flags cells too.",
+        pitfalls: "Pinning W/S or T/W makes the design point fixed rather than optimal, so cells can be infeasible. With neither pinned, each cell is re-optimised and feasibility means a design exists.",
+        source: "Raymer, Aircraft Design: A Conceptual Approach, Sec. 19.4 (pp. 717 to 724); Roskam, Airplane Design Part I, Ch. 3.",
+        related: &["trades.overview", "pareto.trade_study"],
+        doc: "workflow/trades.md",
+        ..E
+    },
+    Topic {
+        key: "trades.drivers",
+        title: "Growth factors: what drives my weight",
+        summary: "Partial derivatives of takeoff weight with respect to payload, empty weight, fuel fraction, range, endurance, L/D and SFC.",
+        equation: "dW0/dWpl = W0/Wpl\ndW0/dWe = 1/(1 - Wf/W0)\ndW0/dR = (W0^2/Wpl) k_res beta X/R\ndW0/d(L/D) = -(W0^2/Wpl) k_res beta X/(L/D)",
+        symbols: &[
+            ("X", "Breguet fuel burn of the segment, R c / (V L/D), so W_end/W_start = exp(-X)"),
+            ("beta", "end-of-mission weight fraction"),
+            ("k_res", "fuel reserve factor"),
+        ],
+        typical: "Payload growth factors run from 2 to 7 (Roskam: 3.7 jet transport, 6.1 fighter). Empty weight growth factors run from 1.5 to 2 (Roskam: 1.66 twin, 1.93 jet transport).",
+        effect: "Each card is the change of takeoff weight for a step in one driver with the mission held and the aircraft re-closed at the same W/S and T/W. The ranking sorts by elasticity, the percent change of weight for 1 percent change of the driver. The closed forms (simple weight model, one cruise segment) are shown on hover and checked by the unit tests.",
+        pitfalls: "The factors hold the design point fixed; the tornado with re-optimise on lets it move. L/D and SFC are scaled for every segment together.",
+        source: "Roskam, Airplane Design Part I, Sec. 2.7, Eqs. 2.27, 2.29, 2.42 to 2.44, Table 2.20; Raymer Sec. 19.5, Table 19.1 (dead weight).",
+        related: &["trades.overview", "trades.tornado"],
+        doc: "workflow/trades.md",
+    },
     // ---- OpenMDAO --------------------------------------------------------------------
     Topic {
         key: "mdo.openmdao",
@@ -1315,6 +1373,17 @@ pub const TOPICS: &[Topic] = &[
         source: "acd-mdo crate docs; python/acd_mdo/optimize.py.",
         related: &["mdo.multipliers", "mdo.sensitivities", "pareto.trade_study"],
         doc: RB,
+        ..E
+    },
+    Topic {
+        key: "mdo.explain",
+        title: "Explain this result",
+        summary: "Plain-words reading of an optimizer result: bounds hit, active constraints and their cost, suggestions.",
+        effect: "Lists design variables that sit on a bound (the bound, not the physics, limits the design), the active constraints with the cost of each taken from the reported Lagrange multipliers, how the optimum differs from the constraint-diagram point, and which bounds to widen. Also `acd explain-mdo result.json`.",
+        pitfalls: "Deterministic and offline: no finite differences are taken. Where the optimizer reports no multiplier the text says 'sensitivity not reported'. Costs are first order.",
+        source: "acd-core explain_mdo.rs.",
+        related: &["mdo.multipliers", "mdo.openmdao"],
+        doc: "workflow/explain-mdo.md",
         ..E
     },
     Topic {

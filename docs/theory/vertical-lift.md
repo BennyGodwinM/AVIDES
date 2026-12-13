@@ -47,7 +47,9 @@ minimum speed. A `[[mission]]` list adds hover, climb, cruise, loiter, descent, 
 
 `acd vtol file --requirements SET[:CLASS]` applies a rotorcraft requirement set (FAR 27, FAR 29 Category A,
 military and powered-lift placeholders). Each class reports whether its values were verified from the primary
-text or are placeholders.
+text or are placeholders. The 14 CFR 27.49 hover ceiling and the 29.67 Category A one-engine-out climb are verified. The ADS-33E and
+SC-VTOL classes stay placeholders: ADS-33E-PRF gives handling-quality criteria rather than sizing values, and SC-VTOL-01
+gives no numeric one-engine-out power margin.
 
 ## Python engine and optimization
 

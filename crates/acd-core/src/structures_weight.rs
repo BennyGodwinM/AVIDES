@@ -109,11 +109,12 @@ pub fn gust_limit(l: &LoadsSpec, w0: f64, ws: f64, cl_max: f64) -> Option<f64> {
     let kg = 0.88 * mu / (5.3 + mu);
     // Stall line n = A v^2 meets the gust line n = 1 + B v (Ude at or below VB is constant).
     let qa = 0.5 * RHO0 * cl_max / ws;
-    let u_b = l.ude(0.0, 1.0, vc, vd);
-    let qb = kg * RHO0 * u_b * a / (2.0 * ws);
+    let ctx = l.gust_ctx(kg, a, ws);
+    // The gust line is linear in v up to VC for every profile, so its slope is the value at 1 m/s.
+    let qb = l.gust_dn(1.0, 1.0, vc, vd, &ctx);
     let v_root = (qb + (qb * qb + 4.0 * qa).sqrt()) / (2.0 * qa);
     let vb = if v_root < vc { v_root } else { vc };
-    let dn = |v: f64| kg * RHO0 * l.ude(v, vb, vc, vd) * v * a / (2.0 * ws);
+    let dn = |v: f64| l.gust_dn(v, vb, vc, vd, &ctx);
     let g_pos = [dn(vb), dn(vc), dn(vd)]
         .iter()
         .fold(f64::MIN, |m, x| m.max(1.0 + x));
@@ -132,14 +133,22 @@ mod tests {
     #[test]
     fn limit_matches_vn_diagram() {
         for (w0, s, cl) in [(1500.0, 16.0, 1.4), (900.0, 12.0, 1.2), (6000.0, 30.0, 1.6)] {
-            for gust in ["far", "raymer", "far25"] {
+            for gust in [
+                "far",
+                "raymer",
+                "far25",
+                "far25_continuous",
+                "far25_envelope",
+            ] {
                 let mut l = loads();
                 l.gust = match gust {
                     "far" => crate::loads::GustProfile::Far,
                     "raymer" => crate::loads::GustProfile::Raymer,
-                    _ => crate::loads::GustProfile::Far25,
+                    "far25" => crate::loads::GustProfile::Far25,
+                    "far25_continuous" => crate::loads::GustProfile::Far25Continuous,
+                    _ => crate::loads::GustProfile::Far25Envelope,
                 };
-                if gust == "far25" {
+                if gust.starts_with("far25") {
                     l.mlw_ratio = Some(0.85);
                     l.mzfw_ratio = Some(0.8);
                     l.max_operating_altitude_m = Some(12_500.0);

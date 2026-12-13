@@ -34,7 +34,7 @@ pass silently.
 | `area_rule` | boolean | true when the highest Mach number is 0.95 or more | Waist the fuselage to follow the Sears-Haack area distribution. |
 | `front_area_fraction` | number, fraction of wing area | 0.20 canard, 0.5 tandem, joined and box wing | Share of the total lifting area carried by the canard or front wing. |
 | `n_rotors` | integer | 2 tiltrotor, 4 lift-plus-cruise | Number of lift or tilt rotors. |
-| `rotorcraft` | table (`acd rotor` project format) | none | Rotor counts, radii, roles and tilt range from rotorcraft sizing; replaces `n_rotors` and the class-table rotors. See [Rotors from rotorcraft data](../workflow/layout-and-oml.md#rotors-from-rotorcraft-data). |
+| `rotorcraft` | table (`acd rotor` project format) | none | Rotor counts, per-group radii, blade counts, mounts, roles and tilt range from rotorcraft sizing (optional group keys `radius_m`, `blades`, `mount`, `stowed_in_cruise`; cruise propeller radius from Raymer Eq. 10.23, a rule of thumb); replaces `n_rotors` and the class-table rotors. See [Rotors from rotorcraft data](../workflow/layout-and-oml.md#rotors-from-rotorcraft-data). |
 | `taildragger` | boolean | false | Taildragger instead of tricycle gear. Recorded; the gear placement does not use it yet. |
 | `notes` | string | none | Reserved so project files stay stable (weapons, stores and external tanks are not modelled). |
 

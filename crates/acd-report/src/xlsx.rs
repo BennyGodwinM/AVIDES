@@ -693,5 +693,110 @@ pub fn workbook(r: &ReportInput) -> Result<Vec<u8>, ReportError> {
         }
     }
 
+    // ---- Sensitivity
+    if let Some(t) = r.tornado {
+        use acd_trades::Out;
+        let sh = wb.add_worksheet();
+        sh.set_name("Sensitivity")?;
+        sh.write_with_format(
+            0,
+            0,
+            format!(
+                "Sensitivity: every input changed by -{0:.0}% and +{0:.0}%, design re-optimised",
+                t.delta * 100.0
+            ),
+            &f.title,
+        )?;
+        let mut heads = vec![
+            "Input".to_string(),
+            "Group".to_string(),
+            "Baseline (SI)".to_string(),
+            "Low input (SI)".to_string(),
+            "High input (SI)".to_string(),
+        ];
+        for o in [
+            Out::W0,
+            Out::Fuel,
+            Out::WingArea,
+            Out::Loading,
+            Out::WingLoading,
+            Out::Cost,
+        ] {
+            let u = r.out(o, 1.0).1;
+            let u = if u.is_empty() {
+                String::new()
+            } else {
+                format!(" ({u})")
+            };
+            heads.push(format!("{} low{u}", o.label()));
+            heads.push(format!("{} high{u}", o.label()));
+            heads.push(format!("{} elasticity", o.label()));
+        }
+        headers(sh, 2, &heads, &f)?;
+        let rows = tornado_top(t, t.entries.len());
+        for (i, e) in rows.iter().enumerate() {
+            let row = 3 + i as u32;
+            sh.write(row, 0, e.param.label.as_str())?;
+            sh.write(row, 1, e.param.group)?;
+            sh.write_with_format(row, 2, e.param.value, &f.dec4)?;
+            sh.write_with_format(row, 3, e.low_x, &f.dec4)?;
+            sh.write_with_format(row, 4, e.high_x, &f.dec4)?;
+            let mut c = 5u16;
+            for o in [
+                Out::W0,
+                Out::Fuel,
+                Out::WingArea,
+                Out::Loading,
+                Out::WingLoading,
+                Out::Cost,
+            ] {
+                let ef = e.effect(o);
+                if let Some(v) = ef.low {
+                    sh.write_with_format(row, c, r.out(o, v).0, &f.dec3)?;
+                }
+                if let Some(v) = ef.high {
+                    sh.write_with_format(row, c + 1, r.out(o, v).0, &f.dec3)?;
+                }
+                if let Some(v) = ef.elasticity {
+                    sh.write_with_format(row, c + 2, v, &f.dec3)?;
+                }
+                c += 3;
+            }
+        }
+        sh.set_column_width(0, 44.0)?;
+        sh.set_column_width(1, 14.0)?;
+        for c in 2..heads.len() as u16 {
+            sh.set_column_width(c, 16.0)?;
+        }
+        sh.set_freeze_panes(3, 1)?;
+        if let Some(g) = r.growth {
+            let top = 5 + rows.len() as u32;
+            sh.write_with_format(
+                top,
+                0,
+                "What drives takeoff weight (growth factors)",
+                &f.bold,
+            )?;
+            headers(
+                sh,
+                top + 1,
+                &[
+                    "Driver".into(),
+                    "Change of W0".into(),
+                    "Per".into(),
+                    "Elasticity".into(),
+                ],
+                &f,
+            )?;
+            for (i, c) in growth_rows(r, g).iter().enumerate() {
+                let row = top + 2 + i as u32;
+                sh.write(row, 0, c[0].as_str())?;
+                sh.write(row, 1, c[1].as_str())?;
+                sh.write(row, 2, c[2].as_str())?;
+                sh.write(row, 3, c[3].as_str())?;
+            }
+        }
+    }
+
     Ok(wb.save_to_buffer()?)
 }

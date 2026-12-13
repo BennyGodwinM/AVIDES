@@ -19,6 +19,7 @@ mod tab_prop;
 mod tab_report;
 mod tab_requirements;
 mod tab_tools;
+mod tab_trades;
 mod tab_uncertainty;
 mod tab_versions;
 mod theme;
@@ -84,6 +85,7 @@ enum Tab {
     Buildup,
     Loads,
     Pareto,
+    Sensitivity,
     Uncertainty,
     Optimizer,
     Tools,
@@ -94,8 +96,21 @@ enum Tab {
     Versions,
 }
 
+/// The app tab a tutorial step points at.
+fn goto_tab(g: tab_learn::Goto) -> Tab {
+    use tab_learn::Goto;
+    match g {
+        Goto::Overview => Tab::Overview,
+        Goto::Editor => Tab::Editor,
+        Goto::Requirements => Tab::Requirements,
+        Goto::Diagram => Tab::Diagram,
+        Goto::Optimizer => Tab::Optimizer,
+        Goto::Report => Tab::Report,
+    }
+}
+
 impl Tab {
-    const ALL: [(Tab, &'static str); 17] = [
+    const ALL: [(Tab, &'static str); 18] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
@@ -105,6 +120,7 @@ impl Tab {
         (Tab::Buildup, "Buildup"),
         (Tab::Loads, "Loads and structures"),
         (Tab::Pareto, "Trade study"),
+        (Tab::Sensitivity, "Sensitivity"),
         (Tab::Uncertainty, "Uncertainty"),
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
@@ -170,6 +186,7 @@ struct App {
     view: surface3d::View,
     surface_pick: Option<(f64, f64)>,
     pareto: tab_pareto::State,
+    trades: tab_trades::State,
     fleet: tab_fleet::State,
     versions: tab_versions::State,
     uncertainty: tab_uncertainty::State,
@@ -292,6 +309,7 @@ impl App {
             view: surface3d::View::default(),
             surface_pick: None,
             pareto: Default::default(),
+            trades: Default::default(),
             fleet: Default::default(),
             versions: Default::default(),
             uncertainty: Default::default(),
@@ -901,16 +919,10 @@ impl App {
 
 impl App {
     fn learn_action(&mut self, a: tab_learn::Action, now: f64) {
-        use tab_learn::{Action, Goto};
+        use tab_learn::Action;
         match a {
             Action::Goto(g) => {
-                let t = match g {
-                    Goto::Overview => Tab::Overview,
-                    Goto::Editor => Tab::Editor,
-                    Goto::Diagram => Tab::Diagram,
-                    Goto::Optimizer => Tab::Optimizer,
-                    Goto::Report => Tab::Report,
-                };
+                let t = goto_tab(g);
                 self.goto(t, now);
             }
             Action::Open(id) => match acd_core::learn::find(&id).map(|e| (e.load_project(), e)) {
@@ -1410,6 +1422,7 @@ impl eframe::App for App {
         let here = match self.tab {
             Tab::Overview => Some(tab_learn::Goto::Overview),
             Tab::Editor => Some(tab_learn::Goto::Editor),
+            Tab::Requirements => Some(tab_learn::Goto::Requirements),
             Tab::Diagram => Some(tab_learn::Goto::Diagram),
             Tab::Optimizer => Some(tab_learn::Goto::Optimizer),
             Tab::Report => Some(tab_learn::Goto::Report),
@@ -1504,6 +1517,7 @@ impl eframe::App for App {
                     };
                     match self.tab {
                         Tab::Pareto => tab_pareto::show(&mut self.pareto, ui, &c),
+                        Tab::Sensitivity => tab_trades::show(&mut self.trades, ui, &c),
                         Tab::Fleet => tab_fleet::show(&mut self.fleet, ui, &c),
                         Tab::Uncertainty => unc_action = tab_uncertainty::show(&mut self.uncertainty, ui, &c),
                         Tab::Optimizer => tab_mdo::show(&mut self.mdo, ui, &c),
@@ -1665,6 +1679,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "buildup" => StartArg::Tab(Tab::Buildup),
         "loads" => StartArg::Tab(Tab::Loads),
         "pareto" => StartArg::Tab(Tab::Pareto),
+        "sensitivity" | "trades" => StartArg::Tab(Tab::Sensitivity),
         "fleet" => StartArg::Tab(Tab::Fleet),
         "versions" => StartArg::Tab(Tab::Versions),
         "uncertainty" => StartArg::Tab(Tab::Uncertainty),
