@@ -34,6 +34,8 @@ pub enum Group {
     Propulsion,
     Systems,
     Equipment,
+    /// Weight-growth margin from `[technology]` (Raymer sec. 15.3), added to the empty weight.
+    Margin,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -67,6 +69,31 @@ impl Buildup {
             lb,
             source: source.into(),
         });
+    }
+
+    /// Apply `[technology]`: structure, propulsion and systems groups are scaled by their
+    /// factors and a growth-margin line (a fraction of the scaled total) is appended.
+    pub fn apply_technology(&mut self, t: &crate::technology::Technology) {
+        if t.is_identity() {
+            return;
+        }
+        for c in &mut self.components {
+            c.lb *= match c.group {
+                Group::Structure => t.structure_factor,
+                Group::Propulsion => t.propulsion_factor,
+                Group::Systems => t.systems_factor,
+                _ => 1.0,
+            };
+        }
+        if t.growth_margin > 0.0 {
+            let lb = t.growth_margin * self.total_lb();
+            self.push(
+                "Weight growth margin",
+                Group::Margin,
+                lb,
+                "Raymer sec. 15.3 (MIL-STD-1374 / SAWE-8)",
+            );
+        }
     }
 
     pub fn total_lb(&self) -> f64 {
@@ -184,6 +211,7 @@ impl Group {
             Group::Propulsion => "Propulsion",
             Group::Systems => "Systems",
             Group::Equipment => "Equipment",
+            Group::Margin => "Growth margin",
         }
     }
 }
@@ -197,6 +225,7 @@ impl Buildup {
             Group::Propulsion,
             Group::Systems,
             Group::Equipment,
+            Group::Margin,
         ]
         .into_iter()
         .filter_map(|g| {

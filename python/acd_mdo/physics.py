@@ -916,20 +916,24 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
         fuel_frac = fuel_fraction(p, ws)["fuel_fraction"]
     lift_frac = lift_system_fraction(lay)
     payload = m["payload"]
+    # Technology factors scale wing, engine and fixed fractions; the growth margin g multiplies every
+    # empty-weight term by (1 + g), as in acd_core::sizing::size_core.
+    tech = p.get("technology") or {"structure_factor": 1.0, "propulsion_factor": 1.0, "systems_factor": 1.0, "growth_margin": 0.0}
+    gm = 1.0 + tech["growth_margin"]
     ok = True
     if model["kind"] == "simple":
-        wing_frac = m["wing_mass_per_area"] * wing_mass_factor(p) * G0 / ws
-        engine_frac = loading / m["engine_specific"]
-        fixed_frac = m["fixed_fraction"] * lay["fixed_fraction_factor"]
-        denom = 1.0 - fuel_frac - fixed_frac - wing_frac - engine_frac - lift_frac
+        wing_frac = m["wing_mass_per_area"] * wing_mass_factor(p) * tech["structure_factor"] * G0 / ws
+        engine_frac = loading / m["engine_specific"] * tech["propulsion_factor"]
+        fixed_frac = m["fixed_fraction"] * lay["fixed_fraction_factor"] * tech["systems_factor"]
+        denom = 1.0 - fuel_frac - gm * (fixed_frac + wing_frac + engine_frac + lift_frac)
         ok = _re(denom) > DENOM_MIN
         w0 = payload / denom
     else:
         r_ws, r_l = model.get("reference_wing_loading"), model.get("reference_loading")
-        wing_frac = 0.0 * ws if r_ws is None else m["wing_mass_per_area"] * wing_mass_factor(p) * G0 * (1.0 / ws - 1.0 / r_ws)
-        engine_frac = 0.0 * loading if r_l is None else (loading - r_l) / m["engine_specific"]
-        base = 1.0 - fuel_frac - lift_frac - wing_frac - engine_frac
-        ewf = lay["empty_weight_factor"]
+        wing_frac = 0.0 * ws if r_ws is None else m["wing_mass_per_area"] * wing_mass_factor(p) * tech["structure_factor"] * G0 * (1.0 / ws - 1.0 / r_ws)
+        engine_frac = 0.0 * loading if r_l is None else (loading - r_l) / m["engine_specific"] * tech["propulsion_factor"]
+        base = 1.0 - fuel_frac - gm * (lift_frac + wing_frac + engine_frac)
+        ewf = lay["empty_weight_factor"] * gm
 
         def frac(w):
             f, df = empty_fraction(model, w, p)
@@ -975,6 +979,7 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
             w0 = w0 - r / dr
         fixed_frac, _ = frac(w0)
         denom = base - fixed_frac
+        fixed_frac = fixed_frac / gm
     out = {
         "ok": bool(ok),
         "denominator": denom,
@@ -986,7 +991,8 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
         "fixed": w0 * fixed_frac,
         "lift_system": w0 * lift_frac,
     }
-    out["empty"] = out["wing"] + out["engine"] + out["fixed"] + out["lift_system"]
+    out["growth"] = tech["growth_margin"] * (out["wing"] + out["engine"] + out["fixed"] + out["lift_system"])
+    out["empty"] = out["wing"] + out["engine"] + out["fixed"] + out["lift_system"] + out["growth"]
     out["wing_area"] = w0 * G0 / ws
     out["installed"] = loading * w0 * G0
     out["cost"] = program_cost(p, w0, out["empty"], out["installed"], _max_mach(p))["unit"] if "propulsion" in p else 0.0 * w0
