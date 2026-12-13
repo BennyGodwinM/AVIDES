@@ -90,6 +90,9 @@ pub struct Project {
     /// Optional first-pass structural sizing (wing box bending material, fuselage shell); report-only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub structures: Option<crate::structures::StructuresSpec>,
+    /// Optional aeroelastics first look (divergence and flutter margin against VD); report-only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aeroelastics: Option<crate::aeroelastics::AeroelasticsSpec>,
     /// Optional first-look radar and IR survivability estimate (report only, never feeds sizing).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub survivability: Option<crate::survivability::Survivability>,
@@ -109,6 +112,10 @@ pub struct Project {
     /// (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub balance: Option<crate::balance::BalanceInputs>,
+    /// Optional landing gear layout checks: load split, tip-over, clearance, tire sizing and
+    /// flotation first look (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landing_gear: Option<crate::landing_gear::LandingGearInputs>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -233,11 +240,13 @@ impl Project {
                 "installation",
                 "loads",
                 "structures",
+                "aeroelastics",
                 "survivability",
                 "stores",
                 "store_options",
                 "technology",
                 "balance",
+                "landing_gear",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -266,6 +275,9 @@ impl Project {
         if let Some(b) = &p.balance {
             b.check().map_err(ProjectError::Invalid)?;
         }
+        if let Some(g) = &p.landing_gear {
+            g.check().map_err(ProjectError::Invalid)?;
+        }
         Ok(p)
     }
 
@@ -279,6 +291,9 @@ impl Project {
             l.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(l) = &self.structures {
+            l.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(l) = &self.aeroelastics {
             l.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(c) = &self.aero_cfd {
