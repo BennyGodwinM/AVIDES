@@ -369,3 +369,63 @@ fn xfoil_polar_set_on_apc_sport() {
         );
     }
 }
+
+/// XFOIL Clark Y (UIUC coordinate database, clarky.dat) at Re 6e4 to 4e6, Ncrit 9, from
+/// `acd prop-polars --dat clarky.dat`. Clark Y is the section of the NACA 640 propellers.
+fn clarky_set() -> Polar {
+    let files = [
+        include_str!("../data/airfoil/clarky/polar_re60000.txt"),
+        include_str!("../data/airfoil/clarky/polar_re150000.txt"),
+        include_str!("../data/airfoil/clarky/polar_re300000.txt"),
+        include_str!("../data/airfoil/clarky/polar_re600000.txt"),
+        include_str!("../data/airfoil/clarky/polar_re1200000.txt"),
+        include_str!("../data/airfoil/clarky/polar_re2500000.txt"),
+        include_str!("../data/airfoil/clarky/polar_re4000000.txt"),
+    ];
+    let tables = files
+        .iter()
+        .map(|t| match Polar::from_xfoil_text(t).unwrap() {
+            Polar::Table(t) => t,
+            _ => unreachable!(),
+        })
+        .collect();
+    let p = Polar::TableSet(tables);
+    p.validate().unwrap();
+    p
+}
+
+#[test]
+fn naca640_with_xfoil_clark_y() {
+    let rows = naca640_rows(clarky_set());
+    println!("\nNACA 640 5868-9, XFOIL Clark Y set");
+    for b in [15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0] {
+        let sel: Vec<_> = rows.iter().filter(|r| r.0 == b).collect();
+        let m = sel.iter().map(|r| r.6).fold(0.0, f64::max);
+        let c = sel.iter().map(|r| r.7).fold(0.0, f64::max);
+        let lowj = sel
+            .iter()
+            .take(3)
+            .map(|r| (100.0 * (r.5 - r.4) / r.4, 100.0 * (r.3 - r.2) / r.2))
+            .collect::<Vec<_>>();
+        println!("{b} deg: peak eta {m:.3} vs {c:.3}; lowest-J (CP%, CT%) {lowj:.0?}");
+        assert!((c - m).abs() / m < 0.08, "{b} deg peak eta {m} vs {c}");
+        if b <= 20.0 {
+            // Lightly loaded blade: the measured power at low J is reproduced to a few percent.
+            assert!(lowj.iter().all(|x| x.0.abs() < 6.0), "{b} deg {lowj:?}");
+        }
+    }
+    for (name, g, perf, d, rpm) in [
+        ("10x6", G10, P10, 10.0, 5021.0),
+        ("14x13", G14, P14, 14.0, 2998.0),
+    ] {
+        let p = prop(g, d, clarky_set());
+        let r = compare(name, &p, perf, d, rpm, false);
+        println!(
+            "APC {name} Clark Y set: J<=0.35 CT {:.0}% CP {:.0}%; J 0.4-0.7 CT {:.0}% CP {:.0}%",
+            max_err(&r, 0.0, 0.35, |x| x.ct_err),
+            max_err(&r, 0.0, 0.35, |x| x.cp_err),
+            max_err(&r, 0.4, 0.7, |x| x.ct_err),
+            max_err(&r, 0.4, 0.7, |x| x.cp_err)
+        );
+    }
+}

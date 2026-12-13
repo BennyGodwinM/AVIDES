@@ -29,19 +29,72 @@ pub struct Pal {
 }
 
 pub fn palette(dark: bool) -> Pal {
+    let mut p = base_palette(dark);
+    if access().high_contrast {
+        if dark {
+            p.text = Color32::WHITE;
+            p.dim = Color32::from_rgb(0xc4, 0xc4, 0xc4);
+            p.border = Color32::from_rgb(0x6a, 0x6a, 0x6a);
+            p.accent = Color32::from_rgb(0x8c, 0xbf, 0xff);
+        } else {
+            p.text = Color32::BLACK;
+            p.dim = Color32::from_rgb(0x30, 0x30, 0x30);
+            p.border = Color32::from_rgb(0x70, 0x70, 0x70);
+            p.accent = Color32::from_rgb(0x0b, 0x3d, 0xa8);
+        }
+    }
+    p
+}
+
+fn base_palette(dark: bool) -> Pal {
     if dark {
+        match access().scheme {
+            Scheme::Instrument => {
+                // Cockpit display: true black, thin grey structure, amber and green data.
+                return Pal {
+                    bg: Color32::BLACK,
+                    panel: Color32::from_rgb(0x06, 0x08, 0x06),
+                    card: Color32::from_rgb(0x0b, 0x0e, 0x0b),
+                    card_hover: Color32::from_rgb(0x15, 0x1a, 0x15),
+                    border: Color32::from_rgb(0x2a, 0x33, 0x2a),
+                    text: Color32::from_rgb(0xe4, 0xee, 0xe4),
+                    dim: Color32::from_rgb(0x84, 0x94, 0x84),
+                    accent: Color32::from_rgb(0xff, 0xb0, 0x20),
+                    good: Color32::from_rgb(0x3c, 0xe0, 0x6c),
+                    warn: Color32::from_rgb(0xff, 0xb0, 0x20),
+                    bad: Color32::from_rgb(0xff, 0x55, 0x4a),
+                };
+            }
+            Scheme::Blueprint => {
+                return Pal {
+                    bg: Color32::from_rgb(0x08, 0x1a, 0x33),
+                    panel: Color32::from_rgb(0x0b, 0x22, 0x42),
+                    card: Color32::from_rgb(0x0e, 0x2a, 0x50),
+                    card_hover: Color32::from_rgb(0x14, 0x36, 0x66),
+                    border: Color32::from_rgb(0x2f, 0x58, 0x92),
+                    text: Color32::from_rgb(0xf2, 0xf7, 0xff),
+                    dim: Color32::from_rgb(0x9f, 0xb9, 0xdc),
+                    accent: Color32::from_rgb(0x7f, 0xd4, 0xff),
+                    good: Color32::from_rgb(0x7e, 0xe8, 0xb0),
+                    warn: Color32::from_rgb(0xff, 0xd1, 0x66),
+                    bad: Color32::from_rgb(0xff, 0x8a, 0x8a),
+                };
+            }
+            _ => {}
+        }
+        // OLED: true #000 canvas, neutral grey raised surfaces, one restrained blue accent.
         Pal {
-            bg: Color32::from_rgb(0x0c, 0x0e, 0x12),
-            panel: Color32::from_rgb(0x11, 0x14, 0x19),
-            card: Color32::from_rgb(0x17, 0x1b, 0x22),
-            card_hover: Color32::from_rgb(0x1e, 0x23, 0x2c),
-            border: Color32::from_rgb(0x2a, 0x30, 0x3a),
-            text: Color32::from_rgb(0xe6, 0xe9, 0xee),
-            dim: Color32::from_rgb(0x95, 0x9d, 0xab),
-            accent: Color32::from_rgb(0x4c, 0x8d, 0xff),
-            good: Color32::from_rgb(0x3e, 0xcf, 0x8e),
-            warn: Color32::from_rgb(0xf0, 0xb4, 0x29),
-            bad: Color32::from_rgb(0xff, 0x6b, 0x6b),
+            bg: Color32::from_rgb(0x00, 0x00, 0x00),
+            panel: Color32::from_rgb(0x0a, 0x0a, 0x0a),
+            card: Color32::from_rgb(0x12, 0x12, 0x12),
+            card_hover: Color32::from_rgb(0x1c, 0x1c, 0x1c),
+            border: Color32::from_rgb(0x26, 0x26, 0x26),
+            text: Color32::from_rgb(0xec, 0xec, 0xec),
+            dim: Color32::from_rgb(0x8c, 0x8c, 0x8c),
+            accent: Color32::from_rgb(0x5a, 0x9c, 0xf8),
+            good: Color32::from_rgb(0x4a, 0xc2, 0x8a),
+            warn: Color32::from_rgb(0xe0, 0xaa, 0x3a),
+            bad: Color32::from_rgb(0xf0, 0x6a, 0x6a),
         }
     } else {
         Pal {
@@ -65,8 +118,146 @@ pub fn pal(ctx: &Context) -> Pal {
     palette(ctx.style().visuals.dark_mode)
 }
 
-/// Categorical plot colours shared by every tab (readable on both backgrounds).
-const SERIES: [Color32; 8] = [
+/// Colour-vision modes for plot series. Deuteranopia and protanopia share the Okabe-Ito set (designed to stay
+/// distinguishable for red-green deficiencies); tritanopia gets a set that avoids blue/green and yellow/violet pairs.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Cvd {
+    #[default]
+    Standard,
+    Deuteranopia,
+    Protanopia,
+    Tritanopia,
+}
+
+impl Cvd {
+    pub const ALL: [Cvd; 4] = [
+        Cvd::Standard,
+        Cvd::Deuteranopia,
+        Cvd::Protanopia,
+        Cvd::Tritanopia,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            Cvd::Standard => "Standard",
+            Cvd::Deuteranopia => "Deuteranopia-safe",
+            Cvd::Protanopia => "Protanopia-safe",
+            Cvd::Tritanopia => "Tritanopia-safe",
+        }
+    }
+}
+
+/// Spacing density.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Density {
+    #[default]
+    Comfortable,
+    Compact,
+}
+
+/// Look of text and number inputs.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum InputStyle {
+    /// Subtle filled box.
+    Filled,
+    /// Transparent with a hairline ring and rounded corners (Nuxt UI look, default).
+    #[default]
+    Outlined,
+    /// Bottom line only.
+    Underline,
+}
+
+impl InputStyle {
+    pub const ALL: [InputStyle; 3] = [
+        InputStyle::Filled,
+        InputStyle::Outlined,
+        InputStyle::Underline,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            InputStyle::Filled => "Filled",
+            InputStyle::Outlined => "Outlined",
+            InputStyle::Underline => "Underline",
+        }
+    }
+}
+
+/// Colour schemes. Paper is the light scheme; the others are dark.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Scheme {
+    #[default]
+    Graphite,
+    Instrument,
+    Blueprint,
+    Paper,
+}
+
+impl Scheme {
+    pub const ALL: [Scheme; 4] = [
+        Scheme::Graphite,
+        Scheme::Instrument,
+        Scheme::Blueprint,
+        Scheme::Paper,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            Scheme::Graphite => "Graphite (OLED black and grey)",
+            Scheme::Instrument => "Instrument (cockpit display)",
+            Scheme::Blueprint => "Blueprint (navy and white line work)",
+            Scheme::Paper => "Paper (light, technical journal)",
+        }
+    }
+    pub fn is_dark(self) -> bool {
+        self != Scheme::Paper
+    }
+}
+
+/// Accessibility preferences. Read by every tab through the palette and series helpers.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Access {
+    pub density: Density,
+    pub input: InputStyle,
+    pub scheme: Scheme,
+    pub cvd: Cvd,
+    /// Also separate plot series by line pattern, so colour is never the only cue.
+    pub patterns: bool,
+    pub high_contrast: bool,
+    /// UI zoom, 0.8..=1.6.
+    pub text_scale: f32,
+}
+
+impl Default for Access {
+    fn default() -> Self {
+        Access {
+            density: Density::Comfortable,
+            input: InputStyle::Outlined,
+            scheme: Scheme::Graphite,
+            cvd: Cvd::Standard,
+            patterns: false,
+            high_contrast: false,
+            text_scale: 1.0,
+        }
+    }
+}
+
+static ACCESS: std::sync::Mutex<Access> = std::sync::Mutex::new(Access {
+    density: Density::Comfortable,
+    input: InputStyle::Outlined,
+    scheme: Scheme::Graphite,
+    cvd: Cvd::Standard,
+    patterns: false,
+    high_contrast: false,
+    text_scale: 1.0,
+});
+
+pub fn access() -> Access {
+    *ACCESS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub fn set_access(a: Access) {
+    *ACCESS.lock().unwrap_or_else(|e| e.into_inner()) = a;
+}
+
+const STANDARD: [Color32; 8] = [
     Color32::from_rgb(0x4e, 0x8c, 0xf5),
     Color32::from_rgb(0xf2, 0x8e, 0x2b),
     Color32::from_rgb(0x3f, 0xb2, 0x7a),
@@ -76,13 +267,191 @@ const SERIES: [Color32; 8] = [
     Color32::from_rgb(0xd9, 0xb3, 0x2f),
     Color32::from_rgb(0x9c, 0x75, 0x5f),
 ];
+/// Okabe and Ito (2008), lightened where needed for black backgrounds.
+const OKABE_ITO: [Color32; 8] = [
+    Color32::from_rgb(0x56, 0xb4, 0xe9),
+    Color32::from_rgb(0xe6, 0x9f, 0x00),
+    Color32::from_rgb(0x00, 0x9e, 0x73),
+    Color32::from_rgb(0xf0, 0xe4, 0x42),
+    Color32::from_rgb(0xd5, 0x5e, 0x00),
+    Color32::from_rgb(0xcc, 0x79, 0xa7),
+    Color32::from_rgb(0x4a, 0x7f, 0xd8),
+    Color32::from_rgb(0xbb, 0xbb, 0xbb),
+];
+const TRITAN: [Color32; 8] = [
+    Color32::from_rgb(0xe8, 0x4a, 0x5f),
+    Color32::from_rgb(0x10, 0xb0, 0xb0),
+    Color32::from_rgb(0xf4, 0xa2, 0x61),
+    Color32::from_rgb(0xe0, 0xe0, 0xe0),
+    Color32::from_rgb(0xc2, 0x2f, 0x9b),
+    Color32::from_rgb(0x7a, 0x86, 0xa0),
+    Color32::from_rgb(0xff, 0xd1, 0x66),
+    Color32::from_rgb(0x8a, 0x3a, 0x3a),
+];
+
+const INSTRUMENT: [Color32; 8] = [
+    Color32::from_rgb(0x3c, 0xe0, 0x6c),
+    Color32::from_rgb(0xff, 0xb0, 0x20),
+    Color32::from_rgb(0x4d, 0xd0, 0xe8),
+    Color32::from_rgb(0xff, 0x55, 0x4a),
+    Color32::from_rgb(0xe8, 0xe8, 0xe8),
+    Color32::from_rgb(0xc0, 0x8c, 0xff),
+    Color32::from_rgb(0xd4, 0xe2, 0x3c),
+    Color32::from_rgb(0x8a, 0x9a, 0x8a),
+];
+const BLUEPRINT: [Color32; 8] = [
+    Color32::from_rgb(0xff, 0xff, 0xff),
+    Color32::from_rgb(0x7f, 0xd4, 0xff),
+    Color32::from_rgb(0xff, 0xd1, 0x66),
+    Color32::from_rgb(0xff, 0x8a, 0x8a),
+    Color32::from_rgb(0x7e, 0xe8, 0xb0),
+    Color32::from_rgb(0xd0, 0xa8, 0xff),
+    Color32::from_rgb(0xff, 0xa8, 0x5c),
+    Color32::from_rgb(0x9f, 0xb9, 0xdc),
+];
 
 pub fn series_color(i: usize) -> Color32 {
-    SERIES[i % SERIES.len()]
+    let a = access();
+    let set = match a.cvd {
+        Cvd::Standard if a.scheme == Scheme::Instrument => &INSTRUMENT,
+        Cvd::Standard if a.scheme == Scheme::Blueprint => &BLUEPRINT,
+        Cvd::Standard => &STANDARD,
+        Cvd::Deuteranopia | Cvd::Protanopia => &OKABE_ITO,
+        Cvd::Tritanopia => &TRITAN,
+    };
+    set[i % set.len()]
+}
+
+/// Line pattern for series `i`; solid unless pattern cues are on.
+pub fn series_style(i: usize) -> egui_plot::LineStyle {
+    use egui_plot::LineStyle as L;
+    if !access().patterns {
+        return L::Solid;
+    }
+    match i % 5 {
+        0 => L::Solid,
+        1 => L::dashed_loose(),
+        2 => L::dotted_dense(),
+        3 => L::dashed_dense(),
+        _ => L::dotted_loose(),
+    }
+}
+
+pub fn parse_access(text: &str) -> Access {
+    let mut a = Access::default();
+    for l in text.lines() {
+        let Some((k, v)) = l.split_once('=') else {
+            continue;
+        };
+        match (k.trim(), v.trim()) {
+            ("cvd", v) => {
+                a.cvd = Cvd::ALL
+                    .into_iter()
+                    .find(|c| format!("{c:?}") == v)
+                    .unwrap_or_default()
+            }
+            ("scheme", v) => {
+                a.scheme = Scheme::ALL
+                    .into_iter()
+                    .find(|c| format!("{c:?}") == v)
+                    .unwrap_or_default()
+            }
+            ("density", v) => {
+                a.density = if v == "Compact" {
+                    Density::Compact
+                } else {
+                    Density::Comfortable
+                }
+            }
+            ("input", v) => {
+                a.input = InputStyle::ALL
+                    .into_iter()
+                    .find(|c| format!("{c:?}") == v)
+                    .unwrap_or_default()
+            }
+            ("patterns", v) => a.patterns = v == "true",
+            ("high_contrast", v) => a.high_contrast = v == "true",
+            ("text_scale", v) => a.text_scale = v.parse::<f32>().unwrap_or(1.0).clamp(0.8, 1.6),
+            _ => {}
+        }
+    }
+    a
+}
+
+fn access_file() -> Option<PathBuf> {
+    config_file().map(|f| f.with_file_name("access.txt"))
+}
+
+pub fn load_access() -> Access {
+    access_file()
+        .and_then(|f| std::fs::read_to_string(f).ok())
+        .map(|t| parse_access(&t))
+        .unwrap_or_default()
+}
+
+pub fn save_access(a: &Access) {
+    if let Some(f) = access_file() {
+        if let Some(d) = f.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let _ = std::fs::write(
+            f,
+            format!(
+                "density={:?}\ninput={:?}\nscheme={:?}\ncvd={:?}\npatterns={}\nhigh_contrast={}\ntext_scale={}\n",
+                a.density, a.input, a.scheme, a.cvd, a.patterns, a.high_contrast, a.text_scale
+            ),
+        );
+    }
+}
+
+/// Install a sans and a mono font (TTF/OTF bytes) ahead of egui's defaults, which stay as glyph fallbacks.
+pub fn install_fonts(ctx: &Context, sans: Vec<u8>, mono: Vec<u8>) {
+    use egui::{FontData, FontDefinitions, FontFamily};
+    let mut fd = FontDefinitions::default();
+    fd.font_data.insert(
+        "acd-sans".into(),
+        std::sync::Arc::new(FontData::from_owned(sans)),
+    );
+    fd.font_data.insert(
+        "acd-mono".into(),
+        std::sync::Arc::new(FontData::from_owned(mono)),
+    );
+    fd.families
+        .entry(FontFamily::Proportional)
+        .or_default()
+        .insert(0, "acd-sans".into());
+    fd.families
+        .entry(FontFamily::Monospace)
+        .or_default()
+        .insert(0, "acd-mono".into());
+    ctx.set_fonts(fd);
+}
+
+/// Bundled fonts: Inter (UI text) and JetBrains Mono (numbers, code), both OFL.
+pub fn install_bundled_fonts(ctx: &Context) {
+    install_fonts(
+        ctx,
+        include_bytes!("../assets/fonts/Inter-Regular.otf").to_vec(),
+        include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf").to_vec(),
+    );
+}
+
+/// Dev aid: ACD_FONT_DIR=<dir> with Sans.ttf and Mono.ttf, used to compare font pairings.
+pub fn install_fonts_from_env(ctx: &Context) {
+    if let Some(d) = std::env::var_os("ACD_FONT_DIR") {
+        let d = PathBuf::from(d);
+        if let (Ok(a), Ok(b)) = (
+            std::fs::read(d.join("Sans.ttf")),
+            std::fs::read(d.join("Mono.ttf")),
+        ) {
+            install_fonts(ctx, a, b);
+        }
+    }
 }
 
 /// Apply fonts, spacing and colours at startup and when the light/dark choice changes.
 pub fn apply(ctx: &Context, dark: bool) {
+    let dark = dark && access().scheme.is_dark();
     let p = palette(dark);
     let mut v = if dark {
         egui::Visuals::dark()
@@ -96,12 +465,16 @@ pub fn apply(ctx: &Context, dark: bool) {
     v.window_corner_radius = CornerRadius::same(RADIUS + 2);
     v.menu_corner_radius = CornerRadius::same(RADIUS - 2);
     v.extreme_bg_color = if dark {
-        Color32::from_rgb(0x0a, 0x0c, 0x10)
+        if access().scheme == Scheme::Blueprint {
+            Color32::from_rgb(0x06, 0x14, 0x2a)
+        } else {
+            Color32::from_rgb(0x05, 0x05, 0x05)
+        }
     } else {
         Color32::WHITE
     };
     v.faint_bg_color = if dark {
-        Color32::from_rgb(0x14, 0x18, 0x1e)
+        Color32::from_rgb(0x0e, 0x0e, 0x0e)
     } else {
         Color32::from_rgb(0xf1, 0xf4, 0xf8)
     };
@@ -147,13 +520,41 @@ pub fn apply(ctx: &Context, dark: bool) {
     ] {
         x.corner_radius = r;
     }
+    if access().input == InputStyle::Filled {
+        // Filled inputs and buttons: subtle fill, no resting outline; hover and focus show the accent.
+        v.extreme_bg_color = p.card_hover;
+        v.widgets.inactive.bg_stroke = Stroke::NONE;
+        v.widgets.inactive.weak_bg_fill = p.card_hover;
+        v.widgets.inactive.bg_fill = p.card_hover;
+    }
+    if access().input != InputStyle::Filled {
+        // Nuxt UI-like outline buttons: transparent with a ring, soft fill on hover.
+        v.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+        v.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, p.border);
+        v.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, p.dim);
+    }
+    v.selection.stroke = Stroke::new(2.0_f32, p.accent);
+    if access().high_contrast {
+        v.selection.stroke = Stroke::new(2.5_f32, p.accent);
+        v.widgets.hovered.bg_stroke = Stroke::new(1.5_f32, p.text);
+    }
     ctx.set_visuals(v);
+    ctx.set_zoom_factor(access().text_scale);
 
     ctx.style_mut(|s| {
-        s.spacing.item_spacing = vec2(8.0, 6.0);
-        s.spacing.button_padding = vec2(10.0, 4.0);
-        s.spacing.interact_size.y = 24.0;
-        s.spacing.window_margin = Margin::same(12);
+        let compact = access().density == Density::Compact;
+        s.spacing.item_spacing = if compact {
+            vec2(6.0, 4.0)
+        } else {
+            vec2(8.0, 6.0)
+        };
+        s.spacing.button_padding = if compact {
+            vec2(10.0, 3.0)
+        } else {
+            vec2(12.0, 5.0)
+        };
+        s.spacing.interact_size.y = if compact { 24.0 } else { 28.0 };
+        s.spacing.window_margin = Margin::same(14);
         s.spacing.slider_width = 150.0;
         s.spacing.combo_width = 120.0;
         s.spacing.indent = 14.0;
@@ -359,7 +760,7 @@ pub fn card_frame(ctx: &Context) -> egui::Frame {
         .fill(p.card)
         .stroke(Stroke::new(1.0_f32, p.border))
         .corner_radius(CornerRadius::same(RADIUS))
-        .inner_margin(Margin::same(12))
+        .inner_margin(Margin::same(14))
 }
 
 /// Run `add` with softer line and text colours so egui_plot grids and axes stay quiet (they derive from the text colour).
@@ -380,6 +781,72 @@ pub fn caption(ui: &mut Ui, text: &str, topic: &str) {
         ui.label(egui::RichText::new(text).small().weak());
         crate::help::tip(ui, topic);
     });
+}
+
+/// Component layer: a titled card spanning the available width. Use for every grouped block of content.
+pub fn card<R>(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    card_frame(ui.ctx())
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            if !title.is_empty() {
+                card_title(ui, title);
+                ui.add_space(6.0);
+            }
+            add(ui)
+        })
+        .inner
+}
+
+/// Component layer: the single primary action of a view (accent fill, dark label).
+#[allow(dead_code)]
+pub fn primary_button(ui: &mut Ui, text: &str, enabled: bool) -> egui::Response {
+    let p = pal(ui.ctx());
+    let fg = if ui.visuals().dark_mode {
+        Color32::BLACK
+    } else {
+        Color32::WHITE
+    };
+    ui.add_enabled(
+        enabled,
+        egui::Button::new(egui::RichText::new(text).color(fg).strong())
+            .fill(p.accent)
+            .min_size(vec2(120.0, 28.0)),
+    )
+}
+
+/// Component layer: legend chips (dot + name) laid out in a wrapping row, for plots whose in-plot legend would cover data.
+pub fn legend_row(ui: &mut Ui, items: &[(String, Color32)]) {
+    let p = pal(ui.ctx());
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 14.0;
+        for (name, c) in items {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 5.0;
+                let (r, _) = ui.allocate_exact_size(vec2(9.0, 9.0), egui::Sense::hover());
+                ui.painter().circle_filled(r.center(), 4.0, *c);
+                ui.label(egui::RichText::new(name).small().color(p.dim));
+            });
+        }
+    });
+}
+
+/// Text on a plot with a translucent backing pill, so it stays readable over curves and surfaces.
+pub fn pill_text(
+    painter: &egui::Painter,
+    pos: Pos2,
+    anchor: egui::Align2,
+    text: String,
+    font: FontId,
+    color: Color32,
+    bg: Color32,
+) -> Rect {
+    let galley = painter.layout_no_wrap(text, font, color);
+    let rect = anchor
+        .anchor_size(pos, galley.size())
+        .expand2(vec2(5.0, 2.0));
+    painter.rect_filled(rect, CornerRadius::same(4), bg.gamma_multiply(0.85));
+    painter.galley(rect.min + vec2(5.0, 2.0), galley, color);
+    rect
 }
 
 /// Section label inside cards.

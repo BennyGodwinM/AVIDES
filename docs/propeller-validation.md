@@ -155,3 +155,15 @@ tests include the nacelle; the BEMT is an isolated blade). In the efficient part
 (stalled blade) power is under-predicted by 40 to 55%, and the J of zero thrust is 5 to 10% low,
 so the steep drop-off is not predicted well. Use the module for design-point and cruise efficiency,
 not for the stalled corner.
+
+## Real section polars: XFOIL Clark Y
+
+`acd prop-polars --dat clarky.dat` (coordinates from the UIUC database) gives Clark Y polars at
+Re 6e4 to 4e6 (`crates/acd-prop/data/airfoil/clarky`). Against NACA Report 640 they reproduce power
+at low J on the lightly loaded blades to 0 to 3% (15 and 20 degrees; the parametric section was 5
+to 13% low) and the thrust within 5 to 14%. They also raise the predicted peak efficiency by 2 to 4
+points (0.847 to 0.899 against 0.819 to 0.836 measured, up to 7% high at 45 degrees), because a
+clean XFOIL section (Ncrit 9) has lower drag than a real blade with a finish, a hub and a nacelle in
+the slipstream. On the APC Sport blades the Clark Y set is worse at J 0.4 to 0.7 (10x6: thrust 21%,
+power 24%) than the NACA 4412 set above, as expected since those blades are much thinner. Use XFOIL
+polars when you know the section, and expect peak efficiency to be optimistic by a few percent.

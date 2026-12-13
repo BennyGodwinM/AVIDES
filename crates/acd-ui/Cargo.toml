@@ -37,6 +37,7 @@ toml.workspace = true
 web-time = "1"
 
 png = "0.17"
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 acd-update = { path = "../acd-update" }

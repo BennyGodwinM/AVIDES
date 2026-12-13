@@ -1,6 +1,10 @@
+mod controls;
 mod files;
+mod gallery;
 mod help;
 mod macmenu;
+mod notation;
+mod palette;
 mod plat;
 mod surface3d;
 mod tab_analysis;
@@ -14,6 +18,8 @@ mod tab_mdo;
 mod tab_oml;
 mod tab_oml_view;
 mod tab_overview;
+/// Key under which the editor leaves the project as it was before a requirements import (see `editor::sections`).
+pub(crate) const PRE_IMPORT: &str = "pre_requirements_import_project";
 mod tab_pareto;
 mod tab_prop;
 mod tab_report;
@@ -112,6 +118,13 @@ fn goto_tab(g: tab_learn::Goto) -> Tab {
 }
 
 impl Tab {
+    /// Live-tinkering tabs show the quick-controls sidebar; form-style tabs have their own editors and keep full width.
+    fn uses_sidebar(self) -> bool {
+        matches!(
+            self,
+            Tab::Overview | Tab::Diagram | Tab::Surface | Tab::Buildup | Tab::Pareto
+        )
+    }
     const ALL: &'static [(Tab, &'static str)] = &[
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
@@ -134,13 +147,14 @@ impl Tab {
         (Tab::Versions, "Versions"),
     ];
 
-    /// Tabs shown in the tab bar. The optimizer and external-tool tabs start Python and other
-    /// programs, which an iPad cannot do, so they are hidden there (see `touch::companion_note`).
+    /// Tabs shown in the tab bar. The external-tool tab starts other programs, which an iPad
+    /// cannot do, so it is hidden there (see `touch::companion_note`). The optimizer tab stays: it
+    /// uses the built-in Rust engine (`plat::native_only`).
     fn shown() -> Vec<(Tab, &'static str)> {
         Self::ALL
             .iter()
             .copied()
-            .filter(|(t, _)| !(touch::forced() && matches!(t, Tab::Optimizer | Tab::Tools)))
+            .filter(|(t, _)| !(touch::forced() && matches!(t, Tab::Tools)))
             .collect()
     }
 }
@@ -215,6 +229,9 @@ struct App {
     sidebar_open: bool,
     /// Last frame's compact-layout state, to close the drawer when the window narrows.
     was_compact: Option<bool>,
+    access_open: bool,
+    palette: Option<palette::State>,
+    gallery: Option<gallery::State>,
     tab_since: f64,
     solve_started: Option<web_time::Instant>,
     fps: Option<(web_time::Instant, u32)>,
@@ -222,6 +239,8 @@ struct App {
     selftest: Option<u32>,
     #[cfg(target_arch = "wasm32")]
     inbox: plat::web::Inbox,
+    /// ACD_UI_SHOT=<dir>: save a PNG of every tab into <dir>, then exit (design review).
+    shot: Option<(std::path::PathBuf, u32)>,
 }
 
 impl App {
@@ -276,6 +295,9 @@ impl App {
         } else {
             Tab::Overview
         };
+        theme::set_access(theme::load_access());
+        theme::install_bundled_fonts(&cc.egui_ctx);
+        theme::install_fonts_from_env(&cc.egui_ctx);
         theme::apply(&cc.egui_ctx, dark);
         // Retina / HiDPI: egui scales by the window's backing factor; log it so CI output shows it.
         if std::env::var_os("ACD_UI_SELFTEST").is_some() {
@@ -337,6 +359,11 @@ impl App {
             follow_system,
             #[cfg(target_os = "macos")]
             menu,
+            access_open: false,
+            palette: std::env::var("ACD_UI_PALETTE")
+                .ok()
+                .and_then(|q| palette::open_with(&q)),
+            gallery: std::env::var_os("ACD_UI_SHEET").map(|_| gallery::State::default()),
             sidebar_open: std::env::var_os("ACD_NO_SIDEBAR").is_none(),
             was_compact: None,
             tab_since: f64::NEG_INFINITY,
@@ -344,6 +371,7 @@ impl App {
             selftest: std::env::var_os("ACD_UI_SELFTEST").map(|_| 0),
             #[cfg(target_arch = "wasm32")]
             inbox: Default::default(),
+            shot: std::env::var_os("ACD_UI_SHOT").map(|d| (d.into(), 0)),
             fps: std::env::var_os("ACD_UI_FPS").map(|_| (web_time::Instant::now(), 0)),
         };
         // Double-clicking a .avides (or .acdx, .toml) project passes its path as the first argument.
@@ -666,7 +694,7 @@ impl App {
 
     fn controls(&mut self, ui: &mut egui::Ui) {
         let mut ch = false;
-        egui::CollapsingHeader::new("Project").default_open(true).show(ui, |ui| {
+        egui::CollapsingHeader::new("Project").default_open(false).show(ui, |ui| {
             ui.label(egui::RichText::new(&self.project.name).strong());
             ui.horizontal(|ui| {
                 #[cfg(any(windows, target_os = "macos"))]
@@ -976,9 +1004,129 @@ impl App {
         }
     }
 
+    fn run_action(&mut self, ctx: &egui::Context, a: palette::Action, now: f64) {
+        use palette::Action as A;
+        self.gallery = None;
+        match a {
+            A::Goto(i) => {
+                if let Some((t, _)) = Tab::ALL.get(i) {
+                    self.goto(*t, now);
+                }
+            }
+            A::Optimize => {
+                self.mdo.request_run();
+                self.tab = Tab::Optimizer;
+            }
+            A::ToggleSidebar => self.sidebar_open = !self.sidebar_open,
+            A::Guide => self.help.open = true,
+            A::Accessibility => self.access_open = true,
+            A::Gallery => self.gallery = Some(gallery::State::default()),
+            A::Scheme(sc) => {
+                let mut a = theme::access();
+                a.scheme = sc;
+                self.dark = sc.is_dark();
+                theme::save_pref(self.dark);
+                theme::set_access(a);
+                theme::save_access(&a);
+                theme::apply(ctx, self.dark);
+            }
+            A::Density(d) => {
+                let mut a = theme::access();
+                a.density = d;
+                theme::set_access(a);
+                theme::save_access(&a);
+                theme::apply(ctx, self.dark);
+            }
+            A::Units(si) => {
+                self.units = if si {
+                    UnitSystem::Si
+                } else {
+                    UnitSystem::Imperial
+                };
+            }
+            A::ResetExample => {
+                self.set_project(
+                    Project::from_toml(EXAMPLE).unwrap(),
+                    "Example project loaded.".into(),
+                );
+            }
+        }
+    }
+
+    fn access_window(&mut self, ctx: &egui::Context) {
+        if !self.access_open {
+            return;
+        }
+        let mut a = theme::access();
+        let before = a;
+        let mut open = true;
+        egui::Window::new("Accessibility")
+            .open(&mut open)
+            .anchor(egui::Align2::RIGHT_TOP, [-12.0, 56.0])
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                ui.label(RichText::new("Colour scheme").strong());
+                for sc in theme::Scheme::ALL {
+                    ui.radio_value(&mut a.scheme, sc, sc.label());
+                }
+                ui.separator();
+                ui.label(RichText::new("Density").strong());
+                ui.horizontal(|ui| {
+                    ui.radio_value(&mut a.density, theme::Density::Comfortable, "Comfortable");
+                    ui.radio_value(&mut a.density, theme::Density::Compact, "Compact");
+                });
+                ui.separator();
+                ui.label(RichText::new("Input style").strong());
+                for st in theme::InputStyle::ALL {
+                    ui.radio_value(&mut a.input, st, st.label());
+                }
+                if ui.button("Component gallery").clicked() {
+                    self.gallery = Some(gallery::State::default());
+                }
+                ui.separator();
+                ui.label(RichText::new("Plot colours").strong());
+                for c in theme::Cvd::ALL {
+                    ui.radio_value(&mut a.cvd, c, c.label());
+                }
+                ui.checkbox(&mut a.patterns, "Also use line patterns (colour is never the only cue)");
+                ui.separator();
+                ui.checkbox(&mut a.high_contrast, "High contrast");
+                ui.horizontal(|ui| {
+                    ui.label("Text and UI size");
+                    ui.add(egui::Slider::new(&mut a.text_scale, 0.8..=1.6).fixed_decimals(2));
+                });
+                if ui.button("Reset").clicked() {
+                    a = theme::Access::default();
+                }
+                ui.separator();
+                ui.label(RichText::new("Keyboard: Tab / Shift+Tab move focus, Space or Enter activates, arrows adjust sliders.").small().weak());
+            });
+        if !open {
+            self.access_open = false;
+        }
+        if a.scheme != before.scheme {
+            self.dark = a.scheme.is_dark();
+            theme::save_pref(self.dark);
+        }
+        if a != before {
+            theme::set_access(a);
+            theme::save_access(&a);
+            theme::apply(ctx, self.dark);
+        }
+    }
+
     fn set_dark(&mut self, ctx: &egui::Context, dark: bool) {
         self.dark = dark;
         self.follow_system = false;
+        let mut a = theme::access();
+        a.scheme = if dark {
+            theme::Scheme::Graphite
+        } else {
+            theme::Scheme::Paper
+        };
+        theme::set_access(a);
+        theme::save_access(&a);
         theme::apply(ctx, dark);
         theme::save_pref(dark);
     }
@@ -991,10 +1139,45 @@ impl App {
             .inner_margin(egui::Margin::symmetric(12, 0))
             .stroke(Stroke::new(1.0_f32, p.border));
         egui::TopBottomPanel::top("top")
-            .exact_height(touch::target_h(46.0) + if touch::is_touch() { 8.0 } else { 0.0 })
+            .exact_height(touch::target_h(50.0) + if touch::is_touch() { 8.0 } else { 0.0 })
             .show_separator_line(false)
             .frame(frame)
             .show(ctx, |ui| {
+                // VS Code-style command bar, centred in the header.
+                let full = ui.max_rect();
+                let w = 360.0_f32.min(full.width() * 0.34);
+                let bar = Rect::from_center_size(full.center(), vec2(w, 28.0));
+                let resp = ui.interact(bar, Id::new("cmd-bar"), Sense::click());
+                let hv = ctx.animate_bool_with_time(Id::new("cmd-bar-h"), resp.hovered(), 0.12);
+                ui.painter().rect(
+                    bar,
+                    CornerRadius::same(theme::RADIUS - 2),
+                    p.card.lerp_to_gamma(p.card_hover, hv),
+                    Stroke::new(1.0_f32, p.border.lerp_to_gamma(p.dim, hv)),
+                    egui::StrokeKind::Inside,
+                );
+                ui.painter().text(
+                    bar.left_center() + vec2(10.0, 0.0),
+                    egui::Align2::LEFT_CENTER,
+                    "Search or run a command…",
+                    egui::FontId::proportional(13.0),
+                    p.dim,
+                );
+                ui.painter().text(
+                    bar.right_center() - vec2(10.0, 0.0),
+                    egui::Align2::RIGHT_CENTER,
+                    if cfg!(target_os = "macos") {
+                        "⌘K"
+                    } else {
+                        "Ctrl K"
+                    },
+                    egui::FontId::monospace(11.0),
+                    p.dim,
+                );
+                if resp.clicked() {
+                    self.palette = palette::open();
+                }
+                resp.on_hover_cursor(egui::CursorIcon::PointingHand);
                 ui.horizontal_centered(|ui| {
                     if theme::icon_button(ui, "menu", "Show or hide the sidebar", |pt, r, c, _| {
                         theme::paint_menu(pt, r, c)
@@ -1030,8 +1213,8 @@ impl App {
                         );
                     }
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                        // The optimizer needs Python, so it is a Mac/PC companion feature.
-                        if !touch::forced() {
+                        // The optimizer runs on the built-in Rust engine where Python is unavailable (iPad).
+                        {
                             let running = self.mdo.is_running();
                             let label = if running {
                                 "Optimizing…"
@@ -1071,6 +1254,15 @@ impl App {
                         {
                             self.help.open = !self.help.open;
                         }
+                        if ui
+                            .add(egui::Button::new("Aa").min_size(vec2(26.0, 26.0)))
+                            .on_hover_text(
+                                "Accessibility: colour-blind palettes, contrast, text size",
+                            )
+                            .clicked()
+                        {
+                            self.access_open = !self.access_open;
+                        }
                         let dark = self.dark;
                         let tip = if dark {
                             "Switch to the light theme"
@@ -1107,6 +1299,7 @@ impl App {
                 egui::ScrollArea::horizontal()
                     .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                     .show(ui, |ui| {
+                        let pill_idx = ui.painter().add(egui::Shape::Noop);
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 2.0;
                             for (t, label) in Tab::shown() {
@@ -1156,16 +1349,16 @@ impl App {
                                 }
                             }
                         });
-                        // Underline glides between tabs (animated edges, no layout change).
-                        let l =
-                            ctx.animate_value_with_time(Id::new("ul-l"), sel.left() + 8.0, 0.16);
-                        let r =
-                            ctx.animate_value_with_time(Id::new("ul-r"), sel.right() - 8.0, 0.16);
-                        let y = sel.bottom() - 1.0;
-                        ui.painter().rect_filled(
-                            Rect::from_min_max(Pos2::new(l, y - 2.5), Pos2::new(r.max(l + 1.0), y)),
-                            CornerRadius::same(2),
-                            p.accent,
+                        // Selected tab: a soft pill that glides between tabs (animated edges, no layout change).
+                        let l = ctx.animate_value_with_time(Id::new("ul-l"), sel.left(), 0.16);
+                        let r = ctx.animate_value_with_time(Id::new("ul-r"), sel.right(), 0.16);
+                        let pill = Rect::from_min_max(
+                            Pos2::new(l, sel.top() + 5.0),
+                            Pos2::new(r.max(l + 1.0), sel.bottom() - 5.0),
+                        );
+                        ui.painter().set(
+                            pill_idx,
+                            egui::Shape::rect_filled(pill, CornerRadius::same(6), p.card_hover),
                         );
                     });
             });
@@ -1179,7 +1372,7 @@ impl App {
             .inner_margin(egui::Margin::symmetric(12, 0))
             .stroke(Stroke::new(1.0_f32, p.border));
         egui::TopBottomPanel::bottom("status")
-            .exact_height(touch::target_h(26.0).min(32.0))
+            .exact_height(touch::target_h(28.0).min(32.0))
             .show_separator_line(false)
             .frame(frame)
             .show(ctx, |ui| {
@@ -1295,7 +1488,11 @@ impl App {
         let p = theme::pal(ctx);
         let w = ctx.animate_value_with_time(
             Id::new("sidebar-w"),
-            if self.sidebar_open { sidebar_w() } else { 0.0 },
+            if self.sidebar_open && self.tab.uses_sidebar() {
+                sidebar_w()
+            } else {
+                0.0
+            },
             0.18,
         );
         if w < 2.0 {
@@ -1409,6 +1606,59 @@ impl eframe::App for App {
                 ctx.request_repaint_after(std::time::Duration::from_millis(50));
             }
         }
+        if let Some((dir, n)) = &mut self.shot {
+            if !self.results.is_empty() {
+                *n += 1;
+                let (step, ph) = ((*n / 24) as usize, *n % 24);
+                let limit = if self.gallery.is_some() {
+                    1
+                } else {
+                    Tab::ALL.len()
+                };
+                if let Some((t, name)) = Tab::ALL.get(step).filter(|_| step < limit) {
+                    let name = if self.gallery.is_some() {
+                        &"gallery"
+                    } else {
+                        name
+                    };
+                    if ph == 1 {
+                        self.tab = *t;
+                        self.tab_since = f64::NEG_INFINITY;
+                    }
+                    if ph == 20 {
+                        ctx.send_viewport_cmd(
+                            egui::ViewportCommand::Screenshot(Default::default()),
+                        );
+                    }
+                    let shots: Vec<_> = ctx.input(|i| {
+                        i.events
+                            .iter()
+                            .filter_map(|e| match e {
+                                egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                                _ => None,
+                            })
+                            .collect()
+                    });
+                    for img in shots {
+                        let [w, h] = img.size;
+                        let _ = std::fs::create_dir_all(&*dir);
+                        let f = dir.join(format!("{}.png", name.to_lowercase().replace(' ', "-")));
+                        let _ = image::save_buffer(
+                            f,
+                            img.as_raw(),
+                            w as u32,
+                            h as u32,
+                            image::ColorType::Rgba8,
+                        );
+                    }
+                    ctx.request_repaint();
+                } else {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_millis(50));
+            }
+        }
         if self.dirty {
             self.request_solve();
         }
@@ -1424,6 +1674,18 @@ impl eframe::App for App {
         if self.solving && !busy {
             ctx.request_repaint_after(std::time::Duration::from_millis(130));
         }
+        if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::K)) {
+            self.palette = if self.palette.is_some() {
+                None
+            } else {
+                palette::open()
+            };
+        }
+        let labels: Vec<&str> = Tab::ALL.iter().map(|(_, l)| *l).collect();
+        if let Some(a) = palette::show(ctx, &mut self.palette, &labels) {
+            self.run_action(ctx, a, now);
+        }
+        self.access_window(ctx);
         help::show_guide(ctx, &mut self.help);
         let here = match self.tab {
             Tab::Overview => Some(tab_learn::Goto::Overview),
@@ -1462,7 +1724,7 @@ impl eframe::App for App {
         let mut loads_action: Option<tab_loads::Action> = None;
         let mut versions_action: Option<tab_versions::Action> = None;
         let mut unc_action = None;
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(16))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
             let k = ((now - self.tab_since) / TAB_FADE_S).clamp(0.0, 1.0);
             if k < 1.0 {
@@ -1473,6 +1735,10 @@ impl eframe::App for App {
                 let w = ui.available_width();
                 theme::skeleton(ui, vec2(w, 40.0));
                 theme::skeleton(ui, vec2(w, (ui.available_height() - 20.0).max(80.0)));
+                return;
+            }
+            if let Some(g) = &mut self.gallery {
+                gallery::show(ui, g);
                 return;
             }
             match self.tab {
@@ -1497,6 +1763,19 @@ impl eframe::App for App {
                 Tab::Editor => {
                     if tab_editor::show(&mut self.editor, ui, &mut self.project, self.units) {
                         self.dirty = true;
+                    }
+                    let id = egui::Id::new(PRE_IMPORT);
+                    if let Some(before) = ui
+                        .ctx()
+                        .data_mut(|d| d.remove_temp::<Option<Project>>(id))
+                        .flatten()
+                    {
+                        self.versions.auto_snapshot(
+                            &before,
+                            self.units,
+                            &self.path_text,
+                            acd_versions::AutoReason::ImportRequirements,
+                        );
                     }
                 }
                 Tab::Learn => {
@@ -1863,7 +2142,7 @@ fn lslider(
     v: &mut f64,
     range: std::ops::RangeInclusive<f64>,
 ) -> bool {
-    ui.label(label);
+    notation::label(ui, label);
     ui.add_sized(
         [ui.available_width(), touch::target_h(18.0)],
         egui::Slider::new(v, range).clamping(egui::SliderClamping::Never),
