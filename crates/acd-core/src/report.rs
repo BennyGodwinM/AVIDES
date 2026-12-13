@@ -391,7 +391,7 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             h.push_str("</table>");
         }
     }
-<<<<<<< HEAD
+    h.push_str(&military_html(p, s));
     let rows = crate::compliance::matrix(p, s);
     if !rows.is_empty() {
         let (met, total) = crate::compliance::tally(&rows);
@@ -399,15 +399,6 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
         for r in &rows {
             let name = if r.requirement.is_empty() {
                 r.constraint.clone()
-=======
-    h.push_str(&military_html(p, s));
-    let trace = crate::requirements::trace(p);
-    if !trace.is_empty() {
-        h.push_str("<h2>Requirements traceability</h2><table><tr><th>Constraint</th><th>Requirement</th><th>Source</th><th>Basis</th></tr>");
-        for t in &trace {
-            let req = if t.requirement.is_empty() {
-                t.kind.replace('_', " ")
->>>>>>> origin/main
             } else {
                 format!("{} ({})", r.constraint, r.requirement)
             };
