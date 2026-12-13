@@ -384,6 +384,23 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "weights.technology",
+        title: "Technology factors and weight growth margin",
+        summary: "Multipliers on the wing, engine and systems masses (composites, lighter engines) and an allowance for weight growth, applied inside sizing and shown in the weight buildup.",
+        equation: "wing, engine, fixed fractions x structure, propulsion, systems factor\nW_empty = (1 + g) x (wing + engine + fixed + lift system)",
+        symbols: &[
+            ("structure factor", "multiplier on wing structural mass; advanced composites 0.85 to 0.90 for the wing (Raymer Table 15.4)"),
+            ("propulsion factor", "multiplier on engine mass; no book value, a placeholder you set"),
+            ("systems factor", "multiplier on the fixed fraction (fuselage, systems, tails); composites 0.83 to 0.95 by component"),
+            ("g", "growth margin as a fraction of empty weight; Raymer 0.03 to 0.15, Skunk Works 0.06"),
+        ],
+        effect: "A margin above zero raises the takeoff weight because the closure carries the extra empty weight and the fuel for it. Factors below 1 lower it. The margin is listed as its own row in the report and in the component buildup.",
+        pitfalls: "The component factors act on the simple weight model and on the reference-loading corrections only: the Raymer and Roskam regressions carry their own technology level (use the composite option there). Engine SFC improvements are not modelled; edit the mission SFC instead. All defaults are 1 and 0.",
+        source: "Raymer, Aircraft Design: A Conceptual Approach, 6th ed., sec. 15.3 (empty weight allowance of 3 to 15 percent, MIL-STD-1374 / SAWE-8) and Table 15.4; Nicolai and Carichner Vol. 1, Ch. 20 (6 percent margin).",
+        related: &["mass.fixed_fraction", "weights.simple"],
+        ..E
+    },
+    Topic {
         key: "constraint.balanced_field",
         title: "Balanced field length (FAR 25)",
         summary: "Thrust needed so the field length with an engine failure at the decision speed does not exceed the distance you give.",
@@ -1039,6 +1056,24 @@ pub const TOPICS: &[Topic] = &[
         source: "Raymer Ch. 17; docs/workflow/performance-charts.md.",
         related: &["buildup.stability"],
         doc: "workflow/performance-charts.md",
+    },
+    Topic {
+        key: "buildup.balance",
+        title: "Weight and balance (CG envelope)",
+        summary: "Component stations, loading cases and the CG envelope of the sized aircraft, with forward and aft CG limits from trim and the minimum static margin.",
+        equation: "x_cg = sum(W_i x_i) / sum(W_i);  aft limit = x_np - SM_min;  forward limit from Raymer Eq. 16.7 trim",
+        symbols: &[
+            ("mac_le_station", "station of the MAC leading edge, same datum as every item"),
+            ("[[balance.empty]]", "empty-weight groups: fraction of the sized empty weight, station or mac_frac"),
+            ("[[balance.crew]] / [[balance.payload]] / [[balance.fuel_tank]]", "crew and payload as fraction of masses.payload or absolute mass; tanks burn in the listed order"),
+            ("cm_wing, tail_cl_min", "PLACEHOLDER trim inputs for the forward limit"),
+        ],
+        typical: "Add a [balance] section next to [stability]. See examples/balance_light.toml. Roskam Part II Table 10.3: CG travel 0.06 to 0.27 MAC for single-engine aircraft.",
+        effect: "Reports the loading sequence, the most forward and most aft CG over every crew, payload and fuel state, and the envelope plot. A CG outside a limit is a failure. It does not change the sizing.",
+        pitfalls: "Stations are inputs, not computed from a layout. The forward limit is a trim estimate (power, fuselage and ground effect dropped) with placeholder Cm_w and tail CL; nosewheel, pull-up and slapdown limits are not checked. Pitch plane only.",
+        source: "Roskam Part II Ch. 10 (Table 10.1b, Fig. 10.2, Table 10.3); Raymer Sec. 15.3 and Fig. 15.1; Raymer Eqs. 16.7 and 16.9 to 16.11; docs/workflow/balance.md.",
+        related: &["buildup.stability", "buildup.components"],
+        doc: "workflow/balance.md",
     },
     Topic {
         key: "weights.simple",

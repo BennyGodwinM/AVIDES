@@ -365,7 +365,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         if k == 2 {
             line.sort_by(|a, b| a[0].total_cmp(&b[0]));
         }
-        let resp = Plot::new("pareto_plot")
+        let resp = crate::touch::plot_nav(Plot::new("pareto_plot"), ui.ctx(), false)
             .legend(Legend::default().position(egui_plot::Corner::RightTop))
             .x_axis_label(format!("{} ({xu})", c.result.objectives[xi].label()))
             .y_axis_label(format!("{} ({yu})", c.result.objectives[yi].label()))
@@ -449,6 +449,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                             .radius(9.0_f32),
                     );
                 }
+                crate::touch::plot_pan(pu);
                 if let Some(p) = pu.pointer_coordinate() {
                     let b = pu.plot_bounds();
                     let scale = [b.max()[0] - b.min()[0], b.max()[1] - b.min()[1]];
@@ -460,6 +461,23 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                 if resp.response.clicked() {
                     picked = Some(h);
                 }
+            }
+        }
+        // Touch and Pencil: the pointer is gone after the lift, so pick from the tap position.
+        if crate::touch::is_touch() && picked.is_none() && resp.response.clicked() {
+            if let Some(pos) = resp.response.interact_pointer_pos() {
+                let r = crate::touch::pick_radius().max(14.0);
+                let mut best: Option<(usize, f32)> = None;
+                for (i, p) in pts.iter().enumerate() {
+                    let d = resp
+                        .transform
+                        .position_from_point(&egui_plot::PlotPoint::new(p[0], p[1]))
+                        .distance(pos);
+                    if d <= r * 2.0 && best.is_none_or(|b| d < b.1) {
+                        best = Some((i, d));
+                    }
+                }
+                picked = best.map(|b| b.0);
             }
         }
 
@@ -474,7 +492,11 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             let label = if picked.or(selected).is_some() {
                 "Selected design"
             } else {
-                "Best weighted-sum design (click the plot to select)"
+                if crate::touch::is_touch() {
+                    "Best weighted-sum design (tap a point to select)"
+                } else {
+                    "Best weighted-sum design (click the plot to select)"
+                }
             };
             ui.label(RichText::new(label).strong());
             point_table(ui, &c.result.front[shown], sol, ctx, c, shown);

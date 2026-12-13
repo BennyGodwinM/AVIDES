@@ -30,7 +30,7 @@ impl Updater {
             settings: Some(settings.clone()),
             ..Default::default()
         };
-        if skip || !settings.check_on_startup || cfg!(not(windows)) {
+        if skip || !settings.check_on_startup || cfg!(not(any(windows, target_os = "macos"))) {
             u.dismissed = true;
             return u;
         }
