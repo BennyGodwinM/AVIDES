@@ -233,3 +233,31 @@ fn infinite_inputs_are_rejected() {
         );
     }
 }
+
+#[test]
+fn review_pdr_and_cdr_packages() {
+    let ex = root().join("examples/fighter.toml");
+    for kind in ["--pdr", "--cdr"] {
+        let out = tmp(&format!("review{kind}"));
+        let r = acd(&[
+            "review",
+            ex.to_str().unwrap(),
+            kind,
+            "--class",
+            "fighter",
+            "--out",
+            out.to_str().unwrap(),
+        ]);
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        for f in [
+            "review.md",
+            "review.html",
+            "review.pdf",
+            "requirements_trace.csv",
+        ] {
+            assert!(out.join(f).exists(), "{kind}: missing {f}");
+        }
+    }
+    let r = acd(&["review", ex.to_str().unwrap(), "--out", "x"]);
+    assert!(!r.status.success());
+}
