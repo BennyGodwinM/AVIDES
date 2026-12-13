@@ -1213,6 +1213,12 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
             }
+            if let Some(c) = &s.concepts {
+                println!("\nConcept down-select");
+                for (k, v) in c.rows() {
+                    println!("  {k:<30} {v}");
+                }
+            }
             if let Some(b) = &s.balance {
                 println!("\nWeight and balance");
                 for (k, v) in b.rows() {
