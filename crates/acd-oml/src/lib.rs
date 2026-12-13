@@ -7,6 +7,10 @@
 //! OpenVSP script from the same model.
 
 #![allow(
+    clippy::needless_late_init,
+    clippy::needless_range_loop,
+    clippy::collapsible_if,
+    clippy::manual_range_contains,
     clippy::too_many_arguments,
     clippy::if_same_then_else,
     clippy::manual_clamp,
