@@ -762,7 +762,7 @@ fn fuel_bar(
 
 // ------------------------------------------------------------ constraints
 
-const KINDS: [(&str, &str); 9] = [
+const KINDS: [(&str, &str); 10] = [
     ("Cruise", "constraint.cruise"),
     ("Turn", "constraint.turn"),
     ("Climb", "constraint.climb"),
@@ -771,6 +771,7 @@ const KINDS: [(&str, &str); 9] = [
     ("Landing roll", "constraint.landing_roll"),
     ("Stall speed", "constraint.stall"),
     ("Climb gradient (FAR)", "constraint.climb_gradient"),
+    ("Balanced field (FAR)", "constraint.balanced_field"),
     ("", ""),
 ];
 
@@ -784,6 +785,7 @@ fn kind_index(k: &ConstraintKind) -> usize {
         ConstraintKind::LandingRoll { .. } => 5,
         ConstraintKind::Stall { .. } => 6,
         ConstraintKind::ClimbGradient { .. } => 7,
+        ConstraintKind::BalancedField { .. } => 8,
     }
 }
 
@@ -837,11 +839,18 @@ pub fn new_constraint(kind: usize, n: usize) -> Constraint {
             speed: Qty(55.0),
             configuration: StallConfig::Landing,
         },
-        _ => ConstraintKind::ClimbGradient {
+        7 => ConstraintKind::ClimbGradient {
             altitude: Qty(0.0),
             gradient: 0.024,
             speed_factor: 1.2,
             configuration: StallConfig::Takeoff,
+        },
+        _ => ConstraintKind::BalancedField {
+            altitude: Qty(0.0),
+            distance: Qty(2_500.0),
+            engines: 2,
+            v2_speed_factor: 1.2,
+            run_factor: 0.85,
         },
     };
     Constraint {
@@ -924,6 +933,9 @@ fn summary(c: &Constraint, cx: &Cx) -> String {
             "{:.1} % at {speed_factor} Vs · {configuration:?}",
             gradient * 100.0
         ),
+        ConstraintKind::BalancedField {
+            distance, engines, ..
+        } => format!("BFL {} · {engines} engines", alt(distance.0)),
     }
 }
 
@@ -1129,6 +1141,47 @@ fn constraint_form(ui: &mut Ui, cx: &Cx, pfx: &str, c: &mut Constraint) -> bool 
                     )
                 });
             }
+            ConstraintKind::BalancedField {
+                altitude,
+                distance,
+                engines,
+                v2_speed_factor,
+                run_factor,
+            } => {
+                ch |= row(ui, "Altitude", "constraint.altitude", |ui| {
+                    num(ui, cx, &ps_("altitude"), &mut altitude.0, alt)
+                });
+                ch |= row(
+                    ui,
+                    "Balanced field length",
+                    "constraint.balanced_field",
+                    |ui| num(ui, cx, &ps_("distance"), &mut distance.0, dist),
+                );
+                ch |= row(ui, "Installed engines", "constraint.balanced_field", |ui| {
+                    let mut n = *engines as usize;
+                    let c = count(ui, cx, &ps_("engines"), &mut n, 2, 8);
+                    *engines = n as u32;
+                    c
+                });
+                ch |= row(ui, "V2 / stall speed", "constraint.balanced_field", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        &ps_("v2_speed_factor"),
+                        v2_speed_factor,
+                        spec(U::None, Rule::Pos).typ(1.15, 1.4),
+                    )
+                });
+                ch |= row(ui, "Run allowance kT", "constraint.balanced_field", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        &ps_("run_factor"),
+                        run_factor,
+                        spec(U::None, Rule::Pos).typ(0.7, 1.0),
+                    )
+                });
+            }
             ConstraintKind::Stall {
                 altitude,
                 speed,
@@ -1250,7 +1303,7 @@ pub fn constraints(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
         }
         ui.horizontal(|ui| {
             ui.menu_button("+ Add constraint", |ui| {
-                for (k, (label, topic)) in KINDS.iter().enumerate().take(8) {
+                for (k, (label, topic)) in KINDS.iter().enumerate().take(9) {
                     ui.horizontal(|ui| {
                         if ui.button(*label).clicked() {
                             let c = new_constraint(k, p.constraints.len());

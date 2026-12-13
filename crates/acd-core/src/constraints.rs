@@ -108,6 +108,22 @@ pub enum ConstraintKind {
         speed_factor: f64,
         configuration: StallConfig,
     },
+    /// FAR 25 / CS 25 balanced field length (accelerate-stop distance equal to the one-engine-out
+    /// continued takeoff distance), by Torenbeek's quasi-analytical expression (Advanced Aircraft
+    /// Design, Eqs. 9.9 to 9.11): the takeoff run at the thrust at V2 plus the air distance to a
+    /// reference height of 21 m flown at the one-engine-out climb gradient. `engines` is the
+    /// installed engine count (2 or more); do not also set `engines_total` on this constraint.
+    BalancedField {
+        altitude: Length,
+        distance: Length,
+        engines: u32,
+        /// V2 as a multiple of the takeoff-configuration stall speed (1.2 for jets and twin turboprops).
+        #[serde(default = "default_v2")]
+        v2_speed_factor: f64,
+        /// Thrust and drag allowance in the run, Torenbeek's `k_T` (about 0.85, statistical).
+        #[serde(default = "default_kt")]
+        run_factor: f64,
+    },
     /// Takeoff ground roll.
     TakeoffRoll {
         altitude: Length,
@@ -160,6 +176,12 @@ pub enum ConstraintKind {
     },
 }
 
+fn default_v2() -> f64 {
+    1.2
+}
+fn default_kt() -> f64 {
+    0.85
+}
 fn default_mu() -> f64 {
     0.04
 }
@@ -354,6 +376,30 @@ impl Constraint {
                     gradient + cd / cl,
                 );
             }
+            ConstraintKind::BalancedField {
+                altitude,
+                distance,
+                engines,
+                v2_speed_factor,
+                run_factor,
+            } => {
+                if *engines < 2 || distance.0 <= 0.0 {
+                    return Limit::Impossible;
+                }
+                let a = self.atmosphere(altitude.0);
+                let t_w = balanced_field_t_w(
+                    aero,
+                    self.cdr,
+                    a.density,
+                    w,
+                    distance.0,
+                    *engines,
+                    *v2_speed_factor,
+                    *run_factor,
+                );
+                let v2 = v2_speed_factor * (2.0 * w / (a.density * aero.cl_max_takeoff)).sqrt();
+                return finish(prop, self.beta, &a, v2 / a.sound_speed, v2, t_w);
+            }
             ConstraintKind::Stall {
                 altitude,
                 speed,
@@ -471,6 +517,34 @@ impl Constraint {
         let t_w = thrust_to_weight_inst(aero, q, v, w, n, ps, self.cdr);
         finish(prop, self.beta, &a, m, v, t_w)
     }
+}
+
+/// Reference height of Torenbeek's balanced-field air distance (twice the 35 ft obstacle).
+pub const BFL_REFERENCE_HEIGHT: f64 = 21.0;
+
+/// Thrust-to-weight at V2 (all engines) that gives a balanced field length `l`: Torenbeek Eq. 9.11,
+/// `L = A / t + h / (n t - c)` with `A = (W/S) / (rho g CL2 kT)`, `n = 1 - 1/N` and `c = CD2/CL2`.
+/// Multiplying out gives `L n t^2 - (L c + A n + h) t + A c = 0`; the larger root is the physical one
+/// (the quadratic is negative at `t = c / n`, so that point lies between the roots).
+#[allow(clippy::too_many_arguments)]
+pub fn balanced_field_t_w(
+    aero: &Aero,
+    cdr: f64,
+    rho: f64,
+    w_s: f64,
+    l: f64,
+    engines: u32,
+    v2_factor: f64,
+    kt: f64,
+) -> f64 {
+    let cl2 = aero.cl_max_takeoff / (v2_factor * v2_factor);
+    let cd2 = aero.cd0 + aero.delta_cd0_takeoff + cdr + aero.k1 * cl2 * cl2 + aero.k2 * cl2;
+    let c = cd2 / cl2;
+    let n = 1.0 - 1.0 / engines as f64;
+    let a_run = w_s / (rho * G0 * cl2 * kt);
+    let h = BFL_REFERENCE_HEIGHT;
+    let b = l * c + a_run * n + h;
+    (b + (b * b - 4.0 * l * n * a_run * c).sqrt()) / (2.0 * l * n)
 }
 
 /// CL / CLmax during rotation and transition (Mattingly, Sec. 2.2.6: "traditionally CL = 0.8 CLmax").
@@ -761,6 +835,24 @@ mod tests {
     /// FAR 25 style gradient: T/W = (beta/alpha)(gamma + CD/CL) at CL = CLmax/k^2, independent of W/S;
     /// with one of two engines out the loading needed from the installed thrust doubles in the
     /// `thrust_available_factor` sense (checked by the caller), here only the raw value is hand-checked.
+    #[test]
+    fn balanced_field_solution_reproduces_the_distance() {
+        let a = aero();
+        let (rho, ws, l, n, v2f, kt) = (1.225, 5500.0, 2400.0, 2u32, 1.2, 0.85);
+        let t = balanced_field_t_w(&a, 0.0, rho, ws, l, n, v2f, kt);
+        // Substitute back into Torenbeek Eq. 9.11.
+        let cl2 = a.cl_max_takeoff / (v2f * v2f);
+        let cd2 = a.cd0 + a.delta_cd0_takeoff + a.k1 * cl2 * cl2;
+        let run = ws / (rho * G0 * cl2 * kt * t);
+        let gamma = (1.0 - 1.0 / n as f64) * t - cd2 / cl2;
+        assert!(gamma > 0.0);
+        let total = run + BFL_REFERENCE_HEIGHT / gamma;
+        assert!((total - l).abs() < 1e-6 * l, "{total} vs {l}");
+        // More engines need less thrust per engine-out loss; a shorter field needs more thrust.
+        assert!(balanced_field_t_w(&a, 0.0, rho, ws, l, 4, v2f, kt) < t);
+        assert!(balanced_field_t_w(&a, 0.0, rho, ws, 0.8 * l, n, v2f, kt) > t);
+    }
+
     #[test]
     fn climb_gradient_matches_hand_calculation() {
         let a = aero();

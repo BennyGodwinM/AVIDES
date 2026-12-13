@@ -121,6 +121,22 @@ fn kind_nums(k: &ConstraintKind) -> (usize, Vec<u64>) {
                 *configuration as u8 as f64,
             ]),
         ),
+        BalancedField {
+            altitude,
+            distance,
+            engines,
+            v2_speed_factor,
+            run_factor,
+        } => (
+            8,
+            bits(&[
+                altitude.0,
+                distance.0,
+                *engines as f64,
+                *v2_speed_factor,
+                *run_factor,
+            ]),
+        ),
         Stall {
             altitude,
             speed,

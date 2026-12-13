@@ -129,6 +129,13 @@ configuration = "landing"
 cdr = 0.02
 beta = 0.9
 
+[[constraints]]
+name = "Balanced field 9000 ft (FAR 25.113)"
+type = "balanced_field"
+altitude = "0 ft"
+distance = "9000 ft"
+engines = 2                 # accelerate-stop equals one-engine-out continued takeoff (Torenbeek Eq. 9.11)
+
 [sweep]
 ws_min = "60 psf"
 ws_max = "160 psf"
