@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- `acd-oml` exports: a professional A3 three-view drawing as SVG (top, side, front, optional shaded isometric; outlines, hidden gear, rotor disks with dashed hover ghost, CG and neutral point, MAC, compartments, dimension lines, grid, title block; light and dark themes; `png_ready` for the UI rasterizer) and an OpenVSP `.vspscript` that rebuilds wings, bodies and rotors and writes the `.vsp3` (script only, not run against OpenVSP in CI).
 - New `acd-oml` crate: automatic layout from the sizing result to an outer mold line. Wing and tail planform (Korn sweep, Mach-angle sweep, Raymer tail volumes), NACA sections with thin-airfoil camber, fuselage with compartments (Raymer Table 6.3), engines, inlets and nacelles, rotors (tilt and lift), landing gear (Raymer ch. 11), fuel volume, mass and balance with the wing placed for the static margin, area rule, triangle meshes and STL export.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
