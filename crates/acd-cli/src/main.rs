@@ -190,6 +190,8 @@ enum Cmd {
     Prop(prop_cmd::PropArgs),
     /// Gradient-based optimization with the OpenMDAO engine (needs Python; see `acd engine`).
     Mdo(acd_mdo::cli::MdoArgs),
+    /// Run an OpenMDAO analysis tool (OpenAeroStruct, ...) on a project; `acd analyze --list` shows them.
+    Analyze(acd_mdo::cli::AnalyzeArgs),
     /// Propulsion integration first look: installed thrust losses, inlet and nozzle sizing, rubber-engine scaling (report only).
     Install {
         project: PathBuf,
@@ -440,6 +442,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Prop(a) => prop_cmd::run(a),
         Cmd::Import { file, out, scale } => import_cmd(&file, out, scale),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
+        Cmd::Analyze(a) => acd_mdo::cli::run_analyze(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
         Cmd::Subsystems { project, json } => {
             let p = load(&project)?;
