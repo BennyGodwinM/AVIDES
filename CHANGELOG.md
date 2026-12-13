@@ -5,7 +5,7 @@ All notable changes to this project are recorded here. The format follows
 [Semantic Versioning](https://semver.org/). Versions map to the GitHub milestones listed in
 [RELEASING.md](RELEASING.md).
 
-Every pull request that changes behaviour a user can see adds a line under **Unreleased**.
+Every pull request that changes behaviour a user can see adds a fragment file in `changelog.d/` (see its README); the release collects them under **Unreleased**.
 
 ## [Unreleased]
 
