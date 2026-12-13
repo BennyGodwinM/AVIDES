@@ -28,7 +28,7 @@ deck and runs it, and the **Tools** tab does the same from the window. What is *
 half-wing beam model and reads the results back (partly verified format). For ASWING, DUST and MBDyn it writes a **template deck**
 with `@@FILL@@` markers: a skeleton you complete and check yourself before running, because those input formats could not be
 verified without the programs. Nothing ever runs automatically.
-ACD does not bundle any of them: you install the programs you want and point the app to them (a path in `[tools.<tool>]`, or the Tools tab).
+The Windows installer and zip bundle SU2, Gmsh, AVL and XFOIL under `tools\` (the app finds them without configuration; an optional feature in the MSI). AVL and XFOIL are GPL and ship as separate executables built from the unmodified MIT sources (only the X11 window layer is stubbed out, since the app runs them headless), with their licence text and source links in `tools\THIRD-PARTY-AVL-XFOIL.txt`; the app only runs them and is MIT licensed independently. For every other tool, and for non-Windows builds, you install the programs you want and point the app to them (a path in `[tools.<tool>]`, or the Tools tab).
 Their licences differ; check each. The commands, settings and limits are in [Using the tools](../external-tools.md).
 
 ```{literalinclude} /_generated/short/tools-detect.txt
@@ -56,7 +56,7 @@ Honest status: *partly verified*. OpenVSP could not be installed where this hook
 
 The `su2` tool turns the sizing result into a half wing (taper, sweep and thickness from `[tools.inputs]`, NACA 00xx section, symmetry plane at the root), meshes it with Gmsh into `wing.su2`, runs `SU2_CFD` once per angle in `[tools.cfd] alphas_deg` and reads the last row of each `history_*.csv`. With three or more angles it fits CD = CD0 + k1 CL^2 and reports `cd0_pressure`, `k1`, `cl_alpha_per_deg`, `oswald_e` and, with `add_friction = true`, an estimated skin friction so that `cd0` is a total. Mach number defaults to the model's speed and altitude.
 
-The Windows installer and zip already include SU2 and Gmsh (`tools\su2`, `tools\gmsh`) and the app finds them without configuration. For your own builds, install them (both are separate programs; SU2 is LGPL and is only ever run as an executable) and point `[tools.su2] path` at `SU2_CFD` and `[tools.su2] helper_path` at `gmsh` (or put both on PATH). If either is missing the run stops with a message naming it.
+The Windows installer and zip already include SU2 and Gmsh (`tools\su2`, `tools\gmsh`) and the app finds them without configuration. On macOS the app bundle carries both under `Aircraft Constraint Designer.app/Contents/Resources/tools/{su2,gmsh}/bin` (the bundled SU2 is the official x86_64 build and runs under Rosetta 2 on Apple silicon), and `/opt/homebrew/bin` and `/usr/local/bin` are searched too (`brew install gmsh`). For your own builds, install them (both are separate programs; SU2 is LGPL and is only ever run as an executable) and point `[tools.su2] path` at `SU2_CFD` and `[tools.su2] helper_path` at `gmsh` (or put both on PATH). If either is missing the run stops with a message naming it.
 
 ```toml
 [tools.su2]
@@ -67,6 +67,7 @@ timeout_s = 3600
 alphas_deg = [-2.0, 0.0, 2.0, 4.0]
 iterations = 400
 chord_elements = 24
+# macOS: path = "/opt/homebrew/bin/SU2_CFD", helper_path = "/opt/homebrew/bin/gmsh"
 ```
 
 Limits: wing only (no fuselage, tail, nacelles), inviscid Euler (no boundary layer, so friction is estimated), and the first version has not been run against a real SU2 build in the project's test environment.

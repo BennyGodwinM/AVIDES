@@ -99,12 +99,59 @@ enum Cmd {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Import an AVL (.avl), OpenVSP (.vsp3) or XFLR5 plane (.xml) model as a starter project.
+    Import {
+        /// Model file: .avl, .vsp3 or XFLR5 plane .xml.
+        file: PathBuf,
+        /// Write the starter project here (default: print to stdout).
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Multiply lengths by this factor to get metres (e.g. 0.3048 for a model in feet).
+        #[arg(long, default_value_t = 1.0)]
+        scale: f64,
+    },
     /// Detect and run external analysis tools (ASWING, DUST, MBDyn, MYSTRAN, CalculiX).
     Tools(tools_cmd::ToolsArgs),
     /// Gradient-based optimization with the OpenMDAO engine (needs Python; see `acd engine`).
     Mdo(acd_mdo::cli::MdoArgs),
     /// Show which Python and OpenMDAO the optimizer would use.
     Engine(acd_mdo::cli::EngineArgs),
+}
+
+fn import_cmd(file: &std::path::Path, out: Option<PathBuf>, scale: f64) -> Result<(), String> {
+    if !(scale.is_finite() && scale > 0.0) {
+        return Err("--scale must be a positive number".into());
+    }
+    let mut m = acd_tools::import::import_file(file).map_err(|e| e.to_string())?;
+    m.scale_lengths(scale);
+    let text = acd_tools::import::to_project_toml(&m);
+    // the file must load as a project before it is offered
+    Project::from_toml(&text)
+        .map_err(|e| format!("internal error: starter project invalid: {e}"))?;
+    eprintln!(
+        "{} model '{}'{}: S = {:.3} m2, b = {:.3} m, MAC = {:.3} m, AR {:.2}, taper {:.2}, LE sweep {:.1} deg, dihedral {:.1} deg",
+        m.format.label(),
+        m.name,
+        if m.experimental { " (EXPERIMENTAL importer)" } else { "" },
+        m.ref_area,
+        m.ref_span,
+        m.ref_mac,
+        m.aspect_ratio,
+        m.taper,
+        m.sweep_le_deg,
+        m.dihedral_deg
+    );
+    for n in &m.notes {
+        eprintln!("  note: {n}");
+    }
+    match out {
+        Some(p) => {
+            fs::write(&p, &text).map_err(|e| format!("cannot write {}: {e}", p.display()))?;
+            eprintln!("wrote {}", p.display());
+        }
+        None => print!("{text}"),
+    }
+    Ok(())
 }
 
 fn load(path: &PathBuf) -> Result<Project, String> {
@@ -226,6 +273,7 @@ fn run(cli: Cli) -> Result<(), String> {
         }
         Cmd::Pareto(a) => pareto_cmd::run(a),
         Cmd::Tools(a) => tools_cmd::run(a),
+        Cmd::Import { file, out, scale } => import_cmd(&file, out, scale),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
         Cmd::Check { project } => {
