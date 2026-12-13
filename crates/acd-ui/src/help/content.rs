@@ -328,6 +328,18 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "constraint.requirements_browser",
+        title: "Requirements tab",
+        summary: "Browse the requirements library: each requirement's wording, values, source paragraph, the rules it follows and the constraint it maps to.",
+        equation: "",
+        symbols: &[],
+        effect: "Nothing here changes your project. A green line says the open project already has a matching constraint; an amber line says it does not, and Editor, Requirements sets adds the usual cases.",
+        pitfalls: "SPEC means the number is printed in the cited specification. PROGRAM means the specification only defines the quantity and the program sets the value, so check it against your own requirement. MIL-STD-3013 is the 2003 text; later revisions were not available.",
+        source: "MIL-STD-3013 (2003) and the textbooks listed under Sources in the tab.",
+        related: &["constraint.requirements"],
+        ..E
+    },
+    Topic {
         key: "constraint.requirements",
         title: "MIL-STD-3013 definitions",
         summary: "Replaces your takeoff, landing, ceiling, maximum-speed and turn cases by the military specification's definitions of those cases.",
