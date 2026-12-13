@@ -105,6 +105,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true", help="print the full result JSON instead of the summary")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override an [mdo] option, e.g. --set multistart=8 --set optimizer=COBYLA")
     ap.add_argument(
+        "--plugin", action="append", default=[], metavar="PATH", help="load a plugin .py file or folder (repeatable); see docs 'Scripting API and plugins'"
+    )
+    ap.add_argument(
         "--live",
         action="store_true",
         help="with --stdin: first line is the request, then stream ACD-PROGRESS events on stderr; 'cancel' on stdin stops the run",
@@ -196,6 +199,10 @@ def main(argv: list[str] | None = None) -> int:
                 opts[k.strip()] = json.loads(v)
             except json.JSONDecodeError:
                 opts[k.strip()] = v
+        if a.plugin:
+            cfg = dict(opts.get("plugin") or {})
+            cfg["files"] = [*cfg.get("files", []), *(str(Path(x).resolve()) for x in a.plugin)]
+            opts["plugin"] = cfg
         result = run(p, opts)
     except (ProjectError, MdoError, ValueError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)

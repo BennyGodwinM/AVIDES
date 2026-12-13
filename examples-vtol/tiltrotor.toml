@@ -1,0 +1,32 @@
+# Medium tiltrotor: two tilting proprotors, wing-borne cruise, OEI hover requirement.
+name = "Medium tiltrotor"
+kind = "tiltrotor"
+disk_loading = 600.0
+
+[[rotors]]
+name = "proprotor"
+count = 2
+role = "tilt"
+figure_of_merit = 0.74
+solidity = 0.11
+tip_speed = 230.0
+
+[wing]
+wing_loading = 3500.0
+cd0 = 0.030
+k = 0.06
+download_fraction = 0.1
+
+[requirements]
+engines = 2
+oei_hover_fraction = 0.9
+cruise_speed = 130.0
+cruise_altitude = 3000.0
+
+[masses]
+payload = 2000.0
+empty_fraction = 0.40
+powerplant_specific = 200.0
+specific_fuel_consumption = 0.30
+hover_time = 300.0
+cruise_range = 800000.0

@@ -26,6 +26,10 @@
         <Directory Id="ExamplesDir" Name="examples" />
         <Directory Id="RuntimeDir" Name="runtime" />
         <Directory Id="EngineDir" Name="engine" />
+        <Directory Id="ToolsDir" Name="tools">
+          <Directory Id="AvlDir" Name="avl" />
+          <Directory Id="XfoilDir" Name="xfoil" />
+        </Directory>
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder">
@@ -48,6 +52,24 @@
     </ComponentGroup>
     <ComponentGroup Id="EngineFiles" Directory="EngineDir">
       <Files Include="$(var.Source)\engine\**" />
+    </ComponentGroup>
+
+    <!-- SU2 and Gmsh as separate programs (tools\su2, tools\gmsh), found by acd next to the exes. -->
+    <ComponentGroup Id="CfdToolFiles" Directory="ToolsDir">
+      <Files Include="$(var.Source)\tools\su2\**" />
+      <Files Include="$(var.Source)\tools\gmsh\**" />
+      <Files Include="$(var.Source)\tools\THIRD-PARTY-NOTICES.txt" />
+    </ComponentGroup>
+
+    <!-- AVL and XFOIL (GPL) as separate programs, in tools\avl and tools\xfoil: same ToolsDir, own feature. -->
+    <ComponentGroup Id="AvlFiles" Directory="AvlDir">
+      <Files Include="$(var.Source)\tools\avl\**" />
+    </ComponentGroup>
+    <ComponentGroup Id="XfoilFiles" Directory="XfoilDir">
+      <Files Include="$(var.Source)\tools\xfoil\**" />
+    </ComponentGroup>
+    <ComponentGroup Id="AvlXfoilNotice" Directory="ToolsDir">
+      <Files Include="$(var.Source)\tools\THIRD-PARTY-AVL-XFOIL.txt" />
     </ComponentGroup>
 
     <ComponentGroup Id="Shortcuts" Directory="StartMenuDir">
@@ -81,6 +103,16 @@
                Description="Private Python and OpenMDAO so the optimizer works without installing anything else.">
         <ComponentGroupRef Id="RuntimeFiles" />
         <ComponentGroupRef Id="EngineFiles" />
+      </Feature>
+      <Feature Id="CfdTools" Title="CFD tools (SU2 and Gmsh)" Level="1" AllowAbsent="yes"
+               Description="SU2 (LGPL) and Gmsh (GPL) as separate programs for the CFD drag polar. About 150 MB.">
+        <ComponentGroupRef Id="CfdToolFiles" />
+      </Feature>
+      <Feature Id="AvlXfoil" Title="AVL and XFOIL" Level="1" AllowAbsent="yes"
+               Description="AVL (vortex lattice) and XFOIL (airfoil analysis), GPL, as separate programs. About 5 MB.">
+        <ComponentGroupRef Id="AvlFiles" />
+        <ComponentGroupRef Id="XfoilFiles" />
+        <ComponentGroupRef Id="AvlXfoilNotice" />
       </Feature>
       <Feature Id="StartMenu" Title="Start menu shortcuts" Level="1" AllowAbsent="yes">
         <ComponentGroupRef Id="Shortcuts" />

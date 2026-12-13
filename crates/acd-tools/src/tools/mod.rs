@@ -1,11 +1,14 @@
 //! Per-tool deck generators and result parsers.
 
 pub mod aswing;
+pub mod avl;
 pub mod calculix;
 pub mod dust;
 pub mod mbdyn;
 pub mod mystran;
+pub mod openvsp;
 pub mod su2;
+pub mod xfoil;
 
 use crate::error::ToolError;
 use crate::tool::FILL_MARKER;

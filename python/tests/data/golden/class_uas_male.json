@@ -141,6 +141,25 @@
    "kind": "propeller",
    "lapse": "pressure_ratio"
   },
+  "stability": {
+   "aspect_ratio": 18.0,
+   "cg_mac": 0.06,
+   "class": "homebuilt",
+   "dihedral_deg": 2.0,
+   "fuselage_diameter_m": 0.0,
+   "fuselage_length_m": 0.0,
+   "htail_aspect_ratio": 4.0,
+   "htail_volume": 0.0,
+   "mach": 0.2,
+   "sweep_quarter_deg": 0.0,
+   "tail_arm_fuselage_frac": 0.6,
+   "tail_efficiency": 0.9,
+   "tail_sweep_quarter_deg": 10.0,
+   "taper": 0.45,
+   "vtail_aspect_ratio": 1.5,
+   "vtail_volume": 0.0,
+   "wing_ac_mac": 0.25
+  },
   "sweep": {
    "loading_max": null,
    "n_loading": 100,
