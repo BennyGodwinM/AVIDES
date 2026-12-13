@@ -26,8 +26,8 @@ pub const GEO: &str = "wing.geo";
 pub const MESH: &str = "wing.su2";
 
 /// Gas constant of air (J/kg/K) and ratio of specific heats.
-const R_AIR: f64 = 287.052_87;
-const GAMMA: f64 = 1.4;
+pub const R_AIR: f64 = 287.052_87;
+pub const GAMMA: f64 = 1.4;
 
 impl Tool for Su2 {
     fn id(&self) -> ToolId {
