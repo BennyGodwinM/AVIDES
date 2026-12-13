@@ -120,6 +120,15 @@ $ acd install crates/acd-core/tests/data/installation_fighter.toml [--json]
 
 Report only (jets). Solves the project, then prints installed thrust losses at the flight conditions of the `[installation]` table (inlet ram recovery, bleed and power extraction, nozzle losses and drag), the installed SFC, inlet capture and nozzle exit area, and the rubber-engine scaling of a reference engine. See [`[installation]`](project-file.md).
 
+(cli-acd-subsystems)=
+### `acd subsystems`
+
+```console
+$ acd subsystems examples/subsystems_light_twin.toml [--json]
+```
+
+Report only. Solves the project, then reports the `[subsystems]` fuel tanks: usable volume against the volume the fuel needs, tank capacity, fuel CG travel as fuel burns, and the book fuel-system weight, and the electrical and hydraulic power budgets (peak and essential load, generators, battery, system weight). See [`[subsystems]`](project-file.md).
+
 (cli-acd-classes)=
 ### `acd classes` and `acd new`
 
