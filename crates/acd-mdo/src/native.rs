@@ -39,7 +39,6 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
         _ => true,
     };
     for (k, why) in [
-        ("parametric", "parametric studies"),
         ("cost", "cost options passed outside the project"),
         ("geometry", "geometry variables"),
         ("ws_bounds", "custom wing-loading bounds"),
@@ -48,6 +47,9 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
         if busy(k) {
             return Some(format!("{why} still need the Python engine"));
         }
+    }
+    if let Err(why) = parse_studies(p, opts) {
+        return Some(why);
     }
     if let Err(why) = parse_pareto(opts) {
         return Some(why);
@@ -559,6 +561,19 @@ pub fn run_native(
         }
     }
     let out = best_out.expect("at least one start");
+    let studies = parse_studies(p, opts).map_err(MdoError::Options)?;
+    let study_out = if studies.is_empty() {
+        None
+    } else {
+        Some(study_rows(
+            &prob,
+            &studies,
+            &t_start,
+            &out.x,
+            &options,
+            &mut progress,
+        )?)
+    };
     let front = match parse_pareto(opts).map_err(MdoError::Options)? {
         Some(spec) => Some((
             spec,
@@ -644,6 +659,7 @@ pub fn run_native(
         "design": design,
         "objective": {"blend": objective, "values": prob.w.iter().zip(&vals).map(|((k, w), v)| json!({"name": k, "weight": w, "value": v})).collect::<Vec<_>>()},
         "active": active,
+        "parametric": study_out,
         "pareto": front.map(|((a, b, _), pts)| json!({"objectives": [a, b], "points": pts})),
         "design_variables": dv_out,
         "iterations": out.iterations,
@@ -772,6 +788,130 @@ fn pareto_front(
         return Err(MdoError::Cancelled);
     }
     Ok(front)
+}
+
+/// One parametric study: re-optimise for each value of a numeric project parameter.
+struct Study {
+    path: String,
+    values: Vec<f64>,
+}
+
+fn parse_studies(p: &Project, opts: &Value) -> Result<Vec<Study>, String> {
+    let Some(list) = opts.get("parametric").and_then(Value::as_array) else {
+        return Ok(vec![]);
+    };
+    let mut base = serde_json::to_value(p).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for s in list {
+        let path = s
+            .get("param")
+            .and_then(Value::as_str)
+            .ok_or("parametric study without a param")?;
+        if json_slot(&mut base, path)
+            .and_then(|v| v.as_f64())
+            .is_none()
+        {
+            return Err(format!(
+                "parametric parameter '{path}' is not a numeric Rust project field"
+            ));
+        }
+        let num = |k: &str| s.get(k).and_then(Value::as_f64);
+        let values: Vec<f64> = if let Some(a) = s.get("values").and_then(Value::as_array) {
+            let v: Vec<f64> = a.iter().filter_map(Value::as_f64).collect();
+            if v.len() != a.len() {
+                return Err(format!(
+                    "parametric values for '{path}' with units need the Python engine"
+                ));
+            }
+            v
+        } else if let (Some(lo), Some(hi)) = (num("lower"), num("upper")) {
+            let n = s
+                .get("points")
+                .and_then(Value::as_u64)
+                .unwrap_or(9)
+                .clamp(2, 200) as usize;
+            (0..n)
+                .map(|i| lo + (hi - lo) * i as f64 / (n - 1) as f64)
+                .collect()
+        } else {
+            return Err(format!(
+                "parametric study of '{path}' needs numeric values or bounds"
+            ));
+        };
+        out.push(Study {
+            path: path.to_string(),
+            values,
+        });
+    }
+    Ok(out)
+}
+
+fn set_param(p: &Project, path: &str, v: f64) -> Option<Project> {
+    let mut j = serde_json::to_value(p).ok()?;
+    *json_slot(&mut j, path)? = serde_json::json!(v);
+    serde_json::from_value(j).ok()
+}
+
+/// Re-optimise `base` (same objective, variables and scaling) on a project with one parameter changed.
+fn study_rows(
+    base: &Sizing,
+    studies: &[Study],
+    t_start: &[f64],
+    x_opt: &[f64],
+    options: &Options,
+    progress: &mut Option<&mut dyn FnMut(usize, f64, f64, f64) -> bool>,
+) -> Result<Vec<Value>, MdoError> {
+    let mut out = Vec::new();
+    for st in studies {
+        let mut rows = Vec::new();
+        for &v in &st.values {
+            let Some(pv) = set_param(base.p, &st.path, v) else {
+                return Err(MdoError::Engine(format!("could not set {} = {v}", st.path)));
+            };
+            let mut pr = Sizing::build(&pv, base.w.clone())?;
+            pr.dvs = base.dvs.clone();
+            pr.refs = base.refs.clone();
+            pr.loading_ref = base.loading_ref;
+            pr.ws_ref = base.ws_ref;
+            pr.n_g = base.n_g;
+            let o = minimize_scaled(&mut pr, x_opt, options, &mut |it, x, f, _| {
+                progress.as_mut().is_none_or(|cb| cb(it, f, x[0], x[1]))
+            });
+            let vals = pr.values_at(&o.x);
+            let names: Vec<String> = {
+                let r = &pr.res;
+                r.layout
+                    .apply_floor(boundary(
+                        pv.method,
+                        &r.constraints,
+                        &r.aero,
+                        &pv.propulsion,
+                        o.x[0],
+                    ))
+                    .per_constraint
+                    .into_iter()
+                    .map(|(n, _)| n)
+                    .collect()
+            };
+            let active: Vec<&String> = names
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| o.g.get(*i).is_some_and(|g| *g > -1e-6))
+                .map(|(_, n)| n)
+                .collect();
+            let feasible = o.violation < 1e-6;
+            let w0 = pr.raw(o.x[0], o.x[1]).map(|(s, _)| s.w0);
+            rows.push(json!({
+                "value": v,
+                "objective": base.w.iter().zip(vals.as_deref().unwrap_or(&[])).map(|((k, _), x)| (k.to_string(), json!(x))).collect::<serde_json::Map<_, _>>(),
+                "w0": w0, "ws": o.x[0], "loading": o.x[1], "active": active,
+                "feasible": feasible, "success": feasible && o.status == Status::Converged,
+            }));
+        }
+        out.push(json!({"param": st.path, "label": st.path, "dim": Value::Null, "rows": rows}));
+    }
+    let _ = t_start;
+    Ok(out)
 }
 
 #[cfg(test)]
