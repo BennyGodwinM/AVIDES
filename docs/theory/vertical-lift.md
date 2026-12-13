@@ -1,0 +1,62 @@
+---
+title: Vertical lift
+---
+
+# Vertical lift: helicopters, tiltrotors and eVTOL
+
+The vertical-lift engine (`acd vtol`, the **Vertical lift** tab) sizes aircraft that hover. It uses one
+airframe model for every type: groups of rotors with a role, plus an optional wing.
+
+| Rotor role | Meaning | Examples |
+|---|---|---|
+| `lift` | lifts in hover and edgewise cruise | helicopter main rotor, multicopter rotors |
+| `tilt` | lifts in hover, tilts forward to act as a propeller | tiltrotor, tiltwing, tilt-prop eVTOL |
+| `cruise` | used only in cruise | pusher on a lift+cruise or compound aircraft |
+
+`kind` is one of `helicopter`, `compound`, `tiltrotor`, `tiltwing`, `lift_cruise`, `multicopter`. The
+wing (`[wing]`) carries the fraction `cruise_lift_fraction` of the weight in cruise.
+
+## Equations
+
+- **Hover** (actuator-disk momentum theory, Johnson, *Helicopter Theory*, ch. 2; Leishman ch. 2):
+  $P = T\sqrt{T/(2\rho A)}/\mathrm{FM}$.
+- **Vertical climb**: $P = T V_c + T v_i/\mathrm{FM}$ with $v_i = -V_c/2 + \sqrt{(V_c/2)^2 + v_h^2}$.
+- **Edgewise forward flight**: induced velocity from $v_i = \kappa v_h^2/\sqrt{V^2+v_i^2}$ ($\kappa = 1.15$),
+  profile power $\frac{\sigma c_{d0}}{8}\rho A(\Omega R)^3(1+4.65\mu^2)$ and parasite power $\frac12\rho V^3 f$.
+- **Wing-borne cruise**: parabolic polar, power $= D V/\eta$.
+- **Weight closure**: structure fraction, powerplant weight from installed power divided by its specific
+  power, and fuel or battery energy from hover and cruise power, iterated to convergence.
+
+Constants (the 4.65, kappa, default FM, solidity) are textbook values and are all editable inputs.
+Several defaults are placeholders until checked against the cited chapters.
+
+## The constraint diagram for vertical lift
+
+Disk loading $T/A$ replaces wing loading as the abscissa and power per unit weight replaces thrust-to-weight.
+Hover power per weight rises as $\sqrt{DL}$, so a lighter disk loading is efficient in hover but gives a larger,
+heavier rotor and, for edgewise types, a worse cruise. The sweep (`acd vtol file --sweep 100,1200`) re-sizes
+the aircraft at each loading, so the gross-mass curve shows the weight-optimal loading.
+
+## Tilt conversion and mission
+
+`acd vtol file --corridor` solves force balance across speed and nacelle tilt (wing lift plus rotor vertical
+thrust equal to weight, rotor forward thrust equal to drag) and reports the feasible tilt range and stall-limited
+minimum speed. A `[[mission]]` list adds hover, climb, cruise, loiter, descent, reserve and landing segments.
+
+## Requirements
+
+`acd vtol file --requirements SET[:CLASS]` applies a rotorcraft requirement set (FAR 27, FAR 29 Category A,
+military and powered-lift placeholders). Each class reports whether its values were verified from the primary
+text or are placeholders.
+
+## References
+
+Johnson, *Helicopter Theory* (ISBN 978-0-486-68230-3); Leishman, *Principles of Helicopter Aerodynamics*
+(978-0-521-85860-1); NASA NDARC, TP-2015-218751.
+
+:::{figure} /_static/screenshots/ui-vtol-tiltrotor.png
+:alt: Vertical lift tab on the tiltrotor example
+:class: screenshot
+
+The Vertical lift tab on the medium tiltrotor example.
+:::
