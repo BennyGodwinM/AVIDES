@@ -72,6 +72,9 @@ pub struct Solution {
     /// Per-mission sizing table and envelope when the project has `[[alt_mission]]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub multimission: Option<crate::multimission::MultiMissionReport>,
+    /// Family variant table when the project has `[family]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family: Option<crate::family::FamilyReport>,
     /// Landing gear layout checks when the project has `[landing_gear]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landing_gear: Option<crate::landing_gear::LandingGearReport>,
@@ -433,6 +436,24 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             d.loading,
         )
     });
+    let family = p.family.as_ref().zip(design.as_ref()).map(|(f, d)| {
+        let base = crate::family::Base {
+            ws: d.ws,
+            loading: d.loading,
+            sized: &d.sized,
+        };
+        crate::family::analyse(
+            f,
+            &p.mission,
+            &p.masses,
+            &p.weight_model,
+            lay,
+            aero,
+            &base,
+            ws_cap,
+            &|ws| bound(ws).required,
+        )
+    });
     let landing_gear = p.landing_gear.as_ref().and_then(|g| match &design {
         Some(d) => {
             let ctx = crate::landing_gear::LandingGearContext {
@@ -555,6 +576,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         solar,
         powertrain,
         multimission,
+        family,
         landing_gear,
         concepts,
         qfd,

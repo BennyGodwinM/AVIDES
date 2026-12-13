@@ -326,6 +326,18 @@ Materials trade (metal against composite), report only (CLI, HTML report, JSON, 
 | `growth_factor` | Overrides the takeoff growth factor dW0/dM (default W0 divided by the payload mass) |
 | `[[materials.custom]]` | Extra material: `key`, `label`, `density_kg_m3`, `ftu_mpa`, `fty_mpa` (omit for a brittle composite), `modulus_mpa`, `rel_cost` |
 
+## `[family]` (optional)
+
+Aircraft family: stretch and shared-wing variants evaluated against the sized base, report only (CLI table, HTML report, JSON, `family.csv`). See [Aircraft families](../workflow/aircraft-family.md) and `examples/family_utility.toml`.
+
+| Key | Meaning |
+|---|---|
+| `fuselage_length` | Base fuselage length; required when a variant has a `stretch` |
+| `fuselage_mass_fraction`, `fuselage_length_exponent` | Placeholder fuselage share of empty mass (0.25) and length exponent (1) |
+| `common_systems_fraction` | Placeholder share of the fixed mass common to all variants (0.5) |
+| `payload_per_seat` | Placeholder payload per added seat (100 kg) |
+| `[[family.variant]]` | `name`, `stretch`, `payload_delta`, `seats_delta`, `thrust_scale`, `shared_wing` |
+
 ## Optional tables for higher fidelity
 
 | Table | Purpose |

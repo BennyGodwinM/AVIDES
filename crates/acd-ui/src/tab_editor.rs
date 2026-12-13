@@ -199,12 +199,28 @@ pub fn show(
     }
 
     let mut action = SideAction::None;
-    egui::SidePanel::right("editor_side")
-        .default_width(310.0)
-        .min_width(260.0)
-        .show_inside(ui, |ui| {
-            action = side_panel(state, ui, units);
+    if ui.available_width() < 760.0 {
+        // Narrow window (iPad split view, Slide Over): a side panel would squeeze the editor to a
+        // sliver, so presets, import/export and history sit in a collapsed section on top.
+        egui::TopBottomPanel::top("editor_side_narrow").show_inside(ui, |ui| {
+            egui::CollapsingHeader::new("Presets, import/export and history")
+                .default_open(false)
+                .show(ui, |ui| {
+                    egui::ScrollArea::vertical()
+                        .max_height(360.0)
+                        .show(ui, |ui| {
+                            action = side_panel(state, ui, units);
+                        });
+                });
         });
+    } else {
+        egui::SidePanel::right("editor_side")
+            .default_width(310.0)
+            .min_width(260.0)
+            .show_inside(ui, |ui| {
+                action = side_panel(state, ui, units);
+            });
+    }
     match action {
         SideAction::None => {}
         SideAction::Undo => changed_now |= do_undo_redo(state, project, true, false),

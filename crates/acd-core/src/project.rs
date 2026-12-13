@@ -126,6 +126,10 @@ pub struct Project {
     /// these and the primary `[[mission]]` at the same design point (see `multimission.rs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub alt_mission: Vec<crate::multimission::AltMission>,
+    /// Aircraft family: stretch and shared-wing variants evaluated against the sized base
+    /// (report only, see `family.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family: Option<crate::family::Family>,
     /// Optional landing gear layout checks: load split, tip-over, clearance, tire sizing and
     /// flotation first look (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -288,6 +292,7 @@ impl Project {
                 "solar",
                 "powertrain",
                 "alt_mission",
+                "family",
                 "landing_gear",
                 "concepts",
                 "qfd",
@@ -328,6 +333,9 @@ impl Project {
             t.check().map_err(ProjectError::Invalid)?;
         }
         crate::multimission::check(&p.alt_mission).map_err(ProjectError::Invalid)?;
+        if let Some(f) = &p.family {
+            crate::family::check(f).map_err(ProjectError::Invalid)?;
+        }
         if let Some(g) = &p.landing_gear {
             g.check().map_err(ProjectError::Invalid)?;
         }

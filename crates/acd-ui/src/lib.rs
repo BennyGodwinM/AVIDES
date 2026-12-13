@@ -18,6 +18,8 @@ mod tab_mdo;
 mod tab_oml;
 mod tab_oml_view;
 mod tab_overview;
+/// Key under which the editor leaves the project as it was before a requirements import (see `editor::sections`).
+pub(crate) const PRE_IMPORT: &str = "pre_requirements_import_project";
 mod tab_pareto;
 mod tab_prop;
 mod tab_report;
@@ -1143,35 +1145,44 @@ impl App {
             .show(ctx, |ui| {
                 // VS Code-style command bar, centred in the header.
                 let full = ui.max_rect();
+                // Only when there is room beside the title and buttons; Ctrl/Cmd+K and a search
+                // button in the right-hand group still open the palette on narrow windows.
+                let wide_bar = full.width() >= 1000.0;
                 let w = 360.0_f32.min(full.width() * 0.34);
-                let bar = Rect::from_center_size(full.center(), vec2(w, 28.0));
+                let bar = if wide_bar {
+                    Rect::from_center_size(full.center(), vec2(w, 28.0))
+                } else {
+                    Rect::NOTHING
+                };
                 let resp = ui.interact(bar, Id::new("cmd-bar"), Sense::click());
                 let hv = ctx.animate_bool_with_time(Id::new("cmd-bar-h"), resp.hovered(), 0.12);
-                ui.painter().rect(
-                    bar,
-                    CornerRadius::same(theme::RADIUS - 2),
-                    p.card.lerp_to_gamma(p.card_hover, hv),
-                    Stroke::new(1.0_f32, p.border.lerp_to_gamma(p.dim, hv)),
-                    egui::StrokeKind::Inside,
-                );
-                ui.painter().text(
-                    bar.left_center() + vec2(10.0, 0.0),
-                    egui::Align2::LEFT_CENTER,
-                    "Search or run a command…",
-                    egui::FontId::proportional(13.0),
-                    p.dim,
-                );
-                ui.painter().text(
-                    bar.right_center() - vec2(10.0, 0.0),
-                    egui::Align2::RIGHT_CENTER,
-                    if cfg!(target_os = "macos") {
-                        "⌘K"
-                    } else {
-                        "Ctrl K"
-                    },
-                    egui::FontId::monospace(11.0),
-                    p.dim,
-                );
+                if wide_bar {
+                    ui.painter().rect(
+                        bar,
+                        CornerRadius::same(theme::RADIUS - 2),
+                        p.card.lerp_to_gamma(p.card_hover, hv),
+                        Stroke::new(1.0_f32, p.border.lerp_to_gamma(p.dim, hv)),
+                        egui::StrokeKind::Inside,
+                    );
+                    ui.painter().text(
+                        bar.left_center() + vec2(10.0, 0.0),
+                        egui::Align2::LEFT_CENTER,
+                        "Search or run a command…",
+                        egui::FontId::proportional(13.0),
+                        p.dim,
+                    );
+                    ui.painter().text(
+                        bar.right_center() - vec2(10.0, 0.0),
+                        egui::Align2::RIGHT_CENTER,
+                        if cfg!(target_os = "macos") {
+                            "⌘K"
+                        } else {
+                            "Ctrl K"
+                        },
+                        egui::FontId::monospace(11.0),
+                        p.dim,
+                    );
+                }
                 if resp.clicked() {
                     self.palette = palette::open();
                 }
@@ -1260,6 +1271,24 @@ impl App {
                             .clicked()
                         {
                             self.access_open = !self.access_open;
+                        }
+                        if !wide_bar
+                            && theme::icon_button(
+                                ui,
+                                "search",
+                                "Search or run a command",
+                                |pt, r, c, _| {
+                                    let ctr = r.center() - vec2(1.5, 1.5);
+                                    pt.circle_stroke(ctr, 5.5, Stroke::new(1.6_f32, c));
+                                    pt.line_segment(
+                                        [ctr + vec2(4.0, 4.0), ctr + vec2(8.5, 8.5)],
+                                        Stroke::new(1.8_f32, c),
+                                    );
+                                },
+                            )
+                            .clicked()
+                        {
+                            self.palette = palette::open();
                         }
                         let dark = self.dark;
                         let tip = if dark {
@@ -1761,6 +1790,19 @@ impl eframe::App for App {
                 Tab::Editor => {
                     if tab_editor::show(&mut self.editor, ui, &mut self.project, self.units) {
                         self.dirty = true;
+                    }
+                    let id = egui::Id::new(PRE_IMPORT);
+                    if let Some(before) = ui
+                        .ctx()
+                        .data_mut(|d| d.remove_temp::<Option<Project>>(id))
+                        .flatten()
+                    {
+                        self.versions.auto_snapshot(
+                            &before,
+                            self.units,
+                            &self.path_text,
+                            acd_versions::AutoReason::ImportRequirements,
+                        );
                     }
                 }
                 Tab::Learn => {

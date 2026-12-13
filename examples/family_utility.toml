@@ -1,0 +1,133 @@
+# AIRCRAFT FAMILY DEMO: a nine-seat turboprop utility base with a stretch, a shared-wing stretch and a shortened variant.
+# Each [[family.variant]] is evaluated against the sized base (report only; the design point is unchanged).
+# Stretch, systems-sharing and payload-per-seat numbers are PLACEHOLDER values: calibrate them.
+# The [mdo] table is omitted; `acd run` is the entry point.
+name = "Turboprop utility family (example)"
+units = "imperial"
+objective = "takeoff_weight"
+
+[aero]
+cd0 = 0.024
+k1 = 0.055
+cl_max_clean = 1.5
+cl_max_takeoff = 1.9
+cl_max_landing = 2.2
+delta_cd0_takeoff = 0.015
+
+[propulsion]
+kind = "propeller"
+eta = 0.82
+lapse = "pressure_ratio"
+
+[masses]
+payload = "900 kg"           # pilot and eight passengers with baggage
+fixed_fraction = 0.30
+wing_mass_per_area = 22.0    # kg/m2
+engine_specific = 450.0      # installed W per N of engine weight (about 4.4 kW/kg)
+fuel_reserve_factor = 1.08
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff, climb"
+fraction = 0.975
+
+[[mission]]
+type = "cruise"
+name = "Transit"
+range = "300 nmi"
+altitude = "15000 ft"
+speed = "260 kt"
+sfc = "0.55 1/h"
+
+[[mission]]
+type = "loiter"
+name = "Training area"
+endurance = "1 h"
+sfc = "0.5 1/h"
+
+[[mission]]
+type = "cruise"
+name = "Return"
+range = "300 nmi"
+altitude = "15000 ft"
+speed = "260 kt"
+sfc = "0.55 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing"
+fraction = 0.993
+
+[[constraints]]
+name = "Takeoff 1800 ft"
+type = "takeoff_roll"
+altitude = "0 ft"
+distance = "1800 ft"
+mu = 0.04
+
+[[constraints]]
+name = "Landing 1800 ft"
+type = "landing_roll"
+altitude = "0 ft"
+distance = "1800 ft"
+beta = 0.85
+
+[[constraints]]
+name = "Stall 75 kt"
+type = "stall"
+altitude = "0 ft"
+speed = "75 kt"
+beta = 1.0
+
+[[constraints]]
+name = "Cruise 280 kt at 15k"
+type = "cruise"
+altitude = "15000 ft"
+speed = "280 kt"
+beta = 0.9
+
+[[constraints]]
+name = "Climb 3000 ft/min at SL"
+type = "climb"
+altitude = "0 ft"
+speed = "150 kt"
+rate = "3000 ft/min"
+beta = 1.0
+
+[[constraints]]
+name = "Sustained 3g turn at 10k"
+type = "turn"
+altitude = "10000 ft"
+speed = "200 kt"
+n = 3.0
+beta = 0.9
+
+[sweep]
+ws_min = "20 psf"
+ws_max = "70 psf"
+
+[family]
+fuselage_length = "9.5 m"
+fuselage_mass_fraction = 0.25     # PLACEHOLDER share of empty mass
+fuselage_length_exponent = 1.0    # PLACEHOLDER
+common_systems_fraction = 0.5     # PLACEHOLDER share of the fixed mass common to all variants
+payload_per_seat = "100 kg"       # PLACEHOLDER
+
+[[family.variant]]
+name = "Stretch +0.8 m, new wing"
+stretch = "0.8 m"
+seats_delta = 2
+
+[[family.variant]]
+name = "Stretch +0.8 m, shared wing"
+stretch = "0.8 m"
+seats_delta = 2
+shared_wing = true
+thrust_scale = 1.1                # fixed-size engine uprated 10 percent
+
+[[family.variant]]
+name = "Shrink -1 m, shared wing and engine"
+stretch = "-0.8 m"
+seats_delta = -2
+shared_wing = true
+thrust_scale = 1.0

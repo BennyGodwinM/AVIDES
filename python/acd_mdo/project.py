@@ -173,6 +173,7 @@ TOP_LEVEL = {
     "solar",
     "powertrain",
     "alt_mission",  # report-only multi-mission envelope (Rust: acd run); ignored here
+    "family",  # report-only aircraft family variants (Rust: acd run); ignored here
     "landing_gear",
     "supersonic",
     "concepts",
