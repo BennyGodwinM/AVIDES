@@ -1047,7 +1047,12 @@ impl eframe::App for App {
                             }
                         }
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
-                        Tab::Requirements => tab_requirements::show(&mut self.requirements, ui, &c),
+                        Tab::Requirements => {
+                            if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
+                                self.status = format!("Constraint '{name}' is in the Editor under Constraints.");
+                                jump = Some(Tab::Editor);
+                            }
+                        }
                         _ => {}
                     }
                 }

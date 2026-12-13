@@ -24,6 +24,13 @@ enum Units {
     Imperial,
 }
 
+#[derive(Clone, Copy, ValueEnum)]
+enum ComplianceFormat {
+    Text,
+    Csv,
+    Json,
+}
+
 #[derive(Subcommand)]
 enum Cmd {
     /// Solve a project file and print a summary; optionally write reports.
@@ -54,6 +61,9 @@ enum Cmd {
         /// Print the solution as JSON.
         #[arg(long)]
         json: bool,
+        /// Apply a rotorcraft requirement set before sizing: SET or SET:CLASS (far27, far29, ads33, sc-vtol; `list` prints them).
+        #[arg(long, value_name = "SET[:CLASS]")]
+        requirements: Option<String>,
     },
     /// Build a PDR or CDR review package (Markdown, HTML, PDF, SVG, traceability CSV).
     Review {
@@ -79,6 +89,16 @@ enum Cmd {
     },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
+    /// Compliance matrix: every requirement checked against the solved design point.
+    Compliance {
+        project: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "text")]
+        format: ComplianceFormat,
+        /// Display units for the text format (CSV and JSON are always SI).
+        #[arg(long, value_enum)]
+        units: Option<Units>,
+    },
     /// Flight loads: V-n (maneuver and gust) envelope at the sized design point, from the project's `[loads]` table.
     Loads {
         project: PathBuf,
@@ -399,17 +419,120 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Import { file, out, scale } => import_cmd(&file, out, scale),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
+        Cmd::Compliance {
+            project,
+            format,
+            units,
+        } => {
+            let p = load(&project)?;
+            let sol = solve(&p);
+            let rows = acd_core::compliance::matrix(&p, &sol);
+            let (met, total) = acd_core::compliance::tally(&rows);
+            match format {
+                ComplianceFormat::Json => {
+                    let v = serde_json::json!({
+                        "project": p.name, "met": met, "total": total, "rows": rows,
+                    });
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?
+                    );
+                }
+                ComplianceFormat::Csv => {
+                    println!("constraint,requirement,source,basis,quantity,required,provided,margin,status");
+                    let f = |v: Option<f64>| v.map(|v| format!("{v}")).unwrap_or_default();
+                    let q = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
+                    for r in &rows {
+                        println!(
+                            "{},{},{},{},{:?},{},{},{},{}",
+                            q(&r.constraint),
+                            q(&r.requirement),
+                            q(&r.source),
+                            q(&r.basis),
+                            r.quantity,
+                            f(r.required),
+                            f(r.provided),
+                            f(r.margin),
+                            r.status.label()
+                        );
+                    }
+                }
+                ComplianceFormat::Text => {
+                    let sys = match units {
+                        Some(Units::Imperial) => UnitSystem::Imperial,
+                        _ => UnitSystem::Si,
+                    };
+                    let prop = p.propulsion.is_propeller();
+                    let val = |q: acd_core::compliance::Quantity, v: Option<f64>| match (q, v) {
+                        (_, None) => "-".to_string(),
+                        (acd_core::compliance::Quantity::WingLoading, Some(v)) => {
+                            sys.fmt(Dim::WingLoading, v)
+                        }
+                        (_, Some(v)) if prop => match sys {
+                            UnitSystem::Si => format!("{v:.4} W/N"),
+                            UnitSystem::Imperial => format!("{:.4} hp/lbf", v * 0.005_965_2),
+                        },
+                        (_, Some(v)) => format!("{v:.4}"),
+                    };
+                    println!("Compliance: {met} of {total} met ({})", p.name);
+                    for r in &rows {
+                        let name = if r.requirement.is_empty() {
+                            &r.constraint
+                        } else {
+                            &r.requirement
+                        };
+                        println!(
+                            "  {:<9} {:<34} req {:>14}  prov {:>14}  margin {:>8}  [{}, {}]",
+                            r.status.label(),
+                            name,
+                            val(r.quantity, r.required),
+                            val(r.quantity, r.provided),
+                            acd_core::compliance::margin_text(r.margin),
+                            r.source,
+                            r.basis
+                        );
+                    }
+                }
+            }
+            Ok(())
+        }
         Cmd::Vtol {
             project,
             sweep,
             corridor,
             json,
+            requirements,
         } => {
             let text = fs::read_to_string(&project)
                 .map_err(|e| format!("cannot read {}: {e}", project.display()))?;
-            let ext = acd_core::rotorcraft_ext::VtolExtProject::from_toml(&text)
+            let mut ext = acd_core::rotorcraft_ext::VtolExtProject::from_toml(&text)
                 .map_err(|e| e.to_string())?;
-            let p = ext.project.clone();
+            let mut p = ext.project.clone();
+            if let Some(spec) = requirements {
+                if spec == "list" {
+                    for s in acd_core::rotor_requirements::sets().map_err(|e| e.to_string())? {
+                        for c in &s.classes {
+                            println!("{}:{}  [{}]  {}", s.id, c.id, c.basis, c.description);
+                        }
+                    }
+                    return Ok(());
+                }
+                let a = acd_core::rotor_requirements::apply_set(&mut p, &spec)
+                    .map_err(|e| e.to_string())?;
+                eprintln!(
+                    "requirements {}:{} ({}): {}\n  source: {}",
+                    a.set,
+                    a.class,
+                    if a.placeholder {
+                        "PLACEHOLDER values"
+                    } else {
+                        "verified"
+                    },
+                    a.changes.join(", "),
+                    a.source
+                );
+                ext.project = p.clone();
+            }
             if corridor {
                 let s = acd_core::rotorcraft::size(&p).map_err(|e| e.to_string())?;
                 let c = acd_core::rotorcraft_ext::tilt_corridor(&p, s.gross_weight_n, 26)
