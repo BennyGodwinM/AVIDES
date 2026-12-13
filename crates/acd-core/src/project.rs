@@ -56,6 +56,9 @@ pub struct Project {
     /// The `[mdo]` section as written (read by the Python engine); kept so it survives a round trip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mdo: Option<toml::Value>,
+    /// The `[tools]` section as written (analysis-tool settings read by the Python engine); kept so it survives a round trip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tools: Option<toml::Value>,
     /// Configuration layout (airframe arrangement and lift system); default conventional.
     #[serde(default)]
     pub layout: Layout,
@@ -66,12 +69,18 @@ pub struct Project {
     /// Optional Tier 2 component weight buildup, reported next to the sized result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component_weights: Option<crate::component_weights::ComponentWeights>,
+    /// Optional report-only subsystems first look (`acd subsystems`): fuel, power, thermal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subsystems: Option<crate::subsystems::Subsystems>,
     /// Optional propulsion integration first look (report-only; `acd install`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub installation: Option<crate::propulsion_install::Installation>,
     /// Optional flight-loads inputs (V-n diagram); report-only, never affects sizing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loads: Option<crate::loads::LoadsSpec>,
+    /// Optional first-pass structural sizing (wing box bending material, fuselage shell); report-only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structures: Option<crate::structures::StructuresSpec>,
     /// Optional first-look radar and IR survivability estimate (report only, never feeds sizing).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub survivability: Option<crate::survivability::Survivability>,
@@ -84,6 +93,10 @@ pub struct Project {
     /// Optional design-level stability and tail sizing check, reported next to the sized result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stability: Option<crate::stability::StabilityInputs>,
+    /// Optional weight and balance: component stations, loading cases, CG envelope and limits
+    /// (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub balance: Option<crate::balance::BalanceInputs>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -200,11 +213,14 @@ impl Project {
                 "stability",
                 "aero_buildup",
                 "aero_cfd",
+                "subsystems",
                 "installation",
                 "loads",
+                "structures",
                 "survivability",
                 "stores",
                 "store_options",
+                "balance",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -221,15 +237,25 @@ impl Project {
         if let Some(cw) = &p.component_weights {
             cw.check().map_err(ProjectError::Invalid)?;
         }
+        if let Some(ss) = &p.subsystems {
+            ss.check().map_err(ProjectError::Invalid)?;
+        }
         if let Some(st) = &p.stability {
             st.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(b) = &p.balance {
+            b.check().map_err(ProjectError::Invalid)?;
         }
         Ok(p)
     }
 
     pub fn validate(&self) -> Result<(), ProjectError> {
         self.cost_inputs()?;
+        crate::engine_catalog::check_selection(&self.propulsion).map_err(ProjectError::Invalid)?;
         if let Some(l) = &self.loads {
+            l.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(l) = &self.structures {
             l.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(c) = &self.aero_cfd {

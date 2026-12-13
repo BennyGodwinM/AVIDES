@@ -8,10 +8,16 @@ use acd_core::propulsion::Propulsion;
 use acd_validation::*;
 
 fn wet(tr: f64) -> Propulsion {
-    Propulsion::LowBypassMax { throttle_ratio: tr }
+    Propulsion::LowBypassMax {
+        throttle_ratio: tr,
+        engine: None,
+    }
 }
 fn dry(tr: f64) -> Propulsion {
-    Propulsion::LowBypassDry { throttle_ratio: tr }
+    Propulsion::LowBypassDry {
+        throttle_ratio: tr,
+        engine: None,
+    }
 }
 
 /// Appendix B standard atmosphere values quoted in the example (pp. 41, 44, 51-53).
