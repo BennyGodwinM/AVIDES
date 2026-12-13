@@ -9,6 +9,9 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 
 ## [Unreleased]
 
+### Added
+- JSON Schemas for `solution.json` (`avides-solution/1`) and `mdo.json` (`avides-mdo/1`) in `schemas/`, with `tools/contracts/check_schemas.py` to validate outputs.
+
 ## [0.6.3] - Installer published on time: Windows assets no longer wait for macOS builds
 
 v0.6.3 is the first release since 0.2.4 that ships a Windows installer and zip. Versions 0.6.0, 0.6.1 and 0.6.2 were tagged but their builds failed, so their notes below still describe what you get here. New since 0.6.2: a design assistant, native geometry optimization, OpenAeroStruct wing box and pyCycle turbofan hooks, blade and blended-wing OML outputs, requirements trades, and deeper structures and loads reports. The Windows installer and zip are now published as soon as the Windows build passes, instead of waiting for macOS builds.

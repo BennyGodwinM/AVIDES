@@ -10,12 +10,12 @@ milestones:
   closed: 0
 - title: v0.7.0
   due: '2027-01-03'
-  open: 10
-  closed: 0
+  open: 9
+  closed: 1
 - title: v0.8.0
   due: '2027-01-17'
-  open: 16
-  closed: 0
+  open: 12
+  closed: 4
 - title: v0.9.0
   due: '2027-01-29'
   open: 9
@@ -76,16 +76,19 @@ interfaces:
   name: Rust solver result (solution.json)
   direction: provides
   format: JSON via `acd run project.toml --out DIR` (curve.csv, surface.csv, report.html alongside)
-  location: docs/reference/outputs.md
+  location: docs/reference/outputs.md; schemas/solution.schema.json (avides-solution/1, validated against
+    examples by tools/contracts/check_schemas.py)
   stability: evolving
-  guarantee: Keys listed in outputs.md are kept within a minor version; additions allowed; null marks
-    infeasible points. Units SI.
+  guarantee: Required keys in the schema are kept within a minor version; additions allowed; null marks
+    infeasible points. Units SI. The file itself has no version key; use the AVIDES release version plus
+    the schema title.
   why: Machine-readable sizing result (design point, weights, constraint curves) for downstream tools.
 - id: IF-003
   name: OpenMDAO optimizer result (mdo.json)
   direction: provides
   format: JSON via `acd mdo` / `acd-mdo run --out DIR` (plus mdo_*.csv)
-  location: docs/reference/outputs.md; python/acd_mdo
+  location: docs/reference/outputs.md; schemas/mdo.schema.json (avides-mdo/1, from the docs, not yet validated
+    against a live run); python/acd_mdo
   stability: evolving
   guarantee: Parity with the Rust engine is tested against golden fixtures (python/tests/data/golden).
   why: Gradient-based optimum with multipliers, KKT, sensitivities, Pareto and multistart results.
@@ -1140,14 +1143,18 @@ entries:
   title: 'Design to OML: export outer mold line geometry from a sized design'
   area: integrations
   source: Benny 2026-12-12 9:20-9:35 PM PT scope and tool approvals
-  status: planned
+  status: in progress
   priority: P1
   milestone: v0.6.0 External tools, CFD and rotorcraft
   due: '2026-12-27'
   issues:
   - 122
-  prs: []
-  merged_prs: []
+  prs:
+  - 275
+  - 296
+  merged_prs:
+  - 275
+  - 296
   why: Turn the sizing result into an outer mold line (wing, fuselage, tail surfaces) exportable to CAD
     and the meshing and CFD tools (STEP, STL, OpenVSP .vsp3), with the geometry variables the MDO already
     uses.
@@ -1289,28 +1296,32 @@ entries:
   title: 'Supersonic tier: area ruling and wave-drag optimization'
   area: mdo
   source: Benny's queued asks 2026-12-12 9:43-9:51 PM PT
-  status: planned
+  status: in progress
   priority: P2
   milestone: v0.8.0
   due: '2027-01-17'
   issues:
   - 176
-  prs: []
-  merged_prs: []
+  prs:
+  - 336
+  merged_prs:
+  - 336
   why: 'Supersonic sizing tier for fighters: Sears-Haack and area-rule checks, wave-drag buildup and optimization
     of fuselage and wing volume distribution, hooked into the constraint diagram and MDO.'
 - id: REQ-177
   title: Solar and HALE UAV energy-balance sizing
   area: general
   source: Benny's queued asks 2026-12-12 9:43-9:51 PM PT
-  status: planned
+  status: in progress
   priority: P2
   milestone: v0.8.0
   due: '2027-01-17'
   issues:
   - 177
-  prs: []
-  merged_prs: []
+  prs:
+  - 313
+  merged_prs:
+  - 313
   why: 'Energy-balance sizing for solar and HALE UAVs: panel area and efficiency, battery or fuel-cell
     mass, day-night closure, latitude and season, as a constraint and mission option in sizing and MDO.'
 - id: REQ-178
@@ -1331,14 +1342,16 @@ entries:
   title: 'Materials trades: metal versus composite weight effects'
   area: weights
   source: Benny's queued asks 2026-12-12 9:43-9:51 PM PT
-  status: planned
-  priority: P2
+  status: complete
+  priority: done
   milestone: v0.8.0
   due: '2027-01-17'
   issues:
   - 179
-  prs: []
-  merged_prs: []
+  prs:
+  - 354
+  merged_prs:
+  - 354
   why: Trade study of structural materials (aluminum, titanium, carbon composite) on component weights
     and cost, using the Roskam and Raymer material factors, with a switch in the project file and a comparison
     table.
@@ -1346,56 +1359,64 @@ entries:
   title: Concept generation and down-select (morphological matrix, Pugh, AHP)
   area: general
   source: Benny's queued asks 2026-12-12 9:43-9:51 PM PT
-  status: planned
-  priority: P2
+  status: complete
+  priority: done
   milestone: v0.8.0
   due: '2027-01-17'
   issues:
   - 182
-  prs: []
-  merged_prs: []
+  prs:
+  - 335
+  merged_prs:
+  - 335
   why: 'Front end of design: a morphological matrix that spawns configurations, then Pugh and AHP scoring
     to down-select before sizing (Ullman, Raymer ch. 2).'
 - id: REQ-184
   title: 'Requirements derivation: from CONOPS to quantified requirements (QFD)'
   area: ui
   source: Benny's queued asks 2026-12-12 9:43-9:51 PM PT
-  status: planned
-  priority: P2
+  status: complete
+  priority: done
   milestone: v0.8.0
   due: '2027-01-17'
   issues:
   - 184
-  prs: []
-  merged_prs: []
+  prs:
+  - 355
+  merged_prs:
+  - 355
   why: 'Derive quantified requirements from a mission or CONOPS with QFD before the spec values are applied.
     Related: #125.'
 - id: REQ-185
   title: High-lift system design and CLmax buildup
   area: ui
   source: Benny's queued asks 2026-12-12 9:43-9:51 PM PT
-  status: planned
-  priority: P2
+  status: complete
+  priority: done
   milestone: v0.7.0
   due: '2027-01-03'
   issues:
   - 185
-  prs: []
-  merged_prs: []
+  prs:
+  - 357
+  merged_prs:
+  - 357
   why: Choose flap and slat types and build up CLmax and the takeoff and landing drag increments instead
     of assuming CLmax; feeds the constraint diagram.
 - id: REQ-186
   title: Control surface sizing (aileron, elevator, rudder)
   area: general
   source: Benny's queued asks 2026-12-12 9:43-9:51 PM PT
-  status: planned
+  status: in progress
   priority: P2
   milestone: v0.8.0
   due: '2027-01-17'
   issues:
   - 186
-  prs: []
-  merged_prs: []
+  prs:
+  - 291
+  merged_prs:
+  - 291
   why: 'Static sizing of ailerons, elevator and rudder for engine-out, crosswind and rotation. Static
     only, in line with #127; no flight simulation.'
 - id: REQ-187
@@ -1430,28 +1451,32 @@ entries:
   title: Weight and balance envelope (loading diagram, CG limits)
   area: weights
   source: Benny's queued asks 2026-12-12 9:43-9:51 PM PT
-  status: planned
+  status: in progress
   priority: P2
   milestone: v0.7.0
   due: '2027-01-03'
   issues:
   - 189
-  prs: []
-  merged_prs: []
+  prs:
+  - 275
+  merged_prs:
+  - 275
   why: Loading diagrams, CG limits and the potato curve from the component buildup. Overlaps the OML track
     (#122); coordinate with that thread.
 - id: REQ-190
   title: Landing gear checks (tip-over, clearance, flotation, runway loading)
   area: general
   source: Benny's queued asks 2026-12-12 9:43-9:51 PM PT
-  status: planned
+  status: in progress
   priority: P2
   milestone: v0.8.0
   due: '2027-01-17'
   issues:
   - 190
-  prs: []
-  merged_prs: []
+  prs:
+  - 296
+  merged_prs:
+  - 296
   why: Tip-over, ground clearance, flotation (ACN/PCN style) and runway loading checks on the sized layout.
     Overlaps the OML track (#122).
 - id: REQ-191
@@ -1472,14 +1497,16 @@ entries:
   title: 'Performance charts: payload-range, Ps and energy-maneuverability maps, turn-rate envelopes'
   area: general
   source: Benny's queued asks 2026-12-12 9:43-9:51 PM PT
-  status: planned
+  status: in progress
   priority: P2
   milestone: v0.7.0
   due: '2027-01-03'
   issues:
   - 192
-  prs: []
-  merged_prs: []
+  prs:
+  - 290
+  merged_prs:
+  - 290
   why: 'Standard design deliverables computed from the sized design: payload-range diagram, specific excess
     power (Ps) and energy-maneuverability maps, sustained and instantaneous turn-rate envelopes, shown
     in the UI and the reports. Design-level only.'
@@ -1644,56 +1671,64 @@ entries:
   title: 'Requirements trades: cost in weight of +range, +Mach and other requirement changes'
   area: ui
   source: Benny's queued asks 2026-12-12 9:43-9:51 PM PT
-  status: planned
+  status: in progress
   priority: P2
   milestone: v0.7.0
   due: '2027-01-03'
   issues:
   - 209
-  prs: []
-  merged_prs: []
+  prs:
+  - 295
+  merged_prs:
+  - 295
   why: 'Automatic requirement sweeps: what +100 nm range or +0.1 Mach costs in takeoff weight, thrust
     and cost, run across the requirement set and shown as sensitivity tables and charts.'
 - id: REQ-210
   title: Multi-mission design (ferry, strike, training in one aircraft)
   area: general
   source: Benny's queued asks 2026-12-12 9:43-9:51 PM PT
-  status: planned
+  status: in progress
   priority: P2
   milestone: v0.8.0
   due: '2027-01-17'
   issues:
   - 210
-  prs: []
-  merged_prs: []
+  prs:
+  - 311
+  merged_prs:
+  - 311
   why: Optimize one aircraft against several missions at once, with per-mission buildups and the driving
     mission highlighted.
 - id: REQ-211
   title: Technology factors and weight growth margins
   area: weights
   source: Benny's queued asks 2026-12-12 9:43-9:51 PM PT
-  status: planned
+  status: in progress
   priority: P2
   milestone: v0.7.0
   due: '2027-01-03'
   issues:
   - 211
-  prs: []
-  merged_prs: []
+  prs:
+  - 277
+  merged_prs:
+  - 277
   why: TRL-based technology factors (composites, engines) and weight growth allowances by design phase,
     applied in the component weight buildup and visible in the report.
 - id: REQ-212
   title: Engine catalog with rubber-engine scaling
   area: general
   source: Benny's queued asks 2026-12-12 9:43-9:51 PM PT
-  status: planned
-  priority: P2
+  status: complete
+  priority: done
   milestone: v0.8.0
   due: '2027-01-17'
   issues:
   - 212
-  prs: []
-  merged_prs: []
+  prs:
+  - 278
+  merged_prs:
+  - 278
   why: A catalog of real engines matched to required thrust or power, with rubber-engine scaling around
     them. Use only data with a redistributable source.
 - id: REQ-213
@@ -1966,6 +2001,71 @@ changelog:
   change: Added; first as a requirements tracker, then redefined as interface contracts for ALDER and
     ORION
   why: Benny's correction at 00:02 PT.
+- date: '2026-12-13'
+  id: IF-002
+  change: Versioned JSON Schemas added (avides-solution/1, avides-mdo/1)
+  why: Benny asked for contracts consuming tools can rely on; schemas make the output shape explicit and
+    testable.
+- date: '2026-12-13'
+  id: REQ-122
+  change: Status planned -> in progress
+  why: 'GitHub state changed via PR #275, #296; see linked issue/PRs.'
+- date: '2026-12-13'
+  id: REQ-176
+  change: Status planned -> in progress
+  why: 'GitHub state changed via PR #336; see linked issue/PRs.'
+- date: '2026-12-13'
+  id: REQ-177
+  change: Status planned -> in progress
+  why: 'GitHub state changed via PR #313; see linked issue/PRs.'
+- date: '2026-12-13'
+  id: REQ-179
+  change: Status planned -> complete
+  why: 'GitHub state changed via PR #354; see linked issue/PRs.'
+- date: '2026-12-13'
+  id: REQ-182
+  change: Status planned -> complete
+  why: 'GitHub state changed via PR #335; see linked issue/PRs.'
+- date: '2026-12-13'
+  id: REQ-184
+  change: Status planned -> complete
+  why: 'GitHub state changed via PR #355; see linked issue/PRs.'
+- date: '2026-12-13'
+  id: REQ-185
+  change: Status planned -> complete
+  why: 'GitHub state changed via PR #357; see linked issue/PRs.'
+- date: '2026-12-13'
+  id: REQ-186
+  change: Status planned -> in progress
+  why: 'GitHub state changed via PR #291; see linked issue/PRs.'
+- date: '2026-12-13'
+  id: REQ-189
+  change: Status planned -> in progress
+  why: 'GitHub state changed via PR #275; see linked issue/PRs.'
+- date: '2026-12-13'
+  id: REQ-190
+  change: Status planned -> in progress
+  why: 'GitHub state changed via PR #296; see linked issue/PRs.'
+- date: '2026-12-13'
+  id: REQ-192
+  change: Status planned -> in progress
+  why: 'GitHub state changed via PR #290; see linked issue/PRs.'
+- date: '2026-12-13'
+  id: REQ-209
+  change: Status planned -> in progress
+  why: 'GitHub state changed via PR #295; see linked issue/PRs.'
+- date: '2026-12-13'
+  id: REQ-210
+  change: Status planned -> in progress
+  why: 'GitHub state changed via PR #311; see linked issue/PRs.'
+- date: '2026-12-13'
+  id: REQ-211
+  change: Status planned -> in progress
+  why: 'GitHub state changed via PR #277; see linked issue/PRs.'
+- date: '2026-12-13'
+  id: REQ-212
+  change: Status planned -> complete
+  why: 'GitHub state changed via PR #278; see linked issue/PRs.'
 merged_prs:
 - number: 1
   title: Add Rust constraint-diagram engine, CLI and desktop UI
@@ -2171,6 +2271,12 @@ merged_prs:
 - number: 130
   title: Requirements traceability in the reports
   merged_at: '2026-12-13'
+- number: 131
+  title: 'macOS foundations: dialogs, config dir, Cmd shortcuts, macOS CI + screenshots'
+  merged_at: '2026-12-13'
+- number: 133
+  title: Add iPad build scaffold (egui on Metal, simulator CI)
+  merged_at: '2026-12-13'
 - number: 134
   title: 'Mission editor: climb, combat, hover segments, drag reorder, profile sketch'
   merged_at: '2026-12-13'
@@ -2183,14 +2289,32 @@ merged_prs:
 - number: 137
   title: 'Compliance matrix: requirements checked against the solved design'
   merged_at: '2026-12-13'
+- number: 139
+  title: 'iOS CFD spike: SU2 + Gmsh static libraries (build, sizes, smoke, licences)'
+  merged_at: '2026-12-13'
+- number: 140
+  title: macOS app bundle, dmg packaging and release jobs
+  merged_at: '2026-12-13'
 - number: 141
   title: 'Docs refresh: FAR constraints, requirement sets, program cost, live optimizer, updates'
   merged_at: '2026-12-13'
 - number: 142
   title: 'macOS: bundle SU2 and Gmsh, discover bundled and Homebrew tools'
   merged_at: '2026-12-13'
+- number: 143
+  title: 'Auto-updater: macOS support'
+  merged_at: '2026-12-13'
 - number: 144
   title: 'Release notes: MSI and zip footer, plain-language summary rule'
+  merged_at: '2026-12-13'
+- number: 145
+  title: New app logo and icon assets
+  merged_at: '2026-12-13'
+- number: 146
+  title: Honest pyOptSparse/IPOPT handling and optimizer capabilities in --version
+  merged_at: '2026-12-13'
+- number: 147
+  title: 'Spike: in-process OpenMDAO via embedded CPython and iOS findings'
   merged_at: '2026-12-13'
 - number: 148
   title: 'acd-ui: touch mode, 44 pt targets, drawer layout (iPad 1/3)'
@@ -2213,6 +2337,18 @@ merged_prs:
 - number: 155
   title: 'CI: skip draft PRs and cancel superseded runs to stop failure emails'
   merged_at: '2026-12-13'
+- number: 156
+  title: Native macOS menu bar, system theme, open project from argv/drop
+  merged_at: '2026-12-13'
+- number: 157
+  title: 'Subsystems first look 1/3: fuel system and fuel CG travel'
+  merged_at: '2026-12-13'
+- number: 158
+  title: 'Structures: first-pass wing box bending material and fuselage shell'
+  merged_at: '2026-12-13'
+- number: 160
+  title: First-look community noise and emissions (acd environment)
+  merged_at: '2026-12-13'
 - number: 161
   title: Add design-level static stability and tail sizing
   merged_at: '2026-12-13'
@@ -2228,14 +2364,32 @@ merged_prs:
 - number: 167
   title: 'Verification sweep fixes: infeasible diagnostics, non-finite inputs, menu order'
   merged_at: '2026-12-13'
+- number: 168
+  title: 'Design versioning: acd-versions crate, snapshot store, diff engine and CLI'
+  merged_at: '2026-12-13'
 - number: 169
   title: 'Military extras: survivability first look and weapons-bay sizing'
+  merged_at: '2026-12-13'
+- number: 170
+  title: 'Learning layer: worked textbook examples, Learn tab, acd learn'
   merged_at: '2026-12-13'
 - number: 171
   title: 'acd-ui: iPad project browser, Documents folder, hide desktop-only features (iPad 3/3)'
   merged_at: '2026-12-13'
+- number: 180
+  title: 'Design assistant: acd explain and Explain panel'
+  merged_at: '2026-12-13'
+- number: 181
+  title: 'Add acd-trades crate and `acd trades` CLI: tornado, carpet, growth factors, DOE'
+  merged_at: '2026-12-13'
 - number: 196
   title: 'mil3013 class presets: relax takeoff so they solve'
+  merged_at: '2026-12-13'
+- number: 197
+  title: Rust CLI and UI access to the OpenMDAO analysis tools
+  merged_at: '2026-12-13'
+- number: 206
+  title: Add OpenConcept electric / hybrid-electric propulsion sizing tool
   merged_at: '2026-12-13'
 - number: 207
   title: Bundle AVL 3.40 and XFOIL 6.99 in the Windows zip and MSI
@@ -2243,8 +2397,23 @@ merged_prs:
 - number: 216
   title: 'CI: Docs gate and always-on guide deploy'
   merged_at: '2026-12-13'
+- number: 217
+  title: Add Dymos mission-optimization analysis tool
+  merged_at: '2026-12-13'
+- number: 218
+  title: 'Uncertainty analysis: acd-uncertainty crate, [uncertainty] table and CLI'
+  merged_at: '2026-12-13'
+- number: 219
+  title: Add pyCycle turbojet deck analysis tool
+  merged_at: '2026-12-13'
 - number: 220
   title: Python mirror of rotorcraft sizing + OpenMDAO gross-mass optimisation
+  merged_at: '2026-12-13'
+- number: 222
+  title: 'Subsystems first look 2/3: electrical and hydraulic power budgets'
+  merged_at: '2026-12-13'
+- number: 223
+  title: 'Subsystems first look 3/3: thermal management'
   merged_at: '2026-12-13'
 - number: 226
   title: Rotorcraft requirement sets and acd vtol --requirements
@@ -2258,8 +2427,17 @@ merged_prs:
 - number: 230
   title: Add model import (acd import) for AVL, OpenVSP and XFLR5
   merged_at: '2026-12-13'
+- number: 231
+  title: 'UI: Vertical lift tab'
+  merged_at: '2026-12-13'
 - number: 234
   title: Format main with cargo fmt (rustfmt gate)
+  merged_at: '2026-12-13'
+- number: 235
+  title: Add full engineering design report (HTML, PDF, LaTeX, Excel)
+  merged_at: '2026-12-13'
+- number: 238
+  title: 'Historical aircraft database: data, acd-fleet crate and acd fleet CLI'
   merged_at: '2026-12-13'
 - number: 239
   title: Add propeller design module with acoustics
@@ -2279,163 +2457,323 @@ merged_prs:
 - number: 244
   title: Fix rustfmt and clippy on main
   merged_at: '2026-12-13'
+- number: 247
+  title: Add .avides project file extension with icon and file association
+  merged_at: '2026-12-13'
+- number: 249
+  title: 'Add acd-oml: automatic layout through to the OML (core)'
+  merged_at: '2026-12-13'
+- number: 250
+  title: 'Fix MSI: install SU2 and Gmsh into their own folders'
+  merged_at: '2026-12-13'
+- number: 251
+  title: 'Native optimizer: cost objective and multistart'
+  merged_at: '2026-12-13'
+- number: 252
+  title: Add browser (WebAssembly) version of the app at /app/
+  merged_at: '2026-12-13'
+- number: 254
+  title: Rename the app to AVIDES
+  merged_at: '2026-12-13'
+- number: 255
+  title: 'README: comprehensive AVIDES overview'
+  merged_at: '2026-12-13'
 - number: 256
   title: 'Propeller: Du-Selig rotational augmentation and blade.json export'
   merged_at: '2026-12-13'
+- number: 257
+  title: 'Docs: status rows from the hourly sweep'
+  merged_at: '2026-12-13'
+- number: 258
+  title: Release v0.6.0
+  merged_at: '2026-12-13'
+- number: 259
+  title: 'Propeller: Viterna post-stall extension for section polars'
+  merged_at: '2026-12-13'
+- number: 260
+  title: Add CONTRACTS.md and contracts.yaml for ALDER and ORION
+  merged_at: '2026-12-13'
+- number: 261
+  title: Add INTERFACE-CONTRACT.md (maintained by interface-contracts)
+  merged_at: '2026-12-13'
+- number: 262
+  title: 'Roadmap: do not block docs PRs on API errors'
+  merged_at: '2026-12-13'
+- number: 263
+  title: 'Native optimizer: design variables on numeric project parameters'
+  merged_at: '2026-12-13'
+- number: 264
+  title: 'Learn: more worked examples (Roskam, Nicolai, Raymer)'
+  merged_at: '2026-12-13'
+- number: 266
+  title: Add STEP and IGES export of the OML
+  merged_at: '2026-12-13'
+- number: 269
+  title: 'Propeller: diameter, rpm and blade-count sweep with noise Pareto'
+  merged_at: '2026-12-13'
+- number: 271
+  title: Add acd vtol --bemt rotor check using acd-prop
+  merged_at: '2026-12-13'
+- number: 272
+  title: Add multicopter and compound helicopter VTOL examples
+  merged_at: '2026-12-13'
+- number: 273
+  title: Add managed interface-contracts file
+  merged_at: '2026-12-13'
+- number: 274
+  title: Fix OML landing gear for wide CG ranges
+  merged_at: '2026-12-13'
+- number: 275
+  title: Weight and balance envelope (loading diagram, CG limits)
+  merged_at: '2026-12-13'
+- number: 276
+  title: 'Optimizer tab: engine selector (OpenMDAO or native Rust)'
+  merged_at: '2026-12-13'
+- number: 277
+  title: Technology factors and weight growth margins
+  merged_at: '2026-12-13'
+- number: 278
+  title: Engine catalog with rubber-engine scaling (#212)
+  merged_at: '2026-12-13'
+- number: 279
+  title: Keep OpenMDAO output folders out of the working directory
+  merged_at: '2026-12-13'
+- number: 280
+  title: 'OML: 3-view SVG, OpenVSP script, BWB/joined/box layouts and acd oml command'
+  merged_at: '2026-12-13'
+- number: 281
+  title: Changelog fragments instead of editing CHANGELOG.md
+  merged_at: '2026-12-13'
+- number: 282
+  title: Remove duplicate INTERFACE-CONTRACT.md
+  merged_at: '2026-12-13'
+- number: 283
+  title: Re-verify rotorcraft requirement sets against public sources
+  merged_at: '2026-12-13'
+- number: 284
+  title: 'Native optimizer: Pareto fronts and variable scaling'
+  merged_at: '2026-12-13'
+- number: 285
+  title: 'Docs: describe changelog fragments in README and contributor guide'
+  merged_at: '2026-12-13'
+- number: 287
+  title: Speed-dependent propeller efficiency (eta_curve) in the sizing
+  merged_at: '2026-12-13'
+- number: 288
+  title: 'Docs sweep: status rows for newly merged features'
+  merged_at: '2026-12-13'
+- number: 289
+  title: 'README: AVIDES opening with expansion line and guide links'
+  merged_at: '2026-12-13'
+- number: 290
+  title: 'Performance charts: payload-range and Ps map (#192)'
+  merged_at: '2026-12-13'
+- number: 291
+  title: Control surface sizing in the stability report (aileron, elevator, rudder)
+  merged_at: '2026-12-13'
+- number: 293
+  title: 'iPad: capture launch crash logs in simulator CI'
+  merged_at: '2026-12-13'
+- number: 294
+  title: 'OAS tool: wing-box structure option'
+  merged_at: '2026-12-13'
+- number: 295
+  title: 'Requirements trades: acd trade (#209)'
+  merged_at: '2026-12-13'
+- number: 296
+  title: 'Landing gear checks: load split, tip-over, clearance, tire sizing, flotation first look (#190)'
+  merged_at: '2026-12-13'
+- number: 297
+  title: 'Native optimizer: parametric studies'
+  merged_at: '2026-12-13'
+- number: 300
+  title: Release v0.6.1
+  merged_at: '2026-12-13'
+- number: 301
+  title: 'pyCycle tool: high-bypass turbofan architecture'
+  merged_at: '2026-12-13'
+- number: 303
+  title: Workspace members by glob (stop Cargo.toml merge conflicts)
+  merged_at: '2026-12-13'
+- number: 304
+  title: 'Aeroelastics first look: divergence and flutter margin vs VD'
+  merged_at: '2026-12-13'
+- number: 305
+  title: Add Layout / OML tab
+  merged_at: '2026-12-13'
+- number: 306
+  title: 'Docs: layout and OML guide, theory and reference'
+  merged_at: '2026-12-13'
+- number: 307
+  title: 'acd oml: all export formats from the CLI'
+  merged_at: '2026-12-13'
+- number: 308
+  title: 'UI: Loads and structures tab (V-n diagram, structures, subsystems summary)'
+  merged_at: '2026-12-13'
+- number: 309
+  title: 'Docs sweep: status rows for features merged overnight'
+  merged_at: '2026-12-13'
+- number: 310
+  title: 'Web: AVIDES icons, home-screen app and logo'
+  merged_at: '2026-12-13'
+- number: 311
+  title: 'Multi-mission sizing envelope ([[alt_mission]], #210 part 1)'
+  merged_at: '2026-12-13'
+- number: 312
+  title: 'Native optimizer: multipliers, KKT, sensitivities, derivative check'
+  merged_at: '2026-12-13'
+- number: 313
+  title: 'Solar and HALE UAV energy-balance report ([solar]) for #177'
+  merged_at: '2026-12-13'
+- number: 314
+  title: Fix flaky acd-versions attribution property test
+  merged_at: '2026-12-13'
+- number: 315
+  title: Uncertainty tab and Diagram uncertainty band
+  merged_at: '2026-12-13'
+- number: 316
+  title: 'Versions tab: timeline, comparison, diff and attribution'
+  merged_at: '2026-12-13'
+- number: 317
+  title: Aircraft database tab, diagram overlay and design-vs-fleet card
+  merged_at: '2026-12-13'
+- number: 318
+  title: Python robust design through OpenMDAO
+  merged_at: '2026-12-13'
+- number: 319
+  title: 'Native optimizer: design-variable bounds with units'
+  merged_at: '2026-12-13'
+- number: 320
+  title: Fix stale Cargo.lock on main (acd-uncertainty 0.6.1)
+  merged_at: '2026-12-13'
+- number: 321
+  title: 'Web: offline, remembered project, .avides extension'
+  merged_at: '2026-12-13'
+- number: 322
+  title: 'CI: limit macOS and iPad simulator jobs'
+  merged_at: '2026-12-13'
+- number: 323
+  title: 'Native optimizer: wing-geometry design variables with wave drag'
+  merged_at: '2026-12-13'
+- number: 324
+  title: 'OML: loft propeller blades from an acd-prop design'
+  merged_at: '2026-12-13'
+- number: 325
+  title: Release v0.6.2
+  merged_at: '2026-12-13'
+- number: 326
+  title: 'Reports: loads, structures, subsystems, installation, environment, aeroelastics sections; surface
+    bad ACD_UI_PROJECT'
+  merged_at: '2026-12-13'
+- number: 327
+  title: Structures module as a weight model (use_in_sizing)
+  merged_at: '2026-12-13'
+- number: 328
+  title: 'OML: BWB fits its volume, no area-rule margin drift'
+  merged_at: '2026-12-13'
+- number: 329
+  title: 'OML: rotors and tilt pivots from the rotorcraft module'
+  merged_at: '2026-12-13'
+- number: 330
+  title: 'OML: smooth B-spline STEP and .vsp3'
+  merged_at: '2026-12-13'
+- number: 331
+  title: 'macOS: register the .avides document type'
+  merged_at: '2026-12-13'
+- number: 332
+  title: 'Fix acd-core test build: missing wave field'
+  merged_at: '2026-12-13'
+- number: 333
+  title: 'Structures: buckling, negative case, wing torsion and shear webs, vertical tail case'
+  merged_at: '2026-12-13'
+- number: 334
+  title: 'Docs: list all OpenMDAO analysis tools'
+  merged_at: '2026-12-13'
+- number: 335
+  title: 'Concept generation and down-select: morphological matrix, Pugh, AHP'
+  merged_at: '2026-12-13'
+- number: 336
+  title: 'Supersonic first look: Sears-Haack wave drag, area-rule check, Mach drag table (#176)'
+  merged_at: '2026-12-13'
+- number: 337
+  title: 'Propeller: multi-Reynolds XFOIL polar sets and acd prop-polars'
+  merged_at: '2026-12-13'
+- number: 338
+  title: 'Propeller: fixed-pitch and constant-speed efficiency curves for sizing'
+  merged_at: '2026-12-13'
+- number: 339
+  title: Release v0.6.3
+  merged_at: '2026-12-13'
+- number: 340
+  title: Structures weight model follows the wing-geometry design variables
+  merged_at: '2026-12-13'
+- number: 341
+  title: 'ASWING: partly verified flutter deck and acd aeroelastics --aswing'
+  merged_at: '2026-12-13'
+- number: 342
+  title: 'Propeller: validate against full-scale NACA 640 propeller'
+  merged_at: '2026-12-13'
+- number: 343
+  title: 'OML: blades and tilt pivots in the UI, 3-view and OpenVSP'
+  merged_at: '2026-12-13'
+- number: 344
+  title: 'iPad: log startup errors to Documents/acd-ios.log'
+  merged_at: '2026-12-13'
+- number: 345
+  title: Compliance view polish
+  merged_at: '2026-12-13'
+- number: 346
+  title: Add 14 CFR 25.341 discrete gust profile to [loads]
+  merged_at: '2026-12-13'
+- number: 347
+  title: Sensitivity tab and sensitivity sections in reports
+  merged_at: '2026-12-13'
+- number: 348
+  title: 'OML: per-group rotor radius, blades, mount hints and a sized cruise prop'
+  merged_at: '2026-12-13'
+- number: 349
+  title: 'OML: optional united single-solid STEP (step-united)'
+  merged_at: '2026-12-13'
+- number: 350
+  title: Add 14 CFR 25.341(b) continuous turbulence gust loads
+  merged_at: '2026-12-13'
+- number: 351
+  title: 'Learn: three more guided tutorials'
+  merged_at: '2026-12-13'
+- number: 352
+  title: Explain OpenMDAO optimizer results (explain_mdo)
+  merged_at: '2026-12-13'
+- number: 354
+  title: 'Materials trade: metal against composite structure mass, takeoff-mass and cost (#179)'
+  merged_at: '2026-12-13'
+- number: 355
+  title: Add QFD requirements derivation section
+  merged_at: '2026-12-13'
+- number: 356
+  title: 'UI: software-rendering fallback when there is no usable GPU'
+  merged_at: '2026-12-13'
+- number: 357
+  title: Add high-lift CLmax buildup
+  merged_at: '2026-12-13'
+- number: 358
+  title: 'iPad CI: screenshot every tab'
+  merged_at: '2026-12-13'
+- number: 359
+  title: 'OML: united STEP valid on every layout'
+  merged_at: '2026-12-13'
 open_prs:
-- number: 131
-  title: 'macOS foundations: dialogs, config dir, Cmd shortcuts, macOS CI + screenshots'
-  draft: false
-- number: 133
-  title: Add iPad build scaffold (egui on Metal, simulator CI)
-  draft: true
-- number: 139
-  title: 'iOS CFD spike: SU2 + Gmsh static libraries'
-  draft: true
-- number: 140
-  title: macOS app bundle, dmg packaging and release jobs
-  draft: true
-- number: 143
-  title: 'Auto-updater: macOS support'
-  draft: false
-- number: 145
-  title: New app logo and icon assets
-  draft: false
-- number: 146
-  title: Honest pyOptSparse/IPOPT handling and optimizer capabilities in --version
-  draft: false
-- number: 147
-  title: 'Spike: in-process OpenMDAO via embedded CPython and iOS findings'
-  draft: true
-- number: 151
-  title: Add acd oml subcommand and [oml] project table
-  draft: true
-- number: 156
-  title: Native macOS menu bar, system theme, open project from argv/drop
-  draft: false
-- number: 157
-  title: 'Subsystems first look 1/3: fuel system and fuel CG travel'
-  draft: false
-- number: 158
-  title: 'Structures: first-pass wing box bending material and fuselage shell'
-  draft: true
 - number: 159
   title: 'Add acd-opt: pure-Rust SLSQP solver and single-objective optimizer'
-  draft: false
-- number: 160
-  title: First-look community noise and emissions (acd environment)
-  draft: true
-- number: 164
-  title: 'acd-oml: STEP and IGES export'
-  draft: true
-- number: 165
-  title: 'acd-oml: SVG three-view drawing and OpenVSP script export'
-  draft: true
-- number: 168
-  title: 'Design versioning: acd-versions crate, snapshot store, diff engine and CLI'
-  draft: false
-- number: 170
-  title: 'Learning layer: worked textbook examples, Learn tab, acd learn'
-  draft: false
-- number: 180
-  title: 'Design assistant: acd explain and Explain panel'
-  draft: false
-- number: 181
-  title: 'Add acd-trades crate and `acd trades` CLI: tornado, carpet, growth factors, DOE'
-  draft: false
-- number: 183
-  title: 'acd-oml: blended wing body, joined wing and box wing layouts'
-  draft: true
-- number: 197
-  title: Rust CLI and UI access to the OpenMDAO analysis tools
-  draft: false
-- number: 206
-  title: Add OpenConcept electric / hybrid-electric propulsion sizing tool
   draft: false
 - number: 208
   title: 'UI redesign step 1: OLED theme, contextual sidebar, design tokens'
   draft: false
-- number: 217
-  title: Add Dymos mission-optimization analysis tool
+- number: 360
+  title: 'UI: no first-run tour in selftest screenshots'
   draft: false
-- number: 218
-  title: 'Uncertainty analysis: acd-uncertainty crate, [uncertainty] table and CLI'
+- number: 361
+  title: 'CI: macOS tests in their own workflow so main pushes stop cancelling them'
   draft: false
-- number: 219
-  title: Add pyCycle turbojet deck analysis tool
-  draft: false
-- number: 221
-  title: 'Versions tab: timeline, side-by-side comparison, diagram overlay, field diff, attribution waterfall'
-  draft: true
-- number: 222
-  title: 'Subsystems first look 2/3: electrical and hydraulic power budgets'
-  draft: true
-- number: 223
-  title: 'Subsystems first look 3/3: thermal management'
-  draft: true
-- number: 224
-  title: 'Docs: layout and OML guide for acd-oml, refresh status and README'
-  draft: true
-- number: 225
-  title: 'Docs: versions and comparison guide, tour step, CLI and UI reference'
-  draft: true
-- number: 229
-  title: 'UI: Layout / OML tab (guided and automatic layout, live three-view, exports)'
-  draft: true
-- number: 231
-  title: 'UI: Vertical lift tab'
-  draft: false
-- number: 232
-  title: Uncertainty tab and Diagram overlay
-  draft: true
-- number: 233
-  title: Python robust design option (chance-constrained, mean + k sigma, percentile)
-  draft: true
-- number: 235
-  title: Add full engineering design report (HTML, PDF, LaTeX, Excel)
-  draft: false
-- number: 236
-  title: 'Add Sensitivity tab: tornado, carpet plot and growth factors'
-  draft: true
-- number: 237
-  title: 'Reports: sensitivity tornado and growth-factor sections, acd run --trades'
-  draft: true
-- number: 238
-  title: 'Historical aircraft database: data, acd-fleet crate and acd fleet CLI'
-  draft: false
-- number: 245
-  title: 'Aircraft database tab: sortable table, scatter with regression and 95% band'
-  draft: true
-- number: 246
-  title: Historical aircraft on the Diagram, design-vs-fleet card on Buildup, docs
-  draft: true
-- number: 247
-  title: Add .avides project file extension with icon and file association
-  draft: false
-- number: 249
-  title: 'Add acd-oml: automatic layout through to the OML (core)'
-  draft: false
-- number: 250
-  title: 'Fix MSI: install SU2 and Gmsh into their own folders'
-  draft: false
-- number: 251
-  title: 'Native optimizer: cost objective and multistart'
-  draft: false
-- number: 252
-  title: Add browser (WebAssembly) version of the app at /app/
-  draft: false
-- number: 254
-  title: Rename the app to AVIDES
-  draft: false
-- number: 255
-  title: 'README: comprehensive AVIDES overview'
-  draft: false
-- number: 257
-  title: 'Docs: status rows from the hourly sweep'
-  draft: false
-- number: 258
-  title: Release v0.2.5
-  draft: false
-- number: 259
-  title: 'Propeller: Viterna post-stall extension for section polars'
+- number: 362
+  title: 'Propeller: XFOIL from airfoil coordinates and Clark Y polars'
   draft: false
