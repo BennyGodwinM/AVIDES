@@ -112,6 +112,7 @@ fn kind_nums(k: &ConstraintKind) -> (usize, Vec<u64>) {
             gradient,
             speed_factor,
             configuration,
+            stall_rate_coefficient,
         } => (
             7,
             bits(&[
@@ -119,6 +120,7 @@ fn kind_nums(k: &ConstraintKind) -> (usize, Vec<u64>) {
                 *gradient,
                 *speed_factor,
                 *configuration as u8 as f64,
+                o(stall_rate_coefficient),
             ]),
         ),
         BalancedField {

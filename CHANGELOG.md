@@ -10,6 +10,9 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- FAR 23.67 one-engine-out climb: `climb_gradient` accepts `stall_rate_coefficient` (rate of climb = c Vso², 0.027 for the light twin), with `acd new --requirements far23 --twin` and a "twin piston" editor button adding the case (Roskam Part I Sec. 3.4.5).
+
+### Added
 - Balanced field length constraint (`type = "balanced_field"`, FAR 25.113 style) by Torenbeek's quasi-analytical continued-takeoff expression (Eqs. 9.9 to 9.11): takeoff run plus the air distance to 21 m at the one-engine-out gradient, solved for the thrust loading at V2. Editor form, help topic and Python parity included; the tactical airlifter example has a 9000 ft case.
 
 ## [0.2.2] - FAR 23/25 presets, program cost editor and lint gates

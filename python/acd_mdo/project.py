@@ -55,7 +55,7 @@ CONSTRAINT_FIELDS = {
         "chute_cd": 0.0,
     },
     "stall": {"altitude": None, "speed": None},
-    "climb_gradient": {"altitude": None, "gradient": None, "speed_factor": None},
+    "climb_gradient": {"altitude": None, "gradient": None, "speed_factor": None, "stall_rate_coefficient": "opt"},
     "balanced_field": {"altitude": None, "distance": None, "engines": None, "v2_speed_factor": 1.2, "run_factor": 0.85},
 }
 SEGMENT_FIELDS = {

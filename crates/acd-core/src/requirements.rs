@@ -228,6 +228,7 @@ pub fn apply_far25(p: &mut Project, engines: u32) -> Result<Applied, Requirement
                 gradient,
                 speed_factor: k,
                 configuration: cfg,
+                stall_rate_coefficient: None,
             },
             beta,
             cdr: 0.0,
@@ -296,7 +297,11 @@ pub fn apply_far25(p: &mut Project, engines: u32) -> Result<Applied, Requirement
 /// `turbine`, also the 4 percent gradient (23.65) and zero-gradient (23.77) cases at 5,000 ft and 81 F.
 /// Source: Roskam, Airplane Design Part I, Sec. 3.4.3. Climb speed for 23.65 is taken as 1.2 Vs (the book
 /// does not fix it); the balked landing is flown at 1.3 Vs. Engine-out rules (23.67) are rate-based and not added.
-pub fn apply_far23(p: &mut Project, turbine: bool) -> Result<Applied, RequirementsError> {
+pub fn apply_far23(
+    p: &mut Project,
+    turbine: bool,
+    twin: bool,
+) -> Result<Applied, RequirementsError> {
     use crate::constraints::StallConfig;
     use crate::units::Qty;
     const FT5000: f64 = 5000.0 * 0.3048;
@@ -315,6 +320,7 @@ pub fn apply_far23(p: &mut Project, turbine: bool) -> Result<Applied, Requiremen
             gradient,
             speed_factor: k,
             configuration: cfg,
+            stall_rate_coefficient: None,
         },
         beta: 1.0,
         cdr,
@@ -362,6 +368,28 @@ pub fn apply_far23(p: &mut Project, turbine: bool) -> Result<Applied, Requiremen
             0.02,
             hot,
         ));
+    }
+    if twin && !turbine {
+        // FAR 23.67(a)(1): twin of 6,000 lb or less with Vso above 61 kt, one engine out, 5,000 ft.
+        // Roskam Part I Sec. 3.4.5 flies it clean at about 1.3 Vs with the stopped propeller adding 0.005 to CD0.
+        let mut c = mk(
+            "FAR 23.67 one engine out, 0.027 Vso^2 at 5000 ft",
+            FT5000,
+            0.0,
+            1.3,
+            StallConfig::Clean,
+            0.005,
+            0.0,
+        );
+        if let ConstraintKind::ClimbGradient {
+            stall_rate_coefficient,
+            ..
+        } = &mut c.kind
+        {
+            *stall_rate_coefficient = Some(0.027);
+        }
+        c.engines_total = Some(2);
+        cases.push(c);
     }
     let mut out = Applied::default();
     for c in cases {
@@ -444,9 +472,10 @@ mod tests {
     fn far23_adds_two_cases_and_two_for_turbines() {
         let mut p = crate::library::instantiate_by_id("light", &Default::default()).unwrap();
         let n = p.constraints.len();
-        assert_eq!(apply_far23(&mut p, false).unwrap().added.len(), 2);
-        assert_eq!(apply_far23(&mut p, true).unwrap().added.len(), 4);
-        assert_eq!(p.constraints.len(), n + 4); // the first two were replaced, not duplicated
+        assert_eq!(apply_far23(&mut p, false, false).unwrap().added.len(), 2);
+        assert_eq!(apply_far23(&mut p, true, false).unwrap().added.len(), 4);
+        assert_eq!(apply_far23(&mut p, false, true).unwrap().added.len(), 3);
+        assert_eq!(p.constraints.len(), n + 5); // the first two were replaced, not duplicated; the twin case is new
         let hot = p
             .constraints
             .iter()

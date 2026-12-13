@@ -107,6 +107,11 @@ pub enum ConstraintKind {
         /// Speed as a multiple of the stall speed of `configuration` (1.2 second segment, 1.3 landing climb).
         speed_factor: f64,
         configuration: StallConfig,
+        /// FAR 23.67 one-engine-out climb: the rate of climb is `coefficient * Vso^2` (feet per
+        /// minute, Vso in knots, landing-configuration stall speed), so the gradient follows from the
+        /// wing loading and `gradient` is ignored. 0.027 for the twin of 6,000 lb or less (23.67(a)(1)).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stall_rate_coefficient: Option<f64>,
     },
     /// FAR 25 / CS 25 balanced field length (accelerate-stop distance equal to the one-engine-out
     /// continued takeoff distance), by Torenbeek's quasi-analytical expression (Advanced Aircraft
@@ -356,6 +361,7 @@ impl Constraint {
                 gradient,
                 speed_factor,
                 configuration,
+                stall_rate_coefficient,
             } => {
                 let a = self.atmosphere(altitude.0);
                 let (cl_max, extra) = match configuration {
@@ -367,6 +373,13 @@ impl Constraint {
                 let v = k * (2.0 * w / (a.density * cl_max)).sqrt();
                 let cl = cl_max / (k * k);
                 let cd = aero.cd0 + extra + self.cdr + aero.k1 * cl * cl + aero.k2 * cl;
+                let gradient = match stall_rate_coefficient {
+                    Some(c) => {
+                        let v_so = (2.0 * w / (a.density * aero.cl_max_landing)).sqrt();
+                        c * (v_so / KNOT).powi(2) * FPM / v
+                    }
+                    None => *gradient,
+                };
                 return finish(
                     prop,
                     self.beta,
@@ -520,6 +533,10 @@ impl Constraint {
 }
 
 /// Reference height of Torenbeek's balanced-field air distance (twice the 35 ft obstacle).
+/// 1 knot in m/s and 1 ft/min in m/s.
+const KNOT: f64 = 0.514_444;
+const FPM: f64 = 0.005_08;
+
 pub const BFL_REFERENCE_HEIGHT: f64 = 21.0;
 
 /// Thrust-to-weight at V2 (all engines) that gives a balanced field length `l`: Torenbeek Eq. 9.11,
@@ -854,6 +871,42 @@ mod tests {
     }
 
     #[test]
+    fn far23_one_engine_out_rate_follows_stall_speed() {
+        let a = aero();
+        let prop = Propulsion::Propeller {
+            eta: 0.8,
+            lapse: crate::propulsion::PropLapse::Piston,
+        };
+        let mk = |coef: Option<f64>, gradient: f64| Constraint {
+            name: "oei".into(),
+            kind: ConstraintKind::ClimbGradient {
+                altitude: Qty(1524.0),
+                gradient,
+                speed_factor: 1.3,
+                configuration: StallConfig::Clean,
+                stall_rate_coefficient: coef,
+            },
+            beta: 1.0,
+            cdr: 0.005,
+            delta_isa: 0.0,
+            enabled: true,
+            thrust_factor: 1.0,
+            engines_total: Some(2),
+        };
+        let ws = 1500.0;
+        let rho = isa_offset(1524.0, 0.0).density;
+        let v_so = (2.0 * ws / (rho * a.cl_max_landing)).sqrt();
+        let v = 1.3 * (2.0 * ws / (rho * a.cl_max_clean)).sqrt();
+        let rc = 0.027 * (v_so / 0.514_444).powi(2) * 0.00508;
+        let by_rate = mk(Some(0.027), 0.0).evaluate(&a, &prop, ws);
+        let by_gradient = mk(None, rc / v).evaluate(&a, &prop, ws);
+        match (by_rate, by_gradient) {
+            (Limit::Loading(x), Limit::Loading(y)) => assert!((x - y).abs() < 1e-9 * y, "{x} {y}"),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
     fn climb_gradient_matches_hand_calculation() {
         let a = aero();
         let p = Propulsion::HighBypass {
@@ -866,6 +919,7 @@ mod tests {
                 gradient: 0.024,
                 speed_factor: 1.2,
                 configuration: StallConfig::Takeoff,
+                stall_rate_coefficient: None,
             },
             beta: 1.0,
             cdr: 0.0,
