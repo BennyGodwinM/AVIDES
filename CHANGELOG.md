@@ -9,6 +9,9 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 
 ## [Unreleased]
 
+## [0.6.0] - Stability, loads, rotorcraft, requirements compliance and release hardening
+
+This update adds design-level static stability, V-n and gust loads, rotorcraft (vertical-lift) sizing, requirements compliance checks, an analysis-tools framework and many fixes to testing and release packaging. It is numbered 0.6.0 to match the roadmap milestone; installed copies offer it automatically.
 ### Fixed
 - OML landing gear: a wide centre-of-gravity range (cargo aircraft) now lengthens the wheelbase so the nose gear carries between 8 % (aft CG) and 19 % (forward CG) of the weight.
 
@@ -67,19 +70,22 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 - Military extras (report only, public sources): an optional `[survivability]` section gives a first-look radar cross section from simple shapes (plate, cylinder, sphere, dihedral, edges, inlet, external stores) with aspect-dependent dBsm, shaping and RAM credits, detection range scaling with RCS^(1/4) and an optional IR intensity; `[[stores]]` sizes the weapons bay (length, width, volume), the external drag area and delta CD0, and the total store mass from a built-in table of public AIM-9X, AIM-120C, Mk-82, GBU-12 and JDAM dimensions. Shown in the CLI, the HTML report and two editor sections with help topics; neither feeds the sizing or the optimizer. Example: `examples/military_extras_fighter.toml`.
 - The Windows installer and zip now also ship AVL 3.40 and XFOIL 6.99 (GPL, separate executables under `tools\avl` and `tools\xfoil`, optional "AVL and XFOIL" MSI feature), built from the MIT source archives by `packaging/windows/build-avl-xfoil.sh` in CI with the same headless smoke test the app uses; licence text and source offer in `tools\THIRD-PARTY-AVL-XFOIL.txt`.
 - Model import (`acd import model.avl|.vsp3|.xml --out project.toml`, new `acd_tools::import` module): reads an AVL, OpenVSP or XFLR5 plane model and writes a runnable starter project with `[tools.inputs]` and `[stability]` filled from the imported wing, tail areas, tail arm and CG. AVL is verified by round-tripping the program's own AVL generator; the OpenVSP and XFLR5 importers are experimental (written from the documented structure, not checked against real files). No UI button yet.
-- Requirements traceability in the reports (PDF buildup, HTML and Excel "Requirements" sheet): each constraint with the requirement it traces to, the source document, paragraph and PDF page, and whether the value is spec, derived, program-defined or a regulation named in the constraint.
 - Mission editor: new climb (Raymer Eqs. 6.9/6.10), combat and hover segments in Rust and Python, a one-click preset palette, drag-to-reorder rows and a mission profile sketch. New example `mission_segments.toml`.
 - OpenVSP tool hook (`acd tools run openvsp`): writes an OpenVSP script for the wing, tails and a simple fuselage, runs it with `vspscript`, and reports wetted area per component, `wetted_area_ratio` (S_wet / S_ref, for `[aero_buildup]`) and STEP, STL and `.vsp3` exports. Partly verified: the script follows the OpenVSP API documentation but was not run against OpenVSP.
-- Design-level static stability (`[stability]` project table, `examples/stability_light.toml`): tail areas from volume coefficients (Raymer Table 6.4), neutral point (Raymer Eq. 16.9 with a Munk fuselage term), static margin, aft CG limit, Cm-alpha, Cn-beta and Cl-beta, checked against Raymer, Nicolai and MIL-HDBK-1797 ranges. Shown in the CLI, the Diagram tab, HTML, PDF, XLSX and `stability.csv`; report only. Cross-checked against AVL (neutral point 0.568 vs 0.571 MAC). New guide page and help topic.
-- Docs: audit against v0.2.4 (status page, project-file reference for climb gradient, balanced field, `thrust_factor`, `engines_total`, `[aero_buildup]`, `[aero_cfd]`, `[component_weights]`, `[mdo.cost]`, FAR/CS section in the constraints theory, Requirements tab in the tour).
-- AVL vortex-lattice and XFOIL airfoil tools (`acd tools run avl|xfoil`, Tools tab): AVL gives the neutral point, static margin, CL-alpha, Cm-alpha, Cn-beta, Cl-beta and damping derivatives of the sized wing with tails sized from volume coefficients; XFOIL gives CL-max, lift slope, zero-lift angle, minimum drag and moment of the wing section at the cruise Reynolds number. New `[tools.inputs]` keys (tail volumes, tail arm, cg_frac_mac, dihedral, airfoil_naca) and `[tools.airfoil]`. Verified against AVL 3.40 and XFOIL 6.99 runs; neither is bundled yet.
 - macOS: tool discovery finds SU2 and Gmsh bundled in the app (`Contents/Resources/tools`) and in `/opt/homebrew/bin` and `/usr/local/bin`; `packaging/macos/bundle-tools.sh` downloads the official SU2 (x86_64, runs under Rosetta) and native Gmsh builds for the app bundle.
 - Subsystems first look, fuel system (report only): `[subsystems]` project table and `acd subsystems project.toml [--json]`. Fuel tank volume from fuel mass and density (Raymer Table 10.5 grades, 15 degC), usable fractions by tank type (85/92/77/83 percent), expansion and trapped-fuel allowances, tank burn sequence with the fuel CG at each burn fraction and the CG travel, fuel pump capacity (1.5 times maximum fuel flow, Roskam Part IV Eq. 5.1) and fuel-system weight by Raymer Eqs. 15.34/15.53 and Roskam Part V Eqs. 6.15/6.23. Fuel and takeoff mass default to the sized design point. Example: `examples/subsystems_light_twin.toml`.
 - Subsystems first look, electrical and hydraulic power budgets (report only): `[subsystems.electrical]` takes loads in VA by flight phase (Roskam Part IV Fig. 7.4 style) and reports peak and essential load, generators needed and installed (one spare), battery for the essential load and system weight by Raymer Eq. 15.39 and Roskam Part V Eq. 7.15; checked against the DC-10 load tables in Roskam Part IV (totals 69,800, 143,700 and 140,000 VA, two 90 kVA generators for the peak and three installed). `[subsystems.hydraulics]` sums flow demands by phase (peak in landing, Roskam Part IV section 6.2), sizes pumps with one failed, gives hydraulic and shaft power and the weight by Raymer Eq. 15.38 or 15.55.
 - Subsystems first look, thermal management (report only): `[subsystems.thermal]` sums waste heat from sources (`Q = P (1/eta - 1)`, Raymer Ch. 20: about 2 percent lost in a motor controller) and a battery pack (heat-up over a hover leg and time to the temperature limit), then sizes a ram-air heat exchanger from the effectiveness relation at the ISA (plus offset) air temperature with ram rise: cooling air flow, UA, face and inlet capture areas, momentum cooling drag compared with Raymer's 6 percent of thrust, and the fan power needed with no ram. Example: `examples/subsystems_evtol.toml`.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
+### Changed
+- Examples: every conventional-layout example project now carries a `[stability]` table (class, wing geometry, CG set for about 10 percent static margin; 15 percent for UAS), so its reports include the static stability section. Geometry is placeholder.
+- CI: heavy jobs (tests, lint, engine, perf, packaging) skip draft pull requests and run when a PR is marked ready; engine and perf runs cancel when superseded. Drafts no longer send failure emails.
+- Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
+- `acd new --class fighter|uas-tactical --requirements mil3013` now lengthens the preset's takeoff distance to the first value that solves (fighter 1500 to 1800 ft, UAS tactical 492 to 700 ft) and says so, instead of writing a project that cannot be solved.
+
 ### Fixed
+- Added the missing parity fixture for `examples/stability_light.toml`, which kept the engine CI job red.
 - `acd run` now names the constraint(s) no swept wing loading can satisfy when a project is infeasible, instead of a generic message.
 - Non-finite inputs (`inf`, `NaN`, `1e999` as a number or a quantity string such as `"inf kg"`) are rejected with a clear error instead of solving to `inf`.
 - Editor "Requirements sets" menu: the FAR 25 engine-count buttons now sit under the FAR 25 label rather than under the FAR 23 row.
@@ -250,6 +256,15 @@ First release: Windows only, free and open source (MIT).
 - Windows release pipeline that bundles a private Python/OpenMDAO runtime.
 - Release management: changelog, versioning policy (`RELEASING.md`), pull request template.
 
+[Unreleased]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.4...v0.6.0
+[0.2.4]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.3...v0.2.4
+[0.2.3]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.2...v0.2.3
+[0.2.2]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.1.1...v0.2.0
+[0.1.1]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/BennyGodwinM/Constraint-Optimization/releases/tag/v0.1.0
 [Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.4...HEAD
 [0.2.4]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.2...v0.2.3
