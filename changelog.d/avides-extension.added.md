@@ -1,0 +1,1 @@
+Project files get their own extension, `.avides` (TOML inside; `.acdx` and `.toml` still open): Save as defaults to it, the file dialogs list both, the Windows installer registers the type with an icon so double-click opens it in the app (optional feature), and `acd-ui <file>` opens a project. macOS/iPad document-type keys are in `packaging/macos/Info.plist.documents.xml`.

@@ -1,0 +1,74 @@
+name = "Mattingly AAF combat turn 0.9 M (Aircraft Engine Design 2e, Sec. 2.4.1)"
+units = "imperial"
+objective = "takeoff_weight"
+method = "mattingly"
+
+[aero]
+cd0 = 0.016
+k1 = 0.18
+cl_max_clean = 2.0
+cl_max_takeoff = 2.0
+cl_max_landing = 2.0
+
+[propulsion]
+kind = "low_bypass_max"
+throttle_ratio = 1.07
+
+[masses]
+payload = "1800 kg"
+fixed_fraction = 0.22
+wing_mass_per_area = 32.0
+engine_specific = 8.0
+fuel_reserve_factor = 1.06
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.97
+
+[[mission]]
+type = "fixed"
+name = "Climb"
+fraction = 0.985
+
+[[mission]]
+type = "cruise"
+name = "Cruise out"
+range = "250 nmi"
+altitude = "35000 ft"
+mach = 0.85
+sfc = "0.9 1/h"
+
+[[mission]]
+type = "loiter"
+name = "Loiter"
+endurance = "20 min"
+sfc = "0.8 1/h"
+
+[[mission]]
+type = "cruise"
+name = "Cruise back"
+range = "250 nmi"
+altitude = "35000 ft"
+mach = 0.85
+sfc = "0.9 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing"
+fraction = 0.995
+
+[[constraints]]
+name = "Combat turn 0.9 M, 5 g, 30 kft"
+type = "turn"
+altitude = "30000 ft"
+mach = 0.9
+n = 5.0
+beta = 0.78
+
+
+[sweep]
+ws_min = "20 psf"
+ws_max = "130 psf"
+n_ws = 200
+n_loading = 80

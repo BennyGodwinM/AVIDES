@@ -63,6 +63,12 @@ pub struct Solution {
     /// Weight and balance envelope when the project has `[balance]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub balance: Option<crate::balance::BalanceReport>,
+    /// Solar day and night energy balance when the project has `[solar]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solar: Option<crate::solar::SolarReport>,
+    /// Per-mission sizing table and envelope when the project has `[[alt_mission]]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multimission: Option<crate::multimission::MultiMissionReport>,
     /// Landing gear layout checks when the project has `[landing_gear]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landing_gear: Option<crate::landing_gear::LandingGearReport>,
@@ -376,6 +382,45 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             None
         }
     });
+    let solar = p.solar.as_ref().and_then(|s| match &design {
+        Some(d) => {
+            let ctx = crate::solar::SolarContext {
+                w0_kg: d.sized.w0,
+                fuel_kg: d.sized.fuel,
+                wing_area: d.wing_area,
+                cd0: aero.cd0,
+                k1: aero.k1,
+                k2: aero.k2,
+                cl_max_clean: aero.cl_max_clean,
+            };
+            match crate::solar::analyse(s, &ctx) {
+                Ok(r) => Some(r),
+                Err(e) => {
+                    notes.push(format!("Solar energy balance failed: {e}"));
+                    None
+                }
+            }
+        }
+        None => {
+            notes.push(
+                "Solar energy balance skipped: no feasible design point to take the mass and wing area from."
+                    .to_string(),
+            );
+            None
+        }
+    });
+    let multimission = design.as_ref().and_then(|d| {
+        crate::multimission::analyse(
+            &p.mission,
+            &p.alt_mission,
+            &p.masses,
+            &p.weight_model,
+            lay,
+            aero,
+            d.ws,
+            d.loading,
+        )
+    });
     let landing_gear = p.landing_gear.as_ref().and_then(|g| match &design {
         Some(d) => {
             let ctx = crate::landing_gear::LandingGearContext {
@@ -446,6 +491,8 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         component_weights,
         stability,
         balance,
+        solar,
+        multimission,
         landing_gear,
         supersonic,
         engine,

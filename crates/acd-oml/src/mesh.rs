@@ -114,6 +114,43 @@ fn add(a: V3, b: V3) -> V3 {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
+/// Section of a surface at span station `y`: the airfoil outline `pts` (chord units) placed with
+/// chord, sweep, dihedral, twist, cant and the root position. Shared by the triangle mesh and the
+/// smooth STEP loft so both describe the same sections.
+pub(crate) fn section_row(s: &Surface, y: f64, mirror: bool, pts: &[[f64; 2]]) -> Vec<V3> {
+    let c = s.chord_at(y);
+    let xl = s.x_le_at(y);
+    let tw = s.interp(y, |q| q.twist) + s.incidence_deg;
+    let zoff = s.interp(y, |q| q.z);
+    let mut row = Vec::new();
+    for p in pts {
+        // Airfoil plane: chordwise x, thickness z; twist about the quarter chord.
+        let (xr, zr) = (p[0] - 0.25, p[1]);
+        let (st, ct) = (-tw.to_radians()).sin_cos();
+        let xr2 = xr * ct - zr * st;
+        let zr2 = xr * st + zr * ct;
+        let lx = xl + (xr2 + 0.25) * c;
+        let lz = zr2 * c;
+        let q: V3 = if s.vertical {
+            // Fin: span along z, thickness along y.
+            [lx, lz * if mirror { -1.0 } else { 1.0 }, y]
+        } else {
+            let yy = if mirror { -y } else { y };
+            let q0 = [lx, yy, zoff + lz];
+            if s.cant_deg.abs() > 1e-9 {
+                rot_x(
+                    [q0[0], q0[1], q0[2] - zoff],
+                    if mirror { -s.cant_deg } else { s.cant_deg },
+                )
+            } else {
+                q0
+            }
+        };
+        row.push(add(q, s.root_le));
+    }
+    row
+}
+
 /// One half (y >= 0 side, or the whole of an unmirrored fin) of a surface.
 fn half_surface(s: &Surface, mirror: bool, n_chord: usize, n_span: usize) -> Mesh {
     let mut rows: Vec<Vec<[f64; 3]>> = Vec::new();
@@ -122,40 +159,13 @@ fn half_surface(s: &Surface, mirror: bool, n_chord: usize, n_span: usize) -> Mes
         // Cosine spacing in span for tip resolution.
         let u = 0.5 * (1.0 - (std::f64::consts::PI * k as f64 / n_span as f64).cos());
         let y = u * semi;
-        let c = s.chord_at(y);
-        let xl = s.x_le_at(y);
-        let tc = s.interp(y, |q| q.tc);
-        let cam = s.interp(y, |q| q.camber);
-        let cp = s.interp(y, |q| q.camber_pos);
-        let tw = s.interp(y, |q| q.twist) + s.incidence_deg;
-        let zoff = s.interp(y, |q| q.z);
-        let pts = airfoil::outline(tc, cam, cp, n_chord);
-        let mut row = Vec::new();
-        for p in pts {
-            // Airfoil plane: chordwise x, thickness z; twist about the quarter chord.
-            let (xr, zr) = (p[0] - 0.25, p[1]);
-            let (st, ct) = (-tw.to_radians()).sin_cos();
-            let xr2 = xr * ct - zr * st;
-            let zr2 = xr * st + zr * ct;
-            let lx = xl + (xr2 + 0.25) * c;
-            let lz = zr2 * c;
-            let q: V3 = if s.vertical {
-                // Fin: span along z, thickness along y.
-                [lx, lz * if mirror { -1.0 } else { 1.0 }, y]
-            } else {
-                let yy = if mirror { -y } else { y };
-                let q0 = [lx, yy, zoff + lz];
-                if s.cant_deg.abs() > 1e-9 {
-                    rot_x(
-                        [q0[0], q0[1], q0[2] - zoff],
-                        if mirror { -s.cant_deg } else { s.cant_deg },
-                    )
-                } else {
-                    q0
-                }
-            };
-            row.push(add(q, s.root_le));
-        }
+        let pts = airfoil::outline(
+            s.interp(y, |q| q.tc),
+            s.interp(y, |q| q.camber),
+            s.interp(y, |q| q.camber_pos),
+            n_chord,
+        );
+        let row = section_row(s, y, mirror, &pts);
         rows.push(row);
     }
     let mut m = Mesh::quad_grid(&rows, true);
@@ -273,34 +283,55 @@ pub fn rotor_mesh(r: &Rotor, n: usize) -> Mesh {
     m
 }
 
+/// Section rows (airfoil outline order, see [`airfoil::outline`]) of one blade in the blade frame
+/// (x radial, y tangential, z along the thrust axis), scaled by `k` so the tip lands on the rotor
+/// radius. Sharp tips (chord 0) get a minimum chord so no section collapses to a point.
+pub(crate) fn blade_rows(set: &BladeSet, k: f64, n_chord: usize) -> Vec<Vec<V3>> {
+    let min_chord = 0.002 * set.tip_r();
+    set.sections
+        .iter()
+        .map(|s| {
+            let s = &BladeSection {
+                chord: s.chord.max(min_chord),
+                ..*s
+            };
+            let (sb, cb) = s.beta_deg.to_radians().sin_cos();
+            let le = [s.r, 0.25 * s.chord * cb, 0.25 * s.chord * sb];
+            let te = [s.r, -0.75 * s.chord * cb, -0.75 * s.chord * sb];
+            let nrm = [0.0, -sb, cb];
+            airfoil::outline(s.t_c.max(0.01), 0.0, 0.0, n_chord)
+                .into_iter()
+                .map(|p| {
+                    let off = p[1] * s.chord;
+                    [0, 1, 2].map(|i| k * (le[i] + p[0] * (te[i] - le[i]) + off * nrm[i]))
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// Place a blade-frame point on blade number `j` of `n` of rotor `r`.
+pub(crate) fn blade_to_world(r: &Rotor, j: u32, n: u32, p: V3) -> V3 {
+    use std::f64::consts::PI;
+    let ax = r.axis();
+    let u = [0.0, 1.0, 0.0];
+    let v = [
+        ax[1] * u[2] - ax[2] * u[1],
+        ax[2] * u[0] - ax[0] * u[2],
+        ax[0] * u[1] - ax[1] * u[0],
+    ];
+    let (s, c) = (2.0 * PI * j as f64 / n.max(1) as f64).sin_cos();
+    let er = [0, 1, 2].map(|i| c * u[i] + s * v[i]);
+    let et = [0, 1, 2].map(|i| -s * u[i] + c * v[i]);
+    [0, 1, 2].map(|i| r.hub[i] + p[0] * er[i] + p[1] * et[i] + p[2] * ax[i])
+}
+
 /// Lofted blades of a propeller: `r.blades` copies of the blade of `set` around the rotor axis at
 /// the current tilt, scaled uniformly so the tip lands on the rotor radius. Each blade is a closed
 /// shell (airfoil-like sections with the station t/c, chord and twist; root and tip capped).
 pub fn propeller_mesh(r: &Rotor, set: &BladeSet, n_chord: usize) -> Mesh {
-    use std::f64::consts::PI;
     let k = r.radius / set.tip_r();
-    // Blade frame: x radial, y tangential, z along the thrust axis.
-    let mut rows: Vec<Vec<V3>> = Vec::new();
-    // Sharp tips (chord 0) get a minimum chord so no section collapses to a point.
-    let min_chord = 0.002 * set.tip_r();
-    for s in &set.sections {
-        let s = &BladeSection {
-            chord: s.chord.max(min_chord),
-            ..*s
-        };
-        let (sb, cb) = s.beta_deg.to_radians().sin_cos();
-        let le = [s.r, 0.25 * s.chord * cb, 0.25 * s.chord * sb];
-        let te = [s.r, -0.75 * s.chord * cb, -0.75 * s.chord * sb];
-        let nrm = [0.0, -sb, cb];
-        let row = airfoil::outline(s.t_c.max(0.01), 0.0, 0.0, n_chord)
-            .into_iter()
-            .map(|p| {
-                let off = p[1] * s.chord;
-                [0, 1, 2].map(|i| k * (le[i] + p[0] * (te[i] - le[i]) + off * nrm[i]))
-            })
-            .collect();
-        rows.push(row);
-    }
+    let rows = blade_rows(set, k, n_chord);
     let mut blade = Mesh::quad_grid(&rows, true);
     let w = rows[0].len() as u32;
     let first: Vec<u32> = (0..w).collect();
@@ -312,21 +343,12 @@ pub fn propeller_mesh(r: &Rotor, set: &BladeSet, n_chord: usize) -> Mesh {
             t.swap(1, 2);
         }
     }
-    let ax = r.axis();
-    let u = [0.0, 1.0, 0.0];
-    let v = [
-        ax[1] * u[2] - ax[2] * u[1],
-        ax[2] * u[0] - ax[0] * u[2],
-        ax[0] * u[1] - ax[1] * u[0],
-    ];
+    let n = r.blades.max(1);
     let mut m = Mesh::default();
-    for j in 0..r.blades.max(1) {
-        let (s, c) = (2.0 * PI * j as f64 / r.blades.max(1) as f64).sin_cos();
-        let er = [0, 1, 2].map(|i| c * u[i] + s * v[i]);
-        let et = [0, 1, 2].map(|i| -s * u[i] + c * v[i]);
+    for j in 0..n {
         let mut b = blade.clone();
         for p in b.v.iter_mut() {
-            *p = [0, 1, 2].map(|i| r.hub[i] + p[0] * er[i] + p[1] * et[i] + p[2] * ax[i]);
+            *p = blade_to_world(r, j, n, *p);
         }
         m.append(b);
     }
@@ -358,6 +380,55 @@ pub fn tire_mesh(centre: V3, d: f64, w: f64, n: usize) -> Mesh {
     m.cap(&a, false);
     m.cap(&b, true);
     m
+}
+
+/// Pivot pin of a tilting rotor: a short cylinder along the tilt axis through the pivot, longer than the
+/// nacelle is wide so that it shows. Sized from the rotor radius.
+pub fn pivot_mesh(r: &Rotor, n: usize) -> Option<Mesh> {
+    let (c, a) = (r.pivot?, r.tilt_axis?);
+    let len = 0.45 * r.radius;
+    let rad = 0.04 * r.radius;
+    // Any unit vectors u, v perpendicular to the axis.
+    let h = if a[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let cr = |p: [f64; 3], q: [f64; 3]| {
+        [
+            p[1] * q[2] - p[2] * q[1],
+            p[2] * q[0] - p[0] * q[2],
+            p[0] * q[1] - p[1] * q[0],
+        ]
+    };
+    let u = cr(a, h);
+    let un = (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]).sqrt();
+    let u = [u[0] / un, u[1] / un, u[2] / un];
+    let v = cr(a, u);
+    let mut m = Mesh::default();
+    for k in 0..2 {
+        let off = (k as f64 - 0.5) * len;
+        for j in 0..n {
+            let th = 2.0 * std::f64::consts::PI * j as f64 / n as f64;
+            let (s, co) = th.sin_cos();
+            m.v.push([
+                c[0] + off * a[0] + rad * (co * u[0] + s * v[0]),
+                c[1] + off * a[1] + rad * (co * u[1] + s * v[1]),
+                c[2] + off * a[2] + rad * (co * u[2] + s * v[2]),
+            ]);
+        }
+    }
+    let nn = n as u32;
+    for j in 0..nn {
+        let j2 = (j + 1) % nn;
+        m.t.push([j, j2, nn + j2]);
+        m.t.push([j, nn + j2, nn + j]);
+    }
+    let lo: Vec<u32> = (0..nn).collect();
+    let hi: Vec<u32> = (nn..2 * nn).collect();
+    m.cap(&lo, true);
+    m.cap(&hi, false);
+    Some(m)
 }
 
 /// All parts of the airframe. `rotors` and `gear` choose whether those are included.
@@ -397,6 +468,13 @@ pub fn airframe_parts(af: &Airframe, rotors: bool, gear: bool) -> Vec<Part> {
                     None => rotor_mesh(r, 48),
                 },
             });
+            if let Some(m) = pivot_mesh(r, 16) {
+                out.push(Part {
+                    name: format!("Tilt pivot ({})", r.name),
+                    kind: PartKind::Body,
+                    mesh: m,
+                });
+            }
         }
     }
     if gear {

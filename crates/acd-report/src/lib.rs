@@ -190,6 +190,166 @@ pub fn balance_csv(r: &ReportInput) -> Option<String> {
     Some(s)
 }
 
+/// Solar energy balance, seasonal closure and checks as CSV, or `None` without `[solar]`.
+pub fn solar_csv(r: &ReportInput) -> Option<String> {
+    let b = r.solution.solar.as_ref()?;
+    let q = |t: &str| format!("\"{}\"", t.replace('"', "\"\""));
+    let mut s = String::from("section,item,value,unit,note\n");
+    let mut row = |item: &str, v: f64, unit: &str, note: &str| {
+        s += &format!("balance,{},{:.4},{},{}\n", q(item), v, unit, q(note));
+    };
+    row("latitude", b.latitude_deg, "deg", "");
+    row("day of year", b.day_of_year as f64, "day", "");
+    row(
+        "declination",
+        b.declination_deg,
+        "deg",
+        "Duffie and Beckman Eq. 1.6.1a",
+    );
+    row("day length", b.day_length_h, "h", "");
+    row("night length", b.night_length_h, "h", "");
+    row("noon irradiance on wing", b.noon_irradiance, "W/m2", "");
+    row("daily insolation", b.daily_insolation_kwh_m2, "kWh/m2", "");
+    row("mass", b.mass_kg, "kg", "");
+    row("wing area", b.wing_area, "m2", "");
+    row("array area", b.array_area, "m2", "");
+    row("array rated power", b.array_rated_w, "W", "at 1000 W/m2");
+    row("cruise CL", b.cl_cruise, "", "");
+    row("cruise L/D", b.l_over_d, "", "");
+    row("thrust power", b.aero_power_w, "W", "");
+    row("electrical load", b.load_w, "W", "");
+    row("solar energy", b.solar_wh, "Wh", "per 24 h");
+    row("load energy", b.load_24h_wh, "Wh", "per 24 h");
+    row("battery discharge", b.discharge_wh, "Wh", "per 24 h");
+    row("surplus for charging", b.surplus_wh, "Wh", "per 24 h");
+    row(
+        "energy margin",
+        b.margin.min(1.0e9),
+        "",
+        if b.closes { "closes" } else { "does not close" },
+    );
+    row("battery mass needed", b.battery_mass_needed, "kg", "");
+    row("battery mass fitted", b.battery_mass_used, "kg", "");
+    row("array mass", b.array_mass, "kg", "");
+    row("sized fuel mass budget", b.mass_budget, "kg", "");
+    row("night endurance", b.night_endurance_h, "h", "");
+    if let Some(a) = b.required_array_area {
+        row("array area to close", a, "m2", "");
+    }
+    if let Some(c) = b.required_coverage {
+        row("cell coverage to close", c, "", "fraction of wing area");
+    }
+    for d in &b.seasonal {
+        s += &format!(
+            "season,{},{:.4},,{}\n",
+            d.day_of_year,
+            d.margin.min(1.0e9),
+            q(&format!(
+                "day {:.2} h, solar {:.0} Wh, coverage to close {}, {}",
+                d.day_length_h,
+                d.solar_wh,
+                d.required_coverage
+                    .map_or("none".into(), |c| format!("{c:.3}")),
+                if d.closes { "closes" } else { "does not close" }
+            ))
+        );
+    }
+    for c in &b.checks {
+        s += &format!(
+            "check,{},{:.4},,{}\n",
+            q(&c.name),
+            c.value,
+            q(&format!("{}: {}", c.status_text(), c.note))
+        );
+    }
+    Some(s)
+}
+
+/// Supersonic area-rule table, Sears-Haack comparison, Mach drag table and checks as CSV, or
+/// `None` without `[supersonic]`.
+pub fn supersonic_csv(r: &ReportInput) -> Option<String> {
+    let g = r.solution.supersonic.as_ref()?;
+    let q = |t: &str| format!("\"{}\"", t.replace('"', "\"\""));
+    let mut s = String::from("section,item,value,unit,note\n");
+    let mut row = |sec: &str, item: &str, v: f64, unit: &str, note: &str| {
+        s += &format!("{sec},{},{v:.6},{unit},{}\n", q(item), q(note));
+    };
+    row("geometry", "reference area", g.ref_area, "m2", "");
+    row("geometry", "length", g.length, "m", "");
+    row(
+        "geometry",
+        "effective length",
+        g.effective_length,
+        "m",
+        &g.length_rule,
+    );
+    row("geometry", "maximum cross-section", g.a_max, "m2", "");
+    row(
+        "geometry",
+        "maximum cross-section less inlets",
+        g.a_max_net,
+        "m2",
+        "",
+    );
+    row("geometry", "volume", g.volume, "m3", "");
+    row(
+        "sears_haack",
+        "same-volume maximum area",
+        g.ideal_a_max,
+        "m2",
+        "volume 3 pi A_max l / 16",
+    );
+    row(
+        "sears_haack",
+        "(D/q) Sears-Haack",
+        g.dq_sears_haack,
+        "m2",
+        "Raymer Eq. 12.44",
+    );
+    row(
+        "sears_haack",
+        "(D/q) wave at Mach 1.2",
+        g.dq_wave_mach12,
+        "m2",
+        "Raymer Eq. 12.45",
+    );
+    for st in &g.stations {
+        row(
+            "area",
+            &format!("station {:.3} m", st.station),
+            st.area,
+            "m2",
+            &format!(
+                "Sears-Haack {:.4} m2, deviation {:.2} % of its maximum",
+                st.ideal_area,
+                100.0 * st.deviation
+            ),
+        );
+    }
+    for m in &g.mach_table {
+        let n = format!("Mach {:.3}", m.mach);
+        row("cd_wave", &n, m.cd_wave, "", &m.regime);
+        row("cd0", &n, m.cd0, "", "Raymer Eq. 12.41 buildup");
+        row(
+            "cd_wave_ideal",
+            &n,
+            m.cd_wave_ideal,
+            "",
+            "same-volume Sears-Haack body, E_WD 1",
+        );
+    }
+    for c in &g.checks {
+        row(
+            "check",
+            &c.name,
+            c.value,
+            "",
+            &format!("{}: {}", c.status_text(), c.note),
+        );
+    }
+    Some(s)
+}
+
 /// Gear load split, angles, tire sizes and checks as CSV, or `None` without `[landing_gear]`.
 pub fn landing_gear_csv(r: &ReportInput) -> Option<String> {
     let g = r.solution.landing_gear.as_ref()?;
@@ -291,91 +451,6 @@ pub fn landing_gear_csv(r: &ReportInput) -> Option<String> {
     Some(s)
 }
 
-/// Supersonic area-rule table, Sears-Haack comparison, Mach drag table and checks as CSV, or
-/// `None` without `[supersonic]`.
-pub fn supersonic_csv(r: &ReportInput) -> Option<String> {
-    let g = r.solution.supersonic.as_ref()?;
-    let q = |t: &str| format!("\"{}\"", t.replace('"', "\"\""));
-    let mut s = String::from("section,item,value,unit,note\n");
-    let mut row = |sec: &str, item: &str, v: f64, unit: &str, note: &str| {
-        s += &format!("{sec},{},{v:.6},{unit},{}\n", q(item), q(note));
-    };
-    row("geometry", "reference area", g.ref_area, "m2", "");
-    row("geometry", "length", g.length, "m", "");
-    row(
-        "geometry",
-        "effective length",
-        g.effective_length,
-        "m",
-        &g.length_rule,
-    );
-    row("geometry", "maximum cross-section", g.a_max, "m2", "");
-    row(
-        "geometry",
-        "maximum cross-section less inlets",
-        g.a_max_net,
-        "m2",
-        "",
-    );
-    row("geometry", "volume", g.volume, "m3", "");
-    row(
-        "sears_haack",
-        "same-volume maximum area",
-        g.ideal_a_max,
-        "m2",
-        "volume 3 pi A_max l / 16",
-    );
-    row(
-        "sears_haack",
-        "(D/q) Sears-Haack",
-        g.dq_sears_haack,
-        "m2",
-        "Raymer Eq. 12.44",
-    );
-    row(
-        "sears_haack",
-        "(D/q) wave at Mach 1.2",
-        g.dq_wave_mach12,
-        "m2",
-        "Raymer Eq. 12.45",
-    );
-    for st in &g.stations {
-        row(
-            "area",
-            &format!("station {:.3} m", st.station),
-            st.area,
-            "m2",
-            &format!(
-                "Sears-Haack {:.4} m2, deviation {:.2} % of its maximum",
-                st.ideal_area,
-                100.0 * st.deviation
-            ),
-        );
-    }
-    for m in &g.mach_table {
-        let n = format!("Mach {:.3}", m.mach);
-        row("cd_wave", &n, m.cd_wave, "", &m.regime);
-        row("cd0", &n, m.cd0, "", "Raymer Eq. 12.41 buildup");
-        row(
-            "cd_wave_ideal",
-            &n,
-            m.cd_wave_ideal,
-            "",
-            "same-volume Sears-Haack body, E_WD 1",
-        );
-    }
-    for c in &g.checks {
-        row(
-            "check",
-            &c.name,
-            c.value,
-            "",
-            &format!("{}: {}", c.status_text(), c.note),
-        );
-    }
-    Some(s)
-}
-
 /// Component weight buildup as CSV, or `None` when the project has no `[component_weights]`.
 pub fn component_weights_csv(r: &ReportInput) -> Option<String> {
     let b = r.solution.component_weights.as_ref()?;
@@ -449,14 +524,20 @@ pub fn write_all(
                         put("ps_map.csv", m.csv().as_bytes())?;
                     }
                 }
+                if let Some(m) = &r.solution.multimission {
+                    put("multimission.csv", m.csv().as_bytes())?;
+                }
                 if let Some(c) = balance_csv(r) {
                     put("balance.csv", c.as_bytes())?;
+                }
+                if let Some(c) = supersonic_csv(r) {
+                    put("supersonic.csv", c.as_bytes())?;
                 }
                 if let Some(c) = landing_gear_csv(r) {
                     put("landing_gear.csv", c.as_bytes())?;
                 }
-                if let Some(c) = supersonic_csv(r) {
-                    put("supersonic.csv", c.as_bytes())?;
+                if let Some(c) = solar_csv(r) {
+                    put("solar.csv", c.as_bytes())?;
                 }
             }
         }

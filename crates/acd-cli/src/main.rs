@@ -7,6 +7,7 @@ mod oml_cmd;
 mod pareto_cmd;
 mod prop_cmd;
 mod tools_cmd;
+mod trade_cmd;
 mod uncertainty_cmd;
 mod versions_cmd;
 use clap::{Parser, Subcommand, ValueEnum};
@@ -98,6 +99,8 @@ enum Cmd {
     },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
+    /// Requirements trades: cost in weight, fuel, area, thrust of changing one requirement.
+    Trade(trade_cmd::TradeArgs),
     /// First-look community noise and emissions (CO2, LTO NOx, jet/propeller noise); report only.
     Environment { project: PathBuf },
     /// Report-only subsystems first look from the `[subsystems]` table: fuel, electrical and hydraulic budgets, thermal.
@@ -152,6 +155,14 @@ enum Cmd {
     },
     /// Print the bundled example project to stdout.
     Example,
+    /// List the worked textbook examples; with an id, write its project file and print our result against the book's.
+    Learn {
+        /// Example id (see `acd learn`).
+        id: Option<String>,
+        /// Project file to write (default: ./<id>.toml).
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
     /// Check GitHub Releases for a newer version; with --install, download, verify and install it.
     Update {
         /// Download, verify (SHA256SUMS) and install the new version after showing the release notes.
@@ -310,12 +321,62 @@ fn main() -> ExitCode {
     }
 }
 
+fn learn_cmd(id: Option<String>, out: Option<PathBuf>) -> Result<(), String> {
+    let Some(id) = id else {
+        for e in acd_core::learn::examples() {
+            println!("{:<26} {}", e.id, e.title);
+            println!("{:<26} {}, {}, {}", "", e.source, e.chapter, e.pages);
+        }
+        println!("\nRun `acd learn <id>` to write the project file and compare with the book.");
+        return Ok(());
+    };
+    let e = acd_core::learn::find(&id)
+        .ok_or_else(|| format!("unknown example '{id}' (run `acd learn`)"))?;
+    let path = out.unwrap_or_else(|| PathBuf::from(format!("{}.toml", e.id)));
+    fs::write(&path, e.project_text())
+        .map_err(|err| format!("cannot write {}: {err}", path.display()))?;
+    println!("{}\n{}, {}, {}", e.title, e.source, e.chapter, e.pages);
+    println!("Given:");
+    for g in &e.given {
+        println!("  - {g}");
+    }
+    println!("Published: {}", e.published);
+    println!("Look at: {}", e.look_at);
+    println!(
+        "\n{:<26} {:>10} {:>10} {:>8} {:>6}",
+        "check", "ours", "book", "error", ""
+    );
+    let mut ok = true;
+    for r in e.compare()? {
+        ok &= r.pass;
+        println!(
+            "{:<26} {:>10.4} {:>10.4} {:>7.2}% {:>6}",
+            r.label,
+            r.ours,
+            r.book,
+            r.rel_err * 100.0,
+            if r.pass { "ok" } else { "OFF" }
+        );
+    }
+    println!(
+        "\nwrote {}; open it with `acd run {}` or in the app",
+        path.display(),
+        path.display()
+    );
+    if ok {
+        Ok(())
+    } else {
+        Err("a check is outside its tolerance".into())
+    }
+}
+
 fn run(cli: Cli) -> Result<(), String> {
     match cli.cmd {
         Cmd::Example => {
             print!("{}", include_str!("../../../examples/fighter.toml"));
             Ok(())
         }
+        Cmd::Learn { id, out } => learn_cmd(id, out),
         Cmd::Update {
             install,
             startup_check,
@@ -435,6 +496,7 @@ fn run(cli: Cli) -> Result<(), String> {
             Ok(())
         }
         Cmd::Pareto(a) => pareto_cmd::run(a),
+        Cmd::Trade(a) => trade_cmd::run(a),
         Cmd::Fleet(a) => fleet_cmd::run(a),
         Cmd::Loads { project, json } => {
             let p = load(&project)?;
@@ -513,7 +575,13 @@ fn run(cli: Cli) -> Result<(), String> {
                 w.span_m, w.root_chord_m, w.root_moment_limit_nm
             );
             println!("          root cap area {:.1} cm2 each; bending material {:.1} kg; box x{:.2} = {:.1} kg", w.root_cap_area_m2 * 1.0e4, w.bending_material_kg, spec.wing_non_optimum_factor, w.box_kg);
+            if spec.torsion {
+                println!("          torsion: root torque {:.0} N m (limit, critical case); spar webs {:.1} kg, extra cover skin {:.1} kg (added to the box unfactored)", w.root_torque_limit_nm, w.web_kg, w.torsion_skin_kg);
+            }
             if let Some(f) = &r.fuselage {
+                if f.vtail_load_n > 0.0 {
+                    println!("  fuselage  vertical tail load {:.0} N (Cn 0.45), side-load shell thickness {:.2} mm", f.vtail_load_n, f.t_vtail_mm);
+                }
                 println!("  fuselage  t bending {:.2} mm, t pressure {:.2} mm -> {:.2} mm ({}); shell {:.1} kg", f.t_bending_mm, f.t_pressure_mm, f.t_used_mm, f.governs, f.shell_kg);
             }
             println!(
@@ -1066,6 +1134,31 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
             }
+            if let Some(m) = &s.multimission {
+                println!("\nMulti-mission envelope (heaviest mission sets the design)");
+                for l in m.lines() {
+                    println!("  {l}");
+                }
+            }
+            if let Some(b) = &s.supersonic {
+                println!("\nSupersonic first look");
+                for (k, v) in b.rows() {
+                    println!("  {k:<40} {v}");
+                }
+                for c in b
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
+                }
+            }
             if let Some(b) = &s.balance {
                 println!("\nWeight and balance");
                 for (k, v) in b.rows() {
@@ -1104,12 +1197,12 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
             }
-            if let Some(b) = &s.supersonic {
-                println!("\nSupersonic first look");
-                for (k, v) in b.rows() {
-                    println!("  {k:<40} {v}");
+            if let Some(sr) = &s.solar {
+                println!("\nSolar energy balance");
+                for (k, v) in sr.rows() {
+                    println!("  {k:<30} {v}");
                 }
-                for c in b
+                for c in sr
                     .checks
                     .iter()
                     .filter(|c| c.status != acd_core::stability::Status::Ok)
@@ -1134,6 +1227,9 @@ fn run(cli: Cli) -> Result<(), String> {
                     "solution.json",
                     serde_json::to_string_pretty(&s).map_err(|e| e.to_string())?,
                 )?;
+                if let Some(m) = &s.multimission {
+                    w("multimission.csv", m.csv())?;
+                }
                 w("curve.csv", curve_csv(&s))?;
                 w("surface.csv", surface_csv(&s))?;
                 if let Some(perf) = &s.performance {

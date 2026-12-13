@@ -1,0 +1,1 @@
+Learn tab and `acd learn`: worked textbook examples (Mattingly AAF constraints, Sadraey Example 4.4) that open in the app or write a project file, each with a live check of our solver against the book's published values, plus a six-step guided tutorial whose progress is remembered. See the Learn page in the examples guide.
