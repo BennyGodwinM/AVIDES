@@ -88,6 +88,9 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Solar and HALE energy balance (`[solar]`) | {bdg-info}`partial` report only; see [Solar](../workflow/solar.md) |
 | Vertical-lift tab in the app and blade-element rotor check (`acd vtol --bemt`) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
 | Learn tab (`acd learn`: textbook examples with live checks, guided tutorial) | {bdg-success}`available` |
+| Design checks as optimizer constraints (`[mdo.check_constraints]`: carrier, stability, solar) | {bdg-info}`partial` off by default; see [Design checks](../workflow/design-checks.md) |
+| Design space and Decisions views in the Trade study tab | {bdg-success}`available` see [Decisions](../workflow/decisions.md) |
+| Real-aircraft empty-weight validation (Roskam Part I tables) | {bdg-info}`partial` five aircraft; see [Validation](../about/validation.md) |
 | Design-check summary (`acd run --strict`, Design checks section in the report) | {bdg-success}`available` see [Design checks](../workflow/design-checks.md) |
 | Decision log (`[[decision]]`, `acd decisions`) and design-space summary | {bdg-success}`available` see [Decisions](../workflow/decisions.md) |
 | Carrier and austere-field checks (`[carrier]`: catapult, arrestment, soft field, CBR) | {bdg-info}`partial` report only; see [Carrier](../workflow/carrier.md) |
