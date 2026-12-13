@@ -56,15 +56,12 @@ pub struct Project {
     /// The `[mdo]` section as written (read by the Python engine); kept so it survives a round trip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mdo: Option<toml::Value>,
-<<<<<<< HEAD
     /// The `[tools]` section as written (analysis-tool settings read by the Python engine); kept so it survives a round trip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tools: Option<toml::Value>,
-=======
     /// The optional `[oml]` table: designer overrides for the automatic layout (read by `acd-oml`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oml: Option<toml::Value>,
->>>>>>> origin/claude/oml-cli-2
     /// Configuration layout (airframe arrangement and lift system); default conventional.
     #[serde(default)]
     pub layout: Layout,
