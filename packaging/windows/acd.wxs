@@ -16,6 +16,8 @@
     <Icon Id="acd.ico" SourceFile="$(var.Icon)" />
     <Property Id="ARPPRODUCTICON" Value="acd.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/BennyGodwinM/AVIDES" />
+    <!-- Full path of acd-ui.exe, used by the .avides open verb. -->
+    <SetProperty Id="ACDUIEXE" Value="[INSTALLFOLDER]acd-ui.exe" After="CostFinalize" Sequence="both" />
     <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
     <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
     <ui:WixUI Id="WixUI_FeatureTree" />
@@ -27,6 +29,8 @@
         <Directory Id="RuntimeDir" Name="runtime" />
         <Directory Id="EngineDir" Name="engine" />
         <Directory Id="ToolsDir" Name="tools">
+          <Directory Id="Su2Dir" Name="su2" />
+          <Directory Id="GmshDir" Name="gmsh" />
           <Directory Id="AvlDir" Name="avl" />
           <Directory Id="XfoilDir" Name="xfoil" />
         </Directory>
@@ -55,9 +59,14 @@
     </ComponentGroup>
 
     <!-- SU2 and Gmsh as separate programs (tools\su2, tools\gmsh), found by acd next to the exes. -->
-    <ComponentGroup Id="CfdToolFiles" Directory="ToolsDir">
+    <!-- Files Include="dir\**" installs relative to the part before the wildcard, so each program needs its own directory. -->
+    <ComponentGroup Id="Su2Files" Directory="Su2Dir">
       <Files Include="$(var.Source)\tools\su2\**" />
+    </ComponentGroup>
+    <ComponentGroup Id="GmshFiles" Directory="GmshDir">
       <Files Include="$(var.Source)\tools\gmsh\**" />
+    </ComponentGroup>
+    <ComponentGroup Id="CfdToolNotice" Directory="ToolsDir">
       <Files Include="$(var.Source)\tools\THIRD-PARTY-NOTICES.txt" />
     </ComponentGroup>
 
@@ -88,6 +97,21 @@
       </Component>
     </ComponentGroup>
 
+    <!-- .avides project files (and the earlier .acdx): TOML inside, own icon, double-click opens acd-ui. .toml is left alone. -->
+    <ComponentGroup Id="FileAssociation" Directory="INSTALLFOLDER">
+      <Component Id="AcdxAssociation" Guid="2a7d51c4-8e36-4b9f-b1d0-6c3e94f0a7b5">
+        <File Id="AcdFileIcon" Source="$(var.Icon)" Name="acd.ico" />
+        <ProgId Id="AircraftConstraintDesigner.Project" Description="Aircraft Constraint Designer project" Icon="AcdFileIcon" IconIndex="0">
+          <Extension Id="avides" ContentType="application/x-avides">
+            <Verb Id="open" Command="Open" Argument="&quot;%1&quot;" TargetProperty="ACDUIEXE" />
+          </Extension>
+          <!-- Earlier .acdx name: same ProgId, so it shares the open verb above. -->
+          <Extension Id="acdx" ContentType="application/x-avides" />
+        </ProgId>
+        <RegistryValue Root="HKLM" Key="Software\BennyGodwinM\AircraftConstraintDesigner" Name="acdx" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
     <ComponentGroup Id="PathEntry" Directory="INSTALLFOLDER">
       <Component Id="AddToPath" Guid="f3c1d7a8-92b4-4e0c-a5f6-0d8e3b7c1a22">
         <Environment Id="PathEntryVar" Name="PATH" Value="[INSTALLFOLDER]" Part="last" Action="set" System="yes" Permanent="no" />
@@ -106,7 +130,9 @@
       </Feature>
       <Feature Id="CfdTools" Title="CFD tools (SU2 and Gmsh)" Level="1" AllowAbsent="yes"
                Description="SU2 (LGPL) and Gmsh (GPL) as separate programs for the CFD drag polar. About 150 MB.">
-        <ComponentGroupRef Id="CfdToolFiles" />
+        <ComponentGroupRef Id="Su2Files" />
+        <ComponentGroupRef Id="GmshFiles" />
+        <ComponentGroupRef Id="CfdToolNotice" />
       </Feature>
       <Feature Id="AvlXfoil" Title="AVL and XFOIL" Level="1" AllowAbsent="yes"
                Description="AVL (vortex lattice) and XFOIL (airfoil analysis), GPL, as separate programs. About 5 MB.">
@@ -116,6 +142,10 @@
       </Feature>
       <Feature Id="StartMenu" Title="Start menu shortcuts" Level="1" AllowAbsent="yes">
         <ComponentGroupRef Id="Shortcuts" />
+      </Feature>
+      <Feature Id="FileAssoc" Title="Open .avides project files with Aircraft Constraint Designer" Level="1" AllowAbsent="yes"
+               Description="Gives .avides project files their own icon and opens them on double-click.">
+        <ComponentGroupRef Id="FileAssociation" />
       </Feature>
       <Feature Id="Path" Title="Add acd command-line tools to PATH" Level="1" AllowAbsent="yes"
                Description="Lets you run acd and acd-mdo from any terminal. Open a new terminal after installing.">

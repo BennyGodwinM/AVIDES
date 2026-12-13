@@ -7,6 +7,7 @@ fighter
 trainer
 airlifter
 male-uav
+oml
 ```
 
 Each of these pages takes a requirements sheet to a sized aircraft and then interrogates the result.
@@ -26,6 +27,7 @@ They follow the same structure:
 | [Turboprop trainer](trainer.md) | Military, subsonic | Propeller (power loading) | Stall-driven design, multiple active constraints, parametric studies |
 | [Tactical airlifter](airlifter.md) | Transport | High-bypass turbofan | Field performance, high CLmax, reachability limits, Pareto |
 | [MALE UAV](male-uav.md) | Long-endurance UAV | Piston propeller | Endurance-driven mission, where the weight closure fails |
+| [Layout and OML](oml.md) | Fighter and airlifter | Turbofans | From the sizing result to dimensions, balance and gear checks |
 
 :::{note}
 The numbers describe *the example's assumptions*, not any real aircraft. The aerodynamic and weight

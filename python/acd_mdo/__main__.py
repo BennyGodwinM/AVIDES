@@ -146,7 +146,7 @@ def main(argv: list[str] | None = None) -> int:
         help="with --vtol: OpenMDAO minimisation of gross mass over disk loading, wing loading, figure of merit and tip speed",
     )
 
-    ap.add_argument("--tool", metavar="NAME", help="run an analysis tool (oas) on the sized project instead of the optimizer")
+    ap.add_argument("--tool", metavar="NAME", help="run an analysis tool (oas, openconcept) on the sized project instead of the optimizer")
     ap.add_argument("--tools", action="store_true", help="list the analysis tools and whether their Python packages are installed (JSON)")
     ap.add_argument("--version", action="store_true", help="print engine and library versions as JSON")
     a = ap.parse_args(argv)
@@ -162,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
         import scipy
 
         from . import __version__
+        from .optimize import capabilities
 
         print(
             json.dumps(
@@ -171,6 +172,7 @@ def main(argv: list[str] | None = None) -> int:
                     "numpy": numpy.__version__,
                     "scipy": scipy.__version__,
                     "python": sys.version.split()[0],
+                    "capabilities": capabilities(),
                 }
             )
         )

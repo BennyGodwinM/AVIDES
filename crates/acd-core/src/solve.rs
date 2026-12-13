@@ -63,9 +63,22 @@ pub struct Solution {
     /// Weight and balance envelope when the project has `[balance]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub balance: Option<crate::balance::BalanceReport>,
+    /// Per-mission sizing table and envelope when the project has `[[alt_mission]]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multimission: Option<crate::multimission::MultiMissionReport>,
+    /// Landing gear layout checks when the project has `[landing_gear]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landing_gear: Option<crate::landing_gear::LandingGearReport>,
     /// Catalog engine scaled to the sized rating when `[propulsion] engine` is set (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub engine: Option<crate::engine_catalog::EngineReport>,
+    /// Payload-range and Ps charts of the sized design (see `performance.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub performance: Option<crate::performance::Performance>,
+    /// Loads, structures, subsystems, installation, environment and aeroelastics first looks
+    /// (report only) for the tables the project has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depth: Option<crate::depth::Depth>,
 }
 
 fn linspace(a: f64, b: f64, n: usize) -> Vec<f64> {
@@ -263,6 +276,20 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
     {
         notes.push("Takeoff power uses the cruise propeller efficiency at 0.7 V_TO. Static and low-speed efficiency is lower, so the takeoff power loading is optimistic.".to_string());
     }
+    if let Some(t) = &p.technology {
+        if t.has_component_factors() && !p.weight_model.is_simple() {
+            notes.push("Technology component factors apply to the simple weight model and to the reference-loading corrections only; the statistical regression already carries its own technology level. The growth margin applies to every model.".to_string());
+        }
+    }
+    if let (Some(t), Some(d)) = (&p.technology, &design) {
+        if t.growth_margin > 0.0 {
+            notes.push(format!(
+                "Empty weight includes a {:.1} percent weight-growth margin ({:.0} kg), Raymer sec. 15.3; PDF and Excel weight tables show it inside \"other empty\".",
+                100.0 * t.growth_margin,
+                d.sized.growth
+            ));
+        }
+    }
     let component_weights = p.component_weights.as_ref().and_then(|cw| {
         let cw = match (&design, cw.from_sizing) {
             (Some(d), _) => cw.with_sizing(d.sized.w0, d.wing_area, d.installed, p.propulsion.is_propeller()),
@@ -272,8 +299,30 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             }
             (None, false) => cw.clone(),
         };
+        let mut cw = cw;
+        if cw.method == crate::component_weights::CwMethod::Structures {
+            // The structures entry reads the project's [structures] and [loads] tables unless the
+            // method inputs carry their own, and the design's clean CLmax for the gust line.
+            if let (Some(s), false) = (&p.structures, cw.inputs.contains_key("structures")) {
+                if let Ok(v) = toml::Value::try_from(s) {
+                    cw.inputs.insert("structures".into(), v);
+                }
+            }
+            if let (Some(l), false) = (&p.loads, cw.inputs.contains_key("loads")) {
+                if let Ok(v) = toml::Value::try_from(l) {
+                    cw.inputs.insert("loads".into(), v);
+                }
+            }
+            if cw.from_sizing {
+                cw.inputs
+                    .insert("cl_max".into(), toml::Value::Float(aero.cl_max_clean));
+            }
+        }
         match cw.estimate() {
-            Ok(b) => Some(b),
+            Ok(mut b) => {
+                b.apply_technology(&p.technology.unwrap_or_default());
+                Some(b)
+            }
             Err(e) => {
                 notes.push(format!("Component weight buildup failed: {e}"));
                 None
@@ -326,6 +375,43 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             None
         }
     });
+    let multimission = design.as_ref().and_then(|d| {
+        crate::multimission::analyse(
+            &p.mission,
+            &p.alt_mission,
+            &p.masses,
+            &p.weight_model,
+            lay,
+            aero,
+            d.ws,
+            d.loading,
+        )
+    });
+    let landing_gear = p.landing_gear.as_ref().and_then(|g| match &design {
+        Some(d) => {
+            let ctx = crate::landing_gear::LandingGearContext {
+                weight_kg: d.sized.w0,
+                balance_cg: balance
+                    .as_ref()
+                    .map(|b| (b.forward_most.station, b.aft_most.station)),
+                span: stability.as_ref().map(|s| s.span),
+            };
+            match crate::landing_gear::analyse(g, &ctx) {
+                Ok(r) => Some(r),
+                Err(e) => {
+                    notes.push(format!("Landing gear check failed: {e}"));
+                    None
+                }
+            }
+        }
+        None => {
+            notes.push(
+                "Landing gear check skipped: no feasible design point to take the mass from."
+                    .to_string(),
+            );
+            None
+        }
+    });
     let engine = crate::engine_catalog::report(p, design.as_ref()).and_then(|r| match r {
         Ok(r) => Some(r),
         Err(e) => {
@@ -333,12 +419,26 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             None
         }
     });
-    Solution {
+    let performance = design.as_ref().map(|d| {
+        crate::performance::analyse(
+            &p.mission,
+            p.masses.fuel_reserve_factor,
+            aero,
+            &p.propulsion,
+            d,
+            &mut notes,
+        )
+    });
+    let mut sol = Solution {
         name: p.name.clone(),
+        performance,
+        depth: None,
         notes,
         component_weights,
         stability,
         balance,
+        multimission,
+        landing_gear,
         engine,
         axis_label: p.propulsion.axis_label().to_string(),
         objective_label: p.objective.label().to_string(),
@@ -357,5 +457,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         curve,
         surface,
         design,
-    }
+    };
+    sol.depth = crate::depth::analyse(p, &sol);
+    sol
 }

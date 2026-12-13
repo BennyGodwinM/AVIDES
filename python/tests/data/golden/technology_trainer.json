@@ -1,0 +1,492 @@
+{
+ "source": "technology_trainer.toml",
+ "project": {
+  "aero": {
+   "cd0": 0.022,
+   "cl_max_clean": 1.3,
+   "cl_max_landing": 2.1,
+   "cl_max_takeoff": 1.7,
+   "delta_cd0_takeoff": 0.015,
+   "k1": 0.075,
+   "k2": 0.0
+  },
+  "aero_buildup": null,
+  "aero_cfd": null,
+  "constraints": [
+   {
+    "altitude": 0.0,
+    "beta": 1.0,
+    "cdr": 0.0,
+    "distance": 1066.8,
+    "liftoff_speed_factor": 1.2,
+    "mu": 0.04,
+    "name": "Takeoff 3500 ft (PLACEHOLDER)",
+    "rotation_time": 3.0,
+    "type": "takeoff_roll"
+   },
+   {
+    "altitude": 0.0,
+    "beta": 0.75,
+    "cdr": 0.0,
+    "decel_g": 0.3,
+    "distance": 1066.8,
+    "name": "Landing 3500 ft (PLACEHOLDER)",
+    "touchdown_speed_factor": 1.15,
+    "type": "landing_roll"
+   },
+   {
+    "altitude": 0.0,
+    "beta": 0.8,
+    "cdr": 0.0,
+    "name": "Stall 85 kt (PLACEHOLDER)",
+    "speed": 43.72777777777778,
+    "type": "stall"
+   },
+   {
+    "altitude": 6096.0,
+    "beta": 0.9,
+    "cdr": 0.004,
+    "mach": 0.8,
+    "name": "Max speed M0.8 at 20 kft (PLACEHOLDER)",
+    "speed": null,
+    "type": "cruise"
+   },
+   {
+    "altitude": 3048.0,
+    "beta": 0.9,
+    "cdr": 0.0,
+    "mach": 0.6,
+    "n": 3.0,
+    "name": "Sustained 3 g turn M0.6 at 10 kft (PLACEHOLDER)",
+    "speed": null,
+    "type": "turn"
+   },
+   {
+    "altitude": 3048.0,
+    "beta": 0.9,
+    "cdr": 0.0,
+    "mach": 0.6,
+    "n": 1.0,
+    "name": "Ps 100 ft/s M0.6 at 10 kft (PLACEHOLDER)",
+    "ps": 30.48,
+    "speed": null,
+    "type": "specific_excess_power"
+   },
+   {
+    "altitude": 0.0,
+    "beta": 0.95,
+    "cdr": 0.0,
+    "mach": 0.45,
+    "name": "Initial climb 4000 ft/min (PLACEHOLDER)",
+    "rate": 20.32,
+    "speed": null,
+    "type": "climb"
+   },
+   {
+    "altitude": 12192.0,
+    "beta": 0.7,
+    "cdr": 0.0,
+    "mach": 0.7,
+    "name": "Service ceiling 40 kft (PLACEHOLDER)",
+    "rate": 0.508,
+    "speed": null,
+    "type": "climb"
+   }
+  ],
+  "layout": {
+   "kind": "conventional",
+   "lift_system": "none"
+  },
+  "masses": {
+   "engine_specific": 5.5,
+   "fixed_fraction": 0.35,
+   "fuel_reserve_factor": 1.1,
+   "payload": 500.0,
+   "wing_mass_per_area": 30.0
+  },
+  "method": "mattingly",
+  "mission": [
+   {
+    "fraction": 0.9703,
+    "name": "Start, taxi, takeoff",
+    "type": "fixed"
+   },
+   {
+    "fraction": 0.98,
+    "name": "Climb",
+    "type": "fixed"
+   },
+   {
+    "altitude": 7620.0,
+    "mach": 0.65,
+    "name": "Transit to training area",
+    "range": 370400.0,
+    "sfc": 0.00022222222222222223,
+    "speed": null,
+    "type": "cruise"
+   },
+   {
+    "endurance": 2400.0,
+    "name": "Training maneuvers",
+    "sfc": 0.00019444444444444443,
+    "type": "loiter"
+   },
+   {
+    "altitude": 7620.0,
+    "mach": 0.65,
+    "name": "Return",
+    "range": 370400.0,
+    "sfc": 0.00022222222222222223,
+    "speed": null,
+    "type": "cruise"
+   },
+   {
+    "fraction": 0.9851,
+    "name": "Descent, landing, shutdown",
+    "type": "fixed"
+   }
+  ],
+  "name": "Jet trainer with technology factors and growth margin (example)",
+  "objective": "takeoff_weight",
+  "propulsion": {
+   "kind": "turbojet",
+   "military": false,
+   "throttle_ratio": 1.0
+  },
+  "stability": {
+   "aileron_chord_ratio": 0.0,
+   "aileron_deflection_deg": 20.0,
+   "aileron_span_inner": 0.5,
+   "aileron_span_outer": 0.9,
+   "aspect_ratio": 5.5,
+   "cg_mac": 0.34,
+   "class": "jet_trainer",
+   "dihedral_deg": 2.0,
+   "elevator_chord_ratio": 0.0,
+   "fuselage_diameter_m": 0.0,
+   "fuselage_length_m": 0.0,
+   "htail_aspect_ratio": 4.0,
+   "htail_volume": 0.0,
+   "mach": 0.65,
+   "rudder_chord_ratio": 0.0,
+   "sweep_quarter_deg": 15.0,
+   "tail_arm_fuselage_frac": 0.6,
+   "tail_control_span": 0.9,
+   "tail_efficiency": 0.9,
+   "tail_sweep_quarter_deg": 10.0,
+   "tail_taper": 0.5,
+   "taper": 0.4,
+   "vtail_aspect_ratio": 1.5,
+   "vtail_volume": 0.0,
+   "wing_ac_mac": 0.25
+  },
+  "sweep": {
+   "loading_max": null,
+   "n_loading": 100,
+   "n_ws": 400,
+   "ws_max": 5266.828487836942,
+   "ws_min": 1436.4077694100752
+  },
+  "technology": {
+   "growth_margin": 0.06,
+   "propulsion_factor": 0.95,
+   "structure_factor": 0.88,
+   "systems_factor": 1.0
+  },
+  "units": "imperial",
+  "weight_model": {
+   "kind": "simple"
+  }
+ },
+ "design": {
+  "ws": 1903.1555218403118,
+  "loading": 0.4514476807351486,
+  "objective": 2825.5647426342657,
+  "w0": 2825.5647426342657,
+  "empty": 1689.2722283607804,
+  "fuel": 636.2925142734855,
+  "active": [
+   "Max speed M0.8 at 20 kft (PLACEHOLDER)"
+  ]
+ },
+ "constraint_names": [
+  "Takeoff 3500 ft (PLACEHOLDER)",
+  "Max speed M0.8 at 20 kft (PLACEHOLDER)",
+  "Sustained 3 g turn M0.6 at 10 kft (PLACEHOLDER)",
+  "Ps 100 ft/s M0.6 at 10 kft (PLACEHOLDER)",
+  "Initial climb 4000 ft/min (PLACEHOLDER)",
+  "Service ceiling 40 kft (PLACEHOLDER)"
+ ],
+ "wing_loading_limits": [
+  [
+   "Landing 3500 ft (PLACEHOLDER)",
+   8139.980848131304
+  ],
+  [
+   "Stall 85 kt (PLACEHOLDER)",
+   1903.1555218403118
+  ]
+ ],
+ "curve": [
+  {
+   "ws": 1436.4077694100752,
+   "required": 0.5932308581545327,
+   "per_constraint": [
+    0.19883003399507299,
+    0.5932308581545327,
+    0.3874031407588781,
+    0.5102559578358509,
+    0.35603676400650014,
+    0.4360820920787076
+   ],
+   "objective": 6889.694792835725
+  },
+  {
+   "ws": 1459.803646724874,
+   "required": 0.583933357789806,
+   "per_constraint": [
+    0.2007123821660871,
+    0.583933357789806,
+    0.3829793234325125,
+    0.5050324040223022,
+    0.35259022377762445,
+    0.430270392776888
+   ],
+   "objective": 6296.120252170978
+  },
+  {
+   "ws": 1483.1995240396727,
+   "required": 0.574932513637366,
+   "per_constraint": [
+    0.20260083733689166,
+    0.574932513637366,
+    0.3787234517388722,
+    0.49997679584147875,
+    0.34925592466942085,
+    0.42465899602276935
+   ],
+   "objective": 5811.354524660668
+  },
+  {
+   "ws": 1506.5954013544717,
+   "required": 0.5662145053994584,
+   "per_constraint": [
+    0.20449526512803234,
+    0.5662145053994584,
+    0.3746277016090361,
+    0.4950813092244595,
+    0.346028637714338,
+    0.4192385703385821
+   ],
+   "objective": 5408.002446602206
+  },
+  {
+   "ws": 1529.9912786692705,
+   "required": 0.5577663581112281,
+   "per_constraint": [
+    0.2063955384415997,
+    0.5577663581112281,
+    0.3706847275414033,
+    0.4903385986696436,
+    0.34290345378006787,
+    0.41400035501610843
+   ],
+   "objective": 5067.153297904748
+  },
+  {
+   "ws": 1553.3871559840693,
+   "required": 0.5495758784820716,
+   "per_constraint": [
+    0.20830153695647308,
+    0.5495758784820716,
+    0.36688762656269874,
+    0.48574176120375595,
+    0.3398757594840308,
+    0.4089361171343053
+   ],
+   "objective": 4775.332239462235
+  },
+  {
+   "ws": 1576.783033298868,
+   "required": 0.5416315969042894,
+   "per_constraint": [
+    0.21021314666514032,
+    0.5416315969042894,
+    0.3632299053973986,
+    0.48128430355127266,
+    0.3369412152521052,
+    0.4040381124034926
+   ],
+   "objective": 4522.678085364501
+  },
+  {
+   "ws": 1600.178910613667,
+   "required": 0.5339227145490127,
+   "per_constraint": [
+    0.21213025944818292,
+    0.5339227145490127,
+    0.35970545051721003,
+    0.47696011218390105,
+    0.3340957353021498,
+    0.3992990494444743
+   ],
+   "objective": 4301.80803931618
+  },
+  {
+   "ws": 1623.5747879284659,
+   "required": 0.5264390550362485,
+   "per_constraint": [
+    0.2140527726829209,
+    0.5264390550362485,
+    0.3563085007800905,
+    0.4727634259595984,
+    0.33133546935816355,
+    0.39471205715610874
+   ],
+   "objective": 4107.085114313144
+  },
+  {
+   "ws": 1646.9706652432646,
+   "required": 0.5191710202242028,
+   "per_constraint": [
+    0.2159805888830803,
+    0.5191710202242028,
+    0.35303362240130925,
+    0.46868881109363403,
+    0.3286567859229899,
+    0.39027065486421836
+   ],
+   "objective": 3934.130897765459
+  },
+  {
+   "ws": 1670.3665425580634,
+   "required": 0.5121095497140068,
+   "per_constraint": [
+    0.2179136153666632,
+    0.5121095497140068,
+    0.349875686027906,
+    0.4647311382330476,
+    0.3260562569567611,
+    0.3859687249791441
+   ],
+   "objective": 3779.492867759734
+  },
+  {
+   "ws": 1693.7624198728622,
+   "required": 0.5052460837106028,
+   "per_constraint": [
+    0.21985176394949157,
+    0.5052460837106028,
+    0.3468298457131669,
+    0.46088556143112547,
+    0.32353064382515834,
+    0.381800487919381
+   ],
+   "objective": 3640.411938001722
+  },
+  {
+   "ws": 1717.1582971876612,
+   "required": 0.49857252891969783,
+   "per_constraint": [
+    0.22179495066214547,
+    0.49857252891969783,
+    0.3438915196099083,
+    0.45714749884068373,
+    0.32107688439638143,
+    0.37776047908516996
+   ],
+   "objective": 3514.656686874
+  },
+  {
+   "ws": 1740.55417450246,
+   "required": 0.4920812271951224,
+   "per_constraint": [
+    0.22374309548824675,
+    0.4920812271951224,
+    0.34105637222084173,
+    0.45351261496443407,
+    0.3186920811787456,
+    0.3738435276891658
+   ],
+   "objective": 3400.4029711089074
+  },
+  {
+   "ws": 1763.9500518172588,
+   "required": 0.48576492668123145,
+   "per_constraint": [
+    0.22569612212223542,
+    0.48576492668123145,
+    0.33832029806145597,
+    0.44997680431786513,
+    0.316373490402288,
+    0.37004473727175935
+   ],
+   "objective": 3296.145060423146
+  },
+  {
+   "ws": 1787.3459291320578,
+   "required": 0.47961675522173747,
+   "per_constraint": [
+    0.22765395774497169,
+    0.47961675522173747,
+    0.33567940660599027,
+    0.44653617637521636,
+    0.3141185119578884,
+    0.3663594677466971
+   ],
+   "objective": 3200.6290670095514
+  },
+  {
+   "ws": 1810.7418064468566,
+   "required": 0.4736301958299848,
+   "per_constraint": [
+    0.22961653281565228,
+    0.4736301958299848,
+    0.3331300084004507,
+    0.44318704168249373,
+    0.31192468011634467,
+    0.36278331883858833
+   ],
+   "objective": 3112.802406149998
+  },
+  {
+   "ws": 1834.1376837616554,
+   "required": 0.46779906403660204,
+   "per_constraint": [
+    0.2315837808786739,
+    0.46779906403660204,
+    0.33066860223846195,
+    0.4399258990333219,
+    0.3097896549577621,
+    0.35931211478801867
+   ],
+   "objective": 3031.774957802274
+  },
+  {
+   "ws": 1857.5335610764541,
+   "required": 0.4621174869490088,
+   "per_constraint": [
+    0.23355563838420954,
+    0.4621174869490088,
+    0.32829186330625176,
+    0.43674942361392854,
+    0.3077112144486302,
+    0.3559418902125102
+   ],
+   "objective": 2956.7888860490625
+  },
+  {
+   "ws": 1880.929438391253,
+   "required": 0.45657988387372916,
+   "per_constraint": [
+    0.23553204452137058,
+    0.45657988387372916,
+    0.32599663221238273,
+    0.4336544560328764,
+    0.30568724711019357,
+    0.3526688770226892
+   ],
+   "objective": 2887.19494539015
+  }
+ ]
+}

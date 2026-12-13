@@ -141,7 +141,7 @@ fn write_all_creates_requested_files() {
     let dir = std::env::temp_dir().join(format!("acd-report-test-{}", std::process::id()));
     let formats = Format::parse_list("pdf,xlsx,html,json,csv").unwrap();
     let files = write_all(&r, &formats, &dir).unwrap();
-    assert_eq!(files.len(), 8); // includes stability.csv (the example has [stability])
+    assert_eq!(files.len(), 10); // includes stability.csv (the example has [stability]), payload_range.csv and ps_map.csv
     assert!(files.iter().all(|f| f.metadata().unwrap().len() > 100));
     assert!(Format::parse_list("pdf,doc").is_err());
     let _ = std::fs::remove_dir_all(dir);
@@ -160,4 +160,121 @@ fn balance_example_writes_csv_and_html_plot() {
     let csv = acd_report::balance_csv(&r).expect("balance.csv");
     assert!(csv.contains("limit,\"aft limit\"") && csv.contains("envelope,1,"));
     assert!(html(&r).contains("Weight and balance"));
+}
+
+#[test]
+fn landing_gear_example_writes_csv_and_html() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/landing_gear_light.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    let csv = acd_report::landing_gear_csv(&r).expect("landing_gear.csv");
+    assert!(csv.contains("wheel_load,\"main wheel static\"") && csv.contains("check,"));
+    assert!(html(&r).contains("Landing gear"));
+}
+
+fn example(name: &str) -> String {
+    std::fs::read_to_string(format!(
+        "{}/../../examples/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap()
+}
+
+/// Light aircraft with loads, structures, aeroelastics and environment tables.
+fn depth_project() -> (Project, acd_core::Solution) {
+    let mut text = example("structures_light.toml");
+    text.push_str(
+        "\n[aeroelastics]\ntorsion_frequency_hz = 18.0\nbending_frequency_hz = 6.0\naspect_ratio = 7.5\ntaper_ratio = 0.5\nwing_mass_fraction = 0.09\nea_offset_chords = 0.10\nradius_of_gyration_chords = 0.30\n\n[environment]\nfuel = \"avgas\"\nco2_kg_per_kg_fuel = 3.1\n",
+    );
+    let p = Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    (p, s)
+}
+
+#[test]
+fn depth_sections_appear_in_html_json_pdf_xlsx_and_full_report() {
+    let (p, s) = depth_project();
+    let d = s.depth.as_ref().expect("depth modules evaluated");
+    assert!(d.loads.is_some() && d.structures.is_some() && d.aeroelastics.is_some());
+    assert!(d.environment.is_some(), "errors: {:?}", d.errors);
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    let h = html(&r);
+    for t in [
+        "Flight loads",
+        "Structures (wing box",
+        "Aeroelastics",
+        "Environment",
+    ] {
+        assert!(h.contains(t), "html missing {t}");
+    }
+    assert!(h.contains("aria-label='V-n diagram'"), "V-n plot in html");
+    let j: serde_json::Value = serde_json::from_str(&json(&r).unwrap()).unwrap();
+    assert!(j["depth"]["loads"]["vd"].as_f64().unwrap() > 0.0);
+    assert!(j["depth"]["structures"]["total_kg"].as_f64().unwrap() > 0.0);
+    let pdf = buildup_pdf(&r);
+    assert!(count(&pdf, "Load factor n") > 0, "V-n plot in pdf");
+    assert!(count(&pdf, "FLIGHT LOADS") > 0 || count(&pdf, "Flight loads") > 0);
+    let wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx(&r).unwrap())).unwrap();
+    let names = wb.sheet_names();
+    for n in ["Loads", "Structures", "Aeroelastics", "Environment"] {
+        assert!(names.iter().any(|x| x == n), "missing sheet {n}: {names:?}");
+    }
+    assert!(!names
+        .iter()
+        .any(|x| x == "Installation" || x == "Subsystems"));
+    let (fh, _, _, _) = acd_report::full::all(&r).unwrap();
+    assert!(fh.contains("V-n diagram"));
+    assert!(!fh.contains("Add `[loads]`"));
+}
+
+#[test]
+fn projects_without_the_tables_have_no_depth_sections() {
+    let (p, s) = setup();
+    assert!(s.depth.is_none());
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    assert!(!json(&r).unwrap().contains("\"depth\""));
+    assert!(!html(&r).contains("Flight loads"));
+    let wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx(&r).unwrap())).unwrap();
+    assert!(!wb.sheet_names().iter().any(|x| x == "Loads"));
+}
+
+#[test]
+fn installation_and_subsystems_reports_and_unevaluable_tables() {
+    // Jet example with an [installation] table.
+    let p = Project::from_toml(&example("engine_catalog_transport.toml")).unwrap();
+    let s = solve(&p);
+    let d = s.depth.as_ref().expect("installation evaluated");
+    assert!(d.installation.is_some(), "errors: {:?}", d.errors);
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    assert!(html(&r).contains("Propulsion installation"));
+    // Subsystems on the twin; a [loads] table without vc_eas_ms is reported, not fatal.
+    let mut text = example("subsystems_light_twin.toml");
+    text.push_str("\n[loads]\ncategory = \"ga_normal\"\n");
+    let p = Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let d = s.depth.as_ref().unwrap();
+    assert!(d.subsystems.is_some());
+    assert!(d.loads.is_none() && d.errors.iter().any(|e| e.contains("[loads]")));
+    let h = html(&ReportInput::new(&p, &s, UnitSystem::Si));
+    assert!(h.contains("Subsystems") && h.contains("Not evaluated"));
+}
+
+#[test]
+fn multimission_example_writes_csv_and_html_table() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/multimission_trainer.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let m = s.multimission.as_ref().expect("multimission");
+    assert!(m.csv().contains("\"Light strike\",false"));
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    assert!(html(&r).contains("Multi-mission envelope"));
 }

@@ -8,6 +8,7 @@
 use crate::arearule;
 use crate::gear::{self, GearCheck, GearInput};
 use crate::inputs::*;
+use crate::layouts;
 use crate::model::*;
 use crate::prop::{self, EngineSpec};
 use crate::wing::{self, WingParams};
@@ -98,6 +99,8 @@ struct Ctx<'a> {
     notes: Vec<String>,
     /// Main and nose gear x from the previous pass (the gear depends on the CG, which depends on the gear).
     gear_hint: Option<(f64, f64)>,
+    /// Blended wing body planform (layouts.rs).
+    bwb: Option<layouts::BwbPlan>,
 }
 
 #[derive(Clone, Debug)]
@@ -402,6 +405,7 @@ pub fn design(inp: &OmlInputs) -> Design {
         _ => WingPos::Low,
     });
     let layout = inp.layout;
+    let wing_pos = layouts::default_wing_pos(layout, wing_pos);
     let front_frac = match layout {
         LayoutKind::Canard => o.front_area_fraction.unwrap_or(0.20),
         LayoutKind::TandemWing | LayoutKind::JoinedWing | LayoutKind::BoxWing => {
@@ -412,6 +416,7 @@ pub fn design(inp: &OmlInputs) -> Design {
     let s_front = inp.wing_area * front_frac;
     let s_wing = inp.wing_area - s_front;
     let mut wp = wing::select(inp, s_wing, wing_pos);
+    layouts::adjust_wing_params(layout, &mut wp, o.aspect_ratio.is_some());
     // Rotors fix the minimum span of a tiltrotor.
     let tilt = inp.lift_system == LiftSystem::Tiltrotor;
     let lift_plus = inp.lift_system == LiftSystem::LiftPlusCruise;
@@ -518,6 +523,27 @@ pub fn design(inp: &OmlInputs) -> Design {
     if tail == TailKind::TwinFin && layout == LayoutKind::TwinBoom {
         fuse.boom = true;
     }
+    let bwb = if layouts::is_bwb(layout) {
+        // Gross cabin, bay and fuselage-fuel volume with 62 % / 60 % packing (as in fuse_shape) and
+        // 15 % for flight deck and systems.
+        let v_pod = 1.15 * (vpay / 0.62 + v_fus_gross / 0.60);
+        let plan = layouts::bwb_plan(&wp, s_wing, v_pod);
+        wp.aspect_ratio = plan.aspect_ratio;
+        let k = plan.pod.len / fuse.len;
+        fuse.len *= k;
+        fuse.nose_len *= k;
+        fuse.tail_len *= k;
+        fuse.engine_x0 *= k;
+        for c in fuse.comps.iter_mut() {
+            c.x0 *= k;
+            c.x1 *= k;
+        }
+        (fuse.w, fuse.h, fuse.n) = (plan.pod.w, plan.pod.h, plan.pod.n);
+        notes.extend(plan.notes());
+        Some(plan)
+    } else {
+        None
+    };
     let sm_target = o.static_margin.unwrap_or(match cls {
         AircraftClass::JetFighter => 0.05,
         AircraftClass::GaSingle | AircraftClass::GaTwin => 0.12,
@@ -543,17 +569,26 @@ pub fn design(inp: &OmlInputs) -> Design {
         n_vt,
         notes: notes.clone(),
         gear_hint: None,
+        bwb,
     };
     let _ = (n_rot, rotor_r);
 
     let l = ctx.fuse.len;
+    // The area rule waists the fuselage after assembly and moves the neutral point a little, so
+    // the wing bisection below evaluates the airframe with the waist already applied.
+    let area_rule_on = o.area_rule.unwrap_or(inp.mach_max >= 0.95);
+    let build = |ctx: &Ctx, xw: f64| -> (Built, Option<arearule::AreaRuleResult>) {
+        let mut b = assemble(ctx, xw);
+        let r = area_rule_on.then(|| arearule::apply(&mut b.airframe, inp.wing_area));
+        (b, r)
+    };
     let mut xw = 0.4 * l;
     let (mut flo, mut fhi) = (0.0, 0.0);
     for _pass in 0..4 {
-        let (mut lo, mut hi) = (0.12 * l, 0.80 * l);
+        let (mut lo, mut hi) = layouts::xw_range(layout, l).unwrap_or((0.12 * l, 0.80 * l));
         let ctx_ref = &ctx;
         let eval = |xw: f64| -> f64 {
-            let b = assemble(ctx_ref, xw);
+            let (b, _) = build(ctx_ref, xw);
             metrics(ctx_ref, &b.airframe, &b).margin_aft - ctx_ref.sm_target
         };
         flo = eval(lo);
@@ -574,7 +609,7 @@ pub fn design(inp: &OmlInputs) -> Design {
             0.5 * (lo + hi)
         };
         // Gear for this wing position, to feed the next pass.
-        let b = assemble(&ctx, xw);
+        let (b, _) = build(&ctx, xw);
         let m = metrics(&ctx, &b.airframe, &b);
         let fus = b.airframe.fuselage().unwrap().clone();
         let (legs, _) = gear::place(&GearInput {
@@ -597,8 +632,9 @@ pub fn design(inp: &OmlInputs) -> Design {
             break;
         }
     }
-    let mut built = assemble(&ctx, xw);
+    let (mut built, ar_applied) = build(&ctx, xw);
     let mut notes = ctx.notes.clone();
+    notes.extend(built.layout_notes.iter().cloned());
     if flo >= 0.0 {
         notes.push("Static margin exceeds the target even with the wing at its forward limit (12 % of the fuselage length).".into());
     }
@@ -606,13 +642,8 @@ pub fn design(inp: &OmlInputs) -> Design {
         notes.push("Static margin below the target even with the wing at its aft limit (80 % of the fuselage length): enlarge the tail or move mass aft.".into());
     }
     // Area rule for transonic and supersonic designs.
-    let area_rule_on = o.area_rule.unwrap_or(inp.mach_max >= 0.95);
-    let mut ar_result = None;
-    if area_rule_on {
-        ar_result = Some(arearule::apply(&mut built.airframe, inp.wing_area));
-    } else {
-        ar_result = Some(arearule::analyze(&built.airframe, inp.wing_area));
-    }
+    let ar_result =
+        Some(ar_applied.unwrap_or_else(|| arearule::analyze(&built.airframe, inp.wing_area)));
     let m = metrics(&ctx, &built.airframe, &built);
     // Landing gear (needs the CG range).
     let fus = built.airframe.fuselage().unwrap().clone();
@@ -666,6 +697,8 @@ struct Built {
     airframe: Airframe,
     /// Aerodynamic data needed by the stability calculation.
     surfaces_a: Vec<(f64, f64, f64)>, // (a*S/Sref, x_ac, kind)
+    /// Notes from the layout builders (layouts.rs).
+    layout_notes: Vec<String>,
 }
 
 struct Metrics {
@@ -705,6 +738,9 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
         [xw, 0.0, zw],
     );
     wing.incidence_deg = wp.incidence_deg;
+    if let Some(p) = &ctx.bwb {
+        wing = p.wing([xw, 0.0, zw]);
+    }
     let mac_w = wing.mac();
     let x_ac_w = wing.x_ac();
     let sref = inp.wing_area;
@@ -976,7 +1012,7 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
     // Canard / tandem front surface.
     let mut front: Option<Surface> = None;
     let mut s_front_eff = 0.0;
-    if ctx.s_front > 0.0 {
+    if ctx.s_front > 0.0 && !layouts::is_dual(layout) {
         let ar_f = (0.8 * wp.aspect_ratio).max(3.0);
         let probe = wing::trapezoid(
             "Canard",
@@ -1037,7 +1073,28 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
         surfaces.push(h);
     }
     surfaces.extend(vt_surfs.iter().cloned());
-
+    // Joined wing and box wing replace the wing, front wing and fins (layouts.rs).
+    let mut layout_notes: Vec<String> = Vec::new();
+    if layouts::is_dual(layout) {
+        let top = body.at(0.85 * l);
+        let d = layouts::dual_wing(&layouts::DualArgs {
+            layout,
+            wp,
+            s_front: ctx.s_front,
+            s_rear: ctx.s_wing,
+            mach: inp.mach,
+            sref,
+            l,
+            x_front: xw,
+            z_front: zw,
+            z_top_rear: top.zc + 0.5 * top.height,
+            fuse_h: fp.h,
+            s_vt,
+        });
+        surfaces = d.surfaces;
+        surfaces_a = d.aero;
+        layout_notes = d.notes;
+    }
     // Aerodynamic terms for the neutral point.
     if let Some(h) = &ht_surf {
         let a_t = wing::cl_alpha(h.aspect_ratio(), inp.mach.min(0.85), h.sweep_deg_at(0.25));
@@ -1518,7 +1575,24 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
     let g_ = &mut af.masses;
     let wing_s = &af.surfaces[0];
     let (mac, _, mx) = wing_s.mac();
-    let x_wing_cg = wing_s.root_le[0] + mx + 0.40 * mac;
+    let x_wing_cg = {
+        // Area-weighted over the wing and, for two-wing layouts, the rear wing.
+        let (mut sx, mut sa) = (0.0, 0.0);
+        for s in af
+            .surfaces
+            .iter()
+            .filter(|s| matches!(s.role, SurfaceRole::Wing | SurfaceRole::RearWing))
+        {
+            let (m, _, x) = s.mac();
+            sx += s.area() * (s.root_le[0] + x + 0.40 * m);
+            sa += s.area();
+        }
+        if sa > 0.0 {
+            sx / sa
+        } else {
+            wing_s.root_le[0] + mx + 0.40 * mac
+        }
+    };
     let fixed_rest = (inp.empty_mass - inp.wing_mass - inp.engine_mass - inp.lift_system_mass)
         .max(0.15 * inp.empty_mass);
     let gear_m = (0.04 * inp.w0).min(0.25 * fixed_rest);
@@ -1566,13 +1640,17 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
         let xt = af
             .surfaces
             .iter()
-            .filter(|s| s.role != SurfaceRole::Wing)
+            .filter(|s| !matches!(s.role, SurfaceRole::Wing | SurfaceRole::RearWing))
             .map(|s| s.x_ac())
             .fold(0.0, f64::max);
         let xt = if xt > 0.0 { xt } else { x_wing_cg };
         // Canard and tail structure together: weight by area.
         let (mut mx_t, mut ma) = (0.0, 0.0);
-        for s in af.surfaces.iter().filter(|s| s.role != SurfaceRole::Wing) {
+        for s in af
+            .surfaces
+            .iter()
+            .filter(|s| !matches!(s.role, SurfaceRole::Wing | SurfaceRole::RearWing))
+        {
             mx_t += s.x_ac() * s.area();
             ma += s.area();
         }
@@ -1766,6 +1844,7 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
     Built {
         airframe: af,
         surfaces_a,
+        layout_notes,
     }
 }
 
@@ -1871,7 +1950,6 @@ fn build_report(
     xw: f64,
 ) -> Report {
     let af = &b.airframe;
-    let inp = ctx.inp;
     let wing = &af.surfaces[0];
     let mut lines = Vec::new();
     let mut add = |g: &str, n: &str, v: f64, u: &str, s: &str| {
@@ -2049,13 +2127,6 @@ fn build_report(
         notes.extend(gear.notes.clone());
     }
     notes.extend(ctx.wp.notes.clone());
-    let layout = inp.layout;
-    if matches!(
-        layout,
-        LayoutKind::BlendedWingBody | LayoutKind::JoinedWing | LayoutKind::BoxWing
-    ) {
-        notes.push(format!("Layout {layout:?}: the first release lays these out as the closest simpler arrangement (BWB as a flying wing with a pod, joined and box wings as tandem wings); blended centrebody and wing-tip joins are not yet modelled."));
-    }
     let f = fuel;
     let _ = &f;
     Report {

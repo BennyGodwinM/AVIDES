@@ -14,9 +14,8 @@ Two kinds of example:
 five-minute exercise on the bundled fighter and uses real program output.
 
 **Full projects** take an aircraft from a requirements sheet to a sized design with the optimizer's
-analysis, trade studies and a discussion of what the numbers mean. There are four, spanning the
-range of the tool: a jet fighter, a turboprop trainer, a four-engine tactical airlifter, and a
-long-endurance propeller UAV.
+analysis, trade studies and a discussion of what the numbers mean. There are five: a jet fighter, a turboprop trainer, a four-engine tactical airlifter, a
+long-endurance propeller UAV, and the layout and outer mold line of the fighter and the airlifter.
 
 All example project files are in the `examples` folder of the release and the repository. Every
 number printed in these pages was produced by running the programs; the guide is rebuilt from

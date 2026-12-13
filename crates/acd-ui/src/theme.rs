@@ -169,6 +169,7 @@ pub fn apply(ctx: &Context, dark: bool) {
             .insert(TextStyle::Small, FontId::proportional(11.5));
         s.text_styles
             .insert(TextStyle::Monospace, FontId::monospace(12.5));
+        crate::touch::style(s);
     });
 }
 
@@ -214,12 +215,26 @@ pub fn parse_pref(text: &str) -> Option<bool> {
     }
 }
 
+/// Initial theme: the ACD_THEME override, else the saved choice, else the system appearance, else dark.
+pub fn resolve_dark(env: Option<&str>, pref: Option<bool>, system: Option<bool>) -> bool {
+    match env {
+        Some("light") => false,
+        Some("dark") => true,
+        _ => pref.or(system).unwrap_or(true),
+    }
+}
+
 /// Saved preference (true = dark), if any.
 pub fn load_pref() -> Option<bool> {
+    #[cfg(target_arch = "wasm32")]
+    return crate::plat::web::local_get("avides.theme").and_then(|t| parse_pref(&t));
+    #[cfg(not(target_arch = "wasm32"))]
     parse_pref(&std::fs::read_to_string(config_file()?).ok()?)
 }
 
 pub fn save_pref(dark: bool) {
+    #[cfg(target_arch = "wasm32")]
+    crate::plat::web::local_set("avides.theme", if dark { "dark" } else { "light" });
     if let Some(f) = config_file() {
         if let Some(d) = f.parent() {
             let _ = std::fs::create_dir_all(d);
@@ -430,7 +445,10 @@ pub fn icon_button(
     tip: &str,
     paint: impl FnOnce(&egui::Painter, Rect, Color32, Color32),
 ) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(28.0, 28.0), egui::Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(
+        vec2(crate::touch::target_h(28.0), crate::touch::target_h(28.0)),
+        egui::Sense::click(),
+    );
     let resp = resp.on_hover_text(tip);
     let p = pal(ui.ctx());
     let a = ui
@@ -566,5 +584,20 @@ mod tests {
     fn series_colors_wrap() {
         assert_eq!(series_color(0), series_color(8));
         assert_ne!(series_color(0), series_color(1));
+    }
+}
+
+#[cfg(test)]
+mod resolve_tests {
+    use super::resolve_dark;
+
+    #[test]
+    fn env_then_saved_then_system_then_dark() {
+        assert!(!resolve_dark(Some("light"), Some(true), Some(true)));
+        assert!(resolve_dark(Some("dark"), Some(false), Some(false)));
+        assert!(!resolve_dark(None, Some(false), Some(true)));
+        assert!(!resolve_dark(None, None, Some(false)));
+        assert!(resolve_dark(None, None, Some(true)));
+        assert!(resolve_dark(None, None, None));
     }
 }

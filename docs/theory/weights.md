@@ -55,5 +55,110 @@ the class, and treat a large spread as information about how far outside the dat
 example [Compare weight models and layouts](../examples/short/layouts-and-weights.md).
 :::
 
+## Structures as a weight model
+
+With `[structures] use_in_sizing = true` the wing box and fuselage shell of the first-pass
+structures module (spar cap bending material from a Schrenk load, plus a thin pressure and bending
+shell; {cite:t}`nicolai2010`, Chapter 19) replace the statistical wing and fuselage structural mass
+inside the closure. It works on top of any `[weight_model]`.
+
+The wing area is $S = W_0 g/(W/S)$ and the limit load factor is `n_limit` or, from `[loads]`, the
+positive limit of the V-n diagram (maneuver or gust, evaluated at the current weight and the clean
+$C_{L,\max}$). With $W_b$ and $W_f$ the box and shell masses, times the `[technology]`
+`structure_factor`, the empty mass changes by
+
+$$
+\Delta(W_0) = W_b + W_f - W_0\,(c_w g/(W/S) + f_f),
+$$
+
+with $c_w$ the `wing_mass_per_area` (layout factor applied) and $f_f$ the `fuselage_statistical_fraction`
+(taken only when a fuselage is sized). The closure is then
+$W_0 = W_\text{payload} / (1 - f_\text{fuel} - \ldots - W_e/W_0 - g_m \Delta/W_0)$, iterated like
+the statistical models. For `simple` this swaps the wing term for the box and the fixed fraction
+for itself minus $f_f$ plus the shell. For `raymer` and `roskam`, which give only a total, the same
+$\Delta$ is added to the regression, so the wing the regression is assumed to carry is the simple
+wing estimate, which is a modelling choice and not a result of the books.
+
+:::{admonition} First-pass limits
+:class: warning
+By default the box is spar cap bending material only (times `wing_non_optimum_factor`) and the shell is a thin
+cylinder: no buckling or compression knockdown, no torsion or shear-web sizing, one load case, no
+concentrated masses, and no coupling to the planform in `geometry` (it uses the `[structures]` aspect ratio and
+taper). Expect it to come out light until the non-optimum factors are calibrated against your own data. For
+`examples/structures_light.toml` replaced by `examples/structures_sizing_light.toml` the takeoff weight falls by
+about a third, mostly because the placeholder wing of 12 kg/m² is replaced by a bending-only box. Treat it as a
+first consistency check of loads against weight, not as a weight prediction. The optional terms below make it
+less optimistic; they are off by default so existing projects do not change.
+:::
+
+### Optional terms: buckling, second case, torsion, vertical tail
+
+Each term is a switch in `[structures]` and only adds material (or a load case); with every switch off the
+numbers are those above.
+
+**Compression buckling** (`buckling = true`). The upper cover is sized to the stiffened-panel stress of
+{cite:t}`torenbeek2013` (Eq. 11.71, Sec. 11.7.2),
+
+$$
+\sigma_c = k_F \sqrt{E_t\,\frac{L/w}{r}}\quad(\sigma_c \le 420\ \text{MPa}),
+$$
+
+with $L/w$ the cover running load (ultimate cap load over the box width, `box_width_fraction` of the chord), $r$
+the rib pitch (`rib_pitch_m`, 0.75 m typical, Sec. 11.3.5), $E_t$ the tangent modulus (71 GPa) and $k_F$ Farrar's
+efficiency (0.85 for weight prediction). The cover area is the larger of this and the plain tension/yield
+area, so buckling never lightens the box. The spar webs (with `torsion`) must not buckle in shear: the
+simply supported plate $\tau_{cr} = k_s \pi^2 E/(12(1-\nu^2))\,(t/h)^2$, with
+$k_s = 5.35 + 4/(a/h)^2$ ($a$ the rib pitch, $h$ the web height), solved for the thickness (this form,
+{cite:t}`raymer2018` Eq. 14.37 with $K$ from the plate theory, is a conservative unstiffened-web check: diagonal
+tension is not credited). The fuselage shell compression is limited to Raymer's Eq. 14.33,
+$F_\text{crippling} \approx 0.3\,E\,t/R$, which sets $t = \sqrt{n_u M/(0.3\pi E R)}$ in bending.
+
+**Second load case** (`n_negative`). Moments scale with the load factor, so the negative case gives
+$P^- = (n^-/n)P^+$ in the caps with tension and compression swapped. The upper cover is the larger of its
+compression requirement at $+n$ and its tension requirement at $-n^-$, and the lower cover likewise.
+
+**Wing torsion and shear webs** (`torsion = true`). The torque about the elastic axis, summed from the tip
+({cite:t}`raymer2018` Ch. 14, which applies the airfoil moment coefficient to spanwise strips), is
+
+$$
+T(y) = \int_y^{b/2}\!\Big[-n\,l'(\eta)\,\big(x_{ac}-x_{ea}\big)\cos\Lambda_{ea} + C_{m0}\,q_D\,c^2\cos\Lambda_{ea}\Big]\,d\eta,
+$$
+
+positive nose up. The lift offset $x_{ac}-x_{ea}$ is the aft distance of the quarter-chord line from the elastic
+axis (`elastic_axis_fraction` at the root, sweep `elastic_axis_sweep_deg`, default parallel to the
+quarter-chord line of sweep `sweep_qc_deg`); $q_D$ is the dive dynamic pressure. This reproduces the trends in
+{cite:t}`torenbeek2013` Sec. 11.3.4: a straight wing with the lift ahead of the axis twists nose up, an elastic
+axis swept relative to the center-of-pressure line changes the sign inboard, and camber (negative $C_{m0}$)
+adds a nose-down moment at dive speed. Three cases are evaluated at every station, positive limit, 1 g at dive
+speed and the negative limit (when set), and the largest $|T|$ is used. The closed single-cell box (width
+`box_width_fraction` $c$, depth the cap spacing) carries the Bredt-Batho shear flow $q_T = T/(2A)$
+({cite:t}`raymer2018` Eq. 14.47). The two spar webs share the vertical shear equally
+({cite:t}`torenbeek2013` Sec. 11.3.3), so each web carries $q = n_u(V/(2h) + T/(2A))$ and has thickness
+$q/\tau_a$, with $\tau_a$ = `shear_allowable_fraction` $\times F_{tu}$ (Torenbeek takes about half the
+cover stress). Cover skin is added only where $q_T/\tau_a$ exceeds the bending cover thickness. Web and torsion
+skin are added to the box without the non-optimum factor (which then already includes ribs and fasteners, so
+you may want to lower it). The inertia of the wing structure is not applied to the torque.
+
+**Vertical tail case on the fuselage** (`vtail_*` keys). {cite:t}`raymer2018` requires a vertical tail normal
+force coefficient of 0.45 at maneuver speed, so $Y = 0.45\,q_A\,S_v$ (limit). The shell at the sized section
+carries side bending $Y\,l_v$, shear $Y$ and torque $Y\,z_v$; the thin-tube peak shear stress is
+$\tau = n_u\,[\,Y/(\pi R t) + T/(2\pi R^2 t)\,]$ and the thickness is the largest of side bending, crippling
+and shear against $\tau_a$. The shell is the thickest of the vertical bending, pressure, vertical tail and minimum gauge cases.
+
+:::{admonition} Verified and not verified
+:class: note
+Verified in the books or a public source: shell crippling (Raymer Eq. 14.33),
+Farrar cover stress (Torenbeek Eq. 11.71, with its 350/420 MPa limits), Bredt-Batho $q=T/2A$ (Raymer
+Eq. 14.47), the vertical tail $C_n = 0.45$ requirement (Raymer Ch. 14) and plate buckling $k=4$ and
+$k_s = 5.35 + 4(b/a)^2$ for simply supported edges (standard plate theory). Not verified and not
+included: Euler column buckling of the caps (Raymer Eq. 14.31; spar caps are laterally constrained by the skin and ribs and treated as stiffened panels instead), Raymer's Fig. 14.39 shear-web coefficient (a graph), clamped-edge coefficients, Johnson
+inelastic column curves and the Nicolai Chapter 19 buckling allowables (qualitative only in the book),
+and Roskam Part V (statistical weights, no analytic buckling). The default values of `cm0`, the elastic
+axis position and the shear allowable fraction are engineering choices, not book numbers.
+:::
+
+The OpenMDAO engine mirrors this with complex-step safe arithmetic (`python/acd_mdo/structures.py`),
+so gradients through the closure are exact; the two engines agree to the closure tolerance.
+
 Selecting a model in the app: **Weight model** in the sidebar (with a class picker for Raymer and
 Roskam) or the **weights** section of the Editor.

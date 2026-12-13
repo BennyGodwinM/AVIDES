@@ -377,21 +377,28 @@ impl<'de> Deserialize<'de> for Layout {
 #[derive(Clone, Debug, Serialize)]
 pub struct ResolvedLayout {
     pub deltas: Deltas,
+    /// Technology factors and growth margin (`[technology]`); identity when absent.
+    pub tech: crate::technology::Technology,
     /// Lift-system mass as a fraction of W0 (added to the empty weight).
     pub lift_system_fraction: f64,
     /// Hover requirement as a floor on installed T/W (or P/W): `(name, value)`.
     pub hover_floor: Option<(String, f64)>,
     /// Constraints added by the layout (STOL ground rolls).
     pub extra_constraints: Vec<Constraint>,
+    /// `[structures] use_in_sizing`: wing box and fuselage shell as the structural weight model.
+    #[serde(skip)]
+    pub structures: Option<crate::structures_weight::StructuresSizing>,
 }
 
 impl Default for ResolvedLayout {
     fn default() -> Self {
         ResolvedLayout {
             deltas: Deltas::default(),
+            tech: Default::default(),
             lift_system_fraction: 0.0,
             hover_floor: None,
             extra_constraints: Vec::new(),
+            structures: None,
         }
     }
 }
@@ -399,9 +406,11 @@ impl Default for ResolvedLayout {
 impl ResolvedLayout {
     pub fn is_identity(&self) -> bool {
         self.deltas == Deltas::default()
+            && self.tech.is_identity()
             && self.lift_system_fraction == 0.0
             && self.hover_floor.is_none()
             && self.extra_constraints.is_empty()
+            && self.structures.is_none()
     }
 
     pub fn apply_aero(&self, a: &Aero) -> Aero {
@@ -414,6 +423,7 @@ impl ResolvedLayout {
             cl_max_takeoff: a.cl_max_takeoff * d.cl_max_takeoff_factor,
             cl_max_landing: a.cl_max_landing * d.cl_max_landing_factor,
             delta_cd0_takeoff: a.delta_cd0_takeoff,
+            wave: None,
         }
     }
 
@@ -581,9 +591,11 @@ impl Layout {
         d.empty_weight_factor = o.empty_weight_factor.unwrap_or(d.empty_weight_factor);
         ResolvedLayout {
             deltas: d,
+            tech: Default::default(),
             lift_system_fraction: o.lift_system_fraction.unwrap_or(fraction),
             hover_floor: floor,
             extra_constraints: extra,
+            structures: None,
         }
     }
 }
