@@ -18,6 +18,8 @@ set(CMAKE_C_FLAGS_INIT "-fvisibility=hidden")
 set(CMAKE_CXX_FLAGS_INIT "-fvisibility=hidden -fvisibility-inlines-hidden")
 # Cannot run target binaries at configure time.
 set(CMAKE_CROSSCOMPILING TRUE)
+# Gmsh also builds its command-line executable; on iOS make it a plain tool target, not an app bundle.
+set(CMAKE_MACOSX_BUNDLE OFF)
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)

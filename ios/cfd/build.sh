@@ -81,7 +81,7 @@ export PATH="$OUT/venv/bin:$PATH"
 meson setup "$OUT/su2-build" "$SU2_SRC" --cross-file "$CROSS" --default-library=static \
   -Dwith-mpi=disabled -Dwith-omp=false -Dcpu-arch= -Denable-tecio=false -Denable-cgns=false \
   -Denable-pywrapper=false -Dbuildtype=release
-ninja -C "$OUT/su2-build" -j"$JOBS" SU2core Common/src/libSU2common.a 2>&1 || ninja -C "$OUT/su2-build" -j"$JOBS" SU2core
+ninja -C "$OUT/su2-build" -j"$JOBS" SU2_CFD/src/libSU2core.a Common/src/libSU2Common.a
 SU2_LIBS=$(find "$OUT/su2-build" -name 'libSU2*.a')
 echo "SU2 libs: $SU2_LIBS"
 
