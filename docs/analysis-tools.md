@@ -9,6 +9,22 @@ python -m acd_mdo --tools                       # which tools are installed
 python -m acd_mdo --tool oas project.toml       # run one, print a summary (--json for everything)
 ```
 
+The same tools are available from the main program and the desktop app, driven by the engine's own listing, so a tool registered
+in `acd_mdo.analysis` appears without further Rust changes:
+
+```
+acd analyze --list                              # name, availability (missing packages), description
+acd analyze oas project.toml [--json] [--python PATH]
+```
+
+In the desktop app, the Tools tab has an "OpenMDAO analysis tools" group at the top: each tool shows whether its package is
+installed, **Run** executes it on a background thread, and the result is shown as sections of key numbers (lengths, masses and
+speeds follow the unit switch; units are taken from the key suffix `_m`, `_kg`, `_ms`, `_pa`, `_deg`), tables for grids (equal-length
+number arrays, or a list of objects) and warnings. If the result has a `suggest` block (for example `aero.k1`,
+`masses.wing_mass_per_area`), **Copy suggested values into the project** writes those that exist in the project model and
+that still validate, and lists the rest as skipped. The Python field overrides the interpreter (default: `ACD_PYTHON`, the bundled
+runtime, then `PATH`).
+
 The Windows bundle ships the packages; elsewhere install `python/requirements-analysis.txt`.
 
 ## OpenAeroStruct (`oas`)
@@ -99,6 +115,47 @@ Unknown keys are an error. Approximations to keep in mind:
 - Battery specific energy is the weak point: 300 Wh/kg at pack level is near today's best, and most
   aircraft in the examples need far more; sweep `battery_specific_energy_wh_kg` to see where the mission closes.
 
+
+## Dymos (`dymos`)
+
+A fuel-optimal mission on the sized design, solved with Dymos collocation (Radau or Gauss-Lobatto, SLSQP).
+It is a performance tool only: no flight dynamics, stability or control. The aircraft is a quasi-steady point
+mass (lift equals weight, thrust minus drag sets the flight-path angle, kinetic-energy changes are neglected);
+the controls in every phase are Mach and throttle, and altitude, range and mass are states.
+
+Phases follow the project's mission: a dynamic climb from sea level, each cruise (its range is met exactly)
+and loiter (its endurance) in order, and a descent to sea level. Fixed-fraction segments named climb or
+descent are replaced by those phases; other fixed segments (start, taxi, takeoff) stay as a fixed fuel
+allowance at the start (a replaced segment that also names takeoff or taxi keeps `ground_fraction`).
+Inputs come from the sizing engine: wing area, takeoff mass and installed thrust (power for a propeller) from the
+sized design, the polar from `physics.effective_aero` (including wave drag when the project has geometry), the
+lapse from `physics.alpha_atm`, and the sfc of each segment (climb and descent use the first and last cruise sfc).
+Fuel flow is `sfc x thrust`, the convention of the sizing engine's Breguet segments. For a propeller the
+project's sfc is the thrust-equivalent `c = cbhp V / eta` at the design speed, so the tool burns power-based
+(`c V / V_design`); that is what lets a slower loiter use less fuel than the sizing fraction assumes.
+
+The report gives fuel per phase, total mission fuel against `design.fuel / reserve_factor` (the
+fixed-fraction answer), time, range, the altitude and Mach of each phase (full profiles with `--json`), and a
+`suggest` block with the implied fuel fraction (reserve factor applied, like `sizing`) and the climb and
+descent fractions.
+
+```toml
+[tools.dymos]
+cruise = "optimize"       # or "fixed": hold each cruise at the project's altitude and Mach
+mach_window = [0.7, 1.1]  # cruise Mach window as multipliers of the project value
+segments = 3              # collocation segments per phase (order 3); ~5 to 20 s
+objective = "fuel"        # or fuel_and_time with time_weight (kg of fuel per flight hour)
+```
+
+Other keys: `altitude_max_factor` (1.3), `altitude_max`, `transcription`, `order`, `cl_fraction` (CL limit as a
+fraction of `cl_max_clean`, 0.8), `idle_throttle`, `max_gamma_deg`, `cruise_gamma_deg` (3, limits altitude
+trading inside cruise and loiter), `ground_fraction`, `max_iter`, `tol`. Unknown keys are errors.
+
+Limits to know: with `cruise = "fixed"` the fuel is a check on the Breguet fractions (examples: fighter within
+1 %, trainer 11 % lower because the loiter flies slower than the equivalent-sfc speed). With `cruise =
+"optimize"` the answer often sits on a window edge (altitude cap, lowest Mach) because speed is not valued; the
+tool warns when it does, and `fuel_and_time` gives speed a price. Climb fuel for an afterburning engine uses
+maximum thrust at the cruise sfc and is approximate. SLSQP is a local optimizer; check `converged`.
 ## pyCycle (`pycycle`)
 
 NASA's pyCycle thermodynamic engine cycle, as a single-spool turbojet matched to the project's sea-level

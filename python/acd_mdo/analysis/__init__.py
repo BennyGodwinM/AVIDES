@@ -14,6 +14,7 @@ from .common import ToolError, have
 TOOLS: dict[str, tuple[str, tuple[str, ...], str]] = {
     "oas": ("oas", ("openaerostruct",), "OpenAeroStruct coupled wing aerodynamics and structures"),
     "openconcept": ("openconcept_tool", ("openconcept",), "OpenConcept electric / series-hybrid propulsion sizing (screening estimate)"),
+    "dymos": ("dymos_tool", ("dymos",), "Dymos fuel-optimal mission profile (climb, cruise, loiter, descent)"),
     "pycycle": ("pycycle_tool", ("pycycle.api",), "pyCycle turbojet deck: thrust lapse and TSFC over altitude and Mach"),
 }
 
