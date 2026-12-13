@@ -385,6 +385,9 @@ pub struct ResolvedLayout {
     pub hover_floor: Option<(String, f64)>,
     /// Constraints added by the layout (STOL ground rolls).
     pub extra_constraints: Vec<Constraint>,
+    /// `[structures] use_in_sizing`: wing box and fuselage shell as the structural weight model.
+    #[serde(skip)]
+    pub structures: Option<crate::structures_weight::StructuresSizing>,
 }
 
 impl Default for ResolvedLayout {
@@ -395,6 +398,7 @@ impl Default for ResolvedLayout {
             lift_system_fraction: 0.0,
             hover_floor: None,
             extra_constraints: Vec::new(),
+            structures: None,
         }
     }
 }
@@ -406,6 +410,7 @@ impl ResolvedLayout {
             && self.lift_system_fraction == 0.0
             && self.hover_floor.is_none()
             && self.extra_constraints.is_empty()
+            && self.structures.is_none()
     }
 
     pub fn apply_aero(&self, a: &Aero) -> Aero {
@@ -589,6 +594,7 @@ impl Layout {
             lift_system_fraction: o.lift_system_fraction.unwrap_or(fraction),
             hover_floor: floor,
             extra_constraints: extra,
+            structures: None,
         }
     }
 }
