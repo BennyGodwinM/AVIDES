@@ -20,7 +20,12 @@ gives the number to use.
   constant-speed (variable pitch) trim that absorbs the design power at each point
   (`constant_speed = true`).
 - **Sections**: a parametric polar, or your own table (`polar_file`: an XFOIL save file from the
-  XFOIL tool, or `alpha,cl,cd` CSV with `re_ref`).
+  XFOIL tool, or `alpha,cl,cd` CSV with `re_ref`), or several XFOIL files at different Reynolds
+  numbers (`polar_files = [...]`; the BEMT blends the two nearest in log Reynolds number, so each
+  station sees drag at its own Re). `acd prop-polars --naca 4412 --re 6e4,1.5e5,3e5,6e5,1.2e6
+  --out polars` runs XFOIL for you and prints the `[airfoil]` snippet; see
+  `examples/propeller/light_single_xfoil.toml`. Low-Reynolds drag matters: NACA 4412 has CDmin 0.029
+  at Re 6e4 but 0.006 at 6e5.
 - **Noise**: harmonic loading and thickness noise (Lowson moving-source form, uniform axial flow,
   compact strips, checked against Gutin's static formula), broadband trailing-edge noise per strip
   (Brooks, Pope and Marcolini, NASA RP-1218), A-weighting, a ground flyover time history with

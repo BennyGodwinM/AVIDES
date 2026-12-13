@@ -317,3 +317,55 @@ fn naca640_full_scale_clark_y() {
     );
     assert!(worst < 0.15, "{worst}");
 }
+
+/// XFOIL (6.99) NACA 4412 polars at Re 6e4 to 1.2e6, Ncrit 9, run with `acd prop-polars`. The APC
+/// Sport sections are thinner and less cambered, so this is an untuned proxy, not a fit: it checks
+/// that measured-style low-Reynolds drag (CDmin 0.03 at Re 6e4) behaves as well as the tuned
+/// parametric section above.
+fn xfoil_set() -> Polar {
+    let files = [
+        include_str!("../data/airfoil/naca4412/polar_re60000.txt"),
+        include_str!("../data/airfoil/naca4412/polar_re150000.txt"),
+        include_str!("../data/airfoil/naca4412/polar_re300000.txt"),
+        include_str!("../data/airfoil/naca4412/polar_re600000.txt"),
+        include_str!("../data/airfoil/naca4412/polar_re1200000.txt"),
+    ];
+    let tables = files
+        .iter()
+        .map(|t| match Polar::from_xfoil_text(t).unwrap() {
+            Polar::Table(t) => t,
+            _ => unreachable!(),
+        })
+        .collect();
+    let p = Polar::TableSet(tables);
+    p.validate().unwrap();
+    p
+}
+
+#[test]
+fn xfoil_polar_set_on_apc_sport() {
+    for (name, g, perf, d, rpm) in [
+        ("10x6", G10, P10, 10.0, 5021.0),
+        ("14x13", G14, P14, 14.0, 2998.0),
+    ] {
+        let p = prop(g, d, xfoil_set());
+        let r = compare(name, &p, perf, d, rpm, true);
+        let (lo_ct, lo_cp) = (
+            max_err(&r, 0.0, 0.35, |x| x.ct_err),
+            max_err(&r, 0.0, 0.35, |x| x.cp_err),
+        );
+        let (hi_ct, hi_cp) = (
+            max_err(&r, 0.4, 0.7, |x| x.ct_err),
+            max_err(&r, 0.4, 0.7, |x| x.cp_err),
+        );
+        println!("XFOIL set {name}: J<=0.35 CT {lo_ct:.0}% CP {lo_cp:.0}%; J 0.4-0.7 CT {hi_ct:.0}% CP {hi_cp:.0}%");
+        assert!(
+            lo_ct < 18.0 && lo_cp < 18.0,
+            "{name} low J: CT {lo_ct} CP {lo_cp}"
+        );
+        assert!(
+            hi_ct < 18.0 && hi_cp < 18.0,
+            "{name} mid J: CT {hi_ct} CP {hi_cp}"
+        );
+    }
+}
