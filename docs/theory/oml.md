@@ -301,10 +301,15 @@ is in the sizing, see [Layouts and lift systems](layouts.md)).
 These three have their own routines (`layouts.rs`); they are not drawn as a conventional wing and fuselage.
 
 * **Blended wing body** ({cite:t}`torenbeek2013` Sec. 5.5.3, {cite:t}`raymer2018` Sec. 23.2). A lofted, highly tapered
-  centre body (chord at the body edge 0.42 of the centreline chord) with a thickness ratio of 17 % at the centreline,
+  centre body (chord at the body edge 0.30 of the centreline chord) with a thickness ratio of 18 % at the centreline,
   15 % at the body edge and 11 % at the tip, then an outer wing. The cabin, payload bay and fuel go in a pod inside the
-  centre body, 0.88 of the centreline chord long, with 75 % of the local airfoil thickness usable as cabin height.
-  The overall aspect ratio is limited to 2.5 to 7 (Torenbeek's book range is about 5 to 7).
+  centre body, 0.88 of the centreline chord long, with 78 % of the local airfoil thickness usable as cabin height.
+  The body half-width is searched between 25 % and 70 % of the semi-span for the width that offers the most pod
+  volume (a wider body means a shorter centre chord), and the aspect ratio is lowered from the class value in steps of
+  0.25 (floor 2.5; Torenbeek's book range is about 5 to 7) until the pod volume the payload asks for fits. If it
+  still does not fit at the floor, the report says so and the wing loading or payload volume has to change. For the
+  transport example (158.7 m2, 320 m3 of cabin and bay) the fit is reached at an aspect ratio of 3.0 with a 19.5 m
+  centre chord, where the previous 17 % thick, 0.42-ratio body held only 75 % of the volume.
 * **Joined wing** ({cite:t}`torenbeek2013` Sec. 6.6). A swept-back front wing and a swept-forward aft wing whose tips
   are joined; the gap-to-span ratio at the roots is 0.17.
 * **Box wing** ({cite:t}`raymer2018` Sec. 23.9 and 12.6). A low front wing, a high rear wing and vertical connectors at the
