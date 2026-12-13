@@ -190,6 +190,14 @@ impl App {
         let mut tab = Tab::Overview;
         let mut path_text = String::new();
         let mut status = "Example project loaded.".to_string();
+        // Browser: pick up where the last visit left off.
+        #[cfg(target_arch = "wasm32")]
+        if let Some(p) =
+            plat::web::local_get("avides.project").and_then(|t| Project::from_toml(&t).ok())
+        {
+            project = p;
+            status = "Restored your last project from this browser.".into();
+        }
         match startup_arg(std::env::args().nth(1).as_deref()) {
             StartArg::Tab(t) => tab = t,
             StartArg::Project(path) => match read_project(&path) {
@@ -361,7 +369,7 @@ impl App {
     /// Choose a project file and load it (Windows and macOS only; elsewhere the path box is used).
     fn open_dialog(&mut self, ctx: &egui::Context) {
         #[cfg(target_arch = "wasm32")]
-        plat::web::pick(self.inbox.clone(), ctx.clone(), &["acdx", "toml"]);
+        plat::web::pick(self.inbox.clone(), ctx.clone(), &["avides", "acdx", "toml"]);
         #[cfg(not(target_arch = "wasm32"))]
         let _ = ctx;
         #[cfg(any(windows, target_os = "macos"))]
@@ -448,7 +456,7 @@ impl App {
         p.units = self.units;
         self.status = match toml::to_string_pretty(&p) {
             Ok(t) => {
-                plat::web::download("project.acdx", t.into_bytes());
+                plat::web::download("project.avides", t.into_bytes());
                 "Project downloaded.".into()
             }
             Err(e) => format!("Could not save project: {e}"),
@@ -523,6 +531,15 @@ impl App {
     }
 
     fn request_solve(&mut self) {
+        // Browser: keep the latest project in localStorage so a reload or a return visit restores it.
+        #[cfg(target_arch = "wasm32")]
+        {
+            let mut p = self.project.clone();
+            p.units = self.units;
+            if let Ok(t) = toml::to_string_pretty(&p) {
+                plat::web::local_set("avides.project", &t);
+            }
+        }
         self.generation += 1;
         self.worker.post(Request {
             generation: self.generation,
@@ -567,10 +584,10 @@ impl App {
                 }
                 #[cfg(target_arch = "wasm32")]
                 {
-                    if ui.button("Open…").on_hover_text("Open a .acdx or .toml project from this device").clicked() {
-                        plat::web::pick(self.inbox.clone(), ui.ctx().clone(), &["acdx", "toml"]);
+                    if ui.button("Open…").on_hover_text("Open an .avides (or older .acdx / .toml) project from this device").clicked() {
+                        plat::web::pick(self.inbox.clone(), ui.ctx().clone(), &["avides", "acdx", "toml"]);
                     }
-                    if ui.button("Save as…").on_hover_text("Download the project as a .acdx file").clicked() {
+                    if ui.button("Save as…").on_hover_text("Download the project as an .avides file").clicked() {
                         self.download_project();
                     }
                 }
@@ -1574,6 +1591,7 @@ fn lslider(
 }
 
 /// Window icon (256 px RGBA from `assets/icons`).
+#[cfg(not(target_arch = "wasm32"))]
 fn app_icon() -> egui::IconData {
     egui::IconData {
         rgba: include_bytes!("../../../assets/icons/icon-256.rgba").to_vec(),
