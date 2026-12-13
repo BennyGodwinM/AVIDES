@@ -11,13 +11,13 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ### Added
 - `CONTRACTS.md` and `contracts.yaml` at the repo root: interface contracts for the other tools ALDER and ORION (what AVIDES provides and expects, stability guarantees, requirements with the reason each was added or removed, change log), regenerated nightly by `tools/contracts/gen.py`.
+- The app is now named **AVIDES** (Air Vehicle Integrated DEsign Synthesis): window title, header, installer and Start menu entry, report headers, CLI help and user guide. The command-line program stays `acd` and the crates keep their `acd-*` names. The installer folder is now `Program Files\AVIDES`. The GitHub repository moved to `AVIDES`; old links redirect.
 
 ### Changed
 - Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
 
 ### Added
-
-- The app is now named **AVIDES** (Air Vehicle Integrated DEsign Synthesis): window title, header, installer and Start menu entry, report headers, CLI help, README and user guide. The command-line program stays `acd` and the crates keep their `acd-*` names. The installer folder is now `Program Files\AVIDES`. The GitHub repository moves to `AVIDES`; old links redirect.
+- `INTERFACE-CONTRACT.md`: what this tool must implement for sibling tools, with reasons, source contract versions and priorities. Maintained by the interface-contracts project; documentation only.
 - Propeller: Viterna-Corrigan post-stall extension for the section polar (parametric and XFOIL/CSV tables), which cuts the low-speed thrust error on the 14x13 validation propeller from 36 to 15 percent and the high-J thrust error to about 5 percent.
 - Propeller: Du-Selig rotational augmentation (replaces the Snel stall delay) cuts the low-J thrust error on the validation propellers (14x13: 39 to 36 percent, 10x6: 13 to 12 percent), and `acd prop --out` writes `blade.json` (schema `acd-prop-blade/1`, 3D sections with leading/trailing edges) for the OML and rotor tools.
 - Public roadmap (Gantt chart) page at `/roadmap/` on the docs site, regenerated every hour (with an hourly change log), PR timeline bars, phase, milestone and per-day charts, epics and PR tables from GitHub PRs, releases and the Queued milestone, with expandable PRs and steps per track, detail panels, dependency arrows, critical path, burn-up, recent activity and a queue table by theme by `tools/roadmap/gen.py` (track plan in `tools/roadmap/tracks.json`).
@@ -29,7 +29,6 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - Python mirror of the vertical-lift sizing (`acd_mdo.rotorcraft`): strict loader, power cases, weight closure and disk-loading sweep checked against `acd vtol --json` golden fixtures (`tests/data/golden/vtol/`), plus an OpenMDAO problem minimising gross mass over disk loading, wing loading, figure of merit and tip speed: `python -m acd_mdo --vtol project.toml [--sweep MIN,MAX | --optimize]`.
 - Rotorcraft requirement sets (`acd_core::rotor_requirements`, data in `data/rotorcraft/requirement_sets.toml`) and `acd vtol --requirements SET[:CLASS]` (`list` prints them): FAR 27.49 hover ceilings, FAR 29 Category A/B OEI climb (29.67) and hover (29.49) values verified against the eCFR text; ADS-33E / military hover-OEI and EASA SC-VTOL / powered-lift classes are marked placeholder.
 - Tilt-conversion corridor, NDARC-style `[[mission]]` segments and rotor sanity checks (`acd_core::rotorcraft_ext`): feasible nacelle-tilt range per airspeed from wing-lift plus rotor-thrust force balance (optional `[wing] cl_max`), power vs speed, stall-limited minimum speed, mission fuel/energy closure, and `C_T/sigma` and tip-Mach warnings; `acd vtol project.toml --corridor` prints the corridor table.
-
 - Native optimizer now handles the cost-per-aircraft objective (DAPCA IV) and `multistart`, matching OpenMDAO on every example.
 - Native Rust optimizer (new `acd-opt` crate, no Python): an SLSQP-class SQP solver (damped BFGS, elastic active-set QP, L1 merit line search), written from scratch, plus `acd_mdo::native`, which solves the sizing problem (W/S and loading, any blend of takeoff/empty/fuel weight, wing area and installed thrust, all methods and layouts, weight closure) with fourth-order central-difference gradients. Select it with `engine = "native"` in `[mdo]` (or `--set engine=native`); runs it cannot do yet (extra design variables, geometry, Pareto, parametric, multistart, cost objective, other optimizers) fall back to Python and the result carries `native_fallback` with the reason. Reaches the same optimum as OpenMDAO on every example, and works without Python, which is what iOS needs.
 - Native optimizer supports `design_variables` on any numeric project parameter (SI bounds), scaled to [0, 1] internally; wing-geometry variables and bounds written with units still use OpenMDAO. Matches OpenMDAO on the examples.
@@ -40,6 +39,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - CI: heavy jobs (tests, lint, engine, perf, packaging) skip draft pull requests and run when a PR is marked ready; engine and perf runs cancel when superseded. Drafts no longer send failure emails.
 
 ### Added
+- Rust and UI access to the OpenMDAO analysis tools: `acd analyze --list` and `acd analyze NAME project.toml [--json] [--python PATH]`, `acd_mdo::list_tools` / `run_tool`, and an "OpenMDAO analysis tools" group on the Tools tab (availability, background Run, key numbers in the active unit system, tables, warnings, and a button that copies a tool's suggested values such as `aero.k1` into the project). The project now keeps its `[tools]` table through load and save. Tools registered in Python appear without further Rust changes; help topics added.
 - pyCycle analysis tool (`python -m acd_mdo --tool pycycle`): a turbojet cycle deck matched to the sized thrust, run off-design over altitude and Mach for a thrust-lapse and TSFC table compared with the project's lapse model and mission sfc.
 - New `acd-oml` crate: automatic layout from the sizing result to an outer mold line. Wing and tail planform (Korn sweep, Mach-angle sweep, Raymer tail volumes), NACA sections with thin-airfoil camber, fuselage with compartments (Raymer Table 6.3), engines, inlets and nacelles, rotors (tilt and lift), landing gear (Raymer ch. 11), fuel volume, mass and balance with the wing placed for the static margin, area rule, triangle meshes and STL export.
 - Propulsion integration first look: `acd install project.toml [--json]` with a new `[installation]` project table (report only, jets). Installed thrust losses at chosen flight conditions from inlet ram recovery (MIL-E-5008B reference, duct recovery), bleed and power extraction, nozzle losses and nozzle drag (Raymer Ch. 13, Eqs. 13.5 to 13.8) with the resulting installed SFC; inlet capture and nozzle exit area from engine mass flow and Mach (Raymer Ch. 10, Eqs. 10.16 to 10.19); rubber-engine scaling of a reference engine's thrust, weight, length, diameter, SFC and mass flow (Eqs. 10.1 to 10.3). Spillage and trim drag are not modelled. Example: `crates/acd-core/tests/data/installation_fighter.toml`.
@@ -65,8 +65,8 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - AVL vortex-lattice and XFOIL airfoil tools (`acd tools run avl|xfoil`, Tools tab): AVL gives the neutral point, static margin, CL-alpha, Cm-alpha, Cn-beta, Cl-beta and damping derivatives of the sized wing with tails sized from volume coefficients; XFOIL gives CL-max, lift slope, zero-lift angle, minimum drag and moment of the wing section at the cruise Reynolds number. New `[tools.inputs]` keys (tail volumes, tail arm, cg_frac_mac, dihedral, airfoil_naca) and `[tools.airfoil]`. Verified against AVL 3.40 and XFOIL 6.99 runs; neither is bundled yet.
 - macOS: tool discovery finds SU2 and Gmsh bundled in the app (`Contents/Resources/tools`) and in `/opt/homebrew/bin` and `/usr/local/bin`; `packaging/macos/bundle-tools.sh` downloads the official SU2 (x86_64, runs under Rosetta) and native Gmsh builds for the app bundle.
 - Subsystems first look, fuel system (report only): `[subsystems]` project table and `acd subsystems project.toml [--json]`. Fuel tank volume from fuel mass and density (Raymer Table 10.5 grades, 15 degC), usable fractions by tank type (85/92/77/83 percent), expansion and trapped-fuel allowances, tank burn sequence with the fuel CG at each burn fraction and the CG travel, fuel pump capacity (1.5 times maximum fuel flow, Roskam Part IV Eq. 5.1) and fuel-system weight by Raymer Eqs. 15.34/15.53 and Roskam Part V Eqs. 6.15/6.23. Fuel and takeoff mass default to the sized design point. Example: `examples/subsystems_light_twin.toml`.
+- Subsystems first look, electrical and hydraulic power budgets (report only): `[subsystems.electrical]` takes loads in VA by flight phase (Roskam Part IV Fig. 7.4 style) and reports peak and essential load, generators needed and installed (one spare), battery for the essential load and system weight by Raymer Eq. 15.39 and Roskam Part V Eq. 7.15; checked against the DC-10 load tables in Roskam Part IV (totals 69,800, 143,700 and 140,000 VA, two 90 kVA generators for the peak and three installed). `[subsystems.hydraulics]` sums flow demands by phase (peak in landing, Roskam Part IV section 6.2), sizes pumps with one failed, gives hydraulic and shaft power and the weight by Raymer Eq. 15.38 or 15.55.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
-
 
 ### Fixed
 - `acd run` now names the constraint(s) no swept wing loading can satisfy when a project is infeasible, instead of a generic message.
@@ -110,7 +110,6 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ### Changed
 - CI pins ruff to 0.17.7 so new lint rules cannot break unrelated pull requests.
-
 
 ### Fixed
 - OpenMDAO `cost` objective: the jet engine cost coefficient is 3112 as printed in Raymer Eq. 18.8 (p. 697), not 1548; Python now agrees with the Rust cost model (#20).
@@ -182,7 +181,6 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ### Changed
 - CI pins ruff to 0.17.7 so new lint rules cannot break unrelated pull requests.
 
-
 ### Fixed
 - Obstacle-clearance takeoff with a liftoff speed below 1.15 Vs was always reported impossible; the transition is now flown at no less than 1.15 Vs.
 - Release package: ships the current README, CHANGELOG.md and the `docs/` folder, and no longer includes
@@ -202,7 +200,6 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - OpenMDAO engine parity with the Rust solver for hot-day (ISA offset), obstacle-clearance takeoff,
   Mattingly landing and disabled constraints.
 - Validation suite extended with Raymer and Nicolai textbook examples.
-
 
 ### Fixed
 - Windows release: the bundled Python could not import the engine (the embeddable build ignores

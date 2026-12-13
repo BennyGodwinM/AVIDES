@@ -2,6 +2,7 @@
 
 mod help;
 mod surface3d;
+mod tab_analysis;
 mod tab_diagram;
 mod tab_editor;
 mod tab_mdo;
@@ -861,6 +862,7 @@ impl eframe::App for App {
         let p = theme::pal(ctx);
         let mut jump = None;
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
+        let mut suggested: Option<(Project, String)> = None;
         let mut eta_apply: Option<f64> = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
@@ -922,6 +924,9 @@ impl eframe::App for App {
                             if let Some(polar) = self.tools.take_cfd_polar() {
                                 cfd_apply = Some(polar);
                             }
+                            if let Some(a) = self.tools.take_suggested_project() {
+                                suggested = Some(a);
+                            }
                         }
                         Tab::Propeller => {
                             tab_prop::show(&mut self.prop, ui, &c);
@@ -943,6 +948,11 @@ impl eframe::App for App {
         });
         if let Some(t) = jump {
             self.goto(t, now);
+        }
+        if let Some((p, msg)) = suggested {
+            self.project = p;
+            self.status = msg;
+            self.dirty = true;
         }
         if let Some(e) = eta_apply {
             if let acd_core::propulsion::Propulsion::Propeller { eta, .. } =

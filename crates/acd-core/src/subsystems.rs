@@ -33,6 +33,10 @@ pub struct Subsystems {
     pub weight_basis: WeightBasis,
     #[serde(default)]
     pub fuel: Option<FuelSpec>,
+    #[serde(default)]
+    pub electrical: Option<ElectricalSpec>,
+    #[serde(default)]
+    pub hydraulics: Option<HydraulicsSpec>,
 }
 
 fn one_usize() -> usize {
@@ -177,6 +181,12 @@ impl Subsystems {
         }
         if let Some(f) = &self.fuel {
             f.check()?;
+        }
+        if let Some(e) = &self.electrical {
+            e.check()?;
+        }
+        if let Some(h) = &self.hydraulics {
+            h.check()?;
         }
         Ok(())
     }
@@ -513,10 +523,465 @@ impl FuelSpec {
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Electrical and hydraulic power budgets
+// ---------------------------------------------------------------------------------------------
+
+/// Mission phases of the electric power load profile (Roskam Part IV Fig. 7.4 and Tables 7.1 to 7.3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PowerPhase {
+    GroundLoading,
+    Start,
+    Taxi,
+    TakeoffClimb,
+    Cruise,
+    DescentLand,
+}
+
+pub const POWER_PHASES: [PowerPhase; 6] = [
+    PowerPhase::GroundLoading,
+    PowerPhase::Start,
+    PowerPhase::Taxi,
+    PowerPhase::TakeoffClimb,
+    PowerPhase::Cruise,
+    PowerPhase::DescentLand,
+];
+
+impl PowerPhase {
+    pub fn label(self) -> &'static str {
+        match self {
+            PowerPhase::GroundLoading => "ground loading",
+            PowerPhase::Start => "start",
+            PowerPhase::Taxi => "taxi",
+            PowerPhase::TakeoffClimb => "takeoff and climb",
+            PowerPhase::Cruise => "cruise",
+            PowerPhase::DescentLand => "descent and land",
+        }
+    }
+}
+
+/// One electrical load, in volt-amperes by flight phase. `essential` loads must survive a
+/// generator failure (Roskam Part IV section 7.2: essential versus normal operating load).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ElectricalLoad {
+    pub name: String,
+    #[serde(default)]
+    pub essential: bool,
+    #[serde(default)]
+    pub ground_loading: f64,
+    #[serde(default)]
+    pub start: f64,
+    #[serde(default)]
+    pub taxi: f64,
+    #[serde(default)]
+    pub takeoff_climb: f64,
+    #[serde(default)]
+    pub cruise: f64,
+    #[serde(default)]
+    pub descent_land: f64,
+}
+
+impl ElectricalLoad {
+    pub fn va(&self, p: PowerPhase) -> f64 {
+        match p {
+            PowerPhase::GroundLoading => self.ground_loading,
+            PowerPhase::Start => self.start,
+            PowerPhase::Taxi => self.taxi,
+            PowerPhase::TakeoffClimb => self.takeoff_climb,
+            PowerPhase::Cruise => self.cruise,
+            PowerPhase::DescentLand => self.descent_land,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ElectricalSpec {
+    /// Rating of one generator (kVA), e.g. 90 for the Boeing 767 or DC-10 units.
+    pub generator_kva: f64,
+    /// Fraction of the rating usable in parallel operation (Roskam Fig. 7.4 includes a derating).
+    #[serde(default = "d_one")]
+    pub generator_derating: f64,
+    /// Power factor to turn VA into watts for the battery.
+    #[serde(default = "d_pf")]
+    pub power_factor: f64,
+    /// Battery endurance on the essential load (minutes).
+    #[serde(default = "d_batt_min")]
+    pub battery_minutes: f64,
+    /// Battery cell-to-pack specific energy (Wh/kg); an assumption, not a book value.
+    #[serde(default = "d_batt_se")]
+    pub battery_wh_per_kg: f64,
+    /// Usable depth of discharge.
+    #[serde(default = "d_batt_dod")]
+    pub battery_usable_fraction: f64,
+    /// Electrical routing length from generators to avionics and cockpit (m), for Raymer Eq. 15.39.
+    #[serde(default)]
+    pub routing_length_m: Option<f64>,
+    /// Instrumentation, avionics and electronics weight (kg), for Roskam Part V Eq. 7.15.
+    #[serde(default)]
+    pub avionics_weight_kg: Option<f64>,
+    #[serde(default)]
+    pub loads: Vec<ElectricalLoad>,
+}
+
+fn d_one() -> f64 {
+    1.0
+}
+fn d_pf() -> f64 {
+    0.8
+}
+fn d_batt_min() -> f64 {
+    30.0
+}
+fn d_batt_se() -> f64 {
+    150.0
+}
+fn d_batt_dod() -> f64 {
+    0.8
+}
+
+impl ElectricalSpec {
+    pub fn check(&self) -> Result<(), String> {
+        pos("subsystems.electrical.generator_kva", self.generator_kva)?;
+        pos(
+            "subsystems.electrical.battery_wh_per_kg",
+            self.battery_wh_per_kg,
+        )?;
+        pos(
+            "subsystems.electrical.battery_minutes",
+            self.battery_minutes,
+        )?;
+        for (n, v) in [
+            ("generator_derating", self.generator_derating),
+            ("power_factor", self.power_factor),
+            ("battery_usable_fraction", self.battery_usable_fraction),
+        ] {
+            if !(v > 0.0 && v <= 1.0) {
+                return Err(format!(
+                    "subsystems.electrical.{n} must be in (0, 1] (got {v})"
+                ));
+            }
+        }
+        if self.loads.is_empty() {
+            return Err(
+                "subsystems.electrical: add at least one [[subsystems.electrical.loads]]".into(),
+            );
+        }
+        for l in &self.loads {
+            for p in POWER_PHASES {
+                let v = l.va(p);
+                if !v.is_finite() || v < 0.0 {
+                    return Err(format!(
+                        "electrical load {}: {} must be >= 0",
+                        l.name,
+                        p.label()
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PhaseLoad {
+    pub phase: PowerPhase,
+    pub total_va: f64,
+    pub essential_va: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ElectricalReport {
+    pub phases: Vec<PhaseLoad>,
+    pub peak_phase: PowerPhase,
+    pub peak_va: f64,
+    pub essential_va: f64,
+    /// Rating of one generator after derating (kVA).
+    pub unit_kva: f64,
+    /// Generators needed for the normal peak load.
+    pub generators_for_peak: usize,
+    /// Installed: one more than needed for the peak, at least two, so one can fail.
+    pub generators_installed: usize,
+    pub installed_kva: f64,
+    /// True when one generator alone carries the essential load.
+    pub one_generator_carries_essential: bool,
+    pub battery_wh: f64,
+    pub battery_kg: f64,
+    pub weights: Vec<(String, f64)>,
+    pub notes: Vec<String>,
+}
+
+impl ElectricalSpec {
+    pub fn report(
+        &self,
+        basis: WeightBasis,
+        fuel_system_kg: Option<f64>,
+    ) -> Result<ElectricalReport, String> {
+        self.check()?;
+        let phases: Vec<PhaseLoad> = POWER_PHASES
+            .iter()
+            .map(|&p| PhaseLoad {
+                phase: p,
+                total_va: self.loads.iter().map(|l| l.va(p)).sum(),
+                essential_va: self
+                    .loads
+                    .iter()
+                    .filter(|l| l.essential)
+                    .map(|l| l.va(p))
+                    .sum(),
+            })
+            .collect();
+        let peak = phases
+            .iter()
+            .max_by(|a, b| a.total_va.total_cmp(&b.total_va))
+            .expect("six phases");
+        let essential = phases.iter().map(|p| p.essential_va).fold(0.0, f64::max);
+        let unit = self.generator_kva * self.generator_derating;
+        let need = (peak.total_va / 1000.0 / unit).ceil().max(1.0) as usize;
+        let installed = (need + 1).max(2);
+        let mut notes = Vec::new();
+        let one_ok = essential / 1000.0 <= unit;
+        if !one_ok {
+            notes.push(format!(
+                "one {:.0} kVA generator cannot carry the {:.1} kVA essential load",
+                unit,
+                essential / 1000.0
+            ));
+        }
+        let battery_wh = essential * self.power_factor * self.battery_minutes
+            / 60.0
+            / self.battery_usable_fraction;
+        let installed_kva = installed as f64 * self.generator_kva;
+        let mut weights = Vec::new();
+        match basis {
+            WeightBasis::Transport => {
+                if let Some(l) = self.routing_length_m {
+                    // Raymer Eq. 15.39 with the installed system rating.
+                    let lb = 7.291
+                        * installed_kva.powf(0.782)
+                        * (l / 0.3048).powf(0.346)
+                        * (installed as f64).powf(0.10);
+                    weights.push(("Raymer Eq. 15.39".to_string(), lb * KG_PER_LB));
+                }
+                if let (Some(fs), Some(av)) = (fuel_system_kg, self.avionics_weight_kg) {
+                    let lb = 1163.0 * ((fs + av) * LB_PER_KG / 1000.0).powf(0.506);
+                    weights.push((
+                        "Roskam Part V Eq. 7.15 (GD, transport)".to_string(),
+                        lb * KG_PER_LB,
+                    ));
+                } else if self.avionics_weight_kg.is_some() {
+                    notes.push(
+                        "Roskam Eq. 7.15 needs the fuel-system weight: add [subsystems.fuel]"
+                            .into(),
+                    );
+                }
+            }
+            WeightBasis::Ga => {
+                if let (Some(fs), Some(av)) = (fuel_system_kg, self.avionics_weight_kg) {
+                    let lb = 12.57 * ((fs + av) * LB_PER_KG).powf(0.51);
+                    weights.push((
+                        "Raymer Eq. 15.56 (general aviation)".to_string(),
+                        lb * KG_PER_LB,
+                    ));
+                } else {
+                    notes.push(
+                        "Raymer Eq. 15.56 needs avionics_weight_kg and [subsystems.fuel]".into(),
+                    );
+                }
+            }
+        }
+        Ok(ElectricalReport {
+            peak_phase: peak.phase,
+            peak_va: peak.total_va,
+            essential_va: essential,
+            unit_kva: unit,
+            generators_for_peak: need,
+            generators_installed: installed,
+            installed_kva,
+            one_generator_carries_essential: one_ok,
+            battery_wh,
+            battery_kg: battery_wh / self.battery_wh_per_kg,
+            phases,
+            weights,
+            notes,
+        })
+    }
+}
+
+/// One hydraulic flow demand, active in the listed phases (default: descent and land, where
+/// Roskam Part IV section 6.2.1 puts the maximum flow).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HydraulicLoad {
+    pub name: String,
+    pub flow_l_min: f64,
+    #[serde(default = "d_hyd_phases")]
+    pub phases: Vec<PowerPhase>,
+}
+
+fn d_hyd_phases() -> Vec<PowerPhase> {
+    vec![PowerPhase::DescentLand]
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HydraulicsSpec {
+    /// System pressure (MPa); 20.7 MPa is the 3000 psi of Roskam Part IV Table 6.1.
+    #[serde(default = "d_hyd_p")]
+    pub pressure_mpa: f64,
+    /// Overall pump efficiency (shaft to hydraulic power).
+    #[serde(default = "d_pump_eff")]
+    pub pump_efficiency: f64,
+    /// Engine-driven pumps; with two or more each is sized to carry the peak flow with one failed.
+    #[serde(default = "d_two")]
+    pub pumps: usize,
+    /// Number of flight-control functions `Nf` for Raymer Eq. 15.38 (4 to 7).
+    #[serde(default = "d_nf")]
+    pub control_functions: f64,
+    /// Fuselage length and wing span (m) for Raymer Eq. 15.38.
+    #[serde(default)]
+    pub fuselage_length_m: Option<f64>,
+    #[serde(default)]
+    pub span_m: Option<f64>,
+    /// Mach number and `Kh` for Raymer Eq. 15.55 (general aviation).
+    #[serde(default)]
+    pub design_mach: Option<f64>,
+    #[serde(default = "d_kh")]
+    pub k_h: f64,
+    #[serde(default)]
+    pub loads: Vec<HydraulicLoad>,
+}
+
+fn d_hyd_p() -> f64 {
+    20.7
+}
+fn d_pump_eff() -> f64 {
+    0.85
+}
+fn d_two() -> usize {
+    2
+}
+fn d_nf() -> f64 {
+    5.0
+}
+fn d_kh() -> f64 {
+    0.05
+}
+
+impl HydraulicsSpec {
+    pub fn check(&self) -> Result<(), String> {
+        pos("subsystems.hydraulics.pressure_mpa", self.pressure_mpa)?;
+        if !(self.pump_efficiency > 0.0 && self.pump_efficiency <= 1.0) {
+            return Err("subsystems.hydraulics.pump_efficiency must be in (0, 1]".into());
+        }
+        if self.pumps == 0 {
+            return Err("subsystems.hydraulics.pumps must be at least 1".into());
+        }
+        if self.loads.is_empty() {
+            return Err(
+                "subsystems.hydraulics: add at least one [[subsystems.hydraulics.loads]]".into(),
+            );
+        }
+        for l in &self.loads {
+            if !l.flow_l_min.is_finite() || l.flow_l_min < 0.0 {
+                return Err(format!(
+                    "hydraulic load {}: flow_l_min must be >= 0",
+                    l.name
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HydraulicReport {
+    pub phase_flows_l_min: Vec<(PowerPhase, f64)>,
+    pub peak_phase: PowerPhase,
+    pub peak_flow_l_min: f64,
+    /// Flow each pump must deliver (L/min).
+    pub pump_flow_l_min: f64,
+    /// Hydraulic power at the peak flow (kW), and shaft power including pump efficiency.
+    pub hydraulic_kw: f64,
+    pub shaft_kw: f64,
+    pub shaft_hp: f64,
+    pub pump_shaft_kw_each: f64,
+    pub weights: Vec<(String, f64)>,
+    pub notes: Vec<String>,
+}
+
+impl HydraulicsSpec {
+    pub fn report(&self, s: &Subsystems, sizing: Sizing) -> Result<HydraulicReport, String> {
+        self.check()?;
+        let flows: Vec<(PowerPhase, f64)> = POWER_PHASES
+            .iter()
+            .map(|&p| {
+                let q = self
+                    .loads
+                    .iter()
+                    .filter(|l| l.phases.contains(&p))
+                    .map(|l| l.flow_l_min)
+                    .sum::<f64>()
+                    + 0.0;
+                (p, q)
+            })
+            .collect();
+        let (peak_phase, peak) = flows
+            .iter()
+            .copied()
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .expect("six phases");
+        let pump_flow = if self.pumps >= 2 {
+            peak / (self.pumps - 1) as f64
+        } else {
+            peak
+        };
+        // Hydraulic power = pressure x volume flow.
+        let hyd_kw = self.pressure_mpa * 1e6 * peak / 60_000.0 / 1000.0;
+        let shaft_kw = hyd_kw / self.pump_efficiency;
+        let mut weights = Vec::new();
+        let mut notes = Vec::new();
+        match s.weight_basis {
+            WeightBasis::Transport => {
+                if let (Some(lf), Some(b)) = (self.fuselage_length_m, self.span_m) {
+                    let ft = (lf + b) / 0.3048;
+                    let lb = 0.2673 * self.control_functions * ft.powf(0.937);
+                    weights.push(("Raymer Eq. 15.38".to_string(), lb * KG_PER_LB));
+                } else {
+                    notes.push("Raymer Eq. 15.38 needs fuselage_length_m and span_m".into());
+                }
+            }
+            WeightBasis::Ga => match (s.mtow_kg.or(sizing.w0_kg), self.design_mach) {
+                (Some(w0), Some(m)) => {
+                    let lb = self.k_h * (w0 * LB_PER_KG).powf(0.8) * m.powf(0.5);
+                    weights.push(("Raymer Eq. 15.55".to_string(), lb * KG_PER_LB));
+                }
+                _ => notes.push("Raymer Eq. 15.55 needs design_mach and a takeoff mass".into()),
+            },
+        }
+        Ok(HydraulicReport {
+            phase_flows_l_min: flows,
+            peak_phase,
+            peak_flow_l_min: peak,
+            pump_flow_l_min: pump_flow,
+            hydraulic_kw: hyd_kw,
+            shaft_kw,
+            shaft_hp: shaft_kw / 0.745_699_872,
+            pump_shaft_kw_each: shaft_kw * pump_flow / peak.max(1e-12),
+            weights,
+            notes,
+        })
+    }
+}
+
 /// Everything the `acd subsystems` command prints.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SubsystemsReport {
     pub fuel: Option<FuelReport>,
+    pub electrical: Option<ElectricalReport>,
+    pub hydraulics: Option<HydraulicReport>,
 }
 
 impl Subsystems {
@@ -526,7 +991,20 @@ impl Subsystems {
             Some(f) => Some(f.report(self, sizing)?),
             None => None,
         };
-        Ok(SubsystemsReport { fuel })
+        let fuel_sys_kg = fuel.as_ref().and_then(|f| f.weights.first().map(|w| w.1));
+        let electrical = match &self.electrical {
+            Some(e) => Some(e.report(self.weight_basis, fuel_sys_kg)?),
+            None => None,
+        };
+        let hydraulics = match &self.hydraulics {
+            Some(h) => Some(h.report(self, sizing)?),
+            None => None,
+        };
+        Ok(SubsystemsReport {
+            fuel,
+            electrical,
+            hydraulics,
+        })
     }
 }
 
@@ -593,8 +1071,69 @@ impl SubsystemsReport {
                 let _ = writeln!(o, "  note: {n}");
             }
         }
+        if let Some(e) = &self.electrical {
+            let _ = writeln!(o, "Electrical power budget (report only)");
+            for p in &e.phases {
+                let _ = writeln!(
+                    o,
+                    "  {:<18} {:>9.0} VA   essential {:>9.0} VA",
+                    p.phase.label(),
+                    p.total_va,
+                    p.essential_va
+                );
+            }
+            let _ = writeln!(
+                o,
+                "  peak {:.1} kVA ({}); essential {:.1} kVA",
+                e.peak_va / 1000.0,
+                e.peak_phase.label(),
+                e.essential_va / 1000.0
+            );
+            let _ = writeln!(
+                o,
+                "  generators: {} needed for the peak at {:.1} kVA each, {} installed ({:.0} kVA total)",
+                e.generators_for_peak, e.unit_kva, e.generators_installed, e.installed_kva
+            );
+            let _ = writeln!(
+                o,
+                "  battery for the essential load: {:.0} Wh, about {:.1} kg",
+                e.battery_wh, e.battery_kg
+            );
+            for (name, kg) in &e.weights {
+                let _ = writeln!(o, "  electrical system weight {:>8.1} kg  {}", kg, name);
+            }
+            for n in &e.notes {
+                let _ = writeln!(o, "  note: {n}");
+            }
+        }
+        if let Some(h) = &self.hydraulics {
+            let _ = writeln!(o, "Hydraulic power budget (report only)");
+            for (p, q) in &h.phase_flows_l_min {
+                let _ = writeln!(o, "  {:<18} {:>8.1} L/min", p.label(), q);
+            }
+            let _ = writeln!(
+                o,
+                "  peak flow {:.1} L/min ({}); each pump {:.1} L/min",
+                h.peak_flow_l_min,
+                h.peak_phase.label(),
+                h.pump_flow_l_min
+            );
+            let _ = writeln!(
+                o,
+                "  hydraulic power {:.1} kW, shaft power {:.1} kW ({:.1} hp); Roskam Part IV: 1 to 5 hp light airplanes, 200 to 300 hp transports",
+                h.hydraulic_kw, h.shaft_kw, h.shaft_hp
+            );
+            for (name, kg) in &h.weights {
+                let _ = writeln!(o, "  hydraulic system weight {:>8.1} kg  {}", kg, name);
+            }
+            for n in &h.notes {
+                let _ = writeln!(o, "  note: {n}");
+            }
+        }
         if o.is_empty() {
-            o.push_str("[subsystems] has no sections to report (add [subsystems.fuel]).\n");
+            o.push_str(
+                "[subsystems] has no sections to report (add [subsystems.fuel], .electrical or .hydraulics).\n",
+            );
         }
         o
     }
@@ -818,5 +1357,167 @@ mod tests {
         .unwrap();
         assert_eq!(t.fuel.unwrap().tanks.len(), 1);
         assert!(toml::from_str::<Subsystems>("bogus = 1").is_err());
+    }
+
+    /// Roskam Part IV Fig. 7.4 gives the McDD DC-10 load summaries (VA) for three phases; the printed
+    /// totals are 69,800, 143,700 and 140,000 VA. The book then picks 90 kVA generators: two carry the
+    /// maximum load and a third is the spare, so three are installed.
+    fn dc10() -> ElectricalSpec {
+        let rows: [(&str, f64, f64, f64); 15] = [
+            ("exterior lighting", 2600.0, 3850.0, 200.0),
+            ("flight compartment lighting", 650.0, 1200.0, 1200.0),
+            ("passenger cabin lighting", 13400.0, 14200.0, 14700.0),
+            ("galley", 30000.0, 84000.0, 84000.0),
+            ("toilets", 3100.0, 0.0, 6100.0),
+            ("entertainment", 50.0, 0.0, 3000.0),
+            ("windshield heating", 1000.0, 6000.0, 7200.0),
+            ("avionics", 5300.0, 7400.0, 7250.0),
+            ("air conditioning", 1600.0, 1600.0, 1600.0),
+            ("fuel", 0.0, 6500.0, 6500.0),
+            ("hydraulic", 0.0, 8800.0, 0.0),
+            ("flight control", 1250.0, 2000.0, 2000.0),
+            ("electrical power (converted DC)", 7900.0, 7900.0, 6000.0),
+            ("cargo handling", 2750.0, 0.0, 0.0),
+            ("miscellaneous", 200.0, 250.0, 250.0),
+        ];
+        ElectricalSpec {
+            generator_kva: 90.0,
+            generator_derating: 1.0,
+            power_factor: 0.8,
+            battery_minutes: 30.0,
+            battery_wh_per_kg: 150.0,
+            battery_usable_fraction: 0.8,
+            routing_length_m: None,
+            avionics_weight_kg: None,
+            loads: rows
+                .iter()
+                .map(|&(n, g, t, c)| ElectricalLoad {
+                    name: n.into(),
+                    essential: matches!(
+                        n,
+                        "avionics" | "flight control" | "fuel" | "flight compartment lighting"
+                    ),
+                    ground_loading: g,
+                    takeoff_climb: t,
+                    cruise: c,
+                    ..Default::default()
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn dc10_load_tables_sum_to_the_printed_totals() {
+        let r = dc10().report(WeightBasis::Transport, None).unwrap();
+        close(r.phases[0].total_va, 69_800.0, 1e-12);
+        close(r.phases[3].total_va, 143_700.0, 1e-12);
+        close(r.phases[4].total_va, 140_000.0, 1e-12);
+        assert_eq!(r.peak_phase, PowerPhase::TakeoffClimb);
+        close(r.peak_va, 143_700.0, 1e-12);
+    }
+
+    #[test]
+    fn dc10_needs_two_90_kva_generators_and_installs_three() {
+        let r = dc10().report(WeightBasis::Transport, None).unwrap();
+        assert_eq!(r.generators_for_peak, 2);
+        assert_eq!(r.generators_installed, 3);
+        assert!(r.one_generator_carries_essential);
+        close(r.installed_kva, 270.0, 1e-12);
+    }
+
+    #[test]
+    fn battery_energy_from_essential_load() {
+        let mut e = dc10();
+        e.loads.retain(|l| l.name == "avionics");
+        e.loads[0].essential = true;
+        let r = e.report(WeightBasis::Transport, None).unwrap();
+        // 7400 VA x 0.8 pf x 0.5 h / 0.8 usable = 3700 Wh at 150 Wh/kg.
+        close(r.battery_wh, 3700.0, 1e-9);
+        close(r.battery_kg, 3700.0 / 150.0, 1e-9);
+    }
+
+    #[test]
+    fn raymer_and_roskam_electrical_weights_by_hand() {
+        let mut e = dc10();
+        e.routing_length_m = Some(30.0);
+        e.avionics_weight_kg = Some(1000.0);
+        let r = e.report(WeightBasis::Transport, Some(500.0)).unwrap();
+        let ft: f64 = 30.0 / 0.3048;
+        let want15_39 = 7.291 * 270.0_f64.powf(0.782) * ft.powf(0.346) * 3.0_f64.powf(0.10);
+        close(r.weights[0].1 * LB_PER_KG, want15_39, 1e-9);
+        let want7_15 = 1163.0 * (1500.0 * LB_PER_KG / 1000.0).powf(0.506);
+        close(r.weights[1].1 * LB_PER_KG, want7_15, 1e-9);
+    }
+
+    fn hyd() -> HydraulicsSpec {
+        HydraulicsSpec {
+            pressure_mpa: 20.7,
+            pump_efficiency: 0.85,
+            pumps: 2,
+            control_functions: 5.0,
+            fuselage_length_m: Some(30.0),
+            span_m: Some(35.0),
+            design_mach: Some(0.8),
+            k_h: 0.05,
+            loads: vec![
+                HydraulicLoad {
+                    name: "gear".into(),
+                    flow_l_min: 40.0,
+                    phases: vec![PowerPhase::DescentLand],
+                },
+                HydraulicLoad {
+                    name: "controls".into(),
+                    flow_l_min: 60.0,
+                    phases: vec![PowerPhase::TakeoffClimb, PowerPhase::DescentLand],
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn hydraulic_peak_is_in_landing_and_power_is_pressure_times_flow() {
+        let r = hyd()
+            .report(&Subsystems::default(), Sizing::default())
+            .unwrap();
+        assert_eq!(r.peak_phase, PowerPhase::DescentLand);
+        close(r.peak_flow_l_min, 100.0, 1e-12);
+        // 20.7 MPa x 100 L/min = 20.7e6 x 1.6667e-3 m3/s = 34.5 kW; shaft at 85 percent.
+        close(r.hydraulic_kw, 34.5, 1e-9);
+        close(r.shaft_kw, 34.5 / 0.85, 1e-9);
+        // Two pumps: each carries the full peak so one can fail.
+        close(r.pump_flow_l_min, 100.0, 1e-12);
+        // Raymer Eq. 15.38 by hand: 0.2673 x 5 x ((30+35)/0.3048)^0.937.
+        close(
+            r.weights[0].1 * LB_PER_KG,
+            0.2673 * 5.0 * (65.0_f64 / 0.3048).powf(0.937),
+            1e-9,
+        );
+    }
+
+    #[test]
+    fn ga_hydraulic_weight_uses_takeoff_mass() {
+        let s = Subsystems {
+            weight_basis: WeightBasis::Ga,
+            mtow_kg: Some(1000.0),
+            ..Default::default()
+        };
+        let r = hyd().report(&s, Sizing::default()).unwrap();
+        close(
+            r.weights[0].1 * LB_PER_KG,
+            0.05 * (1000.0 * LB_PER_KG).powf(0.8) * 0.8_f64.sqrt(),
+            1e-9,
+        );
+    }
+
+    #[test]
+    fn ga_electrical_weight_is_raymer_15_56() {
+        let mut e = dc10();
+        e.avionics_weight_kg = Some(20.0);
+        let r = e.report(WeightBasis::Ga, Some(30.0)).unwrap();
+        close(
+            r.weights[0].1 * LB_PER_KG,
+            12.57 * (50.0 * LB_PER_KG).powf(0.51),
+            1e-9,
+        );
     }
 }
