@@ -30,6 +30,7 @@ pub mod structures;
 pub mod subsystems;
 pub mod survivability;
 pub mod symbols;
+pub mod trade;
 pub mod units;
 pub mod weights;
 

@@ -1127,6 +1127,22 @@ pub const TOPICS: &[Topic] = &[
         related: &["objective.takeoff_weight", "objective.fuel_weight", "surface.reading"],
         ..E
     },
+    Topic {
+        key: "pareto.requirements_trade",
+        title: "Requirements trades",
+        summary: "What +100 nmi of range, +0.1 Mach or 100 ft less takeoff distance costs in takeoff weight, fuel, wing area, thrust and cost.",
+        equation: "elasticity = (dW0 / W0) / (dx / x)\nmarginal cost = d metric / d requirement, per natural step",
+        symbols: &[
+            ("x", "the requirement being changed (range, Mach, payload, a distance, a constraint value)"),
+            ("W0", "sized takeoff weight"),
+        ],
+        effect: "`acd trade` changes one requirement at a time, re-solves the whole project with the ordinary solver and reads the sized design back. A sweep gives a table and CSV per requirement; the ranking probes each baseline by plus and minus a few percent and orders the requirements by the size of their elasticity, so unlike requirements (feet, knots, kilograms) can be compared.",
+        pitfalls: "One requirement at a time: interactions are not captured. A point where no design closes is flagged INFEASIBLE, not dropped. The slope is local; a constraint that is not active at the design point shows zero cost until the sweep crosses its break point.",
+        source: "acd-core trade.rs module docs; cost is Raymer DAPCA IV (Ch. 18).",
+        related: &["pareto.trade_study", "mdo.sensitivities", "mdo.cost"],
+        doc: "workflow/requirements-trades.md",
+        ..E
+    },
     // ---- OpenMDAO --------------------------------------------------------------------
     Topic {
         key: "mdo.openmdao",

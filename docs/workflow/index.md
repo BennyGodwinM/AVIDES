@@ -17,6 +17,7 @@ import
 presets
 requirements-presets
 program-cost
+requirements-trades
 engine-catalog
 ```
 
