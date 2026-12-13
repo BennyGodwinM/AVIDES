@@ -10,6 +10,7 @@ optimizing
 reports
 calibration
 stability
+aircraft-database
 import
 ../requirements-library
 presets
