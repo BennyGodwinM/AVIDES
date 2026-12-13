@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roadmap: project Gantt chart</title>
+<meta name="claude:search" content="A dark Gantt chart of an aircraft design app project: tracks with scope, build, verify, docs and release phases, percent done from pull requests, dependencies, release markers, a today line and at-risk flags, ending at the 20 December deadline. Also called a project timeline or roadmap.">
+<style>
+:root{--bg:#000;--p:#0d0d0d;--l:#222;--t:#e6e6e6;--m:#8a8a8a;--a:#5aa9ff;--g:#4cc38a;--r:#ff6b6b;--y:#e5b84b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:13px/1.4 system-ui,sans-serif;padding:16px}
+h1{font-size:18px;margin:0 0 4px}.sub{color:var(--m);margin-bottom:12px}
+.wrap{overflow-x:auto;border:1px solid var(--l);border-radius:8px;background:var(--p)}
+.grid{position:relative;min-width:1500px}
+.row{display:grid;grid-template-columns:250px 1fr;border-bottom:1px solid var(--l);align-items:center;min-height:34px}
+.row.h{position:sticky;top:0;background:#111;font-size:11px;color:var(--m)}
+.nm{padding:6px 10px;display:flex;flex-direction:column}.nm b{font-weight:600}.nm small{color:var(--m);font-size:11px}
+.lane{position:relative;height:34px}
+.row.sub .nm{padding:3px 10px 3px 26px}.row.sub .lane{height:34px}.days{display:grid;grid-template-columns:repeat(53,1fr)}.days div{text-align:center;padding:6px 0;border-left:1px solid var(--l)}
+.seg{position:absolute;top:9px;height:16px;border-radius:3px;opacity:.9}
+.s0{background:#333}.s1{background:#2b5d96}.s2{background:#8a6d1c}.s3{background:#555}
+.fill{position:absolute;top:9px;height:16px;border-radius:3px;background:var(--g);opacity:.95}
+.vl{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed #2a2a2a;pointer-events:none}
+.today{border-left:2px solid var(--r)}.dead{border-left:2px solid var(--y)}
+.lbl{position:absolute;top:-1px;font-size:10px;padding:1px 4px;white-space:nowrap}
+.risk{color:var(--r);font-weight:700}.q{opacity:.6}
+.pct{position:absolute;top:10px;font-size:11px;color:#fff;padding-left:4px;text-shadow:0 0 3px #000}
+.leg{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;color:var(--m)}.leg i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:4px}
+.tip{color:var(--m);font-size:12px;margin-top:8px}
+h2{font-size:15px;margin:22px 0 4px}.qt{width:100%;border-collapse:collapse;background:var(--p);border:1px solid var(--l)}
+.qt td,.qt th{padding:5px 8px;border-bottom:1px solid var(--l);text-align:left;vertical-align:top}.qt th{color:var(--m);font-weight:500;font-size:11px}
+.qt tr.th td{background:#111;font-weight:700;color:var(--a)}.pr{display:inline-block;padding:0 6px;border-radius:8px;font-size:11px;color:#000}
+.p1{background:var(--g)}.p2{background:var(--y)}.p3{background:#777}.qt a{color:var(--a);text-decoration:none}.qt small{color:var(--m)}
+.wv{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}.wv div{background:var(--p);border:1px solid var(--l);border-radius:6px;padding:6px 10px}
+#pn{position:fixed;right:0;top:0;bottom:0;width:min(440px,100vw);background:#0b0b0b;border-left:1px solid #333;padding:14px;overflow:auto;transform:translateX(105%);transition:transform .18s;z-index:9}#pn.o{transform:none}
+#pn h3{margin:0 0 4px;font-size:15px}#pn dl{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;margin:10px 0}#pn dt{color:var(--m)}#pn dd{margin:0}#pn .x{float:right;cursor:pointer;color:var(--m);font-size:18px}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0 12px}.sum div{background:var(--p);border:1px solid var(--l);border-radius:6px;padding:8px}.sum b{font-size:20px;display:block}
+.fl{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.fl select,.fl input{background:#111;color:#ddd;border:1px solid #333;border-radius:6px;padding:4px 8px}
+.crit .nm b::after{content:' ★ critical path';color:var(--r);font-size:10px;font-weight:400}.feed div{padding:3px 0;border-bottom:1px solid var(--l)}
+#dl{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}.nm b{cursor:pointer}.nm b:hover{text-decoration:underline}
+.btn{background:#111;color:#ddd;border:1px solid #333;border-radius:6px;padding:4px 10px;cursor:pointer}.fl label{display:flex;align-items:center;gap:4px;color:#bbb}.pb:hover{outline:1px solid #fff}</style></head><body>
+<h1>Project Gantt chart</h1>
+<div class="sub" id="sub"></div>
+<div id="top"></div><div class="fl" id="fl"></div>
+<h2>Plan by track (planned phases, progress, dependencies)</h2><div class="leg"><span><i style="background:#333"></i>Scope</span><span><i style="background:#2b5d96"></i>Build</span><span><i style="background:#8a6d1c"></i>Verify</span><span><i style="background:#555"></i>Docs</span><span><i style="background:var(--g)"></i>Done (merged and open PRs, weighted)</span><span style="color:var(--r)">Red line: today</span><span style="color:var(--y)">Yellow line: 31 Jan deadline</span></div>
+<div class="wrap"><div class="grid" id="g"></div></div>
+<div id="qsec"></div>
+<div class="tip">Percent is merged PRs plus partial credit for open ones (draft 40%, ready 70%). A track is at risk when it trails its planned pace by 25 points or more. Source: GitHub PRs and milestones, refreshed every few hours.</div>
+<script>
+const D=/*DATA*/;
+const Y=s=>(s<'07'?'2027-':'2026-')+s,K=s=>(s<'07'?'1':'0')+s;const base=new Date('2026-12-10'),N=53;
+const dd=s=>Math.round((new Date(Y(s))-base)/864e5);
+const pc=s=>(dd(s)/N*100).toFixed(2)+'%';
+const g=document.getElementById('g');
+let h='<div class="row h"><div class="nm">Track</div><div class="days">';
+for(let i=0;i<N;i++){const d=new Date(base.getTime()+i*864e5);h+='<div style="font-size:9px;overflow:visible;white-space:nowrap">'+(i%7==0?d.toLocaleDateString('en',{month:'short',day:'numeric',timeZone:'UTC'}):'')+'</div>'}
+h+='</div></div>';
+// release row
+h+='<div class="row"><div class="nm"><b>Releases</b><small>planned markers</small></div><div class="lane">';
+D.rel.forEach((r,ri)=>{h+='<div class="vl" style="left:'+pc(r[1])+';border-left:2px solid '+(r[2]?'var(--g)':'var(--a)')+'"></div><span class="lbl" style="left:calc('+pc(r[1])+' + 2px);top:'+(2+(ri%3)*10)+'px;color:'+(r[2]?'var(--g)':'var(--a)')+'">'+r[0]+(r[2]?' ✓':'')+'</span>'});
+h+='</div></div>';
+const nr=D.tracks.length;let ti=0;const SC={merged:'#4cc38a',review:'#5aa9ff',progress:'#e5b84b',queued:'#555'};
+const SL={merged:'merged',review:'in review',progress:'in progress',queued:'queued'};
+function sub(label,st,s,e,kids,pl,ref){const a=dd(s),b=Math.max(dd(e)+1,a+0.5);return '<div class="row sub k'+kids+'" data-st="'+st+'" data-pl="'+(pl||'All')+'" data-ref="'+(ref||'')+'" style="display:none"><div class="nm"><small>'+label+' · <span style="color:'+SC[st]+'">'+SL[st]+'</span></small></div><div class="lane"><div class="seg" style="left:'+(a/N*100)+'%;width:'+((b-a)/N*100)+'%;background:'+SC[st]+';height:10px;top:12px"></div></div></div>'}
+D.tracks.forEach(t=>{
+ const s=dd(t.start),b=dd(t.build),v=dd(t.verify),d=dd(t.docs);
+ const L=x=>(x/N*100)+'%',W=(x,y)=>((y-x)/N*100)+'%';
+ const sc=Math.min(s+0.8,b);
+ let r='<div class="row'+(t.queue?' q':'')+'"><div class="nm"><b>'+(t.risk?'<span class="risk">⚠ </span>':'')+t.name+'</b><small><span class="tg" onclick="event.stopPropagation();toggleK('+ti+')" style="cursor:pointer;color:#5aa9ff">▸ expand</span> · '+t.merged+' merged, '+t.open+' open'+(t.dep.length?' · after '+t.dep.join(', '):'')+(t.note?' · '+t.note:'')+'</small></div><div class="lane">';
+ r+='<div class="seg s0" style="left:'+L(s)+';width:'+W(s,sc)+'"></div>';
+ r+='<div class="seg s1" style="left:'+L(sc)+';width:'+W(sc,b)+'"></div>';
+ r+='<div class="seg s2" style="left:'+L(b)+';width:'+W(b,v)+'"></div>';
+ r+='<div class="seg s3" style="left:'+L(v)+';width:'+W(v,d+1)+'"></div>';
+ r+='<div class="fill" style="left:'+L(s)+';width:'+((b-s)/N*100*t.pct/100)+'%;height:5px;top:21px"></div>';
+ r+='<span class="pct" style="left:'+L(s)+'">'+t.pct+'%</span>';
+ r+='</div></div>';
+ r=r.replace('<div class="row','<div data-k="'+ti+'" class="row tr',1);
+ (t.stepl||[]).forEach(x=>{r+=sub('Step: '+x.name,x.status,x.start,x.end,ti,'All','')});
+ t.items.forEach(x=>{r+=sub('<a href="https://github.com/'+D.repo+'/pull/'+x.n+'" style="color:#8a8a8a">#'+x.n+'</a> '+x.title,x.status,x.start,x.end,ti,x.plat,ti+':'+x.n)});
+ ti++;h+=r});
+g.innerHTML=h;
+// overlay lines
+const lane=document.createElement('div');lane.style.cssText='position:absolute;left:250px;right:0;top:0;bottom:0;pointer-events:none';
+lane.innerHTML='<div class="vl today" style="left:'+pc(D.today)+'"></div><div class="vl dead" style="left:calc('+pc(D.deadline)+' + '+(100/N)+'%/1 - 0px)"></div>';
+g.appendChild(lane);
+window.toggleK=k=>{g.querySelectorAll('.k'+k).forEach(e=>e.dataset.open=e.dataset.open=='1'?'0':'1');applyF()};
+const eb=document.createElement('button');eb.textContent='Expand / collapse all';eb.style.cssText='background:#111;color:#ddd;border:1px solid #333;border-radius:6px;padding:4px 10px;margin-bottom:8px';let ex=false;eb.onclick=()=>{ex=!ex;g.querySelectorAll('.sub').forEach(e=>e.dataset.open=ex?'1':'0');applyF()};document.querySelector('.wrap').before(eb);
+const Q=D.queue,W=D.waves;let q='<h2>Queue: planned after the current scope ('+Q.length+' items)</h2><div class="sub">Pulled live from the Queued milestone. Waves are a proposed order, not a promise; priority 1 is first within a wave. Overlap notes name the tracks and issues they touch.</div><div class="wv">';
+const wl={1:'Wave 1',2:'Wave 2',3:'Wave 3'};for(const k in W)q+='<div><b>'+wl[k]+'</b><br>'+W[k][0]+' to '+W[k][1]+'<br><small>'+Q.filter(x=>x.wave==k).length+' items</small></div>';
+q+='</div><table class="qt"><tr><th>Issue</th><th>What</th><th>Depends on / overlaps</th><th>Window</th><th>Priority</th></tr>';
+const themes=[...new Set(Q.map(x=>x.theme))];
+themes.forEach(th=>{q+='<tr class="th"><td colspan="5">'+th+' ('+Q.filter(x=>x.theme==th).length+')</td></tr>';
+ Q.filter(x=>x.theme==th).sort((a,b)=>a.wave-b.wave||a.prio-b.prio).forEach(x=>{q+='<tr><td><a href="https://github.com/'+D.repo+'/issues/'+x.n+'">#'+x.n+'</a></td><td>'+(x.closed?'✓ ':'')+x.desc+'<br><small>'+x.title+'</small></td><td>'+x.dep+'</td><td>'+(W[x.wave]?W[x.wave][0]+' to '+W[x.wave][1]:'')+'</td><td><span class="pr p'+x.prio+'">P'+x.prio+'</span></td></tr>'})});
+q+='</table>';document.getElementById('qsec').innerHTML=q;
+const risky=D.tracks.filter(t=>t.risk).map(t=>t.name);
+document.getElementById('sub').textContent='Deadline: 31 Jan 2027 · Today: '+D.today+' · '+D.tracks.length+' tracks · At risk: '+(risky.length?risky.join('; '):'none');
+</script><div id="pn"></div><div id="bu"></div><div id="ft"></div>
+<script>
+const T=D.tracks,S=D.summary;
+const rel=n=>n<=D.tracks.length;
+function relOf(t){const b=K(t.build);return t.queue?'v0.7.0 to v0.9.0':b<=K('12-15')?'v0.3.0':b<=K('12-17')?'v0.4.0':b<=K('12-19')?'v0.6.0':'v1.0.0'}
+function exp(t){const s=new Date(Y(t.start)),b=new Date(Y(t.build)),n=new Date(Y(D.today));return Math.round(Math.min(Math.max((n-s)/Math.max(b-s,864e5),0),1)*100)}
+function riskReason(t){const r=[];const e=exp(t);if(t.pct<e-25)r.push('trails planned pace ('+t.pct+'% vs '+e+'% expected)');if(!t.merged&&t.items.length>=4&&K(D.today)>=K('12-15'))r.push('no PR merged yet');if(t.failing.length)r.push('CI failing on '+t.failing.map(x=>'#'+x).join(', '));if(t.dep.length&&t.pct<100)r.push('waits on '+t.dep.join(', '));return r.length?r.join('; '):'on pace'}
+// critical path
+const byName=Object.fromEntries(T.map(t=>[t.name,t]));let cands=T.filter(t=>t.dep.length&&!t.queue).sort((a,b)=>(b.docs>a.docs)-(a.docs>b.docs)||(b.build>a.build)-(a.build>b.build));
+const crit=new Set();(function add(t){if(!t||crit.has(t.name))return;crit.add(t.name);t.dep.forEach(d=>add(byName[d]))})(cands[0]);
+const panel=document.getElementById('pn');
+function ci(x){return {passing:'passing',failing:'<span class="risk">failing</span>',running:'running',none:'no checks'}[x]||x}
+window.openT=k=>{const t=T[k];const dirs=[...new Set(t.items.flatMap(i=>i.d.dirs||[]))].slice(0,14);const iss=[...new Set(t.items.flatMap(i=>i.d.issues||[]))];
+panel.innerHTML='<span class="x" onclick="panel.classList.remove(\'o\')">×</span><h3>'+t.name+'</h3><div class="sub">'+(t.note||'')+'</div><dl><dt>Progress</dt><dd>'+t.pct+'% · '+t.merged+' merged, '+t.open+' open · remaining: '+t.remaining+' work items</dd><dt>Plan</dt><dd>start '+t.start+', build to '+t.build+', verify to '+t.verify+', docs to '+t.docs+'</dd><dt>Target release</dt><dd>'+relOf(t)+'</dd><dt>Last activity</dt><dd>'+(t.last||'n/a')+' UTC</dd><dt>Risk</dt><dd>'+(t.risk?'<span class="risk">at risk</span>: ':'')+riskReason(t)+'</dd><dt>Depends on</dt><dd>'+(t.dep.join(', ')||'none')+(crit.has(t.name)?' · on the critical path':'')+'</dd><dt>Platforms</dt><dd>'+t.plats.join(', ')+'</dd><dt>Verification</dt><dd>CI passing on '+t.items.filter(i=>i.d.ci=='passing').length+' of '+t.items.length+' PRs; Windows test passing on '+t.items.filter(i=>i.d.win=='success').length+'; macOS jobs on '+t.items.filter(i=>i.d.mac).length+'</dd><dt>Docs</dt><dd>'+t.docs_prs+' of '+t.items.length+' PRs touch docs or the changelog</dd><dt>Size</dt><dd>+'+t.adds+' / -'+t.dels+' lines</dd><dt>Files touched</dt><dd>'+(dirs.join(', ')||'none yet')+'</dd><dt>Linked issues</dt><dd>'+(iss.map(i=>'<a href="https://github.com/'+D.repo+'/issues/'+i+'" style="color:#5aa9ff">#'+i+'</a>').join(' ')||'none found')+'</dd></dl><b>Steps</b><div class="feed">'+t.stepl.map(x=>'<div>'+x.name+' <span style="color:'+SC[x.status]+'">'+SL[x.status]+'</span> ('+x.start+' to '+x.end+')</div>').join('')+'</div><b>PRs</b><div class="feed">'+t.items.map(i=>'<div><a href="#" onclick="openP('+k+','+i.n+');return false" style="color:#5aa9ff">#'+i.n+'</a> '+i.title+' <span style="color:'+SC[i.status]+'">'+SL[i.status]+'</span> · CI '+ci(i.d.ci)+'</div>').join('')+'</div>';panel.classList.add('o')};
+window.openP=(k,n)=>{const i=T[k].items.find(x=>x.n==n),d=i.d;panel.innerHTML='<span class="x" onclick="panel.classList.remove(\'o\')">×</span><h3><a href="https://github.com/'+D.repo+'/pull/'+n+'" style="color:#5aa9ff">#'+n+'</a> '+i.title+'</h3><div class="sub">'+(d.summary||'')+'</div><dl><dt>State</dt><dd>'+SL[i.status]+(d.draft?' (draft)':'')+'</dd><dt>Track</dt><dd><a href="#" onclick="openT('+k+');return false" style="color:#5aa9ff">'+T[k].name+'</a></dd><dt>Dates</dt><dd>opened '+i.start+(d.merged_at?', merged '+d.merged_at:'')+', updated '+(d.updated||'')+' UTC</dd><dt>CI</dt><dd>'+ci(d.ci)+(d.bad&&d.bad.length?' ('+d.bad.join(', ')+')':'')+'</dd><dt>Windows test</dt><dd>'+(d.win||'none')+'</dd><dt>macOS jobs</dt><dd>'+(d.mac?'yes':'none')+'</dd><dt>Docs</dt><dd>'+(d.docs_changed?'docs or changelog touched':'not touched')+'</dd><dt>Mergeable</dt><dd>'+(d.mergeable||'unknown')+'</dd><dt>Size</dt><dd>'+d.nfiles+' files, +'+d.adds+' / -'+d.dels+'</dd><dt>Files touched</dt><dd>'+((d.dirs||[]).join(', '))+'</dd><dt>Linked issues</dt><dd>'+((d.issues||[]).map(x=>'#'+x).join(' ')||'none found')+'</dd><dt>Platform</dt><dd>'+i.plat+'</dd></dl>';panel.classList.add('o')};
+// header, filters
+document.getElementById('top').innerHTML='<div class="sum"><div><b>'+T.length+'</b>tracks</div><div><b>'+S.merged_total+'</b>PRs merged</div><div><b>'+S.open+'</b>PRs open ('+S.drafts+' drafts)</div><div><b>'+S.merged_today+'</b>merged today (UTC)</div><div><b class="'+(S.failing.length?'risk':'')+'">'+S.failing.length+'</b>open PRs with failing CI</div><div><b class="'+(T.some(t=>t.risk)?'risk':'')+'">'+T.filter(t=>t.risk).length+'</b>tracks at risk</div><div><b>'+D.queue.length+'</b>queued issues</div></div>'+(S.failing.length?'<div class="sub">Failing CI: '+S.failing.map(n=>'<a href="https://github.com/'+D.repo+'/pull/'+n+'" style="color:#ff6b6b">#'+n+'</a>').join(' ')+'</div>':'');
+document.getElementById('fl').innerHTML='<input id="fq" placeholder="Filter tracks"><select id="fs"><option value="">All states</option><option>merged</option><option>review</option><option>progress</option><option>queued</option></select><select id="fp"><option value="">All platforms</option><option>All</option><option>Mac</option><option>iPad</option></select>';
+window.applyF=()=>{const q=fq.value.toLowerCase(),st=fs.value,pl=fp.value;g.querySelectorAll('.row.tr').forEach(r=>{const t=T[r.dataset.k];let ok=!q||t.name.toLowerCase().includes(q);if(ok&&pl)ok=t.plats.includes(pl);r.style.display=ok?'grid':'none';g.querySelectorAll('.k'+r.dataset.k).forEach(e=>{const open=e.dataset.open=='1';const vis=ok&&(!st||e.dataset.st==st)&&(!pl||e.dataset.pl==pl||e.dataset.pl=='All');e.dataset.vis=vis?'1':'0';e.style.display=(open&&vis)?'grid':'none'})});g.querySelectorAll('.sub').forEach(e=>{});drawDeps()};
+fq.oninput=fs.onchange=fp.onchange=()=>applyF();
+// names open the panel; sub rows open PR panel
+g.querySelectorAll('.row.tr').forEach(r=>{const k=r.dataset.k;r.querySelector('b').onclick=()=>openT(k);if(crit.has(T[k].name))r.classList.add('crit')});
+g.querySelectorAll('.sub').forEach(e=>{e.style.cursor='pointer';e.onclick=()=>{const [k,n]=(e.dataset.ref||':').split(':');if(n)openP(k,n)}});
+// dependency arrows
+const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.id='dl';g.appendChild(svg);
+window.drawDeps=()=>{const gr=g.getBoundingClientRect(),lw=gr.width-250;let o='<defs><marker id="ah" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#e5b84b"/></marker></defs>';
+ const rows={};g.querySelectorAll('.row.tr').forEach(r=>{rows[T[r.dataset.k].name]=r});
+ T.forEach(t=>t.dep.forEach(d=>{const a=rows[d],b=rows[t.name];if(!a||!b||a.offsetParent===null||b.offsetParent===null)return;const ya=a.getBoundingClientRect().top-gr.top+17,yb=b.getBoundingClientRect().top-gr.top+17;const xa=250+lw*(dd(byName[d].build)/N),xb=250+lw*(dd(t.start)/N+0.1);const xm=Math.max(xa,xb)+6;
+ const c=crit.has(t.name)&&crit.has(d)?'#ff6b6b':'#e5b84b';o+='<path d="M'+xa+','+ya+' H'+xm+' V'+yb+' H'+(xb+lw*0.02)+'" fill="none" stroke="'+c+'" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ah)"/>'}));svg.innerHTML=o;};
+// release diamonds + burn-up + feed
+const bu=document.getElementById('bu');let WW=700,H=200,p=34;const xs=i=>p+(WW-2*p)*i/52;const tot=S.merged_total+S.open;const ys=v=>H-p-(H-2*p)*v/tot;
+let line='',lp='';S.cum.forEach((v,i)=>{if(v!=null)line+=(line?' L':'M')+xs(i)+','+ys(v)});
+let lab='';S.days.forEach((d,i)=>{if(i%7==0)lab+='<text x="'+xs(i)+'" y="'+(H-12)+'" fill="#8a8a8a" font-size="10" text-anchor="middle">'+d+'</text>'});
+bu.innerHTML='<h2>Burn-up: merged PRs toward the 31 Jan target</h2><div class="sub">Solid: merged so far. Dashed: straight line from now to all current PRs ('+tot+') merged by 31 Jan. Queue items are not included.</div><svg viewBox="0 0 '+WW+' '+H+'" style="width:100%;max-width:760px;background:#0d0d0d;border:1px solid #222;border-radius:8px"><path d="'+line+'" fill="none" stroke="#4cc38a" stroke-width="2"/><path d="M'+xs(S.days.indexOf(D.today)>=0?S.days.indexOf(D.today):3)+','+ys(S.merged_total)+' L'+xs(52)+','+ys(tot)+'" stroke="#e5b84b" stroke-dasharray="5 4" fill="none"/>'+lab+'<text x="'+p+'" y="14" fill="#8a8a8a" font-size="10">PRs (max '+tot+')</text></svg>';
+document.getElementById('ft').innerHTML='<h2>Recent activity (last 25 PR events)</h2><div class="feed">'+S.feed.map(f=>'<div>'+f[0].slice(5,16).replace('T',' ')+' UTC · <a href="https://github.com/'+D.repo+'/pull/'+f[1]+'" style="color:#5aa9ff">#'+f[1]+'</a> '+f[2]+' <span style="color:'+({merged:'#4cc38a',open:'#5aa9ff',draft:'#e5b84b'}[f[3]])+'">'+f[3]+'</span></div>').join('')+'</div>';
+document.getElementById('ft').insertAdjacentHTML('afterbegin','<h2>Hourly log (each refresh, newest first)</h2><div class="sub">Generated '+(D.log[0]?D.log[0].t:'')+'. Refreshed every hour.</div><div class="feed">'+D.log.map(l=>'<div><b>'+l.t+'</b><br>'+l.c.map(x=>'· '+x).join('<br>')+'</div>').join('')+'</div>');
+// release diamonds on the Releases row
+document.querySelectorAll('.lbl').forEach(l=>{if(!l.textContent.includes('◆'))l.textContent='◆ '+l.textContent});
+// tap on lanes recomputes arrows on resize
+window.onresize=drawDeps;applyF();setTimeout(drawDeps,50);
+</script><script>
+(function(){
+const TL=D.tl,TR=D.tracks,esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const NOW=Date.now();
+const ms=s=>new Date(s.length<=16?s+':00Z':s).getTime();
+const gu=n=>'https://github.com/'+D.repo+'/pull/'+n;
+const col={merged:'#4cc38a',open:'#5aa9ff',draft:'#e5b84b',closed:'#777'};
+const st=p=>p.merged?'merged':p.open?(p.draft?'draft':'open'):'closed';
+const t0=Math.min(...TL.map(p=>ms(p.s)))-3600e3,tEnd=ms('2027-02-01T00:00');
+let R0=t0,R1=tEnd,exp={},allExp=false,q='';const fl={merged:true,open:true,closed:true};
+const order=TR.map(t=>t.name).concat(['Other']);const groups=order.map(n=>({n,p:TL.filter(p=>p.track==n)})).filter(g=>g.p.length);
+const sec=document.createElement('div');sec.id='tl2';
+sec.innerHTML='<h2>Timeline</h2><div class="sub">Every pull request runs from open to merge or close, pulled from GitHub on each refresh. Hover for details, click to open on GitHub, click a group name to list each PR.</div><div class="fl"><select id="rg"><option value="0">Whole project</option><option value="14">Last 14 days</option><option value="7">Last 7 days</option></select><label><input type="checkbox" id="fm" checked> Merged</label><label><input type="checkbox" id="fo" checked> Open / in progress</label><label><input type="checkbox" id="fc" checked> Closed without merge</label><input id="tq" placeholder="PR number, topic or title" style="min-width:200px"><button id="xa" class="btn">Expand all</button><button id="pa" class="btn">Pack all</button></div><div class="leg"><span><i style="background:#4cc38a"></i>Merged</span><span><i style="background:#5aa9ff"></i>In review</span><span><i style="background:#e5b84b"></i>Draft / in progress</span><span><i style="background:#777"></i>Closed without merge</span><span><i style="background:transparent;border:1px solid #8a8a8a"></i>Planned window</span><span style="color:var(--r)">Today</span><span style="color:var(--y)">Deadline 31 Jan</span></div><div class="wrap"><div id="tlg" style="position:relative;min-width:1500px"></div></div>';
+const top=document.getElementById('top');top.after(sec);
+const tip=document.createElement('div');tip.style.cssText='position:fixed;z-index:20;background:#111;border:1px solid #444;border-radius:6px;padding:8px 10px;max-width:340px;pointer-events:none;display:none;font-size:12px';document.body.appendChild(tip);
+const pos=t=>((t-R0)/(R1-R0)*100);
+function tipFor(p){return '<b>#'+p.n+'</b> '+esc(p.t)+'<br><span style="color:#8a8a8a">'+esc(p.b)+'</span><br>'+st(p)+' · track: '+esc(p.track)+'<br>opened '+p.s.replace('T',' ')+' UTC'+(p.merged?'<br>merged '+p.c.replace('T',' '):p.open?'<br>CI: '+(p.ci||'n/a'):'<br>closed '+p.c.replace('T',' '))}
+function bar(p,top,h){const a=ms(p.s),b=p.open?NOW:ms(p.c||p.u);const l=Math.max(pos(a),0),r=Math.min(pos(Math.max(b,a+3600e3)),100);if(r<=0||l>=100)return'';return '<a class="pb" data-n="'+p.n+'" href="'+gu(p.n)+'" target="_blank" style="position:absolute;left:'+l+'%;width:'+Math.max(r-l,0.35)+'%;top:'+top+'px;height:'+h+'px;background:'+col[st(p)]+';border-radius:3px;opacity:.92"></a>'}
+function pack(ps){const lanes=[];ps.slice().sort((a,b)=>ms(a.s)-ms(b.s)).forEach(p=>{const a=ms(p.s),b=p.open?NOW:ms(p.c||p.u);let k=lanes.findIndex(e=>e<=a);if(k<0){if(lanes.length<8){lanes.push(0);k=lanes.length-1}else k=7}lanes[k]=Math.max(lanes[k],b);p._l=k});return Math.min(lanes.length,8)}
+function vis(p){const s=st(p);const k=s=='merged'?fl.merged:s=='closed'?fl.closed:fl.open;if(!k)return false;if(!q)return true;return (p.n+' '+p.t+' '+p.b).toLowerCase().includes(q)}
+function draw(){const g=document.getElementById('tlg');const days=Math.max(Math.round((R1-R0)/864e5),1);let h='<div class="row h" style="grid-template-columns:260px 1fr;display:grid"><div class="nm">Group</div><div style="position:relative;height:24px">';
+ const step=days>40?7:days>16?2:1;for(let d=Math.ceil(R0/864e5)*864e5;d<R1;d+=864e5*step){h+='<span style="position:absolute;left:'+pos(d)+'%;font-size:10px;color:#8a8a8a;border-left:1px solid #222;padding-left:2px;top:6px;height:18px">'+new Date(d).toISOString().slice(5,10)+'</span>'}h+='</div></div>';
+ // planned windows
+ h+='<div class="row" style="grid-template-columns:260px 1fr;display:grid"><div class="nm"><b>Planned windows</b><small>scope to docs per track</small></div><div class="lane" style="height:'+(TR.length*9+8)+'px">';
+ TR.forEach((t,i)=>{const a=ms(Y(t.start)+'T00:00'),b=ms(Y(t.docs)+'T23:00');h+='<div title="'+esc(t.name)+' '+t.start+' to '+t.docs+'" style="position:absolute;top:'+(i*9+4)+'px;height:6px;left:'+Math.max(pos(a),0)+'%;width:'+Math.max(Math.min(pos(b),100)-Math.max(pos(a),0),0.3)+'%;border:1px solid '+(t.queue?'#555':'#8a8a8a')+';border-radius:3px"></div>'});h+='</div></div>';
+ groups.forEach(gr=>{const ps=gr.p.filter(vis);if(!ps.length)return;const ex=allExp||exp[gr.n];let body='',ht;
+  if(ex){ps.sort((a,b)=>ms(a.s)-ms(b.s));ps.forEach(p=>{body+='<div class="row" style="grid-template-columns:260px 1fr;display:grid;min-height:20px"><div class="nm" style="padding:2px 10px 2px 24px"><small><a href="'+gu(p.n)+'" target="_blank" style="color:#8a8a8a">#'+p.n+'</a> '+esc(p.t.slice(0,48))+'</small></div><div class="lane" style="height:20px">'+bar(p,5,10).replace('class="pb"','class="pb"')+'</div></div>'})}
+  else{const nl=pack(ps);ht=nl*14+8;body='<div class="row" style="grid-template-columns:260px 1fr;display:grid"><div class="nm" style="padding:2px 10px 2px 24px"><small>packed, up to 8 lanes</small></div><div class="lane" style="height:'+ht+'px">'+ps.map(p=>bar(p,4+p._l*14,10)).join('')+'</div></div>'}
+  h+='<div class="row" style="grid-template-columns:260px 1fr;display:grid;background:#101010"><div class="nm"><b class="gh" data-g="'+esc(gr.n)+'" style="cursor:pointer">'+(ex?'▾':'▸')+' '+esc(gr.n)+' ('+ps.length+')</b></div><div class="lane" style="height:24px"></div></div>'+body});
+ h+='<div style="position:absolute;left:260px;right:0;top:0;bottom:0;pointer-events:none"><div style="position:absolute;top:0;bottom:0;left:'+pos(NOW)+'%;border-left:2px solid var(--r)"></div><div style="position:absolute;top:0;bottom:0;left:'+pos(ms('2027-01-31T23:59'))+'%;border-left:2px solid var(--y)"></div></div>';
+ g.innerHTML=h;g.querySelectorAll('.gh').forEach(e=>e.onclick=()=>{exp[e.dataset.g]=!exp[e.dataset.g];allExp=false;draw()});
+ g.querySelectorAll('.pb').forEach(e=>{const p=TL.find(x=>x.n==e.dataset.n);e.onmousemove=ev=>{tip.innerHTML=tipFor(p);tip.style.display='block';tip.style.left=Math.min(ev.clientX+14,innerWidth-360)+'px';tip.style.top=(ev.clientY+14)+'px'};e.onmouseleave=()=>tip.style.display='none'})}
+const upd=()=>{fl.merged=fm.checked;fl.open=fo.checked;fl.closed=fc.checked;q=tq.value.toLowerCase();draw()};
+fm.onchange=fo.onchange=fc.onchange=tq.oninput=upd;
+rg.onchange=()=>{const v=+rg.value;R0=v?Math.max(t0,NOW-v*864e5):t0;R1=v?NOW+864e5:tEnd;draw()};
+xa.onclick=()=>{allExp=true;draw()};pa.onclick=()=>{allExp=false;exp={};draw()};
+draw();
+// ---- lower sections
+const more=document.createElement('div');more.id='more';document.getElementById('bu').before(more);
+const relOf2=relOf;
+const stat=t=>t.pct>=100?'Complete':t.risk?'At risk':t.merged||t.open?'In progress':'Not started';
+const chip=s=>'<span class="pr" style="background:'+({Complete:'#4cc38a','At risk':'#ff6b6b','In progress':'#5aa9ff','Not started':'#777'}[s])+'">'+s+'</span>';
+const pb=(v,c)=>'<div style="background:#222;border-radius:3px;height:8px;width:140px;display:inline-block;vertical-align:middle"><div style="background:'+(c||'#4cc38a')+';height:8px;border-radius:3px;width:'+v+'%"></div></div> '+v+'%';
+let H='<h2>Roadmap by phase</h2><div class="sub">Tracks grouped by the release they are planned for.</div><table class="qt"><tr><th>Release</th><th>Tracks</th><th>Done</th><th>PRs merged / open</th><th>Status</th></tr>';
+['v0.3.0','v0.4.0','v0.6.0','v1.0.0','v0.7.0 to v0.9.0'].forEach(r=>{const ts=TR.filter(t=>relOf2(t)==r);if(!ts.length)return;const pc=Math.round(ts.reduce((a,t)=>a+t.pct,0)/ts.length);const m=ts.reduce((a,t)=>a+t.merged,0),o=ts.reduce((a,t)=>a+t.open,0);H+='<tr><td><b>'+r+'</b></td><td>'+ts.map(t=>esc(t.name)).join('<br>')+'</td><td>'+pb(pc)+'</td><td>'+m+' / '+o+'</td><td>'+chip(ts.some(t=>t.risk)?'At risk':pc>=100?'Complete':'In progress')+'</td></tr>'});
+H+='</table><h2>Milestone coverage</h2><div class="sub">Issues per GitHub milestone, closed against open.</div><table class="qt"><tr><th>Milestone</th><th>Closed</th><th>Open</th><th>Coverage</th></tr>';
+D.ms.forEach(m=>{const tot=m.o+m.c,v=tot?Math.round(100*m.c/tot):0;H+='<tr><td>'+esc(m.t)+(m.due?' <small>due '+m.due+'</small>':'')+'</td><td>'+m.c+'</td><td>'+m.o+'</td><td>'+pb(v,v==100?'#4cc38a':'#5aa9ff')+'</td></tr>'});H+='</table>';
+function bars(title,sub,data,c){const ks=Object.keys(data).sort();const mx=Math.max(1,...Object.values(data));const w=Math.max(ks.length*46,300);let s='<h2>'+title+'</h2><div class="sub">'+sub+'</div><svg viewBox="0 0 '+w+' 170" style="width:100%;max-width:'+w+'px;background:#0d0d0d;border:1px solid #222;border-radius:8px">';ks.forEach((k,i)=>{const v=data[k],hh=Math.round(110*v/mx);s+='<rect x="'+(i*46+14)+'" y="'+(135-hh)+'" width="30" height="'+hh+'" fill="'+c+'"/><text x="'+(i*46+29)+'" y="'+(130-hh)+'" fill="#ddd" font-size="10" text-anchor="middle">'+v+'</text><text x="'+(i*46+29)+'" y="155" fill="#8a8a8a" font-size="10" text-anchor="middle">'+k.slice(5)+'</text>'});return s+'</svg>'}
+const mg={};TL.filter(p=>p.merged).forEach(p=>{const d=p.c.slice(0,10);mg[d]=(mg[d]||0)+1});
+H+=bars('Commits per day on main','Commits landing on the default branch (UTC).',D.commits,'#5aa9ff')+bars('Pull requests merged per day','Merges by UTC day.',mg,'#4cc38a');
+H+='<h2>Epics (tracks)</h2><table class="qt"><tr><th>Epic</th><th>Status</th><th>Planned</th><th>Release</th><th>PRs</th><th>Progress</th><th>Last activity</th></tr>'+TR.map((t,i)=>'<tr><td><a href="#" onclick="openT('+i+');return false">'+esc(t.name)+'</a></td><td>'+chip(stat(t))+'</td><td>'+t.start+' to '+t.docs+'</td><td>'+relOf2(t)+'</td><td>'+t.merged+' merged, '+t.open+' open</td><td>'+pb(t.pct)+'</td><td>'+(t.last||'').slice(5,16).replace('T',' ')+'</td></tr>').join('')+'</table>';
+const op=TL.filter(p=>p.open).sort((a,b)=>b.u.localeCompare(a.u));
+H+='<h2>Open pull requests ('+op.length+')</h2><table class="qt"><tr><th>PR</th><th>Title</th><th>Branch</th><th>Opened</th><th>Age</th><th>CI</th></tr>'+op.map(p=>'<tr><td><a href="'+gu(p.n)+'">#'+p.n+'</a>'+(p.draft?' <small>draft</small>':'')+'</td><td>'+esc(p.t)+'</td><td><small>'+esc(p.b)+'</small></td><td>'+p.s.slice(5,16).replace('T',' ')+'</td><td>'+((NOW-ms(p.s))/36e5).toFixed(1)+' h</td><td>'+(p.ci||'')+'</td></tr>').join('')+'</table>';
+const wip=op.filter(p=>NOW-ms(p.u)<864e5).slice(0,14);
+H+='<h2>Work in progress</h2><div class="sub">Open PRs touched in the last 24 hours.</div><table class="qt"><tr><th>Work</th><th>State</th><th>Last update (UTC)</th></tr>'+wip.map(p=>'<tr><td>'+esc(p.t)+' <a href="'+gu(p.n)+'">#'+p.n+'</a></td><td>'+(p.draft?'draft':'in review')+'</td><td>'+p.u.slice(5,16).replace('T',' ')+'</td></tr>').join('')+'</table>';
+const ev=[['12-11','First PR opened','Rust workspace and first UI, PR #1']].concat(D.rel.filter(r=>r[2]).map(r=>[r[1],'Release '+r[0],'Published on GitHub Releases']),D.ms.filter(m=>m.due).map(m=>[m.due.slice(5),'Milestone due',m.t]),[['01-31','Project deadline','End of January 2027 (extended from 19 to 20 Dec; Mac hardware arrives in January)']]).sort((a,b)=>K(a[0]).localeCompare(K(b[0])));
+H+='<h2>Key events</h2><table class="qt"><tr><th>Date</th><th>Event</th><th>Detail</th></tr>'+ev.map(e=>'<tr><td>'+e[0]+'</td><td>'+esc(e[1])+'</td><td>'+esc(e[2])+'</td></tr>').join('')+'</table>';
+H+='<h2>All pull requests</h2><details><summary style="cursor:pointer;color:#5aa9ff">Show the full PR table ('+TL.length+')</summary><table class="qt"><tr><th>PR</th><th>Title</th><th>Track</th><th>State</th><th>Opened</th><th>Closed</th></tr>'+TL.slice().reverse().map(p=>'<tr><td><a href="'+gu(p.n)+'">#'+p.n+'</a></td><td>'+esc(p.t)+'</td><td><small>'+esc(p.track)+'</small></td><td style="color:'+col[st(p)]+'">'+st(p)+'</td><td>'+p.s.slice(5,16).replace('T',' ')+'</td><td>'+(p.merged||!p.open?p.c.slice(5,16).replace('T',' '):'')+'</td></tr>').join('')+'</table></details>';
+more.innerHTML=H;
+})();
+</script>
+</body></html>

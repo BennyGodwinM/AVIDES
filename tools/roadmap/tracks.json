@@ -1,0 +1,657 @@
+{
+ "deadline": "01-31",
+ "tracks": [
+  {
+   "name": "App: UI, theme, requirements, SU2",
+   "prs": [
+    119,
+    111,
+    112,
+    113,
+    114,
+    115,
+    116,
+    110,
+    108,
+    118,
+    117
+   ],
+   "start": "12-10",
+   "build": "12-15",
+   "verify": "12-17",
+   "docs": "12-18",
+   "dep": [],
+   "note": "Black OLED theme in progress",
+   "cap": 70,
+   "keywords": [
+    "theme",
+    "oled",
+    "requirement",
+    "su2",
+    "cfd",
+    "updater",
+    "far "
+   ]
+  },
+  {
+   "name": "Native Rust optimizer",
+   "prs": [
+    159
+   ],
+   "start": "12-12",
+   "build": "12-15",
+   "verify": "12-16",
+   "docs": "12-17",
+   "dep": [],
+   "note": "Feeds iPad",
+   "keywords": [
+    "acd-opt",
+    "native optimizer",
+    "slsqp"
+   ]
+  },
+  {
+   "name": "Logo and icons",
+   "prs": [
+    145
+   ],
+   "start": "12-12",
+   "build": "12-14",
+   "verify": "12-14",
+   "docs": "12-14",
+   "dep": [],
+   "note": "Feeds Mac and iPad icons",
+   "keywords": [
+    "logo",
+    "icon assets"
+   ]
+  },
+  {
+   "name": "Release, CI and notes",
+   "prs": [
+    144,
+    155
+   ],
+   "start": "12-12",
+   "build": "12-14",
+   "verify": "12-14",
+   "docs": "12-14",
+   "dep": [],
+   "note": "",
+   "keywords": [
+    "release v",
+    "release notes",
+    "ci:"
+   ]
+  },
+  {
+   "name": "User guides",
+   "prs": [
+    136,
+    141
+   ],
+   "start": "12-12",
+   "build": "12-19",
+   "verify": "12-19",
+   "docs": "12-19",
+   "dep": [],
+   "note": "Tracks every feature",
+   "keywords": [
+    "docs:",
+    "docs refresh",
+    "user guide"
+   ]
+  },
+  {
+   "name": "OpenVSP, AVL, XFOIL tools",
+   "prs": [
+    123,
+    149
+   ],
+   "start": "12-12",
+   "build": "12-16",
+   "verify": "12-17",
+   "docs": "12-18",
+   "dep": [],
+   "note": "Includes static stability",
+   "keywords": [
+    "openvsp",
+    "avl",
+    "xfoil",
+    "stability"
+   ],
+   "steps": [
+    [
+     "AVL and XFOIL hooks",
+     "12-12",
+     "12-13",
+     [
+      123
+     ]
+    ],
+    [
+     "OpenVSP hook",
+     "12-13",
+     "12-16",
+     [
+      149
+     ]
+    ],
+    [
+     "Static stability outputs",
+     "12-14",
+     "12-17",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "OpenMDAO analysis tools",
+   "prs": [
+    128,
+    146
+   ],
+   "start": "12-12",
+   "build": "12-16",
+   "verify": "12-17",
+   "docs": "12-18",
+   "dep": [],
+   "note": "",
+   "keywords": [
+    "openmdao",
+    "openaerostruct",
+    "pyoptsparse",
+    "pycycle",
+    "dymos",
+    "openconcept"
+   ],
+   "steps": [
+    [
+     "Framework and OpenAeroStruct",
+     "12-12",
+     "12-15",
+     [
+      128
+     ]
+    ],
+    [
+     "Honest pyOptSparse/IPOPT handling",
+     "12-13",
+     "12-15",
+     [
+      146
+     ]
+    ],
+    [
+     "pyCycle, Dymos, OpenConcept",
+     "12-15",
+     "12-18",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "Design through to OML",
+   "prs": [
+    138,
+    151
+   ],
+   "start": "12-12",
+   "build": "12-17",
+   "verify": "12-18",
+   "docs": "12-18",
+   "dep": [
+    "OpenVSP, AVL, XFOIL tools"
+   ],
+   "note": "Needs OpenVSP",
+   "keywords": [
+    "oml",
+    "outer mold"
+   ],
+   "steps": [
+    [
+     "Core: automatic layout to OML",
+     "12-12",
+     "12-16",
+     [
+      138
+     ]
+    ],
+    [
+     "CLI: acd oml and project table",
+     "12-13",
+     "12-16",
+     [
+      151
+     ]
+    ],
+    [
+     "Exports: 3-view, STEP, IGES, .vsp3, STL",
+     "12-15",
+     "12-18",
+     []
+    ],
+    [
+     "Guided mode in the UI",
+     "12-16",
+     "12-18",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "Rotorcraft and tilt-rotor",
+   "prs": [
+    129
+   ],
+   "start": "12-12",
+   "build": "12-17",
+   "verify": "12-18",
+   "docs": "12-18",
+   "dep": [],
+   "note": "",
+   "keywords": [
+    "rotor",
+    "vtol",
+    "vertical-lift",
+    "tilt"
+   ],
+   "steps": [
+    [
+     "Vertical-lift sizing core and acd vtol",
+     "12-12",
+     "12-15",
+     [
+      129
+     ]
+    ],
+    [
+     "Tilt-rotor and mixed rotor/wing layouts",
+     "12-15",
+     "12-17",
+     []
+    ],
+    [
+     "Mil and FAR/CS 27/29 requirement sets",
+     "12-15",
+     "12-18",
+     []
+    ],
+    [
+     "UI and guide",
+     "12-17",
+     "12-18",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "Mission editor, reviews, scripting",
+   "prs": [
+    134,
+    152,
+    153
+   ],
+   "start": "12-12",
+   "build": "12-16",
+   "verify": "12-17",
+   "docs": "12-18",
+   "dep": [],
+   "note": "",
+   "keywords": [
+    "mission editor",
+    "review package",
+    "scripting",
+    "plugin"
+   ],
+   "steps": [
+    [
+     "Mission editor",
+     "12-12",
+     "12-16",
+     [
+      134
+     ]
+    ],
+    [
+     "PDR/CDR review packages",
+     "12-13",
+     "12-16",
+     [
+      152
+     ]
+    ],
+    [
+     "Python scripting API and plugin SDK",
+     "12-13",
+     "12-17",
+     [
+      153
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Loads, structures, subsystems",
+   "prs": [
+    135,
+    158,
+    157,
+    150,
+    160
+   ],
+   "start": "12-12",
+   "build": "12-17",
+   "verify": "12-18",
+   "docs": "12-18",
+   "dep": [],
+   "note": "",
+   "keywords": [
+    "loads",
+    "gust",
+    "v-n",
+    "structure",
+    "subsystem",
+    "propulsion integration",
+    "noise",
+    "emission"
+   ],
+   "steps": [
+    [
+     "V-n and gust loads",
+     "12-12",
+     "12-15",
+     [
+      135
+     ]
+    ],
+    [
+     "Wing box and fuselage shell",
+     "12-13",
+     "12-16",
+     [
+      158
+     ]
+    ],
+    [
+     "Fuel system and CG travel",
+     "12-13",
+     "12-17",
+     [
+      157
+     ]
+    ],
+    [
+     "Propulsion integration",
+     "12-13",
+     "12-17",
+     [
+      150
+     ]
+    ],
+    [
+     "Noise and emissions",
+     "12-13",
+     "12-17",
+     [
+      160
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Compliance matrix and learning",
+   "prs": [
+    137,
+    154,
+    130
+   ],
+   "start": "12-12",
+   "build": "12-16",
+   "verify": "12-17",
+   "docs": "12-18",
+   "dep": [],
+   "note": "",
+   "keywords": [
+    "compliance",
+    "traceability",
+    "learning",
+    "tutorial"
+   ],
+   "steps": [
+    [
+     "Compliance matrix core",
+     "12-12",
+     "12-15",
+     [
+      137
+     ]
+    ],
+    [
+     "Panel and CLI",
+     "12-13",
+     "12-16",
+     [
+      154
+     ]
+    ],
+    [
+     "Report traceability",
+     "12-13",
+     "12-16",
+     [
+      130
+     ]
+    ],
+    [
+     "In-app learning layer",
+     "12-15",
+     "12-18",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "Aircraft database, uncertainty",
+   "prs": [],
+   "start": "12-13",
+   "build": "12-17",
+   "verify": "12-18",
+   "docs": "12-18",
+   "dep": [],
+   "note": "Just started",
+   "keywords": [
+    "database",
+    "uncertainty",
+    "monte carlo"
+   ]
+  },
+  {
+   "name": "Mac native",
+   "prs": [
+    131,
+    140,
+    142,
+    143,
+    156
+   ],
+   "start": "12-12",
+   "build": "12-17",
+   "verify": "01-20",
+   "docs": "01-25",
+   "dep": [
+    "Logo and icons"
+   ],
+   "note": "Hands-on testing waits for Benny's Mac (January)",
+   "keywords": [
+    "macos",
+    "mac ",
+    "dmg"
+   ],
+   "steps": [
+    [
+     "Foundations: dialogs, config dir, Cmd keys, CI",
+     "12-12",
+     "12-15",
+     [
+      131
+     ]
+    ],
+    [
+     "App bundle and dmg packaging",
+     "12-13",
+     "12-16",
+     [
+      140
+     ]
+    ],
+    [
+     "Bundle SU2, Gmsh, find Homebrew tools",
+     "12-13",
+     "12-16",
+     [
+      142
+     ]
+    ],
+    [
+     "Auto-updater for macOS",
+     "12-13",
+     "12-16",
+     [
+      143
+     ]
+    ],
+    [
+     "Menu bar, system theme, file open",
+     "12-13",
+     "12-17",
+     [
+      156
+     ]
+    ],
+    [
+     "Hands-on Mac test (needs the Mac)",
+     "01-05",
+     "01-20",
+     []
+    ],
+    [
+     "Release and screenshots",
+     "01-20",
+     "01-28",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "iPad app",
+   "prs": [
+    133,
+    139,
+    147,
+    148
+   ],
+   "start": "12-12",
+   "build": "12-18",
+   "verify": "01-24",
+   "docs": "01-28",
+   "dep": [
+    "Native Rust optimizer",
+    "Logo and icons"
+   ],
+   "note": "Simulator work now; device testing in January with Apple hardware",
+   "keywords": [
+    "ipad",
+    "ios",
+    "touch mode"
+   ],
+   "steps": [
+    [
+     "Scaffold: egui on Metal, simulator CI",
+     "12-12",
+     "12-14",
+     [
+      133
+     ]
+    ],
+    [
+     "Touch UI: 44 pt targets, drawer",
+     "12-13",
+     "12-16",
+     [
+      148
+     ]
+    ],
+    [
+     "Native Rust optimizer",
+     "12-13",
+     "12-16",
+     [
+      159
+     ]
+    ],
+    [
+     "In-process OpenMDAO via CPython",
+     "12-13",
+     "12-17",
+     [
+      147
+     ]
+    ],
+    [
+     "SU2 and Gmsh for iOS",
+     "12-13",
+     "12-18",
+     [
+      139
+     ]
+    ],
+    [
+     "Device test and TestFlight notes",
+     "01-12",
+     "01-26",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "QUEUE: aeroelastics, model import, ML surrogates, cloud sync",
+   "prs": [],
+   "start": "12-21",
+   "build": "01-24",
+   "verify": "01-29",
+   "docs": "01-30",
+   "dep": [
+    "Loads, structures, subsystems",
+    "OpenVSP, AVL, XFOIL tools"
+   ],
+   "note": "Queued after current scope",
+   "keywords": [
+    "aeroelastic",
+    "surrogate",
+    "cloud sync",
+    "model import"
+   ],
+   "steps": [
+    [
+     "Wave 1 (priority 1)",
+     "12-21",
+     "01-03",
+     []
+    ],
+    [
+     "Wave 2",
+     "01-04",
+     "01-17",
+     []
+    ],
+    [
+     "Wave 3",
+     "01-18",
+     "01-29",
+     []
+    ]
+   ]
+  }
+ ]
+}
