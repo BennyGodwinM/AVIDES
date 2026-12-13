@@ -45,8 +45,11 @@ jobs:
       - name: Build website, LaTeX and PDF
         run: bash docs/build.sh ${{ github.event_name == 'schedule' && 'site' || 'all' }}
       - name: Generate the roadmap (Gantt chart) page
+        # A GitHub API hiccup must never block a docs PR; push and schedule runs still fail loudly.
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          ROADMAP_LIGHT: ${{ github.event_name == 'pull_request' && '1' || '' }}
         run: python3 tools/roadmap/gen.py docs/_build/html/roadmap
       - uses: actions/upload-artifact@v4
         if: failure()
