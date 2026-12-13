@@ -66,6 +66,9 @@ pub struct Project {
     /// Optional Tier 2 component weight buildup, reported next to the sized result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component_weights: Option<crate::component_weights::ComponentWeights>,
+    /// Optional report-only subsystems first look (`acd subsystems`): fuel, power, thermal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subsystems: Option<crate::subsystems::Subsystems>,
     /// Optional propulsion integration first look (report-only; `acd install`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub installation: Option<crate::propulsion_install::Installation>,
@@ -200,6 +203,7 @@ impl Project {
                 "stability",
                 "aero_buildup",
                 "aero_cfd",
+                "subsystems",
                 "installation",
                 "loads",
                 "survivability",
@@ -220,6 +224,9 @@ impl Project {
         }
         if let Some(cw) = &p.component_weights {
             cw.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(ss) = &p.subsystems {
+            ss.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(st) = &p.stability {
             st.check().map_err(ProjectError::Invalid)?;

@@ -129,6 +129,15 @@ $ acd engines [--json]
 
 Lists the bundled engine catalog: id, name, kind, rated thrust or power, dry thrust, mass and SFC. Use an id in `[propulsion] engine = "<id>"`. See [Engine catalog](../workflow/engine-catalog.md).
 
+(cli-acd-subsystems)=
+### `acd subsystems`
+
+```console
+$ acd subsystems examples/subsystems_light_twin.toml [--json]
+```
+
+Report only. Solves the project, then reports the `[subsystems]` fuel tanks: usable volume against the volume the fuel needs, tank capacity, fuel CG travel as fuel burns, and the book fuel-system weight. See [`[subsystems]`](project-file.md).
+
 (cli-acd-classes)=
 ### `acd classes` and `acd new`
 
