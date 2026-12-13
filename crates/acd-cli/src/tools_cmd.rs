@@ -88,7 +88,7 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
                 .map_err(|e| e.to_string())?;
             if let Some(dir) = deck_only {
                 let deck = acd_tools::tool_for(id)
-                    .build_deck(&model, settings.config(id))
+                    .build_deck_with(&model, settings.config(id), &settings.cfd)
                     .map_err(|e| e.to_string())?;
                 std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
                 deck.write_to(&dir).map_err(|e| e.to_string())?;

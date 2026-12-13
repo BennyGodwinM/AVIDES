@@ -335,7 +335,7 @@ impl State {
             let model = self.build_model(ctx)?;
             let settings = self.settings_with_paths();
             let deck = tool_for(id)
-                .build_deck(&model, settings.config(id))
+                .build_deck_with(&model, settings.config(id), &settings.cfd)
                 .map_err(|e| e.to_string())?;
             let dir = PathBuf::from(self.deck_dir.trim()).join(id.name());
             std::fs::create_dir_all(&dir)
