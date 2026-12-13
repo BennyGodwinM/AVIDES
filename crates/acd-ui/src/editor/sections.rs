@@ -1784,6 +1784,220 @@ pub fn aero_cfd(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     })
 }
 
+// -------------------------------------------------------------------- high lift
+
+/// `[high_lift]`: flap and slat CLmax buildup and flap drag (Raymer Ch. 12); with `from_high_lift` it feeds the constraints.
+pub fn high_lift(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    use acd_core::high_lift::{FlapType, LeDevice};
+    let sum = match &p.high_lift {
+        Some(h) => {
+            let b = h.buildup(p.aero.cl_max_clean);
+            format!(
+                "CLmax TO {:.2} · L {:.2} · flap dCD0 {:.4}{}",
+                b.cl_max_takeoff,
+                b.cl_max_landing,
+                b.flap_cd0_takeoff,
+                if h.from_high_lift { "" } else { " (not used)" }
+            )
+        }
+        None => "off".to_string(),
+    };
+    card(ui, "sec_high_lift", "High-lift system", &sum, false, |ui| {
+        let mut ch = false;
+        if p.high_lift.is_none() {
+            hint(
+                ui,
+                "Estimate the flap and slat CLmax increments and flap drag (Raymer Ch. 12) instead of typing CLmax.",
+            );
+            if ui.button("Add high-lift buildup").clicked() {
+                p.high_lift = Some(Default::default());
+                ch = true;
+            }
+            return ch;
+        }
+        let mut remove = false;
+        if let Some(h) = p.high_lift.as_mut() {
+            grid(ui, "g_high_lift", |ui| {
+                ch |= row(ui, "Use in sizing", "aero.high_lift", |ui| {
+                    ui.checkbox(
+                        &mut h.from_high_lift,
+                        "replace CLmax takeoff and landing, add flap drag",
+                    )
+                    .changed()
+                });
+                ch |= row(ui, "Flap type", "aero.flap_type", |ui| {
+                    pick(
+                        ui,
+                        "hl_flap",
+                        &mut h.flap_type,
+                        &[
+                            (FlapType::None, "none"),
+                            (FlapType::Plain, "plain"),
+                            (FlapType::Split, "split"),
+                            (FlapType::Slotted, "slotted"),
+                            (FlapType::Fowler, "Fowler"),
+                            (FlapType::DoubleSlotted, "double slotted"),
+                            (FlapType::TripleSlotted, "triple slotted"),
+                        ],
+                        150.0,
+                    )
+                });
+                ch |= row(ui, "Flap chord ratio cf/c", "aero.flap_geometry", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/high_lift/flap_chord_ratio",
+                        &mut h.flap_chord_ratio,
+                        spec(U::None, Rule::Frac).typ(0.15, 0.35),
+                    )
+                });
+                ch |= row(ui, "Flap span fraction", "aero.flap_geometry", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/high_lift/flap_span_fraction",
+                        &mut h.flap_span_fraction,
+                        spec(U::None, Rule::Frac).typ(0.4, 0.8),
+                    )
+                });
+                ch |= row(ui, "Flapped area fraction", "aero.flap_geometry", |ui| {
+                    let d = h.flap_span_fraction;
+                    opt_num_note(
+                        ui,
+                        cx,
+                        "/high_lift/flapped_area_fraction",
+                        &mut h.flapped_area_fraction,
+                        d,
+                        spec(U::None, Rule::Frac),
+                        Some("= span fraction"),
+                    )
+                });
+                ch |= row(
+                    ui,
+                    "Deflection, takeoff (deg)",
+                    "aero.flap_geometry",
+                    |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/high_lift/deflection_takeoff_deg",
+                            &mut h.deflection_takeoff_deg,
+                            spec(U::Label("deg"), Rule::NonNeg).typ(10.0, 30.0),
+                        )
+                    },
+                );
+                ch |= row(
+                    ui,
+                    "Deflection, landing (deg)",
+                    "aero.flap_geometry",
+                    |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/high_lift/deflection_landing_deg",
+                            &mut h.deflection_landing_deg,
+                            spec(U::Label("deg"), Rule::NonNeg).typ(30.0, 60.0),
+                        )
+                    },
+                );
+                ch |= row(ui, "Extended chord c'/c", "aero.flap_geometry", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/high_lift/extended_chord_ratio",
+                        &mut h.extended_chord_ratio,
+                        spec(U::None, Rule::Min(1.0)).typ(1.1, 1.4),
+                    )
+                });
+                ch |= row(ui, "Leading-edge device", "aero.le_device", |ui| {
+                    pick(
+                        ui,
+                        "hl_le",
+                        &mut h.le_device,
+                        &[
+                            (LeDevice::None, "none"),
+                            (LeDevice::FixedSlot, "fixed slot"),
+                            (LeDevice::LeFlap, "LE flap"),
+                            (LeDevice::Kruger, "Kruger flap"),
+                            (LeDevice::Slat, "slat"),
+                        ],
+                        150.0,
+                    )
+                });
+                ch |= row(ui, "LE span fraction", "aero.le_device", |ui| {
+                    let d = h.area_fraction();
+                    opt_num_note(
+                        ui,
+                        cx,
+                        "/high_lift/le_span_fraction",
+                        &mut h.le_span_fraction,
+                        d,
+                        spec(U::None, Rule::Frac),
+                        Some("= flapped area"),
+                    )
+                });
+                ch |= row(ui, "Quarter-chord sweep (deg)", "aero.flap_sweep", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/high_lift/sweep_deg",
+                        &mut h.sweep_deg,
+                        spec(U::Label("deg"), Rule::Any).typ(0.0, 45.0),
+                    )
+                });
+                ch |= row(ui, "Hinge-line sweep (deg)", "aero.flap_sweep", |ui| {
+                    let d = h.sweep_deg;
+                    opt_num_note(
+                        ui,
+                        cx,
+                        "/high_lift/hinge_sweep_deg",
+                        &mut h.hinge_sweep_deg,
+                        d,
+                        spec(U::Label("deg"), Rule::Any),
+                        Some("= quarter-chord sweep"),
+                    )
+                });
+                ch |= row(ui, "Section CLmax", "aero.flap_sweep", |ui| {
+                    opt_num_note(
+                        ui,
+                        cx,
+                        "/high_lift/cl_max_section",
+                        &mut h.cl_max_section,
+                        1.6,
+                        spec(U::None, Rule::Pos).typ(1.2, 2.0),
+                        Some("use CLmax clean from Aerodynamics"),
+                    )
+                });
+            });
+            let b = h.buildup(p.aero.cl_max_clean);
+            hint(
+                ui,
+                format!(
+                    "Buildup: clean {:.2} + flap {:.2} / {:.2} + LE {:.2} gives CLmax takeoff {:.2}, landing {:.2}. Flap drag dCD0 {:.4} (takeoff), {:.4} (landing).",
+                    b.cl_max_clean,
+                    b.flap_dcl_max_takeoff,
+                    b.flap_dcl_max_landing,
+                    b.le_dcl_max,
+                    b.cl_max_takeoff,
+                    b.cl_max_landing,
+                    b.flap_cd0_takeoff,
+                    b.flap_cd0_landing
+                ),
+            );
+            remove = ui.button("Remove high-lift buildup").clicked();
+        }
+        if remove {
+            p.high_lift = None;
+            ch = true;
+        }
+        hint(
+            ui,
+            "With 'Use in sizing' on, Aerodynamics delta CD0 takeoff should hold gear and other drag only: the flap drag is added.",
+        );
+        ch
+    })
+}
+
 // -------------------------------------------------------------------- cost
 
 /// `[mdo.cost]`: inputs of the Raymer DAPCA IV program-cost estimate (Ch. 18).

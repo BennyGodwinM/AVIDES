@@ -17,6 +17,7 @@ presets
 requirements-presets
 program-cost
 engine-catalog
+high-lift
 ```
 
 The workflow below is the same whether you use the command line or the app. Each step links to a
