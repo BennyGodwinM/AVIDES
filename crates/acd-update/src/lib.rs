@@ -3,8 +3,10 @@
 //! Flow: `check` asks the GitHub API for the latest release and compares semantic versions; the
 //! caller shows the release notes and the integrity status; only when the user accepts does
 //! `download_verified` fetch the asset and check it against the release's `SHA256SUMS.txt`, and
-//! `apply` hand over to a small PowerShell helper that waits for this process to exit, installs
-//! (MSI for installed copies, zip extraction for portable ones) and restarts the app.
+//! `apply` hand over to a small helper that waits for this process to exit, installs and restarts
+//! the app. On Windows that is a PowerShell script (MSI for installed copies, zip extraction for
+//! portable ones); on macOS it is a shell script that mounts the release's disk image and replaces
+//! the `.app` bundle.
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -55,7 +57,12 @@ pub struct Release {
 pub enum Kind {
     Msi,
     Zip,
+    /// macOS disk image containing the `.app` bundle.
+    Dmg,
 }
+
+/// Name of the app bundle inside the disk image.
+pub const APP_BUNDLE: &str = "AVIDES.app";
 
 impl Release {
     pub fn version(&self) -> Option<(u64, u64, u64)> {
@@ -68,13 +75,26 @@ impl Release {
         self.assets.iter().find(|a| a.name.ends_with(suffix))
     }
     pub fn asset_for(&self, kind: Kind) -> Option<&Asset> {
+        self.asset_for_arch(kind, std::env::consts::ARCH)
+    }
+    /// Like `asset_for` but for an explicit CPU architecture (`std::env::consts::ARCH` values).
+    pub fn asset_for_arch(&self, kind: Kind, arch: &str) -> Option<&Asset> {
         self.asset(match kind {
             Kind::Msi => "-windows-x64.msi",
             Kind::Zip => "-windows-x64.zip",
+            Kind::Dmg => dmg_suffix(arch),
         })
     }
     pub fn sums(&self) -> Option<&Asset> {
         self.asset("SHA256SUMS.txt")
+    }
+}
+
+/// Release asset suffix of the macOS disk image for `arch`: Apple silicon gets arm64, all else x64.
+pub fn dmg_suffix(arch: &str) -> &'static str {
+    match arch {
+        "aarch64" | "arm64" => "-macos-arm64.dmg",
+        _ => "-macos-x64.dmg",
     }
 }
 
@@ -194,8 +214,23 @@ pub fn download_verified(
     Ok(dest)
 }
 
-/// MSI when this exe lives under Program Files (installed copy), zip otherwise (portable copy).
+/// The `.app` bundle that contains `exe` (".../X.app/Contents/MacOS/bin"), if it runs from one.
+pub fn bundle_path(exe: &Path) -> Option<PathBuf> {
+    let macos = exe.parent()?;
+    let contents = macos.parent()?;
+    let app = contents.parent()?;
+    let is_bundle = macos.file_name()? == "MacOS"
+        && contents.file_name()? == "Contents"
+        && app.extension().is_some_and(|e| e == "app");
+    is_bundle.then(|| app.to_path_buf())
+}
+
+/// Disk image on macOS (bundle or bare binary); on Windows MSI when this exe lives under
+/// Program Files (installed copy), zip otherwise (portable copy).
 pub fn install_kind(exe: &Path) -> Kind {
+    if cfg!(target_os = "macos") || bundle_path(exe).is_some() {
+        return Kind::Dmg;
+    }
     let s = exe
         .to_string_lossy()
         .to_ascii_lowercase()
@@ -207,10 +242,45 @@ pub fn install_kind(exe: &Path) -> Kind {
     }
 }
 
-/// PowerShell that waits for `pid` to exit, installs `pkg`, then restarts `exe`.
+fn sh_quote(p: &Path) -> String {
+    format!("'{}'", p.display().to_string().replace('\'', "'\\''"))
+}
+
+/// POSIX shell script that waits for `pid`, mounts `dmg`, replaces `<dest_dir>/APP_BUNDLE` with
+/// the bundle from the image, clears quarantine, detaches and relaunches the app with `open`.
+pub fn dmg_helper_script(dmg: &Path, dest_dir: &Path, pid: u32) -> String {
+    let dest = PathBuf::from(format!("{}/{APP_BUNDLE}", dest_dir.display()));
+    format!(
+        "#!/bin/sh\n\
+         set -eu\n\
+         DMG={dmg}\n\
+         DEST={dest}\n\
+         i=0\n\
+         while kill -0 {pid} 2>/dev/null && [ \"$i\" -lt 120 ]; do sleep 1; i=$((i+1)); done\n\
+         MNT=$(mktemp -d /tmp/acd-update-mnt.XXXXXX)\n\
+         hdiutil attach -nobrowse -readonly -mountpoint \"$MNT\" \"$DMG\" >/dev/null\n\
+         trap 'hdiutil detach \"$MNT\" -quiet || hdiutil detach -force \"$MNT\" -quiet; rmdir \"$MNT\" 2>/dev/null || true' EXIT\n\
+         rm -rf \"$DEST.new\"\n\
+         ditto \"$MNT/{app}\" \"$DEST.new\"\n\
+         xattr -dr com.apple.quarantine \"$DEST.new\" 2>/dev/null || true\n\
+         rm -rf \"$DEST\"\n\
+         mv \"$DEST.new\" \"$DEST\"\n\
+         open \"$DEST\"\n",
+        dmg = sh_quote(dmg),
+        dest = sh_quote(&dest),
+        app = APP_BUNDLE,
+    )
+}
+
+/// Helper script that waits for `pid` to exit, installs `pkg`, then restarts `exe`. For `Dmg`
+/// the script is shell and `install_dir` is the folder that holds the `.app`.
 pub fn helper_script(kind: Kind, pkg: &Path, install_dir: &Path, exe: &Path, pid: u32) -> String {
+    if kind == Kind::Dmg {
+        return dmg_helper_script(pkg, install_dir, pid);
+    }
     let q = |p: &Path| p.display().to_string().replace('\'', "''");
     let install = match kind {
+        Kind::Dmg => unreachable!(),
         Kind::Msi => format!(
             "Start-Process msiexec -ArgumentList '/i','\"{}\"','/passive','/norestart' -Wait -Verb RunAs",
             q(pkg)
@@ -230,9 +300,27 @@ pub fn helper_script(kind: Kind, pkg: &Path, install_dir: &Path, exe: &Path, pid
     )
 }
 
+fn writable_dir(d: &Path) -> bool {
+    let probe = d.join(format!(".acd-write-test-{}", std::process::id()));
+    let ok = fs::File::create(&probe).is_ok();
+    let _ = fs::remove_file(&probe);
+    ok
+}
+
+/// Folder the new `.app` goes into: next to the running bundle if writable, else /Applications.
+pub fn mac_install_dir(exe: &Path) -> Option<PathBuf> {
+    let beside = bundle_path(exe).and_then(|b| b.parent().map(Path::to_path_buf));
+    beside
+        .filter(|d| writable_dir(d))
+        .or_else(|| Some(PathBuf::from("/Applications")).filter(|d| writable_dir(d)))
+}
+
 /// Launch the installer helper. The caller must exit the app right afterwards.
 pub fn apply(kind: Kind, pkg: &Path) -> Result<()> {
     let exe = std::env::current_exe().map_err(|e| err("cannot locate exe", e))?;
+    if kind == Kind::Dmg {
+        return apply_dmg(pkg, &exe);
+    }
     let dir = exe.parent().unwrap_or(Path::new(".")).to_path_buf();
     let ps1 = pkg.with_extension("update.ps1");
     fs::write(
@@ -242,7 +330,7 @@ pub fn apply(kind: Kind, pkg: &Path) -> Result<()> {
     .map_err(|e| err("cannot write update script", e))?;
     if !cfg!(windows) {
         return Err(Error(format!(
-            "automatic install is Windows-only; the verified download is at {}",
+            "automatic install is not available on this platform; the verified download is at {}",
             pkg.display()
         )));
     }
@@ -256,6 +344,38 @@ pub fn apply(kind: Kind, pkg: &Path) -> Result<()> {
             "-File",
         ])
         .arg(&ps1)
+        .spawn()
+        .map_err(|e| err("cannot start updater", e))?;
+    Ok(())
+}
+
+/// macOS: run the shell helper, or open the disk image for a manual drag-install when no
+/// writable install folder exists.
+fn apply_dmg(dmg: &Path, exe: &Path) -> Result<()> {
+    if !cfg!(target_os = "macos") {
+        return Err(Error(format!(
+            "automatic install is not available on this platform; the verified download is at {}",
+            dmg.display()
+        )));
+    }
+    let Some(dest) = mac_install_dir(exe) else {
+        std::process::Command::new("open")
+            .arg(dmg)
+            .spawn()
+            .map_err(|e| err("cannot open the disk image", e))?;
+        return Err(Error(
+            "no writable install folder; the disk image is open, drag the app to Applications"
+                .into(),
+        ));
+    };
+    let sh = dmg.with_extension("update.sh");
+    fs::write(&sh, dmg_helper_script(dmg, &dest, std::process::id()))
+        .map_err(|e| err("cannot write update script", e))?;
+    std::process::Command::new("/bin/sh")
+        .arg(&sh)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
         .spawn()
         .map_err(|e| err("cannot start updater", e))?;
     Ok(())
@@ -284,8 +404,13 @@ impl Default for Settings {
 }
 
 fn settings_path() -> Option<PathBuf> {
-    let base = std::env::var_os("APPDATA")
-        .map(PathBuf::from)
+    let mac = || {
+        std::env::var_os("HOME")
+            .map(|h| PathBuf::from(h).join("Library").join("Application Support"))
+            .filter(|_| cfg!(target_os = "macos"))
+    };
+    let base = mac()
+        .or_else(|| std::env::var_os("APPDATA").map(PathBuf::from))
         .or_else(|| std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from))
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
     Some(base.join("acd").join("update.json"))
@@ -333,14 +458,19 @@ mod tests {
     }
     #[test]
     fn kinds_and_script() {
-        assert_eq!(
-            install_kind(Path::new(r"C:\Program Files\ACD\acd.exe")),
-            Kind::Msi
-        );
-        assert_eq!(
-            install_kind(Path::new(r"C:\Users\b\acd\acd.exe")),
-            Kind::Zip
-        );
+        if cfg!(target_os = "macos") {
+            // On macOS every copy updates from the disk image.
+            assert_eq!(install_kind(Path::new("/Applications/acd-ui")), Kind::Dmg);
+        } else {
+            assert_eq!(
+                install_kind(Path::new(r"C:\Program Files\ACD\acd.exe")),
+                Kind::Msi
+            );
+            assert_eq!(
+                install_kind(Path::new(r"C:\Users\b\acd\acd.exe")),
+                Kind::Zip
+            );
+        }
         let s = helper_script(
             Kind::Zip,
             Path::new("a.zip"),
@@ -349,6 +479,55 @@ mod tests {
             7,
         );
         assert!(s.contains("Wait-Process -Id 7") && s.contains("Expand-Archive"));
+    }
+    #[test]
+    fn dmg_asset_by_arch() {
+        let r: Release = serde_json::from_str(
+            r#"{"tag_name":"v1.0.0","assets":[{"name":"acd-v1.0.0-macos-arm64.dmg","browser_download_url":"a"},{"name":"acd-v1.0.0-macos-x64.dmg","browser_download_url":"x"},{"name":"acd-v1.0.0-windows-x64.msi","browser_download_url":"m"}]}"#,
+        )
+        .unwrap();
+        let url = |arch| {
+            r.asset_for_arch(Kind::Dmg, arch)
+                .unwrap()
+                .browser_download_url
+                .clone()
+        };
+        assert_eq!(url("aarch64"), "a");
+        assert_eq!(url("x86_64"), "x");
+        assert_eq!(
+            r.asset_for_arch(Kind::Msi, "aarch64")
+                .unwrap()
+                .browser_download_url,
+            "m"
+        );
+    }
+    #[test]
+    fn bundle_detection() {
+        let exe = Path::new("/Applications/AVIDES.app/Contents/MacOS/acd-ui");
+        assert_eq!(
+            bundle_path(exe),
+            Some(PathBuf::from("/Applications/AVIDES.app"))
+        );
+        assert_eq!(install_kind(exe), Kind::Dmg);
+        assert_eq!(bundle_path(Path::new("/usr/local/bin/acd-ui")), None);
+    }
+    #[test]
+    fn dmg_script() {
+        let s = helper_script(
+            Kind::Dmg,
+            Path::new("/tmp/it's/a.dmg"),
+            Path::new("/Users/b/Apps"),
+            Path::new("/ignored"),
+            42,
+        );
+        assert!(s.starts_with("#!/bin/sh"));
+        assert!(s.contains("kill -0 42"));
+        assert!(s.contains("hdiutil attach -nobrowse -readonly"));
+        assert!(s.contains("DMG='/tmp/it'\\''s/a.dmg'"));
+        assert!(s.contains("DEST='/Users/b/Apps/AVIDES.app'"));
+        assert!(s.contains("xattr -dr com.apple.quarantine"));
+        assert!(s.contains("ditto "));
+        assert!(s.trim_end().ends_with("open \"$DEST\""));
     }
     #[test]
     fn release_assets() {
