@@ -41,7 +41,8 @@ ACD_PBS_ARCH="$PBS" "$ROOT/python/bundle_macos.sh" "$APP/Contents/Resources"
 
 # --- Optional: SU2 / Gmsh (written by a separate change; skipped when the script is absent) ---
 if [ -x "$HERE/bundle-tools.sh" ]; then
-  "$HERE/bundle-tools.sh" "$APP/Contents/Resources" "$PBS"
+  # bundle-tools.sh takes arm64 | x86_64.
+  "$HERE/bundle-tools.sh" "$APP/Contents/Resources" "$([ "$PBS" = aarch64 ] && echo arm64 || echo x86_64)"
 fi
 # --- end optional step ---
 
