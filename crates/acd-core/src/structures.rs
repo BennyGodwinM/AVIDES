@@ -31,8 +31,7 @@
 use serde::{Deserialize, Serialize};
 
 const G0: f64 = 9.80665;
-const LB: f64 = 0.453_592_37;
-const PSI: f64 = 6894.757_293_168;
+const PSI: f64 = 6_894.757_293_168;
 const N_PANELS: usize = 400;
 
 /// `[structures]` project section. Every field has a default.
@@ -432,6 +431,7 @@ impl StructuresSpec {
 mod tests {
     use super::*;
     const FT: f64 = 0.3048;
+    const LB: f64 = 0.453_592_37;
 
     /// Nicolai Ex. 19.2, Part 2: HAARP wing, L = 64,370 lb, b = 269 ft, taper 0.35. The book
     /// tabulates 326.3 lb/ft at the midpanel y = 3.80 ft (Table 19.3).
@@ -509,11 +509,7 @@ mod tests {
             ..Default::default()
         };
         // Hoop: 2 * 58.6 kPa * 1.75 m / 517 MPa = 0.397 mm; bending of a light airframe is thinner.
-        let f = s
-            .size(20_000.0, 60.0, Some(1.5))
-            .unwrap()
-            .fuselage
-            .unwrap();
+        let f = s.size(20_000.0, 60.0, Some(1.5)).unwrap().fuselage.unwrap();
         assert_eq!(f.governs, "pressure");
         assert!(
             (f.t_pressure_mm - 0.397).abs() < 0.01,
