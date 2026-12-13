@@ -131,6 +131,66 @@ FAR25_UREF_FT = ((0.0, 56.0), (15_000.0, 44.0), (60_000.0, 20.86))
 FAR25_H_MIN_FT = 30.0
 FAR25_H_MAX_FT = 350.0
 FAR25_H_STEPS = 32
+FAR25_SIGMA_FT = ((0.0, 90.0), (24_000.0, 79.0), (60_000.0, 79.0))
+FAR25_TURB_L_FT = 2500.0
+VK_K = 1.339
+TURB_N = 1400
+TURB_X_MIN = 1e-6
+TURB_X_MAX = 1e8
+CONTINUOUS_GUSTS = ("far25_continuous", "far25_envelope")
+
+
+def far25_sigma_ref_ms(alt_m: float) -> float:
+    """``loads::far25_sigma_ref_ms``: 14 CFR 25.341(b)(3)(i) U_sigma_ref (m/s TAS), VB to VC."""
+    h = alt_m / FT
+    (h0, u0), (h1, u1), (_, u2) = FAR25_SIGMA_FT
+    if h <= h0:
+        u = u0
+    elif h < h1:
+        u = u0 + (u1 - u0) * (h - h0) / (h1 - h0)
+    else:
+        u = u2
+    return u * FT
+
+
+def far25_sigma_ms(ld: dict, v, vc, vd):
+    """``loads::far25_sigma_ms``: U_sigma (m/s TAS): U_sigma_ref F_g to VC, half at VD."""
+    alt = ld["gust_altitude_m"]
+    u = far25_sigma_ref_ms(alt) * far25_fg(ld, alt)
+    if _re(v) <= _re(vc):
+        return u + 0.0 * v
+    t = (v - vc) / (vd - vc)
+    t = t if _re(t) < 1.0 else 1.0 + 0.0 * t
+    return u * (1.0 - 0.5 * t)
+
+
+def von_karman_phi(omega, l):
+    """``loads::von_karman_phi``: normalized von Karman PSD per rad/length (integral 0..inf is 1)."""
+    x = VK_K * l * omega
+    return l / np.pi * (1.0 + 8.0 / 3.0 * x * x) / (1.0 + x * x) ** (11.0 / 6.0)
+
+
+def rms_response_sq(h2, l):
+    """``loads::rms_response_sq``: ``A^2 = int h2(Omega) Phi(Omega) dOmega`` of 25.341(b)(2).
+
+    ``h2`` maps an array of spatial frequencies (rad/length) to ``|H|^2`` (complex-step safe: no
+    ``abs``). Trapezoid rule on a log grid of ``x = 1.339 L Omega`` plus the analytic tail.
+    """
+    lx0, lx1 = np.log(TURB_X_MIN), np.log(TURB_X_MAX)
+    dl = (lx1 - lx0) / TURB_N
+    x = np.exp(lx0 + dl * np.arange(TURB_N + 1))
+    om = x / (VK_K * l)
+    f = h2(om) * von_karman_phi(om, l) * om
+    total = (np.sum(f) - 0.5 * (f[0] + f[-1])) * dl
+    om_max = TURB_X_MAX / (VK_K * l)
+    tail = 4.0 / (np.pi * VK_K) * TURB_X_MAX ** (-2.0 / 3.0)
+    return total + h2(np.array([om_max]))[0] * tail
+
+
+def turb_a1(ws, a, rho, l_m):
+    """``loads::turb_a1``: heave-only rigid response ``A = a1 V`` (rms load factor per m/s TAS gust)."""
+    lam = 2.0 * ws / (G0 * rho * a)
+    return np.sqrt(rms_response_sq(lambda om: om * om / (G0 * G0 * (1.0 + lam * lam * om * om)), l_m))
 
 
 def far25_uref_ms(alt_m: float) -> float:
@@ -189,10 +249,31 @@ def _far25_ude_ms(ld: dict, v, vc, vd):
     return far25_critical(u, far25_fg(ld, alt))[0]
 
 
+def _gust_dn(ld: dict, v, vb, vc, vd, kg, a, ws, a1):
+    """``LoadsSpec::gust_dn``: positive gust load factor increment at equivalent airspeed ``v``."""
+    gust = ld["gust"]
+
+    def discrete(u):
+        return kg * RHO0 * u * v * a / (2.0 * ws)
+
+    def turb():
+        rho = _isa_density(ld["gust_altitude_m"])
+        return a1 * v * np.sqrt(RHO0 / rho) * far25_sigma_ms(ld, v, vc, vd)
+
+    if gust == "far25_continuous":
+        return turb()
+    if gust == "far25_envelope":
+        d, t = discrete(_far25_ude_ms(ld, v, vc, vd)), turb()
+        return d if _re(d) > _re(t) else t
+    return discrete(_ude(ld, v, vb, vc, vd))
+
+
 def _ude(ld: dict, v, vb, vc, vd):
     """``LoadsSpec::ude``: gust velocity of the spec's profile."""
-    if ld["gust"] == "far25":
+    if ld["gust"] in ("far25", "far25_envelope"):
         return _far25_ude_ms(ld, v, vc, vd)
+    if ld["gust"] == "far25_continuous":
+        return far25_sigma_ms(ld, v, vc, vd)
     return _ude_ms(ld["gust"], ld["gust_altitude_m"], v, vb, vc, vd)
 
 
@@ -239,13 +320,14 @@ def gust_limit(ld: dict, w0, ws, cl_max):
     mu = 2.0 * ws / (rho * chord * a * G0)
     kg = 0.88 * mu / (5.3 + mu)
     qa = 0.5 * RHO0 * cl_max / ws
-    u_b = _ude(ld, 0.0, 1.0, vc, vd)
-    qb = kg * RHO0 * u_b * a / (2.0 * ws)
+    a1 = turb_a1(ws, a, rho, FAR25_TURB_L_FT * FT) if ld["gust"] in CONTINUOUS_GUSTS else None
+    # The gust line is linear in v up to VC for every profile: its slope is the value at 1 m/s.
+    qb = _gust_dn(ld, 1.0, 1.0, vc, vd, kg, a, ws, a1)
     v_root = (qb + np.sqrt(qb * qb + 4.0 * qa)) / (2.0 * qa)
     vb = v_root if _re(v_root) < vc else vc + 0.0 * v_root
 
     def dn(v):
-        return kg * RHO0 * _ude(ld, v, vb, vc, vd) * v * a / (2.0 * ws)
+        return _gust_dn(ld, v, vb, vc, vd, kg, a, ws, a1)
 
     g_pos = None
     for x in (1.0 + dn(vb), 1.0 + dn(vc), 1.0 + dn(vd)):

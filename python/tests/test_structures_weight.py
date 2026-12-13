@@ -154,3 +154,45 @@ def test_far25_inputs_are_validated():
     bad["loads"]["gust"] = "mil8861"
     with pytest.raises(ProjectError, match="far25"):
         normalise(bad)
+
+
+def test_von_karman_psd_limits_and_normalization():
+    """25.341(b)(2): Phi(0) = L/pi, slope -5/3, integral 0..inf = 1 (matches the Rust tests)."""
+    l = st.FAR25_TURB_L_FT * 0.3048
+    assert st.von_karman_phi(0.0, l) == pytest.approx(l / np.pi, rel=1e-12)
+    slope = np.log(st.von_karman_phi(10.0, l) / st.von_karman_phi(1.0, l)) / np.log(10.0)
+    assert slope == pytest.approx(-5.0 / 3.0, abs=1e-3)
+    assert st.rms_response_sq(lambda om: np.ones_like(om), l) == pytest.approx(1.0, abs=2e-5)
+    assert st.rms_response_sq(lambda om: 4.0 * np.ones_like(om), 100.0) == pytest.approx(4.0, abs=8e-5)
+
+
+def test_turbulence_intensity_profile_and_heave_worked_number():
+    ft = 0.3048
+    assert st.far25_sigma_ref_ms(0.0) / ft == pytest.approx(90.0)
+    assert st.far25_sigma_ref_ms(12_000.0 * ft) / ft == pytest.approx(84.5)
+    assert st.far25_sigma_ref_ms(24_000.0 * ft) / ft == pytest.approx(79.0)
+    assert st.far25_sigma_ref_ms(60_000.0 * ft) / ft == pytest.approx(79.0)
+    ld = {"gust_altitude_m": 0.0, "mlw_ratio": None, "mzfw_ratio": None, "max_operating_altitude_m": None}
+    assert st.far25_sigma_ms(ld, 84.0, 60.0, 84.0) / ft == pytest.approx(45.0)
+    assert st.far25_sigma_ms(ld, 72.0, 60.0, 84.0) / ft == pytest.approx(67.5)
+    # Worked number (scipy quad of the same integral): a1 = 9.2224e-4, bound 1/(g lam) = 2.5521e-3.
+    a1 = st.turb_a1(1200.0, 5.0, 1.225, st.FAR25_TURB_L_FT * ft)
+    assert a1 == pytest.approx(9.2224e-4, abs=2e-8)
+    assert a1 * 60.0 * 90.0 * ft == pytest.approx(1.518, abs=2e-3)
+
+
+@pytest.mark.parametrize("gust", ["far25_continuous", "far25_envelope"])
+def test_continuous_turbulence_limit_is_complex_step_safe(gust):
+    _, p = _load("structures_sizing_far25_continuous")
+    ld = dict(p["structures_sizing"]["loads"])
+    assert ld["gust"] == "far25_continuous"
+    ld["gust"] = gust
+    n = st.gust_limit(ld, 1000.0, 700.0, 1.4)
+    assert n > ld["n_max"]
+    h = 1e-40
+    cs = st.gust_limit(ld, 1000.0 + 1j * h * 1000.0, 700.0, 1.4).imag / (h * 1000.0)
+    fd = (st.gust_limit(ld, 1000.0 * (1 + 1e-6), 700.0, 1.4) - st.gust_limit(ld, 1000.0 * (1 - 1e-6), 700.0, 1.4)) / 2e-3
+    assert cs == pytest.approx(fd, rel=1e-5)
+    if gust == "far25_envelope":
+        lim = [st.gust_limit(dict(ld, gust=g), 1000.0, 700.0, 1.4) for g in ("far25", "far25_continuous")]
+        assert n == pytest.approx(max(lim))
