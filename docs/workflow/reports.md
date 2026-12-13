@@ -76,6 +76,7 @@ files do not.
 | `solution.json` | Everything from the Rust engine: curve, surface, design point, per-constraint margins | Your own scripts and plots |
 | `curve.csv` | Wing loading, required loading, driving constraint, objective along the envelope | Plotting the diagram in Excel or Python |
 | `surface.csv` | The objective over the (W/S, loading) grid | 3D plots; empty where infeasible |
+| `design_checks.csv` | Every section check: section, name, value, range, pass/warn/fail ([design checks](design-checks.md)) | Spreadsheet review, CI gating |
 | `mdo.json` | Everything from the optimizer, including every sensitivity | Programmatic post-processing |
 | `mdo_constraints.csv` | Each constraint: value, active flag, multiplier, margin | Tables in reports |
 | `mdo_sensitivities.csv` | Each input: derivative and elasticity | Tornado charts |

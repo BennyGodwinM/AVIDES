@@ -73,6 +73,9 @@ enum Cmd {
         /// Add an uncertainty study (the project's `[uncertainty]` inputs, else the standard distributions) to the XLSX report.
         #[arg(long)]
         uncertainty: bool,
+        /// Exit with status 1 when any design check fails (reports are still written first).
+        #[arg(long)]
+        strict: bool,
     },
     /// Size a rotorcraft, tiltrotor, lift+cruise or multicopter project (vertical lift).
     Vtol {
@@ -1182,6 +1185,7 @@ fn run(cli: Cli) -> Result<(), String> {
             full,
             trades,
             uncertainty,
+            strict,
         } => {
             let format = if full {
                 Some(match format {
@@ -1512,6 +1516,16 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
             }
+            if !s.design_checks.is_empty() {
+                let t = s.design_checks.tally();
+                println!(
+                    "\nDesign checks: {} pass, {} warn, {} fail",
+                    t.pass, t.warn, t.fail
+                );
+                for c in s.design_checks.failing() {
+                    println!("  ! {}", acd_core::checks::DesignChecks::line(c));
+                }
+            }
             let out_dir = out.clone();
             if let Some(dir) = out.filter(|_| format.is_none()) {
                 fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -1531,6 +1545,9 @@ fn run(cli: Cli) -> Result<(), String> {
                 }
                 w("curve.csv", curve_csv(&s))?;
                 w("surface.csv", surface_csv(&s))?;
+                if !s.design_checks.is_empty() {
+                    w("design_checks.csv", s.design_checks.csv())?;
+                }
                 if let Some(perf) = &s.performance {
                     if let Some(pr) = &perf.payload_range {
                         w("payload_range.csv", pr.csv())?;
@@ -1540,7 +1557,7 @@ fn run(cli: Cli) -> Result<(), String> {
                     }
                 }
                 println!(
-                    "wrote report.html, solution.json, curve.csv, surface.csv (and payload_range.csv, ps_map.csv when charts exist) to {}",
+                    "wrote report.html, solution.json, curve.csv, surface.csv (and design_checks.csv, payload_range.csv, ps_map.csv when charts exist) to {}",
                     dir.display()
                 );
             }
@@ -1587,6 +1604,12 @@ fn run(cli: Cli) -> Result<(), String> {
             // Reports are still written (with no design point) so the failure can be inspected.
             if let Some(e) = infeasible {
                 return Err(e);
+            }
+            if strict && s.design_checks.has_failures() {
+                return Err(format!(
+                    "{} design check(s) failed (--strict)",
+                    s.design_checks.tally().fail
+                ));
             }
             Ok(())
         }

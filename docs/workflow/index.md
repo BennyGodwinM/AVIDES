@@ -6,6 +6,7 @@
 from-requirements
 choosing-inputs
 reading-results
+design-checks
 optimizing
 explain-mdo
 trades
