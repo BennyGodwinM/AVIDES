@@ -1,0 +1,19 @@
+# Tools status
+
+Which external programs ship with AVIDES, which you install yourself, and how far each has been checked.
+Nothing runs unless you ask. A program on `PATH` or set under `[tools.<name>]` is preferred over a bundled one.
+Each tool has a timeout (`timeout_s`, default 600 s) and can be cancelled; a failure returns the tool's log.
+
+| Tool | Windows installer | You install it | Licence note | Maturity |
+|---|---|---|---|---|
+| SU2, Gmsh | Bundled (optional feature) | Or point to your own | Each program's licence file sits beside its executable | Partly verified |
+| AVL, XFOIL | Bundled | Or point to your own | GPL v2 or later; sources are linked in `THIRD-PARTY-AVL-XFOIL.txt` | Verified against real runs |
+| OpenVSP | No | Yes | Own licence (NASA Open Source); not redistributed | Partly verified (script not run against the program) |
+| MYSTRAN, CalculiX | No | Yes | Own licences; not redistributed | Partly verified |
+| ASWING | No | Yes | Distributed by its author; not redistributed | Partly verified |
+| DUST, MBDyn | No | Yes | Own licences; not redistributed | Template deck only |
+| Python, OpenMDAO | Bundled (optional feature) | Or any Python 3 with `python/requirements.txt` | Permissive licences | Verified in CI |
+
+AVIDES itself is MIT licensed. The bundled GPL programs run as separate processes; they are not linked into AVIDES.
+See the [external tools](../external-tools/index.md) pages for setup and the [status page](../development/status.md)
+for feature badges.

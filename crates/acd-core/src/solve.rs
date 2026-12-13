@@ -696,6 +696,9 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         surface,
         design,
     };
+    for r in crate::infeasible::why(&sol) {
+        sol.notes.push(format!("No feasible design: {r}"));
+    }
     sol.depth = crate::depth::analyse(p, &sol);
     match materials_report(p, &sol) {
         Some(Ok(r)) => sol.materials = Some(r),
