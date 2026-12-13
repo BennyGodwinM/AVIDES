@@ -202,6 +202,26 @@ Weight and balance, report only (CLI, HTML report with the CG envelope plot, JSO
 | `[[balance.crew]]`, `[[balance.payload]]` | `fraction` of `masses.payload` or absolute `mass`, plus a station |
 | `[[balance.fuel_tank]]` | Tanks in burn order: `fraction` of the sized fuel, plus a station |
 
+## `[solar]` (optional)
+
+Solar and HALE UAV energy balance at cruise power, report only (CLI, HTML report, JSON, `solar.csv`). See [Solar and HALE energy balance](../workflow/solar.md) and `examples/solar_hale_uav.toml`.
+
+| Key | Meaning |
+|---|---|
+| `latitude_deg`, `day_of_year` | Sun position (default 0 deg, day 172) |
+| `altitude`, `speed` | Cruise altitude (default 20 km) and true airspeed (required) |
+| `wing_area_m2`, `mass` | Override the sized wing area and takeoff mass |
+| `cell_coverage`, `cell_efficiency`, `array_efficiency` | Cells over wing area (0.75), cell efficiency at 1000 W/m2 (0.22), wiring and tracker efficiency (0.92) |
+| `clear_sky_transmittance` | Beam transmittance for one sea-level air mass (0.76) |
+| `array_mass_per_area` | kg/m2 of covered area including installation (0.6) |
+| `battery_specific_energy`, `battery_round_trip`, `battery_usable_fraction` | 250 Wh/kg, 0.92, 0.90 |
+| `battery_mass` | Fitted battery; omitted: sized for the night |
+| `drive_efficiency` | Battery to thrust power (0.72) |
+| `payload_power_w`, `avionics_power_w` | Constant electrical loads |
+| `required_margin` | Required surplus over battery discharge (1.05) |
+
+All defaults are placeholders.
+
 ## Optional tables for higher fidelity
 
 | Table | Purpose |

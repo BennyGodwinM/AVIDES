@@ -106,6 +106,9 @@ pub struct Project {
     /// (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub balance: Option<crate::balance::BalanceInputs>,
+    /// Optional solar / HALE energy balance at cruise power: day and night closure (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solar: Option<crate::solar::SolarInputs>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -234,6 +237,7 @@ impl Project {
                 "store_options",
                 "technology",
                 "balance",
+                "solar",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -261,6 +265,9 @@ impl Project {
         }
         if let Some(b) = &p.balance {
             b.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(s) = &p.solar {
+            s.check().map_err(ProjectError::Invalid)?;
         }
         Ok(p)
     }

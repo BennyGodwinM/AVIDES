@@ -63,6 +63,9 @@ pub struct Solution {
     /// Weight and balance envelope when the project has `[balance]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub balance: Option<crate::balance::BalanceReport>,
+    /// Solar day and night energy balance when the project has `[solar]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solar: Option<crate::solar::SolarReport>,
     /// Catalog engine scaled to the sized rating when `[propulsion] engine` is set (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub engine: Option<crate::engine_catalog::EngineReport>,
@@ -346,6 +349,33 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             None
         }
     });
+    let solar = p.solar.as_ref().and_then(|s| match &design {
+        Some(d) => {
+            let ctx = crate::solar::SolarContext {
+                w0_kg: d.sized.w0,
+                fuel_kg: d.sized.fuel,
+                wing_area: d.wing_area,
+                cd0: aero.cd0,
+                k1: aero.k1,
+                k2: aero.k2,
+                cl_max_clean: aero.cl_max_clean,
+            };
+            match crate::solar::analyse(s, &ctx) {
+                Ok(r) => Some(r),
+                Err(e) => {
+                    notes.push(format!("Solar energy balance failed: {e}"));
+                    None
+                }
+            }
+        }
+        None => {
+            notes.push(
+                "Solar energy balance skipped: no feasible design point to take the mass and wing area from."
+                    .to_string(),
+            );
+            None
+        }
+    });
     let engine = crate::engine_catalog::report(p, design.as_ref()).and_then(|r| match r {
         Ok(r) => Some(r),
         Err(e) => {
@@ -370,6 +400,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         component_weights,
         stability,
         balance,
+        solar,
         engine,
         axis_label: p.propulsion.axis_label().to_string(),
         objective_label: p.objective.label().to_string(),

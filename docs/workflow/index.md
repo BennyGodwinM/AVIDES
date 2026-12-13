@@ -12,6 +12,7 @@ calibration
 stability
 performance-charts
 balance
+solar
 aircraft-database
 import
 ../requirements-library
