@@ -30,8 +30,8 @@ pub fn run(a: PropArgs) -> Result<(), String> {
     if a.sweep {
         let rows = acd_prop::sweep::sweep(&f, polar).map_err(|e| e.to_string())?;
         println!(
-            "{:>3} {:>7} {:>6} {:>6} {:>7} {:>8} {:>7} {}",
-            "B", "D m", "rpm", "eta", "tip M", "dB(A)", "Pareto", "note"
+            "{:>3} {:>7} {:>6} {:>6} {:>7} {:>8} {:>7} note",
+            "B", "D m", "rpm", "eta", "tip M", "dB(A)", "Pareto"
         );
         let mut sorted = rows.clone();
         sorted.sort_by(|x, y| y.eta.partial_cmp(&x.eta).unwrap());
