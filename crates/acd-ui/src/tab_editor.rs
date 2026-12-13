@@ -323,6 +323,8 @@ pub fn show(
             edited |= sections::layout(ui, &cx, project);
             edited |= sections::weights(ui, &cx, project);
             edited |= sections::cost(ui, &cx, project);
+            edited |= sections::survivability(ui, &cx, project);
+            edited |= sections::stores(ui, &cx, project);
             ui.add_space(20.0);
         });
         if let Some(e) = cx.parse_err.borrow_mut().take() {
