@@ -11,6 +11,9 @@ pub struct PropArgs {
     /// Print the full analysis as JSON instead of the summary.
     #[arg(long)]
     pub json: bool,
+    /// Sweep diameter, rpm and blade count (the `[sweep]` table) and print efficiency, tip Mach and noise.
+    #[arg(long)]
+    pub sweep: bool,
     /// Write blade.csv (chord, twist), blade.json (3D sections for the OML, schema acd-prop-blade/1) and map.csv (efficiency map) into this directory.
     #[arg(long)]
     pub out: Option<PathBuf>,
@@ -24,6 +27,51 @@ pub fn run(a: PropArgs) -> Result<(), String> {
     let polar = f
         .polar(|p| std::fs::read_to_string(dir.join(p)))
         .map_err(|e| e.to_string())?;
+    if a.sweep {
+        let rows = acd_prop::sweep::sweep(&f, polar).map_err(|e| e.to_string())?;
+        println!(
+            "{:>3} {:>7} {:>6} {:>6} {:>7} {:>8} {:>7} note",
+            "B", "D m", "rpm", "eta", "tip M", "dB(A)", "Pareto"
+        );
+        let mut sorted = rows.clone();
+        sorted.sort_by(|x, y| y.eta.partial_cmp(&x.eta).unwrap());
+        for r in &sorted {
+            println!(
+                "{:>3} {:>7.2} {:>6.0} {:>6.3} {:>7.2} {:>8.1} {:>7} {}",
+                r.n_blades,
+                r.diameter_m,
+                r.rpm,
+                r.eta,
+                r.tip_mach,
+                r.level_dba,
+                if r.pareto { "*" } else { "" },
+                r.note
+            );
+        }
+        if let Some(out) = &a.out {
+            std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
+            let mut c = String::from(
+                "blades,diameter_m,rpm,eta,thrust_n,power_w,tip_mach,level_dba,feasible,pareto\n",
+            );
+            for r in &rows {
+                c += &format!(
+                    "{},{},{},{:.4},{:.1},{:.1},{:.3},{:.2},{},{}\n",
+                    r.n_blades,
+                    r.diameter_m,
+                    r.rpm,
+                    r.eta,
+                    r.thrust,
+                    r.power,
+                    r.tip_mach,
+                    r.level_dba,
+                    r.feasible,
+                    r.pareto
+                );
+            }
+            std::fs::write(out.join("sweep.csv"), c).map_err(|e| e.to_string())?;
+        }
+        return Ok(());
+    }
     let r = analyze(&f, polar).map_err(|e| e.to_string())?;
     if let Some(out) = &a.out {
         std::fs::create_dir_all(out).map_err(|e| e.to_string())?;

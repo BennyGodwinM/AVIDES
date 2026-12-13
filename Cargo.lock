@@ -23,6 +23,7 @@ name = "acd"
 version = "0.2.4"
 dependencies = [
  "acd-core",
+ "acd-fleet",
  "acd-mdo",
  "acd-prop",
  "acd-report",
@@ -53,6 +54,15 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 1.0.69",
+ "toml",
+]
+
+[[package]]
+name = "acd-fleet"
+version = "0.2.4"
+dependencies = [
+ "acd-core",
+ "serde",
  "toml",
 ]
 

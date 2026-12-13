@@ -20,6 +20,7 @@ jobs:
           if [[ ",$LABELS," == *",skip-changelog,"* ]]; then echo "skip-changelog label set"; exit 0; fi
           files=$(git diff --name-only "$BASE"...HEAD)
           if ! grep -qE '^(crates/|python/acd_mdo/|examples/)' <<<"$files"; then echo "no user-facing code changed"; exit 0; fi
+          if grep -qE '^changelog\.d/.+\.(added|changed|fixed|removed)\.md$' <<<"$files"; then echo "changelog fragment added"; exit 0; fi
           if grep -qx 'CHANGELOG.md' <<<"$files"; then echo "CHANGELOG.md updated"; exit 0; fi
-          echo "::warning title=Changelog::Code changed but CHANGELOG.md was not updated. Add an entry under Unreleased, or label the PR skip-changelog."
+          echo "::warning title=Changelog::Code changed but no changelog fragment was added. Add changelog.d/<slug>.<added|changed|fixed|removed>.md (see changelog.d/README.md), or label the PR skip-changelog."
           if ! grep -qE '^docs/' <<<"$files"; then echo "::warning title=Docs::No docs/ change in this PR; confirm the user guide does not need updating."; fi

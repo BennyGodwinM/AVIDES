@@ -56,6 +56,9 @@ pub struct Project {
     /// The `[mdo]` section as written (read by the Python engine); kept so it survives a round trip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mdo: Option<toml::Value>,
+    /// The `[tools]` section as written (analysis-tool settings read by the Python engine); kept so it survives a round trip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tools: Option<toml::Value>,
     /// Configuration layout (airframe arrangement and lift system); default conventional.
     #[serde(default)]
     pub layout: Layout,
@@ -240,6 +243,7 @@ impl Project {
 
     pub fn validate(&self) -> Result<(), ProjectError> {
         self.cost_inputs()?;
+        crate::engine_catalog::check_selection(&self.propulsion).map_err(ProjectError::Invalid)?;
         if let Some(l) = &self.loads {
             l.check().map_err(ProjectError::Invalid)?;
         }
