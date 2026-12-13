@@ -66,8 +66,12 @@ $ acd run examples/fighter.toml --format all --pareto w0,thrust --out report
 | File | Contents |
 |---|---|
 | `design_summary.pdf` | One page: headline numbers, the constraint diagram, design point, weight buildup bar, mission table, constraint margins |
-| `design_buildup.pdf` | The full buildup (5 pages for the fighter): weight table, weight surface over the design space, mission with weight at the end of each segment, margins, the model inputs and, with `--pareto`, the trade study |
-| `report.xlsx` | Workbook with sheets *Inputs*, *Constraint curves*, *Design point*, *Weight buildup*, *Mission*, *Surface grid* and (with `--pareto`) *Pareto* |
+| `design_buildup.pdf` | The full buildup (5 pages for the fighter): weight table, weight surface over the design space, mission with weight at the end of each segment, margins, the requirements traceability table, the model inputs and, with `--pareto`, the trade study |
+| `report.xlsx` | Workbook with sheets *Inputs*, *Constraint curves*, *Design point*, *Weight buildup*, *Mission*, *Requirements*, *Surface grid* and (with `--pareto`) *Pareto* |
+
+### Requirements traceability
+
+The buildup PDF, the HTML report and the *Requirements* sheet of the workbook list every enabled constraint with the requirement it traces to, the source (for example `MIL-STD-3013 3.2.8 (PDF p. 28)` or `FAR 25.121`) and the basis: `spec` (the number is printed in the cited specification), `derived`, `program` (the program sets the value), `regulation` (a regulation is named in the constraint) or `user` (no citation). Constraints written by the requirement presets carry their citation in the name; a constraint you write yourself shows as `user` unless you put the citation in its name, for example `Takeoff 1500 ft (MIL-STD-3013 3.2.8)`.
 
 :::{figure} /_static/screenshots/report-pdf-summary-1.png
 :alt: The one-page PDF design summary

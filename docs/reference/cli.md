@@ -122,6 +122,18 @@ scaled to your numbers. See [Start from an aircraft class](../examples/short/sta
 :language: text
 ```
 
+(cli-acd-import)=
+### `acd import`
+
+```
+acd import <file> [--out project.toml] [--scale <metres per file unit>]
+```
+
+Reads an AVL (`.avl`), OpenVSP (`.vsp3`) or XFLR5 plane (`.xml`) model and writes a starter project (placeholder
+sizing, `[tools.inputs]` and `[stability]` filled from the geometry); without `--out` it prints the project. Notes on
+what was ignored go to stderr. The OpenVSP and XFLR5 importers are experimental. See
+[Import an existing model](../workflow/import.md).
+
 (cli-acd-mdo)=
 ## `acd-mdo`
 
