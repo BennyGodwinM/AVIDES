@@ -1380,6 +1380,17 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "mdo.explain",
+        title: "Explain this result",
+        summary: "Plain-words reading of an optimizer result: bounds hit, active constraints and their cost, suggestions.",
+        effect: "Lists design variables that sit on a bound (the bound, not the physics, limits the design), the active constraints with the cost of each taken from the reported Lagrange multipliers, how the optimum differs from the constraint-diagram point, and which bounds to widen. Also `acd explain-mdo result.json`.",
+        pitfalls: "Deterministic and offline: no finite differences are taken. Where the optimizer reports no multiplier the text says 'sensitivity not reported'. Costs are first order.",
+        source: "acd-core explain_mdo.rs.",
+        related: &["mdo.multipliers", "mdo.openmdao"],
+        doc: "workflow/explain-mdo.md",
+        ..E
+    },
+    Topic {
         key: "mdo.multipliers",
         title: "Lagrange multipliers",
         summary: "Price of each binding constraint in objective units per unit of normalised margin.",
