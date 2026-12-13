@@ -27,7 +27,7 @@
 //! speed; it is solved in closed form here so it is smooth in the inputs (the V-n report uses a
 //! bisection that agrees to rounding). The positive stall limit uses `cl_max_clean`.
 //!
-//! First-pass limits (inherited from `structures.rs`): bending material only for the wing
+//! First-pass limits (inherited from `structures.rs`; buckling, torsion and webs are optional there): bending material only by default for the wing
 //! caps (webs, ribs and skin come through `wing_non_optimum_factor`), no buckling or compression
 //! knockdown, no torsion or shear-web sizing, one load case, no concentrated masses.
 
