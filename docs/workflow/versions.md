@@ -37,7 +37,7 @@ until you give it a path.
 ### Automatic snapshots
 
 Before the app replaces many inputs at once it keeps your current state as an *automatic* snapshot, badged `auto` in the
-timeline: before a restore, and before a CFD polar is applied to the project. An automatic snapshot is skipped when the
+timeline: before a restore, before a requirements set is imported in the editor, and before a CFD polar is applied to the project. An automatic snapshot is skipped when the
 project equals the latest snapshot, and only the newest 30 are kept (named and tagged ones are never pruned).
 
 ## The Versions tab

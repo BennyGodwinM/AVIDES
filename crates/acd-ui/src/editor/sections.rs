@@ -1636,7 +1636,8 @@ pub fn constraints(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                         let mut q = p.clone();
                         let msg = match acd_core::requirements::apply_mil3013(&mut q, &class) {
                             Ok(a) => {
-                                *p = q;
+                                stash_before_import(ui, p);
+*p = q;
                                 ch = true;
                                 a.warning.unwrap_or_else(|| format!("Applied: {} case(s) replaced or added.", a.added.len()))
                             }
@@ -1654,7 +1655,8 @@ pub fn constraints(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                             let mut q = p.clone();
                             let msg = match acd_core::requirements::apply_far25(&mut q, n) {
                                 Ok(a) => {
-                                    *p = q;
+                                    stash_before_import(ui, p);
+*p = q;
                                     ch = true;
                                     a.warning.unwrap_or_else(|| format!("Added {} FAR 25 climb cases.", a.added.len()))
                                 }
@@ -1676,7 +1678,8 @@ pub fn constraints(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                             let mut q = p.clone();
                             let msg = match acd_core::requirements::apply_far23(&mut q, turbine, twin) {
                                 Ok(a) => {
-                                    *p = q;
+                                    stash_before_import(ui, p);
+*p = q;
                                     ch = true;
                                     a.warning.unwrap_or_else(|| format!("Added {} FAR 23 climb cases.", a.added.len()))
                                 }
@@ -3358,4 +3361,11 @@ pub fn stores(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
             ch
         },
     )
+}
+
+/// Remember the project as it was before a requirements set was imported. The app takes it after the
+/// editor returns and saves an automatic snapshot, so the import can be undone from the Versions tab.
+fn stash_before_import(ui: &Ui, p: &Project) {
+    ui.ctx()
+        .data_mut(|d| d.insert_temp(egui::Id::new(crate::PRE_IMPORT), Some(p.clone())));
 }

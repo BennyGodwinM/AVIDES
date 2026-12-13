@@ -18,6 +18,8 @@ mod tab_mdo;
 mod tab_oml;
 mod tab_oml_view;
 mod tab_overview;
+/// Key under which the editor leaves the project as it was before a requirements import (see `editor::sections`).
+pub(crate) const PRE_IMPORT: &str = "pre_requirements_import_project";
 mod tab_pareto;
 mod tab_prop;
 mod tab_report;
@@ -1761,6 +1763,19 @@ impl eframe::App for App {
                 Tab::Editor => {
                     if tab_editor::show(&mut self.editor, ui, &mut self.project, self.units) {
                         self.dirty = true;
+                    }
+                    let id = egui::Id::new(PRE_IMPORT);
+                    if let Some(before) = ui
+                        .ctx()
+                        .data_mut(|d| d.remove_temp::<Option<Project>>(id))
+                        .flatten()
+                    {
+                        self.versions.auto_snapshot(
+                            &before,
+                            self.units,
+                            &self.path_text,
+                            acd_versions::AutoReason::ImportRequirements,
+                        );
                     }
                 }
                 Tab::Learn => {
