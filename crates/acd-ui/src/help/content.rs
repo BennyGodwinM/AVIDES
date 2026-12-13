@@ -681,6 +681,28 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "mission.climb",
+        title: "Climb and accelerate segment",
+        summary: "Fuel burned climbing and accelerating from Mach 0.1 to the final Mach.",
+        equation: "W_end/W_start = f(M),  f = 1.0065 - 0.0325 M (M < 1);  0.991 - 0.007 M - 0.01 M^2 (M >= 1)",
+        effect: "Independent of wing loading. Mach 0.1 to 0.8 gives about 0.9805; Mach 0.1 to 2.0 about 0.937.",
+        source: "Raymer, Aircraft Design 6th ed., Eqs. 6.9 and 6.10.",
+        related: &["mission.fixed", "mission.cruise"],
+        ..E
+    },
+    Topic {
+        key: "mission.combat",
+        title: "Combat, dash and hover segments",
+        summary: "Fuel burned at a constant thrust-to-weight ratio for a set time.",
+        equation: "W_end/W_start = exp(-c (T/W) t)",
+        symbols: &[("c", "thrust-specific fuel consumption"), ("T/W", "thrust over current weight (1 for a hover)"), ("t", "duration")],
+        effect: "Independent of wing loading. Use T/W near the afterburning or military-thrust loading for combat; drag-limited segments are better modelled as cruise.",
+        pitfalls: "Dropped stores and expended ammunition are not removed from the weight; the sizing still carries the payload for the whole mission.",
+        source: "Integration of dW/dt = -c T with constant T/W (Raymer ch. 6 combat segment; Nicolai ch. 6).",
+        related: &["mission.climb", "mission.fixed"],
+        ..E
+    },
+    Topic {
         key: "mission.fixed",
         title: "Fixed-fraction segment",
         summary: "Start, taxi, takeoff, climb, descent or landing, as a fixed weight ratio.",
