@@ -146,6 +146,20 @@ difference.
 
 By default a propeller or tilt rotor is a flat disk in the meshes. Add `[oml] propeller = "prop.toml"` (path relative to the project file, same format as `acd prop`) and `acd oml` designs that propeller and meshes `blade_count` blades from its stations instead: an airfoil-like lens per station with the station thickness ratio, chord and twist about the quarter-chord line, placed around the rotor axis (also at the tilt angle). Each blade is a closed shell, so STL, STEP, smooth STEP (lofted blade solids) and IGES stay valid. If the airframe rotor radius differs from the propeller design, the blades are scaled uniformly (radius, chord, thickness) so the tip lands on the airframe radius, and the report notes say so; the airframe blade count is used. Not modelled: hub, spinner, blade root fillets. The library does no file IO: pass a `blades::BladeSet` (for example from `blade.json`, schema `acd-prop-blade/1`) to `Design::set_propeller`.
 
+### Rotors from rotorcraft data
+
+A project can carry the rotorcraft data of `acd rotor` (the `examples-vtol/*.toml` format) as an `[oml.rotorcraft]` table: `name`, `kind`, `disk_loading`, `[[oml.rotorcraft.rotors]]` groups, `[oml.rotorcraft.wing]`, `[oml.rotorcraft.requirements]` and `[oml.rotorcraft.masses]`. Examples: `examples/oml_rotorcraft_tiltrotor.toml` and `examples/oml_rotorcraft_lift_cruise.toml`. Without the table nothing changes; with it, `acd oml` sizes the rotorcraft (`rotorcraft::size`) and builds the rotors from it instead of the class tables:
+
+| Group `role` | Rotor kind | Geometry |
+| --- | --- | --- |
+| `lift` | `lift`: fixed, vertical axis | Rows beside the fuselage, ahead of the wing leading edge and behind the trailing edge, so no disc sits over the wing or the body; a boom each side. Odd counts put the extra rotor on the right. |
+| `tilt` | `tilting`: hover axis up, cruise axis forward | On a nacelle at the wing tip (more than two: further in, staggered ahead of the wing when the span runs out). The nacelle is 1.3 R long and 0.3 R wide, the **pivot** is on its axis near the nose and the tilt axis is the y axis; a pin 0.45 R long is meshed at the pivot (part `Tilt pivot (...)`). `tilt_range_deg` is the smallest and largest tilt over the conversion corridor of `rotorcraft_ext::tilt_corridor` (0 is hover, 90 is airplane mode). |
+| `cruise` | `propeller`: fixed, forward | One at the tail, the others in pairs on the wing trailing edge outboard of the lift rows. |
+
+All lifting rotors (lift and tilt) have the radius `rotor_radius_m` of the rotorcraft sizing; the groups' counts add up to the rotor count. The rotorcraft data has no propeller diameter, so a cruise propeller is 40 % of that radius, and every rotor has 3 blades. Lift rotors are moved away from the wing in 0.25 R steps if they would touch a tilt disc, in hover or in cruise configuration.
+
+The notes in `oml-report.md` and `oml-report.json` report: the counts and radii; the **disk loading** at the rotorcraft gross weight and at the OML takeoff mass, with a CHECK if it differs from the input by more than 5 % or if the two masses differ by more than 10 %; the tilt range; the tip speeds; and the **spacing**: the closest pair of discs in hover and in cruise configuration (a tip gap in metres and in radii, CHECK if negative), the lateral gap from the fuselage side to the nearest lift or tilt disc, and the gap from the lift discs to the wing planform. The airframe takeoff mass still comes from the project's own sizing, so the two masses agree only if the rotorcraft table describes the same aircraft.
+
 ## Checking the result
 
 1. Open the notes in `oml-report.md`. A failed check is spelled out.

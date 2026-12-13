@@ -272,6 +272,9 @@ pub struct Overrides {
     /// of propeller and tilt rotors in the mesh. `acd oml` resolves it relative to the project
     /// file; the library does not read it (pass a `blades::BladeSet` to `Design::set_propeller`).
     pub propeller: Option<String>,
+    /// Rotorcraft data (`[oml.rotorcraft]`, the `acd rotor` project format). When present the rotor
+    /// counts, radii, roles, tilt range and positions come from it (`rotors.rs`).
+    pub rotorcraft: Option<acd_core::rotorcraft::VtolProject>,
     /// Weapons / stores / external tanks are not modelled; reserved so project files stay stable.
     pub notes: Option<String>,
 }
