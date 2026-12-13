@@ -29,7 +29,7 @@ fn log(line: &str) {
 pub extern "C" fn acd_ios_main() {
     std::panic::set_hook(Box::new(|info| log(&format!("panic: {info}"))));
     log("starting");
-    match acd_ui::run_touch() {
+    match acd_ui::run_touch_logged(log) {
         Ok(()) => log("event loop ended"),
         Err(e) => log(&format!("error: {e}")),
     }
