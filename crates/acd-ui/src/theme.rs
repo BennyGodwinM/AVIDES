@@ -588,6 +588,25 @@ pub fn legend_row(ui: &mut Ui, items: &[(String, Color32)]) {
     });
 }
 
+/// Text on a plot with a translucent backing pill, so it stays readable over curves and surfaces.
+pub fn pill_text(
+    painter: &egui::Painter,
+    pos: Pos2,
+    anchor: egui::Align2,
+    text: String,
+    font: FontId,
+    color: Color32,
+    bg: Color32,
+) -> Rect {
+    let galley = painter.layout_no_wrap(text, font, color);
+    let rect = anchor
+        .anchor_size(pos, galley.size())
+        .expand2(vec2(5.0, 2.0));
+    painter.rect_filled(rect, CornerRadius::same(4), bg.gamma_multiply(0.85));
+    painter.galley(rect.min + vec2(5.0, 2.0), galley, color);
+    rect
+}
+
 /// Section label inside cards.
 pub fn card_title(ui: &mut Ui, text: &str) {
     ui.label(

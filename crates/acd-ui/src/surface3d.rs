@@ -157,16 +157,19 @@ pub fn show(
     if let Some(d) = &s.design {
         let (p, _) = proj(norm(d.ws, d.loading, d.objective));
         painter.circle(p, 7.0, Color32::WHITE, Stroke::new(3.0_f32, Color32::BLACK));
-        painter.text(
-            p + Vec2::new(10.0, -10.0),
-            Align2::LEFT_BOTTOM,
+        let pl = crate::theme::pal(ui.ctx());
+        crate::theme::pill_text(
+            &painter,
+            p + Vec2::new(-14.0, -14.0),
+            Align2::RIGHT_BOTTOM,
             format!(
                 "min {}: {}",
                 s.objective_label,
                 units.fmt(Dim::Mass, d.objective)
             ),
             FontId::proportional(14.0),
-            ui.visuals().text_color(),
+            pl.text,
+            pl.panel,
         );
     }
 
@@ -241,12 +244,15 @@ pub fn show(
     let (_, wsu) = units.show(Dim::WingLoading, 1.0);
     let k = units.show(Dim::WingLoading, 1.0).0;
     let lab = |p: [f32; 3], t: String| {
-        painter.text(
-            proj(p).0,
+        let pl = crate::theme::pal(ui.ctx());
+        crate::theme::pill_text(
+            &painter,
+            proj(p).0 + Vec2::new(0.0, 6.0),
             Align2::CENTER_TOP,
             t,
             FontId::proportional(12.0),
-            ui.visuals().weak_text_color(),
+            pl.text,
+            pl.panel,
         );
     };
     lab([-0.5, -0.5, -0.5], format!("W/S {:.0} {wsu}", xmin * k));
@@ -266,6 +272,6 @@ pub fn show(
             units.fmt(Dim::Mass, zcap.min(zmax))
         ),
         FontId::proportional(12.0),
-        ui.visuals().weak_text_color(),
+        crate::theme::pal(ui.ctx()).dim,
     );
 }
