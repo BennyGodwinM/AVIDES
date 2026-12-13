@@ -210,7 +210,7 @@ derivative check, the active constraints with their multipliers, and the post-op
 **Engine** shows whether Python with OpenMDAO was found ("ready: Python 3.13, OpenMDAO 3.45") and
 **Engine location** lets you point to another. See [The `[mdo]` table](../reference/mdo-table.md).
 
-Set `engine = "native"` in `[mdo]` to use the built-in Rust optimizer instead: it needs no Python and starts instantly. It covers the standard sizing problem (wing loading and thrust loading, any blend of weight, wing area and installed-thrust objectives). Anything else (extra design variables, geometry, Pareto, parametric, multistart, cost, other optimizers) automatically falls back to OpenMDAO, and the result's `native_fallback` field says why.
+Set `engine = "native"` in `[mdo]` to use the built-in Rust optimizer instead: it needs no Python and starts instantly. It covers the standard sizing problem (wing loading and thrust loading, any blend of weight, wing area, installed-thrust and cost objectives, with optional multistart). Anything else (extra design variables, geometry, Pareto, parametric, other optimizers) automatically falls back to OpenMDAO, and the result's `native_fallback` field says why.
 
 (tab-requirements)=
 ## Tab: Requirements

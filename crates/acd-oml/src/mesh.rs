@@ -1,0 +1,326 @@
+//! Triangle meshes of the OML: lofted lifting surfaces, superellipse bodies, rotor disks, tires.
+
+use crate::airfoil;
+use crate::model::*;
+
+#[derive(Clone, Debug, Default)]
+pub struct Mesh {
+    pub v: Vec<[f64; 3]>,
+    pub t: Vec<[u32; 3]>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Part {
+    pub name: String,
+    pub kind: PartKind,
+    pub mesh: Mesh,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PartKind {
+    Surface,
+    Body,
+    Rotor,
+    Gear,
+}
+
+impl Mesh {
+    fn quad_grid(rows: &[Vec<[f64; 3]>], closed_ring: bool) -> Mesh {
+        let mut m = Mesh::default();
+        let w = rows[0].len();
+        for r in rows {
+            m.v.extend(r.iter().cloned());
+        }
+        let ring = if closed_ring { w } else { w - 1 };
+        for i in 0..rows.len() - 1 {
+            for j in 0..ring {
+                let j2 = (j + 1) % w;
+                let a = (i * w + j) as u32;
+                let b = (i * w + j2) as u32;
+                let c = ((i + 1) * w + j) as u32;
+                let d = ((i + 1) * w + j2) as u32;
+                m.t.push([a, b, d]);
+                m.t.push([a, d, c]);
+            }
+        }
+        m
+    }
+    fn append(&mut self, o: Mesh) {
+        let off = self.v.len() as u32;
+        self.v.extend(o.v);
+        self.t.extend(
+            o.t.into_iter()
+                .map(|t| [t[0] + off, t[1] + off, t[2] + off]),
+        );
+    }
+    /// Cap a ring of vertex indices (fan from the centroid).
+    fn cap(&mut self, ring: &[u32], flip: bool) {
+        let n = ring.len() as f64;
+        let c = ring.iter().fold([0.0; 3], |a, &i| {
+            let p = self.v[i as usize];
+            [a[0] + p[0] / n, a[1] + p[1] / n, a[2] + p[2] / n]
+        });
+        let ci = self.v.len() as u32;
+        self.v.push(c);
+        for k in 0..ring.len() {
+            let (a, b) = (ring[k], ring[(k + 1) % ring.len()]);
+            self.t.push(if flip { [ci, b, a] } else { [ci, a, b] });
+        }
+    }
+    pub fn area(&self) -> f64 {
+        self.t
+            .iter()
+            .map(|t| {
+                let (a, b, c) = (
+                    self.v[t[0] as usize],
+                    self.v[t[1] as usize],
+                    self.v[t[2] as usize],
+                );
+                let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+                let w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+                let n = [
+                    u[1] * w[2] - u[2] * w[1],
+                    u[2] * w[0] - u[0] * w[2],
+                    u[0] * w[1] - u[1] * w[0],
+                ];
+                0.5 * (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt()
+            })
+            .sum()
+    }
+    /// Signed enclosed volume (positive for outward-facing triangles).
+    pub fn volume(&self) -> f64 {
+        self.t
+            .iter()
+            .map(|t| {
+                let (a, b, c) = (
+                    self.v[t[0] as usize],
+                    self.v[t[1] as usize],
+                    self.v[t[2] as usize],
+                );
+                (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
+                    + a[2] * (b[0] * c[1] - b[1] * c[0]))
+                    / 6.0
+            })
+            .sum()
+    }
+}
+
+fn rot_x(p: V3, deg: f64) -> V3 {
+    let (s, c) = deg.to_radians().sin_cos();
+    [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c]
+}
+fn add(a: V3, b: V3) -> V3 {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+/// One half (y >= 0 side, or the whole of an unmirrored fin) of a surface.
+fn half_surface(s: &Surface, mirror: bool, n_chord: usize, n_span: usize) -> Mesh {
+    let mut rows: Vec<Vec<[f64; 3]>> = Vec::new();
+    let semi = s.semi_span();
+    for k in 0..=n_span {
+        // Cosine spacing in span for tip resolution.
+        let u = 0.5 * (1.0 - (std::f64::consts::PI * k as f64 / n_span as f64).cos());
+        let y = u * semi;
+        let c = s.chord_at(y);
+        let xl = s.x_le_at(y);
+        let tc = s.interp(y, |q| q.tc);
+        let cam = s.interp(y, |q| q.camber);
+        let cp = s.interp(y, |q| q.camber_pos);
+        let tw = s.interp(y, |q| q.twist) + s.incidence_deg;
+        let zoff = s.interp(y, |q| q.z);
+        let pts = airfoil::outline(tc, cam, cp, n_chord);
+        let mut row = Vec::new();
+        for p in pts {
+            // Airfoil plane: chordwise x, thickness z; twist about the quarter chord.
+            let (xr, zr) = (p[0] - 0.25, p[1]);
+            let (st, ct) = (-tw.to_radians()).sin_cos();
+            let xr2 = xr * ct - zr * st;
+            let zr2 = xr * st + zr * ct;
+            let lx = xl + (xr2 + 0.25) * c;
+            let lz = zr2 * c;
+            let q: V3 = if s.vertical {
+                // Fin: span along z, thickness along y.
+                [lx, lz * if mirror { -1.0 } else { 1.0 }, y]
+            } else {
+                let yy = if mirror { -y } else { y };
+                let q0 = [lx, yy, zoff + lz];
+                if s.cant_deg.abs() > 1e-9 {
+                    rot_x(
+                        [q0[0], q0[1], q0[2] - zoff],
+                        if mirror { -s.cant_deg } else { s.cant_deg },
+                    )
+                } else {
+                    q0
+                }
+            };
+            row.push(add(q, s.root_le));
+        }
+        rows.push(row);
+    }
+    let mut m = Mesh::quad_grid(&rows, true);
+    // Tip cap.
+    let w = rows[0].len();
+    let ring: Vec<u32> = ((rows.len() - 1) * w..rows.len() * w)
+        .map(|i| i as u32)
+        .collect();
+    m.cap(&ring, mirror);
+    m
+}
+
+pub fn surface_mesh(s: &Surface, n_chord: usize, n_span: usize) -> Mesh {
+    let mut m = half_surface(s, false, n_chord, n_span);
+    if s.symmetric {
+        // Mirror half: reverse winding so normals point outward.
+        let mut r = half_surface(s, true, n_chord, n_span);
+        for t in r.t.iter_mut() {
+            t.swap(1, 2);
+        }
+        m.append(r);
+    }
+    m
+}
+
+fn superellipse_pt(w: f64, h: f64, n: f64, th: f64) -> (f64, f64) {
+    let (s, c) = th.sin_cos();
+    let e = 2.0 / n.max(1.0);
+    (
+        0.5 * w * c.signum() * c.abs().powf(e),
+        0.5 * h * s.signum() * s.abs().powf(e),
+    )
+}
+
+fn body_mesh_at(b: &Body, y_off: f64, n_ring: usize) -> Mesh {
+    let mut rows = Vec::new();
+    for s in &b.sections {
+        let mut row = Vec::new();
+        for j in 0..n_ring {
+            let th = 2.0 * std::f64::consts::PI * j as f64 / n_ring as f64;
+            let (yy, zz) = superellipse_pt(s.width.max(1e-4), s.height.max(1e-4), s.n, th);
+            row.push([s.x, y_off + yy, s.zc + zz]);
+        }
+        rows.push(row);
+    }
+    let mut m = Mesh::quad_grid(&rows, true);
+    let w = n_ring as u32;
+    let first: Vec<u32> = (0..w).collect();
+    let last: Vec<u32> = ((rows.len() as u32 - 1) * w..rows.len() as u32 * w).collect();
+    m.cap(&first, false);
+    m.cap(&last, true);
+    m
+}
+
+pub fn body_mesh(b: &Body, n_ring: usize) -> Vec<Mesh> {
+    let mut v = vec![body_mesh_at(b, b.y, n_ring)];
+    if b.symmetric {
+        v.push(body_mesh_at(b, -b.y, n_ring));
+    }
+    v
+}
+
+/// Thin cylinder for a rotor disk (non-structural) in the current tilt.
+pub fn rotor_mesh(r: &Rotor, n: usize) -> Mesh {
+    let ax = r.axis();
+    // Basis perpendicular to the axis, lateral = y.
+    let u = [0.0, 1.0, 0.0];
+    let v = [
+        ax[1] * u[2] - ax[2] * u[1],
+        ax[2] * u[0] - ax[0] * u[2],
+        ax[0] * u[1] - ax[1] * u[0],
+    ];
+    let thick = 0.01 * r.radius;
+    let mut m = Mesh::default();
+    for k in 0..2 {
+        for j in 0..n {
+            let th = 2.0 * std::f64::consts::PI * j as f64 / n as f64;
+            let (s, c) = th.sin_cos();
+            let off = (k as f64 - 0.5) * thick;
+            m.v.push([
+                r.hub[0] + r.radius * (c * u[0] + s * v[0]) + off * ax[0],
+                r.hub[1] + r.radius * (c * u[1] + s * v[1]) + off * ax[1],
+                r.hub[2] + r.radius * (c * u[2] + s * v[2]) + off * ax[2],
+            ]);
+        }
+    }
+    let nn = n as u32;
+    for j in 0..nn {
+        let j2 = (j + 1) % nn;
+        m.t.push([j, j2, nn + j2]);
+        m.t.push([j, nn + j2, nn + j]);
+    }
+    let a: Vec<u32> = (0..nn).collect();
+    let b: Vec<u32> = (nn..2 * nn).collect();
+    m.cap(&a, true);
+    m.cap(&b, false);
+    m
+}
+
+/// Tire as a cylinder along y.
+pub fn tire_mesh(centre: V3, d: f64, w: f64, n: usize) -> Mesh {
+    let mut m = Mesh::default();
+    for k in 0..2 {
+        for j in 0..n {
+            let th = 2.0 * std::f64::consts::PI * j as f64 / n as f64;
+            let (s, c) = th.sin_cos();
+            m.v.push([
+                centre[0] + 0.5 * d * c,
+                centre[1] + (k as f64 - 0.5) * w,
+                centre[2] + 0.5 * d * s,
+            ]);
+        }
+    }
+    let nn = n as u32;
+    for j in 0..nn {
+        let j2 = (j + 1) % nn;
+        m.t.push([j, nn + j2, j2]);
+        m.t.push([j, nn + j, nn + j2]);
+    }
+    let a: Vec<u32> = (0..nn).collect();
+    let b: Vec<u32> = (nn..2 * nn).collect();
+    m.cap(&a, false);
+    m.cap(&b, true);
+    m
+}
+
+/// All parts of the airframe. `rotors` and `gear` choose whether those are included.
+pub fn airframe_parts(af: &Airframe, rotors: bool, gear: bool) -> Vec<Part> {
+    let mut out = Vec::new();
+    for s in &af.surfaces {
+        out.push(Part {
+            name: s.name.clone(),
+            kind: PartKind::Surface,
+            mesh: surface_mesh(s, 40, 24),
+        });
+    }
+    for b in &af.bodies {
+        for (i, m) in body_mesh(b, 36).into_iter().enumerate() {
+            out.push(Part {
+                name: if i == 0 {
+                    b.name.clone()
+                } else {
+                    format!("{} (mirror)", b.name)
+                },
+                kind: PartKind::Body,
+                mesh: m,
+            });
+        }
+    }
+    if rotors {
+        for r in &af.rotors {
+            out.push(Part {
+                name: r.name.clone(),
+                kind: PartKind::Rotor,
+                mesh: rotor_mesh(r, 48),
+            });
+        }
+    }
+    if gear {
+        for g in &af.gear {
+            out.push(Part {
+                name: g.name.clone(),
+                kind: PartKind::Gear,
+                mesh: tire_mesh(g.wheel, g.tire_diameter, g.tire_width * g.wheels as f64, 24),
+            });
+        }
+    }
+    out
+}
