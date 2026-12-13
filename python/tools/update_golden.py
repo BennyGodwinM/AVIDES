@@ -43,7 +43,9 @@ def rust(example: Path, method: str | None, tmp: Path) -> dict:
     d = sol["design"]
     unc = None
     if method is None and "[uncertainty]" in example.read_text(encoding="utf-8"):
-        raw = subprocess.run([str(acd), "uncertainty", str(src), "--json", "--robust", "--raw", "--samples", "150", "--sobol"], check=True, capture_output=True, text=True)
+        raw = subprocess.run(
+            [str(acd), "uncertainty", str(src), "--json", "--robust", "--raw", "--samples", "150", "--sobol"], check=True, capture_output=True, text=True
+        )
         u = json.loads(raw.stdout)
         st, rb = u["study"], u["robust"]
         unc = {
