@@ -70,7 +70,12 @@ pub fn workbook(r: &Report) -> Result<Vec<u8>, ReportError> {
         let mut col = 0u16;
         for s in &f.series {
             ws.write_with_format(2, col, pt(&format!("{} [{}]", s.name, f.x_label)), &head)?;
-            ws.write_with_format(2, col + 1, pt(&format!("{} [{}]", s.name, f.y_label)), &head)?;
+            ws.write_with_format(
+                2,
+                col + 1,
+                pt(&format!("{} [{}]", s.name, f.y_label)),
+                &head,
+            )?;
             ws.set_column_width(col, 22.0)?;
             ws.set_column_width(col + 1, 22.0)?;
             for (i, &(x, y)) in s.pts.iter().enumerate() {

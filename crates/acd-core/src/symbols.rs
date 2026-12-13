@@ -796,7 +796,7 @@ mod tests {
 
     #[test]
     fn subscripts_and_greek() {
-        assert_eq!(plain("C_{D_0}"), "C_D₀".replace("_D", "_D"));
+        assert_eq!(plain("C_{D_0}"), "C_D₀");
         assert_eq!(plain("\\Lambda_{LE}"), "Λ_LE");
         assert_eq!(plain("\\eta_p"), "ηₚ");
         let r = runs("C_{L_\\alpha}");

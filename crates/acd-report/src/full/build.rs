@@ -26,7 +26,7 @@ pub fn g(v: f64) -> String {
     let a = v.abs();
     if a == 0.0 {
         "0".into()
-    } else if a >= 1.0e6 || a < 1.0e-3 {
+    } else if !(1.0e-3..1.0e6).contains(&a) {
         format!("{v:.3e}")
     } else if a >= 1000.0 {
         format!("{v:.0}")
@@ -41,9 +41,6 @@ pub fn g(v: f64) -> String {
     }
 }
 
-fn row(c: &[&str]) -> Vec<String> {
-    c.iter().map(|s| s.to_string()).collect()
-}
 fn item(name: &str, sym: &str, val: String, unit: &str, src: &str) -> Vec<String> {
     vec![name.into(), sym.into(), val, unit.into(), src.into()]
 }

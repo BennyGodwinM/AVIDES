@@ -72,11 +72,6 @@ fn put(pg: &mut Page, x: f64, y: f64, s: &str, font: Font, size: f64, col: Rgb) 
     }
 }
 
-fn put_right(pg: &mut Page, xr: f64, y: f64, s: &str, font: Font, size: f64, col: Rgb) {
-    let w = rw(s, font, size);
-    put(pg, xr - w, y, s, font, size, col);
-}
-
 const W: f64 = 612.0;
 const H: f64 = 792.0;
 const ML: f64 = 54.0;
@@ -446,7 +441,7 @@ fn figure(f: &mut Flow, n: &str, fg: &Figure) {
 }
 
 fn ticks(lo: f64, hi: f64, n: usize) -> Vec<f64> {
-    if !(hi > lo) {
+    if hi.partial_cmp(&lo) != Some(std::cmp::Ordering::Greater) {
         return vec![lo];
     }
     let raw = (hi - lo) / n as f64;
