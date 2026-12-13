@@ -7,7 +7,7 @@ app and the bundled Python runtime are only built and tested for Windows.
 
 ## Download the release
 
-1. Open the [Releases page](https://github.com/BennyGodwinM/Constraint-Optimization/releases) on
+1. Open the [Releases page](https://github.com/BennyGodwinM/AVIDES/releases) on
    GitHub and download the newest `acd-<version>-windows-x64.zip` (for example `acd-v0.1.0-windows-x64.zip`).
 2. Unzip it anywhere you can write to, for example `C:\Tools\acd`.
 3. The folder contains:
@@ -55,8 +55,8 @@ You need [Rust](https://rustup.rs) (stable; the minimum supported version is 1.8
 newer.
 
 ```powershell
-git clone https://github.com/BennyGodwinM/Constraint-Optimization
-cd Constraint-Optimization
+git clone https://github.com/BennyGodwinM/AVIDES
+cd AVIDES
 cargo build --release -p acd -p acd-ui -p acd-mdo
 pip install -r python/requirements.txt     # only needed for acd-mdo
 ```
