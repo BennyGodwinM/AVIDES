@@ -1,0 +1,1 @@
+Narrow windows (iPad split view, Slide Over): the top bar no longer overlaps the project name (the command bar becomes a search button), the Editor's presets and history collapse into a section above the form instead of squeezing it, and the Overview status line stacks under the title.

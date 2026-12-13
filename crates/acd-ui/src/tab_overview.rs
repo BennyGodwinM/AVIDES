@@ -294,21 +294,43 @@ pub fn show(state: &mut State, ui: &mut Ui, ctx: &Ctx) -> Option<TabRequest> {
 }
 
 fn header(ui: &mut Ui, ctx: &Ctx, p: &Pal) {
-    ui.horizontal(|ui| {
+    let title = |ui: &mut Ui| {
+        ui.label(RichText::new(&ctx.project.name).heading().strong());
+        ui.label(
+            RichText::new(format!(
+                "{} · {} · {}",
+                ctx.project.layout.kind.label(),
+                ctx.project.method.label(),
+                ctx.project.weight_model.label()
+            ))
+            .small()
+            .color(p.dim),
+        );
+    };
+    let status = |ui: &mut Ui| {
+        let threads = crate::plat::threads();
+        let txt = if ctx.solving {
+            format!("solving on {threads} threads…")
+        } else {
+            format!("solved in {:.1} ms on {threads} threads", ctx.solve_ms)
+        };
+        let dot = if ctx.solving { p.warn } else { p.good };
+        let (r, _) = ui.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
+        ui.painter().circle_filled(r.center(), 3.5, dot);
+        ui.label(RichText::new(txt).small().color(p.dim));
+    };
+    if ui.available_width() < 640.0 {
+        // Narrow window: stack the status line under the title so they cannot overlap.
         ui.vertical(|ui| {
-            ui.label(RichText::new(&ctx.project.name).heading().strong());
-            ui.label(
-                RichText::new(format!(
-                    "{} · {} · {}",
-                    ctx.project.layout.kind.label(),
-                    ctx.project.method.label(),
-                    ctx.project.weight_model.label()
-                ))
-                .small()
-                .color(p.dim),
-            );
+            title(ui);
+            ui.horizontal(status);
         });
+        return;
+    }
+    ui.horizontal(|ui| {
+        ui.vertical(title);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            // Right-to-left: label first, then the dot, so build it in reverse.
             let threads = crate::plat::threads();
             let txt = if ctx.solving {
                 format!("solving on {threads} threads…")
