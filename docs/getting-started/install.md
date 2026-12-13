@@ -51,7 +51,7 @@ acd-mdo engine
 
 ## Build from source
 
-You need [Rust](https://rustup.rs) (stable, 1.80 or newer) and, for the optimizer, Python 3.10 or
+You need [Rust](https://rustup.rs) (stable; the minimum supported version is 1.89, checked in CI) and, for the optimizer, Python 3.10 or
 newer.
 
 ```powershell
@@ -72,7 +72,19 @@ engine package is found from `--engine`, `ACD_MDO_ENGINE`, `engine\` next to the
 the `python\` folder of a source checkout.
 ```
 
+## Updates
+
+On Windows the app checks GitHub Releases for a newer version when it starts, shows the release notes and the result of
+the release's checks, and installs only if you accept; the download is verified against the release's `SHA256SUMS.txt`,
+installed (MSI or zip) and the app restarts. You can skip a version. From the command line, `acd update` reports whether a newer
+release exists, `acd update --install` downloads, verifies and installs it, and `acd update --startup-check off` (or `on`)
+switches the startup check in the app. The setting is stored in `update.json` in the `acd` folder of your user configuration.
+
 ## Uninstall
 
 Delete the folder. ACD writes nothing to the registry, and it only writes files where you ask
 it to (`--out`, or the **Write reports** button on the Reports tab, which writes to the folder you choose). The app stores its theme choice and your saved presets in an `acd` folder under `%APPDATA%`.
+
+## CFD tools (SU2 and Gmsh)
+
+The installer and the zip include SU2 (LGPL-2.1) and Gmsh (GPL-2.0-or-later) in the `tools` folder, so the CFD drag polar works without installing anything else. They are separate programs that the app starts as external executables, and `tools\THIRD-PARTY-NOTICES.txt` lists their versions, sources and checksums. In the MSI the feature is called "CFD tools" and can be left out (about 150 MB). A copy on PATH, or a path set under `[tools.su2]`, is used in preference to the bundled one.

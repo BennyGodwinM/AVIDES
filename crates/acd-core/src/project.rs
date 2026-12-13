@@ -66,6 +66,21 @@ pub struct Project {
     /// Optional Tier 2 component weight buildup, reported next to the sized result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component_weights: Option<crate::component_weights::ComponentWeights>,
+    /// Optional flight-loads inputs (V-n diagram); report-only, never affects sizing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loads: Option<crate::loads::LoadsSpec>,
+    /// Optional first-look radar and IR survivability estimate (report only, never feeds sizing).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub survivability: Option<crate::survivability::Survivability>,
+    /// Stores carried (report only: bay size, external drag, total mass).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stores: Vec<crate::stores::Store>,
+    /// Layout and drag assumptions for the stores.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub store_options: Option<crate::stores::StoreOptions>,
+    /// Optional design-level stability and tail sizing check, reported next to the sized result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stability: Option<crate::stability::StabilityInputs>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -102,6 +117,18 @@ impl Project {
             a.k1 = c.k1;
         }
         a
+    }
+
+    /// Store layout options, defaults when `[store_options]` is absent.
+    pub fn store_opts(&self) -> crate::stores::StoreOptions {
+        self.store_options.clone().unwrap_or_default()
+    }
+
+    /// First-look survivability estimate, when `[survivability]` is present.
+    pub fn survivability_estimate(&self) -> Option<crate::survivability::Estimate> {
+        self.survivability
+            .as_ref()
+            .map(|s| crate::survivability::estimate(s, &self.stores))
     }
 
     /// Apply the layout to the aero model and constraint list.
@@ -167,8 +194,13 @@ impl Project {
                 "mdo",
                 "tools",
                 "component_weights",
+                "stability",
                 "aero_buildup",
                 "aero_cfd",
+                "loads",
+                "survivability",
+                "stores",
+                "store_options",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -182,14 +214,28 @@ impl Project {
         if let Some(cw) = &p.component_weights {
             cw.check().map_err(ProjectError::Invalid)?;
         }
+        if let Some(st) = &p.stability {
+            st.check().map_err(ProjectError::Invalid)?;
+        }
         Ok(p)
     }
 
     pub fn validate(&self) -> Result<(), ProjectError> {
         self.cost_inputs()?;
+        if let Some(l) = &self.loads {
+            l.check().map_err(ProjectError::Invalid)?;
+        }
         if let Some(c) = &self.aero_cfd {
             c.validate().map_err(ProjectError::Invalid)?;
         }
+        if let Some(sv) = &self.survivability {
+            sv.validate().map_err(ProjectError::Invalid)?;
+        }
+        crate::stores::validate(
+            &self.stores,
+            &self.store_options.clone().unwrap_or_default(),
+        )
+        .map_err(ProjectError::Invalid)?;
         let bad = |m: &str| Err(ProjectError::Invalid(m.to_string()));
         if !self.constraints.iter().any(|c| c.enabled) {
             return bad("at least one enabled constraint is required");
@@ -277,6 +323,29 @@ impl Project {
                         ));
                     }
                 }
+                Segment::Climb { name, mach } => {
+                    if !(*mach > 0.0 && *mach < 5.0) {
+                        return bad(&format!("mission segment '{name}' needs 0 < mach < 5"));
+                    }
+                }
+                Segment::Combat {
+                    name,
+                    duration,
+                    thrust_ratio,
+                    sfc,
+                }
+                | Segment::Hover {
+                    name,
+                    duration,
+                    thrust_ratio,
+                    sfc,
+                } => {
+                    if !(duration.0 >= 0.0) || !(sfc.0 > 0.0) || !(*thrust_ratio > 0.0) {
+                        return bad(&format!(
+                            "mission segment '{name}' needs duration >= 0, thrust_ratio > 0 and sfc > 0"
+                        ));
+                    }
+                }
             }
         }
         self.weight_model
@@ -307,5 +376,36 @@ mod aero_cfd_tests {
         assert_eq!(a.cl_max_clean, plain.aero.cl_max_clean);
         let bad = text.replace("k1 = 0.118", "k1 = -1.0");
         assert!(Project::from_toml(&bad).is_err());
+    }
+}
+
+#[cfg(test)]
+mod military_tests {
+    use super::*;
+
+    #[test]
+    fn military_example_loads_and_does_not_change_sizing() {
+        let base = include_str!("../../../examples/fighter.toml");
+        let text = include_str!("../../../examples/military_extras_fighter.toml");
+        let p = Project::from_toml(text).unwrap();
+        let plain = Project::from_toml(base).unwrap();
+        let (a, b) = (p.effective_aero(), plain.effective_aero());
+        assert_eq!((a.cd0, a.k1), (b.cd0, b.k1));
+        assert!(p.survivability_estimate().is_some());
+        assert_eq!(p.stores.len(), 4);
+        // round trip keeps the sections
+        let again = Project::from_toml(&toml::to_string(&p).unwrap()).unwrap();
+        assert_eq!(again.stores, p.stores);
+        assert_eq!(again.survivability, p.survivability);
+    }
+
+    #[test]
+    fn bad_military_sections_are_rejected() {
+        let text = include_str!("../../../examples/military_extras_fighter.toml");
+        assert!(
+            Project::from_toml(&text.replace("frequency_ghz = 10.0", "frequency_ghz = -1.0"))
+                .is_err()
+        );
+        assert!(Project::from_toml(&text.replace("count = 4", "count = 0")).is_err());
     }
 }
