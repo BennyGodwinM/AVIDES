@@ -17,7 +17,6 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 - `CONTRACTS.md` and `contracts.yaml` at the repo root: interface contracts for the other tools ALDER and ORION (what AVIDES provides and expects, stability guarantees, requirements with the reason each was added or removed, change log), regenerated nightly by `tools/contracts/gen.py`.
 - Propeller design-space sweep (`[sweep]` table, `acd prop --sweep`, Sweep button in the Propeller tab): designs a propeller for every diameter, rpm and blade-count combination and plots efficiency against flyover noise with a Pareto front and a tip Mach limit.
 - Optimizer tab: **Engine** selector (OpenMDAO or Native Rust, no Python). The result says when the native optimizer solved it or why the run fell back to OpenMDAO.
-- Native optimizer computes Pareto fronts (epsilon-constraint, same output as OpenMDAO) and scales its variables internally, which makes constrained steps well conditioned.
 
 ### Changed
 - Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
