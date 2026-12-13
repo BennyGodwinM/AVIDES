@@ -250,6 +250,9 @@ formats `json` and `md`); the default is all of them. `oml-report.json` and `oml
 every parameter with its source, the notes, the centre-of-gravity cases, static margin, gear, fuel volume and area-rule
 check. `--class` takes a snake_case class id (for example `jet_fighter`, `ga_twin`, `uav_male`) and wins over `[oml] class`.
 `--guided` also prints the parameter walkthrough. Layout overrides go in the project's [`[oml]` table](project-file.md).
+:::{admonition} Versioning
+`acd snapshot` (save, list, show, restore, delete, rename, tag, resolve) and `acd diff` are described on [Versions and comparison](../workflow/versions.md).
+:::
 
 (cli-acd-mdo)=
 ## `acd-mdo`
