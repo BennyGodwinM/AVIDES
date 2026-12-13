@@ -1795,11 +1795,27 @@ pub fn run_web() {
 #[cfg(feature = "touch")]
 /// Entry point for touch platforms (iPad): full-screen, no minimum window size.
 pub fn run_touch() -> eframe::Result {
+    run_touch_logged(|_| {})
+}
+
+#[cfg(feature = "touch")]
+/// Like [`run_touch`], reporting start-up milestones to `log` (the iPad build writes them to a file).
+pub fn run_touch_logged(log: impl Fn(&str) + 'static) -> eframe::Result {
+    log("run_touch: creating native options");
     let opts = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
-    eframe::run_native("acd-ui", opts, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+    eframe::run_native(
+        "acd-ui",
+        opts,
+        Box::new(move |cc| {
+            log("eframe creator called (window and Metal surface exist)");
+            let app = App::new(cc);
+            log("App::new finished");
+            Ok(Box::new(app))
+        }),
+    )
 }
 
 /// A slider with its full label on its own line above a full-width track, so labels never truncate.
