@@ -48,6 +48,40 @@ pub fn palette(dark: bool) -> Pal {
 
 fn base_palette(dark: bool) -> Pal {
     if dark {
+        match access().scheme {
+            Scheme::Instrument => {
+                // Cockpit display: true black, thin grey structure, amber and green data.
+                return Pal {
+                    bg: Color32::BLACK,
+                    panel: Color32::from_rgb(0x06, 0x08, 0x06),
+                    card: Color32::from_rgb(0x0b, 0x0e, 0x0b),
+                    card_hover: Color32::from_rgb(0x15, 0x1a, 0x15),
+                    border: Color32::from_rgb(0x2a, 0x33, 0x2a),
+                    text: Color32::from_rgb(0xe4, 0xee, 0xe4),
+                    dim: Color32::from_rgb(0x84, 0x94, 0x84),
+                    accent: Color32::from_rgb(0xff, 0xb0, 0x20),
+                    good: Color32::from_rgb(0x3c, 0xe0, 0x6c),
+                    warn: Color32::from_rgb(0xff, 0xb0, 0x20),
+                    bad: Color32::from_rgb(0xff, 0x55, 0x4a),
+                };
+            }
+            Scheme::Blueprint => {
+                return Pal {
+                    bg: Color32::from_rgb(0x08, 0x1a, 0x33),
+                    panel: Color32::from_rgb(0x0b, 0x22, 0x42),
+                    card: Color32::from_rgb(0x0e, 0x2a, 0x50),
+                    card_hover: Color32::from_rgb(0x14, 0x36, 0x66),
+                    border: Color32::from_rgb(0x2f, 0x58, 0x92),
+                    text: Color32::from_rgb(0xf2, 0xf7, 0xff),
+                    dim: Color32::from_rgb(0x9f, 0xb9, 0xdc),
+                    accent: Color32::from_rgb(0x7f, 0xd4, 0xff),
+                    good: Color32::from_rgb(0x7e, 0xe8, 0xb0),
+                    warn: Color32::from_rgb(0xff, 0xd1, 0x66),
+                    bad: Color32::from_rgb(0xff, 0x8a, 0x8a),
+                };
+            }
+            _ => {}
+        }
         // OLED: true #000 canvas, neutral grey raised surfaces, one restrained blue accent.
         Pal {
             bg: Color32::from_rgb(0x00, 0x00, 0x00),
@@ -112,9 +146,40 @@ impl Cvd {
     }
 }
 
+/// Colour schemes. Paper is the light scheme; the others are dark.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Scheme {
+    #[default]
+    Graphite,
+    Instrument,
+    Blueprint,
+    Paper,
+}
+
+impl Scheme {
+    pub const ALL: [Scheme; 4] = [
+        Scheme::Graphite,
+        Scheme::Instrument,
+        Scheme::Blueprint,
+        Scheme::Paper,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            Scheme::Graphite => "Graphite (OLED black and grey)",
+            Scheme::Instrument => "Instrument (cockpit display)",
+            Scheme::Blueprint => "Blueprint (navy and white line work)",
+            Scheme::Paper => "Paper (light, technical journal)",
+        }
+    }
+    pub fn is_dark(self) -> bool {
+        self != Scheme::Paper
+    }
+}
+
 /// Accessibility preferences. Read by every tab through the palette and series helpers.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Access {
+    pub scheme: Scheme,
     pub cvd: Cvd,
     /// Also separate plot series by line pattern, so colour is never the only cue.
     pub patterns: bool,
@@ -126,6 +191,7 @@ pub struct Access {
 impl Default for Access {
     fn default() -> Self {
         Access {
+            scheme: Scheme::Graphite,
             cvd: Cvd::Standard,
             patterns: false,
             high_contrast: false,
@@ -135,6 +201,7 @@ impl Default for Access {
 }
 
 static ACCESS: std::sync::Mutex<Access> = std::sync::Mutex::new(Access {
+    scheme: Scheme::Graphite,
     cvd: Cvd::Standard,
     patterns: false,
     high_contrast: false,
@@ -181,8 +248,32 @@ const TRITAN: [Color32; 8] = [
     Color32::from_rgb(0x8a, 0x3a, 0x3a),
 ];
 
+const INSTRUMENT: [Color32; 8] = [
+    Color32::from_rgb(0x3c, 0xe0, 0x6c),
+    Color32::from_rgb(0xff, 0xb0, 0x20),
+    Color32::from_rgb(0x4d, 0xd0, 0xe8),
+    Color32::from_rgb(0xff, 0x55, 0x4a),
+    Color32::from_rgb(0xe8, 0xe8, 0xe8),
+    Color32::from_rgb(0xc0, 0x8c, 0xff),
+    Color32::from_rgb(0xd4, 0xe2, 0x3c),
+    Color32::from_rgb(0x8a, 0x9a, 0x8a),
+];
+const BLUEPRINT: [Color32; 8] = [
+    Color32::from_rgb(0xff, 0xff, 0xff),
+    Color32::from_rgb(0x7f, 0xd4, 0xff),
+    Color32::from_rgb(0xff, 0xd1, 0x66),
+    Color32::from_rgb(0xff, 0x8a, 0x8a),
+    Color32::from_rgb(0x7e, 0xe8, 0xb0),
+    Color32::from_rgb(0xd0, 0xa8, 0xff),
+    Color32::from_rgb(0xff, 0xa8, 0x5c),
+    Color32::from_rgb(0x9f, 0xb9, 0xdc),
+];
+
 pub fn series_color(i: usize) -> Color32 {
-    let set = match access().cvd {
+    let a = access();
+    let set = match a.cvd {
+        Cvd::Standard if a.scheme == Scheme::Instrument => &INSTRUMENT,
+        Cvd::Standard if a.scheme == Scheme::Blueprint => &BLUEPRINT,
         Cvd::Standard => &STANDARD,
         Cvd::Deuteranopia | Cvd::Protanopia => &OKABE_ITO,
         Cvd::Tritanopia => &TRITAN,
@@ -218,6 +309,12 @@ pub fn parse_access(text: &str) -> Access {
                     .find(|c| format!("{c:?}") == v)
                     .unwrap_or_default()
             }
+            ("scheme", v) => {
+                a.scheme = Scheme::ALL
+                    .into_iter()
+                    .find(|c| format!("{c:?}") == v)
+                    .unwrap_or_default()
+            }
             ("patterns", v) => a.patterns = v == "true",
             ("high_contrast", v) => a.high_contrast = v == "true",
             ("text_scale", v) => a.text_scale = v.parse::<f32>().unwrap_or(1.0).clamp(0.8, 1.6),
@@ -246,8 +343,8 @@ pub fn save_access(a: &Access) {
         let _ = std::fs::write(
             f,
             format!(
-                "cvd={:?}\npatterns={}\nhigh_contrast={}\ntext_scale={}\n",
-                a.cvd, a.patterns, a.high_contrast, a.text_scale
+                "scheme={:?}\ncvd={:?}\npatterns={}\nhigh_contrast={}\ntext_scale={}\n",
+                a.scheme, a.cvd, a.patterns, a.high_contrast, a.text_scale
             ),
         );
     }
@@ -255,6 +352,7 @@ pub fn save_access(a: &Access) {
 
 /// Apply fonts, spacing and colours at startup and when the light/dark choice changes.
 pub fn apply(ctx: &Context, dark: bool) {
+    let dark = dark && access().scheme.is_dark();
     let p = palette(dark);
     let mut v = if dark {
         egui::Visuals::dark()
@@ -268,7 +366,11 @@ pub fn apply(ctx: &Context, dark: bool) {
     v.window_corner_radius = CornerRadius::same(RADIUS + 2);
     v.menu_corner_radius = CornerRadius::same(RADIUS - 2);
     v.extreme_bg_color = if dark {
-        Color32::from_rgb(0x05, 0x05, 0x05)
+        if access().scheme == Scheme::Blueprint {
+            Color32::from_rgb(0x06, 0x14, 0x2a)
+        } else {
+            Color32::from_rgb(0x05, 0x05, 0x05)
+        }
     } else {
         Color32::WHITE
     };

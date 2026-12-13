@@ -31,3 +31,6 @@ Preferences live in `theme::Access` (saved to `<config>/acd/access.txt`) and are
 - High contrast: pure text, brighter borders and accent, thicker focus ring.
 - Text and UI size: 0.8 to 1.6 zoom.
 - Keyboard: Tab / Shift+Tab move focus, Space or Enter activates, arrows adjust sliders.
+
+## Colour schemes
+Selectable under **Aa**: Graphite (default OLED black and grey), Instrument (cockpit display: black, amber and green data), Blueprint (navy with white line work) and Paper (light). Each scheme defines the palette tokens above and a default plot series set; colour-vision modes and high contrast apply on top of any scheme.

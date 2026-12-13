@@ -157,12 +157,12 @@ impl App {
             Some("diagram") => Tab::Diagram,
             _ => Tab::Overview,
         };
+        theme::set_access(theme::load_access());
         let dark = match std::env::var("ACD_THEME").as_deref() {
             Ok("light") => false,
             Ok("dark") => true,
             _ => theme::load_pref().unwrap_or(true),
-        };
-        theme::set_access(theme::load_access());
+        } && theme::access().scheme.is_dark();
         theme::apply(&cc.egui_ctx, dark);
         App {
             units: project.units,
@@ -489,6 +489,11 @@ impl App {
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
+                ui.label(RichText::new("Colour scheme").strong());
+                for sc in theme::Scheme::ALL {
+                    ui.radio_value(&mut a.scheme, sc, sc.label());
+                }
+                ui.separator();
                 ui.label(RichText::new("Plot colours").strong());
                 for c in theme::Cvd::ALL {
                     ui.radio_value(&mut a.cvd, c, c.label());
@@ -509,6 +514,10 @@ impl App {
         if !open {
             self.access_open = false;
         }
+        if a.scheme != before.scheme {
+            self.dark = a.scheme.is_dark();
+            theme::save_pref(self.dark);
+        }
         if a != before {
             theme::set_access(a);
             theme::save_access(&a);
@@ -518,6 +527,14 @@ impl App {
 
     fn set_dark(&mut self, ctx: &egui::Context, dark: bool) {
         self.dark = dark;
+        let mut a = theme::access();
+        a.scheme = if dark {
+            theme::Scheme::Graphite
+        } else {
+            theme::Scheme::Paper
+        };
+        theme::set_access(a);
+        theme::save_access(&a);
         theme::apply(ctx, dark);
         theme::save_pref(dark);
     }
