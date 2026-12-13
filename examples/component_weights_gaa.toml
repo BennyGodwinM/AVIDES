@@ -152,3 +152,14 @@ mach = 0.18
 k_h = 0.013
 w_uav = 80.0
 n_p = 4.0
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "ga_single"
+aspect_ratio = 7.5
+taper = 0.65
+sweep_quarter_deg = 0
+dihedral_deg = 1.5
+mach = 0.18
+cg_mac = 0.37

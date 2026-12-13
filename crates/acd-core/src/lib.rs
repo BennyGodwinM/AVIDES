@@ -2,12 +2,14 @@
 pub mod aero_buildup;
 pub mod aero_cfd;
 pub mod atmosphere;
+pub mod compliance;
 pub mod component_weights;
 pub mod constraints;
 pub mod cost;
 pub mod explain;
 pub mod layout;
 pub mod library;
+pub mod loads;
 pub mod methods;
 pub mod mission;
 pub mod pareto;
