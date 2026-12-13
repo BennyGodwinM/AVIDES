@@ -119,7 +119,12 @@ fn max_err(rows: &[Row], lo: f64, hi: f64, f: impl Fn(&Row) -> f64) -> f64 {
 /// Print CT/CP error bands for a polar variant, so the sensitivity to the section model is visible.
 fn sensitivity(name: &str, geom: &str, perf: &str, d_in: f64, rpm: f64) {
     println!("\nsensitivity of {name} to cl_max / lift slope (max |err| % over J<=0.35, J>=0.5)");
-    for (cl_max, a0) in [(1.1, 5.5), (1.4, 5.5), (1.4, 6.28), (1.8, 6.28)] {
+    for (cl_max, a0) in [
+        (1.1, 5.5),
+        (1.4, 5.5),
+        (1.4, std::f64::consts::TAU),
+        (1.8, std::f64::consts::TAU),
+    ] {
         let p = prop(geom, d_in, polar_with(cl_max, a0));
         let r = compare(name, &p, perf, d_in, rpm, false);
         println!(
