@@ -35,6 +35,9 @@
   // Some browsers hand eframe a CSS-pixel size, so re-assert the device-pixel size every frame.
   const loop = () => { fit(); requestAnimationFrame(loop); };
   loop();
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
   init().catch((e) => {
     document.getElementById("acd_loading").textContent = "Could not start: " + e;
   });
