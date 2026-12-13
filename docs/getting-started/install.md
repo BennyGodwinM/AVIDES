@@ -76,3 +76,7 @@ the `python\` folder of a source checkout.
 
 Delete the folder. ACD writes nothing to the registry, and it only writes files where you ask
 it to (`--out`, or the **Write reports** button on the Reports tab, which writes to the folder you choose). The app stores its theme choice and your saved presets in an `acd` folder under `%APPDATA%`.
+
+## CFD tools (SU2 and Gmsh)
+
+The installer and the zip include SU2 (LGPL-2.1) and Gmsh (GPL-2.0-or-later) in the `tools` folder, so the CFD drag polar works without installing anything else. They are separate programs that the app starts as external executables, and `tools\THIRD-PARTY-NOTICES.txt` lists their versions, sources and checksums. In the MSI the feature is called "CFD tools" and can be left out (about 150 MB). A copy on PATH, or a path set under `[tools.su2]`, is used in preference to the bundled one.
