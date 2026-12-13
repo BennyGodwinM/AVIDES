@@ -1,0 +1,231 @@
+# CLASS: light aircraft / utility (single-engine piston, 4 seats).
+#
+# SOURCES (read): Roskam "Airplane Design" Part I Table 2.1 (single-engine: start 0.995,
+# taxi 0.997, takeoff 0.998, climb 0.992, descent 0.993, landing 0.993) and Table 2.2 (single
+# engine: cruise L/D 8-10, loiter L/D 10-12, cp 0.5-0.7 lb/hp/h); Raymer 6th ed. Table 3.4 (piston
+# cbhp 0.4 cruise / 0.5 loiter, eta_p 0.8, 0.7 fixed-pitch loiter).
+# NOT read: FAR Part 23 text (Roskam Part VII App. A, beyond the readable pages), so no FAR 23
+# compliance is claimed. Every requirement value is a PLACEHOLDER: edit it.
+# Propeller sfc = cbhp V / (550 eta_p) at the segment speed.
+name = "Light utility aircraft requirements derivation (QFD)"
+units = "imperial"
+objective = "takeoff_weight"
+
+[aero]
+cd0 = 0.025                 # PLACEHOLDER
+k1 = 0.075                  # PLACEHOLDER
+cl_max_clean = 1.4          # PLACEHOLDER
+cl_max_takeoff = 1.7        # PLACEHOLDER
+cl_max_landing = 2.0        # PLACEHOLDER
+delta_cd0_takeoff = 0.012   # PLACEHOLDER
+
+[propulsion]
+kind = "propeller"
+eta = 0.8
+lapse = "piston"
+
+[masses]
+payload = "400 kg"          # PLACEHOLDER: pilot + 3 passengers/baggage
+fixed_fraction = 0.30       # PLACEHOLDER
+wing_mass_per_area = 12.0   # PLACEHOLDER kg/m2
+engine_specific = 75.0      # PLACEHOLDER installed piston P/W, W/N
+fuel_reserve_factor = 1.10  # PLACEHOLDER
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.9900           # Roskam Table 2.1 single-engine: 0.995 x 0.997 x 0.998
+
+[[mission]]
+type = "fixed"
+name = "Climb"
+fraction = 0.992            # Roskam Table 2.1
+
+[[mission]]
+type = "cruise"
+name = "Cruise"
+range = "500 nmi"           # PLACEHOLDER
+altitude = "8000 ft"
+speed = "130 kt"            # PLACEHOLDER
+sfc = "0.19 1/h"           # 0.4 x 220 ft/s / (550 x 0.8), Raymer Table 3.4
+
+[[mission]]
+type = "loiter"
+name = "Reserve loiter"
+endurance = "45 min"        # PLACEHOLDER
+sfc = "0.15 1/h"           # 0.5 x 135 ft/s (80 kt) / (550 x 0.7), Raymer Table 3.4
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing, shutdown"
+fraction = 0.9860           # Roskam Table 2.1 single-engine: 0.993 x 0.993
+
+[[constraints]]
+name = "Takeoff 1500 ft (PLACEHOLDER)"
+type = "takeoff_roll"
+altitude = "0 ft"
+distance = "1500 ft"
+mu = 0.04
+beta = 1.0
+
+[[constraints]]
+name = "Landing 1500 ft (PLACEHOLDER)"
+type = "landing_roll"
+altitude = "0 ft"
+distance = "1500 ft"
+decel_g = 0.3
+beta = 0.95
+
+[[constraints]]
+name = "Stall 55 kt (PLACEHOLDER)"
+type = "stall"
+altitude = "0 ft"
+speed = "55 kt"
+beta = 1.0
+
+[[constraints]]
+name = "Cruise 135 kt at 8000 ft (PLACEHOLDER)"
+type = "cruise"
+altitude = "8000 ft"
+speed = "135 kt"
+beta = 0.95
+
+[[constraints]]
+name = "Initial climb 800 ft/min (PLACEHOLDER)"
+type = "climb"
+altitude = "0 ft"
+speed = "75 kt"
+rate = "800 ft/min"
+beta = 1.0
+cdr = 0.012
+
+[[constraints]]
+name = "Service ceiling 15 kft (PLACEHOLDER)"
+type = "climb"
+altitude = "15000 ft"
+speed = "90 kt"
+rate = "100 ft/min"
+beta = 0.9
+
+[sweep]
+ws_min = "8 psf"
+ws_max = "40 psf"
+n_ws = 400
+n_loading = 100
+
+# Requirements derivation with QFD, report only (HTML report, JSON, qfd.csv). Needs no sized point.
+# Method: Ullman, The Mechanical Design Process, Ch. 6 (house of quality, 0-1-3-9 relationships,
+# specification importance, pp. 163-165). Raymer ch. 3 cautions against over-investing in it.
+# Every need weight, matrix cell and roof entry below is a PLACEHOLDER judgement: replace them.
+# `maps_to` is a free-text label of the sizing parameter or constraint it feeds.
+[qfd]
+
+[[qfd.need]]
+name = "Fly 500 nmi with four people"
+weight = 5.0            # PLACEHOLDER importance, 1 to 5
+
+[[qfd.need]]
+name = "Operate from short grass strips"
+weight = 4.0            # PLACEHOLDER
+
+[[qfd.need]]
+name = "Low purchase and operating cost"
+weight = 4.0            # PLACEHOLDER
+
+[[qfd.need]]
+name = "Slow, forgiving stall"
+weight = 3.0            # PLACEHOLDER
+
+[[qfd.need]]
+name = "Quiet enough for neighbours"
+weight = 2.0            # PLACEHOLDER
+
+[[qfd.characteristic]]
+name = "Cruise L/D"
+direction = "maximize"
+maps_to = "aero.cd0, aero.k1 (cruise segment)"
+
+[[qfd.characteristic]]
+name = "Wing loading W/S"
+direction = "target"
+unit = "psf"
+maps_to = "Stall 55 kt (PLACEHOLDER) constraint"
+
+[[qfd.characteristic]]
+name = "Takeoff ground roll"
+direction = "minimize"
+unit = "ft"
+target = "1500"         # PLACEHOLDER
+maps_to = "Takeoff 1500 ft (PLACEHOLDER) constraint"
+
+[[qfd.characteristic]]
+name = "Empty mass fraction"
+direction = "minimize"
+maps_to = "masses.fixed_fraction"
+
+[[qfd.characteristic]]
+name = "Propeller tip speed"
+direction = "minimize"
+unit = "m/s"
+maps_to = "no sizing parameter (propeller design)"
+
+[[qfd.relation]]
+need = "Fly 500 nmi with four people"
+characteristic = "Cruise L/D"
+value = 9
+
+[[qfd.relation]]
+need = "Fly 500 nmi with four people"
+characteristic = "Empty mass fraction"
+value = 3
+
+[[qfd.relation]]
+need = "Operate from short grass strips"
+characteristic = "Takeoff ground roll"
+value = 9
+
+[[qfd.relation]]
+need = "Operate from short grass strips"
+characteristic = "Wing loading W/S"
+value = 3
+
+[[qfd.relation]]
+need = "Low purchase and operating cost"
+characteristic = "Empty mass fraction"
+value = 9
+
+[[qfd.relation]]
+need = "Low purchase and operating cost"
+characteristic = "Cruise L/D"
+value = 3
+
+[[qfd.relation]]
+need = "Slow, forgiving stall"
+characteristic = "Wing loading W/S"
+value = 9
+
+[[qfd.relation]]
+need = "Slow, forgiving stall"
+characteristic = "Takeoff ground roll"
+value = 1
+
+[[qfd.relation]]
+need = "Quiet enough for neighbours"
+characteristic = "Propeller tip speed"
+value = 9
+
+# Roof: -2 strong negative, -1 negative, 1 positive, 2 strong positive.
+[[qfd.correlation]]
+a = "Cruise L/D"
+b = "Wing loading W/S"
+value = 1
+
+[[qfd.correlation]]
+a = "Wing loading W/S"
+b = "Takeoff ground roll"
+value = -2
+
+[[qfd.correlation]]
+a = "Propeller tip speed"
+b = "Takeoff ground roll"
+value = -1

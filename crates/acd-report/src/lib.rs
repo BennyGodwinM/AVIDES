@@ -596,6 +596,9 @@ pub fn write_all(
                 if let Some(c) = concepts_csv(r) {
                     put("concepts.csv", c.as_bytes())?;
                 }
+                if let Some(q) = &r.solution.qfd {
+                    put("qfd.csv", q.csv().as_bytes())?;
+                }
                 if let Some(c) = supersonic_csv(r) {
                     put("supersonic.csv", c.as_bytes())?;
                 }

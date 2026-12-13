@@ -75,6 +75,8 @@ pub struct Solution {
     /// Concept down-select (morphological matrix, Pugh, AHP) when the project has `[concepts]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub concepts: Option<crate::concepts::ConceptsReport>,
+    /// Requirements derivation (QFD) when the project has `[qfd]`.
+    pub qfd: Option<crate::qfd::QfdReport>,
     /// Supersonic wave drag, area-rule check and Mach drag table when the project has
     /// `[supersonic]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -463,6 +465,13 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
                 None
             }
         });
+    let qfd = p.qfd.as_ref().and_then(|q| match crate::qfd::analyse(q) {
+        Ok(r) => Some(r),
+        Err(e) => {
+            notes.push(format!("QFD derivation failed: {e}"));
+            None
+        }
+    });
     let supersonic = p.supersonic.as_ref().and_then(|s| {
         let wing_area = match (&design, s.ref_area) {
             (Some(d), _) => d.wing_area,
@@ -512,6 +521,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         multimission,
         landing_gear,
         concepts,
+        qfd,
         supersonic,
         materials: None,
         engine,

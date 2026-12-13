@@ -273,6 +273,17 @@ Concept generation and down-select, report only (`acd concepts`, CLI run output,
 | `[[concepts.incompatible]]` | `function_a`, `option_a`, `function_b`, `option_b`: a pair that cannot be combined |
 | `[concepts.datum]` | Datum option per function name; omitted functions use their first option |
 
+## `[qfd]` (optional)
+
+Requirements derivation with a QFD house of quality, report only (`acd run` output, HTML report, JSON, `qfd.csv`). Needs no sized design point. See [Requirements derivation (QFD)](../workflow/qfd.md) and `examples/qfd_light.toml`.
+
+| Key | Meaning |
+|---|---|
+| `[[qfd.need]]` | Customer need: `name` and `weight`, a positive importance on any scale (1 to 5 is usual) |
+| `[[qfd.characteristic]]` | Engineering characteristic: `name`, `direction` (`maximize`, `minimize` or `target`), and optional free-text `unit`, `target` and `maps_to` (the sizing parameter or constraint it feeds) |
+| `[[qfd.relation]]` | Matrix cell: `need`, `characteristic`, `value` of 0, 1, 3 or 9 (omitted cells are 0) |
+| `[[qfd.correlation]]` | Optional roof entry: `a`, `b`, `value` of -2, -1, 1 or 2 |
+
 ## `[supersonic]` (optional)
 
 Supersonic first look, report only (CLI, HTML report, JSON, `supersonic.csv`). See [Supersonic first look](../workflow/supersonic.md) and `examples/supersonic_fighter.toml`.

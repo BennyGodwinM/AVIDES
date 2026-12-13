@@ -127,6 +127,10 @@ pub struct Project {
     /// weights (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub concepts: Option<crate::concepts::ConceptsInputs>,
+    /// Optional requirements derivation (QFD house of quality): needs, characteristics,
+    /// relationship matrix and ranked importances (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub qfd: Option<crate::qfd::QfdInputs>,
     /// Optional supersonic first look: Sears-Haack wave drag, area-rule check, Mach drag-rise
     /// table and CD0 buildup (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -270,6 +274,7 @@ impl Project {
                 "alt_mission",
                 "landing_gear",
                 "concepts",
+                "qfd",
                 "supersonic",
                 "materials",
             ];
@@ -309,6 +314,9 @@ impl Project {
         }
         if let Some(c) = &p.concepts {
             c.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(q) = &p.qfd {
+            q.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(s) = &p.supersonic {
             s.check().map_err(ProjectError::Invalid)?;

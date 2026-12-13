@@ -370,3 +370,18 @@ fn concepts_example_writes_csv_and_html() {
     assert!(csv.starts_with("rank,id,datum,") && csv.lines().count() > 2);
     assert!(html(&r).contains("Concept down-select"));
 }
+
+#[test]
+fn qfd_example_writes_html() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/qfd_light.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let q = s.qfd.as_ref().expect("qfd report");
+    assert!(q.csv().starts_with("rank,characteristic,"));
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    assert!(html(&r).contains("Requirements derivation (QFD)"));
+}

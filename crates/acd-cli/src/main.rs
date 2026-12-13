@@ -1266,6 +1266,15 @@ fn run(cli: Cli) -> Result<(), String> {
                     println!("  {k:<30} {v}");
                 }
             }
+            if let Some(q) = &s.qfd {
+                println!("\nRequirements derivation (QFD)");
+                for (k, v) in q.rows() {
+                    println!("  {k:<30} {v}");
+                }
+                for n in &q.notes {
+                    println!("  ! {n}");
+                }
+            }
             if let Some(b) = &s.balance {
                 println!("\nWeight and balance");
                 for (k, v) in b.rows() {
