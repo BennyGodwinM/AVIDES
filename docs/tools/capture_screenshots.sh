@@ -45,7 +45,7 @@ start_ui() { # start_ui [tab]
   "$BIN/acd-ui" ${1:-} >/dev/null 2>&1 &
   UI=$!
   sleep 5
-  xdotool windowfocus --sync "$(xdotool search --name 'Aircraft Constraint Designer' | head -1)" || true
+  xdotool windowfocus --sync "$(xdotool search --name 'AVIDES' | head -1)" || true
 }
 click() { xdotool mousemove "$1" "$2"; sleep 0.3; xdotool mousedown 1; sleep 0.2; xdotool mouseup 1; sleep 0.6; }
 drag_x() { # drag_x <x0> <y> <x1>: drag a slider in small steps so egui sees the motion
