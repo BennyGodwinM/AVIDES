@@ -518,11 +518,18 @@ fn oml_propeller_override_meshes_blades_relative_to_project() {
         "--out",
         o.to_str().unwrap(),
         "--formats",
-        "stl",
+        "stl,svg,vsp3,vspscript",
     ]);
     assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
     let md = std::fs::read_to_string(o.join("oml-report.md")).unwrap();
     assert!(md.contains("lofted blades"), "{md}");
+    // The 2D and OpenVSP outputs show the blades too.
+    let svg = std::fs::read_to_string(o.join("three-view.svg")).unwrap();
+    assert!(svg.contains("Rotor disk or blades"));
+    let vs = std::fs::read_to_string(o.join("airframe.vspscript")).unwrap();
+    assert!(vs.contains("SetPCurve( r0, PROP_CHORD"), "{vs}");
+    let v3 = std::fs::read_to_string(o.join("airframe.vsp3")).unwrap();
+    assert!(v3.contains("<!-- blade r/R"));
     // A missing propeller file is a clear error.
     std::fs::remove_file(d.join("sub/prop.toml")).unwrap();
     let r = acd(&[
