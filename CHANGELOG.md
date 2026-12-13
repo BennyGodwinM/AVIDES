@@ -9,6 +9,9 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
+### Changed
+- Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
+
 ### Added
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
