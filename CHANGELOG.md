@@ -9,6 +9,9 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
+### Added
+- `CONTRACTS.md` and `contracts.yaml` at the repo root: interface contracts for the other tools ALDER and ORION (what AVIDES provides and expects, stability guarantees, requirements with the reason each was added or removed, change log), regenerated nightly by `tools/contracts/gen.py`.
+
 ### Changed
 - Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
 
@@ -34,6 +37,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ### Added
 - iOS CFD feasibility spike: build scripts and a macOS-runner workflow (`ios-cfd`) that cross-compile SU2 and Gmsh as static libraries for iOS device and simulator and run a NACA0012 Euler smoke case, with `docs/ios-cfd.md` covering the Rust FFI design, licence consequences for the App Store, and a LAN/shared-folder companion fallback. Not wired into the app.
+- New `acd-oml` crate: automatic layout from the sizing result to an outer mold line. Wing and tail planform (Korn sweep, Mach-angle sweep, Raymer tail volumes), NACA sections with thin-airfoil camber, fuselage with compartments (Raymer Table 6.3), engines, inlets and nacelles, rotors (tilt and lift), landing gear (Raymer ch. 11), fuel volume, mass and balance with the wing placed for the static margin, area rule, triangle meshes and STL export.
 - Propulsion integration first look: `acd install project.toml [--json]` with a new `[installation]` project table (report only, jets). Installed thrust losses at chosen flight conditions from inlet ram recovery (MIL-E-5008B reference, duct recovery), bleed and power extraction, nozzle losses and nozzle drag (Raymer Ch. 13, Eqs. 13.5 to 13.8) with the resulting installed SFC; inlet capture and nozzle exit area from engine mass flow and Mach (Raymer Ch. 10, Eqs. 10.16 to 10.19); rubber-engine scaling of a reference engine's thrust, weight, length, diameter, SFC and mass flow (Eqs. 10.1 to 10.3). Spillage and trim drag are not modelled. Example: `crates/acd-core/tests/data/installation_fighter.toml`.
 - OpenMDAO analysis tools framework (`python -m acd_mdo --tools`, `--tool NAME project.toml`, stdin requests with a `tool` key) and the first tool, OpenAeroStruct: coupled aero-structural wing analysis and twist/thickness optimization on the sized design, reporting k1, span efficiency, cruise L/D, deflection and a wing mass per area to compare with the sizing assumption. The Python loader now accepts the `[tools]` table. See docs/analysis-tools.md.
 - Compliance matrix: every requirement traced to its source and checked against the solved design point, with required and provided loading, margin and pass / sizing / FAIL status. Replaces the traceability table in the PDF buildup and HTML reports and the Excel "Requirements" sheet (now "Compliance").
@@ -56,6 +60,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - Docs: audit against v0.2.4 (status page, project-file reference for climb gradient, balanced field, `thrust_factor`, `engines_total`, `[aero_buildup]`, `[aero_cfd]`, `[component_weights]`, `[mdo.cost]`, FAR/CS section in the constraints theory, Requirements tab in the tour).
 - AVL vortex-lattice and XFOIL airfoil tools (`acd tools run avl|xfoil`, Tools tab): AVL gives the neutral point, static margin, CL-alpha, Cm-alpha, Cn-beta, Cl-beta and damping derivatives of the sized wing with tails sized from volume coefficients; XFOIL gives CL-max, lift slope, zero-lift angle, minimum drag and moment of the wing section at the cruise Reynolds number. New `[tools.inputs]` keys (tail volumes, tail arm, cg_frac_mac, dihedral, airfoil_naca) and `[tools.airfoil]`. Verified against AVL 3.40 and XFOIL 6.99 runs; neither is bundled yet.
 - macOS: tool discovery finds SU2 and Gmsh bundled in the app (`Contents/Resources/tools`) and in `/opt/homebrew/bin` and `/usr/local/bin`; `packaging/macos/bundle-tools.sh` downloads the official SU2 (x86_64, runs under Rosetta) and native Gmsh builds for the app bundle.
+- Subsystems first look, fuel system (report only): `[subsystems]` project table and `acd subsystems project.toml [--json]`. Fuel tank volume from fuel mass and density (Raymer Table 10.5 grades, 15 degC), usable fractions by tank type (85/92/77/83 percent), expansion and trapped-fuel allowances, tank burn sequence with the fuel CG at each burn fraction and the CG travel, fuel pump capacity (1.5 times maximum fuel flow, Roskam Part IV Eq. 5.1) and fuel-system weight by Raymer Eqs. 15.34/15.53 and Roskam Part V Eqs. 6.15/6.23. Fuel and takeoff mass default to the sized design point. Example: `examples/subsystems_light_twin.toml`.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
 ### Fixed
@@ -64,6 +69,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - Editor "Requirements sets" menu: the FAR 25 engine-count buttons now sit under the FAR 25 label rather than under the FAR 23 row.
 ### Changed
 - `acd new --class fighter|uas-tactical --requirements mil3013` now lengthens the preset's takeoff distance to the first value that solves (fighter 1500 to 1800 ft, UAS tactical 492 to 700 ft) and says so, instead of writing a project that cannot be solved.
+- `acd-oml` STEP (AP214 `FACETED_BREP`, one closed solid per part, mm) and IGES (Entity 128 triangle patches, surface set) exports. Both are faceted, not smooth splines. Verified by loading in OpenCASCADE (solid count, volume and area equal the mesh). Fixes mesh winding: tip and body end caps and horizontal surfaces were inside-out and fins had an open root, so the OML meshes are now watertight with outward normals.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
 
