@@ -8,6 +8,8 @@ mod tab_diagram;
 mod tab_editor;
 mod tab_loads;
 mod tab_mdo;
+mod tab_oml;
+mod tab_oml_view;
 mod tab_overview;
 mod tab_pareto;
 mod tab_prop;
@@ -76,11 +78,12 @@ enum Tab {
     Optimizer,
     Tools,
     Propeller,
+    Layout,
     Report,
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 12] = [
+    const ALL: [(Tab, &'static str); 13] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
@@ -92,6 +95,7 @@ impl Tab {
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
         (Tab::Propeller, "Propeller"),
+        (Tab::Layout, "Layout / OML"),
         (Tab::Report, "Reports"),
     ];
 
@@ -152,6 +156,7 @@ struct App {
     tools: tab_tools::State,
     prop: tab_prop::State,
     report: tab_report::State,
+    oml: tab_oml::State,
     requirements: tab_requirements::State,
     loads: tab_loads::State,
     overview: tab_overview::State,
@@ -265,6 +270,7 @@ impl App {
             tools: Default::default(),
             prop: Default::default(),
             report: Default::default(),
+            oml: Default::default(),
             requirements: Default::default(),
             loads: Default::default(),
             overview: Default::default(),
@@ -1305,6 +1311,7 @@ impl eframe::App for App {
         let p = theme::pal(ctx);
         let mut jump = None;
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
+        let mut oml_apply: Option<Option<toml::Value>> = None;
         let mut suggested: Option<(Project, String)> = None;
         let mut eta_apply: Option<f64> = None;
         let mut loads_action: Option<tab_loads::Action> = None;
@@ -1378,6 +1385,7 @@ impl eframe::App for App {
                                 eta_apply = Some(e);
                             }
                         }
+                        Tab::Layout => oml_apply = tab_oml::show(&mut self.oml, ui, &c),
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
                         Tab::Loads => loads_action = tab_loads::show(&mut self.loads, ui, &c),
                         Tab::Requirements => {
@@ -1413,6 +1421,10 @@ impl eframe::App for App {
                 );
                 self.dirty = true;
             }
+        }
+        if let Some(oml) = oml_apply {
+            self.project.oml = oml;
+            self.dirty = true;
         }
         if let Some(polar) = cfd_apply {
             self.status = format!(
@@ -1490,6 +1502,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "tools" => StartArg::Tab(Tab::Tools),
         "propeller" => StartArg::Tab(Tab::Propeller),
         "report" => StartArg::Tab(Tab::Report),
+        "oml" | "layout" => StartArg::Tab(Tab::Layout),
         "editor" => StartArg::Tab(Tab::Editor),
         "requirements" => StartArg::Tab(Tab::Requirements),
         "diagram" => StartArg::Tab(Tab::Diagram),
