@@ -1,1 +1,0 @@
-Performance charts: payload-range diagram (Breguet, from the sized weights) and a specific excess power (Ps) map over altitude and Mach, in the CLI summary, the HTML report (SVG) and as `payload_range.csv` and `ps_map.csv`. See docs/workflow/performance-charts.md.
