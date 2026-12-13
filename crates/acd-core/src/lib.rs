@@ -8,6 +8,7 @@ pub mod component_weights;
 pub mod constraints;
 pub mod cost;
 pub mod engine_catalog;
+pub mod environment;
 pub mod explain;
 pub mod layout;
 pub mod library;
@@ -31,6 +32,7 @@ pub mod structures;
 pub mod subsystems;
 pub mod survivability;
 pub mod symbols;
+pub mod technology;
 pub mod units;
 pub mod weights;
 

@@ -395,6 +395,23 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "weights.technology",
+        title: "Technology factors and weight growth margin",
+        summary: "Multipliers on the wing, engine and systems masses (composites, lighter engines) and an allowance for weight growth, applied inside sizing and shown in the weight buildup.",
+        equation: "wing, engine, fixed fractions x structure, propulsion, systems factor\nW_empty = (1 + g) x (wing + engine + fixed + lift system)",
+        symbols: &[
+            ("structure factor", "multiplier on wing structural mass; advanced composites 0.85 to 0.90 for the wing (Raymer Table 15.4)"),
+            ("propulsion factor", "multiplier on engine mass; no book value, a placeholder you set"),
+            ("systems factor", "multiplier on the fixed fraction (fuselage, systems, tails); composites 0.83 to 0.95 by component"),
+            ("g", "growth margin as a fraction of empty weight; Raymer 0.03 to 0.15, Skunk Works 0.06"),
+        ],
+        effect: "A margin above zero raises the takeoff weight because the closure carries the extra empty weight and the fuel for it. Factors below 1 lower it. The margin is listed as its own row in the report and in the component buildup.",
+        pitfalls: "The component factors act on the simple weight model and on the reference-loading corrections only: the Raymer and Roskam regressions carry their own technology level (use the composite option there). Engine SFC improvements are not modelled; edit the mission SFC instead. All defaults are 1 and 0.",
+        source: "Raymer, Aircraft Design: A Conceptual Approach, 6th ed., sec. 15.3 (empty weight allowance of 3 to 15 percent, MIL-STD-1374 / SAWE-8) and Table 15.4; Nicolai and Carichner Vol. 1, Ch. 20 (6 percent margin).",
+        related: &["mass.fixed_fraction", "weights.simple"],
+        ..E
+    },
+    Topic {
         key: "constraint.balanced_field",
         title: "Balanced field length (FAR 25)",
         summary: "Thrust needed so the field length with an engine failure at the decision speed does not exceed the distance you give.",
