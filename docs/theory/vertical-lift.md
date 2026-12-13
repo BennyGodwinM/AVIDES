@@ -60,7 +60,7 @@ tiltrotor or lift+cruise eVTOL) or load a `.toml`, then move the sliders: the ai
 The constraint diagram shows hover, climb, one-engine-inoperative and cruise power per weight against disk loading
 with the installed-power envelope; drag the orange dot to change the disk loading. The gross-mass plot below it
 marks the lightest design. Tables give the mass buildup, the power cases and the rotor and wing geometry. Points above
-twice the design value are clipped so the useful region stays visible. The tab uses SI units.
+twice the design value are clipped so the useful region stays visible. A Units switch next to the presets shows the sliders, tables and plots in SI or imperial (lb, psf, kt, ft, hp); the project itself stays SI.
 
 ## Requirements
 
