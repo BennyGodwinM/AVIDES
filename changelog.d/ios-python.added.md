@@ -1,0 +1,1 @@
+iPad Python spike (`crates/acd-pyembed`, feature `embed`, outside the main workspace): runs the OpenMDAO engine in-process through an embedded CPython with identical results to the subprocess bridge on Linux, plus an iOS-simulator link attempt and `docs/ios-python.md` (finding: SciPy has no iOS wheel, so full OpenMDAO on iPad is blocked).

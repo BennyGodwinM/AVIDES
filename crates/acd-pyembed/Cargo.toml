@@ -1,0 +1,23 @@
+[package]
+name = "acd-pyembed"
+version = "0.0.1"
+edition = "2021"
+license = "MIT"
+description = "Spike: run the acd_mdo OpenMDAO engine in-process through an embedded CPython (for iPad, where no child process can be spawned)"
+publish = false
+
+# Deliberately not a member of the main workspace: it has its own Cargo.lock and the default build needs no Python.
+[workspace]
+
+[features]
+default = []
+# Link and embed CPython through pyo3. Needs a Python 3.13+ (host: any; iOS: Python.xcframework).
+embed = ["dep:pyo3"]
+
+[dependencies]
+serde_json = "1"
+pyo3 = { version = "0.30", optional = true, default-features = false, features = ["auto-initialize"] }
+
+[[bin]]
+name = "acd-pyembed"
+path = "src/main.rs"

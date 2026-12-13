@@ -1,0 +1,47 @@
+name: iOS embedded Python (spike)
+# Experimental: tries to link crates/acd-pyembed against BeeWare's Python.xcframework for the iOS simulator.
+# Not a required check; see docs/ios-python.md for what this does and does not prove.
+on:
+  pull_request:
+    paths: ["crates/acd-pyembed/**", ".github/workflows/ios-python.yml", "docs/ios-python.md"]
+  workflow_dispatch:
+concurrency:
+  group: ios-python-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host-parity:
+    name: host parity (Linux, embed vs subprocess)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install openmdao numpy scipy
+      - name: build request and engine
+        run: cargo build -p acd-mdo && ./target/debug/acd-mdo run examples/class_light.toml --dump-request > /tmp/req.json
+      - name: build embed crate and compare
+        working-directory: crates/acd-pyembed
+        run: |
+          export LD_LIBRARY_PATH="$(python -c 'import sysconfig;print(sysconfig.get_config_var("LIBDIR"))')"
+          cargo build --features embed
+          EMBED_SITE="$(python -c 'import site;print(site.getsitepackages()[0])')" PY=python tests/parity.sh /tmp/req.json
+  ios-simulator-link:
+    name: iOS simulator link (macOS)
+    runs-on: macos-15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: link acd-pyembed with Python.xcframework (simulator)
+        working-directory: crates/acd-pyembed
+        run: ios/build.sh simulator
+      - name: link for device (arm64)
+        working-directory: crates/acd-pyembed
+        run: ios/build.sh device
+      - name: iOS wheel availability for the engine dependencies
+        run: |
+          python3 -m venv /tmp/v && /tmp/v/bin/pip -q install --upgrade pip
+          for p in numpy scipy networkx packaging requests openmdao; do
+            echo "== $p"; /tmp/v/bin/pip download --no-deps --only-binary=:all: --platform ios_13_0_arm64_iphonesimulator --python-version 3.13 --implementation cp --abi cp313 -d /tmp/w "$p" 2>&1 | tail -2 || true
+          done
