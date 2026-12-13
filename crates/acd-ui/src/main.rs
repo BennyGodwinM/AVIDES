@@ -803,6 +803,7 @@ impl eframe::App for App {
 
         let p = theme::pal(ctx);
         let mut jump = None;
+        let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
             let k = ((now - self.tab_since) / TAB_FADE_S).clamp(0.0, 1.0);
@@ -858,7 +859,12 @@ impl eframe::App for App {
                     match self.tab {
                         Tab::Pareto => tab_pareto::show(&mut self.pareto, ui, &c),
                         Tab::Optimizer => tab_mdo::show(&mut self.mdo, ui, &c),
-                        Tab::Tools => tab_tools::show(&mut self.tools, ui, &c),
+                        Tab::Tools => {
+                            tab_tools::show(&mut self.tools, ui, &c);
+                            if let Some(polar) = self.tools.take_cfd_polar() {
+                                cfd_apply = Some(polar);
+                            }
+                        }
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
                         _ => {}
                     }
@@ -867,6 +873,14 @@ impl eframe::App for App {
         });
         if let Some(t) = jump {
             self.goto(t, now);
+        }
+        if let Some(polar) = cfd_apply {
+            self.status = format!(
+                "CFD polar applied: CD0 {:.4}, K1 {:.3}",
+                polar.cd0, polar.k1
+            );
+            self.project.aero_cfd = Some(polar);
+            self.dirty = true;
         }
     }
 }

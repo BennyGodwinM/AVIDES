@@ -68,6 +68,10 @@ pub struct State {
     deck_dir: String,
     selected: usize,
     autorun_pending: bool,
+    /// SU2 runs: apply the fitted polar to the project as soon as a run finishes.
+    apply_on_finish: bool,
+    /// A CFD polar waiting for the app to store it in the project (taken by `take_cfd_polar`).
+    cfd_polar: Option<acd_core::aero_cfd::AeroCfd>,
 }
 
 impl Default for State {
@@ -89,12 +93,35 @@ impl Default for State {
             deck_dir: std::env::temp_dir().join("acd-decks").display().to_string(),
             selected: 0,
             autorun_pending: std::env::var_os("ACD_UI_AUTORUN").is_some(),
+            apply_on_finish: true,
+            cfd_polar: None,
         }
     }
 }
 
 // ---------------------------------------------------------------------------------------
 // Pure logic
+
+/// The fitted CFD polar of an SU2 result (`cd0` total and `k1`), when the run produced one.
+pub fn cfd_polar_from(r: &ToolResult) -> Option<acd_core::aero_cfd::AeroCfd> {
+    let cd0 = *r.extra.get("cd0")?;
+    let k1 = *r.extra.get("k1")?;
+    let c = acd_core::aero_cfd::AeroCfd {
+        cd0,
+        k1,
+        cl_alpha_per_deg: r.extra.get("cl_alpha_per_deg").copied(),
+        source: format!("SU2 CFD polar, {:.0} s run", r.elapsed_s),
+    };
+    c.validate().ok()?;
+    Some(c)
+}
+
+impl State {
+    /// A polar the user asked to apply; the app stores it in the project.
+    pub fn take_cfd_polar(&mut self) -> Option<acd_core::aero_cfd::AeroCfd> {
+        self.cfd_polar.take()
+    }
+}
 
 fn index(id: ToolId) -> usize {
     ToolId::ALL.iter().position(|&t| t == id).unwrap_or(0)
@@ -249,6 +276,11 @@ impl State {
                                 &mut j.log,
                                 format!("[done] finished in {:.1} s", res.elapsed_s),
                             );
+                            if e.tool == ToolId::Su2 && self.apply_on_finish {
+                                if let Some(c) = cfd_polar_from(&res) {
+                                    self.cfd_polar = Some(c);
+                                }
+                            }
                             j.result = Some(Ok(res));
                         }
                         Err(err) => {
@@ -674,6 +706,23 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
             }
             None => {}
         }
+        if id == ToolId::Su2 {
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut state.apply_on_finish, "Apply the fitted polar to the project when a run finishes")
+                    .on_hover_text("Stores CD0 and K1 as the project's [aero_cfd] section, which replaces the Aerodynamics values in every tab");
+                let polar = match &state.jobs[i].result {
+                    Some(Ok(r)) => cfd_polar_from(r),
+                    _ => None,
+                };
+                if ui
+                    .add_enabled(polar.is_some(), egui::Button::new("Apply to project now"))
+                    .on_disabled_hover_text("Run SU2 with 2 or more angles of attack first")
+                    .clicked()
+                {
+                    state.cfd_polar = polar;
+                }
+            });
+        }
     });
 }
 
@@ -750,6 +799,19 @@ mod tests {
             verification_badge(Verification::Partial).0,
             "partly verified"
         );
+    }
+
+    #[test]
+    fn cfd_polar_comes_from_cd0_and_k1() {
+        let mut r = ToolResult::new(ToolId::Su2);
+        assert!(cfd_polar_from(&r).is_none());
+        r.extra.insert("cd0".into(), 0.021);
+        r.extra.insert("k1".into(), 0.07);
+        r.extra.insert("cl_alpha_per_deg".into(), 0.09);
+        let c = cfd_polar_from(&r).unwrap();
+        assert_eq!((c.cd0, c.k1, c.cl_alpha_per_deg), (0.021, 0.07, Some(0.09)));
+        r.extra.insert("k1".into(), -1.0);
+        assert!(cfd_polar_from(&r).is_none());
     }
 
     #[test]
