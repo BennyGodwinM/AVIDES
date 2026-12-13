@@ -178,6 +178,7 @@ dependencies = [
  "acd-report",
  "acd-requirements",
  "acd-tools",
+ "acd-trades",
  "acd-uncertainty",
  "acd-update",
  "acd-versions",

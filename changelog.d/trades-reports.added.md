@@ -1,0 +1,1 @@
+Reports: the PDF buildup report and the Excel workbook gain a Sensitivity section (tornado figure, table with elasticities, growth-factor ranking) when the trade results exist; `acd run --trades` adds it from the CLI and the Reports tab includes whatever the Sensitivity tab last computed.
