@@ -148,12 +148,14 @@ TOP_LEVEL = {
     "constraints",
     "sweep",
     "mdo",
+    "oml",  # layout overrides, read by the Rust acd-oml crate; ignored here
     "aero_buildup",
     "aero_cfd",
     "survivability",
     "stores",
     "store_options",
     "component_weights",
+    "environment",  # report-only (Rust: acd environment); ignored here
     "subsystems",
     "installation",
     "tools",
