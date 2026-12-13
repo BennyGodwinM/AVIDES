@@ -295,10 +295,15 @@ Sizes the project and prints a report-only screening of mission fuel and CO2 (al
 acd import <file> [--out project.toml] [--scale <metres per file unit>] [--airframe airframe.json]
 ```
 
-Reads an AVL (`.avl`), OpenVSP (`.vsp3`), XFLR5 plane (`.xml`) or CPACS (`.cpacs`, or an `.xml` with a `<cpacs>` root) model and writes a starter project (placeholder
-sizing, `[tools.inputs]` and `[stability]` filled from the geometry); without `--out` it prints the project. Notes on
-what was ignored go to stderr. The OpenVSP, XFLR5 and CPACS importers are experimental. For CPACS, `--airframe FILE` also writes the file's wings and
-fuselages as an acd airframe model (JSON; the same data `acd_oml::import::cpacs::airframe` returns). See
+Reads an AVL (`.avl`), OpenVSP (`.vsp3`), XFLR5 plane (`.xml`) or CPACS (`.cpacs`, or an `.xml` with a `<cpacs>` root) model and writes a starter project: placeholder
+sizing, `[tools.inputs]` and `[stability]` filled from the geometry (reference area, span, MAC, aspect ratio, taper, sweep, dihedral, tail volumes, CG), and an
+`[oml]` table with the imported planform (aspect ratio, taper, quarter-chord sweep, dihedral, twist, thickness, tail volumes, fuselage length) as designer overrides for
+[`acd oml`](#cli-acd-oml). Without `--out` it prints the project. Notes on what was ignored or assumed go to stderr and into the project's comments.
+The OpenVSP, XFLR5 and CPACS importers are experimental.
+
+`--airframe FILE` also writes the imported surfaces (wing, horizontal and vertical tail, canard, winglets, each with sections, twist, incidence
+and NACA 4-digit airfoil parameters) and bodies as an acd airframe model (JSON, the `acd_oml::Airframe` type). For AVL, `AFILE` airfoil files and `BFILE` body outlines named in the model are read
+from the model's own folder (no absolute paths or `..`). `--scale` converts lengths in the file to metres. See
 [Import an existing model](../workflow/import.md).
 
 (cli-acd-oml)=

@@ -56,6 +56,8 @@ fn model(af: &Airframe) -> Result<ImportedModel, String> {
                 x_le: s.x_le,
                 z: s.z,
                 airfoil: Some(airfoil::designation(s.tc, s.camber, s.camber_pos)),
+                twist: s.twist,
+                foil: Some([s.tc, s.camber, s.camber_pos]),
             })
             .collect(),
         aspect_ratio: w.aspect_ratio(),
@@ -67,6 +69,10 @@ fn model(af: &Airframe) -> Result<ImportedModel, String> {
         htail_aspect_ratio: h.map(|s| s.aspect_ratio()),
         vtail_aspect_ratio: v.map(|s| s.aspect_ratio()),
         tail_arm: h.or(v).map(|s| s.x_ac() - w.x_ac()),
+        surfaces: Vec::new(),
+        bodies: Vec::new(),
+        wing_tc: None,
+        wing_twist_deg: 0.0,
         cg_x: cg.map(|c| c[0]),
         cg_frac_mac: cg.map(|c| (c[0] - mac_le_x) / mac.max(1e-9)),
         notes: {

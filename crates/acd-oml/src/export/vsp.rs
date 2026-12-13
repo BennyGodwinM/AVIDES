@@ -114,7 +114,8 @@ fn surface(s: &mut String, k: usize, sf: &Surface) {
             s,
             "    SetDriverGroup( {id}, {i}, SPAN_WSECT_DRIVER, ROOTC_WSECT_DRIVER, TIPC_WSECT_DRIVER );"
         );
-        set(s, &id, "Span", &grp, dy);
+        // the panel length in its own plane (OpenVSP derives the projected span from it)
+        set(s, &id, "Span", &grp, dy / dih.to_radians().cos().max(1e-6));
         if i == 1 {
             set(s, &id, "Root_Chord", &grp, a.chord);
         }

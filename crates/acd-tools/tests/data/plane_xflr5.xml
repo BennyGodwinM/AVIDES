@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from the XFLR5 plane-XML tag names for the importer tests; not an XFLR5 file. -->
+<explane version="1.0">
+  <Units>
+    <length_unit_to_meter>1</length_unit_to_meter>
+    <mass_unit_to_kg>1</mass_unit_to_kg>
+  </Units>
+  <Plane>
+    <Name>XFLR5 fixture</Name>
+    <has_body>true</has_body>
+    <Inertia>
+      <Point_Mass>
+        <Tag>pilot</Tag>
+        <Mass>90</Mass>
+        <coordinates>1.8,0,0.1</coordinates>
+      </Point_Mass>
+      <Point_Mass>
+        <Tag>engine</Tag>
+        <Mass>60</Mass>
+        <coordinates>0.4,0,0</coordinates>
+      </Point_Mass>
+    </Inertia>
+    <body>
+      <Name>Fuselage</Name>
+      <NURBS_Body>
+        <frame><Position>0,0,0</Position><Point>0,0</Point></frame>
+        <frame><Position>0.8,0,0</Position><Point>0,0.25</Point><Point>0.25,0</Point><Point>0,-0.25</Point></frame>
+        <frame><Position>3.0,0,0</Position><Point>0,0.3</Point><Point>0.3,0</Point><Point>0,-0.3</Point></frame>
+        <frame><Position>6.0,0,0</Position><Point>0,0.08</Point><Point>0.08,0</Point><Point>0,-0.08</Point></frame>
+      </NURBS_Body>
+    </body>
+    <wing>
+      <Name>Main wing</Name>
+      <Type>MAINWING</Type>
+      <Position>0.5,0,0</Position>
+      <Tilt_angle>1.0</Tilt_angle>
+      <Symetric>true</Symetric>
+      <Sections>
+        <Section>
+          <y_position>0</y_position><Chord>1.4</Chord><xOffset>0</xOffset><Dihedral>0</Dihedral><Twist>0</Twist>
+          <Left_Side_FoilName>NACA 2412</Left_Side_FoilName><Right_Side_FoilName>NACA 2412</Right_Side_FoilName>
+        </Section>
+        <Section>
+          <y_position>1</y_position><Chord>1.2</Chord><xOffset>0.05</xOffset><Dihedral>5</Dihedral><Twist>0</Twist>
+          <Left_Side_FoilName>NACA 2412</Left_Side_FoilName><Right_Side_FoilName>NACA 2412</Right_Side_FoilName>
+        </Section>
+        <Section>
+          <y_position>4</y_position><Chord>0.8</Chord><xOffset>0.3</xOffset><Dihedral>0</Dihedral><Twist>-1.5</Twist>
+          <Left_Side_FoilName>NACA 0012</Left_Side_FoilName><Right_Side_FoilName>NACA 0012</Right_Side_FoilName>
+        </Section>
+      </Sections>
+    </wing>
+    <wing>
+      <Name>Elevator</Name>
+      <Type>ELEVATOR</Type>
+      <Position>4.7,0,0.2</Position>
+      <Tilt_angle>0</Tilt_angle>
+      <Symetric>true</Symetric>
+      <Sections>
+        <Section><y_position>0</y_position><Chord>0.7</Chord><xOffset>0</xOffset><Dihedral>0</Dihedral><Twist>0</Twist><Left_Side_FoilName>NACA 0009</Left_Side_FoilName></Section>
+        <Section><y_position>1.5</y_position><Chord>0.5</Chord><xOffset>0.1</xOffset><Dihedral>0</Dihedral><Twist>0</Twist><Left_Side_FoilName>NACA 0009</Left_Side_FoilName></Section>
+      </Sections>
+    </wing>
+    <wing>
+      <Name>Fin</Name>
+      <Type>FIN</Type>
+      <isFin>true</isFin>
+      <Position>4.6,0,0.1</Position>
+      <Symetric>false</Symetric>
+      <Sections>
+        <Section><y_position>0</y_position><Chord>0.9</Chord><xOffset>0</xOffset><Dihedral>0</Dihedral><Twist>0</Twist><Left_Side_FoilName>NACA 0009</Left_Side_FoilName></Section>
+        <Section><y_position>1.2</y_position><Chord>0.5</Chord><xOffset>0.4</xOffset><Dihedral>0</Dihedral><Twist>0</Twist><Left_Side_FoilName>NACA 0009</Left_Side_FoilName></Section>
+      </Sections>
+    </wing>
+  </Plane>
+</explane>
