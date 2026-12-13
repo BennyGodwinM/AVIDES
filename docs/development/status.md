@@ -56,6 +56,14 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Mission segments: climb, combat, hover, with a preset palette and profile sketch in the editor | {bdg-success}`available` |
 | Vertical-lift sizing (`acd vtol`: helicopters, compound, tiltrotor, tiltwing, lift+cruise, multicopter) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
 | Survivability first look (`[survivability]` RCS and IR) and weapons stores (`[[stores]]`) | {bdg-info}`partial` public sources, report only |
+| Outer mold line: 3-view SVG, OpenVSP script, BWB, joined and box wing layouts (`acd oml`) | {bdg-info}`partial` see the [CLI reference](../reference/cli.md) |
+| Flight and structures first look (V-n, wing box) | {bdg-info}`partial` see the [CLI reference](../reference/cli.md) |
+| Noise and emissions first look | {bdg-info}`partial` see the [CLI reference](../reference/cli.md) |
+| Technology factors (what-if scaling of weights, drag and SFC) | {bdg-success}`available` see [Technology factors](../workflow/technology-factors.md) |
+| Control-surface sizing | {bdg-info}`partial` see [Stability](../workflow/stability.md) |
+| Performance charts (payload-range and more) | {bdg-success}`available` see [Performance charts](../workflow/performance-charts.md) |
+| Native Rust parametric and Pareto studies | {bdg-success}`available` |
+| iPad app | {bdg-info}`partial` see [iPad](../ipad.md) |
 | Compliance matrix (`acd compliance`, Reports tab) | {bdg-success}`available` |
 | Rotorcraft requirement sets (`acd vtol --requirements`) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
 | Propeller design module with acoustics | {bdg-info}`partial` see [Propeller design](../propeller.md) |
@@ -81,7 +89,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | External tool: SU2 with Gmsh (CFD polar and surrogate) | {bdg-info}`partial` mesh half verified |
 | Auto-update from GitHub Releases (`acd update`, UI check at startup) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |
-| macOS | {bdg-warning}`planned` in progress |
+| macOS | {bdg-info}`partial` native build and updater in progress; see [Downloads](../downloads.md) |
 
 ## Known issues
 
