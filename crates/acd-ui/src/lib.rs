@@ -9,6 +9,7 @@ mod tab_report;
 mod tab_requirements;
 mod tab_tools;
 mod theme;
+mod touch;
 mod updater;
 mod worker;
 
@@ -26,8 +27,16 @@ use std::path::PathBuf;
 use worker::{Request, Worker};
 
 const EXAMPLE: &str = include_str!("../../../examples/fighter.toml");
-const SIDEBAR_W: f32 = 310.0;
+const SIDEBAR_W_DESKTOP: f32 = 310.0;
 const TAB_FADE_S: f64 = 0.14;
+
+fn sidebar_w() -> f32 {
+    if touch::is_touch() {
+        360.0
+    } else {
+        SIDEBAR_W_DESKTOP
+    }
+}
 
 /// Read-only view of the application state handed to each tab.
 pub struct Ctx<'a> {
@@ -123,6 +132,8 @@ struct App {
     help: help::State,
     dark: bool,
     sidebar_open: bool,
+    /// Last frame's compact-layout state, to close the drawer when the window narrows.
+    was_compact: Option<bool>,
     tab_since: f64,
     solve_started: Option<std::time::Instant>,
     fps: Option<(std::time::Instant, u32)>,
@@ -150,6 +161,7 @@ impl App {
             Ok("dark") => true,
             _ => theme::load_pref().unwrap_or(true),
         };
+        touch::init();
         theme::apply(&cc.egui_ctx, dark);
         App {
             units: project.units,
@@ -177,6 +189,7 @@ impl App {
             help: Default::default(),
             dark,
             sidebar_open: std::env::var_os("ACD_NO_SIDEBAR").is_none(),
+            was_compact: None,
             tab_since: f64::NEG_INFINITY,
             solve_started: None,
             selftest: std::env::var_os("ACD_UI_SELFTEST").map(|_| 0),
@@ -263,7 +276,7 @@ impl App {
                 }
             });
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.toml").desired_width(150.0));
+                ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.toml").desired_width(if touch::is_touch() { ui.available_width() - 200.0 } else { 150.0 }));
                 if ui.button("Load").clicked() && !self.path_text.is_empty() {
                     self.load(PathBuf::from(self.path_text.clone()));
                 }
@@ -433,7 +446,7 @@ impl App {
                 ui.label(format!("payload ({unit})"));
                 if ui
                     .add_sized(
-                        [ui.available_width(), 18.0],
+                        [ui.available_width(), touch::target_h(18.0)],
                         egui::Slider::new(&mut payload, 100.0 * scale..=60000.0 * scale)
                             .logarithmic(true)
                             .clamping(egui::SliderClamping::Never),
@@ -469,12 +482,13 @@ impl App {
 
     fn top_bar(&mut self, ctx: &egui::Context) {
         let p = theme::pal(ctx);
+        let compact = touch::compact(ctx);
         let frame = egui::Frame::NONE
             .fill(p.panel)
             .inner_margin(egui::Margin::symmetric(12, 0))
             .stroke(Stroke::new(1.0_f32, p.border));
         egui::TopBottomPanel::top("top")
-            .exact_height(46.0)
+            .exact_height(touch::target_h(46.0) + if touch::is_touch() { 8.0 } else { 0.0 })
             .show_separator_line(false)
             .frame(frame)
             .show(ctx, |ui| {
@@ -501,13 +515,17 @@ impl App {
                         .collect();
                     ui.painter()
                         .add(egui::Shape::line(pts, Stroke::new(1.8_f32, Color32::WHITE)));
-                    ui.label(
-                        RichText::new("Aircraft Constraint Designer")
-                            .strong()
-                            .size(15.0),
+                    if !compact {
+                        ui.label(
+                            RichText::new("Aircraft Constraint Designer")
+                                .strong()
+                                .size(15.0),
+                        );
+                        ui.add_space(6.0);
+                    }
+                    ui.add(
+                        egui::Label::new(RichText::new(&self.project.name).color(p.dim)).truncate(),
                     );
-                    ui.add_space(6.0);
-                    ui.label(RichText::new(&self.project.name).color(p.dim));
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         let running = self.mdo.is_running();
                         let label = if running {
@@ -515,11 +533,12 @@ impl App {
                         } else {
                             "▶ Optimize"
                         };
+                        let label = if compact && !running { "▶" } else { label };
                         let opt =
                             egui::Button::new(RichText::new(label).strong().color(Color32::WHITE))
                                 .fill(p.accent)
                                 .corner_radius(CornerRadius::same(14))
-                                .min_size(vec2(0.0, 26.0));
+                                .min_size(vec2(0.0, touch::target_h(26.0)));
                         if ui
                             .add_enabled(!running, opt)
                             .on_hover_text(
@@ -533,9 +552,11 @@ impl App {
                             self.mdo.request_run();
                             self.tab = Tab::Optimizer;
                         }
-                        let guide = egui::Button::new(RichText::new("? Guide").strong())
-                            .corner_radius(CornerRadius::same(14))
-                            .min_size(vec2(0.0, 26.0));
+                        let guide = egui::Button::new(
+                            RichText::new(if compact { "?" } else { "? Guide" }).strong(),
+                        )
+                        .corner_radius(CornerRadius::same(14))
+                        .min_size(vec2(0.0, touch::target_h(26.0)));
                         if ui
                             .add(guide)
                             .on_hover_text("Open the searchable guide")
@@ -569,8 +590,9 @@ impl App {
             .inner_margin(egui::Margin::symmetric(10, 0))
             .stroke(Stroke::new(1.0_f32, p.border));
         let mut clicked = None;
+        let tab_h = touch::target_h(36.0) + if touch::is_touch() { 4.0 } else { 0.0 };
         let out = egui::TopBottomPanel::top("tabs")
-            .exact_height(36.0)
+            .exact_height(tab_h)
             .show_separator_line(false)
             .frame(frame)
             .show(ctx, |ui| {
@@ -589,7 +611,11 @@ impl App {
                                     p.text,
                                 );
                                 let (rect, resp) = ui.allocate_exact_size(
-                                    vec2(galley.size().x + 26.0, 36.0),
+                                    vec2(
+                                        galley.size().x
+                                            + if touch::is_touch() { 36.0 } else { 26.0 },
+                                        tab_h,
+                                    ),
                                     Sense::click(),
                                 );
                                 let h = ctx.animate_bool_with_time(
@@ -646,7 +672,7 @@ impl App {
             .inner_margin(egui::Margin::symmetric(12, 0))
             .stroke(Stroke::new(1.0_f32, p.border));
         egui::TopBottomPanel::bottom("status")
-            .exact_height(26.0)
+            .exact_height(touch::target_h(26.0).min(32.0))
             .show_separator_line(false)
             .frame(frame)
             .show(ctx, |ui| {
@@ -695,11 +721,74 @@ impl App {
         ctx.request_repaint();
     }
 
+    /// Narrow windows (iPad split view, Slide Over): the controls slide over the content as a
+    /// drawer with a scrim instead of taking 310 px permanently.
+    fn drawer(&mut self, ctx: &egui::Context) {
+        if !self.sidebar_open {
+            return;
+        }
+        let p = theme::pal(ctx);
+        let area = ctx.available_rect();
+        let w = (area.width() - 44.0).clamp(240.0, sidebar_w() + 20.0);
+        let scrim = egui::Area::new(Id::new("drawer-scrim"))
+            .order(egui::Order::Middle)
+            .fixed_pos(area.min)
+            .show(ctx, |ui| {
+                let (r, resp) = ui.allocate_exact_size(area.size(), Sense::click());
+                ui.painter()
+                    .rect_filled(r, 0.0, Color32::from_black_alpha(110));
+                resp
+            });
+        egui::Area::new(Id::new("drawer"))
+            .order(egui::Order::Middle)
+            .fixed_pos(area.min)
+            .show(ctx, |ui| {
+                egui::Frame::NONE
+                    .fill(p.panel)
+                    .stroke(Stroke::new(1.0_f32, p.border))
+                    .inner_margin(egui::Margin {
+                        left: 8,
+                        right: 0,
+                        top: 8,
+                        bottom: 0,
+                    })
+                    .shadow(ctx.style().visuals.popup_shadow)
+                    .show(ui, |ui| {
+                        ui.set_width(w - 8.0);
+                        ui.set_height(area.height() - 8.0);
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                ui.set_max_width(w - 30.0);
+                                self.controls(ui);
+                                ui.add_space(12.0);
+                            });
+                    });
+            });
+        // Tap on the scrim (outside the drawer) closes it.
+        if scrim.inner.clicked() {
+            self.sidebar_open = false;
+        }
+    }
+
     fn sidebar(&mut self, ctx: &egui::Context) {
+        let compact = touch::compact(ctx);
+        if self.was_compact != Some(compact) {
+            // Entering a narrow window starts with the drawer closed; widening restores the sidebar.
+            self.sidebar_open = !compact && std::env::var_os("ACD_NO_SIDEBAR").is_none();
+            if compact && self.was_compact.is_none() && std::env::var_os("ACD_UI_DRAWER").is_some()
+            {
+                self.sidebar_open = true;
+            }
+            self.was_compact = Some(compact);
+        }
+        if compact {
+            return self.drawer(ctx);
+        }
         let p = theme::pal(ctx);
         let w = ctx.animate_value_with_time(
             Id::new("sidebar-w"),
-            if self.sidebar_open { SIDEBAR_W } else { 0.0 },
+            if self.sidebar_open { sidebar_w() } else { 0.0 },
             0.18,
         );
         if w < 2.0 {
@@ -723,7 +812,7 @@ impl App {
                 // Lay the content out at its full width and let the panel clip it while it slides.
                 let full = Rect::from_min_size(
                     ui.max_rect().min,
-                    vec2(SIDEBAR_W - 8.0, ui.max_rect().height()),
+                    vec2(sidebar_w() - 8.0, ui.max_rect().height()),
                 );
                 let mut child = ui.new_child(
                     UiBuilder::new()
@@ -731,11 +820,11 @@ impl App {
                         .layout(egui::Layout::top_down(Align::Min)),
                 );
                 child.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
-                child.set_opacity((w / SIDEBAR_W).clamp(0.0, 1.0));
+                child.set_opacity((w / sidebar_w()).clamp(0.0, 1.0));
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(&mut child, |ui| {
-                        ui.set_max_width(SIDEBAR_W - 26.0);
+                        ui.set_max_width(sidebar_w() - 26.0);
                         self.controls(ui);
                         ui.add_space(12.0);
                     });
@@ -750,6 +839,9 @@ impl eframe::App for App {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if touch::note_input(ctx) {
+            theme::apply(ctx, self.dark);
+        }
         self.mdo.tick(ctx);
         self.updater.show(ctx);
         if let Some((t0, n)) = &mut self.fps {
@@ -892,6 +984,7 @@ impl eframe::App for App {
 
 /// Desktop entry point (Windows, Linux, macOS).
 pub fn run_native() -> eframe::Result {
+    touch::init();
     let size = std::env::var("ACD_UI_SIZE")
         .ok()
         .and_then(|s| {
@@ -902,7 +995,11 @@ pub fn run_native() -> eframe::Result {
     let opts = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(size)
-            .with_min_inner_size([900.0, 600.0])
+            .with_min_inner_size(if touch::forced() {
+                [320.0, 400.0]
+            } else {
+                [900.0, 600.0]
+            })
             .with_title("Aircraft Constraint Designer"),
         ..Default::default()
     };
@@ -928,7 +1025,7 @@ fn lslider(
 ) -> bool {
     ui.label(label);
     ui.add_sized(
-        [ui.available_width(), 18.0],
+        [ui.available_width(), touch::target_h(18.0)],
         egui::Slider::new(v, range).clamping(egui::SliderClamping::Never),
     )
     .changed()

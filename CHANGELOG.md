@@ -11,6 +11,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ### Added
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
+- Touch mode for iPad (`cfg(target_os = "ios")`, `ACD_UI_TOUCH=1`, or the first touch event): 44 pt hit targets, larger spacing, text, slider rails and always-visible scroll bars, a wider sidebar, and a drawer with a scrim instead of the fixed sidebar when the window is narrower than 820 px (split view, Slide Over down to about 320 pt). The tab bar scrolls and the top bar shortens on narrow windows. Desktop layout is unchanged.
 - iPad build scaffold: `acd-ios` static library, Xcode project spec in `ios/`, and a macOS CI job that builds for the iPad simulator and uploads a launch screenshot. The desktop app is now a library plus a thin binary.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
