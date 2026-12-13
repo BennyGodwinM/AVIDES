@@ -56,6 +56,11 @@ closure fails or a condition is unreachable. That is normal; what matters is *di
 **Text in the Windows console shows `?` for `²` or `λ`.** Use Windows Terminal, or set the
 console code page to UTF-8 (`chcp 65001`).
 
+**The window does not open, or the app says no graphics device.** AVIDES draws with the GPU. If that
+fails it retries once with software rendering (slower but works on virtual machines and remote
+desktops). If both fail, update the graphics driver, or on Linux install Mesa (`libgl1-mesa-dri`).
+Set `LIBGL_ALWAYS_SOFTWARE=1` to force the software path.
+
 ## Reporting a bug
 
 Open an issue at <https://github.com/BennyGodwinM/AVIDES/issues> with the

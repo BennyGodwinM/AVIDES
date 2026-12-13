@@ -1594,6 +1594,37 @@ fn aerodynamics(c: &Cx) -> Section {
             sec.sub(s);
         }
     }
+    if let Some(h) = &c.p.high_lift {
+        let b = h.buildup(c.p.aero.cl_max_clean);
+        let mut s = Section::new("High-lift buildup");
+        let row = |a: &str, sym: &str, v: String, note: &str| {
+            vec![a.to_string(), sym.to_string(), v, note.to_string()]
+        };
+        s.table(
+            if h.from_high_lift {
+                "High-lift buildup (feeds the constraints)"
+            } else {
+                "High-lift buildup (report only: from_high_lift is false)"
+            },
+            &["Item", "Symbol", "Value", "Source"],
+            vec![
+                row("Clean wing CLmax", "CLmax", g(b.cl_max_clean), if h.cl_max_section.is_some() { "0.9 clmax cos(sweep c/4), Raymer Eq. 12.15" } else { "aero.cl_max_clean" }),
+                row("Flap increment, takeoff", "dCLmax,TO", g(b.flap_dcl_max_takeoff), "Raymer Eq. 12.21, Table 12.2, deflection scaling"),
+                row("Flap increment, landing", "dCLmax,L", g(b.flap_dcl_max_landing), "Raymer Eq. 12.21, Table 12.2"),
+                row("Leading-edge device increment", "dCLmax,LE", g(b.le_dcl_max), "Raymer Eq. 12.21, Table 12.2"),
+                row("Takeoff CLmax", "CLmax,TO", g(b.cl_max_takeoff), "clean + flap + LE"),
+                row("Landing CLmax", "CLmax,L", g(b.cl_max_landing), "clean + flap + LE"),
+                row("Flap profile drag, takeoff", "dCD0,TO", format!("{:.5}", b.flap_cd0_takeoff), "Raymer Eq. 12.61 (added to delta_cd0_takeoff)"),
+                row("Flap profile drag, landing", "dCD0,L", format!("{:.5}", b.flap_cd0_landing), "Raymer Eq. 12.61 (not used by the constraints)"),
+                row("Flap induced drag at dCLmax, takeoff", "dCDi,TO", format!("{:.5}", b.flap_cdi_takeoff), "Raymer Eq. 12.62 (report only)"),
+                row("Flap induced drag at dCLmax, landing", "dCDi,L", format!("{:.5}", b.flap_cdi_landing), "Raymer Eq. 12.62 (report only)"),
+                row("Zero-lift angle shift, takeoff (deg)", "d alpha0L,TO", g(b.dalpha0_takeoff_deg), "Raymer Eq. 12.22"),
+                row("Zero-lift angle shift, landing (deg)", "d alpha0L,L", g(b.dalpha0_landing_deg), "Raymer Eq. 12.22"),
+            ],
+            "Conceptual-level estimate; calibrate against test data for a similar flap geometry when possible.",
+        );
+        sec.sub(s);
+    }
     if let Some(cfd) = &c.p.aero_cfd {
         let mut kv = vec![];
         if let Ok(v) = serde_json::to_value(cfd) {

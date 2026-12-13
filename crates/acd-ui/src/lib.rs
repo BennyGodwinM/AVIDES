@@ -22,6 +22,7 @@ mod tab_tools;
 mod tab_trades;
 mod tab_uncertainty;
 mod tab_versions;
+mod tab_vtol;
 mod theme;
 mod touch;
 #[cfg(not(target_arch = "wasm32"))]
@@ -90,6 +91,7 @@ enum Tab {
     Optimizer,
     Tools,
     Propeller,
+    Vtol,
     Layout,
     Report,
     Fleet,
@@ -110,7 +112,7 @@ fn goto_tab(g: tab_learn::Goto) -> Tab {
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 18] = [
+    const ALL: &'static [(Tab, &'static str)] = &[
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
@@ -125,6 +127,7 @@ impl Tab {
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
         (Tab::Propeller, "Propeller"),
+        (Tab::Vtol, "Vertical lift"),
         (Tab::Layout, "Layout / OML"),
         (Tab::Report, "Reports"),
         (Tab::Fleet, "Aircraft database"),
@@ -135,7 +138,8 @@ impl Tab {
     /// programs, which an iPad cannot do, so they are hidden there (see `touch::companion_note`).
     fn shown() -> Vec<(Tab, &'static str)> {
         Self::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .filter(|(t, _)| !(touch::forced() && matches!(t, Tab::Optimizer | Tab::Tools)))
             .collect()
     }
@@ -194,6 +198,7 @@ struct App {
     updater: updater::Updater,
     tools: tab_tools::State,
     prop: tab_prop::State,
+    vtol: tab_vtol::State,
     report: tab_report::State,
     oml: tab_oml::State,
     requirements: tab_requirements::State,
@@ -319,6 +324,7 @@ impl App {
             ),
             tools: Default::default(),
             prop: Default::default(),
+            vtol: Default::default(),
             report: Default::default(),
             oml: Default::default(),
             requirements: Default::default(),
@@ -1536,6 +1542,7 @@ impl eframe::App for App {
                                 eta_apply = Some(e);
                             }
                         }
+                        Tab::Vtol => tab_vtol::show(&mut self.vtol, ui),
                         Tab::Layout => oml_apply = tab_oml::show(&mut self.oml, ui, &c),
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
                         Tab::Versions => {
@@ -1686,6 +1693,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "mdo" => StartArg::Tab(Tab::Optimizer),
         "tools" => StartArg::Tab(Tab::Tools),
         "propeller" => StartArg::Tab(Tab::Propeller),
+        "vtol" => StartArg::Tab(Tab::Vtol),
         "report" => StartArg::Tab(Tab::Report),
         "oml" | "layout" => StartArg::Tab(Tab::Layout),
         "editor" => StartArg::Tab(Tab::Editor),
@@ -1746,7 +1754,7 @@ pub fn run_native() -> eframe::Result {
                 .and_then(|(w, h)| Some([w.parse::<f32>().ok()?, h.parse::<f32>().ok()?]))
         })
         .unwrap_or([1360.0, 820.0]);
-    let opts = eframe::NativeOptions {
+    let options = |acceleration: eframe::HardwareAcceleration| eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(size)
             .with_min_inner_size(if touch::forced() {
@@ -1756,9 +1764,39 @@ pub fn run_native() -> eframe::Result {
             })
             .with_title("AVIDES")
             .with_icon(app_icon()),
+        hardware_acceleration: acceleration,
         ..Default::default()
     };
-    eframe::run_native("acd-ui", opts, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+    let launch = |acceleration| {
+        // A machine with no usable GPU makes the renderer fail with an error or, for wgpu, a panic.
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            eframe::run_native(
+                "acd-ui",
+                options(acceleration),
+                Box::new(|cc| Ok(Box::new(App::new(cc)))),
+            )
+        }))
+    };
+    match launch(eframe::HardwareAcceleration::Preferred) {
+        Ok(Ok(())) => Ok(()),
+        first => {
+            eprintln!(
+                "AVIDES: the GPU renderer could not start ({}); retrying with software rendering.",
+                match &first {
+                    Ok(Err(e)) => e.to_string(),
+                    _ => "panic".into(),
+                }
+            );
+            // Mesa's software rasteriser (llvmpipe) for Linux; harmless elsewhere.
+            std::env::set_var("LIBGL_ALWAYS_SOFTWARE", "1");
+            match launch(eframe::HardwareAcceleration::Off) {
+                Ok(r) => r,
+                Err(_) => Err(eframe::Error::AppCreation(
+                    "no usable graphics device (GPU or software renderer)".into(),
+                )),
+            }
+        }
+    }
 }
 
 /// Browser entry point: start the app on the `#acd_canvas` element of the host page.
@@ -1795,11 +1833,27 @@ pub fn run_web() {
 #[cfg(feature = "touch")]
 /// Entry point for touch platforms (iPad): full-screen, no minimum window size.
 pub fn run_touch() -> eframe::Result {
+    run_touch_logged(|_| {})
+}
+
+#[cfg(feature = "touch")]
+/// Like [`run_touch`], reporting start-up milestones to `log` (the iPad build writes them to a file).
+pub fn run_touch_logged(log: impl Fn(&str) + 'static) -> eframe::Result {
+    log("run_touch: creating native options");
     let opts = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
-    eframe::run_native("acd-ui", opts, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+    eframe::run_native(
+        "acd-ui",
+        opts,
+        Box::new(move |cc| {
+            log("eframe creator called (window and Metal surface exist)");
+            let app = App::new(cc);
+            log("App::new finished");
+            Ok(Box::new(app))
+        }),
+    )
 }
 
 /// A slider with its full label on its own line above a full-width track, so labels never truncate.

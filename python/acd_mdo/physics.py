@@ -697,6 +697,45 @@ def surrogate_polar(sg: dict, g: dict):
     return sum(c * x for c, x in zip(sg["cd0_coeffs"], t)), sum(c * x for c, x in zip(sg["k1_coeffs"], t))
 
 
+_FLAP_DELTA_OPT = {"none": 1.0, "plain": 60.0, "split": 60.0, "slotted": 40.0, "fowler": 40.0, "double_slotted": 50.0, "triple_slotted": 50.0}
+_FLAP_F = {"plain": 0.0144, "split": 0.0144}
+
+
+def high_lift_buildup(h: dict, cl_max_clean_aero: float) -> dict:
+    """``acd_core::high_lift::HighLift::buildup`` (Raymer Eqs. 12.15, 12.21, 12.61 with Table 12.2)."""
+    ce = h["extended_chord_ratio"]
+    cos_c4 = np.cos(h["sweep_deg"] * (np.pi / 180.0))
+    hinge = h["hinge_sweep_deg"] if h["hinge_sweep_deg"] is not None else h["sweep_deg"]
+    cos_hl = np.cos(hinge * (np.pi / 180.0))
+    clean = cl_max_clean_aero if h["cl_max_section"] is None else 0.9 * h["cl_max_section"] * cos_c4
+    sf = h["flapped_area_fraction"] if h["flapped_area_fraction"] is not None else h["flap_span_fraction"]
+    ft = h["flap_type"]
+    dcl = {"none": 0.0, "plain": 0.9, "split": 0.9, "slotted": 1.3, "fowler": 1.3 * ce, "double_slotted": 1.6 * ce, "triple_slotted": 1.9 * ce}[ft]
+    full = 0.9 * dcl * sf * cos_hl
+
+    def at(delta):
+        if delta <= 0.0:
+            return 0.0
+        return full * min(max(delta / _FLAP_DELTA_OPT[ft], 0.0), 1.0) ** 0.5
+
+    def cd0(delta):
+        if ft == "none":
+            return 0.0
+        return _FLAP_F.get(ft, 0.0074) * h["flap_chord_ratio"] * sf * max(delta - 10.0, 0.0)
+
+    sle = h["le_span_fraction"] if h["le_span_fraction"] is not None else sf
+    le_dcl = {"none": 0.0, "fixed_slot": 0.2, "le_flap": 0.3, "kruger": 0.3, "slat": 0.4 * ce}[h["le_device"]]
+    le = 0.9 * le_dcl * sle * cos_hl
+    dt, dl = at(h["deflection_takeoff_deg"]), at(h["deflection_landing_deg"])
+    return {
+        "cl_max_clean": clean,
+        "cl_max_takeoff": clean + dt + le,
+        "cl_max_landing": clean + dl + le,
+        "flap_cd0_takeoff": cd0(h["deflection_takeoff_deg"]),
+        "flap_cd0_landing": cd0(h["deflection_landing_deg"]),
+    }
+
+
 def effective_aero(p: dict) -> dict:
     """``ResolvedLayout::apply_aero``: the user's polar with the layout deltas applied."""
     a, d = p["aero"], p["layout"]
@@ -715,6 +754,12 @@ def effective_aero(p: dict) -> dict:
     cfd_sg = cfd["surrogate"] if cfd and cfd.get("surrogate") and p.get("geometry") else None
     if cfd_sg:  # geometry moves: the CFD response surface gives cd0 and k1 directly
         cd0, k1 = surrogate_polar(cfd_sg, p["geometry"])
+    a = dict(a)
+    hl = p.get("high_lift")
+    if hl and hl["from_high_lift"]:  # [high_lift] replaces the typed-in CLmax values and adds the flap drag
+        b = high_lift_buildup(hl, a["cl_max_clean"])
+        a["cl_max_clean"], a["cl_max_takeoff"], a["cl_max_landing"] = b["cl_max_clean"], b["cl_max_takeoff"], b["cl_max_landing"]
+        a["delta_cd0_takeoff"] = a["delta_cd0_takeoff"] + b["flap_cd0_takeoff"]
     out = {
         "cd0": cd0 * d["cd0_factor"] + d["delta_cd0"],
         "k1": k1 * d["k1_factor"],

@@ -50,6 +50,14 @@ sized rotor radius, tip speed and solidity, trims the collective so static thrus
 one rotor, and prints the figure of merit the blade-element analysis gives against the one you assumed. Treat it as an
 upper bound: the analysis has no root cutout drag, installation loss or wing download, so real rotors land lower (0.7 to
 0.8).
+## The Vertical lift tab
+
+The **Vertical lift** tab holds its own project, separate from the fixed-wing one. Pick a preset (helicopter,
+tiltrotor or lift+cruise eVTOL) or load a `.toml`, then move the sliders: the aircraft re-sizes on every edit.
+The constraint diagram shows hover, climb, one-engine-inoperative and cruise power per weight against disk loading
+with the installed-power envelope; drag the orange dot to change the disk loading. The gross-mass plot below it
+marks the lightest design. Tables give the mass buildup, the power cases and the rotor and wing geometry. Points above
+twice the design value are clipped so the useful region stays visible. The tab uses SI units.
 
 ## Requirements
 

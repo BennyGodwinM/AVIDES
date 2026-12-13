@@ -45,6 +45,7 @@ pub const AREAS: &[(&str, &str)] = &[
     ("Reading the views", "buildup"),
     ("Reading the views", "surface"),
     ("Reading the views", "overview"),
+    ("Vertical lift", "vtol"),
     ("Reading the views", "loads"),
     ("Constraints", "constraint"),
     ("Aerodynamics", "aero"),
@@ -74,6 +75,7 @@ pub const AREAS: &[(&str, &str)] = &[
 pub const GROUPS: &[&str] = &[
     "Getting started",
     "Reading the views",
+    "Vertical lift",
     "Constraints",
     "Aerodynamics",
     "Propulsion",
@@ -149,6 +151,25 @@ pub const TOPICS: &[Topic] = &[
         source: "Structure follows Mattingly, Heiser and Pratt, Aircraft Engine Design 2e, Ch. 2 (see the research brief).",
         related: &["diagram.reading", "surface.reading", "buildup.reading", "constraint.master_equation"],
         doc: RB,
+        ..E
+    },
+    // ---- Vertical lift ---------------------------------------------------------------
+    Topic {
+        key: "vtol.reading",
+        title: "Reading the vertical-lift diagram",
+        summary: "Power per unit weight each flight case needs versus disk loading; the lightest aircraft sits at the minimum of the gross-mass curve.",
+        equation: "Hover: P = T sqrt(T / (2 rho A)) / FM\nClimb: P = T Vc + T vi / FM,  vi = -Vc/2 + sqrt((Vc/2)^2 + vh^2)\nDisk loading: DL = W / A",
+        symbols: &[
+            ("T", "rotor thrust (N), hover margin times weight"),
+            ("A", "total lifting disk area (m2)"),
+            ("FM", "figure of merit, ideal over actual hover power"),
+            ("vh", "ideal hover induced velocity sqrt(T / (2 rho A))"),
+        ],
+        typical: "Helicopters 150 to 500 N/m2, tiltrotors 500 to 1000, lift+cruise eVTOL 100 to 250, multicopters 100 to 300.",
+        effect: "Lower disk loading means a bigger rotor and less hover power, but more rotor and drag in cruise. The thick envelope is the installed power per weight the powerplant needs at each disk loading (the highest of the hover, climb, OEI and cruise curves). The lower plot re-sizes the whole aircraft at every disk loading, so the minimum of the gross-mass curve is the lightest aircraft. Drag the orange design point along the top plot, or use the Disk loading slider, and everything on the tab re-sizes live.",
+        pitfalls: "The curves are momentum-theory estimates with a constant figure of merit; they are for trade studies, not for detailed rotor design. Where a case is missing from the plot the project does not define it (for example no OEI case with one engine).",
+        source: "Johnson, Helicopter Theory, ch. 2 to 5; Leishman, Principles of Helicopter Aerodynamics, ch. 2 to 5; sizing loop after NASA NDARC (TP-2015-218751). See the acd-core rotorcraft.rs header.",
+        related: &["diagram.reading", "buildup.reading"],
         ..E
     },
     // ---- Reading the views -----------------------------------------------------------
@@ -572,6 +593,61 @@ pub const TOPICS: &[Topic] = &[
         summary: "Extra zero-lift drag in the takeoff configuration (flaps, gear).",
         effect: "Added to CD0 only inside the takeoff-roll constraint, where it raises the required thrust.",
         related: &["constraint.takeoff_roll", "aero.cd0"],
+        ..E
+    },
+    Topic {
+        key: "aero.high_lift",
+        title: "High-lift buildup",
+        summary: "Estimates CLmax with flaps and slats and the flap drag from the flap and slat geometry instead of typed values.",
+        equation: "CLmax,clean = 0.9 clmax cos(sweep c/4)   (Raymer Eq. 12.15)\ndCLmax = 0.9 dclmax (Sflapped/Sref) cos(sweep hinge)   (Eq. 12.21, Table 12.2)\ndCD0,flap = F_flap (cf/c) (Sflapped/Sref) (delta - 10)   (Eq. 12.61)",
+        symbols: &[
+            ("dclmax", "section increment: plain/split 0.9, slotted 1.3, Fowler 1.3 c'/c, double slotted 1.6 c'/c, triple slotted 1.9 c'/c; slat 0.4 c'/c, LE flap and Kruger 0.3, fixed slot 0.2"),
+            ("F_flap", "0.0144 plain and split, 0.0074 slotted types; delta in degrees (no drag below 10 deg)"),
+        ],
+        typical: "Landing flaps 40 to 60 deg, takeoff 10 to 30 deg. See examples/high_lift_transport.toml.",
+        effect: "With 'Use in sizing' on, CLmax takeoff and landing in the constraints come from the buildup, and the flap drag is added to delta CD0 takeoff. Off, the card only reports.",
+        pitfalls: "Conceptual accuracy only (Raymer: calibrate against test data for similar flaps). The takeoff increment scales with sqrt(delta/delta_opt) so it lands in the 60 to 80 % band of the landing value Raymer gives; that rule and the optimum deflections are placeholders. Flap induced drag is reported, not fed to the polar.",
+        source: "Raymer, Aircraft Design: A Conceptual Approach, 6th ed., Ch. 12 (Eqs. 12.15, 12.21, 12.22, 12.61, 12.62, Table 12.2); Nicolai Ch. 9 for the sweep factor cross-check.",
+        related: &["aero.cl_max_takeoff", "aero.cl_max_landing", "aero.delta_cd0_takeoff"],
+        doc: "workflow/high-lift.md",
+    },
+    Topic {
+        key: "aero.flap_type",
+        title: "Flap type",
+        summary: "Plain and split flaps add little lift; slotted, Fowler and multi-slotted flaps add the most.",
+        equation: "dclmax: plain/split 0.9, slotted 1.3, Fowler 1.3 c'/c, double slotted 1.6 c'/c, triple slotted 1.9 c'/c",
+        effect: "Sets the section lift increment and the profile-drag constant F_flap.",
+        source: "Raymer Table 12.2 and Eq. 12.61.",
+        related: &["aero.high_lift"],
+        ..E
+    },
+    Topic {
+        key: "aero.flap_geometry",
+        title: "Flap chord, span and deflection",
+        summary: "Flap chord ratio cf/c, flapped wing area over reference area, and the takeoff and landing deflections.",
+        effect: "The lift increment scales with the flapped area fraction; flap drag scales with cf/c, the flapped area and the deflection beyond 10 deg. Sflapped is the wing area that carries the flap, not the flap area (Raymer Fig. 12.21).",
+        pitfalls: "The flapped area fraction defaults to the span fraction, which is exact only for a constant-chord wing. Extended chord c'/c (placeholder 1.2) matters for Fowler, double and triple slotted flaps and slats.",
+        source: "Raymer Eqs. 12.21 and 12.61.",
+        related: &["aero.high_lift"],
+        ..E
+    },
+    Topic {
+        key: "aero.le_device",
+        title: "Leading-edge device",
+        summary: "A slat, LE flap, Kruger flap or fixed slot adds to CLmax and delays stall.",
+        effect: "Its increment is added to both the takeoff and landing CLmax (fixed slot 0.2, LE flap and Kruger 0.3, slat 0.4 c'/c, before the 0.9 and area factors).",
+        source: "Raymer Table 12.2.",
+        related: &["aero.high_lift"],
+        ..E
+    },
+    Topic {
+        key: "aero.flap_sweep",
+        title: "Sweep and section CLmax",
+        summary: "Sweep reduces the flap and clean-wing CLmax by its cosine; the section CLmax gives the clean wing CLmax.",
+        equation: "CLmax,clean = 0.9 clmax cos(sweep c/4)",
+        effect: "The hinge-line sweep (default the quarter-chord sweep) scales the flap increment. Leave the section CLmax off to keep aero.cl_max_clean.",
+        source: "Raymer Eqs. 12.15 and 12.21.",
+        related: &["aero.high_lift", "aero.cl_max_clean"],
         ..E
     },
     // ---- Propulsion ------------------------------------------------------------------
@@ -1167,6 +1243,23 @@ pub const TOPICS: &[Topic] = &[
         source: "Ullman, The Mechanical Design Process, morphological method (pp. 204 to 208) and Sec. 8.5 (Pugh's method); Saaty, The Analytic Hierarchy Process (1980); Raymer ch. 2; docs/workflow/concepts.md.",
         related: &["buildup.landing_gear"],
         doc: "workflow/concepts.md",
+    },
+    Topic {
+        key: "buildup.qfd",
+        title: "Requirements derivation (QFD)",
+        summary: "A house of quality turns weighted customer needs into ranked engineering characteristics through a 0/1/3/9 relationship matrix, before the spec values are applied.",
+        equation: "A_j = sum_i w_i r_ij;  relative_j = A_j / sum_k A_k;  r_ij in {0, 1, 3, 9}",
+        symbols: &[
+            ("w_i", "importance weight of customer need i, any positive scale such as 1 to 5"),
+            ("r_ij", "relationship of characteristic j to need i: 0 none, 1 weak, 3 medium, 9 strong"),
+            ("A_j", "absolute importance of characteristic j; relative importance is its share of the total"),
+        ],
+        typical: "Add a [qfd] section. See examples/qfd_light.toml. Five to fifteen needs, five to fifteen characteristics, each need with at least one strong (9) cell, and a maps_to label naming the sizing parameter or constraint.",
+        effect: "Reports the absolute and relative importance of each characteristic, a ranked list, need shares, roof trade-offs and matrix checks. It does not change the sizing.",
+        pitfalls: "Weights and cells are judgement (the example values are PLACEHOLDERS). Raymer ch. 3 warns that a House of Quality can be little more than a consolidation of guesswork: use the ranking to start a discussion. The roof scale of -2 to 2 is a common convention, not a number from the books. maps_to is free text and is not checked.",
+        source: "Ullman, The Mechanical Design Process, Ch. 6 (house of quality, Fig. 6.3, steps 6 and 7, pp. 163 to 165); Raymer ch. 3; docs/workflow/qfd.md.",
+        related: &["buildup.concepts"],
+        doc: "workflow/qfd.md",
     },
     Topic {
         key: "buildup.supersonic",
