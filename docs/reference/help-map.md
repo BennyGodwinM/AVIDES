@@ -19,6 +19,7 @@ them. The site lives at <https://bennygodwinm.github.io/Constraint-Optimization/
 | Minimize drop-down | `reference/parameters.html#help-objective` |
 | Trade study tab | `getting-started/tour.html#tab-trade-study` and `workflow/optimizing.html` |
 | OpenMDAO tab | `getting-started/tour.html#tab-openmdao` and `workflow/optimizing.html` |
+| Aircraft database tab, Historical aircraft overlay, Design vs historical aircraft card | `workflow/aircraft-database.html` |
 | Tools tab | `getting-started/tour.html#tab-tools` and `external-tools/index.html` |
 | Reports tab | `getting-started/tour.html#tab-reports` and `workflow/reports.html` |
 | Guide window | `getting-started/tour.html#in-app-help` |

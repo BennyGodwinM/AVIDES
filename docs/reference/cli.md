@@ -107,6 +107,21 @@ $ acd pareto examples/fighter.toml --objectives w0,thrust --sweep 0
 placeholders). `acd new --class trainer --payload "400 kg" --range "500 nmi" --out my.toml` writes a complete project
 scaled to your numbers. See [Start from an aircraft class](../examples/short/start-from-a-class.md).
 
+(cli-acd-fleet)=
+### `acd fleet`
+
+```console
+$ acd fleet list [--class C] [--propulsion P] [--year-min Y] [--year-max Y] [--search TEXT] [--sort METRIC] [--sources]
+$ acd fleet stats [--class C]
+$ acd fleet regress [--class C ...] --x METRIC --y METRIC [--linear] [--at X]
+$ acd fleet check project.toml [--class C ...]
+```
+
+Lists the historical aircraft database, prints per-class loading statistics, fits regressions (log-log unless `--linear`)
+with R2, residual sigma and a 95 percent prediction band, and shows where the sized design of a project sits (percentile,
+z-score, nearest peer). Metric ids: `w0 we s b ws tw pw wefrac dl ar vmax vcruise range year`. The data are approximate
+public figures; see [Historical aircraft database](../workflow/aircraft-database.md).
+
 (cli-acd-tools)=
 ### `acd tools`
 

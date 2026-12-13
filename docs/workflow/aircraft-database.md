@@ -13,6 +13,14 @@ operator data. Weights and areas differ between variants and over a type's life,
 mix variants. Verify against the manufacturer's data before relying on any value.
 ```
 
+```{figure} /_static/screenshots/ui-fleet.png
+:alt: The Aircraft database tab
+:class: screenshot
+
+The Aircraft database tab on the lightweight fighter example: fighters, We/W0 against W0 on log axes, the fit with
+its 95 percent band, and the design (star) with its percentiles.
+```
+
 ## What is in it
 
 `data/aircraft/aircraft.toml` holds one `[[aircraft]]` table per aircraft: a stable `id`, display name,
@@ -72,6 +80,26 @@ design is from the fit.
 **Where my design sits** gives the percentile and a verdict for take-off mass, wing loading, thrust or power
 loading, empty fraction and wing area among the selected aircraft. With no class selected the peers are all
 fixed-wing aircraft with the same engine kind.
+
+## On the diagram and the Buildup tab
+
+Tick **Historical aircraft** above the constraint diagram and pick a class (by default fighters for a jet
+project, light singles for a propeller project) to see real aircraft as translucent points at their wing loading
+and thrust-to-weight (or power-to-weight) ratio. Only points inside the plot window are drawn, so the overlay never
+rescales the diagram; the legend says how many of the class are shown, and hovering a point names the aircraft and its
+source. The thrust and power values are the dry static ratings at take-off weight, so compare them with your
+design point as a guide, not as a limit.
+
+The **Design vs historical aircraft** card on the Buildup tab gives the percentile and verdict of the sized design
+for take-off mass, wing loading, thrust or power loading, empty fraction and wing area, against one class or all
+fixed-wing aircraft with the same engine type.
+
+```{figure} /_static/screenshots/ui-diagram-overlay.png
+:alt: The constraint diagram with historical fighters as translucent points
+:class: screenshot
+
+Historical fighters on the constraint diagram of the example project.
+```
 
 ## Command line
 
