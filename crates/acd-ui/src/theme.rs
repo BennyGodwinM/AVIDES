@@ -169,6 +169,7 @@ pub fn apply(ctx: &Context, dark: bool) {
             .insert(TextStyle::Small, FontId::proportional(11.5));
         s.text_styles
             .insert(TextStyle::Monospace, FontId::monospace(12.5));
+        crate::touch::style(s);
     });
 }
 
@@ -176,7 +177,7 @@ pub fn apply(ctx: &Context, dark: bool) {
 // Persistence of the dark/light choice.
 // ---------------------------------------------------------------------------------------------
 
-/// Per-user config directory `<base>/acd`, where base is APPDATA (Windows), XDG_CONFIG_HOME or ~/.config.
+/// Per-user config directory `<base>/acd`, where base is APPDATA (Windows), ~/Library/Application Support (macOS), XDG_CONFIG_HOME or ~/.config.
 pub fn config_dir_from(
     appdata: Option<&str>,
     xdg: Option<&str>,
@@ -187,6 +188,8 @@ pub fn config_dir_from(
     }
     let base = if cfg!(windows) {
         nonempty(appdata).map(PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        nonempty(home).map(|h| PathBuf::from(h).join("Library/Application Support"))
     } else {
         nonempty(xdg)
             .map(PathBuf::from)
@@ -428,7 +431,10 @@ pub fn icon_button(
     tip: &str,
     paint: impl FnOnce(&egui::Painter, Rect, Color32, Color32),
 ) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(28.0, 28.0), egui::Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(
+        vec2(crate::touch::target_h(28.0), crate::touch::target_h(28.0)),
+        egui::Sense::click(),
+    );
     let resp = resp.on_hover_text(tip);
     let p = pal(ui.ctx());
     let a = ui
@@ -537,6 +543,8 @@ mod tests {
         .unwrap();
         if cfg!(windows) {
             assert!(d.ends_with("acd") && d.starts_with("C:\\Users"));
+        } else if cfg!(target_os = "macos") {
+            assert_eq!(d, PathBuf::from("/home/x/Library/Application Support/acd"));
         } else {
             assert_eq!(d, PathBuf::from("/xdg/acd"));
             assert_eq!(

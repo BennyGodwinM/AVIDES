@@ -9,6 +9,22 @@ python -m acd_mdo --tools                       # which tools are installed
 python -m acd_mdo --tool oas project.toml       # run one, print a summary (--json for everything)
 ```
 
+The same tools are available from the main program and the desktop app, driven by the engine's own listing, so a tool registered
+in `acd_mdo.analysis` appears without further Rust changes:
+
+```
+acd analyze --list                              # name, availability (missing packages), description
+acd analyze oas project.toml [--json] [--python PATH]
+```
+
+In the desktop app, the Tools tab has an "OpenMDAO analysis tools" group at the top: each tool shows whether its package is
+installed, **Run** executes it on a background thread, and the result is shown as sections of key numbers (lengths, masses and
+speeds follow the unit switch; units are taken from the key suffix `_m`, `_kg`, `_ms`, `_pa`, `_deg`), tables for grids (equal-length
+number arrays, or a list of objects) and warnings. If the result has a `suggest` block (for example `aero.k1`,
+`masses.wing_mass_per_area`), **Copy suggested values into the project** writes those that exist in the project model and
+that still validate, and lists the rest as skipped. The Python field overrides the interpreter (default: `ACD_PYTHON`, the bundled
+runtime, then `PATH`).
+
 The Windows bundle ships the packages; elsewhere install `python/requirements-analysis.txt`.
 
 ## OpenAeroStruct (`oas`)
@@ -42,6 +58,104 @@ usually well below a statistical estimate. Span efficiency above 1 on a coarse m
 discretisation effect; raise `num_y` to see it approach 1. The viscous drag is OAS's own flat-plate
 estimate, and the rest of the aircraft's drag defaults to 70 % of the sizing CD0 (`cd0_other`).
 
+## OpenConcept (`openconcept`): electric and hybrid-electric propulsion
+
+**Screening estimate.** It answers "could a battery-electric or series-hybrid powertrain fly this mission, and
+roughly what does it do to the takeoff mass?", not "here is the electric aircraft". Propeller projects only.
+
+The project is sized with its own engine first. The tool then replaces the powertrain with a battery, an
+electric motor (and, for a hybrid, a generator and engine) and flies the mission with OpenConcept's
+`BasicMission` (climb, cruise and descent as steady flight, with throttle solved from the force balance and the
+motor and state-of-charge battery components from `openconcept.propulsion` / `openconcept.energy_storage`).
+Drag is the project polar (`cd0`, `k1`, `k2`); propeller efficiency is `propulsion.eta`.
+
+It reports, at the project's takeoff mass (`at_project_tow`): the bus and battery energy, the battery mass
+(energy-limited or power-limited), the motor shaft power and mass, and whether the mass freed by removing the
+fuel and engine is enough (a "drop-in" check). With `resize = true` (default) it also closes the weight loop
+(`resized`): payload, the wing and fixed mass fractions and the wing loading stay at the project's values, the
+battery, motor (and generator, engine, fuel) are re-sized at each takeoff mass, and the result is the
+takeoff mass, its delta against the fuel-burning sizing, or "does not close" when the battery mass grows faster
+than the aircraft can carry it. For a hybrid (`degree_of_hybridization` below 1) it adds the fuel burn, compared with
+the fuel the project needs for the same cruise and loiter segments.
+
+```toml
+[tools.openconcept]
+battery_specific_energy_wh_kg = 300   # pack level, including losses
+battery_specific_power_kw_kg = 5
+battery_reserve_soc = 0.1             # unusable fraction of the pack
+motor_efficiency = 0.97
+motor_specific_power_kw_kg = 5        # on shaft power
+degree_of_hybridization = 1.0         # 1 = all-electric; share of the electrical energy that comes from the battery
+generator_efficiency = 0.95           # hybrid only
+generator_specific_power_kw_kg = 5
+# engine_bsfc_kg_kwh = 0.25           # default derived from the first cruise segment's sfc
+# engine_specific_power_kw_kg = 4.4   # default masses.engine_specific
+climb_rate_ft_min = 500
+descent_rate_ft_min = 500
+climb_speed_ratio = 0.8               # climb equivalent airspeed / cruise equivalent airspeed (and at least 1.3 Vs)
+fixed_segment_energy = false          # also charge the project's fixed takeoff/landing fractions as energy
+resize = true
+```
+
+Unknown keys are an error. Approximations to keep in mind:
+
+- All cruise segments are merged into one cruise at the first cruise segment's altitude and speed (a note is
+  printed when a later one differs). OpenConcept's climb and descent distances come out of the cruise range.
+- Loiter segments are not OpenConcept phases: their energy is added analytically at the minimum-power speed, at
+  the cruise altitude and the mean mission weight.
+- The project's `fixed` segments (taxi, takeoff, landing allowances) are not flown unless `fixed_segment_energy`
+  is set; they are weight allowances of the fuel-burning sizing and are large for small aircraft. The motor is
+  at least as powerful as the project's installed power (so the takeoff and climb constraints stay met).
+- No thermal management, inverter, wiring, battery ageing or cold-day derating, and motor, generator and
+  battery masses are simple specific-power and specific-energy figures. A hybrid shares the electrical power in
+  a constant ratio over the whole mission. The fuel burn uses a constant engine consumption (no part-load penalty).
+- The weight loop assumes the wing and fixed masses scale with takeoff mass as in the project's simple weight
+  model, so the takeoff-mass delta is only meaningful for projects that use it (or the statistical models,
+  where it is a rough guide).
+- Battery specific energy is the weak point: 300 Wh/kg at pack level is near today's best, and most
+  aircraft in the examples need far more; sweep `battery_specific_energy_wh_kg` to see where the mission closes.
+
+
+## Dymos (`dymos`)
+
+A fuel-optimal mission on the sized design, solved with Dymos collocation (Radau or Gauss-Lobatto, SLSQP).
+It is a performance tool only: no flight dynamics, stability or control. The aircraft is a quasi-steady point
+mass (lift equals weight, thrust minus drag sets the flight-path angle, kinetic-energy changes are neglected);
+the controls in every phase are Mach and throttle, and altitude, range and mass are states.
+
+Phases follow the project's mission: a dynamic climb from sea level, each cruise (its range is met exactly)
+and loiter (its endurance) in order, and a descent to sea level. Fixed-fraction segments named climb or
+descent are replaced by those phases; other fixed segments (start, taxi, takeoff) stay as a fixed fuel
+allowance at the start (a replaced segment that also names takeoff or taxi keeps `ground_fraction`).
+Inputs come from the sizing engine: wing area, takeoff mass and installed thrust (power for a propeller) from the
+sized design, the polar from `physics.effective_aero` (including wave drag when the project has geometry), the
+lapse from `physics.alpha_atm`, and the sfc of each segment (climb and descent use the first and last cruise sfc).
+Fuel flow is `sfc x thrust`, the convention of the sizing engine's Breguet segments. For a propeller the
+project's sfc is the thrust-equivalent `c = cbhp V / eta` at the design speed, so the tool burns power-based
+(`c V / V_design`); that is what lets a slower loiter use less fuel than the sizing fraction assumes.
+
+The report gives fuel per phase, total mission fuel against `design.fuel / reserve_factor` (the
+fixed-fraction answer), time, range, the altitude and Mach of each phase (full profiles with `--json`), and a
+`suggest` block with the implied fuel fraction (reserve factor applied, like `sizing`) and the climb and
+descent fractions.
+
+```toml
+[tools.dymos]
+cruise = "optimize"       # or "fixed": hold each cruise at the project's altitude and Mach
+mach_window = [0.7, 1.1]  # cruise Mach window as multipliers of the project value
+segments = 3              # collocation segments per phase (order 3); ~5 to 20 s
+objective = "fuel"        # or fuel_and_time with time_weight (kg of fuel per flight hour)
+```
+
+Other keys: `altitude_max_factor` (1.3), `altitude_max`, `transcription`, `order`, `cl_fraction` (CL limit as a
+fraction of `cl_max_clean`, 0.8), `idle_throttle`, `max_gamma_deg`, `cruise_gamma_deg` (3, limits altitude
+trading inside cruise and loiter), `ground_fraction`, `max_iter`, `tol`. Unknown keys are errors.
+
+Limits to know: with `cruise = "fixed"` the fuel is a check on the Breguet fractions (examples: fighter within
+1 %, trainer 11 % lower because the loiter flies slower than the equivalent-sfc speed). With `cruise =
+"optimize"` the answer often sits on a window edge (altitude cap, lowest Mach) because speed is not valued; the
+tool warns when it does, and `fuel_and_time` gives speed a price. Climb fuel for an afterburning engine uses
+maximum thrust at the cruise sfc and is approximate. SLSQP is a local optimizer; check `converged`.
 ## pyCycle (`pycycle`)
 
 NASA's pyCycle thermodynamic engine cycle, as a single-spool turbojet matched to the project's sea-level

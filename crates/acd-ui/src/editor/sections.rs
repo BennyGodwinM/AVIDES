@@ -271,11 +271,41 @@ const PROP_KINDS: [&str; 5] = [
 
 fn tr_of(p: &Propulsion) -> f64 {
     match p {
-        Propulsion::HighBypass { throttle_ratio }
-        | Propulsion::LowBypassDry { throttle_ratio }
-        | Propulsion::LowBypassMax { throttle_ratio }
+        Propulsion::HighBypass { throttle_ratio, .. }
+        | Propulsion::LowBypassDry { throttle_ratio, .. }
+        | Propulsion::LowBypassMax { throttle_ratio, .. }
         | Propulsion::Turbojet { throttle_ratio, .. } => *throttle_ratio,
         Propulsion::Propeller { .. } => 1.0,
+    }
+}
+
+/// Catalog engine picker: report-only, shows the engines that suit the chosen engine type.
+fn catalog_engine_picker(ui: &mut Ui, p: &mut Project) -> bool {
+    let options = acd_core::engine_catalog::compatible(&p.propulsion);
+    let current = p.propulsion.engine_id().map(str::to_string);
+    let text = match &current {
+        None => "None (rubber engine, no catalog match)".to_string(),
+        Some(id) => acd_core::engine_catalog::find(id).map_or(id.clone(), |e| e.name.clone()),
+    };
+    let mut pick = current.clone();
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 3.0;
+        crate::help::labelled(ui, "Catalog engine", "propulsion.engine");
+        egui::ComboBox::from_id_salt("catalog_engine")
+            .width(260.0)
+            .selected_text(text)
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut pick, None, "None (rubber engine, no catalog match)");
+                for e in &options {
+                    ui.selectable_value(&mut pick, Some(e.id.clone()), &e.name);
+                }
+            });
+    });
+    if pick != current {
+        *p.propulsion.engine_mut() = pick;
+        true
+    } else {
+        false
     }
 }
 
@@ -304,27 +334,32 @@ pub fn propulsion(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     p.propulsion = match k {
                         0 => Propulsion::HighBypass {
                             throttle_ratio: if before < 4 { tr } else { 1.07 },
+                            engine: None,
                         },
                         1 => Propulsion::LowBypassDry {
                             throttle_ratio: if before < 4 { tr } else { 1.0 },
+                            engine: None,
                         },
                         2 => Propulsion::LowBypassMax {
                             throttle_ratio: if before < 4 { tr } else { 1.0 },
+                            engine: None,
                         },
                         3 => Propulsion::Turbojet {
                             throttle_ratio: if before < 4 { tr } else { 1.0 },
                             military: false,
+                            engine: None,
                         },
                         _ => Propulsion::Propeller {
                             eta: 0.8,
                             lapse: PropLapse::Piston,
+                            engine: None,
                         },
                     };
                 }
                 k != before
             });
             match &mut p.propulsion {
-                Propulsion::Propeller { eta, lapse } => {
+                Propulsion::Propeller { eta, lapse, .. } => {
                     ch |= row(ui, "Propeller efficiency η", "prop.eta", |ui| {
                         num(
                             ui,
@@ -350,6 +385,7 @@ pub fn propulsion(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 Propulsion::Turbojet {
                     throttle_ratio,
                     military,
+                    ..
                 } => {
                     ch |= row(ui, "Throttle ratio", "prop.throttle_ratio", |ui| {
                         num(
@@ -365,9 +401,9 @@ pub fn propulsion(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                             .changed()
                     });
                 }
-                Propulsion::HighBypass { throttle_ratio }
-                | Propulsion::LowBypassDry { throttle_ratio }
-                | Propulsion::LowBypassMax { throttle_ratio } => {
+                Propulsion::HighBypass { throttle_ratio, .. }
+                | Propulsion::LowBypassDry { throttle_ratio, .. }
+                | Propulsion::LowBypassMax { throttle_ratio, .. } => {
                     ch |= row(ui, "Throttle ratio", "prop.throttle_ratio", |ui| {
                         num(
                             ui,
@@ -380,6 +416,7 @@ pub fn propulsion(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 }
             }
         });
+        ch |= catalog_engine_picker(ui, p);
         hint(
             ui,
             format!("Lapse α (installed / sea-level static): {:.2} at SL static · {:.2} at 36 000 ft, M 0.8", p.propulsion.alpha(0.0, 0.0), p.propulsion.alpha(10_972.0, 0.8)),
@@ -1915,6 +1952,82 @@ pub fn cost(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     });
     if c != before {
         let _ = p.set_cost_inputs(&c);
+        return true;
+    }
+    false
+}
+
+// ------------------------------------------------------------- technology
+
+/// `[technology]`: component mass multipliers and the weight-growth margin (Raymer sec. 15.3).
+pub fn technology(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    let mut t = p.technology.unwrap_or_default();
+    let before = t;
+    let sum = if t.is_identity() {
+        "none".to_string()
+    } else {
+        format!(
+            "structure x{:.2} · growth {:.1} %",
+            t.structure_factor,
+            100.0 * t.growth_margin
+        )
+    };
+    card(
+        ui,
+        "sec_technology",
+        "Technology and weight margin",
+        &sum,
+        false,
+        |ui| {
+            let ch = &mut false;
+            let none = U::None;
+            grid(ui, "g_technology", |ui| {
+                *ch |= row(ui, "Structure factor", "weights.technology", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/technology/structure_factor",
+                        &mut t.structure_factor,
+                        spec(none, Rule::Pos).typ(0.8, 1.2),
+                    )
+                });
+                *ch |= row(ui, "Propulsion factor", "weights.technology", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/technology/propulsion_factor",
+                        &mut t.propulsion_factor,
+                        spec(none, Rule::Pos).typ(0.8, 1.2),
+                    )
+                });
+                *ch |= row(ui, "Systems factor", "weights.technology", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/technology/systems_factor",
+                        &mut t.systems_factor,
+                        spec(none, Rule::Pos).typ(0.8, 1.2),
+                    )
+                });
+                *ch |= row(ui, "Growth margin", "weights.technology", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/technology/growth_margin",
+                        &mut t.growth_margin,
+                        spec(none, Rule::NonNeg).typ(0.03, 0.15),
+                    )
+                });
+            });
+            hint(
+            ui,
+            "Factors scale the wing, engine and fixed-fraction masses of the simple weight model; the margin is a fraction of empty weight added in every model. Raymer sec. 15.3 and Table 15.4. Stored as [technology].",
+        );
+            *ch
+        },
+    );
+    if t != before {
+        p.technology = if t.is_identity() { None } else { Some(t) };
         return true;
     }
     false

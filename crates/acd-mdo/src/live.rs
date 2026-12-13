@@ -15,7 +15,8 @@ use std::path::Path;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use web_time::Instant;
 
 const PREFIX: &str = "ACD-PROGRESS ";
 /// How long a cancelled run may take to stop before the process is killed.

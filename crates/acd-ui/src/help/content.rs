@@ -36,6 +36,7 @@ const E: Topic = Topic {
 pub const RB: &str = "research-brief.md";
 pub const RL: &str = "requirements-library.md";
 pub const ET: &str = "external-tools.md";
+pub const AT: &str = "analysis-tools.md";
 
 /// Group names in display order, with the key prefix that selects them.
 pub const AREAS: &[(&str, &str)] = &[
@@ -44,6 +45,7 @@ pub const AREAS: &[(&str, &str)] = &[
     ("Reading the views", "buildup"),
     ("Reading the views", "surface"),
     ("Reading the views", "overview"),
+    ("Reading the views", "loads"),
     ("Constraints", "constraint"),
     ("Aerodynamics", "aero"),
     ("Propulsion", "propulsion"),
@@ -383,6 +385,23 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "weights.technology",
+        title: "Technology factors and weight growth margin",
+        summary: "Multipliers on the wing, engine and systems masses (composites, lighter engines) and an allowance for weight growth, applied inside sizing and shown in the weight buildup.",
+        equation: "wing, engine, fixed fractions x structure, propulsion, systems factor\nW_empty = (1 + g) x (wing + engine + fixed + lift system)",
+        symbols: &[
+            ("structure factor", "multiplier on wing structural mass; advanced composites 0.85 to 0.90 for the wing (Raymer Table 15.4)"),
+            ("propulsion factor", "multiplier on engine mass; no book value, a placeholder you set"),
+            ("systems factor", "multiplier on the fixed fraction (fuselage, systems, tails); composites 0.83 to 0.95 by component"),
+            ("g", "growth margin as a fraction of empty weight; Raymer 0.03 to 0.15, Skunk Works 0.06"),
+        ],
+        effect: "A margin above zero raises the takeoff weight because the closure carries the extra empty weight and the fuel for it. Factors below 1 lower it. The margin is listed as its own row in the report and in the component buildup.",
+        pitfalls: "The component factors act on the simple weight model and on the reference-loading corrections only: the Raymer and Roskam regressions carry their own technology level (use the composite option there). Engine SFC improvements are not modelled; edit the mission SFC instead. All defaults are 1 and 0.",
+        source: "Raymer, Aircraft Design: A Conceptual Approach, 6th ed., sec. 15.3 (empty weight allowance of 3 to 15 percent, MIL-STD-1374 / SAWE-8) and Table 15.4; Nicolai and Carichner Vol. 1, Ch. 20 (6 percent margin).",
+        related: &["mass.fixed_fraction", "weights.simple"],
+        ..E
+    },
+    Topic {
         key: "constraint.balanced_field",
         title: "Balanced field length (FAR 25)",
         summary: "Thrust needed so the field length with an engine failure at the decision speed does not exceed the distance you give.",
@@ -548,6 +567,23 @@ pub const TOPICS: &[Topic] = &[
         related: &["propulsion.throttle_ratio", "propulsion.high_bypass", "propulsion.turbojet", "propulsion.propeller"],
         doc: RB,
         ..E
+    },
+    Topic {
+        key: "propulsion.engine",
+        title: "Catalog engine and rubber scaling",
+        summary: "Pick a real engine from the bundled catalog; the report shows the scale factor that stretches it to the sized thrust or power.",
+        equation: "SF = T_required / T_catalog\nL = L_cat SF^0.4,  D = D_cat SF^0.5,  W = W_cat SF^1.1  (jets)\nW = W_cat SF^n, n = 0.8 to 1.3  (Nicolai range);  SFC unchanged",
+        symbols: &[
+            ("SF", "scale factor, required rating over catalog rating (Mattingly's TSF)"),
+            ("L, D, W", "engine length, maximum diameter and mass"),
+            ("n", "weight exponent of the mass-flow ratio (usually about 1.0)"),
+        ],
+        typical: "A scale factor between 0.7 and 1.4 is a reasonable stretch; the report flags anything outside. Shaft engines scale mass linearly with power.",
+        effect: "Report only: the sizing is unchanged. The report (and `acd run`) shows the engine, scale factor, scaled mass and envelope. With several engines, set `[installation] engines`.",
+        pitfalls: "Catalog numbers are rounded public figures, each with a source and a list of approximate fields; check the manufacturer data. The engine must suit the engine type (a turbojet cannot be chosen for a high-bypass project). Afterburning engines are scaled on the dry or maximum rating that the engine type selects.",
+        source: "Raymer, Aircraft Design 6th ed., Sec. 10.3, Eqs. (10.1) to (10.3); Nicolai and Carichner, Fundamentals of Aircraft and Airship Design Vol. 1, Sec. 18.2, Eqs. (18.1) to (18.4); Mattingly, Heiser and Pratt, Aircraft Engine Design 2e, Sec. 5.2 (thrust scale factor).",
+        related: &["propulsion.lapse", "propulsion.throttle_ratio"],
+        doc: "workflow/engine-catalog.md",
     },
     Topic {
         key: "propulsion.throttle_ratio",
@@ -996,13 +1032,51 @@ pub const TOPICS: &[Topic] = &[
             ("class", "picks typical tail volume coefficients (Raymer Table 6.4) and the static margin band"),
             ("cg_mac", "CG as a fraction of the MAC; the static margin follows from it"),
             ("htail_volume / vtail_volume", "tail volume coefficients; 0 takes the class value"),
+            ("aileron_chord_ratio, elevator_chord_ratio, rudder_chord_ratio", "control surface chord over surface chord; 0 takes the class value (Raymer Table 6.5, aileron 0.20 to 0.25)"),
+            ("aileron_span_inner / aileron_span_outer", "aileron span stations as fractions of the semispan; helix angle p b/2V = Cl_da delta_a/|Cl_p| is checked against 0.07 (0.09 fighters)"),
         ],
         typical: "Add a [stability] section. See examples/stability_light.toml. Transports 5 to 10 % margin, light aircraft up to about 19 %.",
         effect: "Reported only: it does not change the constraint diagram or the optimizer. A negative margin, Cn_beta <= 0 or Cl_beta >= 0 is a failure; other values outside the textbook range are flagged.",
-        pitfalls: "Power-off and rigid. Propeller, inlet, flap and ground effects are not included, so leave extra margin. Cl_beta has the dihedral term only: run the AVL tool for a vortex-lattice check of the same geometry.",
-        source: "Raymer Ch. 6 and 16; Nicolai Ch. 21 and 23; Nelson, Flight Stability and Automatic Control, Ch. 2 and 3; docs/workflow/stability.md.",
+        pitfalls: "Power-off and rigid. Propeller, inlet, flap and ground effects are not included, so leave extra margin. Cl_beta has the dihedral term only: run the AVL tool for a vortex-lattice check of the same geometry. Control surfaces are handbook ratios plus a strip-integral aileron effectiveness (viscous factor 0.8 is a placeholder; no adverse yaw, reversal, engine-out or rotation sizing).",
+        source: "Raymer Ch. 6 (Sec. 6.6, Table 6.5, Fig. 6.3) and 16; Roskam Part II Table 8.3b; Nicolai Ch. 21 and 23; Nelson, Flight Stability and Automatic Control, Ch. 2, 3 and 5; docs/workflow/stability.md.",
         related: &["buildup.components", "tools.verified"],
         doc: "workflow/stability.md",
+    },
+    Topic {
+        key: "buildup.performance",
+        title: "Performance charts (payload-range, Ps map)",
+        summary: "Payload-range diagram and a specific excess power map over altitude and Mach, computed from the sized design.",
+        equation: "R = (V/c)(L/D) ln(Wi/Wf) (Raymer Eq. 17.23);  Ps = V (T - D)/W (Raymer Eqs. 17.87 to 17.89)",
+        symbols: &[
+            ("A: max payload", "sized payload and sized fuel at the sized takeoff weight"),
+            ("B: max fuel", "tank-limited fuel, payload traded off one for one at the same takeoff weight"),
+            ("C: ferry", "no payload, tank-limited fuel"),
+            ("Ps", "m/s at takeoff weight, 1 g, sea-level static installed thrust or power with the project lapse and drag polar"),
+        ],
+        typical: "Nothing to set: any feasible project with a cruise segment gets the payload-range chart, and every feasible project gets the Ps map.",
+        effect: "Reported only: it does not change the sizing. The CLI prints the corner points, the report draws both charts, and --out writes payload_range.csv and ps_map.csv.",
+        pitfalls: "PLACEHOLDER: tank capacity is 1.3 times the sized fuel, so points B and C are indicative until a tank model exists. All fuel beyond the fixed and climb segments flies the first cruise segment. The Ps map uses a single weight (takeoff) and load factor (1 g); blank cells are above the clean lift limit.",
+        source: "Raymer Ch. 17; docs/workflow/performance-charts.md.",
+        related: &["buildup.stability"],
+        doc: "workflow/performance-charts.md",
+    },
+    Topic {
+        key: "buildup.balance",
+        title: "Weight and balance (CG envelope)",
+        summary: "Component stations, loading cases and the CG envelope of the sized aircraft, with forward and aft CG limits from trim and the minimum static margin.",
+        equation: "x_cg = sum(W_i x_i) / sum(W_i);  aft limit = x_np - SM_min;  forward limit from Raymer Eq. 16.7 trim",
+        symbols: &[
+            ("mac_le_station", "station of the MAC leading edge, same datum as every item"),
+            ("[[balance.empty]]", "empty-weight groups: fraction of the sized empty weight, station or mac_frac"),
+            ("[[balance.crew]] / [[balance.payload]] / [[balance.fuel_tank]]", "crew and payload as fraction of masses.payload or absolute mass; tanks burn in the listed order"),
+            ("cm_wing, tail_cl_min", "PLACEHOLDER trim inputs for the forward limit"),
+        ],
+        typical: "Add a [balance] section next to [stability]. See examples/balance_light.toml. Roskam Part II Table 10.3: CG travel 0.06 to 0.27 MAC for single-engine aircraft.",
+        effect: "Reports the loading sequence, the most forward and most aft CG over every crew, payload and fuel state, and the envelope plot. A CG outside a limit is a failure. It does not change the sizing.",
+        pitfalls: "Stations are inputs, not computed from a layout. The forward limit is a trim estimate (power, fuselage and ground effect dropped) with placeholder Cm_w and tail CL; nosewheel, pull-up and slapdown limits are not checked. Pitch plane only.",
+        source: "Roskam Part II Ch. 10 (Table 10.1b, Fig. 10.2, Table 10.3); Raymer Sec. 15.3 and Fig. 15.1; Raymer Eqs. 16.7 and 16.9 to 16.11; docs/workflow/balance.md.",
+        related: &["buildup.stability", "buildup.components"],
+        doc: "workflow/balance.md",
     },
     Topic {
         key: "weights.simple",
@@ -1135,6 +1209,72 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "tools.openmdao",
+        title: "OpenMDAO analysis tools",
+        summary: "Python analysis packages (OpenAeroStruct, pyCycle, Dymos, OpenConcept) run on the sized design through the OpenMDAO engine.",
+        effect: "The list comes from the engine, so a tool appears here when it is registered in acd_mdo.analysis. Each tool reads the sized design point and the planform in [tools.inputs], plus its own [tools.NAME] table in the project file. Results are shown as key numbers (in your unit system), tables and warnings. Unknown keys in [tools.NAME] are errors, not silently ignored.",
+        pitfalls: "Needs Python with the tool's package installed (shown as not installed otherwise; pip install it into the interpreter named in the Python field). Runs can take from seconds to minutes and use their own thread, so the app stays responsive. A tool result is a higher-fidelity check of one design point, not a replacement for the sizing result.",
+        source: "docs/analysis-tools.md; python/acd_mdo/analysis.",
+        related: &["tools.suggest", "tools.oas", "mdo.openmdao", "tools.analysis"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.suggest",
+        title: "Copy suggested values into the project",
+        summary: "Writes the tool's suggested inputs (such as aero.k1 and masses.wing_mass_per_area) into the project so every tab uses them.",
+        effect: "Only keys that exist in the project are written, and the changed project must still validate; anything else is listed as skipped. The project is marked modified and re-solved, and you can undo by editing the field or reloading the file.",
+        pitfalls: "Suggested values come from one analysed design point. After a large change of wing area or planform, run the tool again before trusting them.",
+        source: "docs/analysis-tools.md.",
+        related: &["tools.openmdao", "tools.oas"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.oas",
+        title: "OpenAeroStruct (oas)",
+        summary: "Coupled vortex-lattice aerodynamics and wing-box structure of the sized wing at cruise and at a manoeuvre.",
+        effect: "Reports the induced-drag factor k1 and span efficiency, cruise L/D, aeroelastic deflection, yield margin at the manoeuvre and a wing mass to compare with masses.wing_mass_per_area. Options (material, panels, load factor, objective) are in [tools.oas]; the planform is in [tools.inputs].",
+        pitfalls: "Beam-tube structure and vortex lattice: k1 is a lower bound of real induced drag (no fuselage or tail), the wing mass is a primary-structure estimate scaled by wing_weight_ratio. Check the converged flag.",
+        source: "Jasa, Hwang and Martins, OpenAeroStruct, 2018; docs/analysis-tools.md.",
+        related: &["tools.openmdao", "tools.suggest"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.pycycle",
+        title: "pyCycle (pycycle)",
+        summary: "A thermodynamic engine cycle model that gives thrust, fuel flow and a thrust lapse table for the sized engine.",
+        effect: "Replaces the lapse and TSFC assumptions of the sizing with a cycle calculation: thrust and SFC over Mach and altitude, shown as a table. Settings are in [tools.pycycle].",
+        pitfalls: "Needs the om-pycycle package (the PyPI name pycycle is a different project). Component efficiencies are assumptions; treat the lapse as a model, not engine data.",
+        source: "NASA pyCycle; docs/analysis-tools.md.",
+        related: &["tools.openmdao", "tools.suggest"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.dymos",
+        title: "Dymos (dymos)",
+        summary: "Trajectory optimization: the mission flown as an optimal-control problem on the sized aircraft.",
+        effect: "Gives the optimal climb, cruise and descent profile, time and fuel, shown as key numbers and a trajectory table, to compare with the closed-form mission segments. Settings are in [tools.dymos].",
+        pitfalls: "Needs an optimizer that handles the collocation problem; results depend on the grid and bounds. A non-converged run is flagged in the warnings.",
+        source: "Dymos documentation; docs/analysis-tools.md.",
+        related: &["tools.openmdao"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.openconcept",
+        title: "OpenConcept (openconcept)",
+        summary: "Conceptual-design mission analysis with electric and hybrid propulsion models.",
+        effect: "Flies the sized aircraft over a mission with OpenConcept's propulsion and weight components, giving fuel or energy burn, battery mass and mission time. Settings are in [tools.openconcept].",
+        pitfalls: "Component models are simplified; check the mission definition and the propulsion architecture against your concept.",
+        source: "Brelje and Martins, OpenConcept; docs/analysis-tools.md.",
+        related: &["tools.openmdao"],
+        doc: AT,
+        ..E
+    },
+    Topic {
         key: "tools.cfd_polar",
         title: "CFD drag polar (SU2)",
         summary: "SU2 runs the sized wing at several angles of attack and fits CD0 and K1; Apply stores them as the project's CFD polar.",
@@ -1163,6 +1303,53 @@ pub const TOPICS: &[Topic] = &[
         effect: "Reports show what was solved, including the effective aero model and constraint list after layout deltas. PDF and Excel are not implemented yet.",
         related: &["guide.quick_tour", "layout.conventional"],
         doc: RB,
+        ..E
+    },
+    // ---- Loads and structures --------------------------------------------------------
+    Topic {
+        key: "loads.vn",
+        title: "V-n diagram",
+        summary: "The load factor the airframe may see at each equivalent airspeed.",
+        equation: "n_stall = 0.5 rho0 V^2 CLmax / (W/S)\ndn_gust = Kg Ude V a / (498 (W/S))   (W/S in lb/ft2, V in kt)",
+        symbols: &[
+            ("VA", "maneuvering speed, where the stall line meets the maneuver limit"),
+            ("VB, VC, VD", "gust, design cruise and dive speed (EAS)"),
+            ("Kg", "gust alleviation factor"),
+            ("Ude", "design gust velocity (66, 50, 25 ft/s at VB, VC, VD under FAR 23)"),
+        ],
+        typical: "Limit +3.8 / -1.52 g for normal-category light aircraft, +2.5 to +3.5 g for transports, +7.5 / -3 g for fighters.",
+        effect: "The shaded polygon is the maneuver envelope; the dashed lines are the positive and negative gust load factors. The outer of the two sets the limit load factor (yellow lines), and ultimate is limit times 1.5 (red dashed). Hover the plot for the speed and load factor.",
+        pitfalls: "Report only: the sizing does not use these loads. VC defaults are your input, not a computed requirement. Speeds are equivalent airspeed (EAS), not true airspeed.",
+        source: "Raymer ch. 14 and FAR 23.333 to 23.341 as implemented in acd-core loads.rs.",
+        related: &["loads.structures", "loads.subsystems"],
+        doc: "",
+    },
+    Topic {
+        key: "loads.structures",
+        title: "Wing box and fuselage shell",
+        summary: "First-pass material the limit load needs in the wing box caps and the fuselage skin.",
+        equation: "A_cap = M_ult / (h F_tu)   (at each span station, Schrenk lift distribution)",
+        symbols: &[
+            ("M_ult", "bending moment at ultimate load"),
+            ("h", "box depth"),
+            ("F_tu", "ultimate (or yield, when it governs) strength"),
+        ],
+        effect: "Root cap area is the largest area, at the wing root; bending material is the cap volume times density; the wing box weight adds the non-optimum factor for ribs, webs and fasteners. The fuselage shell takes the larger skin thickness of bending and cabin pressure.",
+        pitfalls: "A conceptual estimate for comparing configurations, not a stress analysis. The limit load factor comes from the V-n diagram unless [structures] sets n_limit.",
+        source: "Nicolai wing box method and Schrenk distribution, as implemented in acd-core structures.rs.",
+        related: &["loads.vn"],
+        doc: "",
+        ..E
+    },
+    Topic {
+        key: "loads.subsystems",
+        title: "Subsystems summary",
+        summary: "Fuel CG travel, peak electrical and hydraulic demand, and thermal heat load.",
+        effect: "Fuel CG travel is the x location of the fuel centre of gravity from full tanks to the end of the burn, which feeds balance checks. The electrical peak is the largest phase load in kVA; the hydraulic peak is the largest flow in L/min; the heat load is the sum of the thermal sources in kW.",
+        pitfalls: "Report only, and shown only when the project has a [subsystems] table with the matching section.",
+        source: "Raymer ch. 10 and 15, Roskam Part IV, as implemented in acd-core subsystems.rs.",
+        related: &["loads.vn"],
+        doc: "",
         ..E
     },
     // ---- Reference -------------------------------------------------------------------

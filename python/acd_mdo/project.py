@@ -128,11 +128,12 @@ def _fill(where: str, raw: dict, spec: dict, dims: dict) -> dict:
 # must fail loudly with its name, never be ignored (a silently ignored field gives a result
 # that differs from the Rust one without warning).
 
+# `component_weights` is a Rust-side report-only buildup; it never affects sizing, so it is accepted and ignored (`loads` and `structures` are the same: report only).
 # `component_weights`, `stability` and `subsystems` are Rust-side report-only tables; they never affect sizing, so they are accepted and ignored.
 # `installation` (propulsion integration first look) is likewise Rust-side and report-only.
 # `component_weights` is a Rust-side report-only buildup; it never affects sizing, so it is accepted and ignored (`loads` is the same: V-n report only).
 # `component_weights` and `stability` are Rust-side report-only sections; it never affects sizing, so it is accepted and ignored.
-# `component_weights`, `stability`, `survivability`, `stores` and `store_options` are Rust-side report-only sections; they never affect sizing, so they are accepted and ignored.
+# `component_weights`, `stability`, `balance`, `survivability`, `stores` and `store_options` are Rust-side report-only sections; they never affect sizing, so they are accepted and ignored.
 TOP_LEVEL = {
     "name",
     "units",
@@ -147,17 +148,22 @@ TOP_LEVEL = {
     "constraints",
     "sweep",
     "mdo",
+    "oml",  # layout overrides, read by the Rust acd-oml crate; ignored here
     "aero_buildup",
     "aero_cfd",
     "survivability",
     "stores",
     "store_options",
     "component_weights",
+    "environment",  # report-only (Rust: acd environment); ignored here
     "subsystems",
     "installation",
     "tools",
     "loads",
+    "structures",
     "stability",
+    "technology",
+    "balance",
 }
 METHODS = ("mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam")
 STALL_CONFIGS = ("clean", "takeoff", "landing")
@@ -464,7 +470,7 @@ def normalise(raw: dict) -> dict:
     kind = prop_raw.get("kind")
     if kind not in PROPULSION_DEFAULTS:
         raise ProjectError(f"propulsion.kind must be one of {sorted(PROPULSION_DEFAULTS)}")
-    _strict("propulsion", prop_raw, {"kind", *PROPULSION_DEFAULTS[kind]})
+    _strict("propulsion", prop_raw, {"kind", "engine", *PROPULSION_DEFAULTS[kind]})
     prop = {"kind": kind}
     for k, d in PROPULSION_DEFAULTS[kind].items():
         v = prop_raw.get(k, d)
@@ -478,6 +484,17 @@ def normalise(raw: dict) -> dict:
             prop[k] = _num("propulsion", k, v, None)
     if kind == "propeller" and not 0 < prop["eta"] <= 1:
         raise ProjectError("propulsion.eta must be in (0, 1]")
+    if prop_raw.get("engine") is not None:
+        # Catalog engine: report-only (Rust `acd run` shows the scale factor); checked so a typo fails here too.
+        if not isinstance(prop_raw["engine"], str):
+            raise ProjectError("propulsion.engine must be a string (an id from `acd engines`)")
+        prop["engine"] = prop_raw["engine"]
+        try:
+            from . import engines
+
+            engines.check_selection(prop)
+        except ValueError as e:
+            raise ProjectError(str(e)) from None
     p["propulsion"] = prop
 
     m_raw = raw.get("masses") or {}
@@ -570,6 +587,7 @@ def normalise(raw: dict) -> dict:
             raise ProjectError(f"constraint '{con['name']}' needs 'mach' or 'speed'")
         p["constraints"].append(con)
 
+    p["technology"] = normalise_technology(raw.get("technology"))
     p["weight_model"] = normalise_weight_model(raw.get("weight_model"))
     p["layout"], extra = normalise_layout(raw.get("layout"))
     p["constraints"].extend(extra)
@@ -735,6 +753,25 @@ def normalise_aero_buildup(raw: dict) -> dict:
     }
 
 
+def normalise_technology(raw) -> dict:
+    """``[technology]``: component mass multipliers and the weight-growth margin (Raymer sec. 15.3, Table 15.4)."""
+    t = {"structure_factor": 1.0, "propulsion_factor": 1.0, "systems_factor": 1.0, "growth_margin": 0.0}
+    if raw is None:
+        return t
+    if not isinstance(raw, dict):
+        raise ProjectError("[technology] must be a table")
+    _strict("technology", raw, set(t))
+    for k in t:
+        if k in raw:
+            t[k] = _num("technology", k, raw[k], None)
+    for k in ("structure_factor", "propulsion_factor", "systems_factor"):
+        if not 0.0 < t[k] <= 2.0:
+            raise ProjectError(f"technology.{k} must be in (0, 2]")
+    if not 0.0 <= t["growth_margin"] <= 0.5:
+        raise ProjectError("technology.growth_margin must be in [0, 0.5]")
+    return t
+
+
 def normalise_cost(raw: dict) -> dict:
     """Cost model options (``[mdo.cost]``, Raymer ch. 18 modified DAPCA IV); unset keys take ph.COST_DEFAULTS."""
     from .physics import COST_DEFAULTS
@@ -845,6 +882,8 @@ def with_params(p: dict, values: dict) -> dict:
         q["aero_cfd"] = dict(p["aero_cfd"])
     if p.get("cost"):
         q["cost"] = dict(p["cost"])
+    if p.get("technology"):
+        q["technology"] = dict(p["technology"])
     if p.get("plugin"):
         q["plugin"] = p["plugin"]
     for path, v in values.items():
