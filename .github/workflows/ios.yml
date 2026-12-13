@@ -1,10 +1,18 @@
 name: iPad build
 on:
   pull_request:
-    paths: ["crates/**", "ios/**", ".github/workflows/ios.yml", "Cargo.*"]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: ["ios/**", "crates/acd-ios/**", ".github/workflows/ios.yml"]
+  push:
+    branches: [main]
+    paths: ["ios/**", "crates/acd-ios/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   simulator:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
