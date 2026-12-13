@@ -79,7 +79,7 @@ ws_max = "4500 N/m2"
 n_ws = 200
 n_loading = 100
 
-# Rotor data for acd oml: counts, radii, roles and tilt range come from here (see docs/workflow/layout-and-oml.md).
+# Rotor data for acd oml (the rotorcraft gross mass is closed on the project takeoff mass through `payload`, so the rotors are sized for the mass the OML draws): counts, radii, roles and tilt range come from here (see docs/workflow/layout-and-oml.md).
 [oml.rotorcraft]
 name = "Medium tiltrotor"
 kind = "tiltrotor"
@@ -92,6 +92,8 @@ role = "tilt"
 figure_of_merit = 0.74
 solidity = 0.11
 tip_speed = 230.0
+blades = 3
+mount = "wingtip"
 
 [oml.rotorcraft.wing]
 wing_loading = 3500.0
@@ -106,7 +108,7 @@ cruise_speed = 130.0
 cruise_altitude = 3000.0
 
 [oml.rotorcraft.masses]
-payload = 2000.0
+payload = 1300.0   # mass-closure payload: makes the rotorcraft gross mass match the OML takeoff mass (about 3880 kg)
 empty_fraction = 0.40
 powerplant_specific = 200.0
 specific_fuel_consumption = 0.30

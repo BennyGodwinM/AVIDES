@@ -246,8 +246,32 @@ pub fn body_mesh(b: &Body, n_ring: usize) -> Vec<Mesh> {
     v
 }
 
+/// The stopped blades of a lift rotor stowed in cruise: a thin bar along x through the hub.
+fn stowed_mesh(r: &Rotor) -> Mesh {
+    let c = crate::rotors::stowed_bar(r);
+    let t = 0.01 * r.radius;
+    let mut m = Mesh::default();
+    for dz in [-0.5 * t, 0.5 * t] {
+        for p in c {
+            m.v.push([p[0], p[1], p[2] + dz]);
+        }
+    }
+    let (lo, hi) = ([0u32, 1, 2, 3], [4u32, 5, 6, 7]);
+    for j in 0..4u32 {
+        let j2 = (j + 1) % 4;
+        m.t.push([j, j2, 4 + j2]);
+        m.t.push([j, 4 + j2, 4 + j]);
+    }
+    m.cap(&lo, true);
+    m.cap(&hi, false);
+    m
+}
+
 /// Thin cylinder for a rotor disk (non-structural) in the current tilt.
 pub fn rotor_mesh(r: &Rotor, n: usize) -> Mesh {
+    if r.stowed_in_cruise {
+        return stowed_mesh(r);
+    }
     let ax = r.axis();
     // Basis perpendicular to the axis, lateral = y.
     let u = [0.0, 1.0, 0.0];

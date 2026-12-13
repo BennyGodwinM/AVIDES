@@ -1247,8 +1247,15 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
     let mut rc_cruise: Vec<Rotor> = Vec::new();
     if let Some(plan) = &ctx.rc {
         let fus_half_max = body.max_width() / 2.0;
-        let placed =
-            crate::rotors::place(plan, &af.surfaces[0], fus_half_max, l, body.at(l - 0.01).zc);
+        let placed = crate::rotors::place(
+            plan,
+            &af.surfaces[0],
+            fus_half_max,
+            l,
+            body.at(l - 0.01).zc,
+            body.at(0.01).zc,
+        );
+        layout_notes.extend(placed.notes.iter().cloned());
         let w0_n = inp.w0 * G;
         let mut all = placed.lift_tilt.clone();
         all.extend(placed.cruise.iter().cloned());
@@ -1303,6 +1310,7 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                 pivot: None,
                 tilt_axis: None,
                 tilt_range_deg: None,
+                stowed_in_cruise: false,
             });
             engine_cgs.push((x_hub + 1.0 * nz, sg * y_hub, z_hub));
         }
@@ -1382,6 +1390,7 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                     pivot: None,
                     tilt_axis: None,
                     tilt_range_deg: None,
+                    stowed_in_cruise: false,
                 });
             }
         }
@@ -1513,6 +1522,7 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                             pivot: None,
                             tilt_axis: None,
                             tilt_range_deg: None,
+                            stowed_in_cruise: false,
                         });
                     }
                 }
@@ -1563,6 +1573,7 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                         pivot: None,
                         tilt_axis: None,
                         tilt_range_deg: None,
+                        stowed_in_cruise: false,
                     });
                 }
                 engine_cgs.push((0.45 * eng.length, 0.0, 0.0));
@@ -1581,6 +1592,7 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                         pivot: None,
                         tilt_axis: None,
                         tilt_range_deg: None,
+                        stowed_in_cruise: false,
                     });
                 }
                 engine_cgs.push((l - 0.5 * eng.length, 0.0, 0.0));
