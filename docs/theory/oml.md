@@ -344,7 +344,7 @@ designs the same analysis is done but not applied.
 (oml-gear)=
 ## Landing gear
 
-A tricycle gear (a taildragger with `taildragger = true`, which the current code only records) is placed from the
+A tricycle gear is placed from the
 CG range ({cite:t}`raymer2018` ch. 11):
 
 * the main gear is placed so the nose gear carries **8 %** of the weight at the aft CG (the criterion is 8 to
@@ -361,6 +361,62 @@ CG range ({cite:t}`raymer2018` ch. 11):
   leg; the nose tire is 0.8 of the main.
 
 Every check that fails adds a note to the report (see the airlifter example).
+
+### The gear check and the `gear_checks` table
+
+After the placement, the design pass checks the gear against the actual geometry and writes one table (`gear_checks` in
+`oml-report.json`, the *Gear checks* table in `oml-report.md` and the Landing gear card of the Layout tab). A row has an
+item, a value with its unit, a limit, the margin to the limit (negative when it fails), a pass flag and a source; rows
+whose limit or model is an engineering rule of thumb say so (`rule_of_thumb` in the JSON).
+
+The clearance of every part is the smallest distance of its mesh vertices (wing, tail and canard surfaces, fuselage,
+nacelles, inlets, booms and pylons; for a propeller or rotor the tip circle of its disk) above a ground plane. The plane
+passes through the three wheel contact points, or is the horizontal plane through the downhill main wheel after a pitch
+and a roll about that wheel. The cases:
+
+| Case | Gear state | Attitude |
+|---|---|---|
+| static | strut and tire at the 1 g deflection | on the three wheels |
+| static, rolled | as static | rolled about the downhill main wheel by the bank angle, both directions |
+| nose strut bottomed | nose strut fully compressed, main gear extended | on the three wheels (Raymer's panic-braking case) |
+| rotation | struts extended | nose up by the rotation angle (12 deg, 14 deg fighters) about the main wheels |
+| rotation, rolled | as rotation | and rolled by the bank angle |
+| one main tire flat | one main tire on its rim, the others static | on the three wheels |
+| all struts bottomed | all struts fully compressed | on the three wheels |
+
+The rows and limits (the printed rules are Raymer's; the others are **rules of thumb**):
+
+* Propeller and rotor tips: 0.18 m (7 in) static, with the nose strut bottomed and at rotation (Raymer ch. 11 p. 343:
+  "tricycle landing gear aircraft require 7 in. of propeller ground clearance ... determined with the nose gear strut
+  compressed and the main gear struts fully extended"), 0.23 m (9 in) for a taildragger (Raymer ch. 11 p. 340) and for
+  a pusher at every attitude (Raymer ch. 10 p. 312). A flat tire or bottomed struts need 0.05 m (2 in); that value is a
+  rule of thumb in the spirit of FAR 23.925 and 25.925 (not checked against the regulation text here). A tilting rotor
+  is checked in the landing (hover) position.
+* Wingtips and lifting surfaces: no strike in a roll at the class bank angle, with the nose up at rotation (Raymer ch. 11
+  p. 342: "checked ... in a 5 degree roll"); the 0.10 m margin is a rule of thumb. The bank angle is 5 deg (Raymer's
+  value) except 8 deg for light general aviation and twin turboprops (a rule of thumb for crosswind landings).
+* Engine nacelles and inlets: 0.30 m static, 0.10 m in the roll, no contact with a flat tire or bottomed struts (rules
+  of thumb). Booms, pods and pylons: 0.15 m static, 0.05 m in the roll. Fuselage: 0.15 m belly clearance static, and at
+  rotation every section behind the main gear clears the ground (the tail strike check, which also sets the strut
+  height: the whole aft fuselage is used, not only the tail cone). Tail surfaces clear at rotation.
+* Tire and strut deflections (rules of thumb): tire 8 % of the diameter, strut stroke 30 % of the diameter with 40 % of
+  it used at 1 g, a flat tire loses 25 % of the diameter.
+* The textbook rows: nose load at the aft CG at least 5 % and at the forward CG at most 20 % (Raymer pp. 342 to 343:
+  optimum 8 to 15 %), tipback at least the larger of 15 deg and the rotation angle, tail strike angle at least the rotation angle, overturn
+  angle at most 63 deg.
+* Lateral stability (rules of thumb): the angle $\arctan(y_m / h_\text{CG})$ from the CG to the main wheel line at
+  least 25 deg, and the speed at which the main wheel on the inside of a steady taxi turn of 30 m radius lifts,
+  $v = \sqrt{g R\,y_m / h_\text{CG}}$, at least 10 m/s.
+
+If a row fails, the design pass tries the cheap fixes, at most ten rounds and within bounds: lengthen the struts (up to 60 %
+more than the first value) for a clearance; move the main gear aft for the tipback angle and the nose gear forward to keep
+the nose load at the forward CG; widen the track (up to 60 %, and not past half the semi-span) for the overturn and
+lateral rows and for the roll clearances once the struts are at their limit. What changed is listed under `fixes` and in the
+notes. The passes of the wing position and the gear iterate together, so the static margin keeps its target with the fixed
+gear. What cannot be fixed within the bounds stays a failed row. Textbook limits can conflict: with a wide CG range or a
+tall gear (a large propeller) the 20 % nose load and the 15 deg tipback angle cannot both hold, and the table shows which one
+fails. Flaps, control surfaces, stores and external tanks are not modelled, and the tire contact point is not moved when the
+airframe pitches or rolls.
 
 ## Assumptions and known limits
 
