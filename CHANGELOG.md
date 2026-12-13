@@ -10,6 +10,8 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- Design versioning (new `acd-versions` crate): snapshots in `<project>.acd-snapshots/` (project text, name, note, tags, parent for branching, and the solved result so comparing needs no re-solve), a structured diff of two projects (parsed values, so formatting, comments and units written in the file never show; constraints matched by name), a result diff (objective, masses, W/S, T/W, per-constraint margins, driver changes, component masses, with percentages) and a "what caused this" attribution that replays each changed input from A to B and from B to A and reports the interaction residual.
+- CLI: `acd snapshot save|list|show|restore|delete|rename|tag|resolve` and `acd diff a.toml b.toml` / `acd diff project.toml@name project.toml@name2 [--json|--markdown|--why]`. Restoring keeps unsaved work as an automatic snapshot first.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
