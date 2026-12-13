@@ -402,6 +402,17 @@ impl<'a> Sizing<'a> {
                 cos_sweep: cs,
             });
             res.layout.deltas.wing_mass_factor *= wing_mass;
+            // `[structures] use_in_sizing`: the design vector's planform drives the wing box
+            // (aspect ratio, quarter-chord sweep, t/c; taper stays the [structures] value) and the
+            // gust mean chord, as `structures.with_geometry` in the Python engine.
+            if let Some(st) = res.layout.structures.as_mut() {
+                st.spec.aspect_ratio = g.ar;
+                st.spec.thickness_to_chord = g.tc;
+                st.spec.sweep_qc_deg = g.sweep;
+                if let Some(l) = st.loads.as_mut() {
+                    l.aspect_ratio = Some(g.ar);
+                }
+            }
         }
         let (mut ws_cap, mut cap_name) =
             max_wing_loading(p.method, &res.constraints, &res.aero, &p.propulsion);

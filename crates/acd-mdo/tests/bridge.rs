@@ -705,3 +705,115 @@ fn native_geometry_matches_openmdao() {
         );
     }
 }
+
+const GEOMETRY_STRUCTURES: &str =
+    include_str!("../../../python/tests/data/projects/mdo_geometry_structures.toml");
+
+fn engines(p: &Project, opts: &serde_json::Value) -> (serde_json::Value, serde_json::Value) {
+    let mut slow = opts.clone();
+    slow["check_totals"] = serde_json::json!(true);
+    slow["sensitivities"] = serde_json::json!(false);
+    let py = run(p, slow, None, None, None, &EngineConfig::default()).unwrap();
+    let mut fast = opts.clone();
+    fast["engine"] = serde_json::json!("native");
+    let nat = run(p, fast, None, None, None, &EngineConfig::default()).unwrap();
+    assert_eq!(nat["engine"], "native", "{}", nat["native_fallback"]);
+    (py, nat)
+}
+
+/// `[structures] use_in_sizing` with geometry design variables: the wing box follows the design
+/// vector's aspect ratio, sweep and t/c, in OpenMDAO (complex step) and natively (finite
+/// differences), and both reach the same interior optimum.
+#[test]
+fn native_structures_box_follows_geometry_like_openmdao() {
+    if !engine_available() {
+        return;
+    }
+    let p = Project::from_toml(GEOMETRY_STRUCTURES).unwrap();
+    let all = options_from_toml(GEOMETRY_STRUCTURES).unwrap();
+    let mut ar_only = all.clone();
+    ar_only["design_variables"] = serde_json::json!([
+        { "param": "geometry.aspect_ratio", "lower": 1.0, "upper": 8.0 }
+    ]);
+    for (name, opts, keys) in [
+        ("AR only", ar_only, vec!["aspect_ratio"]),
+        (
+            "AR, sweep, t/c",
+            all,
+            vec!["aspect_ratio", "sweep", "thickness"],
+        ),
+    ] {
+        let (py, nat) = engines(&p, &opts);
+        assert_eq!(py["derivative_check"]["ok"], true, "{name}");
+        let (a, b) = (
+            nat["design"]["w0"].as_f64().unwrap(),
+            py["design"]["w0"].as_f64().unwrap(),
+        );
+        assert!(
+            (a - b).abs() / b < 1e-5,
+            "{name}: native {a} vs OpenMDAO {b}: {} / {}",
+            nat["design"],
+            py["design"]
+        );
+        eprintln!("{name}: w0 native {a} OpenMDAO {b}");
+        for k in keys {
+            let (a, b) = (
+                nat["design"]["geometry"][k].as_f64().unwrap(),
+                py["design"]["geometry"][k].as_f64().unwrap(),
+            );
+            eprintln!("{name}: {k} native {a} OpenMDAO {b}");
+            assert!(
+                (a - b).abs() <= 1e-4 * b.abs().max(1e-3),
+                "{name} {k}: native {a} vs OpenMDAO {b}"
+            );
+        }
+        let ar = py["design"]["geometry"]["aspect_ratio"].as_f64().unwrap();
+        assert!(
+            ar > 1.5 && ar < 7.5,
+            "{name}: aspect ratio {ar} is not interior"
+        );
+    }
+}
+
+/// With the geometry equal to its reference and the box values equal to the geometry, the coupled
+/// engines reproduce the Rust solve of the same project (no geometry table), so the coupling adds
+/// nothing but the dependence on the design vector.
+#[test]
+fn geometry_coupling_reproduces_the_rust_solve_at_the_project_values() {
+    if !engine_available() {
+        return;
+    }
+    let p = Project::from_toml(GEOMETRY_STRUCTURES).unwrap();
+    let rust = solve(&p).design.unwrap().sized.w0;
+    let mut opts = options_from_toml(GEOMETRY_STRUCTURES).unwrap();
+    opts["design_variables"] = serde_json::json!([]);
+    opts["geometry"]["wave_drag"] = serde_json::json!(false);
+    let (py, nat) = engines(&p, &opts);
+    for (who, r) in [("OpenMDAO", &py), ("native", &nat)] {
+        let w0 = r["design"]["w0"].as_f64().unwrap();
+        eprintln!("{who} {w0} vs Rust solve {rust}");
+        assert!(
+            (w0 - rust).abs() / rust < 1e-6,
+            "{who} {w0} vs Rust solve {rust}"
+        );
+    }
+}
+
+/// Native refuses the coupled problem with a clear reason outside the mattingly method.
+#[test]
+fn native_refuses_geometry_with_structures_outside_mattingly() {
+    if !engine_available() {
+        return;
+    }
+    let text = format!("method = \"raymer\"\n{GEOMETRY_STRUCTURES}");
+    let p = Project::from_toml(&text).unwrap();
+    let mut opts = options_from_toml(&text).unwrap();
+    opts["engine"] = serde_json::json!("native");
+    let r = run(&p, opts, None, None, None, &EngineConfig::default()).unwrap();
+    assert_eq!(r["engine"], "python");
+    assert!(
+        r["native_fallback"].as_str().unwrap().contains("mattingly"),
+        "{}",
+        r["native_fallback"]
+    );
+}

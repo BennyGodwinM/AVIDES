@@ -181,6 +181,23 @@ def gust_limit(ld: dict, w0, ws, cl_max):
     return g_pos if _re(g_pos) > n_max else n_max + 0.0 * g_pos
 
 
+def with_geometry(sz: dict, g: dict | None) -> dict:
+    """Structures box and gust mean chord at the current wing geometry (``[mdo.geometry]``).
+
+    With the geometry model on, the design vector owns the planform: aspect ratio, quarter-chord
+    sweep and thickness-to-chord of the box (and the aspect ratio of the ``[loads]`` gust chord)
+    replace the ``[structures]`` / ``[loads]`` values, so the optimizer trades them against box
+    weight. Taper ratio stays the ``[structures]`` value. Values keep their number type (complex
+    step). Without geometry ``sz`` is returned unchanged.
+    """
+    if not g:
+        return sz
+    out = {**sz, "aspect_ratio": g["aspect_ratio"], "thickness_to_chord": g["thickness"], "sweep_qc_deg": g["sweep"]}
+    if sz.get("loads") is not None:
+        out["loads"] = {**sz["loads"], "aspect_ratio": g["aspect_ratio"]}
+    return out
+
+
 def n_limit(sz: dict, w0, ws, cl_max):
     if sz["n_limit"] is not None:
         return sz["n_limit"] + 0.0 * w0
@@ -269,9 +286,9 @@ def masses(sz: dict, w0, ws, cl_max):
     if torsion:
         # Torque about the elastic axis, tip inward (``size`` in structures.rs).
         k_taper = 2.0 * cr * (1.0 - lam) / b
-        tan_qc = np.tan(np.radians(sz["sweep_qc_deg"]))
+        tan_qc = np.tan(sz["sweep_qc_deg"] * (np.pi / 180.0))
         tan_le = tan_qc + 0.25 * k_taper
-        tan_ea = tan_qc if sz["elastic_axis_sweep_deg"] is None else np.tan(np.radians(sz["elastic_axis_sweep_deg"]))
+        tan_ea = tan_qc if sz["elastic_axis_sweep_deg"] is None else np.tan(sz["elastic_axis_sweep_deg"] * (np.pi / 180.0))
         cos_ea = 1.0 / np.sqrt(1.0 + tan_ea * tan_ea)
         q_dive = 0.0 if sz["dive_speed_eas_ms"] is None else 0.5 * RHO0 * sz["dive_speed_eas_ms"] ** 2
         off = 0.25 * chord(ym) + ym * tan_le - sz["elastic_axis_fraction"] * cr - ym * tan_ea

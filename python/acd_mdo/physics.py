@@ -922,6 +922,10 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
     gm = 1.0 + tech["growth_margin"]
     ok = True
     sz = p.get("structures_sizing")
+    if sz is not None:  # the design vector's wing geometry drives the box (no-op without [mdo.geometry])
+        from . import structures as _st
+
+        sz = _st.with_geometry(sz, p.get("geometry"))
     if model["kind"] == "simple" and sz is None:
         wing_frac = m["wing_mass_per_area"] * wing_mass_factor(p) * tech["structure_factor"] * G0 / ws
         engine_frac = loading / m["engine_specific"] * tech["propulsion_factor"]
