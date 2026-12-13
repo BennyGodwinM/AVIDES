@@ -402,3 +402,32 @@ fn powertrain_example_writes_csv_and_html_section() {
     assert!(csv.contains("All-electric,\"takeoff mass\"") && csv.contains("segment,"));
     assert!(html(&r).contains("Electric and hybrid powertrain"));
 }
+
+#[test]
+fn uncertainty_sheet_appears_only_with_a_study() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/fighter.toml"
+    ))
+    .unwrap();
+    let p = Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    let wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx(&r).unwrap())).unwrap();
+    assert!(!wb.sheet_names().iter().any(|n| n == "Uncertainty"));
+    let spec = acd_uncertainty::spec::UncertaintySpec {
+        inputs: acd_uncertainty::presets::default_inputs(&p),
+        ..Default::default()
+    };
+    let opts = acd_uncertainty::study::RunOptions {
+        samples: Some(60),
+        ..Default::default()
+    };
+    let u = acd_uncertainty::run(&p, &spec, &opts, None).unwrap();
+    let r = r.with_uncertainty(&u);
+    let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx(&r).unwrap())).unwrap();
+    let sh = wb.worksheet_range("Uncertainty").unwrap();
+    assert!(sh
+        .rows()
+        .any(|row| matches!(&row[0], Data::String(t) if t.starts_with("Takeoff weight"))));
+}

@@ -171,6 +171,10 @@ pub struct PolarsArgs {
     /// NACA 4- or 5-digit section, for example 4412.
     #[arg(long, default_value = "4412")]
     pub naca: String,
+    /// Airfoil coordinates (Selig or Lednicer .dat) instead of a NACA section, for example the
+    /// UIUC database's clarky.dat.
+    #[arg(long)]
+    pub dat: Option<PathBuf>,
     /// Reynolds numbers to run, comma separated (blade sections run 5e4 to 1e6).
     #[arg(long, value_delimiter = ',', default_value = "6e4,1.5e5,3e5,6e5,1.2e6")]
     pub re: Vec<f64>,
@@ -203,13 +207,22 @@ pub fn run_polars(a: PolarsArgs) -> Result<(), String> {
         return Err("--re needs Reynolds numbers between 1e4 and 1e8".into());
     }
     std::fs::create_dir_all(&a.out).map_err(|e| e.to_string())?;
+    if let Some(d) = &a.dat {
+        let text =
+            std::fs::read_to_string(d).map_err(|e| format!("cannot read {}: {e}", d.display()))?;
+        std::fs::write(a.out.join("airfoil.dat"), to_selig(&text)?).map_err(|e| e.to_string())?;
+    }
     let mut files = vec![];
     for re in &a.re {
         let name = format!("polar_re{:.0}.txt", re);
         let path = a.out.join(&name);
         let _ = std::fs::remove_file(&path);
         let mut s = String::from("PLOP\nG F\n\n");
-        s += &format!("NACA {}\nPANE\nOPER\nVISC {:.0}\n", a.naca, re);
+        match &a.dat {
+            Some(_) => s += "LOAD airfoil.dat\n\nPANE\nOPER\n",
+            None => s += &format!("NACA {}\nPANE\nOPER\n", a.naca),
+        }
+        s += &format!("VISC {:.0}\n", re);
         if a.mach > 0.0 {
             s += &format!("MACH {:.4}\n", a.mach.min(0.7));
         }
@@ -267,4 +280,39 @@ pub fn run_polars(a: PolarsArgs) -> Result<(), String> {
         a.out.display()
     );
     Ok(())
+}
+
+/// Coordinates as XFOIL's Selig layout (trailing edge over the top to the leading edge and back
+/// along the bottom). Lednicer files (a line with the two point counts, upper then lower surface
+/// from the leading edge) are converted; Selig files pass through.
+fn to_selig(text: &str) -> Result<String, String> {
+    let lines: Vec<&str> = text.lines().collect();
+    let nums = |l: &str| -> Vec<f64> {
+        l.split_whitespace()
+            .filter_map(|t| t.parse().ok())
+            .collect()
+    };
+    let name = lines.first().copied().unwrap_or("airfoil").trim();
+    let counts = lines.get(1).map(|l| nums(l)).unwrap_or_default();
+    if counts.len() == 2 && counts[0] >= 3.0 && counts[1] >= 3.0 {
+        let (nu, nl) = (counts[0] as usize, counts[1] as usize);
+        let pts: Vec<Vec<f64>> = lines[2..]
+            .iter()
+            .map(|l| nums(l))
+            .filter(|v| v.len() == 2)
+            .collect();
+        if pts.len() != nu + nl {
+            return Err(format!(
+                "Lednicer file lists {} points, expected {}",
+                pts.len(),
+                nu + nl
+            ));
+        }
+        let mut out = format!("{name}\n");
+        for p in pts[..nu].iter().rev().chain(pts[nu..].iter().skip(1)) {
+            out += &format!("{:.7} {:.7}\n", p[0], p[1]);
+        }
+        return Ok(out);
+    }
+    Ok(text.to_string())
 }

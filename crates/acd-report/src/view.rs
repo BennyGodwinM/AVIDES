@@ -15,6 +15,8 @@ pub struct ReportInput<'a> {
     /// Sensitivity tornado and growth factors (`acd-trades`), when computed.
     pub tornado: Option<&'a acd_trades::Tornado>,
     pub growth: Option<&'a acd_trades::Growth>,
+    /// Uncertainty study (`acd-uncertainty`), when run.
+    pub uncertainty: Option<&'a acd_uncertainty::StudyResult>,
 }
 
 impl<'a> ReportInput<'a> {
@@ -26,7 +28,12 @@ impl<'a> ReportInput<'a> {
             pareto: None,
             tornado: None,
             growth: None,
+            uncertainty: None,
         }
+    }
+    pub fn with_uncertainty(mut self, u: &'a acd_uncertainty::StudyResult) -> Self {
+        self.uncertainty = Some(u);
+        self
     }
     pub fn with_trades(
         mut self,

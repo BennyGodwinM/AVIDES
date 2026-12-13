@@ -78,3 +78,9 @@ pub mod web {
         });
     }
 }
+
+/// True where the Python engine cannot run (browser, iPad): the optimizer uses the built-in
+/// Rust engine only. `ACD_UI_TOUCH=1` on a desktop behaves the same so it can be tested there.
+pub fn native_only() -> bool {
+    WEB || cfg!(target_os = "ios") || crate::touch::forced()
+}

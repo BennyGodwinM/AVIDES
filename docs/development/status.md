@@ -78,6 +78,16 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Requirements traceability sheet in PDF, HTML and Excel reports | {bdg-success}`available` |
 | Model import from AVL, OpenVSP and XFLR5 (`acd import`, app Import button) | {bdg-info}`partial` AVL verified; OpenVSP and XFLR5 experimental |
 | Python scripting API and plugin SDK (`acd_mdo.api`, `acd_mdo.plugins`) | {bdg-success}`available` Python engine only; see [Scripting](../reference/scripting.md) |
+| High-lift buildup (`[high_lift]`, flap and slat CLmax, flap drag) | {bdg-success}`available` see [High lift](../workflow/high-lift.md) |
+| Materials trade (`[materials]`, metal and composite wing box and shell) | {bdg-info}`partial` report only; costs and allowables are placeholders; see [Materials](../workflow/materials.md) |
+| QFD requirements derivation (`[qfd]`) | {bdg-success}`available` report only; see [QFD](../workflow/qfd.md) |
+| Concept generation and down-select (`acd concepts`: morphological, Pugh, AHP) | {bdg-success}`available` report only; see [Concepts](../workflow/concepts.md) |
+| Multi-mission sizing envelope (`[[alt_mission]]`) | {bdg-success}`available` report only; see [Multi-mission](../workflow/multi-mission.md) |
+| Supersonic first look (`[supersonic]`: wave drag, area rule) | {bdg-info}`partial` report only; see [Supersonic](../workflow/supersonic.md) |
+| Solar and HALE energy balance (`[solar]`) | {bdg-info}`partial` report only; see [Solar](../workflow/solar.md) |
+| Vertical-lift tab in the app and blade-element rotor check (`acd vtol --bemt`) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
+| Learn tab (`acd learn`: textbook examples with live checks, guided tutorial) | {bdg-success}`available` |
+| Sensitivity tab (tornado, carpet plot, growth factors) | {bdg-success}`available` |
 
 ## Interfaces and output
 

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/BennyGodwinM/AVIDES/schemas/mdo.schema.json",
+  "title": "avides-mdo/1",
+  "description": "mdo.json written by `acd-mdo run --out DIR`, from docs/reference/outputs.md. Not yet validated against a live run in CI. Units SI.",
+  "type": "object",
+  "required": ["engine", "status", "design", "constraints", "kkt", "sensitivities"],
+  "properties": {
+    "engine": {"type": "object"},
+    "status": {"type": "object"},
+    "solver": {"type": ["object", "string"]},
+    "design": {"type": ["object", "null"]},
+    "constraints": {"type": "array", "items": {"type": "object", "required": ["name", "kind", "g", "active"],
+      "properties": {"name": {"type": "string"}, "kind": {"enum": ["loading", "wing_loading", "reachability", "closure"]},
+        "g": {"type": "number"}, "active": {"type": "boolean"}, "multiplier": {"type": ["number", "null"]},
+        "required": {"type": ["number", "null"]}, "margin_percent": {"type": ["number", "null"]}}}},
+    "kkt": {"type": "object"},
+    "sensitivities": {"type": "array", "items": {"type": "object", "required": ["param", "value", "derivative"]}},
+    "derivative_check": {"type": "object"},
+    "multistart": {}, "pareto": {}, "parametric": {}, "reference": {}, "envelope": {}
+  }
+}

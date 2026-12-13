@@ -34,15 +34,15 @@ interfaces:
     name: Rust solver result (solution.json)
     direction: provides
     format: "JSON via `acd run project.toml --out DIR` (curve.csv, surface.csv, report.html alongside)"
-    location: "docs/reference/outputs.md"
+    location: "docs/reference/outputs.md; schemas/solution.schema.json (avides-solution/1, validated against examples by tools/contracts/check_schemas.py)"
     stability: evolving
-    guarantee: "Keys listed in outputs.md are kept within a minor version; additions allowed; null marks infeasible points. Units SI."
+    guarantee: "Required keys in the schema are kept within a minor version; additions allowed; null marks infeasible points. Units SI. The file itself has no version key; use the AVIDES release version plus the schema title."
     why: "Machine-readable sizing result (design point, weights, constraint curves) for downstream tools."
   - id: IF-003
     name: OpenMDAO optimizer result (mdo.json)
     direction: provides
     format: "JSON via `acd mdo` / `acd-mdo run --out DIR` (plus mdo_*.csv)"
-    location: "docs/reference/outputs.md; python/acd_mdo"
+    location: "docs/reference/outputs.md; schemas/mdo.schema.json (avides-mdo/1, from the docs, not yet validated against a live run); python/acd_mdo"
     stability: evolving
     guarantee: "Parity with the Rust engine is tested against golden fixtures (python/tests/data/golden)."
     why: "Gradient-based optimum with multipliers, KKT, sensitivities, Pareto and multistart results."
@@ -256,4 +256,5 @@ changelog:
   - {date: "2026-12-12", id: CON-011, change: "Deadline Dec 19-20 -> Jan 31 2027", why: "Benny extended it (11:25 PM PT)."}
   - {date: "2026-12-12", id: CON-008, change: ".acd rejected; .acdx adopted 10:49 PM; .avides 11:13 PM", why: ".acd clashes with Rockwell/ACID; app renamed to AVIDES."}
   - {date: "2026-12-12", id: CON-009, change: "SYNAPSE rejected, AVIDES chosen", why: "Name clashes."}
+  - {date: "2026-12-13", id: IF-002, change: "Versioned JSON Schemas added (avides-solution/1, avides-mdo/1)", why: "Benny asked for contracts consuming tools can rely on; schemas make the output shape explicit and testable."}
   - {date: "2026-12-13", id: CON-014, change: "Added; first as a requirements tracker, then redefined as interface contracts for ALDER and ORION", why: "Benny's correction at 00:02 PT."}

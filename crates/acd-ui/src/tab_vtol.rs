@@ -1,6 +1,6 @@
 //! "Vertical lift" tab: edit a `VtolProject`, re-size it live and show the disk-loading constraint diagram.
 //!
-//! Everything here is SI (N/m2, m/s, kg, kW); the rotorcraft core is SI throughout. The project is owned by this
+//! The rotorcraft core is SI throughout; the tab can display SI or imperial (lb, psf, kt, ft, hp). The project is owned by this
 //! tab (it is independent of the fixed-wing project in the sidebar), and presets come from `examples-vtol/`.
 
 use crate::theme;
@@ -9,6 +9,89 @@ use acd_core::rotorcraft::{
 };
 use eframe::egui::{self, Color32, RichText};
 use egui_plot::{Corner, Legend, Line, LineStyle, Plot, PlotPoint, PlotPoints, Points, VLine};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Display units for this tab. The project and the plots' data stay SI; only what is shown is converted.
+static IMPERIAL: AtomicBool = AtomicBool::new(false);
+
+fn imperial() -> bool {
+    IMPERIAL.load(Ordering::Relaxed)
+}
+
+const KG_TO_LB: f64 = 2.204_622_621_8;
+const PA_TO_PSF: f64 = 0.020_885_434_2;
+const MS_TO_KT: f64 = 1.943_844_492_4;
+const M_TO_FT: f64 = 3.280_839_895;
+const M2_TO_FT2: f64 = 10.763_910_417;
+const KW_TO_HP: f64 = 1.341_022_09;
+const KM_TO_NMI: f64 = 0.539_956_803;
+
+/// Factor from SI to the display unit of a slider suffix, and the displayed suffix.
+fn suffix_units(suffix: &str) -> (f64, String) {
+    if !imperial() {
+        return (1.0, suffix.to_string());
+    }
+    match suffix {
+        " N/m2" => (PA_TO_PSF, " psf".into()),
+        " m" => (M_TO_FT, " ft".into()),
+        " m/s" => (MS_TO_KT, " kt".into()),
+        " kg" => (KG_TO_LB, " lb".into()),
+        " km" => (KM_TO_NMI, " nmi".into()),
+        " kg/kWh" => (KG_TO_LB / KW_TO_HP, " lb/hp h".into()),
+        _ => (1.0, suffix.to_string()),
+    }
+}
+
+fn mass(kg: f64) -> String {
+    if imperial() {
+        format!("{:.0} lb", kg * KG_TO_LB)
+    } else {
+        format!("{kg:.0} kg")
+    }
+}
+fn power(kw: f64) -> String {
+    if imperial() {
+        format!("{:.0} hp", kw * KW_TO_HP)
+    } else {
+        format!("{kw:.0} kW")
+    }
+}
+fn length(m: f64) -> String {
+    if imperial() {
+        format!("{:.2} ft", m * M_TO_FT)
+    } else {
+        format!("{m:.2} m")
+    }
+}
+fn area(m2: f64, dp: usize) -> String {
+    if imperial() {
+        format!("{:.*} ft2", dp, m2 * M2_TO_FT2)
+    } else {
+        format!("{:.*} m2", dp, m2)
+    }
+}
+fn dloading(n_m2: f64) -> String {
+    if imperial() {
+        format!("{:.1} psf", n_m2 * PA_TO_PSF)
+    } else {
+        format!("{n_m2:.0} N/m2")
+    }
+}
+/// (factor, label) for the disk-loading axis and for the mass axis of the plots.
+fn dl_axis() -> (f64, &'static str) {
+    if imperial() {
+        (PA_TO_PSF, "Disk loading W/A (psf)")
+    } else {
+        (1.0, "Disk loading W/A (N/m2)")
+    }
+}
+fn mass_axis() -> (f64, &'static str) {
+    if imperial() {
+        (KG_TO_LB, "Gross mass (lb)")
+    } else {
+        (1.0, "Gross mass (kg)")
+    }
+}
 
 /// Bundled presets (the same files `acd vtol` takes).
 const PRESETS: [(&str, &str, &str); 3] = [
@@ -42,6 +125,8 @@ pub struct State {
     dirty: bool,
     err: Option<String>,
     dragging: bool,
+    /// Show imperial units (the project itself stays SI).
+    imperial: bool,
     path: String,
     status: String,
 }
@@ -63,6 +148,7 @@ impl Default for State {
             dirty: true,
             err: None,
             dragging: false,
+            imperial: std::env::var("ACD_VTOL_UNITS").is_ok_and(|v| v == "imperial"),
             path: String::new(),
             status: String::new(),
         }
@@ -119,6 +205,7 @@ impl State {
 }
 
 pub fn show(st: &mut State, ui: &mut egui::Ui) {
+    IMPERIAL.store(st.imperial, Ordering::Relaxed);
     st.refresh();
     let p = theme::pal(ui.ctx());
     egui::SidePanel::left("vtol_controls")
@@ -171,6 +258,14 @@ fn presets_row(st: &mut State, ui: &mut egui::Ui, p: &theme::Pal) {
             }
         }
         ui.add_space(10.0);
+        ui.label(RichText::new("Units").weak());
+        if ui.selectable_label(!st.imperial, "SI").clicked() {
+            st.imperial = false;
+        }
+        if ui.selectable_label(st.imperial, "Imperial").clicked() {
+            st.imperial = true;
+        }
+        ui.add_space(10.0);
         ui.add(
             egui::TextEdit::singleline(&mut st.path)
                 .hint_text("path to a VTOL .toml")
@@ -196,13 +291,32 @@ fn sl(
 ) -> bool {
     ui.add_space(2.0);
     ui.label(RichText::new(label).small());
-    ui.add_sized(
-        [ui.available_width(), 18.0],
-        egui::Slider::new(v, range)
-            .suffix(suffix)
-            .clamping(egui::SliderClamping::Never),
-    )
-    .changed()
+    let (f, suffix) = suffix_units(suffix);
+    if f == 1.0 {
+        return ui
+            .add_sized(
+                [ui.available_width(), 18.0],
+                egui::Slider::new(v, range)
+                    .suffix(suffix)
+                    .clamping(egui::SliderClamping::Never),
+            )
+            .changed();
+    }
+    // Edit a converted copy so the project itself stays SI.
+    let mut x = *v * f;
+    let r = (*range.start() * f)..=(*range.end() * f);
+    let changed = ui
+        .add_sized(
+            [ui.available_width(), 18.0],
+            egui::Slider::new(&mut x, r)
+                .suffix(suffix)
+                .clamping(egui::SliderClamping::Never),
+        )
+        .changed();
+    if changed {
+        *v = x / f;
+    }
+    changed
 }
 
 fn controls(st: &mut State, ui: &mut egui::Ui) {
@@ -416,15 +530,15 @@ fn kpis(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal) {
             ui,
             w,
             "Gross mass",
-            format!("{:.0} kg", s.gross_mass_kg),
-            format!("payload {:.0} kg", s.payload_mass_kg),
+            mass(s.gross_mass_kg),
+            format!("payload {}", mass(s.payload_mass_kg)),
             p.accent,
         );
         kpi(
             ui,
             w,
             "Installed power",
-            format!("{:.0} kW", s.installed_power_w / 1000.0),
+            power(s.installed_power_w / 1000.0),
             format!(
                 "{:.0} W/N, set by {}",
                 s.installed_power_to_weight,
@@ -436,11 +550,11 @@ fn kpis(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal) {
             ui,
             w,
             "Rotor radius",
-            format!("{:.2} m", s.rotor_radius_m),
+            length(s.rotor_radius_m),
             format!(
-                "{n} rotor{}, {:.1} m2 disk",
+                "{n} rotor{}, {} disk",
                 if n == 1 { "" } else { "s" },
-                s.disk_area_m2
+                area(s.disk_area_m2, 1)
             ),
             p.text,
         );
@@ -449,7 +563,7 @@ fn kpis(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal) {
             w,
             "Wing area",
             if s.wing_area_m2 > 0.0 {
-                format!("{:.1} m2", s.wing_area_m2)
+                area(s.wing_area_m2, 1)
             } else {
                 "no wing".into()
             },
@@ -460,8 +574,15 @@ fn kpis(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal) {
             ui,
             w,
             "Hover loading",
-            format!("{:.1} N/kW", s.hover_power_loading_n_per_kw),
-            format!("cruise {:.0} kW", s.cruise_power_w / 1000.0),
+            if imperial() {
+                format!(
+                    "{:.2} lb/hp",
+                    s.hover_power_loading_n_per_kw * 0.224_809 / KW_TO_HP
+                )
+            } else {
+                format!("{:.1} N/kW", s.hover_power_loading_n_per_kw)
+            },
+            format!("cruise {}", power(s.cruise_power_w / 1000.0)),
             p.warn,
         );
     });
@@ -485,13 +606,17 @@ fn short(name: &str) -> String {
 
 fn diagram(st: &mut State, ui: &mut egui::Ui, sol: &VtolSolution, p: &theme::Pal) {
     let dl = st.proj.disk_loading;
+    let (fx, xlabel) = dl_axis();
     // Low disk loading blows the cruise power up; clip so the interesting region keeps the scale.
     let ycap = 2.0 * sol.installed_power_to_weight;
     let sweep = &st.sweep;
     let line = |name: &str, f: &dyn Fn(&DiskLoadingPoint) -> Option<f64>, i: usize, w: f32| {
         let pts: Vec<[f64; 2]> = sweep
             .iter()
-            .filter_map(|d| f(d).filter(|v| *v <= ycap).map(|v| [d.disk_loading, v]))
+            .filter_map(|d| {
+                f(d).filter(|v| *v <= ycap)
+                    .map(|v| [d.disk_loading * fx, v])
+            })
             .collect();
         (!pts.is_empty()).then(|| {
             Line::new(name.to_string(), PlotPoints::from(pts))
@@ -500,20 +625,21 @@ fn diagram(st: &mut State, ui: &mut egui::Ui, sol: &VtolSolution, p: &theme::Pal
         })
     };
     let dlabel = format!(
-        "design: {:.0} W/N at {:.0} N/m2",
-        sol.installed_power_to_weight, dl
+        "design: {:.0} W/N at {}",
+        sol.installed_power_to_weight,
+        dloading(dl)
     );
     let installed: Vec<[f64; 2]> = sweep
         .iter()
         .filter(|d| d.installed_w_per_n <= ycap)
-        .map(|d| [d.disk_loading, d.installed_w_per_n])
+        .map(|d| [d.disk_loading * fx, d.installed_w_per_n])
         .collect();
     let h = 330.0;
     let resp = theme::plot_scope(ui, |ui| {
         Plot::new("vtol_diagram")
             .height(h)
             .legend(Legend::default().position(Corner::RightBottom))
-            .x_axis_label("Disk loading W/A (N/m2)")
+            .x_axis_label(xlabel)
             .y_axis_label("Power per weight (W/N)")
             .y_axis_min_width(46.0)
             .include_y(0.0)
@@ -542,24 +668,21 @@ fn diagram(st: &mut State, ui: &mut egui::Ui, sol: &VtolSolution, p: &theme::Pal
                         .width(3.2_f32),
                 );
                 pu.vline(
-                    VLine::new(dlabel.clone(), dl)
+                    VLine::new(dlabel.clone(), dl * fx)
                         .color(p.warn.gamma_multiply(0.5))
                         .style(LineStyle::dashed_dense()),
                 );
                 pu.points(
                     Points::new(
-                        format!(
-                            "design: {:.0} W/N at {:.0} N/m2",
-                            sol.installed_power_to_weight, dl
-                        ),
-                        vec![[dl, sol.installed_power_to_weight]],
+                        dlabel.clone(),
+                        vec![[dl * fx, sol.installed_power_to_weight]],
                     )
                     .radius(7.5_f32)
                     .color(p.warn),
                 );
             })
     });
-    drag_design(st, ui, &resp, sol);
+    drag_design(st, ui, &resp, sol, fx);
 }
 
 /// Grab the design point (or its vertical line) and move the disk loading with the pointer.
@@ -568,6 +691,7 @@ fn drag_design(
     ui: &egui::Ui,
     resp: &egui_plot::PlotResponse<()>,
     sol: &VtolSolution,
+    fx: f64,
 ) {
     let tr = &resp.transform;
     let down = ui.input(|i| i.pointer.primary_down());
@@ -576,7 +700,7 @@ fn drag_design(
         return;
     };
     let dp = tr.position_from_point(&PlotPoint::new(
-        st.proj.disk_loading,
+        st.proj.disk_loading * fx,
         sol.installed_power_to_weight,
     ));
     if !down {
@@ -594,7 +718,7 @@ fn drag_design(
     }
     if st.dragging {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-        let x = tr.value_from_position(pos).x.clamp(DL_LO, DL_HI);
+        let x = (tr.value_from_position(pos).x / fx).clamp(DL_LO, DL_HI);
         if (x - st.proj.disk_loading).abs() > 1e-6 {
             st.proj.disk_loading = x;
             st.dirty = true;
@@ -604,13 +728,15 @@ fn drag_design(
 
 fn mass_plot(st: &mut State, ui: &mut egui::Ui, sol: &VtolSolution, p: &theme::Pal) {
     let dl = st.proj.disk_loading;
+    let (fx, xlabel) = dl_axis();
+    let (fy, ylabel) = mass_axis();
     let pts: Vec<[f64; 2]> = st
         .sweep
         .iter()
         .filter(|d| d.gross_mass_kg <= 2.0 * sol.gross_mass_kg)
-        .map(|d| [d.disk_loading, d.gross_mass_kg])
+        .map(|d| [d.disk_loading * fx, d.gross_mass_kg * fy])
         .collect();
-    let dlabel = format!("design: {:.0} kg", sol.gross_mass_kg);
+    let dlabel = format!("design: {}", mass(sol.gross_mass_kg));
     let best = st
         .sweep
         .iter()
@@ -620,8 +746,8 @@ fn mass_plot(st: &mut State, ui: &mut egui::Ui, sol: &VtolSolution, p: &theme::P
         Plot::new("vtol_mass")
             .height(170.0)
             .legend(Legend::default().position(Corner::RightBottom))
-            .x_axis_label("Disk loading W/A (N/m2)")
-            .y_axis_label("Gross mass (kg)")
+            .x_axis_label(xlabel)
+            .y_axis_label(ylabel)
             .y_axis_min_width(46.0)
             .allow_drag(false)
             .allow_zoom(false)
@@ -636,19 +762,22 @@ fn mass_plot(st: &mut State, ui: &mut egui::Ui, sol: &VtolSolution, p: &theme::P
                         .width(2.4_f32),
                 );
                 pu.vline(
-                    VLine::new(dlabel.clone(), dl)
+                    VLine::new(dlabel.clone(), dl * fx)
                         .color(p.warn.gamma_multiply(0.5))
                         .style(LineStyle::dashed_dense()),
                 );
                 if let Some((x, y)) = best {
                     pu.points(
-                        Points::new(format!("lightest: {y:.0} kg at {x:.0} N/m2"), vec![[x, y]])
-                            .radius(5.0_f32)
-                            .color(p.good),
+                        Points::new(
+                            format!("lightest: {} at {}", mass(y), dloading(x)),
+                            vec![[x * fx, y * fy]],
+                        )
+                        .radius(5.0_f32)
+                        .color(p.good),
                     );
                 }
                 pu.points(
-                    Points::new(dlabel.clone(), vec![[dl, sol.gross_mass_kg]])
+                    Points::new(dlabel.clone(), vec![[dl * fx, sol.gross_mass_kg * fy]])
                         .radius(6.5_f32)
                         .color(p.warn),
                 );
@@ -658,7 +787,9 @@ fn mass_plot(st: &mut State, ui: &mut egui::Ui, sol: &VtolSolution, p: &theme::P
         let d = 100.0 * (sol.gross_mass_kg / y - 1.0);
         ui.label(
             RichText::new(format!(
-                "Lightest aircraft: {y:.0} kg at {x:.0} N/m2. The design is {d:+.1}% from it.",
+                "Lightest aircraft: {} at {}. The design is {d:+.1}% from it.",
+                mass(y),
+                dloading(x),
             ))
             .small()
             .color(p.dim),
@@ -699,7 +830,7 @@ fn buildup(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal
                     ui.set_width(ui.available_width());
                     theme::card_title(
                         ui,
-                        &format!("Mass buildup, gross {:.0} kg", s.gross_mass_kg),
+                        &format!("Mass buildup, gross {}", mass(s.gross_mass_kg)),
                     );
                     let (rect, _) = ui.allocate_exact_size(
                         egui::vec2(ui.available_width(), 22.0),
@@ -726,7 +857,7 @@ fn buildup(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal
                             for (n, v, c) in &items {
                                 ui.colored_label(*c, "\u{25A0}");
                                 ui.label(*n);
-                                ui.label(RichText::new(format!("{v:.0} kg")).strong());
+                                ui.label(RichText::new(mass(*v)).strong());
                                 ui.label(
                                     RichText::new(format!("{:.1}%", 100.0 * v / total))
                                         .color(p.dim),
@@ -765,7 +896,7 @@ fn buildup(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal
                                 let col = if drv { p.good } else { p.text };
                                 ui.label(RichText::new(&c.name).color(col).strong());
                                 ui.label(format!("{:.0}", c.power_per_weight));
-                                ui.label(format!("{:.0} kW", c.installed_power / 1000.0));
+                                ui.label(power(c.installed_power / 1000.0));
                                 bar(
                                     ui,
                                     90.0,
@@ -790,38 +921,39 @@ fn buildup(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal
             (
                 "Rotor radius",
                 format!(
-                    "{:.2} m (diameter {:.2} m)",
-                    s.rotor_radius_m,
-                    2.0 * s.rotor_radius_m
+                    "{} (diameter {})",
+                    length(s.rotor_radius_m),
+                    length(2.0 * s.rotor_radius_m)
                 ),
             ),
-            ("Total disk area", format!("{:.1} m2", s.disk_area_m2)),
+            ("Total disk area", area(s.disk_area_m2, 1)),
             (
                 "Disk loading",
-                format!(
-                    "{:.0} N/m2 ({:.1} kg/m2)",
-                    pr.disk_loading,
-                    pr.disk_loading / 9.80665
-                ),
+                if imperial() {
+                    dloading(pr.disk_loading)
+                } else {
+                    format!(
+                        "{:.0} N/m2 ({:.1} kg/m2)",
+                        pr.disk_loading,
+                        pr.disk_loading / 9.80665
+                    )
+                },
             ),
         ];
         if s.wing_area_m2 > 0.0 {
-            rows.push(("Wing area", format!("{:.2} m2", s.wing_area_m2)));
+            rows.push(("Wing area", area(s.wing_area_m2, 2)));
             rows.push(("Cruise L/D", format!("{:.1}", s.cruise_lift_to_drag)));
         }
         rows.push((
             "Installed power",
             format!(
-                "{:.0} kW ({:.0} W/N, {})",
-                s.installed_power_w / 1000.0,
+                "{} ({:.0} W/N, {})",
+                power(s.installed_power_w / 1000.0),
                 s.installed_power_to_weight,
                 s.driving_case
             ),
         ));
-        rows.push((
-            "Cruise shaft power",
-            format!("{:.0} kW", s.cruise_power_w / 1000.0),
-        ));
+        rows.push(("Cruise shaft power", power(s.cruise_power_w / 1000.0)));
         rows.push(("Weight closure", format!("{} iterations", s.iterations)));
         egui::Grid::new("vtol_geom")
             .num_columns(4)
@@ -841,6 +973,19 @@ fn buildup(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unit_helpers_convert_and_label() {
+        IMPERIAL.store(true, Ordering::Relaxed);
+        assert_eq!(mass(1000.0), "2205 lb");
+        assert_eq!(power(100.0), "134 hp");
+        assert_eq!(dloading(500.0), "10.4 psf");
+        assert_eq!(suffix_units(" m/s").1, " kt");
+        assert!((suffix_units(" km").0 - 0.539957).abs() < 1e-5);
+        IMPERIAL.store(false, Ordering::Relaxed);
+        assert_eq!(mass(1000.0), "1000 kg");
+        assert_eq!(suffix_units(" m/s").0, 1.0);
+    }
 
     #[test]
     fn presets_size_and_sweep() {
