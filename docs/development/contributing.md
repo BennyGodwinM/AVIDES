@@ -15,3 +15,7 @@ verification of equations, new constraint types, documentation.
   Python engine. Run them before you push; a user-visible change also adds a line under **Unreleased** in `CHANGELOG.md`.
 * **Layout of the code:** `crates/acd-core` (engine), `crates/acd-cli`, `crates/acd-ui`,
   `crates/acd-mdo` (bridge), `python/acd_mdo` (OpenMDAO engine); see the repository README.
+
+## Keeping the guide current
+
+The **Docs gate** CI check fails a pull request that changes `crates/` or `python/acd_mdo/` without touching `docs/`. Update the status badge and the page for the feature, or add the `docs-none` label with a reason in the PR body. The site is redeployed on every merge to `main`.
