@@ -5,6 +5,7 @@ use acd_core::{solve, Project};
 mod pareto_cmd;
 mod prop_cmd;
 mod tools_cmd;
+mod vtol_bemt;
 use clap::{Parser, Subcommand, ValueEnum};
 use std::{fs, path::PathBuf, process::ExitCode};
 
@@ -59,6 +60,9 @@ enum Cmd {
         /// Print the tilt-conversion corridor table (tiltrotor, tiltwing, tilt-prop projects).
         #[arg(long)]
         corridor: bool,
+        /// Check the assumed figure of merit with a blade-element (BEMT) rotor design at the sized radius.
+        #[arg(long)]
+        bemt: bool,
         /// Print the solution as JSON.
         #[arg(long)]
         json: bool,
@@ -525,6 +529,7 @@ fn run(cli: Cli) -> Result<(), String> {
             project,
             sweep,
             corridor,
+            bemt,
             json,
             requirements,
         } => {
@@ -557,6 +562,10 @@ fn run(cli: Cli) -> Result<(), String> {
                     a.source
                 );
                 ext.project = p.clone();
+            }
+            if bemt {
+                let s = acd_core::rotorcraft::size(&p).map_err(|e| e.to_string())?;
+                return vtol_bemt::run(&p, &s);
             }
             if corridor {
                 let s = acd_core::rotorcraft::size(&p).map_err(|e| e.to_string())?;
