@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/BennyGodwinM/AVIDES/schemas/solution.schema.json",
+  "title": "avides-solution/1",
+  "description": "solution.json written by `acd run --out DIR`. Units SI. Additional keys may appear in any minor release; required keys here are kept within a minor version. null marks infeasible points.",
+  "type": "object",
+  "required": ["name", "axis_label", "objective_label", "constraint_names", "wing_loading_limit", "wing_loading_driver", "wing_loading_limits", "curve", "surface", "design"],
+  "properties": {
+    "name": {"type": "string"},
+    "axis_label": {"type": "string"},
+    "objective_label": {"type": "string"},
+    "constraint_names": {"type": "array", "items": {"type": "string"}},
+    "wing_loading_limit": {"type": ["number", "null"], "description": "Lowest wing-loading ceiling, N/m^2"},
+    "wing_loading_driver": {"type": ["string", "null"]},
+    "wing_loading_limits": {"type": "array", "items": {"type": "array", "prefixItems": [{"type": "string"}, {"type": "number"}]}},
+    "curve": {"type": "array", "items": {"type": "object", "required": ["ws", "required", "driver", "per_constraint", "objective"],
+      "properties": {"ws": {"type": "number"}, "required": {"type": ["number", "null"]}, "driver": {"type": ["string", "null"]},
+        "per_constraint": {"type": "array"}, "objective": {"type": ["number", "null"]}}}},
+    "surface": {"type": "object", "required": ["ws", "loading", "objective"],
+      "properties": {"ws": {"type": "array", "items": {"type": "number"}}, "loading": {"type": "array", "items": {"type": "number"}},
+        "objective": {"type": "array", "items": {"type": ["number", "null"]}, "description": "Flattened [i*len(ws)+j] for loading[i], ws[j]"}}},
+    "design": {"type": ["object", "null"], "required": ["ws", "loading", "objective", "sized", "wing_area", "installed", "active", "per_constraint"],
+      "properties": {"ws": {"type": "number"}, "loading": {"type": "number"}, "objective": {"type": "number"}, "wing_area": {"type": "number"},
+        "installed": {"type": "number", "description": "Installed thrust (N) or power (W)"}, "active": {"type": "array", "items": {"type": "string"}},
+        "per_constraint": {"type": "array"},
+        "sized": {"type": "object", "required": ["w0", "payload", "fuel", "wing", "engine", "fixed", "empty", "mission"],
+          "properties": {"w0": {"type": "number"}, "payload": {"type": "number"}, "fuel": {"type": "number"}, "wing": {"type": "number"},
+            "engine": {"type": "number"}, "fixed": {"type": "number"}, "empty": {"type": "number"}}}}},
+    "notes": {"type": "array", "items": {"type": "string"}}
+  }
+}
