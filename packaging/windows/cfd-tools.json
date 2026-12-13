@@ -6,8 +6,8 @@
   },
   "su2": {
     "repo": "su2code/SU2",
-    "tag": "latest",
+    "tag": "v8.6.0",
     "asset_suffix": "win64-omp.zip",
-    "sha256": null
+    "sha256": "4bc28b656def415b4d22c8274af2473dd719aa5ebfa6bc1c95c08b1bac26508c"
   }
 }
