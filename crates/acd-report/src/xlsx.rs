@@ -368,6 +368,32 @@ pub fn workbook(r: &ReportInput) -> Result<Vec<u8>, ReportError> {
             .set_column_width(3, 30.0)?;
     }
 
+    // ---- Static stability
+    if let Some(st) = &s.stability {
+        let sh = wb.add_worksheet();
+        sh.set_name("Stability")?;
+        sh.write_with_format(0, 0, format!("{} - static stability (design level)", s.name), &f.title)?;
+        headers(sh, 2, &["Item".into(), "Value".into(), "Range".into(), "Result".into()], &f)?;
+        let mut row = 3u32;
+        for (k, v) in st.rows() {
+            sh.write(row, 0, k.as_str())?;
+            sh.write(row, 1, v.as_str())?;
+            row += 1;
+        }
+        row += 1;
+        for c in &st.checks {
+            sh.write(row, 0, c.name.as_str())?;
+            sh.write_with_format(row, 1, c.value, &f.dec1)?;
+            sh.write(row, 2, c.range_text().as_str())?;
+            sh.write(row, 3, c.status_text())?;
+            row += 1;
+        }
+        sh.set_column_width(0, 44.0)?
+            .set_column_width(1, 26.0)?
+            .set_column_width(2, 20.0)?
+            .set_column_width(3, 24.0)?;
+    }
+
     // ---- Mission
     if let Some(d) = &s.design {
         let sh = wb.add_worksheet();
