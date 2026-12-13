@@ -13,7 +13,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const REPO: &str = "BennyGodwinM/Constraint-Optimization";
+pub const REPO: &str = "BennyGodwinM/AVIDES";
 
 #[derive(Debug)]
 pub struct Error(pub String);
