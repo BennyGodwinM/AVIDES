@@ -1,0 +1,59 @@
+name = "Roskam Part I Example 3.6.5 jet maximum speed"
+units = "imperial"
+objective = "takeoff_weight"
+method = "mattingly"
+
+[aero]
+cd0 = 0.0222
+k1 = 0.079577
+cl_max_clean = 1.6
+cl_max_takeoff = 1.6
+cl_max_landing = 1.6
+
+[propulsion]
+kind = "low_bypass_max"
+throttle_ratio = 1.0
+
+[masses]
+payload = "1500 kg"
+fixed_fraction = 0.22
+wing_mass_per_area = 32.0
+engine_specific = 8.0
+fuel_reserve_factor = 1.06
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.97
+
+[[mission]]
+type = "cruise"
+name = "Cruise"
+range = "250 nmi"
+altitude = "10000 ft"
+mach = 0.6
+sfc = "0.9 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing"
+fraction = 0.995
+
+[[constraints]]
+name = "Vmax M 0.9 sea level"
+type = "cruise"
+altitude = "0 m"
+mach = 0.9
+beta = 1.0
+
+[[constraints]]
+name = "Stall 110 kt"
+type = "stall"
+altitude = "0 m"
+speed = "110 kt"
+
+[sweep]
+ws_min = "40 psf"
+ws_max = "100 psf"
+n_ws = 200
+n_loading = 80
