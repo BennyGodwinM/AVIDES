@@ -282,6 +282,10 @@ check. `--class` takes a snake_case class id (for example `jet_fighter`, `ga_twi
 The SVG, STEP, IGES and OpenVSP exports of the crate are not options of the command yet; see
 [Layout and OML](../workflow/layout-and-oml.md).
 
+:::{admonition} Versioning
+`acd snapshot` (save, list, show, restore, delete, rename, tag, resolve) and `acd diff` are described on [Versions and comparison](../workflow/versions.md).
+:::
+
 (cli-acd-mdo)=
 ## `acd-mdo`
 
