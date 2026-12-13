@@ -1,4 +1,4 @@
-# Battery quadcopter delivery drone (no wing). Edgewise cruise: the rotor disc is tilted, so cruise power
+# Generic, not a real aircraft. Battery quadcopter delivery drone (no wing). Edgewise cruise: the rotor disc is tilted, so cruise power
 # comes from the edgewise induced + profile + parasite model. Placeholder-grade inputs.
 name = "Quadcopter delivery drone"
 kind = "multicopter"

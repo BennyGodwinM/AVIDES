@@ -1,0 +1,300 @@
+{
+ "source": "aw609.toml",
+ "project": {
+  "name": "Leonardo AW609",
+  "kind": "tiltrotor",
+  "disk_loading": 763.0,
+  "rotors": [
+   {
+    "name": "proprotor",
+    "count": 2,
+    "role": "tilt",
+    "figure_of_merit": 0.74,
+    "solidity": 0.097,
+    "tip_speed": 236.0,
+    "radius_m": 3.95,
+    "blades": 3
+   }
+  ],
+  "wing": {
+   "wing_loading": 4000.0,
+   "cd0": 0.03,
+   "k": 0.06,
+   "download_fraction": 0.1
+  },
+  "requirements": {
+   "engines": 2,
+   "oei_hover_fraction": 0.0,
+   "cruise_speed": 128.6,
+   "cruise_altitude": 4500.0
+  },
+  "masses": {
+   "payload": 2500.0,
+   "empty_fraction": 0.435,
+   "powerplant_specific": 200.0,
+   "specific_fuel_consumption": 0.33,
+   "hover_time": 300.0,
+   "cruise_range": 1389000.0
+  }
+ },
+ "solution": {
+  "name": "Leonardo AW609",
+  "gross_weight_n": 100754.02070282774,
+  "gross_mass_kg": 10274.050843338728,
+  "disk_area_m2": 132.04983043344413,
+  "rotor_radius_m": 4.584362905347834,
+  "wing_area_m2": 25.188505155179467,
+  "installed_power_w": 2604611.3630433744,
+  "installed_power_to_weight": 25.851190303617074,
+  "driving_case": "Hover OGE",
+  "cases": [
+   {
+    "name": "Hover OGE",
+    "power_per_weight": 25.851190324684598,
+    "power": 2604611.3630433744,
+    "installed_power": 2604611.3630433744
+   },
+   {
+    "name": "Cruise 129 m/s",
+    "power_per_weight": 15.796221327079095,
+    "power": 1591532.8093179506,
+    "installed_power": 1591532.8093179506
+   }
+  ],
+  "powerplant_mass_kg": 1327.9822177009348,
+  "structure_mass_kg": 4469.212116852347,
+  "energy_mass_kg": 1976.8565135161214,
+  "payload_mass_kg": 2500.0,
+  "hover_power_loading_n_per_kw": 38.6829383194816,
+  "cruise_power_w": 1591532.8093179506,
+  "cruise_lift_to_drag": 9.928277468728181,
+  "iterations": 70
+ },
+ "sweep_100_1200": [
+  [
+   100.0,
+   9.36,
+   null,
+   null,
+   15.96,
+   15.96,
+   8439.0
+  ],
+  [
+   146.0,
+   11.3,
+   null,
+   null,
+   15.96,
+   15.96,
+   8456.0
+  ],
+  [
+   192.0,
+   12.96,
+   null,
+   null,
+   15.95,
+   15.95,
+   8470.0
+  ],
+  [
+   238.0,
+   14.42,
+   null,
+   null,
+   15.95,
+   15.95,
+   8483.0
+  ],
+  [
+   283.0,
+   15.75,
+   null,
+   null,
+   15.95,
+   15.95,
+   8495.0
+  ],
+  [
+   329.0,
+   16.98,
+   null,
+   null,
+   15.94,
+   16.98,
+   8653.0
+  ],
+  [
+   375.0,
+   18.12,
+   null,
+   null,
+   15.92,
+   18.12,
+   8833.0
+  ],
+  [
+   421.0,
+   19.2,
+   null,
+   null,
+   15.9,
+   19.2,
+   9009.0
+  ],
+  [
+   467.0,
+   20.22,
+   null,
+   null,
+   15.89,
+   20.22,
+   9182.0
+  ],
+  [
+   512.0,
+   21.19,
+   null,
+   null,
+   15.87,
+   21.19,
+   9353.0
+  ],
+  [
+   558.0,
+   22.11,
+   null,
+   null,
+   15.86,
+   22.11,
+   9523.0
+  ],
+  [
+   604.0,
+   23.0,
+   null,
+   null,
+   15.84,
+   23.0,
+   9692.0
+  ],
+  [
+   650.0,
+   23.86,
+   null,
+   null,
+   15.83,
+   23.86,
+   9860.0
+  ],
+  [
+   696.0,
+   24.69,
+   null,
+   null,
+   15.82,
+   24.69,
+   10028.0
+  ],
+  [
+   742.0,
+   25.49,
+   null,
+   null,
+   15.8,
+   25.49,
+   10196.0
+  ],
+  [
+   788.0,
+   26.26,
+   null,
+   null,
+   15.79,
+   26.26,
+   10364.0
+  ],
+  [
+   833.0,
+   27.02,
+   null,
+   null,
+   15.78,
+   27.02,
+   10533.0
+  ],
+  [
+   879.0,
+   27.75,
+   null,
+   null,
+   15.76,
+   27.75,
+   10702.0
+  ],
+  [
+   925.0,
+   28.46,
+   null,
+   null,
+   15.75,
+   28.46,
+   10872.0
+  ],
+  [
+   971.0,
+   29.16,
+   null,
+   null,
+   15.74,
+   29.16,
+   11044.0
+  ],
+  [
+   1017.0,
+   29.84,
+   null,
+   null,
+   15.73,
+   29.84,
+   11216.0
+  ],
+  [
+   1062.0,
+   30.51,
+   null,
+   null,
+   15.72,
+   30.51,
+   11390.0
+  ],
+  [
+   1108.0,
+   31.16,
+   null,
+   null,
+   15.7,
+   31.16,
+   11566.0
+  ],
+  [
+   1154.0,
+   31.79,
+   null,
+   null,
+   15.69,
+   31.79,
+   11743.0
+  ],
+  [
+   1200.0,
+   32.42,
+   null,
+   null,
+   15.68,
+   32.42,
+   11921.0
+  ]
+ ]
+}
