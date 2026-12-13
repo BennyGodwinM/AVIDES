@@ -19,6 +19,8 @@ model with specialised analysis programs:
 | [MYSTRAN](https://www.mystran.com/) | General-purpose finite-element solver | Airframe structural sizing | {bdg-info}`partly verified` |
 | [CalculiX](http://www.calculix.de/) | Finite elements | Detailed structures | {bdg-info}`partly verified` |
 | [SU2](https://su2code.github.io/) + [Gmsh](https://gmsh.info/) | CFD (Euler) | CFD drag polar (CD0, k1, CL-alpha) of the sized wing | {bdg-info}`partly verified` |
+| [AVL](https://web.mit.edu/drela/Public/web/avl/) | Vortex lattice | Neutral point, static margin, CL-alpha, Cm-alpha, Cn-beta, Cl-beta and damping derivatives of wing and tails | {bdg-success}`verified` |
+| [XFOIL](https://web.mit.edu/drela/Public/web/xfoil/) | Panel method with boundary layer | Section CL-max, lift slope, zero-lift angle, minimum drag, moment | {bdg-success}`verified` |
 
 The hooks exist: `acd tools detect` finds installed programs, `acd tools run` sizes the project, writes the tool's input
 deck and runs it, and the **Tools** tab does the same from the window. What is *verified* differs by tool. For CalculiX and MYSTRAN the app writes a
@@ -34,6 +36,14 @@ Their licences differ; check each. The commands, settings and limits are in [Usi
 
 See [the plan](plan.md) for the intended design.
 
+
+## AVL stability and XFOIL section polar
+
+`acd tools run avl project.toml` builds a wing (NACA section, taper, sweep, dihedral), a horizontal tail and a fin sized from the volume coefficients in `[tools.inputs]` (`htail_volume` 0.7, `vtail_volume` 0.05, `tail_arm_span_frac` 0.5, tail aspect ratios and taper), trims to the cruise lift coefficient and reads AVL's stability derivatives: `neutral_point_x_m`, `static_margin` (about `cg_frac_mac`, default 0.25 of the MAC), `cl_alpha_per_rad`, `cm_alpha_per_rad`, `cn_beta_per_rad`, `cl_beta_per_rad`, `cl_p`, `cm_q`, `cn_r`. The model has no fuselage, so the neutral point sits further aft than on the real aircraft; treat the margin as an upper bound.
+
+`acd tools run xfoil project.toml` runs the section (`airfoil_naca = "2412"`, or 00tt from the thickness) viscously at the Reynolds number of the cruise condition over `[tools.airfoil] alpha_start_deg .. alpha_end_deg` and reports `cl_max`, `cl_alpha_per_deg`, `alpha_zero_lift_deg`, `cd_min`, `cm_zero_lift`, `section_l_over_d_max`.
+
+Both are GPL programs from MIT, run as separate executables (nothing is linked). Put `avl` and `xfoil` on PATH or set `[tools.avl] path` and `[tools.xfoil] path`. Both formats were verified by running AVL 3.40 and XFOIL 6.99 built from the MIT sources.
 
 ## SU2 CFD polar
 
