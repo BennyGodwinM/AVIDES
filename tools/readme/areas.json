@@ -7,7 +7,7 @@
   {
     "area": "Sizing, mission and weight models",
     "status": "done",
-    "notes": "component buildups, mission segments, cost"
+    "notes": "component buildups, mission segments, cost, high lift, multi-mission, materials, QFD, concepts, supersonic and solar first looks"
   },
   {
     "area": "Requirements library and presets",
@@ -42,7 +42,7 @@
   {
     "area": "Rotorcraft and tilt-rotor",
     "status": "in progress",
-    "notes": "sizing core merged; requirements and UI in progress"
+    "notes": "sizing core, Vertical lift tab and blade-element check merged; more examples and requirements in progress"
   },
   {
     "area": "Design through to the outer mold line",
@@ -57,7 +57,7 @@
   {
     "area": "Compliance matrix, in-app learning",
     "status": "in progress",
-    "notes": "compliance panel merged"
+    "notes": "compliance panel and Learn tab merged"
   },
   {
     "area": "Propeller design and acoustics",
