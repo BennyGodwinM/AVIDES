@@ -158,8 +158,9 @@ tool warns when it does, and `fuel_and_time` gives speed a price. Climb fuel for
 maximum thrust at the cruise sfc and is approximate. SLSQP is a local optimizer; check `converged`.
 ## pyCycle (`pycycle`)
 
-NASA's pyCycle thermodynamic engine cycle, as a single-spool turbojet matched to the project's sea-level
-static thrust. It is run off-design over an altitude and Mach grid at maximum power (turbine inlet
+NASA's pyCycle thermodynamic engine cycle, as a single-spool turbojet (default) or a two-spool high-bypass
+turbofan (`architecture = "turbofan"`, chosen automatically when `propulsion.kind = "high_bypass"`), matched to
+the project's sea-level static thrust. It is run off-design over an altitude and Mach grid at maximum power (turbine inlet
 temperature held at its design value, reduced where the corrected shaft speed would exceed `nmech_limit`
 times design) and compared with the project's own thrust lapse model and mission sfc. The table is
 uninstalled thrust: inlet and nozzle installation losses are not included.
@@ -176,7 +177,32 @@ machs = [0.0, 0.3, 0.6, 0.85]
 
 `suggest` carries the TSFC at the grid point nearest the mission cruise. Points that fail to converge are
 reported as "outside the maps" (typically very high altitude at low Mach, where the bundled compressor and
-turbine maps run out); the other points are unaffected. Turbofan and turboshaft decks are not included yet,
+turbine maps run out); the other points are unaffected. Turboshaft decks are not included yet,
 and the component maps are pyCycle's generic ones, so the numbers are cycle-level estimates for a
 representative engine, not a specific one. Install: `pip install --no-deps` the om-pycycle archive named in
 `python/requirements-analysis.txt` (the PyPI package called `pycycle` is an unrelated tool).
+
+### Turbofan architecture
+
+```toml
+[tools.pycycle]
+architecture = "turbofan"   # automatic for propulsion.kind = "high_bypass"
+bpr = 5.0                   # design bypass ratio
+fan_pr = 1.6                # fan pressure ratio
+opr = 30                    # overall pressure ratio (fan times high-pressure compressor)
+t4_k = 1600                 # turbine inlet total temperature, K
+comp_eff = 0.87             # high-pressure compressor (fan: +0.02)
+turb_eff = 0.89             # high-pressure turbine (low-pressure turbine: +0.01)
+```
+
+The deck follows pyCycle's `high_bypass_turbofan` example reduced to fan, high-pressure compressor, burner, high- and
+low-pressure turbines and separate core and bypass nozzles (no booster, cooling bleeds or power extraction, tabular
+thermodynamics). The design point is sea-level static at the sized thrust; off-design at each grid point is at maximum
+T4, solving airflow, bypass ratio and both spool speeds, so the table also shows how the bypass ratio drifts. The
+corrected-speed limit (`nmech_limit`) applies to the faster of the two spools. Turbofan defaults differ from the
+turbojet ones (`opr`, `t4_k`, `comp_eff`, `turb_eff`, `burner_dp`); `bpr` and `fan_pr` are errors with the turbojet.
+The output is the same lapse and TSFC table, compared with `physics.alpha_atm` and the mission cruise sfc; points that
+do not converge are listed as "outside the maps" rather than dropped. A full default grid takes about 3 to 4 minutes (the turbojet about one); on the class_transport example the
+lapse is within 0.03 of `physics.alpha_atm` on average (0.11 worst, static and low-Mach sea level) and cruise TSFC is
+0.66 1/h against the mission sfc of 0.50. The numbers are uninstalled and use generic maps,
+so expect TSFC within perhaps 10 to 15 % of a real engine of that class, not exact agreement.
