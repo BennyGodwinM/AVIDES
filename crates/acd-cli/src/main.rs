@@ -79,6 +79,13 @@ enum Cmd {
     },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
+    /// Flight loads: V-n (maneuver and gust) envelope at the sized design point, from the project's `[loads]` table.
+    Loads {
+        project: PathBuf,
+        /// Also write the envelope as JSON to this file.
+        #[arg(long)]
+        json: Option<PathBuf>,
+    },
     /// Check a project file without solving it.
     Check { project: PathBuf },
     /// Print the bundled example project to stdout.
@@ -339,6 +346,55 @@ fn run(cli: Cli) -> Result<(), String> {
             Ok(())
         }
         Cmd::Pareto(a) => pareto_cmd::run(a),
+        Cmd::Loads { project, json } => {
+            let p = load(&project)?;
+            let spec = p
+                .loads
+                .clone()
+                .ok_or("the project has no [loads] table (needs at least vc_eas_ms)")?;
+            let sol = solve(&p);
+            let d = sol
+                .design
+                .as_ref()
+                .ok_or("no feasible design point to compute loads for")?;
+            let w = d.sized.w0 * acd_core::atmosphere::G0;
+            let v = spec.vn(w, d.wing_area, p.aero.cl_max_clean, 0.8)?;
+            println!(
+                "V-n diagram for '{}' (W0 = {:.0} kg, S = {:.2} m2, W/S = {:.0} N/m2)",
+                p.name, d.sized.w0, d.wing_area, v.wing_loading
+            );
+            println!(
+                "  stall   Vs1 = {:.1} m/s   Vs- = {:.1} m/s",
+                v.vs1, v.vs_neg
+            );
+            println!(
+                "  speeds  VA = {:.1}  VB = {:.1}  VC = {:.1}  VD = {:.1} m/s EAS",
+                v.va, v.vb, v.vc, v.vd
+            );
+            println!(
+                "  gust    Kg = {:.3} (mu = {:.2});  dn at VB/VC/VD = {:.2} / {:.2} / {:.2}",
+                v.kg, v.mass_ratio, v.dn_gust[0], v.dn_gust[1], v.dn_gust[2]
+            );
+            println!(
+                "  limit   +{:.2} g ({}),  {:.2} g ({})",
+                v.n_limit_pos, v.positive_driver, v.n_limit_neg, v.negative_driver
+            );
+            println!(
+                "  ultimate +{:.2} g, {:.2} g (factor 1.5)",
+                v.n_ultimate_pos, v.n_ultimate_neg
+            );
+            for n in &v.notes {
+                println!("  note: {n}");
+            }
+            if let Some(f) = json {
+                fs::write(
+                    &f,
+                    serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?,
+                )
+                .map_err(|e| format!("cannot write {}: {e}", f.display()))?;
+            }
+            Ok(())
+        }
         Cmd::Tools(a) => tools_cmd::run(a),
         Cmd::Import { file, out, scale } => import_cmd(&file, out, scale),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
