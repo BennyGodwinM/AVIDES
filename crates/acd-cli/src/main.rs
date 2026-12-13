@@ -953,6 +953,12 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
             }
+            if let Some(m) = &s.multimission {
+                println!("\nMulti-mission envelope (heaviest mission sets the design)");
+                for l in m.lines() {
+                    println!("  {l}");
+                }
+            }
             if let Some(b) = &s.balance {
                 println!("\nWeight and balance");
                 for (k, v) in b.rows() {
@@ -983,6 +989,9 @@ fn run(cli: Cli) -> Result<(), String> {
                     "solution.json",
                     serde_json::to_string_pretty(&s).map_err(|e| e.to_string())?,
                 )?;
+                if let Some(m) = &s.multimission {
+                    w("multimission.csv", m.csv())?;
+                }
                 w("curve.csv", curve_csv(&s))?;
                 w("surface.csv", surface_csv(&s))?;
                 if let Some(perf) = &s.performance {

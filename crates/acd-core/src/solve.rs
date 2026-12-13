@@ -63,6 +63,9 @@ pub struct Solution {
     /// Weight and balance envelope when the project has `[balance]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub balance: Option<crate::balance::BalanceReport>,
+    /// Per-mission sizing table and envelope when the project has `[[alt_mission]]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multimission: Option<crate::multimission::MultiMissionReport>,
     /// Catalog engine scaled to the sized rating when `[propulsion] engine` is set (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub engine: Option<crate::engine_catalog::EngineReport>,
@@ -346,6 +349,18 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             None
         }
     });
+    let multimission = design.as_ref().and_then(|d| {
+        crate::multimission::analyse(
+            &p.mission,
+            &p.alt_mission,
+            &p.masses,
+            &p.weight_model,
+            lay,
+            aero,
+            d.ws,
+            d.loading,
+        )
+    });
     let engine = crate::engine_catalog::report(p, design.as_ref()).and_then(|r| match r {
         Ok(r) => Some(r),
         Err(e) => {
@@ -370,6 +385,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         component_weights,
         stability,
         balance,
+        multimission,
         engine,
         axis_label: p.propulsion.axis_label().to_string(),
         objective_label: p.objective.label().to_string(),

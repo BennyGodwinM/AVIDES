@@ -1078,6 +1078,22 @@ pub const TOPICS: &[Topic] = &[
         doc: "workflow/balance.md",
     },
     Topic {
+        key: "buildup.multimission",
+        title: "Multi-mission envelope",
+        summary: "Several named missions (ferry, strike, training) closed at one design point; the heaviest sets the aircraft takeoff weight.",
+        equation: "W0 = max over missions of W0_i(W/S, T/W);  S = W0 g / (W/S)",
+        symbols: &[
+            ("[[alt_mission]]", "name, optional payload and fuel_reserve_factor, and [[alt_mission.segments]] in the same form as [[mission]]"),
+            ("driver", "the mission with the largest takeoff weight; the others have slack"),
+        ],
+        typical: "Add [[alt_mission]] tables to a project. See examples/multimission_trainer.toml.",
+        effect: "Reported only: the CLI prints the per-mission table, the report shows it, and --out writes multimission.csv. The constraint design point is the primary mission's, so it does not change solution.design.",
+        pitfalls: "The design point is not re-optimised for a heavier alternate mission, and constraint weight fractions are the same for every mission. Re-run with the heavy mission as primary to see the shifted optimum.",
+        source: "Fuel-fraction sizing of Raymer Ch. 6 and Roskam Part I Ch. 2 applied per mission; docs/workflow/multi-mission.md.",
+        related: &["buildup.balance"],
+        doc: "workflow/multi-mission.md",
+    },
+    Topic {
         key: "weights.simple",
         title: "Simple weight model",
         summary: "Placeholder closure from a fixed fraction, wing mass per area and engine specific loading.",

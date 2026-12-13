@@ -12,6 +12,7 @@ calibration
 stability
 performance-charts
 balance
+multi-mission
 aircraft-database
 import
 ../requirements-library

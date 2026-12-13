@@ -202,6 +202,17 @@ Weight and balance, report only (CLI, HTML report with the CG envelope plot, JSO
 | `[[balance.crew]]`, `[[balance.payload]]` | `fraction` of `masses.payload` or absolute `mass`, plus a station |
 | `[[balance.fuel_tank]]` | Tanks in burn order: `fraction` of the sized fuel, plus a station |
 
+## `[[alt_mission]]` (optional)
+
+Alternate missions for a multi-mission sizing envelope, report only (CLI table, HTML report, JSON, `multimission.csv`). The heaviest of the primary `[[mission]]` and these missions sets the takeoff weight. See [Multi-mission design](../workflow/multi-mission.md) and `examples/multimission_trainer.toml`.
+
+| Key | Meaning |
+|---|---|
+| `name` | Unique mission name |
+| `payload` | Payload plus crew for this mission; default `masses.payload` |
+| `fuel_reserve_factor` | Reserve scaling; default `masses.fuel_reserve_factor` |
+| `[[alt_mission.segments]]` | Segment tables, same types as `[[mission]]` |
+
 ## Optional tables for higher fidelity
 
 | Table | Purpose |

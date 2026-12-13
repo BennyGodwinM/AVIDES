@@ -106,6 +106,10 @@ pub struct Project {
     /// (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub balance: Option<crate::balance::BalanceInputs>,
+    /// Alternate missions (ferry, strike, training ...): the aircraft is sized to the heaviest of
+    /// these and the primary `[[mission]]` at the same design point (see `multimission.rs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alt_mission: Vec<crate::multimission::AltMission>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -234,6 +238,7 @@ impl Project {
                 "store_options",
                 "technology",
                 "balance",
+                "alt_mission",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -262,6 +267,7 @@ impl Project {
         if let Some(b) = &p.balance {
             b.check().map_err(ProjectError::Invalid)?;
         }
+        crate::multimission::check(&p.alt_mission).map_err(ProjectError::Invalid)?;
         Ok(p)
     }
 

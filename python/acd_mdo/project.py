@@ -164,6 +164,7 @@ TOP_LEVEL = {
     "stability",
     "technology",
     "balance",
+    "alt_mission",  # report-only multi-mission envelope (Rust: acd run); ignored here
 }
 METHODS = ("mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam")
 STALL_CONFIGS = ("clean", "takeoff", "landing")
