@@ -9,6 +9,8 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
+### Fixed
+- Added the missing parity fixture for `examples/stability_light.toml`, which kept the engine CI job red.
 ### Changed
 - CI: heavy jobs (tests, lint, engine, perf, packaging) skip draft pull requests and run when a PR is marked ready; engine and perf runs cancel when superseded. Drafts no longer send failure emails.
 
