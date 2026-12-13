@@ -19,6 +19,7 @@ pub struct Config {
     pub ws_bounds: Option<(f64, f64)>,
     pub loading_bounds: Option<(f64, f64)>,
     pub multistart: usize,
+    pub sensitivities: bool,
     pub seed: u64,
     /// Option names the native engine does not act on (studies); reported in the result.
     pub skipped: Vec<String>,
@@ -68,6 +69,7 @@ impl Config {
             ws_bounds: None,
             loading_bounds: None,
             multistart: 0,
+            sensitivities: true,
             seed: 0,
             skipped: vec![],
         };
@@ -138,7 +140,8 @@ impl Config {
                         )));
                     }
                 }
-                "check_totals" | "sensitivities" | "workers" => {}
+                "sensitivities" => c.sensitivities = v.as_bool().unwrap_or(true),
+                "check_totals" | "workers" => {}
                 "design_variables" => {
                     if v.as_array().is_some_and(|a| !a.is_empty()) {
                         return Err(OptError::Unsupported("design_variables".into()));
@@ -450,7 +453,21 @@ fn report(
         .iter()
         .map(|(k, w)| (k.name().to_string(), json!(w)))
         .collect();
+    let sens = if cfg.sensitivities {
+        crate::sens::sensitivities(
+            p,
+            prob,
+            (ws, l),
+            &active,
+            &lam[..active.len()],
+            phys,
+            best.f * phys,
+        )
+    } else {
+        vec![]
+    };
     Ok(json!({
+        "sensitivities": sens,
         "engine": {"name": "acd-opt", "native": true},
         "project": p.name,
         "optimizer": "SLSQP (native)",

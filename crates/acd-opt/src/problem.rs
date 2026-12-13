@@ -412,3 +412,39 @@ impl Problem for Sizing<'_> {
         Some(Grad { df, dg })
     }
 }
+
+impl<'a> Sizing<'a> {
+    /// The same problem (scaling, bounds, row layout) for a perturbed project, used for
+    /// post-optimal sensitivities. `None` if a wing-loading limit becomes impossible.
+    pub fn with_project<'b>(&self, p2: &'b Project) -> Option<Sizing<'b>> {
+        let res = p2.resolve();
+        let mut limits = res.constraints.iter().filter(|c| c.is_wing_loading_limit());
+        let mut rows = self.rows.clone();
+        for r in rows.iter_mut() {
+            if let RowKind::WingLoading { ws_max } = &mut r.kind {
+                let c = limits.next()?;
+                match methods::evaluate(p2.method, c, &res.aero, &p2.propulsion, 1.0) {
+                    Limit::MaxWingLoading(w) => *ws_max = w,
+                    _ => return None,
+                }
+            }
+        }
+        Some(Sizing {
+            p: p2,
+            res,
+            method: p2.method,
+            objective: self.objective.clone(),
+            refs: self.refs.clone(),
+            ws_ref: self.ws_ref,
+            l_ref: self.l_ref,
+            ws_bounds: self.ws_bounds,
+            l_bounds: self.l_bounds,
+            rows,
+        })
+    }
+
+    /// Scaled objective and constraint rows at physical `(ws, loading)`.
+    pub fn eval_physical(&self, ws: f64, loading: f64) -> Option<Eval> {
+        self.eval(&[ws / self.ws_ref, loading / self.l_ref])
+    }
+}

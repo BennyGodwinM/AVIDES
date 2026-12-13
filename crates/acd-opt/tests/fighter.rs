@@ -125,3 +125,66 @@ fn multistart_on_every_example_keeps_the_best_feasible_design() {
         );
     }
 }
+
+fn set(p: &Project, path: &str, v: f64) -> Project {
+    let mut j = serde_json::to_value(p).unwrap();
+    let mut cur = &mut j;
+    for part in path.split('.') {
+        cur = match part.parse::<usize>() {
+            Ok(i) => cur.get_mut(i).unwrap(),
+            Err(_) => cur.get_mut(part).unwrap(),
+        };
+    }
+    *cur = json!(v);
+    serde_json::from_value(j).unwrap()
+}
+
+#[test]
+fn payload_elasticity_is_exactly_one() {
+    let r = acd_opt::run(&fighter(), &json!({})).unwrap();
+    let s = r["sensitivities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["param"] == "masses.payload")
+        .unwrap();
+    assert!(
+        (s["elasticity"].as_f64().unwrap() - 1.0).abs() < 1e-6,
+        "{s}"
+    );
+}
+
+#[test]
+fn sensitivities_match_reoptimization() {
+    // Envelope-theorem derivatives against central differences of the re-optimized takeoff weight.
+    let p = fighter();
+    let r = acd_opt::run(&p, &json!({})).unwrap();
+    let w0 = r["design"]["w0"].as_f64().unwrap();
+    for (param, rel) in [
+        ("constraints.0.distance", 1e-3),
+        ("aero.cd0", 1e-3),
+        ("masses.wing_mass_per_area", 1e-3),
+        ("constraints.0.mu", 1e-2),
+    ] {
+        let s = r["sensitivities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["param"] == param)
+            .unwrap();
+        let v = s["value"].as_f64().unwrap();
+        let opts = json!({"sensitivities": false});
+        let hi = acd_opt::run(&set(&p, param, v * (1.0 + rel)), &opts).unwrap()["design"]["w0"]
+            .as_f64()
+            .unwrap();
+        let lo = acd_opt::run(&set(&p, param, v * (1.0 - rel)), &opts).unwrap()["design"]["w0"]
+            .as_f64()
+            .unwrap();
+        let fd = (hi - lo) / (2.0 * rel * v);
+        let d = s["derivative"].as_f64().unwrap();
+        assert!(
+            (d - fd).abs() <= 2e-3 * fd.abs() + 1e-6 * w0,
+            "{param}: envelope {d} vs reoptimized {fd}"
+        );
+    }
+}

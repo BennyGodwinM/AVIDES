@@ -6,6 +6,7 @@
 pub mod linalg;
 pub mod problem;
 pub mod run;
+pub mod sens;
 pub mod slsqp;
 pub mod summary;
 
