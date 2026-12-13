@@ -81,7 +81,7 @@ const MB: f64 = 60.0;
 const INK: Rgb = Rgb(0.1, 0.1, 0.1);
 const MUT: Rgb = Rgb(0.4, 0.4, 0.4);
 
-fn ascii(s: &str) -> String {
+pub(crate) fn ascii(s: &str) -> String {
     s.chars()
         .map(|c| match c {
             '\u{2013}' | '\u{2014}' => '-',

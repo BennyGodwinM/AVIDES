@@ -72,6 +72,10 @@ pub struct Solution {
     /// Payload-range and Ps charts of the sized design (see `performance.rs`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub performance: Option<crate::performance::Performance>,
+    /// Loads, structures, subsystems, installation, environment and aeroelastics first looks
+    /// (report only) for the tables the project has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depth: Option<crate::depth::Depth>,
 }
 
 fn linspace(a: f64, b: f64, n: usize) -> Vec<f64> {
@@ -391,9 +395,10 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             &mut notes,
         )
     });
-    Solution {
+    let mut sol = Solution {
         name: p.name.clone(),
         performance,
+        depth: None,
         notes,
         component_weights,
         stability,
@@ -417,5 +422,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         curve,
         surface,
         design,
-    }
+    };
+    sol.depth = crate::depth::analyse(p, &sol);
+    sol
 }
