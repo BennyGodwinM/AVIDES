@@ -69,3 +69,10 @@ def test_oas_trims_and_reports(wing_project):
 def test_cli_lists_tools():
     out = subprocess.run([sys.executable, "-m", "acd_mdo", "--tools"], capture_output=True, text=True, check=True, cwd=ENGINE)
     assert json.loads(out.stdout)[0]["name"] == "oas"
+
+
+def test_tool_leaves_no_output_folder_in_cwd(wing_project, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    wing_project["tools"]["oas"]["optimize"] = False
+    analysis.run_tool("oas", wing_project)
+    assert not [p for p in tmp_path.iterdir() if p.name.endswith("_out")]

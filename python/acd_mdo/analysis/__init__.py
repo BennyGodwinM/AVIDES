@@ -38,8 +38,23 @@ def run_tool(name: str, p: dict, design: dict | None = None) -> dict:
         raise ToolError(f"tool '{name}' needs the Python package(s) {', '.join(missing)}: pip install {' '.join(missing)}")
     m = importlib.import_module(f".{mod}", __name__)
     # OpenMDAO solvers print to stdout, which carries the JSON reply in the bridge protocol.
-    with contextlib.redirect_stdout(io.StringIO()):
-        return m.run(p, design)
+    # Its output folders (<script>_out: coloring files, recordings) go to a throwaway directory, not the user's working one.
+    import os
+    import tempfile
+
+    old = {k: os.environ.get(k) for k in ("OPENMDAO_WORKDIR", "OPENMDAO_REPORTS")}
+    with tempfile.TemporaryDirectory(prefix="acd_om_") as work:
+        os.environ["OPENMDAO_WORKDIR"] = work
+        os.environ["OPENMDAO_REPORTS"] = "0"
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                return m.run(p, design)
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
 
 
 def summary(name: str, result: dict) -> str:
