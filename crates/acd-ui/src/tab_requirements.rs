@@ -5,13 +5,16 @@
 //! Nothing here changes the project; applying a set is done from the Editor ("Requirements sets").
 
 use crate::Ctx;
+use acd_core::compliance::{self, Quantity, Status};
 use acd_core::constraints::{Constraint, ConstraintKind};
+use acd_core::units::Dim;
 use acd_requirements::{Basis, Citation, Library, Param, Requirement};
 use eframe::egui::{self, Color32, RichText};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum View {
+    Compliance,
     Requirements,
     Definitions,
     Typical,
@@ -37,7 +40,7 @@ impl Default for State {
             load_error,
             class: "fighter".into(),
             filter: String::new(),
-            view: View::Requirements,
+            view: View::Compliance,
         }
     }
 }
@@ -276,7 +279,9 @@ fn requirement_card(ui: &mut egui::Ui, lib: &Library, ctx: &Ctx, class: &str, r:
     ui.add_space(6.0);
 }
 
-pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
+/// Returns the name of a constraint the user clicked in the compliance matrix, so the shell can
+/// open the Editor.
+pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Option<String> {
     let Some(lib) = state.lib.as_ref() else {
         ui.label(
             RichText::new(format!(
@@ -285,7 +290,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             ))
             .color(Color32::from_rgb(225, 87, 89)),
         );
-        return;
+        return None;
     };
     ui.add_space(6.0);
     crate::theme::caption(
@@ -308,6 +313,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             });
         ui.separator();
         for (v, l) in [
+            (View::Compliance, "Compliance"),
             (View::Requirements, "Requirements"),
             (View::Definitions, "Definitions"),
             (View::Typical, "Typical values"),
@@ -323,9 +329,11 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         );
     });
     ui.add_space(4.0);
+    let mut jump = None;
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| match state.view {
+            View::Compliance => jump = compliance_panel(ui, ctx, &state.filter),
             View::Requirements => {
                 let Some(class) = lib.class(&state.class) else {
                     ui.label("No requirement set for this class.");
@@ -451,4 +459,168 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                 }
             }
         });
+    jump
+}
+
+/// Chip colour of a compliance status.
+fn status_color(p: &crate::theme::Pal, s: Status) -> Color32 {
+    match s {
+        Status::Pass => p.good,
+        Status::Active => p.warn,
+        Status::Fail => p.bad,
+        Status::NoDesign => p.dim,
+    }
+}
+
+/// Diverging margin bar: centre is zero margin, right (green) is spare, left (red) is a shortfall,
+/// full scale is +/-50 percent.
+fn margin_bar(ui: &mut egui::Ui, margin: Option<f64>, col: Color32) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(110.0, 12.0), egui::Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, 3.0, ui.visuals().extreme_bg_color);
+    if let Some(m) = margin {
+        let half = rect.width() / 2.0;
+        let w = (m.abs() / 0.5).min(1.0) as f32 * half;
+        let (x0, x1) = if m >= 0.0 {
+            (rect.center().x, rect.center().x + w)
+        } else {
+            (rect.center().x - w, rect.center().x)
+        };
+        let bar = egui::Rect::from_min_max(
+            egui::pos2(x0, rect.top() + 1.0),
+            egui::pos2(x1.max(x0 + 1.0), rect.bottom() - 1.0),
+        );
+        p.rect_filled(bar, 2.0, col);
+    }
+    let c = rect.center().x;
+    p.line_segment(
+        [egui::pos2(c, rect.top()), egui::pos2(c, rect.bottom())],
+        egui::Stroke::new(1.0_f32, ui.visuals().weak_text_color()),
+    );
+}
+
+/// Required or provided value of a row in the display units.
+fn quantity_text(ctx: &Ctx, q: Quantity, v: Option<f64>) -> String {
+    let Some(v) = v else { return "-".into() };
+    match q {
+        Quantity::WingLoading => ctx.units.fmt(Dim::WingLoading, v),
+        Quantity::Loading => {
+            let (n, u) = crate::tab_overview::kpi_text(
+                2,
+                ctx.units,
+                ctx.project.propulsion.is_propeller(),
+                v,
+            );
+            if u.is_empty() {
+                n
+            } else {
+                format!("{n} {u}")
+            }
+        }
+    }
+}
+
+/// The live compliance matrix of the open project. Returns the constraint whose row was clicked.
+fn compliance_panel(ui: &mut egui::Ui, ctx: &Ctx, filter: &str) -> Option<String> {
+    let Some(sol) = ctx.solution else {
+        ui.label("Solving...");
+        return None;
+    };
+    let rows = compliance::matrix(ctx.project, sol);
+    let (met, total) = compliance::tally(&rows);
+    let pal = crate::theme::pal(ctx.egui);
+    ui.horizontal(|ui| {
+        let all = total > 0 && met == total;
+        ui.label(
+            RichText::new(format!("{met} of {total} met"))
+                .heading()
+                .color(if all {
+                    pal.good
+                } else if total == 0 {
+                    pal.dim
+                } else {
+                    pal.bad
+                }),
+        );
+        crate::help::tip(ui, "constraint.compliance_matrix");
+    });
+    ui.label(
+        RichText::new(
+            "Each requirement at the solved design point. Click a row to open the constraint in the Editor.",
+        )
+        .small()
+        .weak(),
+    );
+    ui.add_space(6.0);
+    if rows.is_empty() {
+        ui.label("The project has no enabled constraints.");
+        return None;
+    }
+    let mut jump = None;
+    egui::Grid::new("compliance_grid")
+        .striped(true)
+        .spacing([14.0, 6.0])
+        .show(ui, |ui| {
+            for h in [
+                "Requirement",
+                "Source",
+                "Basis",
+                "Required",
+                "Provided",
+                "Margin",
+                "",
+                "Status",
+            ] {
+                ui.label(RichText::new(h).small().strong());
+            }
+            ui.end_row();
+            for r in &rows {
+                let title = if r.requirement.is_empty() {
+                    r.constraint.as_str()
+                } else {
+                    r.requirement.as_str()
+                };
+                if !matches_filter(
+                    filter,
+                    &[title, &r.constraint, &r.source, &r.basis, r.status.label()],
+                ) {
+                    continue;
+                }
+                let col = status_color(&pal, r.status);
+                let mut clicked = ui
+                    .add(
+                        egui::Label::new(RichText::new(title).strong()).sense(egui::Sense::click()),
+                    )
+                    .on_hover_text(format!(
+                        "Constraint '{}'. Click to open in the Editor.",
+                        r.constraint
+                    ))
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .clicked();
+                clicked |= ui
+                    .add(
+                        egui::Label::new(RichText::new(&r.source).small())
+                            .sense(egui::Sense::click()),
+                    )
+                    .clicked();
+                ui.label(RichText::new(&r.basis).small().weak());
+                ui.label(quantity_text(ctx, r.quantity, r.required));
+                ui.label(quantity_text(ctx, r.quantity, r.provided));
+                ui.label(compliance::margin_text(r.margin));
+                margin_bar(ui, r.margin, col);
+                egui::Frame::new()
+                    .fill(col.gamma_multiply(0.22))
+                    .stroke(egui::Stroke::new(1.0_f32, col))
+                    .corner_radius(8.0)
+                    .inner_margin(egui::Margin::symmetric(8, 2))
+                    .show(ui, |ui| {
+                        ui.label(RichText::new(r.status.label()).small().strong().color(col));
+                    });
+                ui.end_row();
+                if clicked {
+                    jump = Some(r.constraint.clone());
+                }
+            }
+        });
+    jump
 }

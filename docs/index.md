@@ -133,6 +133,8 @@ examples/index
 reference/index
 external-tools/index
 military-requirements
+propeller
+propeller-validation
 ```
 
 ```{toctree}
