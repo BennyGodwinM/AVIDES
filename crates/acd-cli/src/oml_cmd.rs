@@ -267,6 +267,7 @@ fn report_json(d: &Design) -> serde_json::Value {
         "stability": r.stability,
         "fuel": r.fuel,
         "gear": r.gear,
+        "gear_checks": r.gear.items,
         "area_rule": r.area_rule,
         "extents_m": [r.extents.0, r.extents.1, r.extents.2],
         "wing_airfoil": r.wing_airfoil,
@@ -333,6 +334,46 @@ fn report_md(d: &Design) -> String {
     );
     for n in &g.notes {
         let _ = writeln!(s, "- {n}");
+    }
+    let _ = writeln!(
+        s,
+        "\n### Gear checks\n\nGround clearance of the airframe parts in several gear states and attitudes (bank angle {:.0} deg), \
+         with the textbook placement checks. Rows marked rule of thumb use an engineering limit or model, not a printed rule.\n",
+        g.bank_deg
+    );
+    let _ = writeln!(
+        s,
+        "| Group | Item | Value | Limit | Margin | Pass | Source |\n| --- | --- | ---: | ---: | ---: | --- | --- |"
+    );
+    for i in &g.items {
+        let _ = writeln!(
+            s,
+            "| {} | {} | {:.2} {} | {} {:.2} | {:+.2} | {} | {}{} |",
+            i.group,
+            i.item,
+            i.value,
+            i.unit,
+            i.sense,
+            i.limit,
+            i.margin,
+            if i.pass { "yes" } else { "NO" },
+            i.source,
+            if i.rule_of_thumb {
+                " (rule of thumb)"
+            } else {
+                ""
+            }
+        );
+    }
+    if !g.fixes.is_empty() {
+        let _ = writeln!(s, "\nAutomatic fixes applied by the design pass:\n");
+        for f in &g.fixes {
+            let _ = writeln!(
+                s,
+                "- {}: {:.2} to {:.2} {} ({}).",
+                f.change, f.from, f.to, f.unit, f.reason
+            );
+        }
     }
     let _ = writeln!(s, "\n## Area rule\n");
     match &r.area_rule {

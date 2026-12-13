@@ -32,8 +32,9 @@ aft from the nose, $y$ to starboard and $z$ up) and a **report**:
 * every chosen parameter with its unit and its source (a book table, an equation, or "class table / override"),
 * the centre-of-gravity cases and the static margin of each,
 * the neutral point, tail volume coefficients and tail arm,
-* the fuel volume check, the landing-gear check (nose load, tipback, overturn, tail strike) and the area-rule
-  check,
+* the fuel volume check, the landing-gear check (a `gear_checks` table: nose load, tipback, overturn, tail strike,
+  lateral stability and the ground clearance of the propellers, nacelles, wingtips and tail, with limit, margin and
+  pass or fail per row, and what the automatic fix changed) and the area-rule check,
 * notes: every rule that fired and every check that failed.
 
 Read the notes first. A design with a failed gear check or an unreachable static margin still produces
@@ -50,7 +51,7 @@ The same sequence is used for every aircraft, whatever the class; see the theory
 | Fuselage and compartments | Length, section, radome, cockpit, bays, fuel tank | Raymer Table 6.3 |
 | Engines and inlets | Diameter, length, inlet area, propeller diameter | Raymer Eq. 10.23; scaled public engine data (rules of thumb) |
 | Rotors, tilt and lift | Rotor radius, positions, hover and cruise axes | Disk loading |
-| Landing gear | Wheelbase, track, strut height, tires | Raymer ch. 11 and Table 11.1 |
+| Landing gear | Wheelbase, track, strut height, tires; the clearance check and its automatic fix (strut, track, gear position) | Raymer ch. 11 and Table 11.1; clearance limits are partly rules of thumb |
 | Fuel volume | Wing tank and fuselage tank volumes | Raymer ch. 10 |
 | Mass, balance, static margin | Wing position, CG range, neutral point | Raymer ch. 16, Roskam, Munk |
 | Area rule | Fuselage waisting | Whitcomb, Sears-Haack |
