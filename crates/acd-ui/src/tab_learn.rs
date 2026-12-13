@@ -454,7 +454,7 @@ mod tests {
         assert_eq!(d[3], vec![true, false, false, true]);
         assert_eq!(format_progress(&d), "0,2\n1\n\n0,3");
         // An old single-line file still loads into the first tutorial.
-        assert_eq!(parse_progress("1,2")[0][1], true);
+        assert!(parse_progress("1,2")[0][1]);
     }
 
     #[test]
