@@ -27,9 +27,36 @@ type Writer = fn(&Design) -> Result<Vec<u8>, String>;
 
 /// Format table: (name, file name, writer). Add one line per new format; `report` files
 /// (`json`, `md`) are written separately below.
-const FORMATS: &[(&str, &str, Writer)] = &[("stl", "airframe.stl", |d| {
-    Ok(acd_oml::export::stl::binary(&d.airframe, true, true))
-})];
+const FORMATS: &[(&str, &str, Writer)] = &[
+    ("stl", "airframe.stl", |d| {
+        Ok(acd_oml::export::stl::binary(&d.airframe, true, true))
+    }),
+    ("step", "airframe.step", |d| {
+        Ok(acd_oml::export::step::step(&d.airframe, true, true).into_bytes())
+    }),
+    ("step-smooth", "airframe_smooth.step", |d| {
+        Ok(acd_oml::export::step_smooth::step_smooth(&d.airframe, true, true).into_bytes())
+    }),
+    ("iges", "airframe.igs", |d| {
+        Ok(acd_oml::export::iges::iges(&d.airframe, true, true).into_bytes())
+    }),
+    ("svg", "three-view.svg", |d| {
+        Ok(
+            acd_oml::export::svg::drawing(d, &acd_oml::export::svg::Options::default())
+                .into_bytes(),
+        )
+    }),
+    ("vsp3", "airframe.vsp3", |d| {
+        Ok(acd_oml::export::vsp3::vsp3(&d.airframe).into_bytes())
+    }),
+    ("vspscript", "airframe.vspscript", |d| {
+        Ok(acd_oml::export::vsp::script(&d.airframe).into_bytes())
+    }),
+];
+
+/// Formats that are produced by an external post-process; never part of the default set.
+/// `step-united` fuses the solids of `step-smooth` into one with OpenCASCADE (`tools/occ/unite.py`).
+const POST_FORMATS: &[&str] = &["step-united"];
 
 /// Report-only formats, always handled by this module.
 const REPORT_FORMATS: &[&str] = &["json", "md"];
@@ -39,6 +66,7 @@ fn known_formats() -> Vec<&'static str> {
         .iter()
         .map(|f| f.0)
         .chain(REPORT_FORMATS.iter().copied())
+        .chain(POST_FORMATS.iter().copied())
         .collect()
 }
 
@@ -49,7 +77,11 @@ pub fn run(a: OmlArgs) -> Result<(), String> {
             .map(|s| s.trim().to_lowercase())
             .filter(|s| !s.is_empty())
             .collect(),
-        None => known_formats().iter().map(|s| s.to_string()).collect(),
+        None => known_formats()
+            .iter()
+            .filter(|f| !POST_FORMATS.contains(f))
+            .map(|s| s.to_string())
+            .collect(),
     };
     let known = known_formats();
     for w in &wanted {
@@ -71,7 +103,16 @@ pub fn run(a: OmlArgs) -> Result<(), String> {
     let inp = OmlInputs::from_solution(&p, &sol, ov).ok_or(
         "no feasible design point: cannot lay out an airframe (run `acd run` for details)",
     )?;
-    let d = design(&inp);
+    let mut d = design(&inp);
+    if let Some(rel) = inp.overrides.propeller.clone() {
+        let base = a
+            .project
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_default();
+        let set = load_propeller(&base.join(&rel)).map_err(|e| format!("[oml] propeller: {e}"))?;
+        d.set_propeller(set)?;
+    }
     fs::create_dir_all(&a.out).map_err(|e| format!("cannot create {}: {e}", a.out.display()))?;
     let mut written = Vec::new();
     for (name, file, w) in FORMATS {
@@ -79,6 +120,12 @@ pub fn run(a: OmlArgs) -> Result<(), String> {
             let bytes = w(&d).map_err(|e| format!("{name}: {e}"))?;
             fs::write(a.out.join(file), bytes).map_err(|e| format!("{file}: {e}"))?;
             written.push(file.to_string());
+        }
+    }
+    if wanted.iter().any(|x| x == "step-united") {
+        match unite(&d, &a.out) {
+            Ok(f) => written.push(f),
+            Err(e) => eprintln!("step-united skipped: {e}"),
         }
     }
     // The report files are always written: they document how the other files came about.
@@ -101,6 +148,105 @@ pub fn run(a: OmlArgs) -> Result<(), String> {
         println!("\n{}", guided(&d));
     }
     Ok(())
+}
+
+/// Folders searched for `tools/occ/unite.py`: `ACD_OCC_TOOLS` (the `tools/occ` folder itself), next to the
+/// executable (also `../Resources` in a macOS bundle), a checkout around a `target/` folder, the working directory.
+fn find_unite_script() -> Option<PathBuf> {
+    let mut c: Vec<PathBuf> = Vec::new();
+    if let Some(d) = std::env::var_os("ACD_OCC_TOOLS") {
+        c.push(PathBuf::from(d));
+    }
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+    {
+        c.push(dir.join("tools/occ"));
+        if let Some(p) = dir.parent() {
+            c.push(p.join("Resources/tools/occ"));
+        }
+        c.extend(dir.ancestors().skip(1).take(4).map(|a| a.join("tools/occ")));
+    }
+    #[cfg(debug_assertions)]
+    c.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tools/occ"));
+    c.push(PathBuf::from("tools/occ"));
+    c.into_iter()
+        .map(|d| d.join("unite.py"))
+        .find(|f| f.is_file())
+}
+
+/// Fuse the smooth STEP's solids into one with OpenCASCADE through Python. Returns the file name written,
+/// or an explanation of why it was skipped (no Python, no `cadquery-ocp`, no script, or a failed fuse).
+fn unite(d: &Design, out: &std::path::Path) -> Result<String, String> {
+    use std::process::Command;
+    let py = acd_mdo::find_python(&acd_mdo::EngineConfig::default()).ok_or(
+        "no Python 3.10+ found (set ACD_PYTHON); install it and `pip install cadquery-ocp` to unite solids",
+    )?;
+    let has_ocp = Command::new(&py)
+        .args(["-I", "-c", "import OCP"])
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    if !has_ocp {
+        return Err(format!(
+            "the OpenCASCADE Python package is missing for {}; run `pip install cadquery-ocp` (or set ACD_PYTHON to an interpreter that has it)",
+            py.display()
+        ));
+    }
+    let script = find_unite_script()
+        .ok_or("tools/occ/unite.py not found (set ACD_OCC_TOOLS to the tools/occ folder)")?;
+    let src = out.join("airframe_smooth.step");
+    let dst = out.join("airframe_united.step");
+    let keep_src = src.is_file();
+    if !keep_src {
+        let bytes = acd_oml::export::step_smooth::step_smooth(&d.airframe, true, true);
+        fs::write(&src, bytes).map_err(|e| format!("{}: {e}", src.display()))?;
+    }
+    let res = Command::new(&py)
+        .arg("-I")
+        .arg(&script)
+        .arg(&src)
+        .arg(&dst)
+        .output();
+    if !keep_src {
+        let _ = fs::remove_file(&src);
+    }
+    let o = res.map_err(|e| format!("cannot run {}: {e}", py.display()))?;
+    let stdout = String::from_utf8_lossy(&o.stdout);
+    for l in stdout
+        .lines()
+        .filter(|l| l.starts_with("input solids") || l.starts_with("united solids"))
+    {
+        println!("  unite: {l}");
+    }
+    match o.status.code() {
+        Some(0) => Ok("airframe_united.step".into()),
+        Some(2) if dst.is_file() => {
+            eprintln!(
+                "warning: airframe_united.step was written but OpenCASCADE reports it invalid or not a single solid"
+            );
+            Ok("airframe_united.step".into())
+        }
+        _ => Err(format!(
+            "boolean union failed: {}",
+            String::from_utf8_lossy(&o.stderr).trim()
+        )),
+    }
+}
+
+/// Design the propeller in a `prop.toml` and return its blade stations for the OML.
+fn load_propeller(path: &std::path::Path) -> Result<acd_oml::blades::BladeSet, String> {
+    let text =
+        fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let f = acd_prop::config::PropFile::from_toml(&text).map_err(|e| e.to_string())?;
+    let dir = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let polar = f
+        .polar(|p| fs::read_to_string(dir.join(p)))
+        .map_err(|e| e.to_string())?;
+    let r = acd_prop::analysis::analyze(&f, polar).map_err(|e| e.to_string())?;
+    let ex = acd_prop::export::blade_export(&r.design.propeller);
+    let json = serde_json::to_string(&ex).map_err(|e| e.to_string())?;
+    acd_oml::blades::BladeSet::from_blade_json(&json)
 }
 
 fn report_json(d: &Design) -> serde_json::Value {
@@ -176,7 +322,7 @@ fn report_md(d: &Design) -> String {
         "\n## Landing gear\n\nWheelbase {:.2} m, track {:.2} m, height {:.2} m. Tip-back {:.1} deg (needs {:.1}), \
          overturn {:.1} deg, tail strike {:.1} deg, rotation {:.1} deg. Nose load {:.1} % (aft CG) to {:.1} % (fwd CG). {}",
         g.wheelbase, g.track, g.height, g.tipback_deg, g.tipback_required_deg, g.overturn_deg,
-        g.tail_strike_deg, g.rotation_deg, g.nose_load_aft_cg, g.nose_load_fwd_cg,
+        g.tail_strike_deg, g.rotation_deg, 100.0 * g.nose_load_aft_cg, 100.0 * g.nose_load_fwd_cg,
         if g.ok { "Checks pass." } else { "Checks FAILED." }
     );
     for n in &g.notes {

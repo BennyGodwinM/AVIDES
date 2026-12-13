@@ -75,6 +75,9 @@ pub struct Project {
     /// Optional Tier 2 component weight buildup, reported next to the sized result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component_weights: Option<crate::component_weights::ComponentWeights>,
+    /// The `[uncertainty]` table as written (typed in the `acd-uncertainty` crate); kept so it survives a round trip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertainty: Option<toml::Value>,
     /// Optional report-only subsystems first look (`acd subsystems`): fuel, power, thermal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subsystems: Option<crate::subsystems::Subsystems>,
@@ -87,6 +90,9 @@ pub struct Project {
     /// Optional first-pass structural sizing (wing box bending material, fuselage shell); report-only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub structures: Option<crate::structures::StructuresSpec>,
+    /// Optional aeroelastics first look (divergence and flutter margin against VD); report-only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aeroelastics: Option<crate::aeroelastics::AeroelasticsSpec>,
     /// Optional first-look radar and IR survivability estimate (report only, never feeds sizing).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub survivability: Option<crate::survivability::Survivability>,
@@ -106,6 +112,25 @@ pub struct Project {
     /// (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub balance: Option<crate::balance::BalanceInputs>,
+    /// Optional solar / HALE energy balance at cruise power: day and night closure (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solar: Option<crate::solar::SolarInputs>,
+    /// Alternate missions (ferry, strike, training ...): the aircraft is sized to the heaviest of
+    /// these and the primary `[[mission]]` at the same design point (see `multimission.rs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alt_mission: Vec<crate::multimission::AltMission>,
+    /// Optional landing gear layout checks: load split, tip-over, clearance, tire sizing and
+    /// flotation first look (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landing_gear: Option<crate::landing_gear::LandingGearInputs>,
+    /// Optional concept generation and down-select: morphological matrix, Pugh matrix and AHP
+    /// weights (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub concepts: Option<crate::concepts::ConceptsInputs>,
+    /// Optional supersonic first look: Sears-Haack wave drag, area-rule check, Mach drag-rise
+    /// table and CD0 buildup (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub supersonic: Option<crate::supersonic::SupersonicInputs>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -160,6 +185,7 @@ impl Project {
     pub fn resolve(&self) -> Resolved {
         let mut layout = self.layout.resolve(&self.propulsion);
         layout.tech = self.technology.unwrap_or_default();
+        layout.structures = crate::structures_weight::StructuresSizing::from_project(self);
         let mut constraints: Vec<Constraint> = self
             .constraints
             .iter()
@@ -224,16 +250,23 @@ impl Project {
                 "stability",
                 "aero_buildup",
                 "aero_cfd",
+                "uncertainty",
                 "environment",
                 "subsystems",
                 "installation",
                 "loads",
                 "structures",
+                "aeroelastics",
                 "survivability",
                 "stores",
                 "store_options",
                 "technology",
                 "balance",
+                "solar",
+                "alt_mission",
+                "landing_gear",
+                "concepts",
+                "supersonic",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -262,6 +295,19 @@ impl Project {
         if let Some(b) = &p.balance {
             b.check().map_err(ProjectError::Invalid)?;
         }
+        if let Some(s) = &p.solar {
+            s.check().map_err(ProjectError::Invalid)?;
+        }
+        crate::multimission::check(&p.alt_mission).map_err(ProjectError::Invalid)?;
+        if let Some(g) = &p.landing_gear {
+            g.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(c) = &p.concepts {
+            c.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(s) = &p.supersonic {
+            s.check().map_err(ProjectError::Invalid)?;
+        }
         Ok(p)
     }
 
@@ -275,6 +321,13 @@ impl Project {
             l.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(l) = &self.structures {
+            l.check().map_err(ProjectError::Invalid)?;
+            if l.use_in_sizing {
+                crate::structures_weight::check_sizing(l, self.loads.as_ref())
+                    .map_err(ProjectError::Invalid)?;
+            }
+        }
+        if let Some(l) = &self.aeroelastics {
             l.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(c) = &self.aero_cfd {
@@ -345,9 +398,18 @@ impl Project {
                 return bad(&format!("aero.{k} = {v} is not physical (more than {MAX_PLAUSIBLE_CL_MAX}); powered lift is modelled through the layout lift system"));
             }
         }
-        if let crate::propulsion::Propulsion::Propeller { eta, .. } = &self.propulsion {
+        if let crate::propulsion::Propulsion::Propeller { eta, eta_curve, .. } = &self.propulsion {
             if !(*eta > 0.0 && *eta <= 1.0) {
                 return bad("propulsion.eta must be in (0, 1]");
+            }
+            if eta_curve
+                .iter()
+                .any(|p| !(p[0] >= 0.0 && p[1] > 0.0 && p[1] <= 1.0))
+            {
+                return bad("propulsion.eta_curve points must be [speed >= 0 m/s, eta in (0, 1]]");
+            }
+            if eta_curve.windows(2).any(|w| w[1][0] <= w[0][0]) {
+                return bad("propulsion.eta_curve speeds must increase");
             }
         }
         for sg in &self.mission {

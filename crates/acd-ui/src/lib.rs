@@ -1,18 +1,33 @@
 mod files;
 mod help;
+mod macmenu;
+mod plat;
 mod surface3d;
 mod tab_analysis;
 mod tab_diagram;
 mod tab_editor;
+mod tab_explain;
+mod tab_fleet;
+mod tab_learn;
+mod tab_loads;
 mod tab_mdo;
+mod tab_oml;
+mod tab_oml_view;
 mod tab_overview;
 mod tab_pareto;
 mod tab_prop;
 mod tab_report;
 mod tab_requirements;
 mod tab_tools;
+mod tab_trades;
+mod tab_uncertainty;
+mod tab_versions;
 mod theme;
 mod touch;
+#[cfg(not(target_arch = "wasm32"))]
+mod updater;
+#[cfg(target_arch = "wasm32")]
+#[path = "updater_web.rs"]
 mod updater;
 mod worker;
 
@@ -54,36 +69,66 @@ pub struct Ctx<'a> {
     pub solve_ms: f64,
     /// True while a solve is running in the worker.
     pub solving: bool,
+    /// File the project was loaded from or saved to; None for a new or example project. Relative
+    /// paths inside the project (the `[oml] propeller` file) resolve against its folder.
+    pub project_path: Option<&'a std::path::Path>,
 }
 
-#[derive(PartialEq, Clone, Copy)]
+#[derive(PartialEq, Clone, Copy, Debug)]
 enum Tab {
     Overview,
     Editor,
     Requirements,
+    Learn,
     Diagram,
     Surface,
     Buildup,
+    Loads,
     Pareto,
+    Sensitivity,
+    Uncertainty,
     Optimizer,
     Tools,
     Propeller,
+    Layout,
     Report,
+    Fleet,
+    Versions,
+}
+
+/// The app tab a tutorial step points at.
+fn goto_tab(g: tab_learn::Goto) -> Tab {
+    use tab_learn::Goto;
+    match g {
+        Goto::Overview => Tab::Overview,
+        Goto::Editor => Tab::Editor,
+        Goto::Requirements => Tab::Requirements,
+        Goto::Diagram => Tab::Diagram,
+        Goto::Optimizer => Tab::Optimizer,
+        Goto::Report => Tab::Report,
+    }
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 11] = [
+    const ALL: [(Tab, &'static str); 18] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
+        (Tab::Learn, "Learn"),
         (Tab::Diagram, "Diagram"),
         (Tab::Surface, "3D surface"),
         (Tab::Buildup, "Buildup"),
+        (Tab::Loads, "Loads and structures"),
         (Tab::Pareto, "Trade study"),
+        (Tab::Sensitivity, "Sensitivity"),
+        (Tab::Uncertainty, "Uncertainty"),
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
         (Tab::Propeller, "Propeller"),
+        (Tab::Layout, "Layout / OML"),
         (Tab::Report, "Reports"),
+        (Tab::Fleet, "Aircraft database"),
+        (Tab::Versions, "Versions"),
     ];
 
     /// Tabs shown in the tab bar. The optimizer and external-tool tabs start Python and other
@@ -123,6 +168,9 @@ fn combo(ui: &mut egui::Ui, label: &str) -> egui::ComboBox {
 struct App {
     project: Project,
     results: Vec<(Method, Solution)>,
+    /// Generation of the solve that produced `results`.
+    results_gen: u64,
+    explain: tab_explain::State,
     overlay: Vec<Method>,
     units: UnitSystem,
     tab: Tab,
@@ -138,59 +186,110 @@ struct App {
     view: surface3d::View,
     surface_pick: Option<(f64, f64)>,
     pareto: tab_pareto::State,
+    trades: tab_trades::State,
+    fleet: tab_fleet::State,
+    versions: tab_versions::State,
+    uncertainty: tab_uncertainty::State,
     mdo: tab_mdo::State,
     updater: updater::Updater,
     tools: tab_tools::State,
     prop: tab_prop::State,
     report: tab_report::State,
+    oml: tab_oml::State,
     requirements: tab_requirements::State,
+    loads: tab_loads::State,
     overview: tab_overview::State,
     editor: tab_editor::State,
     help: help::State,
+    learn: tab_learn::State,
     dark: bool,
+    /// No saved or forced theme: track the system light/dark appearance.
+    follow_system: bool,
+    #[cfg(target_os = "macos")]
+    menu: Option<macmenu::Menu>,
     sidebar_open: bool,
     /// Last frame's compact-layout state, to close the drawer when the window narrows.
     was_compact: Option<bool>,
     tab_since: f64,
-    solve_started: Option<std::time::Instant>,
-    fps: Option<(std::time::Instant, u32)>,
+    solve_started: Option<web_time::Instant>,
+    fps: Option<(web_time::Instant, u32)>,
     /// ACD_UI_SELFTEST=1: visit every tab for a few frames once results exist, then exit (CI smoke test).
     selftest: Option<u32>,
+    #[cfg(target_arch = "wasm32")]
+    inbox: plat::web::Inbox,
 }
 
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        let project = Project::from_toml(EXAMPLE).expect("bundled example is valid");
-        let tab = match std::env::args().nth(1).as_deref() {
-            Some("surface") => Tab::Surface,
-            Some("buildup") => Tab::Buildup,
-            Some("pareto") => Tab::Pareto,
-            Some("mdo") => Tab::Optimizer,
-            Some("tools") => Tab::Tools,
-            Some("propeller") => Tab::Propeller,
-            Some("report") => Tab::Report,
-            Some("editor") => Tab::Editor,
-            Some("requirements") => Tab::Requirements,
-            Some("diagram") => Tab::Diagram,
-            _ => Tab::Overview,
-        };
+        let mut project = Project::from_toml(EXAMPLE).expect("bundled example is valid");
+        // Screenshot and demo aid: ACD_UI_PROJECT=<file.toml> starts with that project. A file that
+        // cannot be loaded is reported in the status bar (and on stderr), never silently ignored.
+        let mut env_status = None;
+        match env_project(std::env::var_os("ACD_UI_PROJECT").as_deref()) {
+            EnvProject::Unset => {}
+            EnvProject::Loaded(loaded, msg) => {
+                project = *loaded;
+                env_status = Some(msg);
+            }
+            EnvProject::Failed(msg) => {
+                eprintln!("{msg}");
+                env_status = Some(msg);
+            }
+        }
+        let mut tab = Tab::Overview;
+        let mut path_text = String::new();
+        let mut status = env_status.unwrap_or_else(|| "Example project loaded.".to_string());
+        // Browser: pick up where the last visit left off.
+        #[cfg(target_arch = "wasm32")]
+        if let Some(p) =
+            plat::web::local_get("avides.project").and_then(|t| Project::from_toml(&t).ok())
+        {
+            project = p;
+            status = "Restored your last project from this browser.".into();
+        }
+        match startup_arg(std::env::args().nth(1).as_deref()) {
+            StartArg::Tab(t) => tab = t,
+            StartArg::Project(path) => match read_project(&path) {
+                Ok(p) => {
+                    project = p;
+                    path_text = path.display().to_string();
+                    status = format!("Loaded {}", path.display());
+                }
+                Err(e) => status = format!("Could not load project: {e}"),
+            },
+            StartArg::None => {}
+        }
         touch::init();
+        let env_theme = std::env::var("ACD_THEME").ok();
+        let saved = theme::load_pref();
+        let follow_system =
+            saved.is_none() && !matches!(env_theme.as_deref(), Some("light" | "dark"));
+        let system = cc.egui_ctx.system_theme().map(|t| t == egui::Theme::Dark);
+        let dark = theme::resolve_dark(env_theme.as_deref(), saved, system);
         let tab = if Tab::shown().iter().any(|(t, _)| *t == tab) {
             tab
         } else {
             Tab::Overview
         };
-        let dark = match std::env::var("ACD_THEME").as_deref() {
-            Ok("light") => false,
-            Ok("dark") => true,
-            _ => theme::load_pref().unwrap_or(true),
-        };
-        touch::init();
         theme::apply(&cc.egui_ctx, dark);
-        App {
+        // Retina / HiDPI: egui scales by the window's backing factor; log it so CI output shows it.
+        if std::env::var_os("ACD_UI_SELFTEST").is_some() {
+            eprintln!(
+                "ACD_UI_SELFTEST: pixels_per_point = {}",
+                cc.egui_ctx.pixels_per_point()
+            );
+        }
+        #[cfg(target_os = "macos")]
+        let menu = {
+            let names: Vec<&str> = Tab::ALL.iter().map(|t| t.1).collect();
+            macmenu::Menu::install(&names, &cc.egui_ctx)
+        };
+        let mut app = App {
             units: project.units,
             project,
             results: Vec::new(),
+            results_gen: 0,
+            explain: tab_explain::State::new(),
             overlay: Vec::new(),
             tab,
             worker: Worker::spawn(cc.egui_ctx.clone()),
@@ -198,7 +297,7 @@ impl App {
             dirty: true,
             solving: false,
             last_solve_ms: 0.0,
-            path_text: String::new(),
+            path_text,
             browser: files::docs_dir().map(|d| {
                 files::seed(&d, EXAMPLE);
                 let mut b = files::Browser::new(d);
@@ -206,10 +305,14 @@ impl App {
                 b.open = std::env::var_os("ACD_UI_PROJECTS").is_some();
                 b
             }),
-            status: "Example project loaded.".into(),
+            status,
             view: surface3d::View::default(),
             surface_pick: None,
             pareto: Default::default(),
+            trades: Default::default(),
+            fleet: Default::default(),
+            versions: Default::default(),
+            uncertainty: Default::default(),
             mdo: Default::default(),
             updater: updater::Updater::start(
                 std::env::var_os("ACD_UI_SELFTEST").is_some() || touch::forced(),
@@ -217,18 +320,35 @@ impl App {
             tools: Default::default(),
             prop: Default::default(),
             report: Default::default(),
+            oml: Default::default(),
             requirements: Default::default(),
+            loads: Default::default(),
             overview: Default::default(),
             editor: Default::default(),
             help: Default::default(),
+            learn: Default::default(),
             dark,
+            follow_system,
+            #[cfg(target_os = "macos")]
+            menu,
             sidebar_open: std::env::var_os("ACD_NO_SIDEBAR").is_none(),
             was_compact: None,
             tab_since: f64::NEG_INFINITY,
             solve_started: None,
             selftest: std::env::var_os("ACD_UI_SELFTEST").map(|_| 0),
-            fps: std::env::var_os("ACD_UI_FPS").map(|_| (std::time::Instant::now(), 0)),
+            #[cfg(target_arch = "wasm32")]
+            inbox: Default::default(),
+            fps: std::env::var_os("ACD_UI_FPS").map(|_| (web_time::Instant::now(), 0)),
+        };
+        // Double-clicking a .avides (or .acdx, .toml) project passes its path as the first argument.
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(arg) = std::env::args_os().nth(1) {
+            let path = PathBuf::from(arg);
+            if path.is_file() {
+                app.load(path);
+            }
         }
+        app
     }
 
     /// Build a starter project from an existing AVL, OpenVSP or XFLR5 model.
@@ -270,6 +390,11 @@ impl App {
     /// Standard desktop shortcuts: Cmd on macOS, Ctrl elsewhere. O opens a project, S saves it, 1..9 and 0 pick a tab,
     /// B shows or hides the sidebar.
     fn shortcuts(&mut self, ctx: &egui::Context) {
+        // With the native menu installed its key equivalents own these shortcuts.
+        #[cfg(target_os = "macos")]
+        if self.menu.is_some() {
+            return;
+        }
         use egui::{Key, Modifiers};
         let cmd = Modifiers::COMMAND;
         let (open, save, side, tab) = ctx.input_mut(|i| {
@@ -299,37 +424,114 @@ impl App {
         if side {
             self.sidebar_open = !self.sidebar_open;
         }
+        if open {
+            self.open_dialog(ctx);
+        }
+        if save {
+            self.save_dialog(false);
+        }
+    }
+
+    /// Choose a project file and load it (Windows and macOS only; elsewhere the path box is used).
+    fn open_dialog(&mut self, ctx: &egui::Context) {
+        #[cfg(target_arch = "wasm32")]
+        plat::web::pick(self.inbox.clone(), ctx.clone(), &["avides", "acdx", "toml"]);
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = ctx;
         #[cfg(any(windows, target_os = "macos"))]
+        if let Some(p) = rfd::FileDialog::new()
+            .add_filter("Project", &["avides", "acdx", "toml"])
+            .pick_file()
         {
-            if open {
-                if let Some(p) = rfd::FileDialog::new()
-                    .add_filter("Project", &["toml"])
-                    .pick_file()
-                {
-                    self.load(p);
-                }
-            }
-            if save {
-                if !self.path_text.is_empty() {
-                    self.save(PathBuf::from(self.path_text.clone()));
-                } else if let Some(p) = rfd::FileDialog::new()
-                    .add_filter("Project", &["toml"])
-                    .set_file_name("project.toml")
-                    .save_file()
-                {
-                    self.save(p);
-                }
-            }
+            self.load(p);
+        }
+    }
+
+    /// Save to the current path, or ask for one (always asks when `as_new`).
+    fn save_dialog(&mut self, as_new: bool) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = as_new;
+            self.download_project();
+        }
+        #[cfg(any(windows, target_os = "macos"))]
+        if !as_new && !self.path_text.is_empty() {
+            self.save(PathBuf::from(self.path_text.clone()));
+        } else if let Some(p) = rfd::FileDialog::new()
+            .add_filter("Project (.avides)", &["avides"])
+            .add_filter("TOML", &["toml"])
+            .set_file_name("project.avides")
+            .save_file()
+        {
+            self.path_text = p.display().to_string();
+            self.save(p);
         }
         #[cfg(not(any(windows, target_os = "macos")))]
-        let _ = (open, save);
+        let _ = as_new;
+    }
+
+    /// Carry out a native-menu choice.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    fn menu_action(&mut self, ctx: &egui::Context, a: macmenu::Action) {
+        use macmenu::Action as A;
+        let now = ctx.input(|i| i.time);
+        match a {
+            A::CheckForUpdates => ctx.open_url(egui::OpenUrl::new_tab(
+                "https://github.com/BennyGodwinM/Constraint-Optimization/releases/latest",
+            )),
+            A::Open => self.open_dialog(ctx),
+            A::Save => self.save_dialog(false),
+            A::SaveAs => self.save_dialog(true),
+            A::ExportReport => self.goto(Tab::Report, now),
+            A::Undo | A::Redo | A::SelectAll => {
+                let key = if a == A::SelectAll {
+                    egui::Key::A
+                } else if a == A::Undo {
+                    egui::Key::Z
+                } else {
+                    egui::Key::Y
+                };
+                ctx.input_mut(|i| {
+                    i.events.push(egui::Event::Key {
+                        key,
+                        physical_key: Some(key),
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::COMMAND,
+                    })
+                });
+            }
+            A::Cut => ctx.input_mut(|i| i.events.push(egui::Event::Cut)),
+            A::Copy => ctx.input_mut(|i| i.events.push(egui::Event::Copy)),
+            // eframe exposes no clipboard read, so the menu item cannot paste on its own.
+            A::Paste => self.status = "Press Cmd+V to paste into a text field.".into(),
+            A::ToggleSidebar => self.sidebar_open = !self.sidebar_open,
+            A::ToggleTheme => self.set_dark(ctx, !self.dark),
+            A::Tab(i) => {
+                if let Some(t) = Tab::ALL.get(i) {
+                    self.goto(t.0, now);
+                }
+            }
+            A::OpenGuide => help::open(&mut self.help, "guide.quick_tour"),
+        }
+    }
+
+    /// Browser: hand the project to the browser as a `.acdx` download.
+    #[cfg(target_arch = "wasm32")]
+    fn download_project(&mut self) {
+        let mut p = self.project.clone();
+        p.units = self.units;
+        self.status = match toml::to_string_pretty(&p) {
+            Ok(t) => {
+                plat::web::download("project.avides", t.into_bytes());
+                "Project downloaded.".into()
+            }
+            Err(e) => format!("Could not save project: {e}"),
+        };
     }
 
     fn load(&mut self, path: PathBuf) {
-        match std::fs::read_to_string(&path)
-            .map_err(|e| e.to_string())
-            .and_then(|t| Project::from_toml(&t).map_err(|e| e.to_string()))
-        {
+        match read_project(&path) {
             Ok(p) => {
                 self.path_text = path.display().to_string();
                 self.set_project(p, format!("Loaded {}", path.display()));
@@ -388,6 +590,7 @@ impl App {
         while let Ok(r) = self.worker.rx.try_recv() {
             if r.generation == self.generation {
                 self.results = r.results;
+                self.results_gen = r.generation;
                 self.last_solve_ms = r.elapsed.as_secs_f64() * 1e3;
                 self.solving = false;
                 self.solve_started = None;
@@ -395,7 +598,54 @@ impl App {
         }
     }
 
+    /// Constraint diagram with the collapsible "Explain this design" panel underneath.
+    fn diagram_tab(&mut self, ui: &mut egui::Ui) {
+        let sel = self.explain.selected.clone();
+        let avail = ui.available_height();
+        let open = self.explain.open;
+        let h = open.then(|| (avail * 0.52).max(260.0));
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                tab_diagram::diagram(
+                    ui,
+                    &self.results,
+                    self.units,
+                    &mut self.fleet,
+                    sel.as_deref(),
+                    h,
+                );
+                ui.add_space(8.0);
+                let r = egui::CollapsingHeader::new(RichText::new("Explain this design").strong())
+                    .open(Some(open))
+                    .show(ui, |ui| {
+                        if let Some((_, s)) = self.results.first() {
+                            tab_explain::show(
+                                &mut self.explain,
+                                ui,
+                                self.results_gen,
+                                &self.project,
+                                s,
+                                self.units,
+                            );
+                        }
+                    });
+                if r.header_response.clicked() {
+                    self.explain.open = !open;
+                }
+            });
+    }
+
     fn request_solve(&mut self) {
+        // Browser: keep the latest project in localStorage so a reload or a return visit restores it.
+        #[cfg(target_arch = "wasm32")]
+        {
+            let mut p = self.project.clone();
+            p.units = self.units;
+            if let Ok(t) = toml::to_string_pretty(&p) {
+                plat::web::local_set("avides.project", &t);
+            }
+        }
         self.generation += 1;
         self.worker.post(Request {
             generation: self.generation,
@@ -404,7 +654,7 @@ impl App {
         });
         self.solving = true;
         self.solve_started
-            .get_or_insert_with(std::time::Instant::now);
+            .get_or_insert_with(web_time::Instant::now);
         self.dirty = false;
     }
 
@@ -416,7 +666,7 @@ impl App {
                 #[cfg(any(windows, target_os = "macos"))]
                 {
                     if ui.button("Open…").clicked() {
-                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["toml"]).pick_file() {
+                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["avides", "acdx", "toml"]).pick_file() {
                             self.load(p);
                         }
                     }
@@ -433,9 +683,20 @@ impl App {
                         }
                     }
                     if ui.button("Save as…").clicked() {
-                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["toml"]).set_file_name("project.toml").save_file() {
+                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["avides", "acdx", "toml"]).set_file_name("project.toml").save_file() {
                             self.save(p);
                         }
+                    }
+                }
+                #[cfg(target_arch = "wasm32")]
+                {
+                    if ui.button("Open…").on_hover_text("Open a .acdx or .toml project from this device").clicked() {
+}
+                    if ui.button("Open…").on_hover_text("Open an .avides (or older .acdx / .toml) project from this device").clicked() {
+                        plat::web::pick(self.inbox.clone(), ui.ctx().clone(), &["avides", "acdx", "toml"]);
+                    }
+                    if ui.button("Save as…").on_hover_text("Download the project as an .avides file").clicked() {
+                        self.download_project();
                     }
                 }
                 if ui.button("Reset").on_hover_text("Reload the bundled example").clicked() {
@@ -455,9 +716,9 @@ impl App {
                         self.save(PathBuf::from(self.path_text.clone()));
                     }
                 });
-            } else {
+            } else if !plat::WEB {
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.toml").desired_width(if touch::is_touch() { ui.available_width() - 200.0 } else { 150.0 }));
+                ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.avides").desired_width(if touch::is_touch() { ui.available_width() - 200.0 } else { 150.0 }));
                 if ui.button("Load").clicked() && !self.path_text.is_empty() {
                     self.load(PathBuf::from(self.path_text.clone()));
                 }
@@ -657,6 +918,25 @@ impl App {
 }
 
 impl App {
+    fn learn_action(&mut self, a: tab_learn::Action, now: f64) {
+        use tab_learn::Action;
+        match a {
+            Action::Goto(g) => {
+                let t = goto_tab(g);
+                self.goto(t, now);
+            }
+            Action::Open(id) => match acd_core::learn::find(&id).map(|e| (e.load_project(), e)) {
+                Some((Ok(p), e)) => {
+                    self.path_text.clear();
+                    self.set_project(p, format!("Opened worked example: {}", e.title));
+                    self.goto(Tab::Diagram, now);
+                }
+                Some((Err(m), _)) => self.status = format!("Could not open example: {m}"),
+                None => self.status = format!("Unknown example {id}"),
+            },
+        }
+    }
+
     fn goto(&mut self, t: Tab, now: f64) {
         if t != self.tab {
             self.tab = t;
@@ -664,8 +944,35 @@ impl App {
         }
     }
 
+    /// Dropped project files and, without a saved choice, live changes of the system appearance.
+    fn system_events(&mut self, ctx: &egui::Context) {
+        if let Some(p) = ctx
+            .input(|i| {
+                i.raw
+                    .dropped_files
+                    .iter()
+                    .filter_map(|f| f.path.clone())
+                    .collect::<Vec<_>>()
+            })
+            .into_iter()
+            .find(|p| is_project_path(p))
+        {
+            self.load(p);
+        }
+        if self.follow_system {
+            if let Some(t) = ctx.system_theme() {
+                let dark = t == egui::Theme::Dark;
+                if dark != self.dark {
+                    self.dark = dark;
+                    theme::apply(ctx, dark);
+                }
+            }
+        }
+    }
+
     fn set_dark(&mut self, ctx: &egui::Context, dark: bool) {
         self.dark = dark;
+        self.follow_system = false;
         theme::apply(ctx, dark);
         theme::save_pref(dark);
     }
@@ -709,9 +1016,13 @@ impl App {
                         ui.label(RichText::new("AVIDES").strong().size(15.0));
                         ui.add_space(6.0);
                     }
-                    ui.add(
-                        egui::Label::new(RichText::new(&self.project.name).color(p.dim)).truncate(),
-                    );
+                    // Leave room for the buttons on the right; drop the name on very narrow screens.
+                    if ui.available_width() > 420.0 {
+                        ui.add(
+                            egui::Label::new(RichText::new(&self.project.name).color(p.dim))
+                                .truncate(),
+                        );
+                    }
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         // The optimizer needs Python, so it is a Mac/PC companion feature.
                         if !touch::forced() {
@@ -869,7 +1180,7 @@ impl App {
                 ui.horizontal_centered(|ui| {
                     ui.label(RichText::new(&self.status).small().color(p.dim));
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                        let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+                        let threads = crate::plat::threads();
                         let state = if self.solving {
                             "solving".to_string()
                         } else {
@@ -1042,15 +1353,32 @@ impl eframe::App for App {
                     "ACD_UI_FPS: {n} frames in {dt:.2} s = {:.1} fps",
                     *n as f64 / dt
                 );
-                *t0 = std::time::Instant::now();
+                *t0 = web_time::Instant::now();
                 *n = 0;
             }
             ctx.request_repaint_after(std::time::Duration::from_secs(1));
         }
         save_screenshots(ctx);
+        #[cfg(target_os = "macos")]
+        if let Some(menu) = &self.menu {
+            for a in menu.poll() {
+                self.menu_action(ctx, a);
+            }
+        }
+        self.system_events(ctx);
         self.shortcuts(ctx);
         let now = ctx.input(|i| i.time);
         self.poll_worker();
+        #[cfg(target_arch = "wasm32")]
+        {
+            let files: Vec<_> = self.inbox.lock().unwrap().drain(..).collect();
+            for (name, bytes) in files {
+                match Project::from_toml(&String::from_utf8_lossy(&bytes)) {
+                    Ok(p) => self.set_project(p, format!("Loaded {name}")),
+                    Err(e) => self.status = format!("Could not load {name}: {e}"),
+                }
+            }
+        }
         if let Some(n) = &mut self.selftest {
             if !self.results.is_empty() {
                 *n += 1;
@@ -1082,10 +1410,27 @@ impl eframe::App for App {
         let busy = self
             .solve_started
             .is_some_and(|t| t.elapsed().as_millis() > 120);
+        if tab_versions::shortcut_pressed(ctx) {
+            self.status = self
+                .versions
+                .quick_snapshot(&self.project, self.units, &self.path_text);
+        }
         if self.solving && !busy {
             ctx.request_repaint_after(std::time::Duration::from_millis(130));
         }
         help::show_guide(ctx, &mut self.help);
+        let here = match self.tab {
+            Tab::Overview => Some(tab_learn::Goto::Overview),
+            Tab::Editor => Some(tab_learn::Goto::Editor),
+            Tab::Requirements => Some(tab_learn::Goto::Requirements),
+            Tab::Diagram => Some(tab_learn::Goto::Diagram),
+            Tab::Optimizer => Some(tab_learn::Goto::Optimizer),
+            Tab::Report => Some(tab_learn::Goto::Report),
+            _ => None,
+        };
+        if let Some(a) = tab_learn::show_tutorial(ctx, &mut self.learn, here) {
+            self.learn_action(a, now);
+        }
         self.top_bar(ctx);
         let (clicked, strip) = self.tab_strip(ctx);
         if let Some(t) = clicked {
@@ -1103,9 +1448,14 @@ impl eframe::App for App {
 
         let p = theme::pal(ctx);
         let mut jump = None;
+        let mut learn_req = None;
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
+        let mut oml_apply: Option<Option<toml::Value>> = None;
         let mut suggested: Option<(Project, String)> = None;
-        let mut eta_apply: Option<f64> = None;
+        let mut eta_apply: Option<(f64, Vec<[f64; 2]>)> = None;
+        let mut loads_action: Option<tab_loads::Action> = None;
+        let mut versions_action: Option<tab_versions::Action> = None;
+        let mut unc_action = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
             let k = ((now - self.tab_since) / TAB_FADE_S).clamp(0.0, 1.0);
@@ -1113,7 +1463,7 @@ impl eframe::App for App {
                 ui.set_opacity((0.25 + 0.75 * theme::ease_out_cubic(k)) as f32);
                 ctx.request_repaint();
             }
-            if self.results.is_empty() && self.tab != Tab::Overview {
+            if self.results.is_empty() && self.tab != Tab::Overview && self.tab != Tab::Learn {
                 let w = ui.available_width();
                 theme::skeleton(ui, vec2(w, 40.0));
                 theme::skeleton(ui, vec2(w, (ui.available_height() - 20.0).max(80.0)));
@@ -1129,6 +1479,8 @@ impl eframe::App for App {
                         egui: ctx,
                         solve_ms: self.last_solve_ms,
                         solving: self.solving,
+                        project_path: (!self.path_text.is_empty())
+                            .then(|| std::path::Path::new(&self.path_text)),
                     };
                     jump = tab_overview::show(&mut self.overview, ui, &c).map(|r| match r {
                         tab_overview::TabRequest::Diagram => Tab::Diagram,
@@ -1141,13 +1493,16 @@ impl eframe::App for App {
                         self.dirty = true;
                     }
                 }
-                Tab::Diagram => tab_diagram::diagram(ui, &self.results, self.units),
+                Tab::Learn => {
+                    learn_req = tab_learn::show(&mut self.learn, ui);
+                }
+                Tab::Diagram => self.diagram_tab(ui),
                 Tab::Surface => {
                     theme::caption(ui, if touch::is_touch() { "Height and colour show the objective over wing loading and thrust or power loading; only feasible designs are drawn. Drag to rotate, pinch to zoom, tap to pick a design." } else { "Height and colour show the objective over wing loading and thrust or power loading; only feasible designs are drawn. Drag to rotate, scroll to zoom." }, "surface.reading");
                     let s = &self.results[0].1;
                     surface3d::show(ui, s, self.units, &mut self.view, &mut self.surface_pick);
                 }
-                Tab::Buildup => tab_diagram::buildup(ui, &self.results, self.units),
+                Tab::Buildup => tab_diagram::buildup(ui, &self.results, self.units, &mut self.fleet),
                 _ => {
                     let c = Ctx {
                         project: &self.project,
@@ -1157,9 +1512,14 @@ impl eframe::App for App {
                         egui: ctx,
                         solve_ms: self.last_solve_ms,
                         solving: self.solving,
+                        project_path: (!self.path_text.is_empty())
+                            .then(|| std::path::Path::new(&self.path_text)),
                     };
                     match self.tab {
                         Tab::Pareto => tab_pareto::show(&mut self.pareto, ui, &c),
+                        Tab::Sensitivity => tab_trades::show(&mut self.trades, ui, &c),
+                        Tab::Fleet => tab_fleet::show(&mut self.fleet, ui, &c),
+                        Tab::Uncertainty => unc_action = tab_uncertainty::show(&mut self.uncertainty, ui, &c),
                         Tab::Optimizer => tab_mdo::show(&mut self.mdo, ui, &c),
                         Tab::Tools => {
                             tab_tools::show(&mut self.tools, ui, &c);
@@ -1176,10 +1536,17 @@ impl eframe::App for App {
                                 eta_apply = Some(e);
                             }
                         }
+                        Tab::Layout => oml_apply = tab_oml::show(&mut self.oml, ui, &c),
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
+                        Tab::Versions => {
+                            let sol = self.results.first().map(|r| &r.1);
+                            versions_action = tab_versions::show(&mut self.versions, ui, &self.project, sol, self.units, &self.path_text);
+                        }
+                        Tab::Loads => loads_action = tab_loads::show(&mut self.loads, ui, &c),
                         Tab::Requirements => {
                             if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
                                 self.status = format!("Constraint '{name}' is in the Editor under Constraints.");
+                                tab_editor::focus_constraint(ui.ctx(), &name);
                                 jump = Some(Tab::Editor);
                             }
                         }
@@ -1191,24 +1558,56 @@ impl eframe::App for App {
         if let Some(t) = jump {
             self.goto(t, now);
         }
+        if let Some(a) = learn_req {
+            self.learn_action(a, now);
+        }
+        if let Some(tab_versions::Action::Restore { project, label }) = versions_action {
+            self.set_project(*project, format!("Restored version \"{label}\""));
+        }
+        if let Some(tab_uncertainty::Action::SetSpec(spec)) = unc_action {
+            if spec.write_to(&mut self.project).is_ok() {
+                self.status = "Uncertainty inputs stored in the project.".into();
+            }
+        }
+        if let Some(a) = loads_action {
+            self.status = tab_loads::apply(&mut self.project, a);
+        }
         if let Some((p, msg)) = suggested {
             self.project = p;
             self.status = msg;
             self.dirty = true;
         }
-        if let Some(e) = eta_apply {
-            if let acd_core::propulsion::Propulsion::Propeller { eta, .. } =
+        if let Some((e, curve)) = eta_apply {
+            if let acd_core::propulsion::Propulsion::Propeller { eta, eta_curve, .. } =
                 &mut self.project.propulsion
             {
-                *eta = (e * 1000.0).round() / 1000.0;
-                self.status = format!(
-                    "Propeller efficiency set to {:.3} from the propeller design",
-                    *eta
-                );
+                if curve.is_empty() {
+                    *eta = (e * 1000.0).round() / 1000.0;
+                    self.status = format!(
+                        "Propeller efficiency set to {:.3} from the propeller design",
+                        *eta
+                    );
+                } else {
+                    self.status = format!(
+                        "Propeller efficiency curve set ({} points) from the propeller design",
+                        curve.len()
+                    );
+                    *eta_curve = curve;
+                }
                 self.dirty = true;
             }
         }
+        if let Some(oml) = oml_apply {
+            self.project.oml = oml;
+            self.dirty = true;
+        }
         if let Some(polar) = cfd_apply {
+            self.versions.auto_snapshot(
+                &self.project,
+                self.units,
+                &self.path_text,
+                acd_versions::AutoReason::BulkEdit,
+            );
             self.status = format!(
                 "CFD polar applied: CD0 {:.4}, K1 {:.3}",
                 polar.cd0, polar.k1
@@ -1261,7 +1660,83 @@ fn save_screenshots(ctx: &egui::Context) {
     }
 }
 
+/// What the first command-line argument asks for.
+#[derive(Debug, PartialEq)]
+enum StartArg {
+    None,
+    Tab(Tab),
+    Project(PathBuf),
+}
+
+/// A tab name (used by the docs screenshots) or the path of a project file.
+fn startup_arg(arg: Option<&str>) -> StartArg {
+    let Some(a) = arg.filter(|a| !a.is_empty()) else {
+        return StartArg::None;
+    };
+    match a {
+        "overview" => StartArg::Tab(Tab::Overview),
+        "surface" => StartArg::Tab(Tab::Surface),
+        "buildup" => StartArg::Tab(Tab::Buildup),
+        "loads" => StartArg::Tab(Tab::Loads),
+        "pareto" => StartArg::Tab(Tab::Pareto),
+        "sensitivity" | "trades" => StartArg::Tab(Tab::Sensitivity),
+        "fleet" => StartArg::Tab(Tab::Fleet),
+        "versions" => StartArg::Tab(Tab::Versions),
+        "uncertainty" => StartArg::Tab(Tab::Uncertainty),
+        "mdo" => StartArg::Tab(Tab::Optimizer),
+        "tools" => StartArg::Tab(Tab::Tools),
+        "propeller" => StartArg::Tab(Tab::Propeller),
+        "report" => StartArg::Tab(Tab::Report),
+        "oml" | "layout" => StartArg::Tab(Tab::Layout),
+        "editor" => StartArg::Tab(Tab::Editor),
+        "requirements" => StartArg::Tab(Tab::Requirements),
+        "diagram" => StartArg::Tab(Tab::Diagram),
+        "learn" => StartArg::Tab(Tab::Learn),
+        p => StartArg::Project(PathBuf::from(p)),
+    }
+}
+
+fn is_project_path(p: &std::path::Path) -> bool {
+    p.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("toml"))
+}
+
+/// Outcome of the `ACD_UI_PROJECT` environment variable at startup.
+#[derive(Debug)]
+enum EnvProject {
+    Unset,
+    /// The project and a status-bar message.
+    Loaded(Box<Project>, String),
+    /// Why the file could not be used; the bundled example stays loaded.
+    Failed(String),
+}
+
+fn env_project(path: Option<&std::ffi::OsStr>) -> EnvProject {
+    let Some(path) = path else {
+        return EnvProject::Unset;
+    };
+    let p = std::path::Path::new(path);
+    match read_project(p) {
+        Ok(project) => EnvProject::Loaded(
+            Box::new(project),
+            format!("Loaded {} (ACD_UI_PROJECT)", p.display()),
+        ),
+        Err(e) => EnvProject::Failed(format!(
+            "ACD_UI_PROJECT {} could not be loaded, showing the bundled example instead: {}",
+            p.display(),
+            e.replace('\n', " ")
+        )),
+    }
+}
+
+fn read_project(path: &std::path::Path) -> Result<Project, String> {
+    std::fs::read_to_string(path)
+        .map_err(|e| e.to_string())
+        .and_then(|t| Project::from_toml(&t).map_err(|e| e.to_string()))
+}
+
 /// Desktop entry point (Windows, Linux, macOS).
+#[cfg(not(target_arch = "wasm32"))]
 pub fn run_native() -> eframe::Result {
     touch::init();
     let size = std::env::var("ACD_UI_SIZE")
@@ -1279,10 +1754,42 @@ pub fn run_native() -> eframe::Result {
             } else {
                 [900.0, 600.0]
             })
-            .with_title("AVIDES"),
+            .with_title("AVIDES")
+            .with_icon(app_icon()),
         ..Default::default()
     };
     eframe::run_native("acd-ui", opts, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+}
+
+/// Browser entry point: start the app on the `#acd_canvas` element of the host page.
+#[cfg(target_arch = "wasm32")]
+pub fn run_web() {
+    use eframe::wasm_bindgen::JsCast as _;
+    touch::init();
+    let window = web_sys::window().expect("window");
+    let canvas = window
+        .document()
+        .and_then(|d| d.get_element_by_id("acd_canvas"))
+        .and_then(|c| c.dyn_into::<web_sys::HtmlCanvasElement>().ok())
+        .expect("canvas #acd_canvas");
+    wasm_bindgen_futures::spawn_local(async move {
+        let r = eframe::WebRunner::new()
+            .start(
+                canvas,
+                eframe::WebOptions::default(),
+                Box::new(|cc| Ok(Box::new(App::new(cc)))),
+            )
+            .await;
+        if let Some(el) = web_sys::window()
+            .and_then(|w| w.document())
+            .and_then(|d| d.get_element_by_id("acd_loading"))
+        {
+            el.set_inner_html(&match r {
+                Ok(()) => String::new(),
+                Err(e) => format!("Could not start: {e:?}"),
+            });
+        }
+    });
 }
 
 #[cfg(feature = "touch")]
@@ -1308,4 +1815,80 @@ fn lslider(
         egui::Slider::new(v, range).clamping(egui::SliderClamping::Never),
     )
     .changed()
+}
+
+/// Window icon (256 px RGBA from `assets/icons`).
+#[cfg(not(target_arch = "wasm32"))]
+fn app_icon() -> egui::IconData {
+    egui::IconData {
+        rgba: include_bytes!("../../../assets/icons/icon-256.rgba").to_vec(),
+        width: 256,
+        height: 256,
+    }
+}
+
+#[cfg(test)]
+mod start_tests {
+    use super::*;
+
+    #[test]
+    fn bad_ui_project_is_reported_not_swallowed() {
+        let dir = std::env::temp_dir().join(format!("acd-ui-env-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // A fragment with only [loads] lacks the required tables (aero, propulsion, ...).
+        let frag = dir.join("fragment.toml");
+        std::fs::write(&frag, "name = \"x\"\n[loads]\nvc_eas_ms = 60.0\n").unwrap();
+        match env_project(Some(frag.as_os_str())) {
+            EnvProject::Failed(m) => {
+                assert!(
+                    m.contains("ACD_UI_PROJECT") && m.contains("fragment.toml"),
+                    "{m}"
+                );
+                assert!(m.contains("missing field `aero`"), "{m}");
+                assert!(m.contains("bundled example"), "{m}");
+            }
+            o => panic!("expected failure, got {o:?}"),
+        }
+        match env_project(Some(dir.join("nope.toml").as_os_str())) {
+            EnvProject::Failed(m) => assert!(m.contains("nope.toml"), "{m}"),
+            o => panic!("expected failure, got {o:?}"),
+        }
+        let ok = dir.join("ok.toml");
+        std::fs::write(&ok, include_str!("../../../examples/loads_light.toml")).unwrap();
+        match env_project(Some(ok.as_os_str())) {
+            EnvProject::Loaded(p, m) => {
+                assert!(p.loads.is_some());
+                assert!(m.starts_with("Loaded "), "{m}");
+            }
+            o => panic!("expected load, got {o:?}"),
+        }
+        assert!(matches!(env_project(None), EnvProject::Unset));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn argv_is_tab_or_path() {
+        assert_eq!(startup_arg(None), StartArg::None);
+        assert_eq!(startup_arg(Some("")), StartArg::None);
+        assert_eq!(startup_arg(Some("surface")), StartArg::Tab(Tab::Surface));
+        assert_eq!(
+            startup_arg(Some("/tmp/a.toml")),
+            StartArg::Project(PathBuf::from("/tmp/a.toml"))
+        );
+    }
+
+    #[test]
+    fn only_toml_files_are_projects() {
+        assert!(is_project_path(std::path::Path::new("x/Fighter.TOML")));
+        assert!(!is_project_path(std::path::Path::new("x/notes.txt")));
+        assert!(!is_project_path(std::path::Path::new("x/toml")));
+    }
+
+    #[test]
+    fn bundled_example_reads() {
+        let d = std::env::temp_dir().join("acd_start_test.toml");
+        std::fs::write(&d, EXAMPLE).unwrap();
+        assert!(read_project(&d).is_ok());
+        assert!(read_project(std::path::Path::new("/no/such.toml")).is_err());
+    }
 }

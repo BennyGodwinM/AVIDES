@@ -15,6 +15,7 @@ them. The site lives at <https://bennygodwinm.github.io/AVIDES/>.
 | Constraint diagram (Diagram) tab | `getting-started/tour.html#tab-constraint-diagram` and `workflow/reading-results.html` |
 | 3D weight surface tab | `getting-started/tour.html#tab-3d-weight-surface` and `theory/sizing.html` |
 | Buildup tab | `getting-started/tour.html#tab-buildup` and `workflow/reading-results.html#the-buildup` |
+| Loads and structures tab | `reference/ui.html#loads-and-structures-tab` |
 | Units drop-down | `reference/parameters.html#help-units` |
 | Minimize drop-down | `reference/parameters.html#help-objective` |
 | Trade study tab | `getting-started/tour.html#tab-trade-study` and `workflow/optimizing.html` |
@@ -25,6 +26,7 @@ them. The site lives at <https://bennygodwinm.github.io/AVIDES/>.
 | Program cost (Editor) | `workflow/program-cost.html` |
 | Technology and weight margin (Editor) | `workflow/technology-factors.html` |
 | Climb gradient, Balanced field constraints | `theory/far-constraints.html` |
+| Aircraft database tab, Historical aircraft overlay, Design vs historical aircraft card | `workflow/aircraft-database.html` |
 | Tools tab | `getting-started/tour.html#tab-tools` and `external-tools/index.html` |
 | Reports tab | `getting-started/tour.html#tab-reports` and `workflow/reports.html` |
 | Guide window | `getting-started/tour.html#in-app-help` |

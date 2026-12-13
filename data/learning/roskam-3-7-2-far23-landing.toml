@@ -1,0 +1,34 @@
+id = "roskam-3-7-2-far23-landing"
+title = "FAR 23 landing: wing loading for three CL max values"
+source = "Roskam, Airplane Design Part I: Preliminary Sizing of Airplanes (DARcorporation, 1985)"
+chapter = "Chapter 3, Sec. 3.7, landing sizing for the twin-engine propeller airplane"
+pages = "pp. 171-172"
+given = [
+  "Landing stall speed 75.2 kt (approach 1.3 Vs)",
+  "Landing weight 0.95 of takeoff weight",
+  "CL max 1.7, 2.0 and 2.3",
+]
+published = "(W/S)_TO = 20.2 CL max, giving 34.3, 40.4 and 46.5 lbf/ft2 (p. 172)."
+look_at = "The limit scales with CL max: compare the three vertical lines, and see why high-lift devices buy wing loading."
+project = "roskam-3-7-2-far23-landing.project.toml"
+
+[[check]]
+label = "W/S limit, CL max 1.7 (psf)"
+kind = "max_wing_loading"
+constraint = "Landing CLmax 1.7"
+book = 34.3
+tol = 0.006
+
+[[check]]
+label = "W/S limit, CL max 2.0 (psf)"
+kind = "max_wing_loading"
+constraint = "Landing CLmax 2.0"
+book = 40.4
+tol = 0.006
+
+[[check]]
+label = "W/S limit, CL max 2.3 (psf)"
+kind = "max_wing_loading"
+constraint = "Landing CLmax 2.3"
+book = 46.5
+tol = 0.006

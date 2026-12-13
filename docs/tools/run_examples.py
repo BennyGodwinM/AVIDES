@@ -42,7 +42,8 @@ def main() -> int:
     GEN.mkdir(parents=True)
 
     run([acd, "--help"], GEN / "cli" / "acd-help.txt")
-    for sub in ("run", "check", "example", "pareto", "classes", "new", "tools", "mdo", "engine"):
+    for sub in ("run", "check", "example", "pareto", "trade", "classes", "new", "tools", "mdo", "engine"):
+    for sub in ("run", "check", "example", "pareto", "classes", "new", "tools", "oml", "mdo", "engine"):
         run([acd, sub, "--help"], GEN / "cli" / f"acd-{sub}-help.txt")
     run([mdo, "--help"], GEN / "cli" / "acd-mdo-help.txt")
     eng = run([mdo, "engine"])
@@ -112,6 +113,10 @@ def main() -> int:
     run([acd, "new", "--class", "trainer", "--payload", "400 kg", "--range", "500 nmi", "--name", "My trainer", "--out", "docs/_generated/short/variants/my-trainer.toml"])
     run([acd, "run", "docs/_generated/short/variants/my-trainer.toml"], GEN / "short" / "my-trainer.txt")
     run([acd, "pareto", "examples/fighter.toml", "--objectives", "w0,thrust", "--sweep", "0"], GEN / "short" / "pareto-rust.txt")
+    (GEN / "trades").mkdir(exist_ok=True)
+    run([acd, "trades", "tornado", "examples/fighter.toml"], GEN / "trades" / "tornado.txt")
+    run([acd, "trades", "growth", "examples/fighter.toml"], GEN / "trades" / "growth.txt")
+    run([acd, "trades", "carpet", "examples/fighter.toml", "--a", "design.ws:-20%:+20%:3", "--b", "design.loading:-30%:+30%:3", "--x", "ws", "--y", "loading"], GEN / "trades" / "carpet.txt")
     run([mdo, "run", "examples/mdo_geometry_fighter.toml"], GEN / "short" / "geometry.txt")
     run([acd, "tools", "detect"], GEN / "short" / "tools-detect.txt")
 
@@ -131,6 +136,9 @@ def main() -> int:
     for r in rows(GEN / "short" / "param-out" / "mdo_parametric.csv"):
         out.append(f"  {float(r['value_si']):.3f}   {float(r['w0']) / lb:>18,.0f}   {float(r['ws']) / psf:>9.1f}   {float(r['loading']):.3f}")
     (GEN / "short" / "param-table.txt").write_text("\n".join(out) + "\n", encoding="utf-8")
+    import oml_report
+
+    oml_report.main()
     return 0
 
 

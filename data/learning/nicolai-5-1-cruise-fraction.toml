@@ -1,0 +1,22 @@
+id = "nicolai-5-1-cruise-fraction"
+title = "Lightweight fighter: cruise fuel fraction (Breguet)"
+source = "Nicolai and Carichner, Fundamentals of Aircraft and Airship Design, Vol. 1: Aircraft Design (AIAA, 2010)"
+chapter = "Chapter 5, Example 5.1 Advanced Composite Lightweight Fighter"
+pages = "pp. 134-138"
+given = [
+  "Cruise out 250 nmi at Mach 0.9, 36 000 ft, TSFC 0.93 1/h",
+  "L/D = 9 at CL = 0.4 (CD0 = 0.016)",
+  "Wing loading set by CL = 0.4 at that condition (107.7 lbf/ft2)",
+]
+published = "W3/W4 = 1.05, so W4/W3 = 0.9524 for the cruise leg."
+look_at = "Edit the cruise range or TSFC in the Editor and watch the fuel fraction move; the check flies this one leg alone at beta = 1, as the book does."
+project = "nicolai-5-1-cruise-fraction.project.toml"
+
+[[check]]
+label = "Cruise W4/W3"
+kind = "mission_fraction"
+constraint = ""
+segment = "Cruise out"
+ws_psf = 107.66442
+book = 0.9523809523809523
+tol = 0.003

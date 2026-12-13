@@ -216,3 +216,53 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
         }
     }
 }
+
+/// `acd aeroelastics --aswing`: run the ASWING hook on the sized project and fold its
+/// flutter/divergence speeds (m/s EAS, read through `[[tools.aswing.scan]]` rules named
+/// `flutter_speed_ms` / `divergence_speed_ms`) into the aeroelastics margin. A missing
+/// executable, an incomplete setup or a run without such a number leaves the closed-form result
+/// untouched and adds a note; nothing is guessed.
+pub fn aswing_margin(
+    project: &std::path::Path,
+    sol: &acd_core::Solution,
+    mut r: acd_core::aeroelastics::AeroelasticsResult,
+) -> Result<acd_core::aeroelastics::AeroelasticsResult, String> {
+    let text = std::fs::read_to_string(project)
+        .map_err(|e| format!("cannot read {}: {e}", project.display()))?;
+    let p = Project::from_toml(&text).map_err(|e| e.to_string())?;
+    let settings = ToolSettings::from_project_toml(&text).map_err(|e| e.to_string())?;
+    let mut model =
+        AircraftModel::from_solution(&p.name, sol, &settings.inputs).map_err(|e| e.to_string())?;
+    model.vd_eas_ms = Some(r.vd_eas_ms);
+    let res = match run_blocking(
+        ToolId::Aswing,
+        &model,
+        &settings,
+        &AtomicBool::new(false),
+        |e| {
+            if let RunEvent::StepStarted(s) = e {
+                eprintln!("running {s} ...");
+            }
+        },
+    ) {
+        Ok(res) => res,
+        Err(e) => {
+            let msg = format!("ASWING not used: {e}");
+            eprintln!("{msg}");
+            r.notes.push(msg);
+            return Ok(r);
+        }
+    };
+    if res.flutter_speed_ms.is_none() && res.divergence_speed_ms.is_none() {
+        r.notes.push(
+            "ASWING ran but no flutter_speed_ms / divergence_speed_ms scan rule matched its output"
+                .into(),
+        );
+        return Ok(r);
+    }
+    r.notes.push(format!(
+        "ASWING speeds are read as m/s EAS from your scan rules ({})",
+        res.workdir.display()
+    ));
+    Ok(r.with_external("ASWING", res.flutter_speed_ms, res.divergence_speed_ms))
+}

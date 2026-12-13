@@ -101,6 +101,8 @@ struct Ctx<'a> {
     gear_hint: Option<(f64, f64)>,
     /// Blended wing body planform (layouts.rs).
     bwb: Option<layouts::BwbPlan>,
+    /// Rotors from `[oml.rotorcraft]` (rotors.rs).
+    rc: Option<crate::rotors::RotorPlan>,
 }
 
 #[derive(Clone, Debug)]
@@ -554,6 +556,18 @@ pub fn design(inp: &OmlInputs) -> Design {
         (_, AircraftClass::JetFighter) if eng.n >= 2 => 2,
         _ => 1,
     });
+    let rc = match &o.rotorcraft {
+        Some(p) => match crate::rotors::RotorPlan::new(p) {
+            Ok(plan) => Some(plan),
+            Err(e) => {
+                notes.push(format!(
+                    "{e}; the rotors come from the class tables instead."
+                ));
+                None
+            }
+        },
+        None => None,
+    };
     let mut ctx = Ctx {
         inp,
         wp,
@@ -570,17 +584,26 @@ pub fn design(inp: &OmlInputs) -> Design {
         notes: notes.clone(),
         gear_hint: None,
         bwb,
+        rc,
     };
     let _ = (n_rot, rotor_r);
 
     let l = ctx.fuse.len;
+    // The area rule waists the fuselage after assembly and moves the neutral point a little, so
+    // the wing bisection below evaluates the airframe with the waist already applied.
+    let area_rule_on = o.area_rule.unwrap_or(inp.mach_max >= 0.95);
+    let build = |ctx: &Ctx, xw: f64| -> (Built, Option<arearule::AreaRuleResult>) {
+        let mut b = assemble(ctx, xw);
+        let r = area_rule_on.then(|| arearule::apply(&mut b.airframe, inp.wing_area));
+        (b, r)
+    };
     let mut xw = 0.4 * l;
     let (mut flo, mut fhi) = (0.0, 0.0);
     for _pass in 0..4 {
         let (mut lo, mut hi) = layouts::xw_range(layout, l).unwrap_or((0.12 * l, 0.80 * l));
         let ctx_ref = &ctx;
         let eval = |xw: f64| -> f64 {
-            let b = assemble(ctx_ref, xw);
+            let (b, _) = build(ctx_ref, xw);
             metrics(ctx_ref, &b.airframe, &b).margin_aft - ctx_ref.sm_target
         };
         flo = eval(lo);
@@ -601,7 +624,7 @@ pub fn design(inp: &OmlInputs) -> Design {
             0.5 * (lo + hi)
         };
         // Gear for this wing position, to feed the next pass.
-        let b = assemble(&ctx, xw);
+        let (b, _) = build(&ctx, xw);
         let m = metrics(&ctx, &b.airframe, &b);
         let fus = b.airframe.fuselage().unwrap().clone();
         let (legs, _) = gear::place(&GearInput {
@@ -624,7 +647,7 @@ pub fn design(inp: &OmlInputs) -> Design {
             break;
         }
     }
-    let mut built = assemble(&ctx, xw);
+    let (mut built, ar_applied) = build(&ctx, xw);
     let mut notes = ctx.notes.clone();
     notes.extend(built.layout_notes.iter().cloned());
     if flo >= 0.0 {
@@ -634,13 +657,8 @@ pub fn design(inp: &OmlInputs) -> Design {
         notes.push("Static margin below the target even with the wing at its aft limit (80 % of the fuselage length): enlarge the tail or move mass aft.".into());
     }
     // Area rule for transonic and supersonic designs.
-    let area_rule_on = o.area_rule.unwrap_or(inp.mach_max >= 0.95);
-    let mut ar_result = None;
-    if area_rule_on {
-        ar_result = Some(arearule::apply(&mut built.airframe, inp.wing_area));
-    } else {
-        ar_result = Some(arearule::analyze(&built.airframe, inp.wing_area));
-    }
+    let ar_result =
+        Some(ar_applied.unwrap_or_else(|| arearule::analyze(&built.airframe, inp.wing_area)));
     let m = metrics(&ctx, &built.airframe, &built);
     // Landing gear (needs the CG range).
     let fus = built.airframe.fuselage().unwrap().clone();
@@ -1226,7 +1244,33 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
             sections,
         }
     };
-    if tilt {
+    let mut rc_cruise: Vec<Rotor> = Vec::new();
+    if let Some(plan) = &ctx.rc {
+        let fus_half_max = body.max_width() / 2.0;
+        let placed = crate::rotors::place(
+            plan,
+            &af.surfaces[0],
+            fus_half_max,
+            l,
+            body.at(l - 0.01).zc,
+            body.at(0.01).zc,
+        );
+        layout_notes.extend(placed.notes.iter().cloned());
+        let w0_n = inp.w0 * G;
+        let mut all = placed.lift_tilt.clone();
+        all.extend(placed.cruise.iter().cloned());
+        layout_notes.extend(crate::rotors::notes(
+            plan,
+            &all,
+            &af.surfaces[0],
+            fus_half_max,
+            w0_n,
+        ));
+        af.rotors.extend(placed.lift_tilt);
+        bodies.extend(placed.bodies);
+        engine_cgs.extend(placed.engine_cgs);
+        rc_cruise = placed.cruise;
+    } else if tilt {
         // Rotors at the wing tips, hover axis up, cruise axis forward.
         let tip = af.surfaces[0].sections.last().unwrap().clone();
         let y_hub = (fus_half(xw) + 1.15 * rotor_r).max(semi * 0.98);
@@ -1263,6 +1307,10 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                 axis_hover: [0.0, 0.0, 1.0],
                 axis_cruise: [1.0, 0.0, 0.0],
                 tilt_deg: 90.0,
+                pivot: None,
+                tilt_axis: None,
+                tilt_range_deg: None,
+                stowed_in_cruise: false,
             });
             engine_cgs.push((x_hub + 1.0 * nz, sg * y_hub, z_hub));
         }
@@ -1339,11 +1387,16 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                     axis_hover: [0.0, 0.0, 1.0],
                     axis_cruise: [0.0, 0.0, 1.0],
                     tilt_deg: 0.0,
+                    pivot: None,
+                    tilt_axis: None,
+                    tilt_range_deg: None,
+                    stowed_in_cruise: false,
                 });
             }
         }
     }
-    if !tilt {
+    let rc_tilt = ctx.rc.as_ref().is_some_and(|p| p.n_tilt > 0);
+    if !tilt && !rc_tilt {
         match eng.mount {
             EngineMount::Buried => {
                 let x0 = fp.engine_x0;
@@ -1466,6 +1519,10 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                             axis_hover: [1.0, 0.0, 0.0],
                             axis_cruise: [1.0, 0.0, 0.0],
                             tilt_deg: 90.0,
+                            pivot: None,
+                            tilt_axis: None,
+                            tilt_range_deg: None,
+                            stowed_in_cruise: false,
                         });
                     }
                 }
@@ -1513,6 +1570,10 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                         axis_hover: [1.0, 0.0, 0.0],
                         axis_cruise: [1.0, 0.0, 0.0],
                         tilt_deg: 90.0,
+                        pivot: None,
+                        tilt_axis: None,
+                        tilt_range_deg: None,
+                        stowed_in_cruise: false,
                     });
                 }
                 engine_cgs.push((0.45 * eng.length, 0.0, 0.0));
@@ -1528,11 +1589,20 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                         axis_hover: [-1.0, 0.0, 0.0],
                         axis_cruise: [-1.0, 0.0, 0.0],
                         tilt_deg: 90.0,
+                        pivot: None,
+                        tilt_axis: None,
+                        tilt_range_deg: None,
+                        stowed_in_cruise: false,
                     });
                 }
                 engine_cgs.push((l - 0.5 * eng.length, 0.0, 0.0));
             }
         }
+    }
+    // Cruise propellers of the rotorcraft data replace the engine propellers.
+    if !rc_cruise.is_empty() {
+        af.rotors.retain(|r| r.kind != RotorKind::Propeller);
+        af.rotors.extend(rc_cruise);
     }
     // Twin booms from the wing to the tail.
     if twin_boom {

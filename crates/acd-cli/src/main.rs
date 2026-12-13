@@ -7,6 +7,9 @@ mod oml_cmd;
 mod pareto_cmd;
 mod prop_cmd;
 mod tools_cmd;
+mod trade_cmd;
+mod trades_cmd;
+mod uncertainty_cmd;
 mod versions_cmd;
 use clap::{Parser, Subcommand, ValueEnum};
 use std::{fs, path::PathBuf, process::ExitCode};
@@ -29,6 +32,12 @@ enum Units {
 }
 
 #[derive(Clone, Copy, ValueEnum)]
+enum ComplianceSort {
+    Project,
+    Margin,
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
 enum ComplianceFormat {
     Text,
     Csv,
@@ -56,6 +65,9 @@ enum Cmd {
         /// Write the full engineering design report (HTML with contents, LaTeX source, PDF and an Excel data workbook) to --out (default ./report).
         #[arg(long)]
         full: bool,
+        /// Add the sensitivity tornado and growth factors (acd trades) to the PDF/XLSX reports.
+        #[arg(long)]
+        trades: bool,
     },
     /// Size a rotorcraft, tiltrotor, lift+cruise or multicopter project (vertical lift).
     Vtol {
@@ -97,6 +109,8 @@ enum Cmd {
     },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
+    /// Requirements trades: cost in weight, fuel, area, thrust of changing one requirement.
+    Trade(trade_cmd::TradeArgs),
     /// First-look community noise and emissions (CO2, LTO NOx, jet/propeller noise); report only.
     Environment { project: PathBuf },
     /// Report-only subsystems first look from the `[subsystems]` table: fuel, electrical and hydraulic budgets, thermal.
@@ -115,6 +129,9 @@ enum Cmd {
         /// Display units for the text format (CSV and JSON are always SI).
         #[arg(long, value_enum)]
         units: Option<Units>,
+        /// Row order: `project` keeps the constraint order, `margin` lists the tightest requirement first.
+        #[arg(long, value_enum, default_value = "project")]
+        sort: ComplianceSort,
     },
     /// Flight loads: V-n (maneuver and gust) envelope at the sized design point, from the project's `[loads]` table.
     Loads {
@@ -130,10 +147,50 @@ enum Cmd {
         #[arg(long)]
         json: Option<PathBuf>,
     },
+    /// Aeroelastics first look: wing divergence and flutter-speed margin against VD, from the project's `[aeroelastics]` table.
+    Aeroelastics {
+        project: PathBuf,
+        /// Also write the result as JSON to this file.
+        #[arg(long)]
+        json: Option<PathBuf>,
+        /// Run ASWING (when found) and compare its flutter/divergence speeds with the margin.
+        /// Needs `[tools.aswing] commands` and scan rules `flutter_speed_ms` (m/s EAS); see docs.
+        #[arg(long)]
+        aswing: bool,
+    },
     /// Check a project file without solving it.
     Check { project: PathBuf },
+    /// Explain the design point in plain words: active requirements, the cost of each, what pins W/S, and ranked levers.
+    Explain {
+        project: PathBuf,
+        /// Display units (default: the project's own setting).
+        #[arg(long, value_enum)]
+        units: Option<Units>,
+        /// Print the explanation as JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Explain an optimizer result (`acd mdo --json > result.json`): bounds hit, active constraints and their cost, and suggestions.
+    ExplainMdo {
+        /// Result JSON from `acd mdo --json`.
+        result: PathBuf,
+        /// Project file: compare against its constraint-diagram design point.
+        #[arg(long)]
+        project: Option<PathBuf>,
+        /// Print the explanation as JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Print the bundled example project to stdout.
     Example,
+    /// List the worked textbook examples; with an id, write its project file and print our result against the book's.
+    Learn {
+        /// Example id (see `acd learn`).
+        id: Option<String>,
+        /// Project file to write (default: ./<id>.toml).
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
     /// Check GitHub Releases for a newer version; with --install, download, verify and install it.
     Update {
         /// Download, verify (SHA256SUMS) and install the new version after showing the release notes.
@@ -185,6 +242,10 @@ enum Cmd {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Sensitivity tornado, carpet plots, growth factors and DOE sweeps.
+    Trades(trades_cmd::TradesArgs),
+    /// Uncertainty analysis: seeded Monte Carlo / Latin hypercube over the project's `[uncertainty]` inputs, feasibility of a fixed design and the robust design point.
+    Uncertainty(uncertainty_cmd::UncertaintyArgs),
     /// Design snapshots (`<project>.acd-snapshots/`): save, list, show, restore, delete.
     Snapshot(versions_cmd::SnapshotArgs),
     /// Compare two project files or snapshots (`a.toml` or `project.toml@name`): inputs, results, causes.
@@ -208,6 +269,8 @@ enum Cmd {
     Tools(tools_cmd::ToolsArgs),
     /// Propeller design (Adkins-Liebeck), BEMT analysis, efficiency map and noise from a prop.toml.
     Prop(prop_cmd::PropArgs),
+    /// Run XFOIL at several Reynolds numbers and write the polar files a prop.toml `[airfoil] polar_files` reads.
+    PropPolars(prop_cmd::PolarsArgs),
     /// Gradient-based optimization with the OpenMDAO engine (needs Python; see `acd engine`).
     Mdo(acd_mdo::cli::MdoArgs),
     /// Run an OpenMDAO analysis tool (OpenAeroStruct, ...) on a project; `acd analyze --list` shows them.
@@ -290,12 +353,62 @@ fn main() -> ExitCode {
     }
 }
 
+fn learn_cmd(id: Option<String>, out: Option<PathBuf>) -> Result<(), String> {
+    let Some(id) = id else {
+        for e in acd_core::learn::examples() {
+            println!("{:<26} {}", e.id, e.title);
+            println!("{:<26} {}, {}, {}", "", e.source, e.chapter, e.pages);
+        }
+        println!("\nRun `acd learn <id>` to write the project file and compare with the book.");
+        return Ok(());
+    };
+    let e = acd_core::learn::find(&id)
+        .ok_or_else(|| format!("unknown example '{id}' (run `acd learn`)"))?;
+    let path = out.unwrap_or_else(|| PathBuf::from(format!("{}.toml", e.id)));
+    fs::write(&path, e.project_text())
+        .map_err(|err| format!("cannot write {}: {err}", path.display()))?;
+    println!("{}\n{}, {}, {}", e.title, e.source, e.chapter, e.pages);
+    println!("Given:");
+    for g in &e.given {
+        println!("  - {g}");
+    }
+    println!("Published: {}", e.published);
+    println!("Look at: {}", e.look_at);
+    println!(
+        "\n{:<26} {:>10} {:>10} {:>8} {:>6}",
+        "check", "ours", "book", "error", ""
+    );
+    let mut ok = true;
+    for r in e.compare()? {
+        ok &= r.pass;
+        println!(
+            "{:<26} {:>10.4} {:>10.4} {:>7.2}% {:>6}",
+            r.label,
+            r.ours,
+            r.book,
+            r.rel_err * 100.0,
+            if r.pass { "ok" } else { "OFF" }
+        );
+    }
+    println!(
+        "\nwrote {}; open it with `acd run {}` or in the app",
+        path.display(),
+        path.display()
+    );
+    if ok {
+        Ok(())
+    } else {
+        Err("a check is outside its tolerance".into())
+    }
+}
+
 fn run(cli: Cli) -> Result<(), String> {
     match cli.cmd {
         Cmd::Example => {
             print!("{}", include_str!("../../../examples/fighter.toml"));
             Ok(())
         }
+        Cmd::Learn { id, out } => learn_cmd(id, out),
         Cmd::Update {
             install,
             startup_check,
@@ -415,6 +528,8 @@ fn run(cli: Cli) -> Result<(), String> {
             Ok(())
         }
         Cmd::Pareto(a) => pareto_cmd::run(a),
+        Cmd::Trades(a) => trades_cmd::run(a),
+        Cmd::Trade(a) => trade_cmd::run(a),
         Cmd::Fleet(a) => fleet_cmd::run(a),
         Cmd::Loads { project, json } => {
             let p = load(&project)?;
@@ -493,7 +608,13 @@ fn run(cli: Cli) -> Result<(), String> {
                 w.span_m, w.root_chord_m, w.root_moment_limit_nm
             );
             println!("          root cap area {:.1} cm2 each; bending material {:.1} kg; box x{:.2} = {:.1} kg", w.root_cap_area_m2 * 1.0e4, w.bending_material_kg, spec.wing_non_optimum_factor, w.box_kg);
+            if spec.torsion {
+                println!("          torsion: root torque {:.0} N m (limit, critical case); spar webs {:.1} kg, extra cover skin {:.1} kg (added to the box unfactored)", w.root_torque_limit_nm, w.web_kg, w.torsion_skin_kg);
+            }
             if let Some(f) = &r.fuselage {
+                if f.vtail_load_n > 0.0 {
+                    println!("  fuselage  vertical tail load {:.0} N (Cn 0.45), side-load shell thickness {:.2} mm", f.vtail_load_n, f.t_vtail_mm);
+                }
                 println!("  fuselage  t bending {:.2} mm, t pressure {:.2} mm -> {:.2} mm ({}); shell {:.1} kg", f.t_bending_mm, f.t_pressure_mm, f.t_used_mm, f.governs, f.shell_kg);
             }
             println!(
@@ -513,10 +634,110 @@ fn run(cli: Cli) -> Result<(), String> {
             }
             Ok(())
         }
+        Cmd::Aeroelastics {
+            project,
+            json,
+            aswing,
+        } => {
+            let p = load(&project)?;
+            let spec = p
+                .aeroelastics
+                .clone()
+                .ok_or("the project has no [aeroelastics] table (needs torsion_frequency_hz)")?;
+            let sol = solve(&p);
+            let d = sol
+                .design
+                .as_ref()
+                .ok_or("no feasible design point for the aeroelastics check")?;
+            let vd_loads = match &p.loads {
+                Some(l) => {
+                    let w = d.sized.w0 * acd_core::atmosphere::G0;
+                    Some(l.vn(w, d.wing_area, p.aero.cl_max_clean, 0.8)?.vd)
+                }
+                None => None,
+            };
+            let mut r = spec.evaluate(d.sized.w0, d.wing_area, vd_loads)?;
+            if aswing {
+                r = tools_cmd::aswing_margin(&project, &sol, r)?;
+            }
+            println!(
+                "Aeroelastics for '{}' (W0 = {:.0} kg, S = {:.2} m2, b = {:.2} m); VD = {:.1} m/s EAS, required {:.1} m/s ({:.2} x VD)",
+                p.name, d.sized.w0, d.wing_area, r.span_m, r.vd_eas_ms, r.required_eas_ms, spec.margin_factor
+            );
+            if let Some(x) = r.frequency_ratio_bending_to_torsion {
+                println!("  frequency ratio bending/torsion = {x:.2}");
+            }
+            if let Some(v) = &r.divergence {
+                println!(
+                    "  divergence  q_D = {:.0} Pa, V_D = {:.1} m/s EAS = {:.2} x VD  [{}]",
+                    v.q_divergence_pa,
+                    v.v_divergence_eas_ms,
+                    v.ratio_to_vd,
+                    if v.meets_requirement {
+                        "ok"
+                    } else {
+                        "BELOW requirement"
+                    }
+                );
+            }
+            if let Some(f) = &r.flutter {
+                println!(
+                    "  flutter     b_s = {:.3} m, mu (sea level) = {:.1}, FSI required = {:.3}",
+                    f.root_semichord_m, f.mass_ratio_at_sea_level, f.fsi_required
+                );
+                if let (Some(v), Some(x), Some(ok)) =
+                    (f.v_flutter_eas_ms, f.ratio_to_vd, f.meets_requirement)
+                {
+                    println!(
+                        "              FSI given {:.3}: V_f = {:.1} m/s EAS = {:.2} x VD  [{}]",
+                        f.fsi_given.unwrap_or(0.0),
+                        v,
+                        x,
+                        if ok { "ok" } else { "BELOW requirement" }
+                    );
+                }
+            }
+            if let Some(x) = &r.external {
+                let line = |what: &str, v: Option<f64>, ratio: Option<f64>, ok: Option<bool>| {
+                    if let (Some(v), Some(q), Some(ok)) = (v, ratio, ok) {
+                        println!(
+                            "  {} {what} V = {v:.1} m/s EAS = {q:.2} x VD  [{}]",
+                            x.source,
+                            if ok { "ok" } else { "BELOW requirement" }
+                        );
+                    }
+                };
+                line(
+                    "flutter  ",
+                    x.v_flutter_eas_ms,
+                    x.flutter_ratio_to_vd,
+                    x.flutter_meets_requirement,
+                );
+                line(
+                    "divergence",
+                    x.v_divergence_eas_ms,
+                    x.divergence_ratio_to_vd,
+                    x.divergence_meets_requirement,
+                );
+            }
+            for n in &r.notes {
+                println!("  note: {n}");
+            }
+            if let Some(f) = json {
+                fs::write(
+                    &f,
+                    serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?,
+                )
+                .map_err(|e| format!("cannot write {}: {e}", f.display()))?;
+            }
+            Ok(())
+        }
         Cmd::Tools(a) => tools_cmd::run(a),
+        Cmd::Uncertainty(a) => uncertainty_cmd::run(a),
         Cmd::Snapshot(a) => versions_cmd::run_snapshot(a),
         Cmd::Diff(a) => versions_cmd::run_diff(a),
         Cmd::Prop(a) => prop_cmd::run(a),
+        Cmd::PropPolars(a) => prop_cmd::run_polars(a),
         Cmd::Import { file, out, scale } => import_cmd(&file, out, scale),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Analyze(a) => acd_mdo::cli::run_analyze(a),
@@ -596,10 +817,14 @@ fn run(cli: Cli) -> Result<(), String> {
             project,
             format,
             units,
+            sort,
         } => {
             let p = load(&project)?;
             let sol = solve(&p);
-            let rows = acd_core::compliance::matrix(&p, &sol);
+            let mut rows = acd_core::compliance::matrix(&p, &sol);
+            if matches!(sort, ComplianceSort::Margin) {
+                acd_core::compliance::sort_by_margin(&mut rows);
+            }
             let (met, total) = acd_core::compliance::tally(&rows);
             match format {
                 ComplianceFormat::Json => {
@@ -794,6 +1019,62 @@ fn run(cli: Cli) -> Result<(), String> {
             );
             Ok(())
         }
+        Cmd::Explain {
+            project,
+            units,
+            json,
+        } => {
+            let p = load(&project)?;
+            let u = match units {
+                Some(Units::Si) => UnitSystem::Si,
+                Some(Units::Imperial) => UnitSystem::Imperial,
+                None => p.units,
+            };
+            let s = solve(&p);
+            let e = acd_core::explain::explain(&p, &s, u)
+                .ok_or("no feasible design point to explain: run `acd run` for the reason")?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&e).map_err(|e| e.to_string())?
+                );
+            } else {
+                print!("{}", acd_core::explain::to_text(&e, u));
+            }
+            Ok(())
+        }
+        Cmd::ExplainMdo {
+            result,
+            project,
+            json,
+        } => {
+            let text = std::fs::read_to_string(&result)
+                .map_err(|e| format!("cannot read {}: {e}", result.display()))?;
+            let r: serde_json::Value = serde_json::from_str(&text)
+                .map_err(|e| format!("{} is not valid JSON: {e}", result.display()))?;
+            let pt = match project {
+                Some(path) => {
+                    let s = solve(&load(&path)?);
+                    s.design
+                        .as_ref()
+                        .map(|d| acd_core::explain_mdo::DiagramPoint {
+                            ws: d.ws,
+                            loading: d.loading,
+                        })
+                }
+                None => None,
+            };
+            let e = acd_core::explain_mdo::explain_mdo(&r, pt);
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&e).map_err(|e| e.to_string())?
+                );
+            } else {
+                print!("{}", acd_core::explain_mdo::to_text(&e));
+            }
+            Ok(())
+        }
         Cmd::Run {
             project,
             units,
@@ -801,6 +1082,7 @@ fn run(cli: Cli) -> Result<(), String> {
             format,
             pareto,
             full,
+            trades,
         } => {
             let format = if full {
                 Some(match format {
@@ -953,12 +1235,81 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
             }
+            if let Some(m) = &s.multimission {
+                println!("\nMulti-mission envelope (heaviest mission sets the design)");
+                for l in m.lines() {
+                    println!("  {l}");
+                }
+            }
+            if let Some(b) = &s.supersonic {
+                println!("\nSupersonic first look");
+                for (k, v) in b.rows() {
+                    println!("  {k:<40} {v}");
+                }
+                for c in b
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
+                }
+            }
+            if let Some(c) = &s.concepts {
+                println!("\nConcept down-select");
+                for (k, v) in c.rows() {
+                    println!("  {k:<30} {v}");
+                }
+            }
             if let Some(b) = &s.balance {
                 println!("\nWeight and balance");
                 for (k, v) in b.rows() {
                     println!("  {k:<30} {v}");
                 }
                 for c in b
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
+                }
+            }
+            if let Some(b) = &s.landing_gear {
+                println!("\nLanding gear");
+                for (k, v) in b.rows() {
+                    println!("  {k:<30} {v}");
+                }
+                for c in b
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
+                }
+            }
+            if let Some(sr) = &s.solar {
+                println!("\nSolar energy balance");
+                for (k, v) in sr.rows() {
+                    println!("  {k:<30} {v}");
+                }
+                for c in sr
                     .checks
                     .iter()
                     .filter(|c| c.status != acd_core::stability::Status::Ok)
@@ -983,6 +1334,9 @@ fn run(cli: Cli) -> Result<(), String> {
                     "solution.json",
                     serde_json::to_string_pretty(&s).map_err(|e| e.to_string())?,
                 )?;
+                if let Some(m) = &s.multimission {
+                    w("multimission.csv", m.csv())?;
+                }
                 w("curve.csv", curve_csv(&s))?;
                 w("surface.csv", surface_csv(&s))?;
                 if let Some(perf) = &s.performance {
@@ -1008,6 +1362,14 @@ fn run(cli: Cli) -> Result<(), String> {
                 let mut input = acd_report::ReportInput::new(&p, &s, u);
                 if let Some(r) = &pr {
                     input = input.with_pareto(r);
+                }
+                let tor = trades
+                    .then(|| acd_trades::tornado(&p, &acd_trades::TornadoOpts::default(), None))
+                    .transpose()
+                    .map_err(|e| e.to_string())?;
+                let gro = trades.then(|| acd_trades::growth(&p, None).ok()).flatten();
+                if let Some(t) = &tor {
+                    input = input.with_trades(t, gro.as_ref());
                 }
                 for f in acd_report::write_all(&input, &formats, &dir).map_err(|e| e.to_string())? {
                     println!("wrote {}", f.display());

@@ -2,7 +2,8 @@
 //!
 //! One A3 landscape sheet (420 x 297 user units = millimetres): top, side and front views at a
 //! common standard scale (1:N), an optional shaded isometric, outlines of bodies and lifting
-//! surfaces, hidden landing gear (dashed), rotor disks (a tilting rotor also shows its hover
+//! surfaces, hidden landing gear (dashed), rotor disks or, when the airframe carries blade data,
+//! lofted blade planforms inside a dashed swept-disc edge, with a pivot marker on tilt rotors (a tilting rotor also shows its hover
 //! position as a dashed ghost), centre of gravity and neutral point marks, the wing MAC,
 //! fuselage compartments in the side view, dimension lines, a model-space grid and a title block.
 //!
@@ -380,6 +381,14 @@ fn rotor_disk(r: &Rotor, n: usize) -> Vec<V3> {
             ]
         })
         .collect()
+}
+
+/// Planform outline of blade `j` of rotor `r`, empty when the airframe has no blade data.
+fn blade_planform(af: &Airframe, r: &Rotor, j: u32) -> Vec<V3> {
+    af.blades
+        .as_ref()
+        .map(|set| crate::blades::planform(r, set, j))
+        .unwrap_or_default()
 }
 
 fn hover_ghost(r: &Rotor) -> Option<Rotor> {
@@ -899,14 +908,58 @@ fn draw_rotors(sv: &mut Svg, c: &Ctx, v: &View) {
             let (a, b) = (v.p(r.hub), v.p(g.hub));
             sv.line(a, b, St::line(col, 0.2));
         }
-        sv.poly(
-            &v.pts(&rotor_disk(r, 48)),
-            St::line(col, 0.35).fill(col, 0.18),
-            true,
-        );
+        if r.stowed_in_cruise {
+            // Cruise state: the blades are stopped along the flow; the hover disc is the dashed ghost.
+            let ghost = rotor_disk(r, 48);
+            sv.poly(
+                &v.pts(&ghost),
+                St::line(col, 0.3).dash("1.4 1.0").fill(col, 0.06),
+                true,
+            );
+            sv.poly(
+                &v.pts(&crate::rotors::stowed_bar(r)),
+                St::line(col, 0.25).fill(col, 0.55),
+                true,
+            );
+        } else if c.af.blades.is_some() && is_bladed(r) {
+            // Swept disc edge, then the blades at the current azimuth.
+            sv.poly(
+                &v.pts(&rotor_disk(r, 48)),
+                St::line(col, 0.25).dash("1.4 1.0"),
+                true,
+            );
+            for j in 0..r.blades.max(1) {
+                sv.poly(
+                    &v.pts(&blade_planform(c.af, r, j)),
+                    St::line(col, 0.25).fill(col, 0.55),
+                    true,
+                );
+            }
+        } else {
+            sv.poly(
+                &v.pts(&rotor_disk(r, 48)),
+                St::line(col, 0.35).fill(col, 0.18),
+                true,
+            );
+        }
         let h = v.p(r.hub);
         sv.circle(h, 0.5, St::line(col, 0.2).fill(col, 1.0));
+        if let Some(pv) = r.pivot {
+            pivot_marker(sv, v.p(pv), col);
+        }
     }
+}
+
+/// Propeller and tilting rotors are the ones drawn with blades.
+fn is_bladed(r: &Rotor) -> bool {
+    matches!(r.kind, RotorKind::Propeller | RotorKind::Tilting)
+}
+
+/// Small circle with a cross: tilt pivot of a tilting rotor.
+fn pivot_marker(sv: &mut Svg, p: P2, col: &str) {
+    sv.circle(p, 1.1, St::line(col, 0.3));
+    sv.line((p.0 - 1.8, p.1), (p.0 + 1.8, p.1), St::line(col, 0.3));
+    sv.line((p.0, p.1 - 1.8), (p.0, p.1 + 1.8), St::line(col, 0.3));
 }
 
 fn wing(af: &Airframe) -> Option<&Surface> {
@@ -1186,11 +1239,22 @@ fn draw_iso(sv: &mut Svg, c: &Ctx, x: f64, y: f64, w: f64, h: f64) {
             sv.poly(&ring, St::line(c.pal.rotor, 0.25).dash("1.4 1.0"), true);
         }
         let ring: Vec<P2> = rotor_disk(r, 40).into_iter().map(m).collect();
-        sv.poly(
-            &ring,
-            St::line(c.pal.rotor, 0.35).fill(c.pal.rotor, 0.22),
-            true,
-        );
+        if c.af.blades.is_some() && is_bladed(r) {
+            sv.poly(&ring, St::line(c.pal.rotor, 0.25).dash("1.4 1.0"), true);
+            for j in 0..r.blades.max(1) {
+                let b: Vec<P2> = blade_planform(c.af, r, j).into_iter().map(m).collect();
+                sv.poly(&b, St::line(c.pal.rotor, 0.25).fill(c.pal.rotor, 0.6), true);
+            }
+        } else {
+            sv.poly(
+                &ring,
+                St::line(c.pal.rotor, 0.35).fill(c.pal.rotor, 0.22),
+                true,
+            );
+        }
+        if let Some(pv) = r.pivot {
+            pivot_marker(sv, m(pv), c.pal.rotor);
+        }
     }
     let cg = c.af.cg();
     cg_mark(sv, m(cg), c.pal.cg, c.pal.paper);
@@ -1207,7 +1271,7 @@ fn legend(sv: &mut Svg, c: &Ctx, x: f64, y: f64, w: f64) {
         ("Neutral point", 1),
         ("Mean aerodynamic chord", 2),
         ("Landing gear (hidden)", 3),
-        ("Rotor disk / hover ghost", 4),
+        ("Rotor disk or blades / ghost", 4),
         ("Compartment (side view)", 5),
     ];
     for (i, (name, k)) in items.iter().enumerate() {

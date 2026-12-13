@@ -31,9 +31,9 @@ pub const STEPS: &[Step] = &[
         topic: "surface.reading",
     },
     Step {
-        title: "5  Run the trade study",
-        text: "On the Trade study tab choose two or more objectives to see which designs cannot be improved on one without losing on another.",
-        topic: "pareto.trade_study",
+        title: "5  Run the trade studies",
+        text: "On the Trade study tab choose two or more objectives to see which designs cannot be improved on one without losing on another. The Sensitivity tab shows which inputs drive the weight (tornado), carpet plots of any two inputs, and the weight growth factors.",
+        topic: "trades.overview",
     },
     Step {
         title: "6  Try the optimizer",
@@ -41,9 +41,9 @@ pub const STEPS: &[Step] = &[
         topic: "mdo.openmdao",
     },
     Step {
-        title: "7  Export a report",
-        text: "The Reports tab writes the solved design to HTML, CSV or JSON. Press the ? icons beside controls, or open the Guide, whenever you want the equations behind a number.",
-        topic: "report.export",
+        title: "7  Keep versions, export a report",
+        text: "The Versions tab saves snapshots (Ctrl+Shift+S from any tab) and compares any two side by side: results, overlaid diagrams, changed inputs, and which change caused what. The Reports tab writes the solved design to HTML, CSV or JSON. Press the ? icons beside controls, or open the Guide, for the equations behind a number.",
+        topic: "versions.overview",
     },
 ];
 

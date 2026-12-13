@@ -187,3 +187,185 @@ fn apc_sport_14x13() {
         .filter(|x| x.j < 0.3)
         .all(|x| x.ct_err < 0.0 && x.cp_err < 0.0));
 }
+
+// NACA Report 640 (Hartman and Biermann 1938): full-scale 10 ft, 2-blade Clark Y propeller 5868-9
+// tested in the NACA 20 ft tunnel. Data digitised from the report figures (see data/validation).
+const G640: &str = include_str!("../data/validation/naca640_5868-9_geom.csv");
+const P640: &str = include_str!("../data/validation/naca640_5868-9_perf.csv");
+
+fn naca640_prop(polar: Polar) -> Propeller {
+    let r = 5.0 * 0.3048; // 10 ft diameter
+    let mut st: Vec<Station> = vec![];
+    for line in G640.lines().skip(1) {
+        let f: Vec<&str> = line.split(',').collect();
+        let g = |i: usize| f[i].parse::<f64>().ok();
+        if let (Some(x), Some(b), Some(beta)) = (g(0), g(1), g(3)) {
+            st.push(Station {
+                r: x * r,
+                chord: 2.0 * b * r, // b/D times D
+                beta_deg: beta,
+                t_c: g(2).unwrap_or(0.5),
+            });
+        }
+    }
+    // The report's curves end at 0.2R and 0.95R: hold the root, taper the tip to 0.028 D.
+    let first = st[0];
+    st.insert(
+        0,
+        Station {
+            r: 0.15 * r,
+            ..first
+        },
+    );
+    let last = *st.last().unwrap();
+    st.push(Station {
+        r,
+        chord: 2.0 * 0.028 * r,
+        beta_deg: last.beta_deg - 0.3,
+        t_c: 0.08,
+    });
+    Propeller {
+        blade: Blade {
+            n_blades: 2,
+            radius: r,
+            hub_radius: 0.15 * r,
+            stations: st,
+        },
+        polar,
+        pitch_offset_deg: 0.0,
+    }
+}
+
+/// Rows (beta75, J, CT, CP, eta) measured vs BEMT at sea level; propeller speeds from report p. 3.
+/// (beta75, J, CT_m, CT_b, CP_m, CP_b, eta_m, eta_b)
+type Row640 = (f64, f64, f64, f64, f64, f64, f64, f64);
+
+fn naca640_rows(polar: Polar) -> Vec<Row640> {
+    let p = naca640_prop(polar);
+    let rpm_for = |b: f64| match b as i32 {
+        15 | 20 => 1200.0,
+        25 | 30 => 1000.0,
+        35 | 45 => 800.0,
+        _ => 900.0,
+    };
+    let d = 10.0 * 0.3048;
+    let mut out = vec![];
+    for line in P640.lines().skip(1) {
+        let f: Vec<f64> = line.split(',').filter_map(|x| x.parse().ok()).collect();
+        if f.len() < 5 {
+            continue;
+        }
+        let (b, j, ct, cp, eta) = (f[0], f[1], f[2], f[3], f[4]);
+        let rpm = rpm_for(b);
+        let c = Condition::isa(0.0, 0.0, j * (rpm / 60.0) * d, rpm);
+        let s = solve(&p.with_pitch(b - 35.0), &c).unwrap();
+        out.push((b, j, ct, s.ct, cp, s.cp, eta, s.eta));
+    }
+    out
+}
+
+#[test]
+fn naca640_full_scale_clark_y() {
+    let rows = naca640_rows(Polar::default());
+    println!("\nNACA 640 5868-9 (default parametric section)");
+    println!("beta75     J  CT_m  CT_b  err%  CP_m  CP_b  err%  eta_m eta_b");
+    for r in &rows {
+        println!(
+            "{:>5} {:>5.2} {:.4} {:.4} {:>5.1} {:.4} {:.4} {:>5.1} {:.3} {:.3}",
+            r.0,
+            r.1,
+            r.2,
+            r.3,
+            100.0 * (r.3 - r.2) / r.2,
+            r.4,
+            r.5,
+            100.0 * (r.5 - r.4) / r.4,
+            r.6,
+            r.7
+        );
+    }
+    // Peak efficiency (the number a propeller selection leans on) for every blade angle: the
+    // measured peak is for a propeller ahead of a nacelle, so the isolated-blade BEMT is allowed to
+    // be a little optimistic, but not far off.
+    for b in [15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0] {
+        let sel: Vec<_> = rows.iter().filter(|r| r.0 == b).collect();
+        let m = sel.iter().map(|r| r.6).fold(0.0, f64::max);
+        let c = sel.iter().map(|r| r.7).fold(0.0, f64::max);
+        let tol = if b <= 35.0 { 0.03 } else { 0.07 };
+        println!("peak eta at {b} deg: measured {m:.3}, BEMT {c:.3}");
+        assert!((c - m).abs() / m < tol, "{b} deg: {m} vs {c}");
+    }
+    // Efficient region: measured eta >= 0.75 and thrust still above 25% of that curve's maximum
+    // (the steep drop to zero thrust is not compared: the measured thrust there is the tunnel's
+    // effective thrust, tension minus slipstream effects on the nacelle, which an isolated-blade
+    // BEMT does not model, and it moves the zero-thrust J by 5 to 10%).
+    let worst = rows
+        .iter()
+        .filter(|r| {
+            let ct_max = rows
+                .iter()
+                .filter(|q| q.0 == r.0)
+                .map(|q| q.2)
+                .fold(0.0, f64::max);
+            r.6 >= 0.75 && r.2 >= 0.25 * ct_max
+        })
+        .map(|r| (r.7 - r.6).abs() / r.6)
+        .fold(0.0, f64::max);
+    println!(
+        "worst eta error in the efficient region: {:.1}%",
+        100.0 * worst
+    );
+    assert!(worst < 0.15, "{worst}");
+}
+
+/// XFOIL (6.99) NACA 4412 polars at Re 6e4 to 1.2e6, Ncrit 9, run with `acd prop-polars`. The APC
+/// Sport sections are thinner and less cambered, so this is an untuned proxy, not a fit: it checks
+/// that measured-style low-Reynolds drag (CDmin 0.03 at Re 6e4) behaves as well as the tuned
+/// parametric section above.
+fn xfoil_set() -> Polar {
+    let files = [
+        include_str!("../data/airfoil/naca4412/polar_re60000.txt"),
+        include_str!("../data/airfoil/naca4412/polar_re150000.txt"),
+        include_str!("../data/airfoil/naca4412/polar_re300000.txt"),
+        include_str!("../data/airfoil/naca4412/polar_re600000.txt"),
+        include_str!("../data/airfoil/naca4412/polar_re1200000.txt"),
+    ];
+    let tables = files
+        .iter()
+        .map(|t| match Polar::from_xfoil_text(t).unwrap() {
+            Polar::Table(t) => t,
+            _ => unreachable!(),
+        })
+        .collect();
+    let p = Polar::TableSet(tables);
+    p.validate().unwrap();
+    p
+}
+
+#[test]
+fn xfoil_polar_set_on_apc_sport() {
+    for (name, g, perf, d, rpm) in [
+        ("10x6", G10, P10, 10.0, 5021.0),
+        ("14x13", G14, P14, 14.0, 2998.0),
+    ] {
+        let p = prop(g, d, xfoil_set());
+        let r = compare(name, &p, perf, d, rpm, true);
+        let (lo_ct, lo_cp) = (
+            max_err(&r, 0.0, 0.35, |x| x.ct_err),
+            max_err(&r, 0.0, 0.35, |x| x.cp_err),
+        );
+        let (hi_ct, hi_cp) = (
+            max_err(&r, 0.4, 0.7, |x| x.ct_err),
+            max_err(&r, 0.4, 0.7, |x| x.cp_err),
+        );
+        println!("XFOIL set {name}: J<=0.35 CT {lo_ct:.0}% CP {lo_cp:.0}%; J 0.4-0.7 CT {hi_ct:.0}% CP {hi_cp:.0}%");
+        assert!(
+            lo_ct < 18.0 && lo_cp < 18.0,
+            "{name} low J: CT {lo_ct} CP {lo_cp}"
+        );
+        assert!(
+            hi_ct < 18.0 && hi_cp < 18.0,
+            "{name} mid J: CT {hi_ct} CP {hi_cp}"
+        );
+    }
+}

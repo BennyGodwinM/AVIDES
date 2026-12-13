@@ -140,6 +140,20 @@ pub fn matrix(p: &Project, s: &Solution) -> Vec<ComplianceRow> {
     out
 }
 
+/// Order rows tightest first: lowest margin (failures, then sizing rows) at the top, rows without
+/// a margin last. The sort is stable, so ties keep project order.
+pub fn sort_by_margin(rows: &mut [ComplianceRow]) {
+    rows.sort_by(|a, b| match (a.margin, b.margin) {
+        (Some(x), Some(y)) => x.total_cmp(&y),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => std::cmp::Ordering::Equal,
+    });
+}
+
+/// The basis values a row can carry, for the "by source" filter.
+pub const BASES: [&str; 4] = ["spec", "regulation", "program", "user"];
+
 /// (met, total) over the rows that could be checked.
 pub fn tally(rows: &[ComplianceRow]) -> (usize, usize) {
     let checked: Vec<_> = rows
@@ -173,6 +187,20 @@ mod tests {
         assert_eq!(met, total, "{rows:#?}");
         assert!(rows.iter().any(|r| r.status == Status::Active));
         assert!(rows.iter().any(|r| r.quantity == Quantity::WingLoading));
+    }
+
+    #[test]
+    fn sort_by_margin_puts_the_tightest_first() {
+        let p = crate::library::instantiate_by_id("fighter", &Default::default()).unwrap();
+        let s = crate::solve::solve(&p);
+        let mut rows = matrix(&p, &s);
+        sort_by_margin(&mut rows);
+        let m: Vec<f64> = rows.iter().filter_map(|r| r.margin).collect();
+        assert!(m.windows(2).all(|w| w[0] <= w[1]), "{m:?}");
+        let first_none = rows.iter().position(|r| r.margin.is_none());
+        if let Some(i) = first_none {
+            assert!(rows[i..].iter().all(|r| r.margin.is_none()));
+        }
     }
 
     #[test]

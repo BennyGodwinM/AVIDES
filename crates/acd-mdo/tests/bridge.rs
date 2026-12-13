@@ -545,3 +545,275 @@ fn native_parametric_matches_openmdao() {
     }
     assert!(compared >= 3, "only {compared} examples compared");
 }
+
+/// Multipliers, KKT status, derivative check and the top post-optimal sensitivities of the
+/// native engine agree with OpenMDAO on the examples where both converge.
+#[test]
+fn native_analysis_matches_openmdao() {
+    if !engine_available() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut compared = 0;
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        let path = e.path();
+        if path.extension().is_none_or(|x| x != "toml") {
+            continue;
+        }
+        let p = Project::from_toml(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        if solve(&p).design.is_none() {
+            continue;
+        }
+        let py = run(
+            &p,
+            serde_json::json!({ "check_totals": false }),
+            None,
+            None,
+            None,
+            &EngineConfig::default(),
+        )
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let nat = run(
+            &p,
+            serde_json::json!({ "engine": "native" }),
+            None,
+            None,
+            None,
+            &EngineConfig::default(),
+        )
+        .unwrap();
+        if nat["engine"] != "native" || py["status"] != "optimal" || nat["status"] == "infeasible" {
+            eprintln!(
+                "{}: skipped ({} / {})",
+                path.display(),
+                nat["engine"],
+                py["status"]
+            );
+            continue;
+        }
+        let name = path.display().to_string();
+        assert_eq!(
+            nat["derivative_check"]["ok"], true,
+            "{name}: {}",
+            nat["derivative_check"]
+        );
+        assert_eq!(
+            nat["kkt"]["satisfied"],
+            true,
+            "{name}: {}\nnative ws {} loading {}; py ws {}\n{}",
+            nat["kkt"],
+            nat["design"]["ws"],
+            nat["design"]["loading"],
+            py["design"]["ws"],
+            nat["constraints"]
+        );
+        // Multipliers agree on every constraint. They are per unit of margin normalised by the
+        // starting loading, which differs slightly between the two engines' scans, hence 1 %.
+        let scale = py["design"]["objective"]
+            .as_f64()
+            .unwrap_or(1.0)
+            .abs()
+            .max(1e-9);
+        for c in py["constraints"].as_array().unwrap() {
+            let n = c["name"].as_str().unwrap();
+            let Some(d) = nat["constraints"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|d| d["name"] == n)
+            else {
+                continue;
+            };
+            let (a, b) = (
+                c["multiplier"].as_f64().unwrap(),
+                d["multiplier"].as_f64().unwrap(),
+            );
+            assert!(
+                (a - b).abs() <= 1e-2 * a.abs().max(b.abs()).max(scale * 1e-6),
+                "{name}: multiplier of {n}: OpenMDAO {a} vs native {b}"
+            );
+        }
+        // Top sensitivities (those that matter) agree.
+        let sens = |r: &serde_json::Value, k: &str| {
+            r["sensitivities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|s| s["param"] == k)
+                .and_then(|s| s["derivative"].as_f64())
+        };
+        let mut matched = 0;
+        for s in py["sensitivities"].as_array().unwrap().iter().take(12) {
+            let k = s["param"].as_str().unwrap();
+            let a = s["derivative"].as_f64().unwrap();
+            if let Some(b) = sens(&nat, k) {
+                assert!(
+                    (a - b).abs() <= 5e-3 * a.abs().max(b.abs()).max(1e-12),
+                    "{name}: d f / d {k}: OpenMDAO {a} vs native {b}"
+                );
+                matched += 1;
+            } else {
+                // Derived coefficients (layout factors, statistical a/c) are Python-only.
+                continue;
+            }
+        }
+        assert!(
+            matched >= 3,
+            "{name}: only {matched} sensitivities compared"
+        );
+        compared += 1;
+    }
+    assert!(compared >= 8, "only {compared} examples compared");
+}
+
+/// Wing-geometry design variables (aspect ratio, sweep, thickness with wave drag) give the same
+/// optimum natively and in OpenMDAO.
+#[test]
+fn native_geometry_matches_openmdao() {
+    if !engine_available() {
+        return;
+    }
+    let text = include_str!("../../../examples/mdo_geometry_fighter.toml");
+    let p = Project::from_toml(text).unwrap();
+    let opts = options_from_toml(text).unwrap();
+    let mut slow = opts.clone();
+    slow["check_totals"] = serde_json::json!(false);
+    slow["sensitivities"] = serde_json::json!(false);
+    let py = run(&p, slow, None, None, None, &EngineConfig::default()).unwrap();
+    let mut fast = opts;
+    fast["engine"] = serde_json::json!("native");
+    let nat = run(&p, fast, None, None, None, &EngineConfig::default()).unwrap();
+    assert_eq!(nat["engine"], "native", "{}", nat["native_fallback"]);
+    let (a, b) = (
+        nat["design"]["w0"].as_f64().unwrap(),
+        py["design"]["w0"].as_f64().unwrap(),
+    );
+    assert!(
+        (a - b).abs() / b < 5e-3,
+        "native {a} vs OpenMDAO {b}: {} / {}",
+        nat["design"],
+        py["design"]
+    );
+    for k in ["aspect_ratio", "sweep", "thickness"] {
+        let (a, b) = (
+            nat["design"]["geometry"][k].as_f64().unwrap(),
+            py["design"]["geometry"][k].as_f64().unwrap(),
+        );
+        assert!(
+            (a - b).abs() <= 1e-3 * b.abs().max(1e-3),
+            "{k}: native {a} vs OpenMDAO {b}"
+        );
+    }
+}
+
+const GEOMETRY_STRUCTURES: &str =
+    include_str!("../../../python/tests/data/projects/mdo_geometry_structures.toml");
+
+fn engines(p: &Project, opts: &serde_json::Value) -> (serde_json::Value, serde_json::Value) {
+    let mut slow = opts.clone();
+    slow["check_totals"] = serde_json::json!(true);
+    slow["sensitivities"] = serde_json::json!(false);
+    let py = run(p, slow, None, None, None, &EngineConfig::default()).unwrap();
+    let mut fast = opts.clone();
+    fast["engine"] = serde_json::json!("native");
+    let nat = run(p, fast, None, None, None, &EngineConfig::default()).unwrap();
+    assert_eq!(nat["engine"], "native", "{}", nat["native_fallback"]);
+    (py, nat)
+}
+
+/// `[structures] use_in_sizing` with geometry design variables: the wing box follows the design
+/// vector's aspect ratio, sweep and t/c, in OpenMDAO (complex step) and natively (finite
+/// differences), and both reach the same interior optimum.
+#[test]
+fn native_structures_box_follows_geometry_like_openmdao() {
+    if !engine_available() {
+        return;
+    }
+    let p = Project::from_toml(GEOMETRY_STRUCTURES).unwrap();
+    let all = options_from_toml(GEOMETRY_STRUCTURES).unwrap();
+    let mut ar_only = all.clone();
+    ar_only["design_variables"] = serde_json::json!([
+        { "param": "geometry.aspect_ratio", "lower": 1.0, "upper": 8.0 }
+    ]);
+    for (name, opts, keys) in [
+        ("AR only", ar_only, vec!["aspect_ratio"]),
+        (
+            "AR, sweep, t/c",
+            all,
+            vec!["aspect_ratio", "sweep", "thickness"],
+        ),
+    ] {
+        let (py, nat) = engines(&p, &opts);
+        assert_eq!(py["derivative_check"]["ok"], true, "{name}");
+        let (a, b) = (
+            nat["design"]["w0"].as_f64().unwrap(),
+            py["design"]["w0"].as_f64().unwrap(),
+        );
+        assert!(
+            (a - b).abs() / b < 1e-5,
+            "{name}: native {a} vs OpenMDAO {b}: {} / {}",
+            nat["design"],
+            py["design"]
+        );
+        eprintln!("{name}: w0 native {a} OpenMDAO {b}");
+        for k in keys {
+            let (a, b) = (
+                nat["design"]["geometry"][k].as_f64().unwrap(),
+                py["design"]["geometry"][k].as_f64().unwrap(),
+            );
+            eprintln!("{name}: {k} native {a} OpenMDAO {b}");
+            assert!(
+                (a - b).abs() <= 1e-4 * b.abs().max(1e-3),
+                "{name} {k}: native {a} vs OpenMDAO {b}"
+            );
+        }
+        let ar = py["design"]["geometry"]["aspect_ratio"].as_f64().unwrap();
+        assert!(
+            ar > 1.5 && ar < 7.5,
+            "{name}: aspect ratio {ar} is not interior"
+        );
+    }
+}
+
+/// With the geometry equal to its reference and the box values equal to the geometry, the coupled
+/// engines reproduce the Rust solve of the same project (no geometry table), so the coupling adds
+/// nothing but the dependence on the design vector.
+#[test]
+fn geometry_coupling_reproduces_the_rust_solve_at_the_project_values() {
+    if !engine_available() {
+        return;
+    }
+    let p = Project::from_toml(GEOMETRY_STRUCTURES).unwrap();
+    let rust = solve(&p).design.unwrap().sized.w0;
+    let mut opts = options_from_toml(GEOMETRY_STRUCTURES).unwrap();
+    opts["design_variables"] = serde_json::json!([]);
+    opts["geometry"]["wave_drag"] = serde_json::json!(false);
+    let (py, nat) = engines(&p, &opts);
+    for (who, r) in [("OpenMDAO", &py), ("native", &nat)] {
+        let w0 = r["design"]["w0"].as_f64().unwrap();
+        eprintln!("{who} {w0} vs Rust solve {rust}");
+        assert!(
+            (w0 - rust).abs() / rust < 1e-6,
+            "{who} {w0} vs Rust solve {rust}"
+        );
+    }
+}
+
+/// Native refuses the coupled problem with a clear reason outside the mattingly method.
+#[test]
+fn native_refuses_geometry_with_structures_outside_mattingly() {
+    if !engine_available() {
+        return;
+    }
+    let text = format!("method = \"raymer\"\n{GEOMETRY_STRUCTURES}");
+    let p = Project::from_toml(&text).unwrap();
+    let mut opts = options_from_toml(&text).unwrap();
+    opts["engine"] = serde_json::json!("native");
+    let r = run(&p, opts, None, None, None, &EngineConfig::default()).unwrap();
+    assert_eq!(r["engine"], "python");
+    assert!(
+        r["native_fallback"].as_str().unwrap().contains("mattingly"),
+        "{}",
+        r["native_fallback"]
+    );
+}

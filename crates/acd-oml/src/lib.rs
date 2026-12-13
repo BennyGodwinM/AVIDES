@@ -22,6 +22,7 @@
 
 pub mod airfoil;
 pub mod arearule;
+pub mod blades;
 pub mod design;
 pub mod export;
 pub mod gear;
@@ -30,6 +31,7 @@ pub mod layouts;
 pub mod mesh;
 pub mod model;
 pub mod prop;
+pub mod rotors;
 pub mod wing;
 
 pub use design::{design, Design};

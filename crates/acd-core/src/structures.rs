@@ -1,5 +1,5 @@
 //! First-pass structural sizing: wing box bending material and fuselage shell, feeding a
-//! structural weight. Report-only; it never changes the sizing result.
+//! structural weight. Report-only unless `use_in_sizing` is set.
 //!
 //! Wing (Nicolai and Carichner, *Fundamentals of Aircraft and Airship Design*, Vol. 1, Ch. 19,
 //! Example 19.2 and Eqs. 19.3 and 19.4; Raymer 6th ed., Ch. 14 for the load factors):
@@ -23,10 +23,39 @@
 //! modulus `pi R^2 t`), with a minimum gauge. The bending moment is that of the loaded
 //! fuselage as a uniformly loaded beam supported at the wing, `M = n W_f L / 8`.
 //!
-//! Limits of this first pass: no buckling or compression knockdown, no concentrated masses,
-//! no torsion or shear-web sizing, one load condition (the positive limit factor), and the
-//! caps are sized with equal upper and lower area. It does not replace a finite-element
-//! model; the MYSTRAN and CalculiX hooks in `acd tools` are the higher tier.
+//! With `use_in_sizing = true` the box and shell masses also feed the sizing weight closure
+//! (`structures_weight.rs`); the physics here is unchanged.
+//!
+//! Optional terms, all off by default so the plain bending-only numbers do not move:
+//!
+//! * `buckling = true`: the upper (compression) cover is limited by the stiffened-panel stress
+//!   of Torenbeek, *Advanced Aircraft Design* (2013), Eq. 11.71, `sigma_c = kF sqrt(Et L/(w r))`
+//!   (`L/w` the cover running load, `r` the rib pitch, `kF` Farrar's efficiency, capped at
+//!   420 MPa, Sec. 11.7.2); the spar webs are limited by simply supported plate shear buckling
+//!   `tau_cr = ks pi^2 E / (12 (1 - nu^2)) (t/b)^2`, `ks = 5.35 + 4 (b/a)^2` (Raymer Eq. 14.37
+//!   with `K` from the plate formula; Timoshenko and Gere, *Theory of Elastic Stability*); the
+//!   fuselage shell compression by Raymer Eq. 14.33, `F_crippling = 0.3 E t / R`.
+//! * `n_negative`: a second wing bending case at a negative limit factor. The covers swap
+//!   tension and compression, so the upper cover is the larger of its compression requirement at
+//!   `+n` and its tension requirement at `-n_negative`, and the lower cover likewise.
+//! * `torsion = true`: wing torque about the elastic axis from the lift offset from the axis
+//!   (sweep enters through the offset between the quarter-chord line and the axis line) and
+//!   the section pitching moment `Cm0 q c^2` (Raymer Ch. 14: the airfoil moment coefficient is
+//!   applied to spanwise strips and summed from the tip; Torenbeek Sec. 11.3.4), at three
+//!   cases (positive limit, 1 g at dive speed, negative limit) with the critical one taken at
+//!   every station. The closed single-cell box carries `q = T / (2 A)` (Bredt-Batho, Raymer
+//!   Eq. 14.47); two spar webs share the vertical shear equally (Torenbeek Sec. 11.3.3) and
+//!   carry the torsion shear flow added to it; cover skin is added where the torsion
+//!   thickness exceeds the bending cover thickness.
+//! * Fuselage vertical-tail case: the required vertical-tail normal force coefficient 0.45 at
+//!   the maneuver speed (Raymer Ch. 14, tail loads) gives a side force whose side bending,
+//!   shear and torque (`tau = V / (pi R t) + T / (2 pi R^2 t)`, thin circular tube) size the
+//!   shell.
+//!
+//! Limits of this first pass: no concentrated masses; wing structure inertia is not applied to
+//! the torque; stringers and frames are not credited on the fuselage; skin shear buckling is
+//! not checked. It does not replace a finite-element model; the MYSTRAN and CalculiX hooks in
+//! `acd tools` are the higher tier.
 
 use serde::{Deserialize, Serialize};
 
@@ -100,7 +129,78 @@ pub struct StructuresSpec {
     /// Multiplier from bare skin to shell with frames, stringers and doors.
     #[serde(default = "d_fnon")]
     pub fuselage_non_optimum_factor: f64,
+    /// Use this module as the weight model: the wing box and fuselage shell replace the
+    /// statistical wing and fuselage structural mass in the sizing weight closure, iterating on
+    /// takeoff mass (see `structures_weight`). Default false (report only).
+    #[serde(default)]
+    pub use_in_sizing: bool,
+    /// With `use_in_sizing`, the fraction of takeoff mass the statistical model attributed to
+    /// the fuselage structure, removed when the shell is added (default 0: the shell is added on top).
+    #[serde(default)]
+    pub fuselage_statistical_fraction: f64,
+    /// Compression and shear buckling knockdowns (see module docs). Default false.
+    #[serde(default)]
+    pub buckling: bool,
+    /// Young's modulus (MPa), used as the tangent modulus of the cover panels (Torenbeek 11.7.2: 71 GPa).
+    #[serde(default = "d_e")]
+    pub elastic_modulus_mpa: f64,
+    /// Poisson's ratio for plate shear buckling.
+    #[serde(default = "d_nu")]
+    pub poisson_ratio: f64,
+    /// Farrar efficiency factor `kF` of the stiffened cover (Torenbeek: 0.85 for weight prediction).
+    #[serde(default = "d_kf")]
+    pub farrar_efficiency: f64,
+    /// Cap on the compressive stress of the cover (MPa); Torenbeek recommends 420.
+    #[serde(default = "d_sc")]
+    pub compression_stress_cap_mpa: f64,
+    /// Rib pitch (m); Torenbeek Sec. 11.3.5 gives 0.75 m as typical.
+    #[serde(default = "d_rib")]
+    pub rib_pitch_m: f64,
+    /// Box width between the spars as a fraction of local chord (front spar 15 percent, rear
+    /// 60 percent: Torenbeek Synthesis Sec. 7.8.2). Default 0.45.
+    #[serde(default = "d_bw")]
+    pub box_width_fraction: f64,
+    /// Magnitude of the negative limit load factor for the second bending case (default: none).
+    #[serde(default)]
+    pub n_negative: Option<f64>,
+    /// Size spar webs for shear and the closed box for torsion. Default false.
+    #[serde(default)]
+    pub torsion: bool,
+    /// Shear ultimate allowable as a fraction of `ftu` (Torenbeek 11.3.3 takes about half the cover stress).
+    #[serde(default = "d_fsu")]
+    pub shear_allowable_fraction: f64,
+    /// Elastic axis position at the root as a fraction of the root chord.
+    #[serde(default = "d_ea")]
+    pub elastic_axis_fraction: f64,
+    /// Quarter-chord sweep (deg).
+    #[serde(default)]
+    pub sweep_qc_deg: f64,
+    /// Elastic axis sweep (deg); default: parallel to the quarter-chord line.
+    #[serde(default)]
+    pub elastic_axis_sweep_deg: Option<f64>,
+    /// Section pitching moment coefficient about the aerodynamic center (negative nose down).
+    #[serde(default)]
+    pub cm0: f64,
+    /// Dive speed (EAS, m/s) for the `Cm0` torque; needed when `torsion` and `cm0 != 0`.
+    #[serde(default)]
+    pub dive_speed_eas_ms: Option<f64>,
+    /// Vertical tail area (m2) for the fuselage side-load case; give with the next three keys.
+    #[serde(default)]
+    pub vtail_area_m2: Option<f64>,
+    /// Distance from the vertical tail center of pressure to the fuselage section sized (m).
+    #[serde(default)]
+    pub vtail_arm_m: Option<f64>,
+    /// Height of the vertical tail center of pressure above the fuselage axis (m).
+    #[serde(default)]
+    pub vtail_cp_height_m: Option<f64>,
+    /// Maneuver speed (EAS, m/s) for the vertical tail load.
+    #[serde(default)]
+    pub maneuver_speed_eas_ms: Option<f64>,
 }
+
+/// Required vertical tail normal force coefficient at maneuver speed (Raymer Ch. 14, tail loads).
+const CN_VTAIL: f64 = 0.45;
+const RHO0: f64 = 1.225;
 
 fn d_ult() -> f64 {
     1.5
@@ -153,6 +253,30 @@ fn d_area() -> f64 {
 fn d_fnon() -> f64 {
     1.6
 }
+fn d_e() -> f64 {
+    71_000.0
+}
+fn d_nu() -> f64 {
+    0.3
+}
+fn d_kf() -> f64 {
+    0.85
+}
+fn d_sc() -> f64 {
+    420.0
+}
+fn d_rib() -> f64 {
+    0.75
+}
+fn d_bw() -> f64 {
+    0.45
+}
+fn d_fsu() -> f64 {
+    0.5
+}
+fn d_ea() -> f64 {
+    0.40
+}
 
 impl Default for StructuresSpec {
     fn default() -> Self {
@@ -172,6 +296,12 @@ pub struct WingStation {
     pub cap_load_ult_n: f64,
     pub cap_area_m2: f64,
     pub yield_governs: bool,
+    /// Compression buckling sets the upper cover area.
+    pub buckling_governs: bool,
+    /// Critical torque about the elastic axis at limit (N m); 0 unless `torsion`.
+    pub torque_nm: f64,
+    /// Spar web thickness (mm); 0 unless `torsion`.
+    pub web_mm: f64,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -183,6 +313,12 @@ pub struct WingResult {
     pub root_cap_area_m2: f64,
     /// Cap (bending) material, both caps, both sides.
     pub bending_material_kg: f64,
+    /// Spar web material (both webs, both sides); 0 unless `torsion`.
+    pub web_kg: f64,
+    /// Cover skin added for torsion; 0 unless `torsion`.
+    pub torsion_skin_kg: f64,
+    /// Critical limit torque at the root (N m).
+    pub root_torque_limit_nm: f64,
     pub box_kg: f64,
     pub stations: Vec<WingStation>,
 }
@@ -192,6 +328,9 @@ pub struct FuselageResult {
     pub moment_limit_nm: f64,
     pub t_bending_mm: f64,
     pub t_pressure_mm: f64,
+    /// Thickness for the vertical tail side-load case (mm); 0 when not given.
+    pub t_vtail_mm: f64,
+    pub vtail_load_n: f64,
     pub t_used_mm: f64,
     pub governs: &'static str,
     pub shell_kg: f64,
@@ -222,6 +361,30 @@ pub fn cap_area(p_limit: f64, ult_factor: f64, fty: f64, ftu: f64) -> (f64, bool
     (a_y.max(a_u), a_y > a_u)
 }
 
+/// Stiffened cover stress (Pa) from the running load `q` (N/m) and rib pitch `r` (m):
+/// `kF sqrt(Et q / r)` (Torenbeek, Advanced Aircraft Design, Eq. 11.71), capped.
+pub fn cover_stress(q: f64, e_t: f64, rib: f64, kf: f64, cap: f64) -> f64 {
+    (kf * (e_t * q / rib).sqrt()).min(cap)
+}
+
+/// Bredt-Batho shear flow (N/m) of a closed thin-walled section of enclosed area `a` (m2) under
+/// torque `t` (N m): `q = T / (2 A)`, i.e. `tau = T / (2 A t)` (Raymer Eq. 14.47).
+pub fn bredt_batho_shear_flow(t: f64, a: f64) -> f64 {
+    t / (2.0 * a)
+}
+
+/// Simply supported plate shear buckling coefficient `ks = 5.35 + 4 (b/a)^2` (`b` the short side).
+pub fn shear_buckling_k(a: f64, b: f64) -> f64 {
+    let (long, short) = if a >= b { (a, b) } else { (b, a) };
+    5.35 + 4.0 * (short / long).powi(2)
+}
+
+/// Web thickness (m) such that `q / t = ks pi^2 E / (12 (1 - nu^2)) (t / h)^2`.
+pub fn web_buckling_thickness(q: f64, h: f64, rib: f64, e: f64, nu: f64) -> f64 {
+    let k = shear_buckling_k(rib, h) * std::f64::consts::PI.powi(2) / (12.0 * (1.0 - nu * nu));
+    (q * h * h / (k * e)).cbrt()
+}
+
 impl StructuresSpec {
     pub fn check(&self) -> Result<(), String> {
         let pos = |n: &str, v: f64| {
@@ -246,6 +409,53 @@ impl StructuresSpec {
             "fuselage_non_optimum_factor",
             self.fuselage_non_optimum_factor,
         )?;
+        pos("elastic_modulus_mpa", self.elastic_modulus_mpa)?;
+        pos("farrar_efficiency", self.farrar_efficiency)?;
+        pos(
+            "compression_stress_cap_mpa",
+            self.compression_stress_cap_mpa,
+        )?;
+        pos("rib_pitch_m", self.rib_pitch_m)?;
+        pos("box_width_fraction", self.box_width_fraction)?;
+        pos("shear_allowable_fraction", self.shear_allowable_fraction)?;
+        if !(0.0..0.5).contains(&self.poisson_ratio) {
+            return Err("[structures] poisson_ratio must be in [0, 0.5)".into());
+        }
+        if self.box_width_fraction >= 1.0 || !(0.0..1.0).contains(&self.elastic_axis_fraction) {
+            return Err(
+                "[structures] box_width_fraction and elastic_axis_fraction must be below 1".into(),
+            );
+        }
+        if let Some(n) = self.n_negative {
+            pos("n_negative", n)?;
+        }
+        if self.torsion && self.cm0 != 0.0 && self.dive_speed_eas_ms.is_none() {
+            return Err("[structures] torsion with cm0 needs dive_speed_eas_ms".into());
+        }
+        if let Some(v) = self.dive_speed_eas_ms {
+            pos("dive_speed_eas_ms", v)?;
+        }
+        let vt = [
+            self.vtail_area_m2,
+            self.vtail_arm_m,
+            self.vtail_cp_height_m,
+            self.maneuver_speed_eas_ms,
+        ];
+        if vt.iter().any(Option::is_some) != vt.iter().all(Option::is_some) {
+            return Err("[structures] give vtail_area_m2, vtail_arm_m, vtail_cp_height_m and maneuver_speed_eas_ms together".into());
+        }
+        for (n, v) in [
+            ("vtail_area_m2", self.vtail_area_m2),
+            ("vtail_arm_m", self.vtail_arm_m),
+            ("maneuver_speed_eas_ms", self.maneuver_speed_eas_ms),
+        ] {
+            if let Some(x) = v {
+                pos(n, x)?;
+            }
+        }
+        if !(0.0..1.0).contains(&self.fuselage_statistical_fraction) {
+            return Err("[structures] fuselage_statistical_fraction must be in [0, 1)".into());
+        }
         if let Some(n) = self.n_limit {
             pos("n_limit", n)?;
         }
@@ -332,34 +542,130 @@ impl StructuresSpec {
             moment[i] = moment[i + 1] + 0.5 * (shear[i] + shear[i + 1]) * dy;
         }
 
+        let ult = self.ultimate_factor;
+        let e_mod = self.elastic_modulus_mpa * 1.0e6;
+        let n_neg_ratio = self.n_negative.map_or(0.0, |nn| nn / n);
+        // Cap area (m2) for a compression-side or tension-side limit cap load `p` (N) with the
+        // cover running-load width `wbox` (m).
+        let a_tension = |p: f64| cap_area(p, ult, fty, ftu).0;
+        let a_compression = |p: f64, wbox: f64| -> (f64, bool) {
+            let a_t = a_tension(p);
+            if !self.buckling || p <= 0.0 {
+                return (a_t, false);
+            }
+            let sig = cover_stress(
+                ult * p / wbox,
+                e_mod,
+                self.rib_pitch_m,
+                self.farrar_efficiency,
+                (self.compression_stress_cap_mpa * 1.0e6).min(ftu),
+            );
+            let a_b = ult * p / sig;
+            (a_b.max(a_t), a_b > a_t)
+        };
+        // Upper (compression at +n) and lower (tension at +n) cover areas, each also checked
+        // against the negative case when `n_negative` is set.
+        let covers = |p: f64, wbox: f64| -> (f64, f64, bool) {
+            let pn = p * n_neg_ratio;
+            let (ac, buck) = a_compression(p, wbox);
+            let upper = ac.max(a_tension(pn));
+            let (acn, _) = a_compression(pn, wbox);
+            let lower = a_tension(p).max(acn);
+            (upper, lower, buck && ac >= a_tension(pn))
+        };
+
+        // Wing torque about the elastic axis (nose up positive), tip inward, per unit load factor
+        // and for the pitching moment term; cases n_c in {n, 1 (dive), -n_negative}.
+        let mut torque = vec![0.0; N_PANELS + 1];
+        if self.torsion {
+            let k_taper = 2.0 * cr * (1.0 - lam) / b;
+            let tan_qc = self.sweep_qc_deg.to_radians().tan();
+            let tan_le = tan_qc + 0.25 * k_taper;
+            let tan_ea = self
+                .elastic_axis_sweep_deg
+                .map_or(tan_qc, |d| d.to_radians().tan());
+            let cos_ea = 1.0 / (1.0 + tan_ea * tan_ea).sqrt();
+            let q_dive = self.dive_speed_eas_ms.map_or(0.0, |v| 0.5 * RHO0 * v * v);
+            let mut a_cum = 0.0;
+            let mut b_cum = 0.0;
+            let mut cases = vec![n, 1.0];
+            if let Some(nn) = self.n_negative {
+                cases.push(-nn);
+            }
+            for i in (0..N_PANELS).rev() {
+                let y = ym(i);
+                let off =
+                    0.25 * chord(y) + y * tan_le - self.elastic_axis_fraction * cr - y * tan_ea;
+                let lift_unit = schrenk_lift_per_span(w, b, lam, y) * dy;
+                a_cum += -lift_unit * off * cos_ea;
+                b_cum += self.cm0 * q_dive * chord(y).powi(2) * dy * cos_ea;
+                torque[i] = cases
+                    .iter()
+                    .map(|nc| (nc * a_cum + b_cum).abs())
+                    .fold(0.0, f64::max);
+            }
+        }
+        let tau_a = self.shear_allowable_fraction * ftu;
+
         let mut stations = Vec::new();
-        let mut volume = 0.0;
+        let (mut vol_caps, mut vol_web, mut vol_skin) = (0.0, 0.0, 0.0);
         for i in 0..N_PANELS {
             let y_in = i as f64 * dy;
             let c = chord(y_in);
             let d = self.box_depth_fraction * self.thickness_to_chord * c;
             let p = moment[i].max(0.0) / d;
             // The moment is at the limit factor, so `p` is the limit cap load.
-            let (a, yld) = cap_area(p, self.ultimate_factor, fty, ftu);
+            let (_, yld) = cap_area(p, ult, fty, ftu);
+            let (up, lo, bg) = covers(p, self.box_width_fraction * c);
             let c_mid = chord(ym(i));
             let d_mid = self.box_depth_fraction * self.thickness_to_chord * c_mid;
+            let w_mid = self.box_width_fraction * c_mid;
             let p_mid = 0.5 * (moment[i] + moment[i + 1]).max(0.0) / d_mid;
-            let (a_mid, _) = cap_area(p_mid, self.ultimate_factor, fty, ftu);
-            volume += a_mid * dy;
+            let (up_m, lo_m, _) = covers(p_mid, w_mid);
+            vol_caps += (up_m + lo_m) * dy;
+            let mut web_t = 0.0;
+            if self.torsion {
+                let t_mid = 0.5 * (torque[i] + torque[i + 1]);
+                let v_mid = 0.5 * (shear[i] + shear[i + 1]).abs();
+                let q_t = ult * bredt_batho_shear_flow(t_mid, w_mid * d_mid);
+                let q_v = ult * v_mid / (2.0 * d_mid);
+                let q_w = q_t + q_v;
+                web_t = q_w / tau_a;
+                if self.buckling {
+                    web_t = web_t.max(web_buckling_thickness(
+                        q_w,
+                        d_mid,
+                        self.rib_pitch_m,
+                        e_mod,
+                        self.poisson_ratio,
+                    ));
+                }
+                vol_web += 2.0 * d_mid * web_t * dy;
+                let t_skin = q_t / tau_a;
+                for a_c in [up_m, lo_m] {
+                    vol_skin += w_mid * (t_skin - a_c / w_mid).max(0.0) * dy;
+                }
+            }
             if i % (N_PANELS / 20) == 0 {
+                let t_node = if self.torsion { torque[i] } else { 0.0 };
                 stations.push(WingStation {
                     y: y_in,
                     chord: c,
                     shear_n: shear[i],
                     moment_nm: moment[i],
-                    cap_load_ult_n: self.ultimate_factor * p,
-                    cap_area_m2: a,
+                    cap_load_ult_n: ult * p,
+                    cap_area_m2: up.max(lo),
                     yield_governs: yld,
+                    buckling_governs: bg,
+                    torque_nm: t_node,
+                    web_mm: web_t * 1000.0,
                 });
             }
         }
-        // two caps, two semispans
-        let bending = 4.0 * volume * self.density_kg_m3;
+        // two semispans; `vol_caps` already sums the upper and lower cover
+        let bending = 2.0 * vol_caps * self.density_kg_m3;
+        let web_kg = 2.0 * vol_web * self.density_kg_m3;
+        let skin_kg = 2.0 * vol_skin * self.density_kg_m3;
         let root = &stations[0];
         let wing = WingResult {
             span_m: b,
@@ -368,22 +674,59 @@ impl StructuresSpec {
             root_moment_limit_nm: moment[0],
             root_cap_area_m2: root.cap_area_m2,
             bending_material_kg: bending,
-            box_kg: bending * self.wing_non_optimum_factor,
+            web_kg,
+            torsion_skin_kg: skin_kg,
+            root_torque_limit_nm: torque[0],
+            box_kg: bending * self.wing_non_optimum_factor + web_kg + skin_kg,
             stations,
         };
 
         let fuselage = match (self.fuselage_length_m, self.fuselage_diameter_m) {
             (Some(l), Some(dia)) => {
                 let r = dia / 2.0;
-                let m = n * self.fuselage_load_fraction * w * l / 8.0;
-                let t_b = self.ultimate_factor * m / (std::f64::consts::PI * r * r * ftu);
+                let n_f = n.max(self.n_negative.unwrap_or(0.0));
+                let m = n_f * self.fuselage_load_fraction * w * l / 8.0;
+                // Compression-side shell buckling, Raymer Eq. 14.33 (F = 0.3 E t / R):
+                // ult M / (pi R^2 t) = 0.3 E t / R.
+                let t_buck = |mm: f64| {
+                    if self.buckling {
+                        (ult * mm / (0.3 * std::f64::consts::PI * e_mod * r)).sqrt()
+                    } else {
+                        0.0
+                    }
+                };
+                let t_bs = ult * m / (std::f64::consts::PI * r * r * ftu);
+                let t_bk = t_buck(m);
+                let t_b = t_bs.max(t_bk);
                 let t_p = self.pressure_factor * self.cabin_delta_p_pa * r / ftu;
+                let (mut t_vt, mut y_v) = (0.0, 0.0);
+                if let (Some(sv), Some(arm), Some(h), Some(va)) = (
+                    self.vtail_area_m2,
+                    self.vtail_arm_m,
+                    self.vtail_cp_height_m,
+                    self.maneuver_speed_eas_ms,
+                ) {
+                    y_v = CN_VTAIL * 0.5 * RHO0 * va * va * sv;
+                    let ms = y_v * arm;
+                    let t_side = (ult * ms / (std::f64::consts::PI * r * r * ftu)).max(t_buck(ms));
+                    // Thin circular tube: peak shear flow of the side force plus Bredt-Batho torque.
+                    let tau = ult
+                        * (y_v / (std::f64::consts::PI * r)
+                            + (y_v * h).abs() / (2.0 * std::f64::consts::PI * r * r));
+                    t_vt = t_side.max(tau / (self.shear_allowable_fraction * ftu));
+                }
                 let t_min = self.min_skin_mm / 1000.0;
-                let t = t_b.max(t_p).max(t_min);
+                let t = t_b.max(t_p).max(t_vt).max(t_min);
                 let governs = if t == t_min {
                     "minimum gauge"
+                } else if t_vt >= t_b && t_vt >= t_p {
+                    "vertical tail"
                 } else if t_b >= t_p {
-                    "bending"
+                    if t_bk > t_bs {
+                        "bending (buckling)"
+                    } else {
+                        "bending"
+                    }
                 } else {
                     "pressure"
                 };
@@ -397,6 +740,8 @@ impl StructuresSpec {
                     moment_limit_nm: m,
                     t_bending_mm: t_b * 1000.0,
                     t_pressure_mm: t_p * 1000.0,
+                    t_vtail_mm: t_vt * 1000.0,
+                    vtail_load_n: y_v,
                     t_used_mm: t * 1000.0,
                     governs,
                     shell_kg: skin * self.fuselage_non_optimum_factor,
@@ -414,9 +759,16 @@ impl StructuresSpec {
                 "wing weight is cap bending material only (wing_non_optimum_factor = 1)".into(),
             );
         }
-        notes.push(
-            "no buckling, torsion, shear-web or concentrated-mass effects; one load case".into(),
-        );
+        notes.push(format!(
+            "buckling {}, torsion and shear webs {}, negative case {}; no concentrated masses",
+            if self.buckling { "on" } else { "off" },
+            if self.torsion { "on" } else { "off" },
+            if self.n_negative.is_some() {
+                "on"
+            } else {
+                "off"
+            },
+        ));
         let total = wing.box_kg + fuselage.as_ref().map_or(0.0, |f| f.shell_kg);
         Ok(StructuresResult {
             wing,
@@ -517,6 +869,197 @@ mod tests {
             f.t_pressure_mm
         );
         assert!(f.t_used_mm >= f.t_bending_mm);
+    }
+
+    /// Torenbeek Eq. 11.71 with kF = 0.85 and Et = 71 GPa: a cover running load of 1000 N/mm over a
+    /// 0.75 m rib pitch is a structural index of 1000/750 = 1.333 MPa, so
+    /// sigma = 0.85 sqrt(71,000 x 1.333) = 261.5 MPa; a heavy load hits the 420 MPa cap.
+    #[test]
+    fn cover_stress_follows_farrar_and_caps() {
+        let s = cover_stress(1.0e6, 71.0e9, 0.75, 0.85, 420.0e6) / 1.0e6;
+        assert!((s - 261.5).abs() < 0.2, "{s}");
+        // kF = 1, index 1 MPa: sqrt(71,000) = 266.5 MPa.
+        let s = cover_stress(1.0e6, 71.0e9, 1.0, 1.0, 1.0e12) / 1.0e6;
+        assert!((s - 71_000.0_f64.sqrt()).abs() < 1e-6, "{s}");
+        let s = cover_stress(5.0e6, 71.0e9, 0.75, 0.85, 420.0e6) / 1.0e6;
+        assert_eq!(s, 420.0);
+    }
+
+    /// Simply supported plate in shear: ks = 9.35 for a square plate, 5.35 for a long one
+    /// (Timoshenko and Gere); a 1 mm web 0.2 m deep in an aluminium (E = 71 GPa, nu = 0.3)
+    /// bay as long as it is deep carries tau_cr = 9.35 pi^2 E / (12 (1 - nu^2)) (t/b)^2 = 14.9 MPa.
+    #[test]
+    fn plate_shear_buckling_values() {
+        assert!((shear_buckling_k(0.2, 0.2) - 9.35).abs() < 1e-12);
+        assert!((shear_buckling_k(1.0e9, 0.2) - 5.35).abs() < 1e-6);
+        let t = web_buckling_thickness(14.9e6 * 0.001, 0.2, 0.2, 71.0e9, 0.3);
+        assert!((t - 0.001).abs() < 2e-5, "{t}");
+    }
+
+    /// Raymer Eq. 14.47: a 100 mm radius, 2 mm tube under 1 kN m: tau = T/(2 A t) = 7.96 MPa.
+    #[test]
+    fn bredt_batho_tube() {
+        let a = std::f64::consts::PI * 0.1 * 0.1;
+        let tau = bredt_batho_shear_flow(1000.0, a) / 0.002;
+        assert!((tau / 1.0e6 - 7.958).abs() < 0.01, "{tau}");
+    }
+
+    fn rect_wing() -> StructuresSpec {
+        StructuresSpec {
+            taper_ratio: 1.0,
+            wing_mass_fraction: 0.0,
+            torsion: true,
+            ..Default::default()
+        }
+    }
+
+    /// Straight rectangular wing, aerodynamic center at 0.25 c and elastic axis at 0.40 c: the
+    /// lift acts 0.15 c ahead of the axis, so the root torque is 0.15 c (n W / 2) nose up.
+    #[test]
+    fn wing_torque_from_lift_offset() {
+        let r = rect_wing().size(1000.0, 16.0, Some(3.8)).unwrap().wing;
+        let expect = 0.15 * r.root_chord_m * 3.8 * 1000.0 * G0 / 2.0;
+        assert!(
+            (r.root_torque_limit_nm - expect).abs() / expect < 0.005,
+            "{} vs {expect}",
+            r.root_torque_limit_nm
+        );
+    }
+
+    /// With the elastic axis on the aerodynamic center the lift carries no torque, leaving
+    /// the section moment `Cm0 q c^2` per span: T = |Cm0| q c^2 b / 2 at the root.
+    #[test]
+    fn wing_torque_from_cm0() {
+        let s = StructuresSpec {
+            elastic_axis_fraction: 0.25,
+            cm0: -0.05,
+            dive_speed_eas_ms: Some(150.0),
+            ..rect_wing()
+        };
+        let r = s.size(1000.0, 16.0, Some(3.8)).unwrap().wing;
+        let q = 0.5 * 1.225 * 150.0 * 150.0;
+        let expect = 0.05 * q * r.root_chord_m.powi(2) * r.span_m / 2.0;
+        assert!(
+            (r.root_torque_limit_nm - expect).abs() / expect < 0.005,
+            "{} vs {expect}",
+            r.root_torque_limit_nm
+        );
+    }
+
+    /// Sweeping the elastic axis aft relative to the quarter-chord line moves the lift
+    /// forward of the axis outboard, raising the torque of a straight wing.
+    #[test]
+    fn elastic_axis_sweep_changes_torque() {
+        let a = rect_wing().size(1000.0, 16.0, Some(3.8)).unwrap().wing;
+        let s = StructuresSpec {
+            elastic_axis_sweep_deg: Some(10.0),
+            ..rect_wing()
+        };
+        let b = s.size(1000.0, 16.0, Some(3.8)).unwrap().wing;
+        assert!(b.root_torque_limit_nm > 1.2 * a.root_torque_limit_nm);
+    }
+
+    #[test]
+    fn torsion_adds_web_and_skin_material_only_when_on() {
+        let off = StructuresSpec::default()
+            .size(1000.0, 16.0, Some(3.8))
+            .unwrap();
+        assert_eq!(off.wing.web_kg, 0.0);
+        let on = StructuresSpec {
+            torsion: true,
+            cm0: -0.05,
+            dive_speed_eas_ms: Some(150.0),
+            ..Default::default()
+        }
+        .size(1000.0, 16.0, Some(3.8))
+        .unwrap();
+        assert!(on.wing.web_kg > 0.0);
+        assert_eq!(on.wing.bending_material_kg, off.wing.bending_material_kg);
+        assert!(on.wing.box_kg > off.wing.box_kg);
+    }
+
+    #[test]
+    fn buckling_and_negative_case_only_add_weight() {
+        let base = StructuresSpec::default()
+            .size(1000.0, 16.0, Some(3.8))
+            .unwrap();
+        let buck = StructuresSpec {
+            buckling: true,
+            ..Default::default()
+        }
+        .size(1000.0, 16.0, Some(3.8))
+        .unwrap();
+        assert!(buck.wing.bending_material_kg > base.wing.bending_material_kg);
+        // A negative case no larger than the positive one cannot raise bare tension-only caps.
+        let neg = StructuresSpec {
+            n_negative: Some(1.5),
+            ..Default::default()
+        }
+        .size(1000.0, 16.0, Some(3.8))
+        .unwrap();
+        assert_eq!(neg.wing.bending_material_kg, base.wing.bending_material_kg);
+        // With buckling the upper cover is compression sized, so the negative case (tension
+        // sized) matters only if it exceeds it; the weight cannot fall.
+        let both = StructuresSpec {
+            buckling: true,
+            n_negative: Some(3.8),
+            ..Default::default()
+        }
+        .size(1000.0, 16.0, Some(3.8))
+        .unwrap();
+        assert!(both.wing.bending_material_kg >= buck.wing.bending_material_kg);
+    }
+
+    /// Raymer Ch. 14: vertical tail Cn = 0.45 at maneuver speed. S = 10 m2 at 100 m/s EAS:
+    /// Y = 0.45 x 0.5 x 1.225 x 100^2 x 10 = 27,562 N.
+    #[test]
+    fn vertical_tail_load_and_shell() {
+        let s = StructuresSpec {
+            fuselage_length_m: Some(10.0),
+            fuselage_diameter_m: Some(1.5),
+            min_skin_mm: 0.1,
+            vtail_area_m2: Some(10.0),
+            vtail_arm_m: Some(6.0),
+            vtail_cp_height_m: Some(1.5),
+            maneuver_speed_eas_ms: Some(100.0),
+            ..Default::default()
+        };
+        let f = s.size(2000.0, 16.0, Some(3.8)).unwrap().fuselage.unwrap();
+        assert!(
+            (f.vtail_load_n - 27_562.5).abs() < 0.1,
+            "{}",
+            f.vtail_load_n
+        );
+        assert!(f.t_vtail_mm > 0.0);
+        assert!(f.t_used_mm >= f.t_vtail_mm);
+    }
+
+    /// Raymer Eq. 14.33: F = 0.3 E t / R. With the bending stress equal to it,
+    /// t = sqrt(ult M / (0.3 pi E R)); a 3 m, 1 mm shell in aluminium crips at 0.3 x 71e9 x 0.001 / 1.5 = 14.2 MPa.
+    #[test]
+    fn fuselage_crippling_governs_a_big_light_shell() {
+        let mk = |buckling| StructuresSpec {
+            fuselage_length_m: Some(30.0),
+            fuselage_diameter_m: Some(3.0),
+            min_skin_mm: 0.1,
+            buckling,
+            ..Default::default()
+        };
+        let a = mk(false)
+            .size(20_000.0, 60.0, Some(2.5))
+            .unwrap()
+            .fuselage
+            .unwrap();
+        let b = mk(true)
+            .size(20_000.0, 60.0, Some(2.5))
+            .unwrap()
+            .fuselage
+            .unwrap();
+        assert!(b.t_used_mm > a.t_used_mm);
+        let r = 1.5;
+        let t = b.t_bending_mm / 1000.0;
+        let stress = 1.5 * b.moment_limit_nm / (std::f64::consts::PI * r * r * t);
+        assert!((stress / (0.3 * 71.0e9 * t / r) - 1.0).abs() < 1e-9);
     }
 
     #[test]

@@ -9,7 +9,7 @@ The [tour](../getting-started/tour.md) explains the window; this page is the com
 | Menu button (top left) | Show or hide the sidebar |
 | **? Guide** (top right) | Open the in-app guide (search, topics, equations, **Quick tour**) |
 | Moon / sun icon | Switch dark and light theme (remembered) |
-| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Trade study, OpenMDAO, Requirements, Tools, Reports |
+| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Trade study, Sensitivity, Uncertainty, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
 | Status bar | Messages and the solve time ("solved in 1.2 ms on 4 threads") |
 
 ## Sidebar controls
@@ -45,26 +45,33 @@ Sliders never clamp: a typed value outside the travel is kept.
 |---|---|
 | Ctrl+Z, Ctrl+Y | Undo, redo an edit |
 
-## Keyboard (everywhere)
+## Application shortcuts
 
-On macOS use Cmd in place of Ctrl.
+Cmd on macOS, Ctrl on Windows and Linux. On macOS every item is also in the native menu bar.
 
 | Keys | Effect |
 |---|---|
-| Ctrl+O, Ctrl+S | Open a project, save the project |
-| Ctrl+B | Show or hide the sidebar |
-| Ctrl+1 to Ctrl+9, Ctrl+0 | Jump to the first to tenth tab |
+| Cmd+O | Open a project |
+| Cmd+S, Cmd+Shift+S (macOS menu) | Save, Save As |
+| Cmd+E (macOS menu) | Export report (opens the Reports tab) |
+| Cmd+B | Show or hide the sidebar |
+| Cmd+Shift+L (macOS menu) | Switch dark and light theme |
+| Cmd+1 ... Cmd+9, Cmd+0 | Open tab 1 to 10 |
+| Cmd+Q, Cmd+W (macOS) | Quit, close the window |
+
+Dropping a `.toml` project file on the window opens it. Without a saved choice the theme follows the system appearance.
 
 Settings and presets live in `~/Library/Application Support/acd` on macOS. Set `ACD_UI_SHOT_DIR` together with `ACD_UI_SELFTEST=1` to save a PNG of every tab.
 
 ## Startup
 
-The first argument selects the opening tab: `acd-ui overview|editor|diagram|surface|buildup|pareto|mdo|requirements|tools|report`.
+The first argument is either a project file (`acd-ui path/to/project.toml`) or selects the opening tab: `acd-ui overview|editor|diagram|surface|buildup|loads|pareto|sensitivity|mdo|requirements|tools|report`.
 
 | Environment variable | Effect |
 |---|---|
 | `ACD_THEME` | `dark` or `light` for this run, overriding the saved choice |
 | `ACD_UI_SIZE` | Window size, for example `1360x820` |
+| `ACD_UI_PROJECT` | Start with this project file instead of the bundled fighter (screenshots, demos). The file must be a complete project (it needs `[aero]`, `[propulsion]`, `[masses]`, missions, constraints and `[sweep]`, not just the table you want to show). If it cannot be loaded, the bundled example stays and the status bar and stderr say why |
 | `ACD_UI_GUIDE` | Open the guide on a topic key, or `tour` for the Quick tour |
 | `ACD_NO_SIDEBAR` | Start with the sidebar hidden |
 | `RAYON_NUM_THREADS` | Limit the number of solver threads |
@@ -76,6 +83,18 @@ The first argument selects the opening tab: `acd-ui overview|editor|diagram|surf
 * **Live solve.** Each change starts a re-solve on a worker thread. Results carry a generation number; any result
   older than the latest request is discarded, so fast slider drags never display stale data.
 * **Threads.** The solver uses all cores (Rayon).
-* **What each tab runs.** Diagram, 3D surface, Buildup and Overview use the Rust engine; Trade study uses the Rust solver in
-  parallel; OpenMDAO runs the Python engine on request; Tools runs external programs only when you press a button; Reports writes files only when you press **Write reports**.
+* **What each tab runs.** Diagram, 3D surface, Buildup and Overview use the Rust engine; Trade study and Sensitivity use the Rust solver in
+  parallel (Sensitivity recomputes in the background and can be cancelled); OpenMDAO runs the Python engine on request; Tools runs external programs only when you press a button; Reports writes files only when you press **Write reports**.
 * **Preferences** (theme, the "tour done" marker, your presets) live in `acd` under `%APPDATA%` on Windows.
+
+## Loads and structures tab
+
+Shows the report-only flight loads and first-pass structures of the sized design point (the same numbers as `acd loads`, `acd structures` and `acd subsystems`).
+
+| Part | What it shows |
+|---|---|
+| V-n diagram | Maneuver polygon (shaded), positive and negative gust lines (dashed), VA, VB, VC and VD markers, limit load factors (solid) and ultimate (red dashed). Hover for speed and load factor. The chips above the plot give limit and ultimate g, VA, VC, VD and wing loading. |
+| Structures | Root cap area, bending material, wing box and fuselage shell mass, total as a percentage of takeoff mass, and the cap area along the span. Needs a `[structures]` table; the limit load factor comes from the V-n diagram unless the table sets `n_limit`. |
+| Subsystems | Fuel CG travel and tank volume margin (with a small CG-versus-burn plot), electrical peak in kVA, hydraulic peak in L/min and thermal heat load in kW. Shown when the project has a `[subsystems]` table. |
+
+With no `[loads]` table the tab shows an empty state with **Add a starter [loads] table**. The starter sets the category (`ga_normal` for propeller aircraft, `transport` otherwise) and a design cruise speed `vc_eas_ms` from the sized wing loading (FAR 23.335(a): 33 sqrt(W/S) kt, W/S in lb/ft2). It changes the open project only; save it to keep it. Everything is closed form and recomputed only when the tables or the design point change. Help topics: `loads.vn`, `loads.structures`, `loads.subsystems`.

@@ -305,6 +305,19 @@ pub struct Rotor {
     pub axis_cruise: V3,
     /// Current tilt, 0 = hover axis, 90 = cruise axis (deg).
     pub tilt_deg: f64,
+    /// Tilt pivot (on the nacelle, m) of a tilting rotor built from rotorcraft data.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pivot: Option<V3>,
+    /// Unit tilt axis through `pivot` (the y axis for the rotors built here).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tilt_axis: Option<V3>,
+    /// Tilt range `[min, max]` in degrees from the hover axis (conversion corridor).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tilt_range_deg: Option<[f64; 2]>,
+    /// A lift rotor that is stopped and stowed in cruise (blades locked along the flow): drawn as a bar,
+    /// left out of the cruise overlap check.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stowed_in_cruise: bool,
 }
 
 impl Rotor {
@@ -361,6 +374,10 @@ pub struct Airframe {
     pub surfaces: Vec<Surface>,
     pub bodies: Vec<Body>,
     pub rotors: Vec<Rotor>,
+    /// Optional blade stations: propeller and tilting rotors are meshed with lofted blades
+    /// instead of a flat disk (see `blades::BladeSet`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blades: Option<crate::blades::BladeSet>,
     pub gear: Vec<GearLeg>,
     pub masses: Vec<MassItem>,
     pub compartments: Vec<Compartment>,
