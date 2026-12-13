@@ -1104,6 +1104,25 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
             }
+            if let Some(b) = &s.supersonic {
+                println!("\nSupersonic first look");
+                for (k, v) in b.rows() {
+                    println!("  {k:<40} {v}");
+                }
+                for c in b
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
+                }
+            }
             let out_dir = out.clone();
             if let Some(dir) = out.filter(|_| format.is_none()) {
                 fs::create_dir_all(&dir).map_err(|e| e.to_string())?;

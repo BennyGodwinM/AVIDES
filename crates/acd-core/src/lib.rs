@@ -34,6 +34,7 @@ pub mod stability;
 pub mod stores;
 pub mod structures;
 pub mod subsystems;
+pub mod supersonic;
 pub mod survivability;
 pub mod symbols;
 pub mod technology;

@@ -291,6 +291,91 @@ pub fn landing_gear_csv(r: &ReportInput) -> Option<String> {
     Some(s)
 }
 
+/// Supersonic area-rule table, Sears-Haack comparison, Mach drag table and checks as CSV, or
+/// `None` without `[supersonic]`.
+pub fn supersonic_csv(r: &ReportInput) -> Option<String> {
+    let g = r.solution.supersonic.as_ref()?;
+    let q = |t: &str| format!("\"{}\"", t.replace('"', "\"\""));
+    let mut s = String::from("section,item,value,unit,note\n");
+    let mut row = |sec: &str, item: &str, v: f64, unit: &str, note: &str| {
+        s += &format!("{sec},{},{v:.6},{unit},{}\n", q(item), q(note));
+    };
+    row("geometry", "reference area", g.ref_area, "m2", "");
+    row("geometry", "length", g.length, "m", "");
+    row(
+        "geometry",
+        "effective length",
+        g.effective_length,
+        "m",
+        &g.length_rule,
+    );
+    row("geometry", "maximum cross-section", g.a_max, "m2", "");
+    row(
+        "geometry",
+        "maximum cross-section less inlets",
+        g.a_max_net,
+        "m2",
+        "",
+    );
+    row("geometry", "volume", g.volume, "m3", "");
+    row(
+        "sears_haack",
+        "same-volume maximum area",
+        g.ideal_a_max,
+        "m2",
+        "volume 3 pi A_max l / 16",
+    );
+    row(
+        "sears_haack",
+        "(D/q) Sears-Haack",
+        g.dq_sears_haack,
+        "m2",
+        "Raymer Eq. 12.44",
+    );
+    row(
+        "sears_haack",
+        "(D/q) wave at Mach 1.2",
+        g.dq_wave_mach12,
+        "m2",
+        "Raymer Eq. 12.45",
+    );
+    for st in &g.stations {
+        row(
+            "area",
+            &format!("station {:.3} m", st.station),
+            st.area,
+            "m2",
+            &format!(
+                "Sears-Haack {:.4} m2, deviation {:.2} % of its maximum",
+                st.ideal_area,
+                100.0 * st.deviation
+            ),
+        );
+    }
+    for m in &g.mach_table {
+        let n = format!("Mach {:.3}", m.mach);
+        row("cd_wave", &n, m.cd_wave, "", &m.regime);
+        row("cd0", &n, m.cd0, "", "Raymer Eq. 12.41 buildup");
+        row(
+            "cd_wave_ideal",
+            &n,
+            m.cd_wave_ideal,
+            "",
+            "same-volume Sears-Haack body, E_WD 1",
+        );
+    }
+    for c in &g.checks {
+        row(
+            "check",
+            &c.name,
+            c.value,
+            "",
+            &format!("{}: {}", c.status_text(), c.note),
+        );
+    }
+    Some(s)
+}
+
 /// Component weight buildup as CSV, or `None` when the project has no `[component_weights]`.
 pub fn component_weights_csv(r: &ReportInput) -> Option<String> {
     let b = r.solution.component_weights.as_ref()?;
@@ -369,6 +454,9 @@ pub fn write_all(
                 }
                 if let Some(c) = landing_gear_csv(r) {
                     put("landing_gear.csv", c.as_bytes())?;
+                }
+                if let Some(c) = supersonic_csv(r) {
+                    put("supersonic.csv", c.as_bytes())?;
                 }
             }
         }

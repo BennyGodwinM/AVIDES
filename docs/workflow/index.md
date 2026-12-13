@@ -16,6 +16,7 @@ stability
 performance-charts
 balance
 landing-gear
+supersonic
 aircraft-database
 import
 ../requirements-library
