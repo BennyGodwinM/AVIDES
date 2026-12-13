@@ -1,0 +1,1 @@
+User guide pages for the layout and outer mold line (`acd oml`): theory, workflow, the `[oml]` table reference and a worked example for the fighter and the airlifter, with the honest limits of the STL, STEP, IGES, SVG and OpenVSP-script exports.
