@@ -4,8 +4,10 @@
 in the sizing weight closure with the wing box and fuselage shell of ``structures.rs``
 (Nicolai and Carichner Ch. 19, Ex. 19.2). The arithmetic follows the Rust code line for line;
 every function accepts real or complex arguments, and branch decisions (max, piecewise
-gust speed) use the real part only. First-pass limits as in Rust: no buckling, torsion or
-shear-web sizing, one load case, no concentrated masses.
+gust speed) use the real part only. Optional terms as in Rust (all off by default): ``buckling``
+(Torenbeek Eq. 11.71 cover stress, plate shear buckling of the spar webs, Raymer Eq. 14.33 shell
+crippling), ``n_negative`` (second bending case), ``torsion`` (wing torque about the elastic axis,
+Bredt-Batho box, shear webs) and the vertical-tail fuselage case. No concentrated masses.
 
 If ``structures.rs`` changes, mirror it here (see ``tests/test_parity.py``).
 """
@@ -46,7 +48,27 @@ STRUCTURES_DEFAULTS = {
     "fuselage_non_optimum_factor": 1.6,
     "use_in_sizing": False,
     "fuselage_statistical_fraction": 0.0,
+    "buckling": False,
+    "elastic_modulus_mpa": 71_000.0,
+    "poisson_ratio": 0.3,
+    "farrar_efficiency": 0.85,
+    "compression_stress_cap_mpa": 420.0,
+    "rib_pitch_m": 0.75,
+    "box_width_fraction": 0.45,
+    "n_negative": None,
+    "torsion": False,
+    "shear_allowable_fraction": 0.5,
+    "elastic_axis_fraction": 0.40,
+    "sweep_qc_deg": 0.0,
+    "elastic_axis_sweep_deg": None,
+    "cm0": 0.0,
+    "dive_speed_eas_ms": None,
+    "vtail_area_m2": None,
+    "vtail_arm_m": None,
+    "vtail_cp_height_m": None,
+    "maneuver_speed_eas_ms": None,
 }
+CN_VTAIL = 0.45
 LOADS_DEFAULTS = {
     "category": "transport",
     "n_max": None,
@@ -77,6 +99,23 @@ def _re(x) -> float:
 def _max(a, b):
     """``a.max(b)`` decided on the real part (complex-step safe)."""
     return a if _re(a) >= _re(b) else b
+
+
+def _vmax(a, b):
+    """Elementwise max decided on the real part."""
+    return np.where(np.real(a) >= np.real(b), a, b)
+
+
+def _vmin(a, b):
+    return np.where(np.real(a) <= np.real(b), a, b)
+
+
+def _vabs(a):
+    return np.where(np.real(a) >= 0.0, a, -a)
+
+
+def _min(a, b):
+    return a if _re(a) <= _re(b) else b
 
 
 def _isa_density(h: float) -> float:
@@ -188,25 +227,102 @@ def masses(sz: dict, w0, ws, cl_max):
     moment_tail = np.cumsum(terms[::-1])[::-1]
     moment = np.concatenate([moment_tail, [0.0 * dy]])
 
+    e_mod = sz["elastic_modulus_mpa"] * 1.0e6
+    rib = sz["rib_pitch_m"]
+    nu = sz["poisson_ratio"]
+    kf = sz["farrar_efficiency"]
+    sig_cap = _min(sz["compression_stress_cap_mpa"] * 1.0e6, ftu)
+    buckling, torsion = sz["buckling"], sz["torsion"]
+    n_neg_ratio = 0.0 if sz["n_negative"] is None else sz["n_negative"] / n
+
+    def a_tension(p):
+        return _vmax(p / fty, ult * p / ftu)
+
+    def a_compression(p, wbox):
+        a_t = a_tension(p)
+        if not buckling:
+            return a_t, np.zeros(np.shape(p), dtype=bool)
+        pos = np.real(p) > 0.0
+        ps = np.where(pos, p, 1.0 + 0.0 * p)
+        sig = _vmin(kf * np.sqrt(e_mod * (ult * ps / wbox) / rib), sig_cap + 0.0 * ps)
+        a_b = np.where(pos, ult * ps / sig, 0.0 * p)
+        return _vmax(a_b, a_t), np.real(a_b) > np.real(a_t)
+
+    def covers(p, wbox):
+        pn = p * n_neg_ratio
+        ac, buck = a_compression(p, wbox)
+        upper = _vmax(ac, a_tension(pn))
+        acn, _ = a_compression(pn, wbox)
+        lower = _vmax(a_tension(p), acn)
+        return upper, lower, buck & (np.real(ac) >= np.real(a_tension(pn)))
+
     d_mid = sz["box_depth_fraction"] * sz["thickness_to_chord"] * chord(ym)
+    w_mid = sz["box_width_fraction"] * chord(ym)
     msum = moment[:-1] + moment[1:]
     msum = np.where(np.real(msum) > 0.0, msum, 0.0 * msum)
     p_mid = 0.5 * msum / d_mid
-    a_y = p_mid / fty
-    a_u = ult * p_mid / ftu
-    a_mid = np.where(np.real(a_y) >= np.real(a_u), a_y, a_u)
-    volume = np.cumsum(a_mid * dy)[-1]
-    box = 4.0 * volume * sz["density_kg_m3"] * sz["wing_non_optimum_factor"]
+    up, lo, _ = covers(p_mid, w_mid)
+    vol_caps = np.cumsum((up + lo) * dy)[-1]
+    bending = 2.0 * vol_caps * sz["density_kg_m3"]
+    box = bending * sz["wing_non_optimum_factor"]
+
+    if torsion:
+        # Torque about the elastic axis, tip inward (``size`` in structures.rs).
+        k_taper = 2.0 * cr * (1.0 - lam) / b
+        tan_qc = np.tan(np.radians(sz["sweep_qc_deg"]))
+        tan_le = tan_qc + 0.25 * k_taper
+        tan_ea = tan_qc if sz["elastic_axis_sweep_deg"] is None else np.tan(np.radians(sz["elastic_axis_sweep_deg"]))
+        cos_ea = 1.0 / np.sqrt(1.0 + tan_ea * tan_ea)
+        q_dive = 0.0 if sz["dive_speed_eas_ms"] is None else 0.5 * RHO0 * sz["dive_speed_eas_ms"] ** 2
+        off = 0.25 * chord(ym) + ym * tan_le - sz["elastic_axis_fraction"] * cr - ym * tan_ea
+        lift_unit = 0.5 * (
+            2.0 * w / (b * (1.0 + lam)) * (1.0 - (1.0 - lam) * (2.0 * ym / b))
+            + 4.0 * w / (np.pi * b) * np.sqrt(inside)
+        ) * dy
+        a_cum = np.cumsum((-lift_unit * off * cos_ea)[::-1])[::-1]
+        b_cum = np.cumsum((sz["cm0"] * q_dive * chord(ym) ** 2 * dy * cos_ea)[::-1])[::-1]
+        cases = [n, 1.0 + 0.0 * n] + ([-sz["n_negative"] + 0.0 * n] if sz["n_negative"] is not None else [])
+        t_panel = None
+        for nc in cases:
+            t = _vabs(nc * a_cum + b_cum)
+            t_panel = t if t_panel is None else _vmax(t_panel, t)
+        torque = np.concatenate([t_panel, [0.0 * dy]])
+        tau_a = sz["shear_allowable_fraction"] * ftu
+        t_mid = 0.5 * (torque[:-1] + torque[1:])
+        v_mid = 0.5 * _vabs(shear[:-1] + shear[1:])
+        q_t = ult * t_mid / (2.0 * (w_mid * d_mid) * 1.0)
+        q_w = q_t + ult * v_mid / (2.0 * d_mid)
+        web_t = q_w / tau_a
+        if buckling:
+            ks = 5.35 + 4.0 * np.where(np.real(rib + 0.0 * d_mid) >= np.real(d_mid), (d_mid / rib) ** 2, (rib / d_mid) ** 2)
+            kk = ks * np.pi**2 / (12.0 * (1.0 - nu * nu))
+            web_t = _vmax(web_t, (q_w * d_mid**2 / (kk * e_mod)) ** (1.0 / 3.0))
+        web_kg = 2.0 * np.cumsum(2.0 * d_mid * web_t * dy)[-1] * sz["density_kg_m3"]
+        t_skin = q_t / tau_a
+        vol_skin = np.cumsum((w_mid * _vmax(t_skin - up / w_mid, 0.0 * t_skin) + w_mid * _vmax(t_skin - lo / w_mid, 0.0 * t_skin)) * dy)[-1]
+        box = box + web_kg + 2.0 * vol_skin * sz["density_kg_m3"]
 
     shell = 0.0 * w0
     if sz["fuselage_length_m"] is not None:
         length, dia = sz["fuselage_length_m"], sz["fuselage_diameter_m"]
         r = dia / 2.0
-        m = n * sz["fuselage_load_fraction"] * w * length / 8.0
-        t_b = ult * m / (np.pi * r * r * ftu)
+        n_f = n if sz["n_negative"] is None else _max(n, sz["n_negative"] + 0.0 * n)
+        m = n_f * sz["fuselage_load_fraction"] * w * length / 8.0
+
+        def t_buck(mm):
+            return np.sqrt(ult * mm / (0.3 * np.pi * e_mod * r)) if buckling else 0.0 * mm
+
+        t_b = _max(ult * m / (np.pi * r * r * ftu), t_buck(m))
         t_p = sz["pressure_factor"] * sz["cabin_delta_p_pa"] * r / ftu
+        t_vt = 0.0 * t_b
+        if sz["vtail_area_m2"] is not None:
+            y_v = CN_VTAIL * 0.5 * RHO0 * sz["maneuver_speed_eas_ms"] ** 2 * sz["vtail_area_m2"]
+            ms = y_v * sz["vtail_arm_m"]
+            t_side = _max(ult * ms / (np.pi * r * r * ftu), t_buck(ms) + 0.0 * t_b)
+            tau = ult * (y_v / (np.pi * r) + abs(y_v * sz["vtail_cp_height_m"]) / (2.0 * np.pi * r * r))
+            t_vt = _max(t_side, tau / (sz["shear_allowable_fraction"] * ftu) + 0.0 * t_b)
         t_min = sz["min_skin_mm"] / 1000.0
-        t = _max(_max(t_b, t_p), t_min + 0.0 * t_b)
+        t = _max(_max(_max(t_b, t_p), t_vt), t_min + 0.0 * t_b)
         skin = np.pi * dia * length * sz["shell_area_factor"] * t * sz["density_kg_m3"]
         shell = skin * sz["fuselage_non_optimum_factor"]
     return box, shell

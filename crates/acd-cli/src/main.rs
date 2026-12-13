@@ -513,7 +513,13 @@ fn run(cli: Cli) -> Result<(), String> {
                 w.span_m, w.root_chord_m, w.root_moment_limit_nm
             );
             println!("          root cap area {:.1} cm2 each; bending material {:.1} kg; box x{:.2} = {:.1} kg", w.root_cap_area_m2 * 1.0e4, w.bending_material_kg, spec.wing_non_optimum_factor, w.box_kg);
+            if spec.torsion {
+                println!("          torsion: root torque {:.0} N m (limit, critical case); spar webs {:.1} kg, extra cover skin {:.1} kg (added to the box unfactored)", w.root_torque_limit_nm, w.web_kg, w.torsion_skin_kg);
+            }
             if let Some(f) = &r.fuselage {
+                if f.vtail_load_n > 0.0 {
+                    println!("  fuselage  vertical tail load {:.0} N (Cn 0.45), side-load shell thickness {:.2} mm", f.vtail_load_n, f.t_vtail_mm);
+                }
                 println!("  fuselage  t bending {:.2} mm, t pressure {:.2} mm -> {:.2} mm ({}); shell {:.1} kg", f.t_bending_mm, f.t_pressure_mm, f.t_used_mm, f.governs, f.shell_kg);
             }
             println!(
