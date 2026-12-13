@@ -136,9 +136,6 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="with --stdin: first line is the request, then stream ACD-PROGRESS events on stderr; 'cancel' on stdin stops the run",
     )
-<<<<<<< HEAD
-    ap.add_argument("--tool", metavar="NAME", help="run an analysis tool (oas, openconcept) on the sized project instead of the optimizer")
-=======
     ap.add_argument(
         "--vtol", action="store_true", help="treat PROJECT as a vertical-lift project (examples-vtol/*.toml): size it, or with --optimize minimise gross mass"
     )
@@ -149,8 +146,7 @@ def main(argv: list[str] | None = None) -> int:
         help="with --vtol: OpenMDAO minimisation of gross mass over disk loading, wing loading, figure of merit and tip speed",
     )
 
-    ap.add_argument("--tool", metavar="NAME", help="run an analysis tool (oas) on the sized project instead of the optimizer")
->>>>>>> origin/main
+    ap.add_argument("--tool", metavar="NAME", help="run an analysis tool (oas, openconcept) on the sized project instead of the optimizer")
     ap.add_argument("--tools", action="store_true", help="list the analysis tools and whether their Python packages are installed (JSON)")
     ap.add_argument("--version", action="store_true", help="print engine and library versions as JSON")
     a = ap.parse_args(argv)
