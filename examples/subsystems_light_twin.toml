@@ -184,3 +184,50 @@ kind = "fuselage_bladder"
 volume_m3 = 0.08
 x_cg_m = 3.4
 burn_group = 1
+
+# Electrical budget (VA by phase) and hydraulics (landing gear and flaps) for the same airplane.
+[subsystems.electrical]
+generator_kva = 3.0
+routing_length_m = 6.0
+avionics_weight_kg = 25.0
+
+[[subsystems.electrical.loads]]
+name = "avionics"
+essential = true
+start = 300.0
+taxi = 600.0
+takeoff_climb = 900.0
+cruise = 900.0
+descent_land = 900.0
+
+[[subsystems.electrical.loads]]
+name = "lighting"
+taxi = 250.0
+takeoff_climb = 250.0
+cruise = 120.0
+descent_land = 250.0
+
+[[subsystems.electrical.loads]]
+name = "engine start"
+start = 2400.0
+
+[[subsystems.electrical.loads]]
+name = "pitot and cabin heat"
+takeoff_climb = 400.0
+cruise = 400.0
+descent_land = 400.0
+
+[subsystems.hydraulics]
+pressure_mpa = 10.3
+pumps = 1
+design_mach = 0.25
+k_h = 0.05
+
+[[subsystems.hydraulics.loads]]
+name = "landing gear"
+flow_l_min = 4.0
+
+[[subsystems.hydraulics.loads]]
+name = "flaps"
+flow_l_min = 2.0
+phases = ["takeoff_climb", "descent_land"]

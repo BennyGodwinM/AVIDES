@@ -6,6 +6,7 @@ pub mod compliance;
 pub mod component_weights;
 pub mod constraints;
 pub mod cost;
+pub mod engine_catalog;
 pub mod layout;
 pub mod library;
 pub mod loads;
@@ -26,6 +27,7 @@ pub mod stability;
 pub mod stores;
 pub mod subsystems;
 pub mod survivability;
+pub mod symbols;
 pub mod units;
 pub mod weights;
 
