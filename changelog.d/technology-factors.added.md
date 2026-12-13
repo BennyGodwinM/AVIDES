@@ -1,0 +1,1 @@
+`[technology]` section: structure, propulsion and systems mass factors (composite wing 0.85 to 0.90, Raymer Table 15.4) and a weight-growth margin (Raymer sec. 15.3, 3 to 15 percent) applied inside sizing in Rust and Python, shown in the weight buildup, with an Editor card, help topic, docs page and `examples/technology_trainer.toml`.
