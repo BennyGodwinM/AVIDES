@@ -2,7 +2,7 @@
 //!
 //! Each radial element solves the single-variable inflow-angle residual of Ning (2014, "A simple
 //! solution method for the blade element momentum equations with guaranteed convergence"), with
-//! Prandtl tip and hub loss. Axial and swirl induction follow from momentum with the loss factor
+//! Prandtl tip and hub loss and Du-Selig rotational augmentation. Axial and swirl induction follow from momentum with the loss factor
 //! `F`; loads come from the blade element with the section polar at the local Reynolds and Mach
 //! number. The method also handles zero airspeed (static thrust).
 use crate::blade::Propeller;
@@ -121,14 +121,23 @@ fn element(inp: &Inputs, r: f64, dr: f64, chord: f64, beta: f64, tc: f64) -> Ele
         let mach = w_est / c.sound_speed;
         let resid = |phi: f64| -> (f64, f64, f64, f64, f64, f64, f64) {
             let alpha = beta - phi;
-            let (mut cl, cd) = inp.prop.polar.eval(alpha, re, mach);
-            // Rotational stall delay (Snel et al.): spanwise flow raises post-stall lift near the
-            // root, cl += 3 (c/r)^2 (cl_inviscid - cl), applied only where the section has stalled.
+            let (mut cl, mut cd) = inp.prop.polar.eval(alpha, re, mach);
             let (a0, al0) = inp.prop.polar.linear_lift();
             let cl_inv = a0 * (alpha - al0);
+            // Rotational augmentation (Du and Selig, 1998): spanwise flow delays stall near the root
+            // and lowers drag. f_L and f_D depend on c/r and Lambda = Omega R / sqrt(V^2 + (Omega R)^2).
+            let lam = inp.omega * rt / (c.v * c.v + (inp.omega * rt).powi(2)).sqrt();
+            let cr = (chord / r).max(1e-6);
+            let fac = |p: f64| {
+                let x = cr.powf(p);
+                ((1.6 * cr / 0.1267) * (1.0 - x) / (1.0 + x) - 1.0) / (2.0 * PI)
+            };
+            let fl = fac(lam * rt / r).max(0.0);
+            let fd = fac(lam * rt / r / 2.0).max(0.0);
             if cl_inv > cl && cl_inv > 0.0 {
-                cl += (3.0 * (chord / r).powi(2)).min(1.0) * (cl_inv - cl);
+                cl += fl * (cl_inv - cl);
             }
+            cd -= fd * (cd - inp.prop.polar.cd_min()).max(0.0);
             let (sp, cp) = (phi.sin(), phi.cos());
             let f = prandtl(b, r, rt, rh, phi);
             let cn = cl * cp - cd * sp;
