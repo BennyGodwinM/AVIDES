@@ -4,10 +4,11 @@
 // LIMITATION: SU2 reports fatal errors with exit()/abort(); that ends the whole app. The Rust side
 // must validate the deck and mesh first (see docs/ios-cfd.md). Not re-entrant: serialise calls.
 #include <unistd.h>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 
-extern "C" int su2_cfd_main(int argc, char** argv);
+int su2_cfd_main(int argc, char** argv);  // C++ linkage: SU2_CFD.cpp compiled with -Dmain=su2_cfd_main
 
 namespace {
 std::mutex g_lock;
