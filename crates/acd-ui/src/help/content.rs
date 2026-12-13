@@ -340,6 +340,23 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "mdo.cost",
+        title: "Program cost model (DAPCA IV)",
+        summary: "Research, development, test and evaluation plus flyaway cost per aircraft, from the empty weight, maximum speed, production quantity and engine count.",
+        equation: "H_E = 5.18 W_e^0.777 V^0.894 Q^0.163 hours, similarly tooling, manufacturing and quality hours\ncost = sum(hours x wrap rate) + development support + flight test + materials + engines + avionics",
+        symbols: &[
+            ("W_e", "empty weight (lb in the book's fits)"),
+            ("V", "maximum speed"),
+            ("Q", "production quantity"),
+            ("wrap rate", "fully burdened cost of an hour of labour (2012 USD)"),
+        ],
+        effect: "The cost objective of the OpenMDAO optimizer and the cost axis of the trade study use these inputs. Material and modern-design factors multiply the hours; escalation moves the 2012 dollars to the year wanted.",
+        pitfalls: "The fits were made on 1970s to 2000s aircraft, so treat the result as a ranking between designs, not a price quote. The maximum speed defaults to the fastest enabled constraint.",
+        source: "Raymer, Aircraft Design: A Conceptual Approach, 6th ed., Ch. 18, Eqs. 18.1 to 18.9.",
+        related: &["constraint.balanced_field"],
+        ..E
+    },
+    Topic {
         key: "constraint.balanced_field",
         title: "Balanced field length (FAR 25)",
         summary: "Thrust needed so the field length with an engine failure at the decision speed does not exceed the distance you give.",
