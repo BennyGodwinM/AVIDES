@@ -198,6 +198,12 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
+    /// List the bundled engine catalog (select one with `[propulsion] engine = "<id>"`).
+    Engines {
+        /// Print the catalog as JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Show which Python and OpenMDAO the optimizer would use.
     Engine(acd_mdo::cli::EngineArgs),
 }
@@ -444,6 +450,18 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Analyze(a) => acd_mdo::cli::run_analyze(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
+        Cmd::Engines { json } => {
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(acd_core::engine_catalog::catalog())
+                        .map_err(|e| e.to_string())?
+                );
+            } else {
+                print!("{}", acd_core::engine_catalog::list_text());
+            }
+            Ok(())
+        }
         Cmd::Subsystems { project, json } => {
             let p = load(&project)?;
             let ss = p
@@ -769,6 +787,10 @@ fn run(cli: Cli) -> Result<(), String> {
                     "{}",
                     b.format_table(s.design.as_ref().map(|d| d.sized.empty))
                 );
+            }
+            if let Some(e) = &s.engine {
+                println!();
+                print!("{}", e.render());
             }
             if let Some(sv) = &p.survivability {
                 println!();

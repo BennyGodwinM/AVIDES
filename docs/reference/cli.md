@@ -120,6 +120,15 @@ $ acd install crates/acd-core/tests/data/installation_fighter.toml [--json]
 
 Report only (jets). Solves the project, then prints installed thrust losses at the flight conditions of the `[installation]` table (inlet ram recovery, bleed and power extraction, nozzle losses and drag), the installed SFC, inlet capture and nozzle exit area, and the rubber-engine scaling of a reference engine. See [`[installation]`](project-file.md).
 
+(cli-acd-engines)=
+### `acd engines`
+
+```console
+$ acd engines [--json]
+```
+
+Lists the bundled engine catalog: id, name, kind, rated thrust or power, dry thrust, mass and SFC. Use an id in `[propulsion] engine = "<id>"`. See [Engine catalog](../workflow/engine-catalog.md).
+
 (cli-acd-subsystems)=
 ### `acd subsystems`
 
