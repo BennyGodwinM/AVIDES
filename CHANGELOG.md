@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- Browser version: the whole app now builds to WebAssembly (`tools/build-web.sh`) and is published with the guide at `/app/` on GitHub Pages, so it runs in Safari on an iPad with nothing to install. Uses the built-in Rust optimizer (no Python), solves on the UI thread, opens and saves `.acdx`/`.toml` projects through the browser's file picker and downloads, and downloads reports (PDF, Excel, HTML, JSON, CSV). External tools (SU2, AVL, XFOIL and others) are desktop-only and shown as unavailable.
 - Docs: status page rows for stability, mission segments, vertical lift, survivability, review packages, traceability, import, scripting, AVL/XFOIL/OpenVSP; mission limits and Import button corrected.
 - Vertical-lift sizing core (`acd_core::rotorcraft`) and `acd vtol project.toml [--sweep MIN,MAX] [--json]`: one airframe model with any mix of lifting, tilting and cruise-only rotor groups plus an optional wing, covering helicopters, compound, tiltrotors, tiltwings, lift+cruise eVTOL and multicopters. Hover and climb by momentum theory with figure of merit, edgewise forward flight (Glauert induced, profile, parasite), wing-borne cruise, OEI hover, gross-weight closure with fuel or battery energy, and a disk-loading sweep for the vertical-lift constraint diagram. Examples `examples-vtol/*.toml`.
 ### Fixed

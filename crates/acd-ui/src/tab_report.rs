@@ -167,6 +167,12 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         ui.label("Waiting for the first solve.");
         return;
     };
+    #[cfg(target_arch = "wasm32")]
+    {
+        web_downloads(state, ui, ctx, sol);
+        return;
+    }
+    #[allow(unreachable_code)]
     let busy = state.rx.is_some();
     let u = ctx.units;
     let pareto = tab_pareto::last_result();
@@ -218,13 +224,10 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                     PathBuf::from(state.dir.trim()),
                 );
                 let egui = ctx.egui.clone();
-                std::thread::Builder::new()
-                    .name("report".into())
-                    .spawn(move || {
+                crate::plat::spawn("report", move || {
                         let _ = tx.send(write(p, s, u, sel, dir));
                         egui.request_repaint();
-                    })
-                    .expect("spawn report thread");
+                    });
             }
             for kind in [acd_report::ReviewKind::Pdr, acd_report::ReviewKind::Cdr] {
                 let ok = !state.dir.trim().is_empty() && !busy;
@@ -238,13 +241,10 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                     state.outcome = None;
                     let (p, s, dir) = (ctx.project.clone(), sol.clone(), PathBuf::from(state.dir.trim()));
                     let egui = ctx.egui.clone();
-                    std::thread::Builder::new()
-                        .name("review".into())
-                        .spawn(move || {
+                    crate::plat::spawn("review", move || {
                             let _ = tx.send(write_review_package(p, s, u, kind, dir));
                             egui.request_repaint();
-                        })
-                        .expect("spawn review thread");
+                        });
                 }
             }
             if busy {
@@ -377,5 +377,57 @@ mod tests {
         assert_eq!(names, vec!["design_summary.pdf", "solution.json"]);
         assert!(files.iter().all(|f| f.exists()));
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// Browser build: each selected format is generated in memory and downloaded by the browser.
+#[cfg(target_arch = "wasm32")]
+fn web_downloads(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, sol: &acd_core::Solution) {
+    use crate::plat::web::download;
+    let input = ReportInput::new(ctx.project, sol, ctx.units);
+    let stem = "design";
+    ui.label(RichText::new("Download a report").strong());
+    ui.label("Reports are built in your browser and saved through its download dialog.");
+    ui.add_space(6.0);
+    ui.horizontal_wrapped(|ui| {
+        if ui.button("PDF summary").clicked() {
+            download(
+                &format!("{stem}_summary.pdf"),
+                acd_report::summary_pdf(&input),
+            );
+        }
+        if ui.button("PDF full buildup").clicked() {
+            download(
+                &format!("{stem}_buildup.pdf"),
+                acd_report::buildup_pdf(&input),
+            );
+        }
+        if ui.button("Excel workbook").clicked() {
+            match acd_report::xlsx(&input) {
+                Ok(b) => download(&format!("{stem}.xlsx"), b),
+                Err(e) => state.outcome = Some(Err(e.to_string())),
+            }
+        }
+        if ui.button("HTML").clicked() {
+            download(
+                &format!("{stem}.html"),
+                acd_report::html(&input).into_bytes(),
+            );
+        }
+        if ui.button("JSON").clicked() {
+            match acd_report::json(&input) {
+                Ok(t) => download(&format!("{stem}.json"), t.into_bytes()),
+                Err(e) => state.outcome = Some(Err(e.to_string())),
+            }
+        }
+        if ui.button("CSV (curve)").clicked() {
+            download(
+                &format!("{stem}_curve.csv"),
+                acd_report::curve_csv(&input).into_bytes(),
+            );
+        }
+    });
+    if let Some(Err(e)) = &state.outcome {
+        ui.colored_label(Color32::from_rgb(225, 87, 89), e.as_str());
     }
 }

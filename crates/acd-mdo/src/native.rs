@@ -16,7 +16,7 @@ use acd_core::sizing::size_with;
 use acd_core::Project;
 use acd_opt::slsqp::{minimize_with, Eval, Grad, Options, Problem, Status};
 use serde_json::{json, Value};
-use std::time::Instant;
+use web_time::Instant;
 
 const KNOWN: [&str; 7] = [
     "takeoff_weight",

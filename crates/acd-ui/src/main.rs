@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod help;
+mod plat;
 mod surface3d;
 mod tab_diagram;
 mod tab_editor;
@@ -11,6 +12,10 @@ mod tab_report;
 mod tab_requirements;
 mod tab_tools;
 mod theme;
+#[cfg(not(target_arch = "wasm32"))]
+mod updater;
+#[cfg(target_arch = "wasm32")]
+#[path = "updater_web.rs"]
 mod updater;
 mod worker;
 
@@ -126,10 +131,12 @@ struct App {
     dark: bool,
     sidebar_open: bool,
     tab_since: f64,
-    solve_started: Option<std::time::Instant>,
-    fps: Option<(std::time::Instant, u32)>,
+    solve_started: Option<web_time::Instant>,
+    fps: Option<(web_time::Instant, u32)>,
     /// ACD_UI_SELFTEST=1: visit every tab for a few frames once results exist, then exit (CI smoke test).
     selftest: Option<u32>,
+    #[cfg(target_arch = "wasm32")]
+    inbox: plat::web::Inbox,
 }
 
 impl App {
@@ -182,7 +189,9 @@ impl App {
             tab_since: f64::NEG_INFINITY,
             solve_started: None,
             selftest: std::env::var_os("ACD_UI_SELFTEST").map(|_| 0),
-            fps: std::env::var_os("ACD_UI_FPS").map(|_| (std::time::Instant::now(), 0)),
+            #[cfg(target_arch = "wasm32")]
+            inbox: Default::default(),
+            fps: std::env::var_os("ACD_UI_FPS").map(|_| (web_time::Instant::now(), 0)),
         }
     }
 
@@ -267,7 +276,7 @@ impl App {
         });
         self.solving = true;
         self.solve_started
-            .get_or_insert_with(std::time::Instant::now);
+            .get_or_insert_with(web_time::Instant::now);
         self.dirty = false;
     }
 
@@ -301,11 +310,28 @@ impl App {
                         }
                     }
                 }
+                #[cfg(target_arch = "wasm32")]
+                {
+                    if ui.button("Open…").on_hover_text("Open a .acdx or .toml project from this device").clicked() {
+                        plat::web::pick(self.inbox.clone(), ui.ctx().clone(), &["acdx", "toml"]);
+                    }
+                    if ui.button("Save as…").on_hover_text("Download the project as a .acdx file").clicked() {
+                        let mut p = self.project.clone();
+                        p.units = self.units;
+                        match toml::to_string_pretty(&p) {
+                            Ok(t) => {
+                                plat::web::download("project.acdx", t.into_bytes());
+                                self.status = "Project downloaded.".into();
+                            }
+                            Err(e) => self.status = format!("Could not save project: {e}"),
+                        }
+                    }
+                }
                 if ui.button("Reset").on_hover_text("Reload the bundled example").clicked() {
                     self.set_project(Project::from_toml(EXAMPLE).unwrap(), "Example project loaded.".into());
                 }
             });
-            ui.horizontal(|ui| {
+            if !plat::WEB { ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.toml").desired_width(150.0));
                 if ui.button("Load").clicked() && !self.path_text.is_empty() {
                     self.load(PathBuf::from(self.path_text.clone()));
@@ -321,7 +347,7 @@ impl App {
                 if ui.button("Save").clicked() && !self.path_text.is_empty() {
                     self.save(PathBuf::from(self.path_text.clone()));
                 }
-            });
+            }); }
             combo(ui, "New from class").selected_text("choose…").show_ui(ui, |ui| {
                 for &c in library::classes() {
                     if ui.selectable_label(false, c.label()).clicked() {
@@ -704,7 +730,7 @@ impl App {
                 ui.horizontal_centered(|ui| {
                     ui.label(RichText::new(&self.status).small().color(p.dim));
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                        let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+                        let threads = crate::plat::threads();
                         let state = if self.solving {
                             "solving".to_string()
                         } else {
@@ -811,13 +837,23 @@ impl eframe::App for App {
                     "ACD_UI_FPS: {n} frames in {dt:.2} s = {:.1} fps",
                     *n as f64 / dt
                 );
-                *t0 = std::time::Instant::now();
+                *t0 = web_time::Instant::now();
                 *n = 0;
             }
             ctx.request_repaint_after(std::time::Duration::from_secs(1));
         }
         let now = ctx.input(|i| i.time);
         self.poll_worker();
+        #[cfg(target_arch = "wasm32")]
+        {
+            let files: Vec<_> = self.inbox.lock().unwrap().drain(..).collect();
+            for (name, bytes) in files {
+                match Project::from_toml(&String::from_utf8_lossy(&bytes)) {
+                    Ok(p) => self.set_project(p, format!("Loaded {name}")),
+                    Err(e) => self.status = format!("Could not load {name}: {e}"),
+                }
+            }
+        }
         if let Some(n) = &mut self.selftest {
             if !self.results.is_empty() {
                 *n += 1;
@@ -941,6 +977,7 @@ impl eframe::App for App {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn main() -> eframe::Result {
     let size = std::env::var("ACD_UI_SIZE")
         .ok()
@@ -957,6 +994,37 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native("acd-ui", opts, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn main() {
+    use eframe::wasm_bindgen::JsCast as _;
+    let window = web_sys::window().expect("window");
+    let canvas = window
+        .document()
+        .and_then(|d| d.get_element_by_id("acd_canvas"))
+        .and_then(|c| c.dyn_into::<web_sys::HtmlCanvasElement>().ok())
+        .expect("canvas #acd_canvas");
+    wasm_bindgen_futures::spawn_local(async move {
+        let r = eframe::WebRunner::new()
+            .start(
+                canvas,
+                eframe::WebOptions::default(),
+                Box::new(|cc| Ok(Box::new(App::new(cc)))),
+            )
+            .await;
+        if let Some(el) = window_doc_el("acd_loading") {
+            el.set_inner_html(&match r {
+                Ok(()) => String::new(),
+                Err(e) => format!("Could not start: {e:?}"),
+            });
+        }
+    });
+}
+
+#[cfg(target_arch = "wasm32")]
+fn window_doc_el(id: &str) -> Option<web_sys::Element> {
+    web_sys::window()?.document()?.get_element_by_id(id)
 }
 
 /// A slider with its full label on its own line above a full-width track, so labels never truncate.

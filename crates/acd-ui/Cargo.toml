@@ -17,10 +17,20 @@ acd-mdo = { path = "../acd-mdo" }
 acd-requirements = { path = "../acd-requirements" }
 serde.workspace = true
 serde_json.workspace = true
-eframe = { version = "0.33", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
 egui_plot = "0.34"
 toml.workspace = true
+web-time = "1"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+eframe = { version = "0.33", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
 acd-update = { path = "../acd-update" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+eframe = { version = "0.33", default-features = false, features = ["glow", "default_fonts"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlCanvasElement", "Storage", "Navigator"] }
+rfd = "0.15"
 
 [target.'cfg(windows)'.dependencies]
 rfd = "0.15"

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aircraft Constraint Designer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; }
+  #acd_loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: #9a9a9a; font: 15px -apple-system, system-ui, sans-serif; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="acd_canvas"></canvas>
+<div id="acd_loading">Loading the aircraft designer…</div>
+<script type="module">
+  import init from "./acd-ui.js";
+  // Keep the canvas bitmap at device resolution (crisp on retina and iPad screens).
+  const cv = document.getElementById("acd_canvas");
+  const fit = () => {
+    const d = window.devicePixelRatio || 1;
+    const w = Math.round(cv.clientWidth * d), h = Math.round(cv.clientHeight * d);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  };
+  // Some browsers hand eframe a CSS-pixel size, so re-assert the device-pixel size every frame.
+  const loop = () => { fit(); requestAnimationFrame(loop); };
+  loop();
+  init().catch((e) => {
+    document.getElementById("acd_loading").textContent = "Could not start: " + e;
+  });
+</script>
+</body>
+</html>
