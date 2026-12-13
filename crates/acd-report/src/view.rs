@@ -12,6 +12,8 @@ pub struct ReportInput<'a> {
     pub solution: &'a Solution,
     pub units: UnitSystem,
     pub pareto: Option<&'a acd_core::pareto::ParetoResult>,
+    /// Design-space summary of the trade-study candidates, when computed.
+    pub design_space: Option<&'a acd_core::design_space::DesignSpace>,
     /// Sensitivity tornado and growth factors (`acd-trades`), when computed.
     pub tornado: Option<&'a acd_trades::Tornado>,
     pub growth: Option<&'a acd_trades::Growth>,
@@ -26,6 +28,7 @@ impl<'a> ReportInput<'a> {
             solution,
             units,
             pareto: None,
+            design_space: None,
             tornado: None,
             growth: None,
             uncertainty: None,
@@ -61,6 +64,10 @@ impl<'a> ReportInput<'a> {
     }
     pub fn with_pareto(mut self, p: &'a acd_core::pareto::ParetoResult) -> Self {
         self.pareto = Some(p);
+        self
+    }
+    pub fn with_design_space(mut self, d: &'a acd_core::design_space::DesignSpace) -> Self {
+        self.design_space = Some(d);
         self
     }
     pub fn propeller(&self) -> bool {

@@ -81,6 +81,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | High-lift buildup (`[high_lift]`, flap and slat CLmax, flap drag) | {bdg-success}`available` see [High lift](../workflow/high-lift.md) |
 | Materials trade (`[materials]`, metal and composite wing box and shell) | {bdg-info}`partial` report only; costs and allowables are placeholders; see [Materials](../workflow/materials.md) |
 | QFD requirements derivation (`[qfd]`) | {bdg-success}`available` report only; see [QFD](../workflow/qfd.md) |
+| Decision log (`[[decision]]`, `acd decisions`) and design-space summary (`acd run --pareto`) | {bdg-success}`available` report only; see [Decision log](../workflow/decisions.md) |
 | Concept generation and down-select (`acd concepts`: morphological, Pugh, AHP) | {bdg-success}`available` report only; see [Concepts](../workflow/concepts.md) |
 | Multi-mission sizing envelope (`[[alt_mission]]`) | {bdg-success}`available` report only; see [Multi-mission](../workflow/multi-mission.md) |
 | Supersonic first look (`[supersonic]`: wave drag, area rule) | {bdg-info}`partial` report only; see [Supersonic](../workflow/supersonic.md) |

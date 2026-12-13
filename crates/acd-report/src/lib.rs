@@ -103,7 +103,7 @@ pub fn xlsx(r: &ReportInput) -> Result<Vec<u8>, ReportError> {
 
 /// Self-contained HTML report (wraps `acd_core::report::html`).
 pub fn html(r: &ReportInput) -> String {
-    acd_core::report::html(r.project, r.solution, r.units)
+    acd_core::report::html_with(r.project, r.solution, r.units, r.design_space)
 }
 
 pub fn json(r: &ReportInput) -> Result<String, ReportError> {
@@ -514,6 +514,27 @@ pub fn materials_csv(r: &ReportInput) -> Option<String> {
             x.cost_index,
             x.delta_cost.map_or(String::new(), |v| format!("{v:.2}")),
             q(&x.source)
+        );
+    }
+    Some(s)
+}
+
+/// The decision log (newest first) as CSV, or `None` without `[[decision]]` entries.
+pub fn decisions_csv(r: &ReportInput) -> Option<String> {
+    let d = r.solution.decisions.as_ref()?;
+    let q = |t: &str| format!("\"{}\"", t.replace('"', "\"\""));
+    let mut s = String::from("date,status,title,choice,alternatives,rationale,affects\n");
+    for x in &d.entries {
+        let e = &x.entry;
+        s += &format!(
+            "{},{},{},{},{},{},{}\n",
+            e.date,
+            e.status.label(),
+            q(&e.title),
+            q(&e.choice),
+            q(&e.alternatives.join("; ")),
+            q(&e.rationale),
+            q(&e.affects.join("; "))
         );
     }
     Some(s)
@@ -976,6 +997,9 @@ pub fn write_all(
                 }
                 if let Some(c) = concepts_csv(r) {
                     put("concepts.csv", c.as_bytes())?;
+                }
+                if let Some(c) = decisions_csv(r) {
+                    put("decisions.csv", c.as_bytes())?;
                 }
                 if let Some(q) = &r.solution.qfd {
                     put("qfd.csv", q.csv().as_bytes())?;

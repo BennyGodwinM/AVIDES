@@ -265,6 +265,27 @@ fn solar_example_writes_csv_and_html_section() {
     assert!(csv.contains("balance,\"energy margin\"") && csv.contains("season,162,"));
     assert!(html(&r).contains("Solar energy balance"));
 }
+#[test]
+fn decisions_example_writes_csv_and_html() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/decisions_light.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let cands = acd_core::pareto::candidates(&p, &s);
+    let ds = acd_core::design_space::summarize(&s, &cands, p.propulsion.is_propeller()).unwrap();
+    let r = ReportInput::new(&p, &s, UnitSystem::Si).with_design_space(&ds);
+    let csv = acd_report::decisions_csv(&r).expect("decisions.csv");
+    assert!(csv.starts_with("date,status,title,") && csv.lines().count() > 2);
+    // newest first
+    let dates: Vec<&str> = csv.lines().skip(1).map(|l| &l[..10]).collect();
+    assert!(dates.windows(2).all(|w| w[0] >= w[1]), "{dates:?}");
+    let h = html(&r);
+    assert!(h.contains("Decision log") && h.contains("Design space"));
+}
+
 fn example(name: &str) -> String {
     std::fs::read_to_string(format!(
         "{}/../../examples/{name}",

@@ -1258,6 +1258,23 @@ pub const TOPICS: &[Topic] = &[
         doc: "workflow/carrier.md",
     },
     Topic {
+        key: "buildup.decisions",
+        title: "Decision log and design space",
+        summary: "A dated log of why each design choice was made, and a summary of the explored design space: the range of each design variable, the best value of each metric and the constraint active at that optimum.",
+        equation: "active constraint i:  req_i(W/S) >= 0.995 x required loading;  wing-loading limit active:  W/S >= 0.995 x limit",
+        symbols: &[
+            ("status", "open (still being weighed), decided, or superseded by a later decision"),
+            ("affects", "optional list of project tables the decision touches, e.g. constraints, mission"),
+            ("W/S, T/W", "the two design variables of the constraint diagram; the loading is thrust or power per weight"),
+        ],
+        typical: "Add [[decision]] entries with a quoted YYYY-MM-DD date, a title, the choice, the alternatives considered and the rationale. See examples/decisions_light.toml. Run acd decisions <file>, or acd run <file> --pareto w0,thrust for the design-space summary.",
+        effect: "Report only: neither the log nor the summary changes the sizing. The log is listed newest first in the CLI, the HTML report and decisions.csv. The design-space summary reads the feasible candidates of the trade study (the same set as the Pareto front) and is not computed without --pareto.",
+        pitfalls: "The log records your reasoning; nothing checks that a decided choice matches the numbers in the project. The summary is only as fine as the [sweep] grid, and the same tolerance (0.5 percent) decides which constraint is called active. An interior optimum reports no active constraint. This is bookkeeping, so there is no book source.",
+        source: "No equations: bookkeeping and a summary of the sizing data; docs/workflow/decisions.md.",
+        related: &["buildup.concepts"],
+        doc: "workflow/decisions.md",
+    },
+    Topic {
         key: "buildup.concepts",
         title: "Concept down-select",
         summary: "A morphological matrix of named options per function spawns candidate concepts; a Pugh matrix against a datum and AHP-derived criterion weights rank them before any sizing.",

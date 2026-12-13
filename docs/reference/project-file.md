@@ -369,6 +369,20 @@ Infrared signature first look, report only (CLI, HTML report, JSON, `ir_signatur
 | `max_detection_range_km` | Optional goal: warn when a band is detected from farther |
 | `[[ir_signature.band]]` | `name`, `lambda_min_um`, `lambda_max_um`, `nei_w_m2`, `snr`, `extinction_per_km` for each band, e.g. 3 to 5 and 8 to 12 um |
 
+## `[[decision]]` (optional, repeatable)
+
+Decision log, report only (`acd decisions`, CLI run output, HTML report, JSON, `decisions.csv`). Needs no sized design point. See [Decision log and design space](../workflow/decisions.md) and `examples/decisions_light.toml`.
+
+| Key | Meaning |
+|---|---|
+| `date` | Calendar date as a quoted `"YYYY-MM-DD"` string (checked against the calendar) |
+| `title` | Short name of the decision (not empty; date plus title must be unique) |
+| `choice` | What was chosen (may be empty only while `status = "open"`) |
+| `alternatives` | List of the options considered |
+| `rationale` | Why |
+| `status` | `open`, `decided` (default) or `superseded` |
+| `affects` | Optional list of project tables the decision touches, for example `["constraints", "mission"]`; each must be a known top-level table |
+
 ## Optional tables for higher fidelity
 
 | Table | Purpose |

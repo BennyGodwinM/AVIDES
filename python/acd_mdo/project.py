@@ -136,7 +136,7 @@ def _fill(where: str, raw: dict, spec: dict, dims: dict) -> dict:
 # `installation` (propulsion integration first look) is likewise Rust-side and report-only.
 # `component_weights` is a Rust-side report-only buildup; it never affects sizing, so it is accepted and ignored (`loads` is the same: V-n report only).
 # `component_weights` and `stability` are Rust-side report-only sections; it never affects sizing, so it is accepted and ignored.
-# `component_weights`, `stability`, `balance`, `solar`, `powertrain`, `landing_gear`, `ir_signature`, `survivability`, `stores` and `store_options` are Rust-side report-only sections; they never affect sizing, so they are accepted and ignored.
+# `component_weights`, `stability`, `balance`, `solar`, `powertrain`, `landing_gear`, `ir_signature`, `decision`, `survivability`, `stores` and `store_options` are Rust-side report-only sections; they never affect sizing, so they are accepted and ignored.
 TOP_LEVEL = {
     "name",
     "units",
@@ -179,6 +179,7 @@ TOP_LEVEL = {
     "carrier",  # report-only carrier and austere-field operations (Rust: acd run); ignored here
     "supersonic",
     "concepts",
+    "decision",
     "materials",  # report-only structural materials trade (Rust: acd run); ignored here
     "qfd",  # report-only requirements derivation (Rust: acd run); ignored here
 }

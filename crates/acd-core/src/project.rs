@@ -142,6 +142,10 @@ pub struct Project {
     /// weights (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub concepts: Option<crate::concepts::ConceptsInputs>,
+    /// Optional decision log, `[[decision]]` entries recording why each choice was made (report
+    /// only).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub decision: Vec<crate::decisions::DecisionEntry>,
     /// Optional requirements derivation (QFD house of quality): needs, characteristics,
     /// relationship matrix and ranked importances (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -159,6 +163,54 @@ pub struct Project {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub materials: Option<crate::materials::MaterialsInputs>,
 }
+
+/// Top-level project tables (also the accepted names for a decision's `affects`).
+pub const KNOWN_SECTIONS: &[&str] = &[
+    "name",
+    "units",
+    "objective",
+    "method",
+    "aero",
+    "propulsion",
+    "masses",
+    "weight_model",
+    "layout",
+    "mission",
+    "constraints",
+    "sweep",
+    "mdo",
+    "oml",
+    "tools",
+    "component_weights",
+    "stability",
+    "aero_buildup",
+    "aero_cfd",
+    "high_lift",
+    "uncertainty",
+    "environment",
+    "subsystems",
+    "installation",
+    "loads",
+    "structures",
+    "aeroelastics",
+    "survivability",
+    "stores",
+    "store_options",
+    "technology",
+    "balance",
+    "solar",
+    "powertrain",
+    "alt_mission",
+    "family",
+    "landing_gear",
+    "carrier",
+    "concepts",
+    "qfd",
+    "supersonic",
+    "ir_signature",
+    "materials",
+    "decision",
+];
 
 #[derive(Debug, thiserror::Error)]
 pub enum ProjectError {
@@ -264,55 +316,10 @@ impl Project {
     pub fn from_toml(text: &str) -> Result<Project, ProjectError> {
         // Top-level keys are checked by name; sections owned by other crates are allowed.
         if let Ok(toml::Value::Table(t)) = toml::from_str::<toml::Value>(text) {
-            const KNOWN: &[&str] = &[
-                "name",
-                "units",
-                "objective",
-                "method",
-                "aero",
-                "propulsion",
-                "masses",
-                "weight_model",
-                "layout",
-                "mission",
-                "constraints",
-                "sweep",
-                "mdo",
-                "oml",
-                "tools",
-                "component_weights",
-                "stability",
-                "aero_buildup",
-                "aero_cfd",
-                "high_lift",
-                "uncertainty",
-                "environment",
-                "subsystems",
-                "installation",
-                "loads",
-                "structures",
-                "aeroelastics",
-                "survivability",
-                "stores",
-                "store_options",
-                "technology",
-                "balance",
-                "solar",
-                "powertrain",
-                "alt_mission",
-                "family",
-                "landing_gear",
-                "carrier",
-                "concepts",
-                "qfd",
-                "supersonic",
-                "ir_signature",
-                "materials",
-            ];
-            if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
+            if let Some(k) = t.keys().find(|k| !KNOWN_SECTIONS.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
                     "unknown top-level key `{k}` (expected one of: {})",
-                    KNOWN.join(", ")
+                    KNOWN_SECTIONS.join(", ")
                 )));
             }
         }
@@ -355,6 +362,7 @@ impl Project {
         if let Some(c) = &p.concepts {
             c.check().map_err(ProjectError::Invalid)?;
         }
+        crate::decisions::check(&p.decision, KNOWN_SECTIONS).map_err(ProjectError::Invalid)?;
         if let Some(q) = &p.qfd {
             q.check().map_err(ProjectError::Invalid)?;
         }

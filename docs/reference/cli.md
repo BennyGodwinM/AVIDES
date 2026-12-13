@@ -227,6 +227,15 @@ $ acd concepts examples/concepts_light.toml [--top 10] [--json out.json]
 
 Report only. Enumerates the morphological matrix of the `[concepts]` table, scores every candidate against the datum with a Pugh matrix, derives the criterion weights by AHP when pairwise comparisons are given (with the consistency ratio), and prints the ranking. It does not need a feasible design point. See [`[concepts]`](project-file.md) and [Concept generation and down-select](../workflow/concepts.md).
 
+(cli-acd-decisions)=
+### `acd decisions`
+
+```console
+$ acd decisions examples/decisions_light.toml [--status open|decided|superseded] [--json out.json]
+```
+
+Report only. Lists the `[[decision]]` log of the project newest first with its status counts. The same log appears as a block in `acd run`, as a "Decision log" section in the HTML report and as `decisions.csv`. See [`[[decision]]`](project-file.md) and [Decision log and design space](../workflow/decisions.md).
+
 (cli-acd-classes)=
 ### `acd classes` and `acd new`
 
