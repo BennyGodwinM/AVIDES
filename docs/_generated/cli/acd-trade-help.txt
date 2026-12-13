@@ -1,0 +1,13 @@
+Requirements trades: cost in weight, fuel, area, thrust of changing one requirement
+
+Usage: acd trade [OPTIONS] <PROJECT>
+
+Arguments:
+  <PROJECT>  
+
+Options:
+      --vary <VARY>  Sweep a requirement: `<what>=<lo>:<hi>[:n]` (n points, default 7). `what` is range, mach, speed, payload, takeoff, landing or `constraint:<name>`. Bounds are in display units (nmi or km for range) or carry a unit (`range=300nmi:900nmi`). Repeat to sweep several
+      --step <STEP>  Size of the probe for the sensitivity ranking, in percent of each baseline value [default: 10]
+      --si           Use SI instead of the project's display units
+      --out <OUT>    Write trade_<what>.csv, trade_ranking.csv and trade.json into this directory
+  -h, --help         Print help
