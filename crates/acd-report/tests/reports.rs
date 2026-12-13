@@ -177,6 +177,21 @@ fn landing_gear_example_writes_csv_and_html() {
     assert!(html(&r).contains("Landing gear"));
 }
 
+#[test]
+fn solar_example_writes_csv_and_html_section() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/solar_hale_uav.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    assert!(s.solar.as_ref().expect("solar report").closes);
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    let csv = acd_report::solar_csv(&r).expect("solar.csv");
+    assert!(csv.contains("balance,\"energy margin\"") && csv.contains("season,162,"));
+    assert!(html(&r).contains("Solar energy balance"));
+}
 fn example(name: &str) -> String {
     std::fs::read_to_string(format!(
         "{}/../../examples/{name}",
@@ -262,4 +277,36 @@ fn installation_and_subsystems_reports_and_unevaluable_tables() {
     assert!(d.loads.is_none() && d.errors.iter().any(|e| e.contains("[loads]")));
     let h = html(&ReportInput::new(&p, &s, UnitSystem::Si));
     assert!(h.contains("Subsystems") && h.contains("Not evaluated"));
+}
+
+#[test]
+fn multimission_example_writes_csv_and_html_table() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/multimission_trainer.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let m = s.multimission.as_ref().expect("multimission");
+    assert!(m.csv().contains("\"Light strike\",false"));
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    assert!(html(&r).contains("Multi-mission envelope"));
+}
+
+#[test]
+fn supersonic_example_writes_csv_and_html() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/supersonic_fighter.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    let csv = acd_report::supersonic_csv(&r).expect("supersonic.csv");
+    assert!(
+        csv.contains("sears_haack,\"(D/q) Sears-Haack\"") && csv.contains("cd0,\"Mach 1.200\"")
+    );
+    assert!(html(&r).contains("Supersonic first look"));
 }

@@ -1,0 +1,12 @@
+Lightweight fighter (example): takeoff mass 9760 lb at W/S = 3414.6 N/m2, loading 0.883
+ #  driver                         change of W0     elast.  per
+ 1  Payload                         2.459 per 1     +1.000  1 kg of payload
+ 2  Empty weight                    1.206 per 1     +0.509  1 kg of empty weight
+ 3  Fuel fraction                     +240.0 lb     +0.421  0.01 of fuel fraction
+ 4  Fuel reserve factor                +38.7 lb     +0.421  0.01 of reserve factor (1 percent of burned fuel)
+ 5  Lift-to-drag ratio                -297.8 lb     -0.278  1 unit of L/D (every segment scaled together)
+ 6  Specific fuel consumption         +301.3 lb     +0.278  0.1 per hour of SFC (every segment scaled together)
+ 7  Engine specific T/W (P/W)         -331.3 lb     -0.272  1 unit of engine specific T/W (P/W)
+ 8  Wing mass per area                 +68.9 lb     +0.226  1 kg/m2 of wing mass per area
+ 9  Range                             +231.3 lb     +0.219  100 km of range
+10  Endurance                        +1710.5 lb     +0.058  1 h of endurance

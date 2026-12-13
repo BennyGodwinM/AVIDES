@@ -7,6 +7,7 @@ from-requirements
 choosing-inputs
 reading-results
 optimizing
+trades
 reports
 versions
 layout-and-oml
@@ -15,13 +16,17 @@ uncertainty
 stability
 performance-charts
 balance
+solar
+multi-mission
 landing-gear
+supersonic
 aircraft-database
 import
 ../requirements-library
 presets
 requirements-presets
 program-cost
+requirements-trades
 technology-factors
 engine-catalog
 ```

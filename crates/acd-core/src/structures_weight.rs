@@ -27,11 +27,12 @@
 //! speed; it is solved in closed form here so it is smooth in the inputs (the V-n report uses a
 //! bisection that agrees to rounding). The positive stall limit uses `cl_max_clean`.
 //!
-//! First-pass limits (inherited from `structures.rs`): bending material only for the wing
+//! First-pass limits (inherited from `structures.rs`; buckling, torsion and webs are optional there): bending material only by default for the wing
 //! caps (webs, ribs and skin come through `wing_non_optimum_factor`), no buckling or compression
 //! knockdown, no torsion or shear-web sizing, one load case, no concentrated masses.
 
-use crate::loads::{ude_ms, LoadsSpec, RHO0};
+use crate::loads::LoadsSpec;
+use crate::loads::RHO0;
 use crate::structures::StructuresSpec;
 
 const G0: f64 = crate::atmosphere::G0;
@@ -108,12 +109,11 @@ pub fn gust_limit(l: &LoadsSpec, w0: f64, ws: f64, cl_max: f64) -> Option<f64> {
     let kg = 0.88 * mu / (5.3 + mu);
     // Stall line n = A v^2 meets the gust line n = 1 + B v (Ude at or below VB is constant).
     let qa = 0.5 * RHO0 * cl_max / ws;
-    let u_b = ude_ms(l.gust, l.gust_altitude_m, 0.0, 1.0, vc, vd);
+    let u_b = l.ude(0.0, 1.0, vc, vd);
     let qb = kg * RHO0 * u_b * a / (2.0 * ws);
     let v_root = (qb + (qb * qb + 4.0 * qa).sqrt()) / (2.0 * qa);
     let vb = if v_root < vc { v_root } else { vc };
-    let dn =
-        |v: f64| kg * RHO0 * ude_ms(l.gust, l.gust_altitude_m, v, vb, vc, vd) * v * a / (2.0 * ws);
+    let dn = |v: f64| kg * RHO0 * l.ude(v, vb, vc, vd) * v * a / (2.0 * ws);
     let g_pos = [dn(vb), dn(vc), dn(vd)]
         .iter()
         .fold(f64::MIN, |m, x| m.max(1.0 + x));
@@ -132,13 +132,18 @@ mod tests {
     #[test]
     fn limit_matches_vn_diagram() {
         for (w0, s, cl) in [(1500.0, 16.0, 1.4), (900.0, 12.0, 1.2), (6000.0, 30.0, 1.6)] {
-            for gust in ["far", "raymer"] {
+            for gust in ["far", "raymer", "far25"] {
                 let mut l = loads();
-                l.gust = if gust == "far" {
-                    crate::loads::GustProfile::Far
-                } else {
-                    crate::loads::GustProfile::Raymer
+                l.gust = match gust {
+                    "far" => crate::loads::GustProfile::Far,
+                    "raymer" => crate::loads::GustProfile::Raymer,
+                    _ => crate::loads::GustProfile::Far25,
                 };
+                if gust == "far25" {
+                    l.mlw_ratio = Some(0.85);
+                    l.mzfw_ratio = Some(0.8);
+                    l.max_operating_altitude_m = Some(12_500.0);
+                }
                 // A gust-dominated case as well as the maneuver-limited one.
                 for n_max in [None, Some(1.2)] {
                     l.n_max = n_max;

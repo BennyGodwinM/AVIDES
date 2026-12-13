@@ -1,5 +1,7 @@
 """Wing-geometry design variables (``[mdo.geometry]``)."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -129,3 +131,75 @@ def test_buildup_geometry_optimisation_runs():
     r = run(p, {"geometry": {**GEO, "wave_drag": False}, "design_variables": DVS})
     assert r["success"] if "success" in r else r["design"]["w0"] > 0
     assert 0.04 <= r["design"]["geometry"]["thickness"] <= 0.12
+
+
+# --- [structures] use_in_sizing with the geometry design variables -------------------------------
+
+STRUCT_PROJECT = Path(__file__).parent / "data" / "projects" / "mdo_geometry_structures.toml"
+
+
+def _struct_case():
+    from acd_mdo.project import load
+
+    p, o = load(STRUCT_PROJECT)
+    assert p["structures_sizing"] is not None
+    return p, o
+
+
+def _ar_only(o, lo=1.0, hi=8.0):
+    return {**o, "design_variables": [{"param": "geometry.aspect_ratio", "lower": lo, "upper": hi}]}
+
+
+def test_box_takes_the_planform_from_the_design_vector():
+    from acd_mdo import structures as st
+
+    p, o = _struct_case()
+    sz = p["structures_sizing"]
+    g = {**normalise_geometry(o["geometry"]), "aspect_ratio": 6.0, "sweep": 20.0, "thickness": 0.09}
+    e = st.with_geometry(sz, g)
+    assert (e["aspect_ratio"], e["thickness_to_chord"], e["sweep_qc_deg"]) == (6.0, 0.09, 20.0)
+    assert e["taper_ratio"] == sz["taper_ratio"]
+    assert e["loads"]["aspect_ratio"] == 6.0
+    assert sz["aspect_ratio"] == 3.5  # input untouched
+    assert st.with_geometry(sz, None) is sz
+
+
+def test_structures_weight_is_complex_step_exact_in_the_geometry():
+    p, o = _struct_case()
+    g0 = normalise_geometry(o["geometry"])
+    # torsion on, so that sweep enters the box as well
+    sz = {**p["structures_sizing"], "torsion": True, "cm0": -0.05, "dive_speed_eas_ms": 300.0}
+    for key, step in (("aspect_ratio", 0.2), ("thickness", 0.004), ("sweep", 1.0)):
+
+        def box(x, key=key, sz=sz):
+            q = {**p, "structures_sizing": sz, "geometry": {**g0, key: x}}
+            return ph.size(q, 3150.0, 0.8)["wing"]
+
+        x0 = g0[key]
+        cs = box(x0 + 1e-30j).imag / 1e-30
+        fd = (box(x0 + step * 1e-3) - box(x0 - step * 1e-3)) / (2e-3 * step)
+        assert cs == pytest.approx(fd, rel=2e-4), key
+
+
+def test_aspect_ratio_trades_induced_drag_against_box_weight():
+    p, o = _struct_case()
+    r = run(p, _ar_only(o))
+    assert r["status"] == "optimal" and r["derivative_check"]["ok"], r["derivative_check"]
+    ar = r["design"]["geometry"]["aspect_ratio"]
+    assert 2.0 < ar < 6.0  # interior optimum: the box gets heavy at high AR
+    # the optimum beats both ends of the box
+    for a in (1.5, 8.0):
+        end = run(p, _ar_only(o, a - 1e-3, a + 1e-3))
+        assert end["design"]["w0"] > r["design"]["w0"] * (1 + 1e-3), a
+    # the statistical wing mass (no structures model) wants a much lower AR than the wing box
+    off = {k: v for k, v in p.items() if k != "structures_sizing"}
+    stat = run(off, _ar_only(o))
+    assert stat["design"]["geometry"]["aspect_ratio"] < ar - 0.5
+
+
+def test_three_geometry_variables_with_the_structures_box():
+    p, o = _struct_case()
+    r = run(p, o)
+    assert r["status"] == "optimal" and r["derivative_check"]["ok"], r["derivative_check"]
+    g = r["design"]["geometry"]
+    assert 1.0 < g["aspect_ratio"] < 8.0

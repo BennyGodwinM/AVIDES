@@ -527,6 +527,39 @@ fn stability_html(s: &crate::stability::StabilityReport) -> String {
     h
 }
 
+/// "Multi-mission envelope" section: one row per mission, the driving one marked.
+fn multimission_html(m: &crate::multimission::MultiMissionReport) -> String {
+    let mut h = String::from("<h2>Multi-mission envelope</h2><table><tr><th>Mission</th><th>W0 (kg)</th><th>Fuel (kg)</th><th>Payload (kg)</th><th>W0 / envelope</th><th>Status</th></tr>");
+    for r in &m.rows {
+        let f = |x: Option<f64>| x.map_or("-".into(), |x| format!("{x:.0}"));
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{:.0}</td><td>{}</td><td>{}</td></tr>",
+            esc(&r.name),
+            f(r.w0),
+            f(r.fuel),
+            r.payload,
+            r.w0_ratio
+                .map_or("-".into(), |x| format!("{:.1} %", 100.0 * x)),
+            if r.drives {
+                "drives the design"
+            } else if r.w0.is_none() {
+                "no closure"
+            } else {
+                "slack"
+            }
+        );
+    }
+    let _ = write!(
+        h,
+        "</table><p>Envelope: W0 {:.0} kg, wing area {:.2} m2, driven by {}. The design point (W/S, loading) is that of the primary solve.</p>",
+        m.w0,
+        m.wing_area,
+        esc(&m.driver)
+    );
+    h
+}
+
 /// V-n diagram as an SVG: maneuver envelope, gust lines and the characteristic speeds.
 pub fn vn_svg(v: &crate::loads::VnDiagram) -> String {
     let (w, hgt, ml, mr, mt, mb) = (640.0, 360.0, 52.0, 14.0, 12.0, 44.0);
@@ -618,6 +651,50 @@ fn depth_html(d: &crate::depth::Depth) -> String {
     h
 }
 
+/// "Supersonic first look" section: buildup rows, area-rule table, Mach table and checks.
+fn supersonic_html(g: &crate::supersonic::SupersonicReport) -> String {
+    let mut h = String::from("<h2>Supersonic first look</h2><table>");
+    for (k, v) in g.rows().into_iter().take(8) {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><h3>Drag against Mach</h3><table><tr><th>Mach</th><th>Regime</th><th>CD wave</th><th>CD0</th><th>CD wave, ideal Sears-Haack</th></tr>");
+    for m in &g.mach_table {
+        let _ = write!(
+            h,
+            "<tr><td>{:.2}</td><td>{}</td><td>{:.4}</td><td>{:.4}</td><td>{:.4}</td></tr>",
+            m.mach, m.regime, m.cd_wave, m.cd0, m.cd_wave_ideal
+        );
+    }
+    h.push_str("</table><h3>Area-rule check</h3><table><tr><th>Station (m)</th><th>Area (m2)</th><th>Sears-Haack (m2)</th><th>Deviation</th></tr>");
+    for s in &g.stations {
+        let _ = write!(
+            h,
+            "<tr><td>{:.2}</td><td>{:.3}</td><td>{:.3}</td><td>{:.1} %</td></tr>",
+            s.station,
+            s.area,
+            s.ideal_area,
+            100.0 * s.deviation
+        );
+    }
+    h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+    for c in &g.checks {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+            esc(&c.note),
+            esc(&c.name),
+            c.value,
+            c.range_text(),
+            c.status_text()
+        );
+    }
+    h.push_str("</table>");
+    for n in &g.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
 /// "Weight and balance" section: loading table, CG envelope plot, limits and checks.
 fn balance_html(b: &crate::balance::BalanceReport, u: UnitSystem) -> String {
     let mut h = String::from("<h2>Weight and balance</h2><table>");
@@ -651,6 +728,51 @@ fn balance_html(b: &crate::balance::BalanceReport, u: UnitSystem) -> String {
     }
     h.push_str("</table>");
     for n in &b.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
+/// "Solar energy balance" section: closure table, seasonal table and checks.
+fn solar_html(r: &crate::solar::SolarReport) -> String {
+    let mut h = String::from("<h2>Solar energy balance</h2><table>");
+    for (k, v) in r.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Day</th><th>Day length</th><th>Solar energy</th><th>Margin</th><th>Cell coverage to close</th></tr>");
+    for s in &r.seasonal {
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{:.1} h</td><td>{:.0} Wh</td><td>{}</td><td>{}</td></tr>",
+            s.day_of_year,
+            s.day_length_h,
+            s.solar_wh,
+            if s.margin > 1.0e5 {
+                "no battery use".to_string()
+            } else {
+                format!("{:.2}", s.margin)
+            },
+            s.required_coverage
+                .map_or("not possible".to_string(), |c| format!(
+                    "{:.0} %",
+                    100.0 * c
+                ))
+        );
+    }
+    h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+    for c in &r.checks {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+            esc(&c.note),
+            esc(&c.name),
+            c.value,
+            c.range_text(),
+            c.status_text()
+        );
+    }
+    h.push_str("</table>");
+    for n in &r.notes {
         let _ = write!(h, "<p><i>{}</i></p>", esc(n));
     }
     h
@@ -820,11 +942,20 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             if let Some(perf) = &s.performance {
                 h.push_str(&performance_html(perf));
             }
+            if let Some(m) = &s.multimission {
+                h.push_str(&multimission_html(m));
+            }
+            if let Some(g) = &s.supersonic {
+                h.push_str(&supersonic_html(g));
+            }
             if let Some(b) = &s.balance {
                 h.push_str(&balance_html(b, u));
             }
             if let Some(g) = &s.landing_gear {
                 h.push_str(&landing_gear_html(g));
+            }
+            if let Some(sr) = &s.solar {
+                h.push_str(&solar_html(sr));
             }
             if let Some(e) = &s.engine {
                 h.push_str(&engine_html(e));

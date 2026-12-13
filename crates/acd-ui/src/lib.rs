@@ -7,6 +7,8 @@ mod tab_analysis;
 mod tab_diagram;
 mod tab_editor;
 mod tab_explain;
+mod tab_fleet;
+mod tab_learn;
 mod tab_loads;
 mod tab_mdo;
 mod tab_oml;
@@ -66,6 +68,9 @@ pub struct Ctx<'a> {
     pub solve_ms: f64,
     /// True while a solve is running in the worker.
     pub solving: bool,
+    /// File the project was loaded from or saved to; None for a new or example project. Relative
+    /// paths inside the project (the `[oml] propeller` file) resolve against its folder.
+    pub project_path: Option<&'a std::path::Path>,
 }
 
 #[derive(PartialEq, Clone, Copy, Debug)]
@@ -73,6 +78,7 @@ enum Tab {
     Overview,
     Editor,
     Requirements,
+    Learn,
     Diagram,
     Surface,
     Buildup,
@@ -84,14 +90,16 @@ enum Tab {
     Propeller,
     Layout,
     Report,
+    Fleet,
     Versions,
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 15] = [
+    const ALL: [(Tab, &'static str); 17] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
+        (Tab::Learn, "Learn"),
         (Tab::Diagram, "Diagram"),
         (Tab::Surface, "3D surface"),
         (Tab::Buildup, "Buildup"),
@@ -103,6 +111,7 @@ impl Tab {
         (Tab::Propeller, "Propeller"),
         (Tab::Layout, "Layout / OML"),
         (Tab::Report, "Reports"),
+        (Tab::Fleet, "Aircraft database"),
         (Tab::Versions, "Versions"),
     ];
 
@@ -161,6 +170,7 @@ struct App {
     view: surface3d::View,
     surface_pick: Option<(f64, f64)>,
     pareto: tab_pareto::State,
+    fleet: tab_fleet::State,
     versions: tab_versions::State,
     uncertainty: tab_uncertainty::State,
     mdo: tab_mdo::State,
@@ -174,6 +184,7 @@ struct App {
     overview: tab_overview::State,
     editor: tab_editor::State,
     help: help::State,
+    learn: tab_learn::State,
     dark: bool,
     /// No saved or forced theme: track the system light/dark appearance.
     follow_system: bool,
@@ -256,7 +267,7 @@ impl App {
             let names: Vec<&str> = Tab::ALL.iter().map(|t| t.1).collect();
             macmenu::Menu::install(&names, &cc.egui_ctx)
         };
-        App {
+        let mut app = App {
             units: project.units,
             project,
             results: Vec::new(),
@@ -281,6 +292,7 @@ impl App {
             view: surface3d::View::default(),
             surface_pick: None,
             pareto: Default::default(),
+            fleet: Default::default(),
             versions: Default::default(),
             uncertainty: Default::default(),
             mdo: Default::default(),
@@ -296,6 +308,7 @@ impl App {
             overview: Default::default(),
             editor: Default::default(),
             help: Default::default(),
+            learn: Default::default(),
             dark,
             follow_system,
             #[cfg(target_os = "macos")]
@@ -308,7 +321,16 @@ impl App {
             #[cfg(target_arch = "wasm32")]
             inbox: Default::default(),
             fps: std::env::var_os("ACD_UI_FPS").map(|_| (web_time::Instant::now(), 0)),
+        };
+        // Double-clicking a .avides (or .acdx, .toml) project passes its path as the first argument.
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(arg) = std::env::args_os().nth(1) {
+            let path = PathBuf::from(arg);
+            if path.is_file() {
+                app.load(path);
+            }
         }
+        app
     }
 
     /// Build a starter project from an existing AVL, OpenVSP or XFLR5 model.
@@ -400,7 +422,7 @@ impl App {
         let _ = ctx;
         #[cfg(any(windows, target_os = "macos"))]
         if let Some(p) = rfd::FileDialog::new()
-            .add_filter("Project", &["toml"])
+            .add_filter("Project", &["avides", "acdx", "toml"])
             .pick_file()
         {
             self.load(p);
@@ -418,8 +440,9 @@ impl App {
         if !as_new && !self.path_text.is_empty() {
             self.save(PathBuf::from(self.path_text.clone()));
         } else if let Some(p) = rfd::FileDialog::new()
-            .add_filter("Project", &["toml"])
-            .set_file_name("project.toml")
+            .add_filter("Project (.avides)", &["avides"])
+            .add_filter("TOML", &["toml"])
+            .set_file_name("project.avides")
             .save_file()
         {
             self.path_text = p.display().to_string();
@@ -566,7 +589,14 @@ impl App {
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                tab_diagram::diagram(ui, &self.results, self.units, sel.as_deref(), h);
+                tab_diagram::diagram(
+                    ui,
+                    &self.results,
+                    self.units,
+                    &mut self.fleet,
+                    sel.as_deref(),
+                    h,
+                );
                 ui.add_space(8.0);
                 let r = egui::CollapsingHeader::new(RichText::new("Explain this design").strong())
                     .open(Some(open))
@@ -618,7 +648,7 @@ impl App {
                 #[cfg(any(windows, target_os = "macos"))]
                 {
                     if ui.button("Open…").clicked() {
-                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["toml"]).pick_file() {
+                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["avides", "acdx", "toml"]).pick_file() {
                             self.load(p);
                         }
                     }
@@ -635,13 +665,15 @@ impl App {
                         }
                     }
                     if ui.button("Save as…").clicked() {
-                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["toml"]).set_file_name("project.toml").save_file() {
+                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["avides", "acdx", "toml"]).set_file_name("project.toml").save_file() {
                             self.save(p);
                         }
                     }
                 }
                 #[cfg(target_arch = "wasm32")]
                 {
+                    if ui.button("Open…").on_hover_text("Open a .acdx or .toml project from this device").clicked() {
+}
                     if ui.button("Open…").on_hover_text("Open an .avides (or older .acdx / .toml) project from this device").clicked() {
                         plat::web::pick(self.inbox.clone(), ui.ctx().clone(), &["avides", "acdx", "toml"]);
                     }
@@ -668,7 +700,7 @@ impl App {
                 });
             } else if !plat::WEB {
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.toml").desired_width(if touch::is_touch() { ui.available_width() - 200.0 } else { 150.0 }));
+                ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.avides").desired_width(if touch::is_touch() { ui.available_width() - 200.0 } else { 150.0 }));
                 if ui.button("Load").clicked() && !self.path_text.is_empty() {
                     self.load(PathBuf::from(self.path_text.clone()));
                 }
@@ -868,6 +900,31 @@ impl App {
 }
 
 impl App {
+    fn learn_action(&mut self, a: tab_learn::Action, now: f64) {
+        use tab_learn::{Action, Goto};
+        match a {
+            Action::Goto(g) => {
+                let t = match g {
+                    Goto::Overview => Tab::Overview,
+                    Goto::Editor => Tab::Editor,
+                    Goto::Diagram => Tab::Diagram,
+                    Goto::Optimizer => Tab::Optimizer,
+                    Goto::Report => Tab::Report,
+                };
+                self.goto(t, now);
+            }
+            Action::Open(id) => match acd_core::learn::find(&id).map(|e| (e.load_project(), e)) {
+                Some((Ok(p), e)) => {
+                    self.path_text.clear();
+                    self.set_project(p, format!("Opened worked example: {}", e.title));
+                    self.goto(Tab::Diagram, now);
+                }
+                Some((Err(m), _)) => self.status = format!("Could not open example: {m}"),
+                None => self.status = format!("Unknown example {id}"),
+            },
+        }
+    }
+
     fn goto(&mut self, t: Tab, now: f64) {
         if t != self.tab {
             self.tab = t;
@@ -1350,6 +1407,17 @@ impl eframe::App for App {
             ctx.request_repaint_after(std::time::Duration::from_millis(130));
         }
         help::show_guide(ctx, &mut self.help);
+        let here = match self.tab {
+            Tab::Overview => Some(tab_learn::Goto::Overview),
+            Tab::Editor => Some(tab_learn::Goto::Editor),
+            Tab::Diagram => Some(tab_learn::Goto::Diagram),
+            Tab::Optimizer => Some(tab_learn::Goto::Optimizer),
+            Tab::Report => Some(tab_learn::Goto::Report),
+            _ => None,
+        };
+        if let Some(a) = tab_learn::show_tutorial(ctx, &mut self.learn, here) {
+            self.learn_action(a, now);
+        }
         self.top_bar(ctx);
         let (clicked, strip) = self.tab_strip(ctx);
         if let Some(t) = clicked {
@@ -1367,10 +1435,11 @@ impl eframe::App for App {
 
         let p = theme::pal(ctx);
         let mut jump = None;
+        let mut learn_req = None;
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
         let mut oml_apply: Option<Option<toml::Value>> = None;
         let mut suggested: Option<(Project, String)> = None;
-        let mut eta_apply: Option<f64> = None;
+        let mut eta_apply: Option<(f64, Vec<[f64; 2]>)> = None;
         let mut loads_action: Option<tab_loads::Action> = None;
         let mut versions_action: Option<tab_versions::Action> = None;
         let mut unc_action = None;
@@ -1381,7 +1450,7 @@ impl eframe::App for App {
                 ui.set_opacity((0.25 + 0.75 * theme::ease_out_cubic(k)) as f32);
                 ctx.request_repaint();
             }
-            if self.results.is_empty() && self.tab != Tab::Overview {
+            if self.results.is_empty() && self.tab != Tab::Overview && self.tab != Tab::Learn {
                 let w = ui.available_width();
                 theme::skeleton(ui, vec2(w, 40.0));
                 theme::skeleton(ui, vec2(w, (ui.available_height() - 20.0).max(80.0)));
@@ -1397,6 +1466,8 @@ impl eframe::App for App {
                         egui: ctx,
                         solve_ms: self.last_solve_ms,
                         solving: self.solving,
+                        project_path: (!self.path_text.is_empty())
+                            .then(|| std::path::Path::new(&self.path_text)),
                     };
                     jump = tab_overview::show(&mut self.overview, ui, &c).map(|r| match r {
                         tab_overview::TabRequest::Diagram => Tab::Diagram,
@@ -1409,13 +1480,16 @@ impl eframe::App for App {
                         self.dirty = true;
                     }
                 }
+                Tab::Learn => {
+                    learn_req = tab_learn::show(&mut self.learn, ui);
+                }
                 Tab::Diagram => self.diagram_tab(ui),
                 Tab::Surface => {
                     theme::caption(ui, if touch::is_touch() { "Height and colour show the objective over wing loading and thrust or power loading; only feasible designs are drawn. Drag to rotate, pinch to zoom, tap to pick a design." } else { "Height and colour show the objective over wing loading and thrust or power loading; only feasible designs are drawn. Drag to rotate, scroll to zoom." }, "surface.reading");
                     let s = &self.results[0].1;
                     surface3d::show(ui, s, self.units, &mut self.view, &mut self.surface_pick);
                 }
-                Tab::Buildup => tab_diagram::buildup(ui, &self.results, self.units),
+                Tab::Buildup => tab_diagram::buildup(ui, &self.results, self.units, &mut self.fleet),
                 _ => {
                     let c = Ctx {
                         project: &self.project,
@@ -1425,9 +1499,12 @@ impl eframe::App for App {
                         egui: ctx,
                         solve_ms: self.last_solve_ms,
                         solving: self.solving,
+                        project_path: (!self.path_text.is_empty())
+                            .then(|| std::path::Path::new(&self.path_text)),
                     };
                     match self.tab {
                         Tab::Pareto => tab_pareto::show(&mut self.pareto, ui, &c),
+                        Tab::Fleet => tab_fleet::show(&mut self.fleet, ui, &c),
                         Tab::Uncertainty => unc_action = tab_uncertainty::show(&mut self.uncertainty, ui, &c),
                         Tab::Optimizer => tab_mdo::show(&mut self.mdo, ui, &c),
                         Tab::Tools => {
@@ -1455,6 +1532,7 @@ impl eframe::App for App {
                         Tab::Requirements => {
                             if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
                                 self.status = format!("Constraint '{name}' is in the Editor under Constraints.");
+                                tab_editor::focus_constraint(ui.ctx(), &name);
                                 jump = Some(Tab::Editor);
                             }
                         }
@@ -1465,6 +1543,9 @@ impl eframe::App for App {
         });
         if let Some(t) = jump {
             self.goto(t, now);
+        }
+        if let Some(a) = learn_req {
+            self.learn_action(a, now);
         }
         if let Some(tab_versions::Action::Restore { project, label }) = versions_action {
             self.set_project(*project, format!("Restored version \"{label}\""));
@@ -1482,15 +1563,23 @@ impl eframe::App for App {
             self.status = msg;
             self.dirty = true;
         }
-        if let Some(e) = eta_apply {
-            if let acd_core::propulsion::Propulsion::Propeller { eta, .. } =
+        if let Some((e, curve)) = eta_apply {
+            if let acd_core::propulsion::Propulsion::Propeller { eta, eta_curve, .. } =
                 &mut self.project.propulsion
             {
-                *eta = (e * 1000.0).round() / 1000.0;
-                self.status = format!(
-                    "Propeller efficiency set to {:.3} from the propeller design",
-                    *eta
-                );
+                if curve.is_empty() {
+                    *eta = (e * 1000.0).round() / 1000.0;
+                    self.status = format!(
+                        "Propeller efficiency set to {:.3} from the propeller design",
+                        *eta
+                    );
+                } else {
+                    self.status = format!(
+                        "Propeller efficiency curve set ({} points) from the propeller design",
+                        curve.len()
+                    );
+                    *eta_curve = curve;
+                }
                 self.dirty = true;
             }
         }
@@ -1576,6 +1665,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "buildup" => StartArg::Tab(Tab::Buildup),
         "loads" => StartArg::Tab(Tab::Loads),
         "pareto" => StartArg::Tab(Tab::Pareto),
+        "fleet" => StartArg::Tab(Tab::Fleet),
         "versions" => StartArg::Tab(Tab::Versions),
         "uncertainty" => StartArg::Tab(Tab::Uncertainty),
         "mdo" => StartArg::Tab(Tab::Optimizer),
@@ -1586,6 +1676,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "editor" => StartArg::Tab(Tab::Editor),
         "requirements" => StartArg::Tab(Tab::Requirements),
         "diagram" => StartArg::Tab(Tab::Diagram),
+        "learn" => StartArg::Tab(Tab::Learn),
         p => StartArg::Project(PathBuf::from(p)),
     }
 }

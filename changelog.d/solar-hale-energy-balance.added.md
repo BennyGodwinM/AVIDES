@@ -1,0 +1,1 @@
+New report-only `[solar]` section: day and night energy balance of a solar or HALE UAV at cruise power (latitude, day of year, array and battery, mass budget, 24 h closure, seasonal table, `solar.csv`, help topic, `examples/solar_hale_uav.toml`).

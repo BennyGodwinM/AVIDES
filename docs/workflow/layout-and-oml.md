@@ -17,7 +17,7 @@ fighter and the airlifter is in [Layout and OML of the fighter and the airlifter
 | Layout engine (crate `acd-oml`), including the blended wing body, joined wing and box wing layouts | available |
 | `acd oml` command and the `[oml]` project table | available |
 | STL mesh and the JSON and Markdown reports | written by `acd oml` |
-| SVG three-view drawing, STEP, IGES and OpenVSP script | `acd oml --formats svg,step,iges,vspscript` (also in the crate as `acd_oml::export`) |
+| SVG three-view drawing, STEP (faceted and smooth), IGES, OpenVSP `.vsp3` and script | `acd oml --formats svg,step,step-smooth,iges,vsp3,vspscript` (also in the crate as `acd_oml::export`) |
 :::
 
 ## What goes in, what comes out
@@ -70,10 +70,10 @@ $ acd oml my.toml --out out-oml --class jet_trainer
 | `<project.toml>` | The project to size and lay out. |
 | `--out DIR` | Output directory, created if needed (required). |
 | `--class C` | Aircraft class as a snake_case id (`jet_fighter`, `ga_twin`, `uav_male`, ...; dashes are accepted). Wins over `[oml] class`. |
-| `--formats a,b` | Comma-separated model formats to write; the default is all that are available. These are `stl`, `step`, `iges`, `svg`, `vspscript`, `json` and `md`. An unknown name is an error that lists the available ones. |
+| `--formats a,b` | Comma-separated model formats to write; the default is all that are available. These are `stl`, `step`, `step-smooth`, `iges`, `svg`, `vsp3`, `vspscript`, `json` and `md`. An unknown name is an error that lists the available ones. |
 | `--guided` | Also print the parameter walkthrough: every parameter, value, unit and source, then the notes. |
 
-The files written: `airframe.stl`, `airframe.step`, `airframe.igs`, `three-view.svg`, `airframe.vspscript` (each only if its format is listed; all by default) and, **always**, `oml-report.json` and
+The files written: `airframe.stl`, `airframe.step`, `airframe_smooth.step`, `airframe.igs`, `three-view.svg`, `airframe.vsp3`, `airframe.vspscript` (each only if its format is listed; all by default) and, **always**, `oml-report.json` and
 `oml-report.md` (all parameters with sources, notes, CG cases, stability, fuel, gear and area-rule results), whatever
 `--formats` says. The command prints one summary line (name, class, takeoff mass, aft-CG static margin) and the path
 of each file. `acd oml` stops with an error if the project has no feasible design point.
@@ -89,14 +89,82 @@ All exports come from the same airframe model, so they agree with each other and
 | Format | What it is | Notes |
 |---|---|---|
 | **STL** (binary or ASCII) | One triangle mesh of every part, in millimetres | Written by `acd oml --formats stl` (binary, with rotors and gear). Wings, fuselage, nacelles, rotor disks and tires. For 3D printing, CFD meshing, visual checks. |
-| **SVG three-view** (library: `export::svg`) | One A3 landscape sheet: top, side and front views at a common scale, optional shaded isometric, hidden gear, rotor disks (a tilt rotor also shows its hover position), CG and neutral point, MAC, compartments, dimensions, title block | Plain SVG with inline attributes, light and dark themes; renders in any browser. |
+| **SVG three-view** (library: `export::svg`) | One A3 landscape sheet: top, side and front views at a common scale, optional shaded isometric, hidden gear, rotor disks or lofted propeller blades (a tilt rotor also shows its hover position and a pivot marker), CG and neutral point, MAC, compartments, dimensions, title block | Plain SVG with inline attributes, light and dark themes; renders in any browser. |
 | **STEP** (library: `export::step`) | ISO 10303-21 AP214, one closed `FACETED_BREP` solid per part, millimetres | **Faceted, not smooth**: the triangles of the STL, so CAD sees solids it cannot re-blend. The crate's tests check the file structure (closed shells, entity counts); it has not been verified here by loading it into a CAD system. |
 | **IGES** (library: `export::iges`) | IGES 5.3, each triangle an Entity 128 degree 1 by 1 patch | A **surface set**, not a solid: patches a CAD system can sew. Use STEP when you need a solid. |
-| **OpenVSP script** (library: `export::vsp`) | An AngelScript `.vspscript` that rebuilds one `WING` per surface, one `FUSELAGE` per body, one `PROP` per rotor, then writes the `.vsp3` | {bdg-info}`partial` The API names follow the public OpenVSP scripting documentation, but the script has not been run against OpenVSP. A `.vsp3` file is not written directly; let OpenVSP write it by running the script. Gear, compartments and mass items appear only as comments. |
+| **Smooth STEP** (`--formats step-smooth`, library: `export::step_smooth`) | ISO 10303-21 AP214, one `MANIFOLD_SOLID_BREP` per part on `B_SPLINE_SURFACE_WITH_KNOTS` and analytic (`PLANE`, `CYLINDRICAL_SURFACE`) faces, millimetres | **Smooth**, pure Rust (no CAD kernel). See below for what is lofted and what was checked. |
+| **OpenVSP `.vsp3`** (`--formats vsp3`, library: `export::vsp3`) | OpenVSP 3 XML: one `Wing` per surface, `Fuselage` per body, `Propeller` per rotor, with the parameter values of the script below | {bdg-info}`partial` Well-formed and checked against the model, **not opened in OpenVSP**. See below. |
+| **OpenVSP script** (library: `export::vsp`) | An AngelScript `.vspscript` that rebuilds one `WING` per surface, one `FUSELAGE` per body, one `PROP` per rotor (with the blade chord, twist and thickness curves when blades are given), then writes the `.vsp3` | {bdg-info}`partial` The API names follow the public OpenVSP scripting documentation, but the script has not been run against OpenVSP. Gear, compartments and mass items appear only as comments. The `SetPCurve` blade calls and their constant names (`PROP_CHORD`, `PROP_TWIST`, `PROP_THICKNESS`) are likewise unverified. |
+
+### Smooth STEP
+
+`airframe_smooth.step` is the CAD route when the faceted STEP is not enough: the same airframe as real surfaces,
+so a CAD system sees faces it can offset, blend, section and mesh at any density.
+
+- **Wings, fins, tails, propeller blades**: the airfoil sections (NACA outlines, 24 points per side) are interpolated by cubic
+  splines, upper and lower side, with a common tangent at the leading edge, and lofted between the sections of the surface.
+  The span direction is ruled (straight between sections) because planforms have real kinks at section breaks; a segment
+  gets extra stations where thickness (quadratic in span when t/c varies linearly) or twist would sag from the design
+  surface by more than 0.2 mm. Root and tip are planar caps. A symmetric surface is one solid from tip to tip; a canted
+  (V-tail) surface is two solids.
+- **Fuselage, nacelles, booms**: each superellipse section is four spline quadrants with the exact axis tangents, so the
+  ring is G1, and the sections are lofted along x by a monotone cubic blend (a section never overshoots its neighbours). Four
+  faces run the full length; the ends are planar caps (a pointed nose or tail closes with a 0.1 mm cap, as in the mesh).
+- **Rotor disks and tires** are exact cylinders. A propeller or tilt rotor with `[oml] propeller` gets one lofted solid per blade.
+- Every part is a closed shell: each edge is shared by exactly two faces with opposite senses. Parts are separate solids
+  (not boolean-united): wing, fuselage and the rest overlap where they meet, as in the STL.
+
+The OpenCASCADE check is `python3 -I tools/occ/occ_check.py airframe_smooth.step` after `pip install cadquery-ocp`.
+
+Checked here: the structure (entity references, edge sharing, loop closure, knot vectors; crate tests), and loading in
+**OpenCASCADE 8.0 (`cadquery-ocp`) with `STEPControl_Reader`**: every solid read back, `BRepCheck_Analyzer` valid for each
+solid and for the whole shape, positive volumes, faces typed B-spline, plane or cylinder (no triangulated faces), maximum
+edge tolerance below 0.0005 mm, bounding box identical to the STL, total volume within about 1.5 % of the STL (the mesh
+is inscribed), and the STL vertices lie within 0.25 mm of the STEP surfaces (fighter example). Tested on the trainer,
+fighter, tiltrotor, box-wing and twin-boom examples, with and without blades, and with a canted tail. **Not checked**: other
+CAD systems (SolidWorks, CATIA, Fusion, FreeCAD's own importer), G1 continuity across the nose and quadrant seams as seen by a
+CAD kernel (it is constructed, not measured), and boolean operations on the parts.
+
+### OpenVSP `.vsp3`
+
+`airframe.vsp3` is written directly so OpenVSP opens it without running the script. Each wing panel carries `Span`,
+`Root_Chord`, `Tip_Chord`, `Sweep`, `Sweep_Location`, `Dihedral`, `Twist` and the derived `Area`, `Aspect` and `Taper`
+(so any driver group reproduces the same panel), each section a NACA 4-series `XSecCurve` (`ThickChord`, `Camber`,
+`CamberLoc`), and fuselages the section stations (`XLocPercent`, `ZLocPercent`) with ellipse or super-ellipse curves.
+Parameters are elements named after the OpenVSP parameter with `Value`, `Type="Parm"` and a unique 10-letter `ID`.
+
+**What was validated**: the file is well-formed XML, the ids are unique, the geometry counts, spans, chords, lengths and
+section counts match the model (crate tests), and the acd importer (`acd import`) reads the wing back. **What was not**:
+OpenVSP is not available in the build environment (no package, no wheel), so the file has never been opened in OpenVSP. The
+element nesting, version stamp (`3` / `9`) and the written-out names for the airfoil shape and driver choice are from the
+public documentation and sample files as far as known, and OpenVSP stores more per-parameter data (limits, units,
+display and mesh settings) that is omitted and left at its defaults. If OpenVSP rejects or misreads the file, use the
+`.vspscript`, which goes through the documented scripting API and lets OpenVSP write the `.vsp3` itself, and report the
+difference.
 
 ### Propeller blades
 
-By default a propeller or tilt rotor is a flat disk in the meshes. Add `[oml] propeller = "prop.toml"` (path relative to the project file, same format as `acd prop`) and `acd oml` designs that propeller and meshes `blade_count` blades from its stations instead: an airfoil-like lens per station with the station thickness ratio, chord and twist about the quarter-chord line, placed around the rotor axis (also at the tilt angle). Each blade is a closed shell, so STL, STEP and IGES stay valid. If the airframe rotor radius differs from the propeller design, the blades are scaled uniformly (radius, chord, thickness) so the tip lands on the airframe radius, and the report notes say so; the airframe blade count is used. Not modelled: hub, spinner, blade root fillets. The library does no file IO: pass a `blades::BladeSet` (for example from `blade.json`, schema `acd-prop-blade/1`) to `Design::set_propeller`.
+By default a propeller or tilt rotor is a flat disk in the meshes. Add `[oml] propeller = "prop.toml"` (path relative to the project file, same format as `acd prop`) and `acd oml` designs that propeller and meshes `blade_count` blades from its stations instead: an airfoil-like lens per station with the station thickness ratio, chord and twist about the quarter-chord line, placed around the rotor axis (also at the tilt angle). Each blade is a closed shell, so STL, STEP, smooth STEP (lofted blade solids) and IGES stay valid. If the airframe rotor radius differs from the propeller design, the blades are scaled uniformly (radius, chord, thickness) so the tip lands on the airframe radius, and the report notes say so; the airframe blade count is used. The same blades appear in every other output when the project path is known:
+
+- **3-view SVG**: each blade as a planform polygon (leading and trailing edge from the station chords, twist foreshortened by the view) inside a dashed swept-disc edge, in the top, side and front views and in the isometric. Where the rotor axis lies in the view plane the blades collapse to a line and the dashed disc edge shows the swept area. A tilt rotor with a pivot (rotorcraft data) gets a small circle-and-cross pivot marker in every view.
+- **Layout / OML tab**: the tab reads the `[oml] propeller` file relative to the folder of the loaded or saved project, on its background thread, and draws the blades like the SVG (blade planforms, swept-disc edge, pivot marker); the legend reads "rotor blades / swept disc". A new or example project has no folder, so it keeps the discs and a note says to save the project; a missing or invalid propeller file also keeps the discs and the note gives the error. In the browser build the file cannot be read, so discs remain.
+- **OpenVSP script**: each propeller and tilt-rotor `PROP` also gets `SetPCurve` calls with the blade chord (c/R), twist (degrees) and thickness (t/c) against r/R, and the station table and tilt pivot as comments. The `.vsp3` carries the same table and pivot as XML comments, not as OpenVSP curve elements. Neither has been run against OpenVSP.
+
+Not modelled: hub, spinner, blade root fillets. The library does no file IO: pass a `blades::BladeSet` (for example from `blade.json`, schema `acd-prop-blade/1`) to `Design::set_propeller`.
+
+### Rotors from rotorcraft data
+
+A project can carry the rotorcraft data of `acd rotor` (the `examples-vtol/*.toml` format) as an `[oml.rotorcraft]` table: `name`, `kind`, `disk_loading`, `[[oml.rotorcraft.rotors]]` groups, `[oml.rotorcraft.wing]`, `[oml.rotorcraft.requirements]` and `[oml.rotorcraft.masses]`. Examples: `examples/oml_rotorcraft_tiltrotor.toml` and `examples/oml_rotorcraft_lift_cruise.toml`. Without the table nothing changes; with it, `acd oml` sizes the rotorcraft (`rotorcraft::size`) and builds the rotors from it instead of the class tables:
+
+| Group `role` | Rotor kind | Geometry |
+| --- | --- | --- |
+| `lift` | `lift`: fixed, vertical axis | Rows beside the fuselage, ahead of the wing leading edge and behind the trailing edge, so no disc sits over the wing or the body; a boom each side. Odd counts put the extra rotor on the right. |
+| `tilt` | `tilting`: hover axis up, cruise axis forward | On a nacelle at the wing tip (more than two: further in, staggered ahead of the wing when the span runs out). The nacelle is 1.3 R long and 0.3 R wide, the **pivot** is on its axis near the nose and the tilt axis is the y axis; a pin 0.45 R long is meshed at the pivot (part `Tilt pivot (...)`). `tilt_range_deg` is the smallest and largest tilt over the conversion corridor of `rotorcraft_ext::tilt_corridor` (0 is hover, 90 is airplane mode). |
+| `cruise` | `propeller`: fixed, forward | One at the tail, the others in pairs on the wing trailing edge outboard of the lift rows. |
+
+All lifting rotors (lift and tilt) have the radius `rotor_radius_m` of the rotorcraft sizing; the groups' counts add up to the rotor count. The rotorcraft data has no propeller diameter, so a cruise propeller is 40 % of that radius, and every rotor has 3 blades. Lift rotors are moved away from the wing in 0.25 R steps if they would touch a tilt disc, in hover or in cruise configuration.
+
+The notes in `oml-report.md` and `oml-report.json` report: the counts and radii; the **disk loading** at the rotorcraft gross weight and at the OML takeoff mass, with a CHECK if it differs from the input by more than 5 % or if the two masses differ by more than 10 %; the tilt range; the tip speeds; and the **spacing**: the closest pair of discs in hover and in cruise configuration (a tip gap in metres and in radii, CHECK if negative), the lateral gap from the fuselage side to the nearest lift or tilt disc, and the gap from the lift discs to the wing planform. The airframe takeoff mass still comes from the project's own sizing, so the two masses agree only if the rotorcraft table describes the same aircraft.
 
 ## Checking the result
 
@@ -106,7 +174,7 @@ By default a propeller or tilt rotor is a flat disk in the meshes. Add `[oml] pr
 3. Compare the **tail volume coefficients** in the report with the Table 6.4 targets: they are re-computed from
    the final geometry, so a small difference is normal.
 4. Check the **fuel** table: the wing tank capacity against the requirement shows how much goes in the fuselage.
-5. Use the STL (or, from Rust, the SVG, STEP or OpenVSP script) to look at the shape. This is a conceptual first guess; a hand
+5. Use the STL, SVG, or the smooth STEP and `.vsp3` in a CAD tool to look at the shape. This is a conceptual first guess; a hand
    check by a designer is part of the method.
 
 :::{admonition} What the layout does not do

@@ -4,6 +4,7 @@
 :maxdepth: 2
 
 short/index
+learn
 full/index
 ```
 

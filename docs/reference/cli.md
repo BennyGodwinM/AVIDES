@@ -117,6 +117,35 @@ $ acd pareto examples/fighter.toml --objectives w0,thrust --sweep 0
 :lines: 1-8
 ```
 
+(cli-acd-trades)=
+### `acd trades`
+
+Sensitivity tornado, growth factors, carpet plots and DOE sweeps; see [Sensitivity, carpet plots
+and growth factors](../workflow/trades.md).
+
+```console
+$ acd trades params   project.toml                 # the input ids
+$ acd trades tornado  project.toml --percent 10    # -X/+X percent on every input
+$ acd trades growth   project.toml                 # growth factors and ranking
+$ acd trades carpet   project.toml --a ID:LO:HI:N --b ID:LO:HI:N --x fuel --y w0
+$ acd trades doe      project.toml --var ID:LO:HI:LEVELS ... --sampling grid|lhs|random
+```
+
+All subcommands take `--format table|csv|json`, `--out FILE` and `--si`.
+
+(cli-acd-trade)=
+### `acd trade`
+
+```{literalinclude} /_generated/cli/acd-trade-help.txt
+:language: text
+```
+
+Requirements trades: re-solves the project with one requirement changed at a time and reports the cost in takeoff weight, fuel, wing area, thrust and cost. With no `--vary` it ranks every requirement the project has by its effect on takeoff weight. See [Requirements trades](../workflow/requirements-trades.md).
+
+```console
+$ acd trade examples/fighter.toml --vary range=300:900:5 --out trade
+```
+
 (cli-acd-uncertainty)=
 ### `acd uncertainty`
 
@@ -169,7 +198,7 @@ Lists the bundled engine catalog: id, name, kind, rated thrust or power, dry thr
 $ acd subsystems examples/subsystems_light_twin.toml [--json]
 ```
 
-Report only. Solves the project, then reports the `[subsystems]` fuel tanks: usable volume against the volume the fuel needs, tank capacity, fuel CG travel as fuel burns, and the book fuel-system weight, and the electrical and hydraulic power budgets (peak and essential load, generators, battery, system weight), and thermal management (waste heat, ram-air heat exchanger, cooling drag, battery pack temperature rise). See [`[subsystems]`](project-file.md).
+Report only. With `--aswing` it also runs the ASWING hook (when `aswing` is on `PATH` or in `[tools.aswing] path`; needs `[tools.aswing] commands` and scan rules `flutter_speed_ms` / `divergence_speed_ms`, in m/s EAS, because the eigenvalue output format is not documented) and compares those speeds with the same requirement; if ASWING is missing or yields no number, a note says so and the closed-form result stands. Solves the project, then reports the `[subsystems]` fuel tanks: usable volume against the volume the fuel needs, tank capacity, fuel CG travel as fuel burns, and the book fuel-system weight, and the electrical and hydraulic power budgets (peak and essential load, generators, battery, system weight), and thermal management (waste heat, ram-air heat exchanger, cooling drag, battery pack temperature rise). See [`[subsystems]`](project-file.md).
 
 (cli-acd-structures)=
 ### `acd structures`
@@ -184,7 +213,7 @@ Report only. Solves the project, then sizes the wing box bending material and th
 ### `acd aeroelastics`
 
 ```console
-$ acd aeroelastics examples/aeroelastics_light.toml [--json out.json]
+$ acd aeroelastics examples/aeroelastics_light.toml [--json out.json] [--aswing]
 ```
 
 Report only. Solves the project, then reports the wing divergence speed (typical section, from the torsion frequency, mass and elastic-axis offset) and the flutter speed margin (AGARD 445.6 flutter speed index) against the required 1.15 x VD (14 CFR 25.629(b)(1)); VD comes from `[loads]` or `vd_eas_ms`. Preliminary and unswept; see [`[aeroelastics]`](project-file.md).
@@ -235,7 +264,7 @@ desktop app's check at startup on or off and exits. See [Install](../getting-sta
 ```
 
 `acd tools detect` looks for the external programs (configured path first, then `PATH`) and probes their versions;
-`acd tools run <tool> <project>` sizes the project, writes the tool's input deck and runs the program. See
+`acd tools run <tool> <project>` sizes the project, writes the tool's input deck and runs the program (`--deck-only DIR` writes the deck and stops; for `aswing` this gives `wing.asw`, see [ASWING deck](../external-tools/index.md)). See
 [External tools](../external-tools/index.md) and [Using the tools](../external-tools.md).
 
 ```{literalinclude} /_generated/short/tools-detect.txt
@@ -266,7 +295,7 @@ what was ignored go to stderr. The OpenVSP and XFLR5 importers are experimental.
 ### `acd oml`
 
 ```text
-acd oml <project.toml> --out DIR [--class C] [--formats stl,step,iges,svg,vspscript,json,md] [--guided]
+acd oml <project.toml> --out DIR [--class C] [--formats stl,step,step-smooth,iges,svg,vsp3,vspscript,json,md] [--guided]
 ```
 
 ```{literalinclude} /_generated/cli/acd-oml-help.txt
@@ -274,13 +303,14 @@ acd oml <project.toml> --out DIR [--class C] [--formats stl,step,iges,svg,vspscr
 ```
 
 Solves the project, lays out an airframe from the result (wing, tails, fuselage, engines, gear, balance, area rule) and
-writes the model files into `DIR`. `--formats` picks from the available model formats (`stl`, `step`, `iges`, `svg`, `vspscript`, plus the report
+writes the model files into `DIR`. `--formats` picks from the available model formats (`stl`, `step`, `step-smooth`, `iges`, `svg`, `vsp3`, `vspscript`, plus the report
 formats `json` and `md`); the default is all of them. `oml-report.json` and `oml-report.md` are always written and hold
 every parameter with its source, the notes, the centre-of-gravity cases, static margin, gear, fuel volume and area-rule
 check. `--class` takes a snake_case class id (for example `jet_fighter`, `ga_twin`, `uav_male`) and wins over `[oml] class`.
 `--guided` also prints the parameter walkthrough. Layout overrides go in the project's [`[oml]` table](oml-table.md).
-The SVG, STEP, IGES and OpenVSP exports of the crate are not options of the command yet; see
-[Layout and OML](../workflow/layout-and-oml.md).
+`step-smooth` writes `airframe_smooth.step` (B-spline and analytic surfaces instead of triangles) and `vsp3` writes
+`airframe.vsp3` for OpenVSP; what was and was not checked for each is in
+[Layout and OML](../workflow/layout-and-oml.md#exports).
 
 :::{admonition} Versioning
 `acd snapshot` (save, list, show, restore, delete, rename, tag, resolve) and `acd diff` are described on [Versions and comparison](../workflow/versions.md).

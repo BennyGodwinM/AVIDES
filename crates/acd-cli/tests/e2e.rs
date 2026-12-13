@@ -98,6 +98,51 @@ fn every_example_has_a_pareto_front() {
 }
 
 #[test]
+fn trade_sweeps_ranks_and_flags_infeasible() {
+    let ex = root().join("examples/fighter.toml");
+    let ex = ex.to_str().unwrap();
+    let out = tmp("trade");
+    let r = acd(&[
+        "trade",
+        ex,
+        "--vary",
+        "range=300:900000:4",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    let stdout = String::from_utf8_lossy(&r.stdout);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    assert!(stdout.contains("INFEASIBLE"), "{stdout}");
+    assert!(stdout.contains("Sensitivity ranking"));
+    let csv = std::fs::read_to_string(out.join("trade_range.csv")).unwrap();
+    assert!(csv.lines().count() >= 4 && csv.contains("false"), "{csv}");
+    assert!(
+        std::fs::metadata(out.join("trade_ranking.csv"))
+            .unwrap()
+            .len()
+            > 50
+    );
+    // No --vary: ranks every requirement, payload first on the fighter.
+    let r = acd(&["trade", ex]);
+    assert!(r.status.success());
+    let t = String::from_utf8_lossy(&r.stdout);
+    assert!(
+        t.lines().any(|l| l.trim_start().starts_with("1 payload")),
+        "{t}"
+    );
+    for args in [
+        vec!["trade", ex, "--vary", "range=900:300"],
+        vec!["trade", ex, "--vary", "nope=1:2"],
+        vec!["trade", ex, "--vary", "range"],
+        vec!["trade", ex, "--vary", "constraint:zzz=1:2"],
+    ] {
+        let r = acd(&args);
+        assert!(!r.status.success(), "should fail: {args:?}");
+        assert!(String::from_utf8_lossy(&r.stderr).contains("error"));
+    }
+}
+
+#[test]
 fn bad_inputs_fail_cleanly() {
     let d = tmp("bad");
     let bad = d.join("bad.toml");
@@ -256,6 +301,21 @@ fn compliance_prints_text_csv_and_json() {
 }
 
 #[test]
+fn learn_lists_examples_and_writes_a_project_that_matches_the_book() {
+    let list = acd(&["learn"]);
+    assert!(list.status.success());
+    let text = String::from_utf8_lossy(&list.stdout);
+    assert!(text.contains("mattingly-aaf-supercruise"), "{text}");
+    let dir = tmp("learn");
+    let out = dir.join("x.toml");
+    let r = acd(&["learn", "sadraey-4-4-stall", "--out", out.to_str().unwrap()]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    assert!(String::from_utf8_lossy(&r.stdout).contains("44.8"));
+    assert!(acd(&["check", out.to_str().unwrap()]).status.success());
+    assert!(!acd(&["learn", "nope"]).status.success());
+}
+
+#[test]
 fn fleet_commands_list_stats_regress_and_check() {
     let o = acd(&["fleet", "list", "--class", "fighter", "--search", "F-16"]);
     assert!(o.status.success());
@@ -303,6 +363,19 @@ fn review_pdr_and_cdr_packages() {
     }
     let r = acd(&["review", ex.to_str().unwrap(), "--out", "x"]);
     assert!(!r.status.success());
+}
+
+/// Project files may use the `.avides` (or earlier `.acdx`) extension (TOML inside); the content decides.
+#[test]
+fn avides_and_acdx_extensions_run_like_toml() {
+    let d = tmp("avides");
+    for ext in ["avides", "acdx"] {
+        let f = d.join(format!("fighter.{ext}"));
+        std::fs::copy(root().join("examples/fighter.toml"), &f).unwrap();
+        let r = acd(&["run", f.to_str().unwrap()]);
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        assert!(acd(&["check", f.to_str().unwrap()]).status.success());
+    }
 }
 
 #[test]
@@ -445,11 +518,18 @@ fn oml_propeller_override_meshes_blades_relative_to_project() {
         "--out",
         o.to_str().unwrap(),
         "--formats",
-        "stl",
+        "stl,svg,vsp3,vspscript",
     ]);
     assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
     let md = std::fs::read_to_string(o.join("oml-report.md")).unwrap();
     assert!(md.contains("lofted blades"), "{md}");
+    // The 2D and OpenVSP outputs show the blades too.
+    let svg = std::fs::read_to_string(o.join("three-view.svg")).unwrap();
+    assert!(svg.contains("Rotor disk or blades"));
+    let vs = std::fs::read_to_string(o.join("airframe.vspscript")).unwrap();
+    assert!(vs.contains("SetPCurve( r0, PROP_CHORD"), "{vs}");
+    let v3 = std::fs::read_to_string(o.join("airframe.vsp3")).unwrap();
+    assert!(v3.contains("<!-- blade r/R"));
     // A missing propeller file is a clear error.
     std::fs::remove_file(d.join("sub/prop.toml")).unwrap();
     let r = acd(&[
@@ -460,4 +540,29 @@ fn oml_propeller_override_meshes_blades_relative_to_project() {
     ]);
     assert!(!r.status.success());
     assert!(String::from_utf8_lossy(&r.stderr).contains("[oml] propeller"));
+}
+
+#[test]
+fn oml_smooth_step_and_vsp3_are_written_and_vsp3_imports() {
+    let p = root().join("examples/fighter.toml");
+    let out = tmp("oml-smooth");
+    let r = acd(&[
+        "oml",
+        p.to_str().unwrap(),
+        "--out",
+        out.to_str().unwrap(),
+        "--formats",
+        "step-smooth,vsp3",
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    assert!(!out.join("airframe.step").exists());
+    let step = std::fs::read_to_string(out.join("airframe_smooth.step")).unwrap();
+    assert!(step.contains("B_SPLINE_SURFACE_WITH_KNOTS") && step.contains("MANIFOLD_SOLID_BREP"));
+    assert!(!step.contains("FACETED_BREP") && !step.contains("POLY_LOOP"));
+    let vsp3 = std::fs::read_to_string(out.join("airframe.vsp3")).unwrap();
+    assert!(vsp3.starts_with("<?xml"));
+    // the acd importer reads the wing back (planform sections, symmetric)
+    let m = acd_tools::import::parse_vsp3(&vsp3, "fighter").expect("vsp3 imports");
+    assert!(m.wing_sections.len() >= 2);
+    assert!(m.ref_span > 5.0);
 }

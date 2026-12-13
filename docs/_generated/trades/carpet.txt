@@ -1,0 +1,13 @@
+Lightweight fighter (example): carpet of design.ws x design.loading -> takeoff mass (4 of 9 cells feasible)
+design.ws = 2732
+  design.loading = 0.618          W/S =     57.1 psf  T/W (P/W) =        0.618  INFEASIBLE (Takeoff 1500 ft; Ps 500 ft/s M0.9 at 15k)
+  design.loading = 0.883          W/S =     57.1 psf  T/W (P/W) =        0.883  ok
+  design.loading = 1.148          W/S =     57.1 psf  T/W (P/W) =        1.148  ok
+design.ws = 3415
+  design.loading = 0.618          W/S =     71.3 psf  T/W (P/W) =        0.618  INFEASIBLE (Takeoff 1500 ft; Ps 500 ft/s M0.9 at 15k)
+  design.loading = 0.883          W/S =     71.3 psf  T/W (P/W) =        0.883  ok  <- optimum
+  design.loading = 1.148          W/S =     71.3 psf  T/W (P/W) =        1.148  ok
+design.ws = 4098
+  design.loading = 0.618          W/S =     85.6 psf  T/W (P/W) =        0.618  INFEASIBLE (Takeoff 1500 ft; Ps 500 ft/s M0.9 at 15k; Stall 110 kt)
+  design.loading = 0.883          W/S =     85.6 psf  T/W (P/W) =        0.883  INFEASIBLE (Takeoff 1500 ft; Stall 110 kt)
+  design.loading = 1.148          W/S =     85.6 psf  T/W (P/W) =        1.148  INFEASIBLE (Stall 110 kt)

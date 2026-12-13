@@ -6,6 +6,7 @@
 //! updates with every override.
 
 use acd_oml::airfoil::half_thickness;
+use acd_oml::blades::{planform as blade_planform, BladeSet};
 use acd_oml::model::*;
 use acd_oml::Design;
 use eframe::egui::{
@@ -384,13 +385,31 @@ fn draw_body(p: &Painter, pr: &Proj, b: &Body, cl: &Colors, k: f32) {
     }
 }
 
-fn draw_rotor(p: &Painter, pr: &Proj, r: &Rotor, cl: &Colors, k: f32) {
+fn draw_rotor(p: &Painter, pr: &Proj, r: &Rotor, blades: Option<&BladeSet>, cl: &Colors, k: f32) {
     if k < 0.01 {
         return;
     }
     let pts: Vec<Pos2> = rotor_disk(r, 40).iter().map(|v| pr.p(*v)).collect();
-    fill(p, pts.clone(), a(cl.rotor, k * 0.18));
-    outline(p, pts, Stroke::new(1.4_f32, a(cl.rotor, k)));
+    let bladed = blades.filter(|_| matches!(r.kind, RotorKind::Propeller | RotorKind::Tilting));
+    if let Some(set) = bladed {
+        // Swept disc edge (thin), then the blade planforms.
+        outline(p, pts, Stroke::new(0.8_f32, a(cl.rotor, k * 0.6)));
+        for j in 0..r.blades.max(1) {
+            let b: Vec<Pos2> = blade_planform(r, set, j).iter().map(|v| pr.p(*v)).collect();
+            fill(p, b.clone(), a(cl.rotor, k * 0.55));
+            outline(p, b, Stroke::new(1.0_f32, a(cl.rotor, k)));
+        }
+    } else {
+        fill(p, pts.clone(), a(cl.rotor, k * 0.18));
+        outline(p, pts, Stroke::new(1.4_f32, a(cl.rotor, k)));
+    }
+    if let Some(pv) = r.pivot {
+        let c = pr.p(pv);
+        let st = Stroke::new(1.2_f32, a(cl.rotor, k));
+        p.circle_stroke(c, 4.0, st);
+        p.line_segment([c - vec2(6.0, 0.0), c + vec2(6.0, 0.0)], st);
+        p.line_segment([c - vec2(0.0, 6.0), c + vec2(0.0, 6.0)], st);
+    }
 }
 
 fn draw_gear(p: &Painter, pr: &Proj, g: &GearLeg, cl: &Colors, k: f32) {
@@ -655,7 +674,7 @@ pub fn three_view(
             draw_surface(&p, pr, sf, &cl, surf_k(sf));
         }
         for r in &af.rotors {
-            draw_rotor(&p, pr, r, &cl, k_p);
+            draw_rotor(&p, pr, r, af.blades.as_ref(), &cl, k_p);
         }
     }
 
@@ -741,16 +760,21 @@ pub fn three_view(
     }
 
     // Legend and hover read-out.
+    let rotor_label = if af.blades.is_some() {
+        "rotor blades / swept disc"
+    } else {
+        "rotor disk"
+    };
     let mut lg = rect.left_bottom() + vec2(10.0, -10.0);
     for (txt, col) in [
         ("CG (band: fwd to aft)", cl.cg),
         ("neutral point / MAC", cl.np),
-        ("rotor disk", cl.rotor),
+        (rotor_label, cl.rotor),
     ] {
-        if txt == "rotor disk" && (af.rotors.is_empty() || k_p < 0.01) {
+        if txt == rotor_label && (af.rotors.is_empty() || k_p < 0.01) {
             continue;
         }
-        if txt != "rotor disk" && (!opts.marks || k_i < 0.01) {
+        if txt != rotor_label && (!opts.marks || k_i < 0.01) {
             continue;
         }
         p.circle_filled(lg + vec2(0.0, -4.0), 3.5, a(col, 0.9));

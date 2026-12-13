@@ -67,7 +67,7 @@ fn golden_decks() {
     for (id, file, name) in [
         (ToolId::Calculix, "wing.inp", "calculix_wing.inp"),
         (ToolId::Mystran, "wing.dat", "mystran_wing.dat"),
-        (ToolId::Aswing, "wing.asw", "aswing_skeleton.asw"),
+        (ToolId::Aswing, "wing.asw", "aswing_deck.asw"),
         (ToolId::Mbdyn, "wing.mbd", "mbdyn_skeleton.mbd"),
         (ToolId::Dust, "dust.in", "dust_skeleton.in"),
         (

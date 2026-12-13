@@ -18,7 +18,7 @@ from acd_mdo import structures as st
 from acd_mdo.project import ProjectError, normalise
 
 GOLDEN_DIR = Path(os.environ.get("ACD_GOLDEN_DIR") or Path(__file__).parent / "data" / "golden")
-NAMES = ["structures_sizing_light", "structures_sizing_gust", "structures_sizing_raymer"]
+NAMES = ["structures_sizing_light", "structures_sizing_gust", "structures_sizing_raymer", "structures_sizing_buckling"]
 
 
 def _load(name):
@@ -89,3 +89,68 @@ def test_off_by_default_and_validated():
     with pytest.raises(ProjectError, match="limit load factor"):
         normalise(bad)
     assert np.isfinite(ph.size(p, 700.0, 0.1)["w0"])
+
+
+def test_buckling_torsion_terms_add_mass_and_are_validated():
+    _, p = _load("structures_sizing_buckling")
+    sz = dict(p["structures_sizing"])
+    base = dict(sz, buckling=False, torsion=False, n_negative=None, vtail_area_m2=None, vtail_arm_m=None, vtail_cp_height_m=None, maneuver_speed_eas_ms=None)
+    w0, ws, clmax = 1378.0, 700.0, 1.4
+    box0, shell0 = st.masses(base, w0, ws, clmax)
+    box1, shell1 = st.masses(sz, w0, ws, clmax)
+    assert box1 > box0 and shell1 > shell0
+    # each switch alone cannot lower the mass
+    for k, v in (("buckling", True), ("torsion", True)):
+        b, s = st.masses(dict(base, **{k: v}), w0, ws, clmax)
+        assert b >= box0 and s >= shell0
+    # complex-step derivative with respect to W0 is exact
+    h = 1e-40
+    cs = st.masses(sz, w0 + 1j * h * w0, ws, clmax)[0].imag / (h * w0)
+    fd = (st.masses(sz, w0 * (1 + 1e-6), ws, clmax)[0] - st.masses(sz, w0 * (1 - 1e-6), ws, clmax)[0]) / (2e-6 * w0)
+    assert cs == pytest.approx(fd, rel=1e-5)
+    g, _ = _load("structures_sizing_buckling")
+    bad = copy.deepcopy(g["project"])
+    bad["structures"]["vtail_area_m2"] = None
+    with pytest.raises(ProjectError):
+        normalise(bad)
+
+
+def test_far25_gust_profile_matches_the_regulation_and_rust():
+    """14 CFR 25.341(a): U_ref 56 / 44 / 20.86 ft/s, F_g = 0.5 (F_gz + F_gm), (H/350 ft)^(1/6)."""
+    ft = 0.3048
+    assert st.far25_uref_ms(0.0) == pytest.approx(17.07, abs=0.005)  # CS-25 value
+    assert st.far25_uref_ms(4572.0) == pytest.approx(13.41, abs=0.005)
+    assert st.far25_uref_ms(18288.0) == pytest.approx(6.36, abs=0.005)
+    uref = st.far25_uref_ms(0.0)
+    u, h = st.far25_critical(uref, 1.0)
+    assert u / ft == pytest.approx(56.0) and h / ft == pytest.approx(350.0)
+    assert st.far25_uds_ms(uref, 1.0, 30.0 * ft) / u == pytest.approx((30.0 / 350.0) ** (1.0 / 6.0))
+    ld = {"mlw_ratio": 0.8, "mzfw_ratio": 0.85, "max_operating_altitude_m": 41_000.0 * ft}
+    fgz, fgm = 1.0 - 41_000.0 / 250_000.0, np.sqrt(0.85 * np.tan(np.pi * 0.8 / 4.0))
+    assert st.far25_fg(ld, 0.0) == pytest.approx(0.5 * (fgz + fgm)) and st.far25_fg(ld, 0.0) == pytest.approx(0.8109, abs=1e-3)
+    assert st.far25_fg(ld, 41_000.0 * ft) == pytest.approx(1.0)
+    assert st.far25_fg({"mlw_ratio": None, "mzfw_ratio": None, "max_operating_altitude_m": None}, 0.0) == 1.0
+
+
+def test_far25_limit_is_complex_step_safe_and_follows_the_gust_line():
+    _, p = _load("structures_sizing_far25")
+    ld = p["structures_sizing"]["loads"]
+    assert ld["gust"] == "far25"
+    n = st.gust_limit(ld, 1000.0, 700.0, 1.4)
+    assert n > ld["n_max"]
+    h = 1e-40
+    cs = st.gust_limit(ld, 1000.0 + 1j * h * 1000.0, 700.0, 1.4).imag / (h * 1000.0)
+    fd = (st.gust_limit(ld, 1000.0 * (1 + 1e-6), 700.0, 1.4) - st.gust_limit(ld, 1000.0 * (1 - 1e-6), 700.0, 1.4)) / 2e-3
+    assert cs == pytest.approx(fd, rel=1e-5)
+
+
+def test_far25_inputs_are_validated():
+    raw = json.loads((GOLDEN_DIR / "structures_sizing_far25.json").read_text(encoding="utf-8"))["project"]
+    bad = copy.deepcopy(raw)
+    bad["loads"]["mlw_ratio"] = 1.5
+    with pytest.raises(ProjectError, match="mlw_ratio"):
+        normalise(bad)
+    bad = copy.deepcopy(raw)
+    bad["loads"]["gust"] = "mil8861"
+    with pytest.raises(ProjectError, match="far25"):
+        normalise(bad)
