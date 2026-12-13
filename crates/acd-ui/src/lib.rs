@@ -937,7 +937,7 @@ impl eframe::App for App {
                 }
                 Tab::Diagram => tab_diagram::diagram(ui, &self.results, self.units),
                 Tab::Surface => {
-                    theme::caption(ui, "Height and colour show the objective over wing loading and thrust or power loading; only feasible designs are drawn. Drag to rotate, scroll to zoom.", "surface.reading");
+                    theme::caption(ui, if touch::is_touch() { "Height and colour show the objective over wing loading and thrust or power loading; only feasible designs are drawn. Drag to rotate, pinch to zoom, tap to pick a design." } else { "Height and colour show the objective over wing loading and thrust or power loading; only feasible designs are drawn. Drag to rotate, scroll to zoom." }, "surface.reading");
                     let s = &self.results[0].1;
                     surface3d::show(ui, s, self.units, &mut self.view, &mut self.surface_pick);
                 }
