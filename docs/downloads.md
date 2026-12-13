@@ -13,6 +13,22 @@ so a PDF always matches the version it documents.
 To rebuild the LaTeX source yourself: `sphinx-build -b latex docs docs/_build/latex`, then `make -C docs/_build/latex`
 (needs XeLaTeX, `latexmk` and the TeX Gyre fonts). See [Building the guide](development/building-the-docs.md).
 
+## macOS
+
+Download `acd-<version>-macos-arm64.dmg` (Apple silicon: M1 and later) or `acd-<version>-macos-x64.dmg`
+(Intel) from the [releases page](https://github.com/BennyGodwinM/Constraint-Optimization/releases), open it
+and drag **Aircraft Constraint Designer** onto the Applications shortcut. macOS 11 or later. The app includes
+its own Python and OpenMDAO runtime, so nothing else needs installing.
+
+Builds are not notarized unless the project has Apple signing credentials configured. If macOS says the app
+cannot be opened because the developer cannot be verified, right-click (or Control-click) the app in
+Applications, choose **Open**, then **Open** again; this is needed only the first time. Alternatively, run
+`xattr -dr com.apple.quarantine "/Applications/Aircraft Constraint Designer.app"`.
+
+The command line tools live inside the app: `/Applications/Aircraft Constraint Designer.app/Contents/MacOS/acd`.
+To use them as `acd`, add a link, for example
+`ln -s "/Applications/Aircraft Constraint Designer.app/Contents/MacOS/acd" /usr/local/bin/acd`.
+
 ## Updating
 
 The app checks GitHub Releases at startup (turn it off in the update dialog or with

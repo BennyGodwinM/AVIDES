@@ -34,6 +34,20 @@ The `Changelog` workflow comments on pull requests that touch code but not `CHAN
 3. Set `version` in the root `Cargo.toml`, run `cargo build` so `Cargo.lock` follows, and merge.
 4. Merging the bump to `main` is the release: the `Auto release` workflow creates tag `vX.Y.Z` and
    the GitHub Release (notes = the `CHANGELOG.md` section) and dispatches the `Release` workflow,
-   which builds the Windows zip and attaches it. The `Docs` workflow attaches the PDF guide.
+   which builds the Windows zip and MSI and the macOS dmgs (arm64 and Intel), then a final job writes one combined `SHA256SUMS.txt` and attaches everything. The `Docs` workflow attaches the PDF guide.
    (Manual fallback: `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`.)
 5. Close the milestone and open the next one's tracking in the roadmap issues.
+
+## macOS signing (optional)
+
+`Release` builds `acd-<tag>-macos-arm64.dmg` and `acd-<tag>-macos-x64.dmg` with
+`packaging/macos/build-app.sh`. Without secrets the app is ad-hoc signed and ships unsigned (users
+right-click, Open once). Add these repository secrets to sign with the hardened runtime, notarize
+and staple:
+
+`MACOS_CERT_P12_BASE64` (Developer ID Application certificate, base64 .p12), `MACOS_CERT_PASSWORD`,
+`MACOS_SIGN_IDENTITY` (e.g. `Developer ID Application: Name (TEAMID)`), `APPLE_ID`, `APPLE_TEAM_ID`,
+`APPLE_APP_PASSWORD` (app-specific password).
+
+The updater reads a single `SHA256SUMS.txt`; only the final `publish` job writes it, covering the
+zip, msi and both dmgs.

@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- macOS packaging: release builds now attach `acd-<version>-macos-arm64.dmg` (Apple silicon) and `acd-<version>-macos-x64.dmg` (Intel), each with "Aircraft Constraint Designer.app" (bundled Python and OpenMDAO runtime, examples, docs) and an Applications shortcut. Unsigned builds are ad-hoc signed; signing and notarization turn on when the Apple secrets are configured. `acd-mdo` also finds `runtime/` and `engine/` in an app bundle's `Contents/Resources`. The release's single `SHA256SUMS.txt` now covers all platforms.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb

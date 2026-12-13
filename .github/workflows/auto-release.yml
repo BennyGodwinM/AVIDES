@@ -2,7 +2,7 @@ name: Auto release
 
 # When a version bump reaches main, publish the matching tag and GitHub Release (notes come from
 # the CHANGELOG.md section for that version), then run the Release workflow on the new tag so it
-# builds and attaches the Windows zip. Tags created with GITHUB_TOKEN do not trigger the tag-push
+# builds and attaches the Windows and macOS packages. Tags created with GITHUB_TOKEN do not trigger the tag-push
 # trigger of other workflows, so the Release workflow is dispatched explicitly.
 on:
   push:
@@ -40,7 +40,7 @@ jobs:
           v="${{ steps.v.outputs.version }}"
           awk -v h="## [$v]" 'index($0,h)==1{f=1;next} f&&/^## \[/{exit} f' CHANGELOG.md > notes.md
           if ! grep -q '[^[:space:]]' notes.md; then echo "No CHANGELOG section for $v; add one before bumping the version." >&2; exit 1; fi
-          printf '\nWindows x64 build: acd-v%s-windows-x64.zip is attached by the Release workflow.\n' "$v" >> notes.md
+          printf '\nBuilds attached by the Release workflow: acd-v%s-windows-x64.zip and .msi, acd-v%s-macos-arm64.dmg and acd-v%s-macos-x64.dmg, with a combined SHA256SUMS.txt.\n' "$v" "$v" "$v" >> notes.md
       - name: Create tag and release
         if: steps.v.outputs.exists == 'false'
         env:
