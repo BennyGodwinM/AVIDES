@@ -693,6 +693,95 @@ pub fn workbook(r: &ReportInput) -> Result<Vec<u8>, ReportError> {
         }
     }
 
+    // ---- Uncertainty
+    if let Some(u) = r.uncertainty {
+        let sh = wb.add_worksheet();
+        sh.set_name("Uncertainty")?;
+        sh.write_with_format(
+            0,
+            0,
+            format!(
+                "Uncertainty: {} samples ({}), seed {}, SI units",
+                u.samples, u.sampling, u.seed
+            ),
+            &f.title,
+        )?;
+        headers(
+            sh,
+            2,
+            &[
+                "Output".into(),
+                "Nominal".into(),
+                "Mean".into(),
+                "SD".into(),
+                "P5".into(),
+                "P50".into(),
+                "P95".into(),
+            ],
+            &f,
+        )?;
+        let outs = [
+            ("Takeoff weight (kg)", u.nominal.w0, &u.mass),
+            ("Fuel (kg)", u.nominal.fuel, &u.fuel),
+            ("Loading (N/kg or W/kg)", u.nominal.loading, &u.loading),
+            ("Wing loading (N/m2)", u.nominal.ws, &u.ws),
+        ];
+        for (i, (n, nom, s)) in outs.iter().enumerate() {
+            let row = 3 + i as u32;
+            sh.write(row, 0, *n)?;
+            for (c, v) in [*nom, s.mean, s.sd, s.p05, s.p50, s.p95]
+                .into_iter()
+                .enumerate()
+            {
+                sh.write_with_format(row, c as u16 + 1, v, &f.dec3)?;
+            }
+        }
+        let mut row = 9u32;
+        sh.write_with_format(row, 0, "Which constraint drives the design", &f.bold)?;
+        for (n, pr) in &u.drivers {
+            row += 1;
+            sh.write(row, 0, n.as_str())?;
+            sh.write_with_format(row, 1, *pr, &f.dec3)?;
+        }
+        row += 2;
+        sh.write_with_format(
+            row,
+            0,
+            format!(
+                "Fixed design (W/S {:.0}, loading {:.3}): probability feasible",
+                u.fixed.ws, u.fixed.loading
+            ),
+            &f.bold,
+        )?;
+        sh.write_with_format(row, 1, u.fixed.p_feasible, &f.dec3)?;
+        row += 2;
+        sh.write_with_format(row, 0, "Sensitivity of takeoff weight", &f.bold)?;
+        headers(
+            sh,
+            row + 1,
+            &[
+                "Input".into(),
+                "Rank correlation".into(),
+                "Variance share".into(),
+                "Mass at P5 input (kg)".into(),
+                "Mass at P95 input (kg)".into(),
+            ],
+            &f,
+        )?;
+        for (i, e) in u.sensitivity.iter().enumerate() {
+            let rw = row + 2 + i as u32;
+            sh.write(rw, 0, e.name.as_str())?;
+            sh.write_with_format(rw, 1, e.spearman_mass, &f.dec3)?;
+            sh.write_with_format(rw, 2, e.s1_mass, &f.dec3)?;
+            sh.write_with_format(rw, 3, e.mass_low, &f.dec3)?;
+            sh.write_with_format(rw, 4, e.mass_high, &f.dec3)?;
+        }
+        sh.set_column_width(0, 46.0)?;
+        for c in 1..7u16 {
+            sh.set_column_width(c, 18.0)?;
+        }
+    }
+
     // ---- Sensitivity
     if let Some(t) = r.tornado {
         use acd_trades::Out;

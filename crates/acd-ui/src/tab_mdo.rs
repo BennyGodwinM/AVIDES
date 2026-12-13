@@ -133,7 +133,7 @@ impl Default for State {
             doctor: None,
             doctor_busy: false,
             optimizer: 0,
-            engine_mode: 0,
+            engine_mode: usize::from(crate::plat::native_only()),
             objective: 0,
             multistart: 0,
             tol_exp: -10.0,
@@ -195,7 +195,7 @@ impl State {
             "check_totals": self.check_totals,
             "sensitivities": self.sensitivities,
         });
-        if crate::plat::WEB {
+        if crate::plat::native_only() {
             o["engine"] = json!("native");
         }
         if self.pareto && self.pareto_a != self.pareto_b {
@@ -282,7 +282,7 @@ impl State {
     }
 
     fn start_doctor(&mut self, ctx: &egui::Context) {
-        if crate::plat::WEB {
+        if crate::plat::native_only() {
             // Browser build: no Python; the built-in Rust optimizer is always available.
             self.doctor = Some(Ok(json!({ "web": true })));
             return;
@@ -492,11 +492,8 @@ fn engine_status(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                 ui.spinner();
                 ui.label("checking Python and OpenMDAO...");
             }
-            Some(Ok(v)) if crate::plat::WEB && v.get("web").is_some() => {
-                ui.colored_label(
-                    GREEN,
-                    "ready: built-in Rust optimizer (runs in your browser)",
-                );
+            Some(Ok(v)) if crate::plat::native_only() && v.get("web").is_some() => {
+                ui.colored_label(GREEN, "ready: built-in Rust optimizer (no Python needed)");
             }
             Some(Ok(v)) => {
                 let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("?").to_string();
@@ -516,7 +513,10 @@ fn engine_status(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             }
             None => {}
         }
-        if !crate::plat::WEB && ui.small_button("Re-check").clicked() && !state.doctor_busy {
+        if !crate::plat::native_only()
+            && ui.small_button("Re-check").clicked()
+            && !state.doctor_busy
+        {
             state.start_doctor(ctx.egui);
         }
     });
@@ -529,7 +529,7 @@ fn options_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     ui.heading("OpenMDAO optimizer");
     engine_status(state, ui, ctx);
     ui.separator();
-    if !crate::plat::WEB {
+    if !crate::plat::native_only() {
         egui::CollapsingHeader::new("Engine location")
             .default_open(false)
             .show(ui, |ui| {
@@ -545,7 +545,9 @@ fn options_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         egui::ComboBox::from_id_salt("mdo_engine")
             .selected_text(if state.engine_mode == 1 { "Native Rust (no Python)" } else { "OpenMDAO (Python)" })
             .show_ui(ui, |ui| {
-                ui.selectable_value(&mut state.engine_mode, 0, "OpenMDAO (Python)");
+                if !crate::plat::native_only() {
+                    ui.selectable_value(&mut state.engine_mode, 0, "OpenMDAO (Python)");
+                }
                 ui.selectable_value(&mut state.engine_mode, 1, "Native Rust (no Python)");
             })
             .response
@@ -858,13 +860,18 @@ fn design_parity(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
     ui.separator();
     ui.label(RichText::new("Optimum vs the Rust solution").strong());
     let rust = r.get("reference").and_then(|x| x.get("rust"));
+    // Python reports `design.objective` as {name: value}; the native engine reports a blended
+    // number there and lists the named values under `objective.values`.
     let (obj_name, obj_val) = d
         .get("objective")
         .and_then(Value::as_object)
         .and_then(|m| m.iter().next())
-        .map_or(("takeoff_weight", f64::NAN), |(k, v)| {
-            (k.as_str(), v.as_f64().unwrap_or(f64::NAN))
-        });
+        .map(|(k, v)| (k.as_str(), v.as_f64().unwrap_or(f64::NAN)))
+        .or_else(|| {
+            let first = r.get("objective")?.get("values")?.as_array()?.first()?;
+            Some((first.get("name")?.as_str()?, first.get("value")?.as_f64()?))
+        })
+        .unwrap_or(("takeoff_weight", f64::NAN));
     let ws = num(d, "ws").unwrap_or(f64::NAN);
     let loading = num(d, "loading").unwrap_or(f64::NAN);
     egui::Grid::new("parity")
