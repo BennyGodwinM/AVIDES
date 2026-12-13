@@ -164,6 +164,21 @@ Design-level static stability and tail sizing, reported with the design point (C
 
 Outputs: tail areas, neutral point, static margin, aft CG limit, Cm_alpha, Cn_beta, Cl_beta, and checks against textbook ranges. See [Static stability](../workflow/stability.md) and `examples/stability_light.toml`.
 
+## `[balance]` (optional)
+
+Weight and balance, report only (CLI, HTML report with the CG envelope plot, JSON, `balance.csv`). See [Weight and balance](../workflow/balance.md) and `examples/balance_light.toml`.
+
+| Key | Meaning |
+|---|---|
+| `mac_le_station` | Station of the MAC leading edge, from the datum used by every station |
+| `mac` | MAC length; 0 takes it from `[stability]` |
+| `cm_wing`, `tail_cl_min`, `trim_cl` | Forward-limit trim inputs: wing Cm flaps down, most negative tail CL (placeholders), total CL (0: `cl_max_landing / 1.69`) |
+| `landing_fuel_fraction` | Fuel left at landing; 0 uses the reserve factor |
+| `forward_limit_mac`, `aft_limit_mac` | Explicit limits (fraction of MAC) that replace the computed ones |
+| `[[balance.empty]]` | Empty-weight groups: `name`, `fraction` (adds to 1), and `station` or `mac_frac` |
+| `[[balance.crew]]`, `[[balance.payload]]` | `fraction` of `masses.payload` or absolute `mass`, plus a station |
+| `[[balance.fuel_tank]]` | Tanks in burn order: `fraction` of the sized fuel, plus a station |
+
 ## Optional tables for higher fidelity
 
 | Table | Purpose |

@@ -9,8 +9,8 @@ XFOIL 6.99 - airfoil analysis program, Mark Drela, MIT
 Both use the Xplot11 plot library (GNU Library General Public License v2, plotlib-LGPL.txt).
 
 How they are built: the unmodified sources above are compiled with MinGW-w64 gfortran by
-packaging/windows/build-avl-xfoil.sh in the Aircraft Constraint Designer repository
-(https://github.com/BennyGodwinM/Constraint-Optimization). The only change is that the plot
+packaging/windows/build-avl-xfoil.sh in the AVIDES repository
+(https://github.com/BennyGodwinM/AVIDES). The only change is that the plot
 library's X11 window layer (Xwin.c) is replaced by empty functions, because the app runs both
 programs with graphics off. Executables are linked statically.
 

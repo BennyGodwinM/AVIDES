@@ -7,6 +7,7 @@ mod pareto_cmd;
 mod prop_cmd;
 mod tools_cmd;
 mod uncertainty_cmd;
+mod versions_cmd;
 use clap::{Parser, Subcommand, ValueEnum};
 use std::{fs, path::PathBuf, process::ExitCode};
 
@@ -14,7 +15,7 @@ use std::{fs, path::PathBuf, process::ExitCode};
 #[command(
     name = "acd",
     version,
-    about = "Aircraft constraint-diagram and sizing tool"
+    about = "AVIDES: Air Vehicle Integrated DEsign Synthesis (command-line interface)"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -177,6 +178,10 @@ enum Cmd {
     },
     /// Uncertainty analysis: seeded Monte Carlo / Latin hypercube over the project's `[uncertainty]` inputs, feasibility of a fixed design and the robust design point.
     Uncertainty(uncertainty_cmd::UncertaintyArgs),
+    /// Design snapshots (`<project>.acd-snapshots/`): save, list, show, restore, delete.
+    Snapshot(versions_cmd::SnapshotArgs),
+    /// Compare two project files or snapshots (`a.toml` or `project.toml@name`): inputs, results, causes.
+    Diff(versions_cmd::DiffArgs),
     /// Historical aircraft database: list, stats, regress, and check a design against it.
     Fleet(fleet_cmd::FleetArgs),
     /// Import an AVL (.avl), OpenVSP (.vsp3) or XFLR5 plane (.xml) model as a starter project.
@@ -453,6 +458,8 @@ fn run(cli: Cli) -> Result<(), String> {
         }
         Cmd::Tools(a) => tools_cmd::run(a),
         Cmd::Uncertainty(a) => uncertainty_cmd::run(a),
+        Cmd::Snapshot(a) => versions_cmd::run_snapshot(a),
+        Cmd::Diff(a) => versions_cmd::run_diff(a),
         Cmd::Prop(a) => prop_cmd::run(a),
         Cmd::Import { file, out, scale } => import_cmd(&file, out, scale),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
@@ -840,6 +847,25 @@ fn run(cli: Cli) -> Result<(), String> {
                     println!("  {k:<30} {v}");
                 }
                 for c in st
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
+                }
+            }
+            if let Some(b) = &s.balance {
+                println!("\nWeight and balance");
+                for (k, v) in b.rows() {
+                    println!("  {k:<30} {v}");
+                }
+                for c in b
                     .checks
                     .iter()
                     .filter(|c| c.status != acd_core::stability::Status::Ok)

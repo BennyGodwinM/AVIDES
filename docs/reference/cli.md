@@ -258,6 +258,20 @@ and NumPy, as JSON. Use it first when `acd-mdo` cannot start:
 :language: json
 ```
 
+## `acd snapshot` and `acd diff`
+
+Design versioning from the command line. Snapshots live in `<project>.acd-snapshots/` next to the project file.
+
+```text
+acd snapshot save project.toml --name baseline --note "first sizing"
+acd snapshot list project.toml
+acd snapshot restore project.toml baseline      # keeps unsaved work as an automatic snapshot first
+acd diff project.toml@baseline project.toml     # inputs, results and what caused the change
+acd diff a.toml b.toml --markdown --why
+```
+
+`acd diff` compares parsed values, so formatting, comments and the units written in the file never show up as changes. `--why` attributes the result change to each changed input and reports the interaction residual.
+
 ## Environment variables
 
 | Variable | Meaning |
