@@ -5,6 +5,8 @@ mod tab_analysis;
 mod tab_diagram;
 mod tab_editor;
 mod tab_mdo;
+mod tab_oml;
+mod tab_oml_view;
 mod tab_overview;
 mod tab_pareto;
 mod tab_prop;
@@ -72,7 +74,7 @@ enum Tab {
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 11] = [
+    const ALL: [(Tab, &'static str); 12] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
@@ -83,6 +85,7 @@ impl Tab {
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
         (Tab::Propeller, "Propeller"),
+        (Tab::Layout, "Layout / OML"),
         (Tab::Report, "Reports"),
     ];
 
@@ -143,6 +146,7 @@ struct App {
     tools: tab_tools::State,
     prop: tab_prop::State,
     report: tab_report::State,
+    oml: tab_oml::State,
     requirements: tab_requirements::State,
     overview: tab_overview::State,
     editor: tab_editor::State,
@@ -169,6 +173,7 @@ impl App {
             Some("tools") => Tab::Tools,
             Some("propeller") => Tab::Propeller,
             Some("report") => Tab::Report,
+            Some("oml") | Some("layout") => Tab::Layout,
             Some("editor") => Tab::Editor,
             Some("requirements") => Tab::Requirements,
             Some("diagram") => Tab::Diagram,
@@ -217,6 +222,7 @@ impl App {
             tools: Default::default(),
             prop: Default::default(),
             report: Default::default(),
+            oml: Default::default(),
             requirements: Default::default(),
             overview: Default::default(),
             editor: Default::default(),
@@ -1176,6 +1182,7 @@ impl eframe::App for App {
                                 eta_apply = Some(e);
                             }
                         }
+                        Tab::Layout => tab_oml::show(&mut self.oml, ui, &c),
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
                         Tab::Requirements => {
                             if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
