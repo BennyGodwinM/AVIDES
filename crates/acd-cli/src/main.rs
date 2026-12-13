@@ -187,6 +187,13 @@ enum Cmd {
     Prop(prop_cmd::PropArgs),
     /// Gradient-based optimization with the OpenMDAO engine (needs Python; see `acd engine`).
     Mdo(acd_mdo::cli::MdoArgs),
+    /// Propulsion integration first look: installed thrust losses, inlet and nozzle sizing, rubber-engine scaling (report only).
+    Install {
+        project: PathBuf,
+        /// Print the report as JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Show which Python and OpenMDAO the optimizer would use.
     Engine(acd_mdo::cli::EngineArgs),
 }
@@ -481,6 +488,20 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Import { file, out, scale } => import_cmd(&file, out, scale),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
+        Cmd::Install { project, json } => {
+            let p = load(&project)?;
+            let sol = acd_core::solve(&p);
+            let r = acd_core::propulsion_install::analyze(&p, &sol)?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?
+                );
+            } else {
+                print!("{}", r.render());
+            }
+            Ok(())
+        }
         Cmd::Compliance {
             project,
             format,

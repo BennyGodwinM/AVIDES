@@ -1,0 +1,157 @@
+# Lightweight multirole fighter, afterburning low-bypass turbofan. Inputs may be plain
+# numbers (SI) or strings with units, e.g. "5000 ft", "1000 ft/min", "100 psf".
+name = "Lightweight fighter (example)"
+units = "imperial"
+objective = "takeoff_weight"
+
+[aero]
+cd0 = 0.020
+k1 = 0.12
+cl_max_clean = 1.6
+cl_max_takeoff = 2.0
+cl_max_landing = 2.4
+delta_cd0_takeoff = 0.012
+
+[propulsion]
+kind = "low_bypass_max"
+throttle_ratio = 1.0
+
+[masses]
+payload = "1800 kg"          # crew + weapons + avionics payload
+fixed_fraction = 0.22
+wing_mass_per_area = 32.0    # kg/m2
+engine_specific = 8.0        # engine T/W
+fuel_reserve_factor = 1.06
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.97
+
+[[mission]]
+type = "fixed"
+name = "Climb"
+fraction = 0.985
+
+[[mission]]
+type = "cruise"
+name = "Cruise out"
+range = "250 nmi"
+altitude = "35000 ft"
+mach = 0.85
+sfc = "0.9 1/h"
+
+[[mission]]
+type = "loiter"
+name = "Loiter"
+endurance = "20 min"
+sfc = "0.8 1/h"
+
+[[mission]]
+type = "cruise"
+name = "Cruise back"
+range = "250 nmi"
+altitude = "35000 ft"
+mach = 0.85
+sfc = "0.9 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing"
+fraction = 0.995
+
+[[constraints]]
+name = "Takeoff 1500 ft"
+type = "takeoff_roll"
+altitude = "0 ft"
+distance = "1500 ft"
+
+[[constraints]]
+name = "Landing 2500 ft"
+type = "landing_roll"
+altitude = "0 ft"
+distance = "2500 ft"
+beta = 0.7
+
+[[constraints]]
+name = "Stall 110 kt"
+type = "stall"
+altitude = "0 ft"
+speed = "110 kt"
+beta = 0.8
+
+[[constraints]]
+name = "Supercruise-ish Mach 1.2 at 30k"
+type = "cruise"
+altitude = "30000 ft"
+mach = 1.2
+beta = 0.85
+cdr = 0.004
+
+[[constraints]]
+name = "Sustained 4g turn M0.9 at 15k"
+type = "turn"
+altitude = "15000 ft"
+mach = 0.9
+n = 4.0
+beta = 0.85
+cdr = 0.004
+
+[[constraints]]
+name = "Ps 500 ft/s M0.9 at 15k"
+type = "specific_excess_power"
+altitude = "15000 ft"
+mach = 0.9
+n = 1.0
+ps = "500 ft/s"
+beta = 0.85
+
+[[constraints]]
+name = "Service ceiling 50k"
+type = "climb"
+altitude = "50000 ft"
+mach = 0.9
+rate = "100 ft/min"
+beta = 0.7
+
+[sweep]
+ws_min = "40 psf"
+ws_max = "120 psf"
+n_ws = 400
+n_loading = 100
+
+# Propulsion integration first look (acd install). Report only.
+[installation]
+engines = 1
+bleed_fraction = 0.02
+power_extraction_fraction = 0.01
+
+[installation.inlet]
+duct_recovery = 0.96        # straight duct
+design_mach = 1.7
+design_altitude_m = 11000
+secondary_flow_fraction = 0.20   # fighter, Raymer Table 10.2
+
+[installation.nozzle]
+drag_cd = 0.01
+drag_ref_area_m2 = 1.2
+
+[installation.engine]
+name = "F100-class reference"
+thrust_kn = 129.0
+mass_kg = 1740.0
+length_m = 4.85
+diameter_m = 1.18
+sfc_mg_per_ns = 60.0
+weight_factor = 0.9
+sfc_factor = 0.9
+
+[[installation.conditions]]
+name = "Takeoff"
+altitude_m = 0
+mach = 0.1
+
+[[installation.conditions]]
+name = "Supersonic dash"
+altitude_m = 11000
+mach = 1.6
