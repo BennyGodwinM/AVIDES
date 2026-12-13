@@ -11,10 +11,13 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ### Added
 - Native optimizer now handles the cost-per-aircraft objective (DAPCA IV) and `multistart`, matching OpenMDAO on every example.
+- Docs: new pages for the FAR/CS climb gradient and balanced field theory, requirement sets and the Requirements tab, and the program cost model; live optimizer, auto-update (`acd update`), `acd new --requirements` and the `cost` objective added to the workflow, install, CLI and `[mdo]` references; help map rows for the new controls; MSRV 1.89 and the lint gates in the contributing page.
+- Docs: status page rows for stability, mission segments, vertical lift, survivability, review packages, traceability, import, scripting, AVL/XFOIL/OpenVSP; mission limits and Import button corrected.
 - Vertical-lift sizing core (`acd_core::rotorcraft`) and `acd vtol project.toml [--sweep MIN,MAX] [--json]`: one airframe model with any mix of lifting, tilting and cruise-only rotor groups plus an optional wing, covering helicopters, compound, tiltrotors, tiltwings, lift+cruise eVTOL and multicopters. Hover and climb by momentum theory with figure of merit, edgewise forward flight (Glauert induced, profile, parasite), wing-borne cruise, OEI hover, gross-weight closure with fuel or battery energy, and a disk-loading sweep for the vertical-lift constraint diagram. Examples `examples-vtol/*.toml`.
 ### Fixed
 - Added the missing parity fixture for `examples/stability_light.toml`, which kept the engine CI job red.
 ### Changed
+- Examples: every conventional-layout example project now carries a `[stability]` table (class, wing geometry, CG set for about 10 percent static margin; 15 percent for UAS), so its reports include the static stability section. Geometry is placeholder.
 - CI: heavy jobs (tests, lint, engine, perf, packaging) skip draft pull requests and run when a PR is marked ready; engine and perf runs cancel when superseded. Drafts no longer send failure emails.
 
 ### Added

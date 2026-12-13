@@ -7,7 +7,7 @@ table. Any key can be overridden for one run with `--set KEY=VALUE`.
 |---|---|---|
 | `engine` | `"python"` | `python` (OpenMDAO), or `native` / `auto`: the built-in Rust optimizer when it supports the run (W/S and loading only, SLSQP; weight, area, thrust and cost objectives, multistart), else OpenMDAO. The result carries `native_fallback` when it fell back |
 | `optimizer` | `"SLSQP"` | `SLSQP`, `COBYLA`, `trust-constr`, or a pyOptSparse optimizer (`IPOPT`, `SNOPT`, `PSQP`, `NSGA2`, `ALPSO`) when pyOptSparse is installed |
-| `objective` | the project's | `takeoff_weight`, `empty_weight`, `fuel_weight`, `wing_area`, `installed`, or a table of weights such as `{ takeoff_weight = 1.0, fuel_weight = 0.5 }` |
+| `objective` | the project's | `takeoff_weight`, `empty_weight`, `fuel_weight`, `wing_area`, `installed`, `cost`, or a table of weights such as `{ takeoff_weight = 1.0, fuel_weight = 0.5 }` |
 | `tol` | `1e-10` | Optimizer tolerance |
 | `maxiter` | 300 | Iteration limit |
 | `multistart` | 0 | Number of extra Latin-hypercube starts |
@@ -19,6 +19,7 @@ table. Any key can be overridden for one run with `--set KEY=VALUE`.
 | `loading_bounds` | from the envelope | Bounds on T/W (or P/W) |
 | `design_variables` | none | Extra design variables: `{ param = "aero.cl_max_takeoff", lower = 1.6, upper = 2.4 }` |
 | `pareto` | none | `{ objectives = ["takeoff_weight", "installed"], points = 11 }` |
+| `cost` | none | `[mdo.cost]`: inputs of the `cost` objective (quantity, flight-test aircraft, wrap rates, engine and avionics cost, factors); all optional. See [Program cost](../workflow/program-cost.md). The Editor edits it in the "Program cost" section |
 | `parametric` | none | List of studies: `{ param = "...", values = [...] }` or `{ param = "...", lower = .., upper = .., points = N }` |
 
 **Parameter paths**: `aero.<field>`, `propulsion.<field>`, `masses.<field>`,
