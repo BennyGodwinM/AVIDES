@@ -54,6 +54,9 @@ jobs:
           Copy-Item -Recurse docs dist/acd/docs
           # Private Python + OpenMDAO runtime for the optimizer (runtime/ and engine/ next to the exes).
           ./python/bundle_windows.ps1 -Dest dist/acd
+      - name: Fetch SU2 and Gmsh (separate programs, shipped under tools/)
+        shell: pwsh
+        run: ./packaging/windows/fetch-cfd-tools.ps1 -Dest dist/acd
       - name: Sign executables (skipped without a certificate)
         shell: pwsh
         run: ./packaging/windows/sign.ps1 dist/acd/acd.exe dist/acd/acd-ui.exe dist/acd/acd-mdo.exe
@@ -77,7 +80,7 @@ jobs:
           $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 60; throw "install failed: $($p.ExitCode)" }
           $dir = "$env:ProgramFiles\Aircraft Constraint Designer"
-          foreach ($f in "acd.exe", "acd-ui.exe", "acd-mdo.exe", "runtime\python.exe", "engine\acd_mdo\__init__.py", "examples") {
+          foreach ($f in "acd.exe", "acd-ui.exe", "acd-mdo.exe", "runtime\python.exe", "engine\acd_mdo\__init__.py", "examples", "tools\gmsh\gmsh.exe", "tools\su2\SU2_CFD.exe", "tools\THIRD-PARTY-NOTICES.txt") {
             if (-not (Test-Path "$dir\$f")) { Get-ChildItem $dir | Out-String | Write-Host; throw "missing after install: $f" }
           }
           if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Aircraft Constraint Designer\Aircraft Constraint Designer.lnk")) { throw "missing Start menu shortcut" }
@@ -88,6 +91,10 @@ jobs:
           acd --version
           acd-mdo engine
           if ($LASTEXITCODE -ne 0) { throw "bundled engine check failed" }
+          # The bundled SU2 must be found by the app with no configuration.
+          $det = acd tools detect | Out-String
+          Write-Host $det
+          if ($det -notmatch "su2\s+found") { throw "bundled SU2 not detected by acd tools detect" }
           # Reinstall over itself (upgrade path) then uninstall.
           $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn REINSTALL=ALL REINSTALLMODE=vomus /l*v reinstall.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "reinstall failed: $($p.ExitCode)" }
