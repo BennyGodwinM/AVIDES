@@ -9,14 +9,17 @@ name: Docs
 
 on:
   pull_request:
-    paths: ["docs/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "tools/roadmap/**", ".github/workflows/docs.yml"]
   push:
     branches: [main]
     tags: ["v*"]
+  schedule:
+    - cron: "23 * * * *"   # hourly roadmap refresh
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: docs-${{ github.ref }}
@@ -33,13 +36,18 @@ jobs:
           cache: pip
           cache-dependency-path: docs/requirements.txt
       - name: Install TeX and fonts
+        if: github.event_name != 'schedule'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends latexmk texlive-xetex texlive-latex-recommended \
             texlive-latex-extra texlive-fonts-recommended tex-gyre xindy zip
       - run: pip install -r docs/requirements.txt
       - name: Build website, LaTeX and PDF
-        run: bash docs/build.sh
+        run: bash docs/build.sh ${{ github.event_name == 'schedule' && 'site' || 'all' }}
+      - name: Generate the roadmap (Gantt chart) page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/roadmap/gen.py docs/_build/html/roadmap
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -57,13 +65,13 @@ jobs:
             docs/_build/pdf/
             docs/_build/html/
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main'
         with:
           path: docs/_build/html
 
   deploy:
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       pages: write
