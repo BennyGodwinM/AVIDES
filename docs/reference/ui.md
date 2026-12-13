@@ -9,7 +9,7 @@ The [tour](../getting-started/tour.md) explains the window; this page is the com
 | Menu button (top left) | Show or hide the sidebar |
 | **? Guide** (top right) | Open the in-app guide (search, topics, equations, **Quick tour**) |
 | Moon / sun icon | Switch dark and light theme (remembered) |
-| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Trade study, OpenMDAO, Tools, Reports |
+| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Trade study, OpenMDAO, Requirements, Tools, Reports |
 | Status bar | Messages and the solve time ("solved in 1.2 ms on 4 threads") |
 
 ## Sidebar controls
@@ -47,7 +47,7 @@ Sliders never clamp: a typed value outside the travel is kept.
 
 ## Startup
 
-The first argument selects the opening tab: `acd-ui overview|editor|diagram|surface|buildup|pareto|mdo|tools|report`.
+The first argument selects the opening tab: `acd-ui overview|editor|diagram|surface|buildup|pareto|mdo|requirements|tools|report`.
 
 | Environment variable | Effect |
 |---|---|

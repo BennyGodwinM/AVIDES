@@ -56,7 +56,7 @@ Honest status: *partly verified*. OpenVSP could not be installed where this hook
 
 The `su2` tool turns the sizing result into a half wing (taper, sweep and thickness from `[tools.inputs]`, NACA 00xx section, symmetry plane at the root), meshes it with Gmsh into `wing.su2`, runs `SU2_CFD` once per angle in `[tools.cfd] alphas_deg` and reads the last row of each `history_*.csv`. With three or more angles it fits CD = CD0 + k1 CL^2 and reports `cd0_pressure`, `k1`, `cl_alpha_per_deg`, `oswald_e` and, with `add_friction = true`, an estimated skin friction so that `cd0` is a total. Mach number defaults to the model's speed and altitude.
 
-Install SU2 and Gmsh yourself (both are separate programs; SU2 is LGPL and is only ever run as an executable). Point `[tools.su2] path` at `SU2_CFD` and `[tools.su2] helper_path` at `gmsh` (or put both on PATH). If either is missing the run stops with a message naming it.
+The Windows installer and zip already include SU2 and Gmsh (`tools\su2`, `tools\gmsh`) and the app finds them without configuration. For your own builds, install them (both are separate programs; SU2 is LGPL and is only ever run as an executable) and point `[tools.su2] path` at `SU2_CFD` and `[tools.su2] helper_path` at `gmsh` (or put both on PATH). If either is missing the run stops with a message naming it.
 
 ```toml
 [tools.su2]
