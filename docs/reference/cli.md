@@ -127,7 +127,7 @@ Report only (jets). Solves the project, then prints installed thrust losses at t
 $ acd subsystems examples/subsystems_light_twin.toml [--json]
 ```
 
-Report only. Solves the project, then reports the `[subsystems]` fuel tanks: usable volume against the volume the fuel needs, tank capacity, fuel CG travel as fuel burns, and the book fuel-system weight. See [`[subsystems]`](project-file.md).
+Report only. Solves the project, then reports the `[subsystems]` fuel tanks: usable volume against the volume the fuel needs, tank capacity, fuel CG travel as fuel burns, and the book fuel-system weight, and the electrical and hydraulic power budgets (peak and essential load, generators, battery, system weight). See [`[subsystems]`](project-file.md).
 
 (cli-acd-classes)=
 ### `acd classes` and `acd new`
@@ -146,6 +146,20 @@ Report only. Solves the project, then reports the `[subsystems]` fuel tanks: usa
 placeholders). `acd new --class trainer --payload "400 kg" --range "500 nmi" --out my.toml` writes a complete project
 scaled to your numbers. See [Start from an aircraft class](../examples/short/start-from-a-class.md).
 
+(cli-acd-fleet)=
+### `acd fleet`
+
+```console
+$ acd fleet list [--class C] [--propulsion P] [--year-min Y] [--year-max Y] [--search TEXT] [--sort METRIC] [--sources]
+$ acd fleet stats [--class C]
+$ acd fleet regress [--class C ...] --x METRIC --y METRIC [--linear] [--at X]
+$ acd fleet check project.toml [--class C ...]
+```
+
+Lists the historical aircraft database, prints per-class loading statistics, fits regressions (log-log unless `--linear`)
+with R2, residual sigma and a 95 percent prediction band, and shows where the sized design of a project sits (percentile,
+z-score, nearest peer). Metric ids: `w0 we s b ws tw pw wefrac dl ar vmax vcruise range year`. The data are approximate
+public figures; see [Historical aircraft database](../workflow/aircraft-database.md).
 (cli-acd-update)=
 ### `acd update`
 

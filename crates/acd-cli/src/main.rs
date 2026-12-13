@@ -2,6 +2,7 @@ use acd_core::library::{self, AircraftClass, Basis, Params};
 use acd_core::report::{curve_csv, html, surface_csv};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::{solve, Project};
+mod fleet_cmd;
 mod pareto_cmd;
 mod prop_cmd;
 mod tools_cmd;
@@ -174,6 +175,8 @@ enum Cmd {
     Snapshot(versions_cmd::SnapshotArgs),
     /// Compare two project files or snapshots (`a.toml` or `project.toml@name`): inputs, results, causes.
     Diff(versions_cmd::DiffArgs),
+    /// Historical aircraft database: list, stats, regress, and check a design against it.
+    Fleet(fleet_cmd::FleetArgs),
     /// Import an AVL (.avl), OpenVSP (.vsp3) or XFLR5 plane (.xml) model as a starter project.
     Import {
         /// Model file: .avl, .vsp3 or XFLR5 plane .xml.
@@ -191,6 +194,8 @@ enum Cmd {
     Prop(prop_cmd::PropArgs),
     /// Gradient-based optimization with the OpenMDAO engine (needs Python; see `acd engine`).
     Mdo(acd_mdo::cli::MdoArgs),
+    /// Run an OpenMDAO analysis tool (OpenAeroStruct, ...) on a project; `acd analyze --list` shows them.
+    Analyze(acd_mdo::cli::AnalyzeArgs),
     /// Propulsion integration first look: installed thrust losses, inlet and nozzle sizing, rubber-engine scaling (report only).
     Install {
         project: PathBuf,
@@ -388,6 +393,7 @@ fn run(cli: Cli) -> Result<(), String> {
             Ok(())
         }
         Cmd::Pareto(a) => pareto_cmd::run(a),
+        Cmd::Fleet(a) => fleet_cmd::run(a),
         Cmd::Loads { project, json } => {
             let p = load(&project)?;
             let spec = p
@@ -443,6 +449,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Prop(a) => prop_cmd::run(a),
         Cmd::Import { file, out, scale } => import_cmd(&file, out, scale),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
+        Cmd::Analyze(a) => acd_mdo::cli::run_analyze(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
         Cmd::Subsystems { project, json } => {
             let p = load(&project)?;

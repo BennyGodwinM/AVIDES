@@ -12,6 +12,7 @@ path = "src/main.rs"
 [dependencies]
 acd-core = { path = "../acd-core" }
 acd-tools = { path = "../acd-tools" }
+acd-fleet = { path = "../acd-fleet" }
 acd-mdo = { path = "../acd-mdo" }
 acd-versions = { path = "../acd-versions" }
 clap.workspace = true
