@@ -46,6 +46,13 @@ the aircraft at each loading, so the gross-mass curve shows the weight-optimal l
 thrust equal to weight, rotor forward thrust equal to drag) and reports the feasible tilt range and stall-limited
 minimum speed. A `[[mission]]` list adds hover, climb, cruise, loiter, descent, reserve and landing segments.
 
+## Checking the figure of merit with a blade design
+
+`acd vtol file --bemt` designs a minimum-induced-loss blade (Adkins and Liebeck, from the propeller module) at the
+sized rotor radius, tip speed and solidity, trims the collective so static thrust equals the thrust the sizing asks of
+one rotor, and prints the figure of merit the blade-element analysis gives against the one you assumed. Treat it as an
+upper bound: the analysis has no root cutout drag, installation loss or wing download, so real rotors land lower (0.7 to
+0.8).
 ## The Vertical lift tab
 
 The **Vertical lift** tab holds its own project, separate from the fixed-wing one. Pick a preset (helicopter,

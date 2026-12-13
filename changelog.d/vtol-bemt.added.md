@@ -1,0 +1,1 @@
+`acd vtol --bemt`: designs a blade-element rotor (Adkins-Liebeck, `acd-prop`) at the sized radius and tip speed, trims collective to the hover thrust and prints the figure of merit it gives next to the one assumed in the sizing. The BEMT figure runs optimistic (about 0.84 against 0.72 assumed) because it has no root, installation or download losses.
