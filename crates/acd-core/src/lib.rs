@@ -14,6 +14,7 @@ pub mod engine_catalog;
 pub mod environment;
 pub mod explain;
 pub mod explain_mdo;
+pub mod high_lift;
 pub mod landing_gear;
 pub mod layout;
 pub mod learn;

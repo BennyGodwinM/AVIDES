@@ -321,6 +321,7 @@ pub fn show(
             edited |= sections::project_card(ui, project);
             edited |= sections::aero(ui, &cx, project);
             edited |= sections::aero_cfd(ui, &cx, project);
+            edited |= sections::high_lift(ui, &cx, project);
             edited |= sections::propulsion(ui, &cx, project);
             edited |= sections::masses(ui, &cx, project);
             edited |= sections::mission(ui, &cx, project);

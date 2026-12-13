@@ -595,6 +595,61 @@ pub const TOPICS: &[Topic] = &[
         related: &["constraint.takeoff_roll", "aero.cd0"],
         ..E
     },
+    Topic {
+        key: "aero.high_lift",
+        title: "High-lift buildup",
+        summary: "Estimates CLmax with flaps and slats and the flap drag from the flap and slat geometry instead of typed values.",
+        equation: "CLmax,clean = 0.9 clmax cos(sweep c/4)   (Raymer Eq. 12.15)\ndCLmax = 0.9 dclmax (Sflapped/Sref) cos(sweep hinge)   (Eq. 12.21, Table 12.2)\ndCD0,flap = F_flap (cf/c) (Sflapped/Sref) (delta - 10)   (Eq. 12.61)",
+        symbols: &[
+            ("dclmax", "section increment: plain/split 0.9, slotted 1.3, Fowler 1.3 c'/c, double slotted 1.6 c'/c, triple slotted 1.9 c'/c; slat 0.4 c'/c, LE flap and Kruger 0.3, fixed slot 0.2"),
+            ("F_flap", "0.0144 plain and split, 0.0074 slotted types; delta in degrees (no drag below 10 deg)"),
+        ],
+        typical: "Landing flaps 40 to 60 deg, takeoff 10 to 30 deg. See examples/high_lift_transport.toml.",
+        effect: "With 'Use in sizing' on, CLmax takeoff and landing in the constraints come from the buildup, and the flap drag is added to delta CD0 takeoff. Off, the card only reports.",
+        pitfalls: "Conceptual accuracy only (Raymer: calibrate against test data for similar flaps). The takeoff increment scales with sqrt(delta/delta_opt) so it lands in the 60 to 80 % band of the landing value Raymer gives; that rule and the optimum deflections are placeholders. Flap induced drag is reported, not fed to the polar.",
+        source: "Raymer, Aircraft Design: A Conceptual Approach, 6th ed., Ch. 12 (Eqs. 12.15, 12.21, 12.22, 12.61, 12.62, Table 12.2); Nicolai Ch. 9 for the sweep factor cross-check.",
+        related: &["aero.cl_max_takeoff", "aero.cl_max_landing", "aero.delta_cd0_takeoff"],
+        doc: "workflow/high-lift.md",
+    },
+    Topic {
+        key: "aero.flap_type",
+        title: "Flap type",
+        summary: "Plain and split flaps add little lift; slotted, Fowler and multi-slotted flaps add the most.",
+        equation: "dclmax: plain/split 0.9, slotted 1.3, Fowler 1.3 c'/c, double slotted 1.6 c'/c, triple slotted 1.9 c'/c",
+        effect: "Sets the section lift increment and the profile-drag constant F_flap.",
+        source: "Raymer Table 12.2 and Eq. 12.61.",
+        related: &["aero.high_lift"],
+        ..E
+    },
+    Topic {
+        key: "aero.flap_geometry",
+        title: "Flap chord, span and deflection",
+        summary: "Flap chord ratio cf/c, flapped wing area over reference area, and the takeoff and landing deflections.",
+        effect: "The lift increment scales with the flapped area fraction; flap drag scales with cf/c, the flapped area and the deflection beyond 10 deg. Sflapped is the wing area that carries the flap, not the flap area (Raymer Fig. 12.21).",
+        pitfalls: "The flapped area fraction defaults to the span fraction, which is exact only for a constant-chord wing. Extended chord c'/c (placeholder 1.2) matters for Fowler, double and triple slotted flaps and slats.",
+        source: "Raymer Eqs. 12.21 and 12.61.",
+        related: &["aero.high_lift"],
+        ..E
+    },
+    Topic {
+        key: "aero.le_device",
+        title: "Leading-edge device",
+        summary: "A slat, LE flap, Kruger flap or fixed slot adds to CLmax and delays stall.",
+        effect: "Its increment is added to both the takeoff and landing CLmax (fixed slot 0.2, LE flap and Kruger 0.3, slat 0.4 c'/c, before the 0.9 and area factors).",
+        source: "Raymer Table 12.2.",
+        related: &["aero.high_lift"],
+        ..E
+    },
+    Topic {
+        key: "aero.flap_sweep",
+        title: "Sweep and section CLmax",
+        summary: "Sweep reduces the flap and clean-wing CLmax by its cosine; the section CLmax gives the clean wing CLmax.",
+        equation: "CLmax,clean = 0.9 clmax cos(sweep c/4)",
+        effect: "The hinge-line sweep (default the quarter-chord sweep) scales the flap increment. Leave the section CLmax off to keep aero.cl_max_clean.",
+        source: "Raymer Eqs. 12.15 and 12.21.",
+        related: &["aero.high_lift", "aero.cl_max_clean"],
+        ..E
+    },
     // ---- Propulsion ------------------------------------------------------------------
     Topic {
         key: "propulsion.lapse",
