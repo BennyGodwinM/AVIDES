@@ -116,6 +116,10 @@ fn write(
     if let Some(p) = pareto.as_deref() {
         input = input.with_pareto(p);
     }
+    let (tor, gro) = crate::tab_trades::last_results();
+    if let Some(t) = tor.as_deref() {
+        input = input.with_trades(t, gro.as_deref());
+    }
     let mut files =
         acd_report::write_all(&input, &sel.formats(), &dir).map_err(|e| e.to_string())?;
     if let Some(summary) = sel.single_pdf() {

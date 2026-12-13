@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 acd-core = { path = "../acd-core" }
+acd-trades = { path = "../acd-trades" }
 rust_xlsxwriter = "0.79"
 serde_json.workspace = true
 thiserror.workspace = true

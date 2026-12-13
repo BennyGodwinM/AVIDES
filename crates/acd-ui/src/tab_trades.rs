@@ -17,6 +17,17 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::Instant;
 
+static LAST_TORNADO: std::sync::Mutex<Option<Arc<Tornado>>> = std::sync::Mutex::new(None);
+static LAST_GROWTH: std::sync::Mutex<Option<Arc<Growth>>> = std::sync::Mutex::new(None);
+
+/// The most recent tornado and growth results, for the Reports tab.
+pub fn last_results() -> (Option<Arc<Tornado>>, Option<Arc<Growth>>) {
+    (
+        LAST_TORNADO.lock().ok().and_then(|g| g.clone()),
+        LAST_GROWTH.lock().ok().and_then(|g| g.clone()),
+    )
+}
+
 // ---------------------------------------------------------------------------------------------
 // Background jobs.
 // ---------------------------------------------------------------------------------------------
@@ -467,6 +478,12 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     state.tornado.poll();
     state.carpet.poll();
     state.growth.poll();
+    if let Ok(mut g) = LAST_TORNADO.lock() {
+        *g = state.tornado.value();
+    }
+    if let Ok(mut g) = LAST_GROWTH.lock() {
+        *g = state.growth.value();
+    }
     let Some(sol) = ctx.solution else {
         ui.label("Waiting for the first solve.");
         return;

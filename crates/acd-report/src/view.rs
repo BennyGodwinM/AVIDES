@@ -12,6 +12,9 @@ pub struct ReportInput<'a> {
     pub solution: &'a Solution,
     pub units: UnitSystem,
     pub pareto: Option<&'a acd_core::pareto::ParetoResult>,
+    /// Sensitivity tornado and growth factors (`acd-trades`), when computed.
+    pub tornado: Option<&'a acd_trades::Tornado>,
+    pub growth: Option<&'a acd_trades::Growth>,
 }
 
 impl<'a> ReportInput<'a> {
@@ -21,6 +24,32 @@ impl<'a> ReportInput<'a> {
             solution,
             units,
             pareto: None,
+            tornado: None,
+            growth: None,
+        }
+    }
+    pub fn with_trades(
+        mut self,
+        t: &'a acd_trades::Tornado,
+        g: Option<&'a acd_trades::Growth>,
+    ) -> Self {
+        self.tornado = Some(t);
+        self.growth = g;
+        self
+    }
+    /// Display value and unit of a trade-study metric.
+    pub fn out(&self, o: acd_trades::Out, si: f64) -> (f64, &'static str) {
+        o.display(self.units, self.propeller(), si)
+    }
+    /// Text of an input value in the display units.
+    pub fn param_text(&self, dim: Option<Dim>, si: f64) -> String {
+        match dim {
+            Some(Dim::Time) if si.abs() < 3600.0 => format!("{} s", sig3(si)),
+            Some(d) => {
+                let (v, u) = self.units.show(d, si);
+                format!("{} {u}", sig3(v))
+            }
+            None => sig3(si),
         }
     }
     pub fn with_pareto(mut self, p: &'a acd_core::pareto::ParetoResult) -> Self {
@@ -234,4 +263,58 @@ pub fn nice_ticks(lo: f64, hi: f64, count: usize) -> Vec<f64> {
         t += step;
     }
     out
+}
+
+/// Three-ish significant figures for table cells.
+pub fn sig3(v: f64) -> String {
+    let a = v.abs();
+    if !v.is_finite() {
+        "-".into()
+    } else if a >= 1000.0 {
+        num(v, 0)
+    } else if a >= 10.0 {
+        format!("{v:.1}")
+    } else if a >= 1.0 {
+        format!("{v:.2}")
+    } else if a == 0.0 {
+        "0".into()
+    } else {
+        format!("{v:.4}")
+    }
+}
+
+/// Rows of the growth-factor table: driver, change of takeoff mass, step, elasticity.
+pub fn growth_rows(r: &ReportInput, g: &acd_trades::Growth) -> Vec<[String; 4]> {
+    use acd_trades::Driver;
+    g.ranking
+        .iter()
+        .map(|&i| {
+            let f = &g.factors[i];
+            let ratio = matches!(f.driver, Driver::Payload | Driver::EmptyWeight);
+            let change = if ratio {
+                format!("{:.2} per 1", f.d_w0)
+            } else {
+                let (v, u) = r.mass(f.d_w0);
+                format!("{v:+.1} {u}")
+            };
+            [
+                f.label.to_string(),
+                change,
+                f.per_label.to_string(),
+                format!("{:+.3}", f.elasticity),
+            ]
+        })
+        .collect()
+}
+
+/// Entries of the tornado to print: largest takeoff-mass swing first, at most `n`.
+pub fn tornado_top(t: &acd_trades::Tornado, n: usize) -> Vec<&acd_trades::TornadoEntry> {
+    let mut v: Vec<&acd_trades::TornadoEntry> = t.entries.iter().collect();
+    v.sort_by(|a, b| {
+        b.effect(acd_trades::Out::W0)
+            .swing()
+            .total_cmp(&a.effect(acd_trades::Out::W0).swing())
+    });
+    v.truncate(n);
+    v
 }

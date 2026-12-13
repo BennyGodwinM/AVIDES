@@ -42,6 +42,9 @@ enum Cmd {
         /// Include a trade study in the PDF/XLSX reports: comma-separated objectives (w0, empty, fuel, area, thrust, cost).
         #[arg(long)]
         pareto: Option<String>,
+        /// Add the sensitivity tornado and growth factors (acd trades) to the PDF/XLSX reports.
+        #[arg(long)]
+        trades: bool,
     },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
@@ -243,6 +246,7 @@ fn run(cli: Cli) -> Result<(), String> {
             out,
             format,
             pareto,
+            trades,
         } => {
             // Validate the output arguments before solving or printing anything.
             let parsed_formats = match &format {
@@ -346,6 +350,14 @@ fn run(cli: Cli) -> Result<(), String> {
                 let mut input = acd_report::ReportInput::new(&p, &s, u);
                 if let Some(r) = &pr {
                     input = input.with_pareto(r);
+                }
+                let tor = trades
+                    .then(|| acd_trades::tornado(&p, &acd_trades::TornadoOpts::default(), None))
+                    .transpose()
+                    .map_err(|e| e.to_string())?;
+                let gro = trades.then(|| acd_trades::growth(&p, None).ok()).flatten();
+                if let Some(t) = &tor {
+                    input = input.with_trades(t, gro.as_ref());
                 }
                 for f in acd_report::write_all(&input, &formats, &dir).map_err(|e| e.to_string())? {
                     println!("wrote {}", f.display());
