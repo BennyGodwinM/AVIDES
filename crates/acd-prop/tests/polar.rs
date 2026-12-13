@@ -63,3 +63,30 @@ fn table_extends_like_parametric_past_stall() {
     let (_, d90) = t.eval(std::f64::consts::FRAC_PI_2, 0.0, 0.0);
     assert!(d90 > 1.0);
 }
+
+#[test]
+fn table_set_blends_in_log_reynolds() {
+    use acd_prop::polar::{Polar, TablePolar};
+    let mk = |re: f64, cd: f64| TablePolar {
+        alpha_deg: vec![-4.0, 0.0, 4.0, 8.0],
+        cl: vec![-0.2, 0.3, 0.8, 1.2],
+        cd: vec![cd; 4],
+        re_ref: re,
+    };
+    let set = Polar::TableSet(vec![mk(1.0e6, 0.006), mk(1.0e5, 0.012)]);
+    set.validate().unwrap();
+    let a = 2.0_f64.to_radians();
+    // At each table's own Reynolds number the table is reproduced.
+    assert!((set.eval(a, 1.0e5, 0.0).1 - 0.012).abs() < 1e-9);
+    assert!((set.eval(a, 1.0e6, 0.0).1 - 0.006).abs() < 1e-9);
+    // Halfway in log Re (3.16e5): each table is scaled to that Reynolds number by (Re/re_ref)^-0.2,
+    // then the two are averaged.
+    let re = (1.0e5_f64 * 1.0e6).sqrt();
+    let mid = set.eval(a, re, 0.0).1;
+    let want = 0.5 * (0.012 * (re / 1.0e5).powf(-0.2) + 0.006 * (re / 1.0e6).powf(-0.2));
+    assert!((mid - want).abs() < 1e-9, "{mid} vs {want}");
+    // Lift does not depend on Re in this data; outside the range drag follows the -0.2 law.
+    let lo = set.eval(a, 2.0e4, 0.0).1;
+    assert!((lo - 0.012 * (2.0e4_f64 / 1.0e5).powf(-0.2)).abs() < 1e-9);
+    assert!((set.cd_min() - 0.006).abs() < 1e-12);
+}
