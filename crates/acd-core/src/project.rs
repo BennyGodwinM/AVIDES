@@ -78,6 +78,9 @@ pub struct Project {
     /// Optional Tier 2 component weight buildup, reported next to the sized result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component_weights: Option<crate::component_weights::ComponentWeights>,
+    /// The `[uncertainty]` table as written (typed in the `acd-uncertainty` crate); kept so it survives a round trip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertainty: Option<toml::Value>,
     /// Optional report-only subsystems first look (`acd subsystems`): fuel, power, thermal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subsystems: Option<crate::subsystems::Subsystems>,
@@ -109,6 +112,10 @@ pub struct Project {
     /// (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub balance: Option<crate::balance::BalanceInputs>,
+    /// Optional landing gear layout checks: load split, tip-over, clearance, tire sizing and
+    /// flotation first look (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landing_gear: Option<crate::landing_gear::LandingGearInputs>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -235,6 +242,7 @@ impl Project {
                 "aero_buildup",
                 "aero_cfd",
                 "high_lift",
+                "uncertainty",
                 "environment",
                 "subsystems",
                 "installation",
@@ -245,6 +253,7 @@ impl Project {
                 "store_options",
                 "technology",
                 "balance",
+                "landing_gear",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -272,6 +281,9 @@ impl Project {
         }
         if let Some(b) = &p.balance {
             b.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(g) = &p.landing_gear {
+            g.check().map_err(ProjectError::Invalid)?;
         }
         Ok(p)
     }
