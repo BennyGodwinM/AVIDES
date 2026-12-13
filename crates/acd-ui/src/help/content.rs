@@ -389,7 +389,7 @@ pub const TOPICS: &[Topic] = &[
         summary: "Every enabled requirement checked at the solved design point: what it demands, what the design provides, the margin and whether it passes.",
         equation: "margin = provided / required - 1",
         symbols: &[("required", "thrust or power loading the requirement demands at the design wing loading (or the wing loading ceiling)"), ("provided", "the installed loading of the design (or its wing loading)")],
-        effect: "Green is met with margin. Amber (sizing) is met with under half a percent to spare: that requirement sizes the design. Red FAIL means the design does not meet it. Click a row to open the constraint in the Editor.",
+        effect: "Green is met with margin. Amber (sizing) is met with under half a percent to spare: that requirement sizes the design. Red FAIL means the design does not meet it. Click a row to open the constraint in the Editor, where it is scrolled into view and briefly highlighted. The chips above the table show All, Sizing, Fail or one source (spec, regulation, program, user), and Tightest margin first sorts the lowest margins to the top.",
         pitfalls: "Loadings follow the unit system in the sidebar. With no feasible design there is nothing to check against and rows show no design.",
         source: "Computed from the project's constraints and the requirement traceability of the Requirements tab.",
         related: &["constraint.requirements_browser"],

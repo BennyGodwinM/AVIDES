@@ -7,6 +7,7 @@ from-requirements
 choosing-inputs
 reading-results
 optimizing
+trades
 reports
 versions
 layout-and-oml
