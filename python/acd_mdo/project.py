@@ -154,6 +154,7 @@ TOP_LEVEL = {
     "oml",  # layout overrides, read by the Rust acd-oml crate; ignored here
     "aero_buildup",
     "aero_cfd",
+    "high_lift",
     "survivability",
     "stores",
     "store_options",
@@ -174,6 +175,8 @@ TOP_LEVEL = {
     "landing_gear",
     "supersonic",
     "concepts",
+    "materials",  # report-only structural materials trade (Rust: acd run); ignored here
+    "qfd",  # report-only requirements derivation (Rust: acd run); ignored here
 }
 METHODS = ("mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam")
 STALL_CONFIGS = ("clean", "takeoff", "landing")
@@ -492,6 +495,8 @@ def normalise(raw: dict) -> dict:
         p["aero_buildup"] = normalise_aero_buildup(raw["aero_buildup"])
     if raw.get("aero_cfd") is not None:
         p["aero_cfd"] = normalise_aero_cfd(raw["aero_cfd"])
+    if raw.get("high_lift") is not None:
+        p["high_lift"] = normalise_high_lift(raw["high_lift"])
 
     prop_raw = raw.get("propulsion") or {}
     kind = prop_raw.get("kind")
@@ -699,6 +704,56 @@ GEOMETRY_KEYS = {
     "xcm",
     "wing_components",
 }
+
+
+FLAP_TYPES = ("none", "plain", "split", "slotted", "fowler", "double_slotted", "triple_slotted")
+LE_DEVICES = ("none", "fixed_slot", "le_flap", "kruger", "slat")
+HIGH_LIFT_DEFAULTS = {
+    "flap_chord_ratio": 0.25,
+    "flap_span_fraction": 0.6,
+    "deflection_takeoff_deg": 20.0,
+    "deflection_landing_deg": 40.0,
+    "extended_chord_ratio": 1.2,
+    "sweep_deg": 0.0,
+}
+HIGH_LIFT_OPTIONAL = ("flapped_area_fraction", "le_span_fraction", "hinge_sweep_deg", "cl_max_section")
+HIGH_LIFT_KEYS = {"from_high_lift", "flap_type", "le_device", *HIGH_LIFT_DEFAULTS, *HIGH_LIFT_OPTIONAL}
+
+
+def normalise_high_lift(raw: dict) -> dict:
+    """``[high_lift]``: flap and slat CLmax buildup (acd_core::high_lift); same ranges as ``HighLift::check``."""
+    if not isinstance(raw, dict):
+        raise ProjectError("[high_lift] must be a table")
+    _strict("high_lift", raw, HIGH_LIFT_KEYS)
+    out = {"from_high_lift": _flag("high_lift", "from_high_lift", raw.get("from_high_lift", False))}
+    for key, allowed, default in (("flap_type", FLAP_TYPES, "slotted"), ("le_device", LE_DEVICES, "none")):
+        v = raw.get(key, default)
+        if v not in allowed:
+            raise ProjectError(f"high_lift.{key} must be one of {', '.join(allowed)}")
+        out[key] = v
+    for k, d in HIGH_LIFT_DEFAULTS.items():
+        out[k] = _num("high_lift", k, raw.get(k, d), None)
+    for k in HIGH_LIFT_OPTIONAL:
+        out[k] = None if raw.get(k) is None else _num("high_lift", k, raw[k], None)
+    area = out["flapped_area_fraction"] if out["flapped_area_fraction"] is not None else out["flap_span_fraction"]
+    le = out["le_span_fraction"] if out["le_span_fraction"] is not None else area
+    hinge = out["hinge_sweep_deg"] if out["hinge_sweep_deg"] is not None else out["sweep_deg"]
+    for k, v, lo, hi in (
+        ("flap_chord_ratio", out["flap_chord_ratio"], 0.05, 0.5),
+        ("flap_span_fraction", out["flap_span_fraction"], 0.0, 1.0),
+        ("flapped_area_fraction", area, 0.0, 1.0),
+        ("le_span_fraction", le, 0.0, 1.0),
+        ("deflection_takeoff_deg", out["deflection_takeoff_deg"], 0.0, 90.0),
+        ("deflection_landing_deg", out["deflection_landing_deg"], 0.0, 90.0),
+        ("extended_chord_ratio", out["extended_chord_ratio"], 1.0, 1.6),
+        ("sweep_deg", out["sweep_deg"], -60.0, 60.0),
+        ("hinge_sweep_deg", hinge, -60.0, 60.0),
+    ):
+        if not lo <= v <= hi:
+            raise ProjectError(f"[high_lift] {k} = {v} must be in [{lo}, {hi}]")
+    if out["cl_max_section"] is not None and not 0.3 <= out["cl_max_section"] <= 3.0:
+        raise ProjectError(f"[high_lift] cl_max_section = {out['cl_max_section']} must be in [0.3, 3.0]")
+    return out
 
 
 AERO_CFD_KEYS = {"cd0", "k1", "cl_alpha_per_deg", "source", "surrogate"}
@@ -1016,6 +1071,8 @@ def with_params(p: dict, values: dict) -> dict:
         q["aero_buildup"] = p["aero_buildup"]
     if p.get("aero_cfd"):
         q["aero_cfd"] = dict(p["aero_cfd"])
+    if p.get("high_lift"):
+        q["high_lift"] = dict(p["high_lift"])
     if p.get("cost"):
         q["cost"] = dict(p["cost"])
     if p.get("technology"):

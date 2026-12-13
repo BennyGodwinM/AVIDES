@@ -273,6 +273,17 @@ Concept generation and down-select, report only (`acd concepts`, CLI run output,
 | `[[concepts.incompatible]]` | `function_a`, `option_a`, `function_b`, `option_b`: a pair that cannot be combined |
 | `[concepts.datum]` | Datum option per function name; omitted functions use their first option |
 
+## `[qfd]` (optional)
+
+Requirements derivation with a QFD house of quality, report only (`acd run` output, HTML report, JSON, `qfd.csv`). Needs no sized design point. See [Requirements derivation (QFD)](../workflow/qfd.md) and `examples/qfd_light.toml`.
+
+| Key | Meaning |
+|---|---|
+| `[[qfd.need]]` | Customer need: `name` and `weight`, a positive importance on any scale (1 to 5 is usual) |
+| `[[qfd.characteristic]]` | Engineering characteristic: `name`, `direction` (`maximize`, `minimize` or `target`), and optional free-text `unit`, `target` and `maps_to` (the sizing parameter or constraint it feeds) |
+| `[[qfd.relation]]` | Matrix cell: `need`, `characteristic`, `value` of 0, 1, 3 or 9 (omitted cells are 0) |
+| `[[qfd.correlation]]` | Optional roof entry: `a`, `b`, `value` of -2, -1, 1 or 2 |
+
 ## `[supersonic]` (optional)
 
 Supersonic first look, report only (CLI, HTML report, JSON, `supersonic.csv`). See [Supersonic first look](../workflow/supersonic.md) and `examples/supersonic_fighter.toml`.
@@ -289,12 +300,25 @@ Supersonic first look, report only (CLI, HTML report, JSON, `supersonic.csv`). S
 | `ref_area` | Reference area; default the sized wing area |
 | `mach` | Mach numbers of the drag table; default 0.8 to 2.2 |
 
+## `[materials]` (optional)
+
+Materials trade (metal against composite), report only (CLI, HTML report, JSON, `materials.csv`). See [Materials trade](../workflow/materials.md) and `examples/materials_light.toml`. It re-sizes the `[structures]` wing box and fuselage shell (or the `[structures]` defaults) with each material; the limit load factor comes from `[structures] n_limit` or `[loads]`.
+
+| Key | Meaning |
+|---|---|
+| `baseline` | Material the others are compared with: `al_2024` (default), `al_7075`, `ti_6al_4v`, `steel_4130`, `cfrp_qi`, `cfrp_ud`, `gfrp` or a custom key |
+| `only` | List of keys to include (the baseline is always kept); default the whole table |
+| `baseline_cost_per_kg` | Cost per kg of finished baseline structure; with it the cost delta is also given in currency units (default 0: relative cost only) |
+| `growth_factor` | Overrides the takeoff growth factor dW0/dM (default W0 divided by the payload mass) |
+| `[[materials.custom]]` | Extra material: `key`, `label`, `density_kg_m3`, `ftu_mpa`, `fty_mpa` (omit for a brittle composite), `modulus_mpa`, `rel_cost` |
+
 ## Optional tables for higher fidelity
 
 | Table | Purpose |
 |---|---|
 | `[aero_buildup]` | Component drag buildup (skin friction, form factors, Oswald efficiency, Korn wave drag) that replaces `aero.cd0` and `aero.k1`. See [Optimization](../theory/optimization.md) |
 | `[aero_cfd]` | `cd0`, `k1`, optional `cl_alpha_per_deg` and `source` from the SU2 tool, used as the sizing polar; `[aero_cfd.surrogate]` is the response surface the optimizer uses when wing geometry varies. See [External tools](../external-tools/index.md) |
+| `[high_lift]` | Flap and slat CLmax buildup and flap drag (Raymer Ch. 12): `from_high_lift` (default `false`), `flap_type`, `flap_chord_ratio`, `flap_span_fraction`, deflections, `le_device`, sweep, optional `cl_max_section`. With `from_high_lift = true` it replaces `aero.cl_max_takeoff`/`cl_max_landing` and adds the flap drag to `delta_cd0_takeoff`. See [High-lift buildup](../workflow/high-lift.md) |
 | `[component_weights]` | `method`, `from_sizing` and `[component_weights.inputs]`: component weight buildups (Raymer general aviation, transport and fighter, Roskam Part V, Torenbeek, Nicolai) in the solve, shown as a grouped table in `acd run` and on the Buildup tab |
 | `[survivability]` | Radar cross-section first look from simple shapes (fuselage, fins, edges, inlets) with shaping and RAM credits, detection range scaling as the fourth root of RCS; `[survivability.ir]` adds a band IR intensity (range scales as the square root). Report only: it never changes sizing |
 | `[[stores]]` and `[store_options]` | Weapons and external stores (`name`, `count`, `mass`, `length`, `diameter`, `carriage` internal or external). Gives internal bay length, width, height and volume, external drag area and the CD0 increment (printed, not applied), and total store mass. Built-in public dimensions for AIM-9X, AIM-120C, Mk-82, GBU-12 and JDAM. See `examples/military_extras_fighter.toml` |

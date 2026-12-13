@@ -22,7 +22,7 @@
   {
     "area": "Native Rust optimizer",
     "status": "in progress",
-    "notes": "selectable in the app next to OpenMDAO; browser version in progress"
+    "notes": "first version merged; wiring into the app and browser"
   },
   {
     "area": "External tools: SU2, AVL, XFOIL, OpenVSP",
@@ -32,7 +32,7 @@
   {
     "area": "Stability and loads",
     "status": "in progress",
-    "notes": "static stability, V-n diagram and thermal first look merged; structures next"
+    "notes": "static stability, control surfaces, V-n diagram, structures and thermal first looks merged"
   },
   {
     "area": "Reports and review packages",
@@ -47,12 +47,12 @@
   {
     "area": "Design through to the outer mold line",
     "status": "in progress",
-    "notes": "three-view and STEP/IGES/.vsp3/STL export"
+    "notes": "3-view SVG, OpenVSP script and more layouts merged; STEP/IGES export and guided mode next"
   },
   {
     "area": "Aircraft database and uncertainty analysis",
     "status": "in progress",
-    "notes": "historical aircraft database and engine catalog merged; uncertainty analysis in progress"
+    "notes": ""
   },
   {
     "area": "Compliance matrix, in-app learning",
@@ -77,7 +77,7 @@
   {
     "area": "iPad app and browser version",
     "status": "in progress",
-    "notes": "hands-on testing in January"
+    "notes": "iPad app in progress; native parametric and Pareto studies run in the browser engine; hands-on testing in January"
   },
   {
     "area": "User guide, README and roadmap",

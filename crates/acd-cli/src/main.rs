@@ -1266,6 +1266,15 @@ fn run(cli: Cli) -> Result<(), String> {
                     println!("  {k:<30} {v}");
                 }
             }
+            if let Some(q) = &s.qfd {
+                println!("\nRequirements derivation (QFD)");
+                for (k, v) in q.rows() {
+                    println!("  {k:<30} {v}");
+                }
+                for n in &q.notes {
+                    println!("  ! {n}");
+                }
+            }
             if let Some(b) = &s.balance {
                 println!("\nWeight and balance");
                 for (k, v) in b.rows() {
@@ -1283,6 +1292,18 @@ fn run(cli: Cli) -> Result<(), String> {
                         c.status_text(),
                         c.range_text()
                     );
+                }
+            }
+            if let Some(m) = &s.materials {
+                println!("\nMaterials trade (report only)");
+                for (k, v) in m.rows() {
+                    println!("  {k:<40} {v}");
+                }
+                for l in m.table_lines() {
+                    println!("  {l}");
+                }
+                if let Some(n) = m.notes.first() {
+                    println!("  ! {n}");
                 }
             }
             if let Some(b) = &s.landing_gear {
