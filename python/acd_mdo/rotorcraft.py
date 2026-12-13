@@ -38,7 +38,20 @@ def _re(x) -> float:
 
 # ---- strict loader -------------------------------------------------------------------------------------
 
-_ROTOR = {"name": None, "count": 1, "role": "lift", "figure_of_merit": 0.72, "solidity": 0.10, "tip_speed": 200.0, "cd0_blade": 0.010, "prop_efficiency": 0.82, "radius_m": None, "blades": None, "mount": "auto", "stowed_in_cruise": False}
+_ROTOR = {
+    "name": None,
+    "count": 1,
+    "role": "lift",
+    "figure_of_merit": 0.72,
+    "solidity": 0.10,
+    "tip_speed": 200.0,
+    "cd0_blade": 0.010,
+    "prop_efficiency": 0.82,
+    "radius_m": None,
+    "blades": None,
+    "mount": "auto",
+    "stowed_in_cruise": False,
+}
 _WING = {"wing_loading": None, "cd0": 0.030, "k": 0.055, "cruise_lift_fraction": 1.0, "download_fraction": 0.0}
 _REQ = {
     "hover_altitude": 0.0,
