@@ -473,6 +473,7 @@ mod tests {
             cl_max_takeoff: 1.7,
             cl_max_landing: 2.0,
             delta_cd0_takeoff: 0.012,
+            wave: None,
         };
         let seg = vec![Segment::Fixed {
             name: "f".into(),
