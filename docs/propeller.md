@@ -14,7 +14,7 @@ gives the number to use.
   analysis of the finished blade hits the target exactly.
 - **Analysis** (blade element momentum): per element Prandtl tip and hub loss, a bracketed
   inflow-angle solve that also works at zero airspeed, Reynolds and Mach effects on the section
-  polar, and a Du-Selig rotational augmentation (stall delay and drag relief). Outputs are thrust, torque, power, `J`,
+  polar (Viterna-Corrigan extension to +/-180 degrees after stall), and a Du-Selig rotational augmentation (stall delay and drag relief). Outputs are thrust, torque, power, `J`,
   `CT`, `CP`, efficiency, static figure of merit and tip Mach number.
 - **Maps**: efficiency, `CT` and `CP` over advance ratio for fixed pitch offsets, and a
   constant-speed (variable pitch) trim that absorbs the design power at each point
