@@ -61,7 +61,7 @@ turbocharged engine with a good propeller.
 
 ## Limits
 
-* No separate climb and descent models: use fixed fractions.
+* Climb, combat and hover segments exist (Raymer Eqs. 6.9 and 6.10 for climb); descent still uses a fixed fraction.
 * No step cruise (altitude changes during cruise), reserve fuel as a mission (alternate and hold):
   use the reserve factor, or add `cruise` and `loiter` segments for them.
 * Payload drop and weight changes other than fuel burn are not modelled as segment effects.

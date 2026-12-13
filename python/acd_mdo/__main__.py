@@ -45,6 +45,57 @@ def _leave(code: int, live: bool) -> int:
     return code
 
 
+_STDIN_CACHE: list = []
+
+
+def _stdin_tool() -> bool:
+    """True when the stdin request names an analysis tool (the text is kept for _run_tool)."""
+    import io
+
+    text = sys.stdin.read()
+    _STDIN_CACHE.append(text)
+    sys.stdin = io.StringIO(text)  # the optimizer path reads the same text
+    try:
+        return "tool" in json.loads(text)
+    except ValueError:
+        return False
+
+
+def _run_tool(a) -> int:
+    """``--tool NAME PROJECT`` or a stdin request ``{"tool": NAME, "project": ...}`` -> tool result."""
+    from . import analysis
+    from .analysis.common import ToolError
+    from .optimize import MdoError
+    from .project import ProjectError, load, request
+
+    try:
+        if a.stdin:
+            data = json.loads(_STDIN_CACHE[0] if _STDIN_CACHE else sys.stdin.read())
+            name = data["tool"]
+            p, _ = request(data)
+            design = data.get("design")
+        else:
+            name = a.tool
+            if not a.project:
+                raise ToolError("give a project file")
+            p, _ = load(a.project)
+            design = None
+        result = analysis.run_tool(name, p, design)
+        if a.stdin or a.json:
+            json.dump(result, sys.stdout, indent=None if a.stdin else 2)
+            sys.stdout.write("\n")
+        else:
+            print(analysis.summary(name, result))
+        return 0
+    except (ToolError, ProjectError, MdoError, ValueError, KeyError, OSError) as e:
+        if a.stdin:
+            json.dump({"error": str(e)}, sys.stdout)
+            sys.stdout.write("\n")
+        else:
+            print(f"error: {e}", file=sys.stderr)
+        return 2
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="acd_mdo", description="OpenMDAO optimization for acd project files")
     ap.add_argument("project", nargs="?", help="project .toml (or a bridge request .json)")
@@ -54,10 +105,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true", help="print the full result JSON instead of the summary")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override an [mdo] option, e.g. --set multistart=8 --set optimizer=COBYLA")
     ap.add_argument(
+        "--plugin", action="append", default=[], metavar="PATH", help="load a plugin .py file or folder (repeatable); see docs 'Scripting API and plugins'"
+    )
+    ap.add_argument(
         "--live",
         action="store_true",
         help="with --stdin: first line is the request, then stream ACD-PROGRESS events on stderr; 'cancel' on stdin stops the run",
     )
+    ap.add_argument("--tool", metavar="NAME", help="run an analysis tool (oas) on the sized project instead of the optimizer")
+    ap.add_argument("--tools", action="store_true", help="list the analysis tools and whether their Python packages are installed (JSON)")
     ap.add_argument("--version", action="store_true", help="print engine and library versions as JSON")
     a = ap.parse_args(argv)
     warnings.simplefilter("ignore")
@@ -86,8 +142,17 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
+    if a.tools:
+        from . import analysis
+
+        print(json.dumps(analysis.available()))
+        return 0
+
     from .optimize import MdoError, run
     from .project import ProjectError, load, request
+
+    if a.tool or (a.stdin and not a.live and _stdin_tool()):
+        return _run_tool(a)
 
     if a.stdin:
         from . import progress
@@ -132,6 +197,10 @@ def main(argv: list[str] | None = None) -> int:
                 opts[k.strip()] = json.loads(v)
             except json.JSONDecodeError:
                 opts[k.strip()] = v
+        if a.plugin:
+            cfg = dict(opts.get("plugin") or {})
+            cfg["files"] = [*cfg.get("files", []), *(str(Path(x).resolve()) for x in a.plugin)]
+            opts["plugin"] = cfg
         result = run(p, opts)
     except (ProjectError, MdoError, ValueError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)

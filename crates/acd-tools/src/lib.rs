@@ -6,6 +6,7 @@
 
 pub mod doe;
 pub mod error;
+pub mod import;
 pub mod jobs;
 pub mod model;
 pub mod parse;

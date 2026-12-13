@@ -136,3 +136,14 @@ ws_min = "30 psf"
 ws_max = "110 psf"
 n_ws = 400
 n_loading = 100
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "jet_trainer"
+aspect_ratio = 5.5
+taper = 0.4
+sweep_quarter_deg = 15
+dihedral_deg = 2
+mach = 0.65
+cg_mac = 0.34

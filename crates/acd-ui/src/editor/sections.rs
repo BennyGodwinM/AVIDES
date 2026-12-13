@@ -1558,6 +1558,23 @@ pub fn constraints(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 ui.separator();
                 ui.label(RichText::new("Add FAR 25 climb cases (Roskam Part I, Sec. 3.4.6):").weak().small());
                 ui.horizontal(|ui| {
+                    for n in 2..=4u32 {
+                        if ui.button(format!("{n} engines")).clicked() {
+                            let mut q = p.clone();
+                            let msg = match acd_core::requirements::apply_far25(&mut q, n) {
+                                Ok(a) => {
+                                    *p = q;
+                                    ch = true;
+                                    a.warning.unwrap_or_else(|| format!("Added {} FAR 25 climb cases.", a.added.len()))
+                                }
+                                Err(e) => e.to_string(),
+                            };
+                            ui.ctx().data_mut(|d| d.insert_temp(warn_id, msg));
+                            ui.close();
+                        }
+                    }
+                });
+                ui.horizontal(|ui| {
                     ui.label(RichText::new("FAR 23 climb cases:").weak().small());
                     for (label, turbine, twin) in [
                         ("piston", false, false),
@@ -1571,23 +1588,6 @@ pub fn constraints(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                                     *p = q;
                                     ch = true;
                                     a.warning.unwrap_or_else(|| format!("Added {} FAR 23 climb cases.", a.added.len()))
-                                }
-                                Err(e) => e.to_string(),
-                            };
-                            ui.ctx().data_mut(|d| d.insert_temp(warn_id, msg));
-                            ui.close();
-                        }
-                    }
-                });
-                ui.horizontal(|ui| {
-                    for n in 2..=4u32 {
-                        if ui.button(format!("{n} engines")).clicked() {
-                            let mut q = p.clone();
-                            let msg = match acd_core::requirements::apply_far25(&mut q, n) {
-                                Ok(a) => {
-                                    *p = q;
-                                    ch = true;
-                                    a.warning.unwrap_or_else(|| format!("Added {} FAR 25 climb cases.", a.added.len()))
                                 }
                                 Err(e) => e.to_string(),
                             };
@@ -2381,6 +2381,593 @@ pub fn weights(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     );
                 }
             }
+            ch
+        },
+    )
+}
+
+// -------------------------------------------------------------------- survivability
+
+fn check(ui: &mut Ui, v: &mut bool, label: &str) -> bool {
+    ui.checkbox(v, label).changed()
+}
+
+/// `[survivability]`: first-look RCS and IR (report only; does not feed sizing).
+pub fn survivability(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    use acd_core::survivability::{IrBand, Survivability};
+    let est = p.survivability_estimate();
+    let sum = match (&p.survivability, &est) {
+        (Some(_), Some(e)) => {
+            let nose = e.summaries.first();
+            let peak = e.summaries.last();
+            format!(
+                "nose {:.1} dBsm · peak {:.1} dBsm (report only)",
+                nose.map_or(0.0, |r| r.dbsm),
+                peak.map_or(0.0, |r| r.dbsm)
+            )
+        }
+        _ => "off".to_string(),
+    };
+    card(
+        ui,
+        "sec_surv",
+        "Survivability (radar and IR)",
+        &sum,
+        false,
+        |ui| {
+            let mut ch = false;
+            if p.survivability.is_none() {
+                hint(
+                ui,
+                "A rough radar cross section from simple shapes and the detection range it implies. Report only: it does not change sizing or the optimizer.",
+            );
+                if ui.button("Add survivability first look").clicked() {
+                    p.survivability = Some(Survivability {
+                        frequency_ghz: 10.0,
+                        fuselage_length: Qty(12.0),
+                        fuselage_diameter: Qty(1.2),
+                        fin_count: 2,
+                        fin_area_m2: 1.5,
+                        fin_cant_deg: 0.0,
+                        edge_length: Qty(4.0),
+                        edge_sweep_deg: 40.0,
+                        inlet_area_m2: 0.3,
+                        inlet_exposure: 1.0,
+                        dihedral_count: 0,
+                        dihedral_side: Qty(0.0),
+                        sphere_diameter: Qty(0.0),
+                        include_external_stores: true,
+                        shaping_reduction_db: 0.0,
+                        ram_reduction_db: 0.0,
+                        lobe_width_deg: 5.0,
+                        reference_rcs_m2: 1.0,
+                        reference_range_km: 100.0,
+                        ir: None,
+                    });
+                    ch = true;
+                }
+                return ch;
+            }
+            let mut remove = false;
+            if let Some(s) = p.survivability.as_mut() {
+                let len = U::Dim(Dim::Length);
+                grid(ui, "g_surv", |ui| {
+                    ch |= row(ui, "Radar frequency (GHz)", "mil.survivability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/survivability/frequency_ghz",
+                            &mut s.frequency_ghz,
+                            spec(U::None, Rule::Pos).typ(1.0, 40.0),
+                        )
+                    });
+                    ch |= row(ui, "Fuselage length", "mil.survivability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/survivability/fuselage_length",
+                            &mut s.fuselage_length.0,
+                            spec(len, Rule::Pos).typ(2.0, 60.0),
+                        )
+                    });
+                    ch |= row(ui, "Fuselage diameter", "mil.survivability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/survivability/fuselage_diameter",
+                            &mut s.fuselage_diameter.0,
+                            spec(len, Rule::Pos).typ(0.3, 8.0),
+                        )
+                    });
+                    ch |= row(ui, "Vertical tails", "mil.survivability", |ui| {
+                        let mut n = s.fin_count as usize;
+                        let c = count(ui, cx, "/survivability/fin_count", &mut n, 0, 8);
+                        s.fin_count = n as u32;
+                        c
+                    });
+                    ch |= row(ui, "Area of each tail (m2)", "mil.survivability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/survivability/fin_area_m2",
+                            &mut s.fin_area_m2,
+                            spec(U::None, Rule::NonNeg).typ(0.0, 30.0),
+                        )
+                    });
+                    ch |= row(ui, "Tail cant (deg)", "mil.survivability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/survivability/fin_cant_deg",
+                            &mut s.fin_cant_deg,
+                            spec(U::None, Rule::NonNeg),
+                        )
+                    });
+                    ch |= row(ui, "Aligned edge length", "mil.survivability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/survivability/edge_length",
+                            &mut s.edge_length.0,
+                            spec(len, Rule::NonNeg).typ(0.0, 30.0),
+                        )
+                    });
+                    ch |= row(ui, "Edge sweep (deg)", "mil.survivability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/survivability/edge_sweep_deg",
+                            &mut s.edge_sweep_deg,
+                            spec(U::None, Rule::NonNeg),
+                        )
+                    });
+                    ch |= row(ui, "Inlet face area (m2)", "mil.survivability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/survivability/inlet_area_m2",
+                            &mut s.inlet_area_m2,
+                            spec(U::None, Rule::NonNeg).typ(0.0, 4.0),
+                        )
+                    });
+                    ch |= row(ui, "Inlet exposure (0 to 1)", "mil.survivability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/survivability/inlet_exposure",
+                            &mut s.inlet_exposure,
+                            spec(U::None, Rule::NonNeg),
+                        )
+                    });
+                    ch |= row(ui, "Dihedral corners", "mil.survivability", |ui| {
+                        let mut n = s.dihedral_count as usize;
+                        let c = count(ui, cx, "/survivability/dihedral_count", &mut n, 0, 16);
+                        s.dihedral_count = n as u32;
+                        c
+                    });
+                    ch |= row(ui, "Dihedral plate side", "mil.survivability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/survivability/dihedral_side",
+                            &mut s.dihedral_side.0,
+                            spec(len, Rule::NonNeg),
+                        )
+                    });
+                    ch |= row(ui, "Radome sphere diameter", "mil.survivability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/survivability/sphere_diameter",
+                            &mut s.sphere_diameter.0,
+                            spec(len, Rule::NonNeg),
+                        )
+                    });
+                    ch |= row(ui, "Shaping credit (dB)", "mil.survivability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/survivability/shaping_reduction_db",
+                            &mut s.shaping_reduction_db,
+                            spec(U::None, Rule::NonNeg).typ(0.0, 30.0),
+                        )
+                    });
+                    ch |= row(ui, "RAM credit (dB)", "mil.survivability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/survivability/ram_reduction_db",
+                            &mut s.ram_reduction_db,
+                            spec(U::None, Rule::NonNeg).typ(0.0, 20.0),
+                        )
+                    });
+                    ch |= row(ui, "Lobe half-width (deg)", "mil.survivability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/survivability/lobe_width_deg",
+                            &mut s.lobe_width_deg,
+                            spec(U::None, Rule::Min(0.5)).typ(1.0, 15.0),
+                        )
+                    });
+                    ch |= row(ui, "Reference RCS (m2)", "mil.survivability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/survivability/reference_rcs_m2",
+                            &mut s.reference_rcs_m2,
+                            spec(U::None, Rule::Pos),
+                        )
+                    });
+                    ch |= row(ui, "Reference range (km)", "mil.survivability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/survivability/reference_range_km",
+                            &mut s.reference_range_km,
+                            spec(U::None, Rule::Pos),
+                        )
+                    });
+                });
+                ch |= check(
+                    ui,
+                    &mut s.include_external_stores,
+                    "Add external stores as cylinders",
+                );
+                ui.separator();
+                let mut ir_on = s.ir.is_some();
+                if ui
+                    .checkbox(&mut ir_on, "Infrared first look (nozzle and plume)")
+                    .changed()
+                {
+                    s.ir = ir_on.then_some(acd_core::survivability::Ir {
+                        band: IrBand::Mwir,
+                        nozzle_temp_k: 900.0,
+                        nozzle_area_m2: 0.3,
+                        nozzle_emissivity: 0.9,
+                        plume_temp_k: 750.0,
+                        plume_area_m2: 1.0,
+                        plume_emissivity: 0.1,
+                        reference_intensity_w_sr: 1000.0,
+                        reference_range_km: 20.0,
+                    });
+                    ch = true;
+                }
+                if let Some(ir) = s.ir.as_mut() {
+                    grid(ui, "g_surv_ir", |ui| {
+                        ch |= row(ui, "Band", "mil.survivability", |ui| {
+                            pick(
+                                ui,
+                                "ir_band",
+                                &mut ir.band,
+                                &[
+                                    (IrBand::Mwir, "MWIR 3 to 5 um"),
+                                    (IrBand::Lwir, "LWIR 8 to 12 um"),
+                                ],
+                                150.0,
+                            )
+                        });
+                        ch |= row(ui, "Nozzle temperature (K)", "mil.survivability", |ui| {
+                            num(
+                                ui,
+                                cx,
+                                "/survivability/ir/nozzle_temp_k",
+                                &mut ir.nozzle_temp_k,
+                                spec(U::None, Rule::Pos).typ(300.0, 2000.0),
+                            )
+                        });
+                        ch |= row(ui, "Nozzle area (m2)", "mil.survivability", |ui| {
+                            num(
+                                ui,
+                                cx,
+                                "/survivability/ir/nozzle_area_m2",
+                                &mut ir.nozzle_area_m2,
+                                spec(U::None, Rule::NonNeg),
+                            )
+                        });
+                        ch |= row(ui, "Plume temperature (K)", "mil.survivability", |ui| {
+                            num(
+                                ui,
+                                cx,
+                                "/survivability/ir/plume_temp_k",
+                                &mut ir.plume_temp_k,
+                                spec(U::None, Rule::NonNeg),
+                            )
+                        });
+                        ch |= row(ui, "Plume area (m2)", "mil.survivability", |ui| {
+                            num(
+                                ui,
+                                cx,
+                                "/survivability/ir/plume_area_m2",
+                                &mut ir.plume_area_m2,
+                                spec(U::None, Rule::NonNeg),
+                            )
+                        });
+                        ch |= row(
+                            ui,
+                            "Reference intensity (W/sr)",
+                            "mil.survivability",
+                            |ui| {
+                                num(
+                                    ui,
+                                    cx,
+                                    "/survivability/ir/reference_intensity_w_sr",
+                                    &mut ir.reference_intensity_w_sr,
+                                    spec(U::None, Rule::Pos),
+                                )
+                            },
+                        );
+                        ch |= row(ui, "Reference range (km)", "mil.survivability", |ui| {
+                            num(
+                                ui,
+                                cx,
+                                "/survivability/ir/reference_range_km",
+                                &mut ir.reference_range_km,
+                                spec(U::None, Rule::Pos),
+                            )
+                        });
+                    });
+                }
+                if let Some(e) = &est {
+                    ui.separator();
+                    for c in &e.contributors {
+                        hint(ui, format!("{}: peak {:.1} dBsm", c.name, c.peak_dbsm));
+                    }
+                    for r in &e.summaries {
+                        ui.label(
+                            RichText::new(format!(
+                                "{}: {:.1} dBsm, detected at {:.0} km",
+                                r.label, r.dbsm, r.detection_range_km
+                            ))
+                            .small(),
+                        );
+                    }
+                    if let Some(i) = &e.ir {
+                        ui.label(
+                            RichText::new(format!(
+                                "IR {}: {:.0} W/sr, detected at {:.1} km",
+                                i.band, i.total_w_sr, i.detection_range_km
+                            ))
+                            .small(),
+                        );
+                    }
+                }
+                remove = ui.button("Remove survivability").clicked();
+            }
+            if remove {
+                p.survivability = None;
+                ch = true;
+            }
+            hint(ui, "Report only. A rough shape-sum estimate; it never feeds the sizing or the optimizer.");
+            ch
+        },
+    )
+}
+
+// -------------------------------------------------------------------- stores
+
+/// `[[stores]]` and `[store_options]`: bay sizing, external drag and total store mass (report only).
+pub fn stores(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    use acd_core::stores::{self, Carriage, StoreOptions};
+    let opts = p.store_opts();
+    let r = stores::size(&p.stores, &opts);
+    let sum = if p.stores.is_empty() {
+        "none".to_string()
+    } else {
+        format!(
+            "{:.0} kg · bay {:.2} m3 · D/q {:.3} m2 (report only)",
+            r.total_mass, r.bay_volume, r.external_drag_area
+        )
+    };
+    card(
+        ui,
+        "sec_stores",
+        "Stores and weapons bay",
+        &sum,
+        false,
+        |ui| {
+            let mut ch = false;
+            let mut act = None;
+            let n = p.stores.len();
+            for (i, s) in p.stores.iter_mut().enumerate() {
+                ui.push_id(("store", i), |ui| {
+                    egui::Frame::new()
+                        .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
+                        .corner_radius(4.0)
+                        .inner_margin(6.0)
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ch |= ui
+                                    .add(TextEdit::singleline(&mut s.name).desired_width(150.0))
+                                    .changed();
+                                ch |= pick(
+                                    ui,
+                                    "carr",
+                                    &mut s.carriage,
+                                    &[
+                                        (Carriage::Internal, "internal"),
+                                        (Carriage::External, "external"),
+                                    ],
+                                    90.0,
+                                );
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        act = act.take().or(row_buttons(ui, i, n));
+                                    },
+                                );
+                            });
+                            ui.horizontal_wrapped(|ui| {
+                                let mut c = s.count as usize;
+                                ui.label("count");
+                                ch |= count(ui, cx, &format!("/stores/{i}/count"), &mut c, 1, 500);
+                                s.count = c as u32;
+                                ui.label("mass each");
+                                ch |= num(
+                                    ui,
+                                    cx,
+                                    &format!("/stores/{i}/mass"),
+                                    &mut s.mass.0,
+                                    spec(U::Dim(Dim::Mass), Rule::Pos),
+                                );
+                                ui.label("length");
+                                ch |= num(
+                                    ui,
+                                    cx,
+                                    &format!("/stores/{i}/length"),
+                                    &mut s.length.0,
+                                    spec(U::Dim(Dim::Length), Rule::Pos),
+                                );
+                                ui.label("diameter");
+                                ch |= num(
+                                    ui,
+                                    cx,
+                                    &format!("/stores/{i}/diameter"),
+                                    &mut s.diameter.0,
+                                    spec(U::Dim(Dim::Length), Rule::Pos),
+                                );
+                            });
+                        });
+                });
+            }
+            match act {
+                Some(Act::Move(from, to)) => {
+                    if from != to && from < p.stores.len() && to < p.stores.len() {
+                        let x = p.stores.remove(from);
+                        p.stores.insert(to, x);
+                        ch = true;
+                    }
+                }
+                Some(Act::Del(i)) => {
+                    p.stores.remove(i);
+                    ch = true;
+                }
+                Some(Act::Dup(i)) => {
+                    let c = p.stores[i].clone();
+                    p.stores.insert(i + 1, c);
+                    ch = true;
+                }
+                Some(Act::Up(i)) => {
+                    p.stores.swap(i, i - 1);
+                    ch = true;
+                }
+                Some(Act::Down(i)) => {
+                    p.stores.swap(i, i + 1);
+                    ch = true;
+                }
+                None => {}
+            }
+            ui.horizontal(|ui| {
+                ui.label("Add from the public table:");
+                egui::ComboBox::from_id_salt("store_add")
+                    .selected_text("choose a store")
+                    .show_ui(ui, |ui| {
+                        for k in stores::KNOWN_STORES {
+                            if ui
+                                .selectable_label(false, k.name)
+                                .on_hover_text(k.source)
+                                .clicked()
+                            {
+                                let carriage = if k.diameter_m < 0.2 {
+                                    Carriage::Internal
+                                } else {
+                                    Carriage::External
+                                };
+                                p.stores.push(k.to_store(1, carriage));
+                                ch = true;
+                            }
+                        }
+                    });
+                if ui.button("Add blank").clicked() {
+                    p.stores.push(stores::Store {
+                        name: "store".into(),
+                        count: 1,
+                        mass: Qty(100.0),
+                        length: Qty(2.0),
+                        diameter: Qty(0.25),
+                        carriage: Carriage::External,
+                    });
+                    ch = true;
+                }
+            });
+            let mut o = opts.clone();
+            grid(ui, "g_store_opt", |ui| {
+                ch |= row(ui, "Bay columns abreast", "mil.stores", |ui| {
+                    let mut a = o.abreast as usize;
+                    let c = count(ui, cx, "/store_options/abreast", &mut a, 1, 8);
+                    o.abreast = a as u32;
+                    c
+                });
+                ch |= row(ui, "Bay clearance (fraction)", "mil.stores", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/store_options/clearance",
+                        &mut o.clearance,
+                        spec(U::None, Rule::NonNeg).typ(0.0, 0.3),
+                    )
+                });
+                ch |= row(ui, "Store drag on frontal area", "mil.stores", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/store_options/cd_frontal",
+                        &mut o.cd_frontal,
+                        spec(U::None, Rule::Pos).typ(0.1, 0.6),
+                    )
+                });
+                ch |= row(ui, "Pylon drag area (m2)", "mil.stores", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/store_options/pylon_drag_area",
+                        &mut o.pylon_drag_area,
+                        spec(U::None, Rule::NonNeg),
+                    )
+                });
+                ch |= row(ui, "Interference factor", "mil.stores", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/store_options/interference",
+                        &mut o.interference,
+                        spec(U::None, Rule::Min(1.0)).typ(1.0, 1.5),
+                    )
+                });
+            });
+            if o != opts {
+                p.store_options = if o == StoreOptions::default() {
+                    None
+                } else {
+                    Some(o)
+                };
+            }
+            if !p.stores.is_empty() {
+                let r = stores::size(&p.stores, &p.store_opts());
+                hint(
+                ui,
+                format!(
+                    "Total {:.0} kg (internal {:.0}, external {:.0}) against masses.payload {:.0} kg.",
+                    r.total_mass, r.internal_mass, r.external_mass, p.masses.payload.0
+                ),
+            );
+                if r.internal_count > 0 {
+                    hint(
+                        ui,
+                        format!(
+                            "Internal bay {:.2} m long x {:.2} m wide x {:.2} m high = {:.2} m3.",
+                            r.bay_length, r.bay_width, r.bay_height, r.bay_volume
+                        ),
+                    );
+                }
+                if r.external_count > 0 {
+                    hint(ui, format!("External drag area D/q {:.3} m2: add D/q divided by the wing area to CD0 if you want it in the polar.", r.external_drag_area));
+                }
+            }
+            hint(
+                ui,
+                "Report only: sizing still uses masses.payload and the Aerodynamics polar.",
+            );
             ch
         },
     )
