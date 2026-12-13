@@ -7,15 +7,15 @@
   (MajorUpgrade), and downgrades are refused with a message.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
-  <Package Name="Aircraft Constraint Designer" Manufacturer="Benny Godwin M" Version="$(var.Version)"
+  <Package Name="AVIDES" Manufacturer="Benny Godwin M" Version="$(var.Version)"
            UpgradeCode="6b0b1f3e-4c1d-4f3a-9a52-3f0f7d1e8c21" Scope="perMachine" Compressed="yes"
            ProductCode="*">
     <SummaryInformation Description="Aircraft constraint analysis and OpenMDAO optimization" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
-    <MajorUpgrade DowngradeErrorMessage="A newer version of Aircraft Constraint Designer is already installed." />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of AVIDES is already installed." />
     <Icon Id="acd.ico" SourceFile="$(var.Icon)" />
     <Property Id="ARPPRODUCTICON" Value="acd.ico" />
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/BennyGodwinM/Constraint-Optimization" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/BennyGodwinM/AVIDES" />
     <!-- Full path of acd-ui.exe, used by the .avides open verb. -->
     <SetProperty Id="ACDUIEXE" Value="[INSTALLFOLDER]acd-ui.exe" After="CostFinalize" Sequence="both" />
     <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
@@ -23,7 +23,7 @@
     <ui:WixUI Id="WixUI_FeatureTree" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="Aircraft Constraint Designer">
+      <Directory Id="INSTALLFOLDER" Name="AVIDES">
         <!-- Files Include="dir\**" installs relative to the part before the wildcard, so each tree gets its own directory. -->
         <Directory Id="ExamplesDir" Name="examples" />
         <Directory Id="RuntimeDir" Name="runtime" />
@@ -37,7 +37,7 @@
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder">
-      <Directory Id="StartMenuDir" Name="Aircraft Constraint Designer" />
+      <Directory Id="StartMenuDir" Name="AVIDES" />
     </StandardDirectory>
 
     <!-- Program files: exes, docs, examples. -->
@@ -78,13 +78,13 @@
 
     <ComponentGroup Id="Shortcuts" Directory="StartMenuDir">
       <Component Id="StartMenuShortcuts" Guid="b0a0c4d2-5e71-4a3b-8d0e-1c2f9a6d7e10">
-        <Shortcut Id="UiShortcut" Name="Aircraft Constraint Designer" Description="Constraint diagram and optimizer"
+        <Shortcut Id="UiShortcut" Name="AVIDES" Description="Constraint diagram and optimizer"
                   Target="[INSTALLFOLDER]acd-ui.exe" WorkingDirectory="INSTALLFOLDER" />
         <Shortcut Id="ConsoleShortcut" Name="ACD command prompt" Description="Command prompt with acd on PATH"
                   Target="[SystemFolder]cmd.exe" Arguments="/k set &quot;PATH=[INSTALLFOLDER];%PATH%&quot; &amp;&amp; acd --help"
                   WorkingDirectory="PersonalFolder" />
         <Shortcut Id="ExamplesShortcut" Name="Example projects" Target="[INSTALLFOLDER]examples" />
-        <Shortcut Id="UninstallShortcut" Name="Uninstall Aircraft Constraint Designer"
+        <Shortcut Id="UninstallShortcut" Name="Uninstall AVIDES"
                   Target="[SystemFolder]msiexec.exe" Arguments="/x [ProductCode]" />
         <RemoveFolder Id="RemoveStartMenuDir" On="uninstall" />
         <RegistryValue Root="HKCU" Key="Software\BennyGodwinM\AircraftConstraintDesigner" Name="shortcuts"
@@ -114,7 +114,7 @@
       </Component>
     </ComponentGroup>
 
-    <Feature Id="Main" Title="Aircraft Constraint Designer" Level="1" AllowAbsent="no" Display="expand"
+    <Feature Id="Main" Title="AVIDES" Level="1" AllowAbsent="no" Display="expand"
              Description="The app, command-line tools and example projects.">
       <ComponentGroupRef Id="AppFiles" />
       <ComponentGroupRef Id="ExampleFiles" />

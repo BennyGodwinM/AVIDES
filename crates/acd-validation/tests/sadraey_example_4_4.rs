@@ -15,6 +15,7 @@ fn stall_speed_wing_loading_limit_eq_4_31() {
     let p = Propulsion::Propeller {
         eta: 0.7,
         lapse: PropLapse::Piston,
+        engine: None,
     };
     // 70 KEAS is an equivalent airspeed: at sea level equivalent equals true airspeed.
     let c = constraint("name='stall'\ntype='stall'\naltitude='0 m'\nspeed='70 kt'");

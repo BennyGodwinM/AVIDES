@@ -56,6 +56,9 @@ pub struct Project {
     /// The `[mdo]` section as written (read by the Python engine); kept so it survives a round trip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mdo: Option<toml::Value>,
+    /// The `[tools]` section as written (analysis-tool settings read by the Python engine); kept so it survives a round trip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tools: Option<toml::Value>,
     /// Configuration layout (airframe arrangement and lift system); default conventional.
     #[serde(default)]
     pub layout: Layout,
@@ -87,6 +90,10 @@ pub struct Project {
     /// Optional design-level stability and tail sizing check, reported next to the sized result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stability: Option<crate::stability::StabilityInputs>,
+    /// Optional weight and balance: component stations, loading cases, CG envelope and limits
+    /// (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub balance: Option<crate::balance::BalanceInputs>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -209,6 +216,7 @@ impl Project {
                 "survivability",
                 "stores",
                 "store_options",
+                "balance",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -231,11 +239,15 @@ impl Project {
         if let Some(st) = &p.stability {
             st.check().map_err(ProjectError::Invalid)?;
         }
+        if let Some(b) = &p.balance {
+            b.check().map_err(ProjectError::Invalid)?;
+        }
         Ok(p)
     }
 
     pub fn validate(&self) -> Result<(), ProjectError> {
         self.cost_inputs()?;
+        crate::engine_catalog::check_selection(&self.propulsion).map_err(ProjectError::Invalid)?;
         if let Some(l) = &self.loads {
             l.check().map_err(ProjectError::Invalid)?;
         }
