@@ -275,10 +275,7 @@ def masses(sz: dict, w0, ws, cl_max):
         cos_ea = 1.0 / np.sqrt(1.0 + tan_ea * tan_ea)
         q_dive = 0.0 if sz["dive_speed_eas_ms"] is None else 0.5 * RHO0 * sz["dive_speed_eas_ms"] ** 2
         off = 0.25 * chord(ym) + ym * tan_le - sz["elastic_axis_fraction"] * cr - ym * tan_ea
-        lift_unit = 0.5 * (
-            2.0 * w / (b * (1.0 + lam)) * (1.0 - (1.0 - lam) * (2.0 * ym / b))
-            + 4.0 * w / (np.pi * b) * np.sqrt(inside)
-        ) * dy
+        lift_unit = 0.5 * (2.0 * w / (b * (1.0 + lam)) * (1.0 - (1.0 - lam) * (2.0 * ym / b)) + 4.0 * w / (np.pi * b) * np.sqrt(inside)) * dy
         a_cum = np.cumsum((-lift_unit * off * cos_ea)[::-1])[::-1]
         b_cum = np.cumsum((sz["cm0"] * q_dive * chord(ym) ** 2 * dy * cos_ea)[::-1])[::-1]
         cases = [n, 1.0 + 0.0 * n] + ([-sz["n_negative"] + 0.0 * n] if sz["n_negative"] is not None else [])

@@ -94,8 +94,7 @@ def test_off_by_default_and_validated():
 def test_buckling_torsion_terms_add_mass_and_are_validated():
     _, p = _load("structures_sizing_buckling")
     sz = dict(p["structures_sizing"])
-    base = dict(sz, buckling=False, torsion=False, n_negative=None, vtail_area_m2=None,
-                vtail_arm_m=None, vtail_cp_height_m=None, maneuver_speed_eas_ms=None)
+    base = dict(sz, buckling=False, torsion=False, n_negative=None, vtail_area_m2=None, vtail_arm_m=None, vtail_cp_height_m=None, maneuver_speed_eas_ms=None)
     w0, ws, clmax = 1378.0, 700.0, 1.4
     box0, shell0 = st.masses(base, w0, ws, clmax)
     box1, shell1 = st.masses(sz, w0, ws, clmax)

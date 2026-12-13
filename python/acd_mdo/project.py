@@ -839,9 +839,7 @@ def normalise_structures(raw, loads_raw) -> dict | None:
         raise ProjectError("structures: torsion with cm0 needs dive_speed_eas_ms")
     vt = [sz[k] is not None for k in ("vtail_area_m2", "vtail_arm_m", "vtail_cp_height_m", "maneuver_speed_eas_ms")]
     if any(vt) != all(vt):
-        raise ProjectError(
-            "structures: give vtail_area_m2, vtail_arm_m, vtail_cp_height_m and maneuver_speed_eas_ms together"
-        )
+        raise ProjectError("structures: give vtail_area_m2, vtail_arm_m, vtail_cp_height_m and maneuver_speed_eas_ms together")
     if sz["n_limit"] is not None and not sz["n_limit"] > 0.0:
         raise ProjectError("structures.n_limit must be positive")
     if not 0.0 < sz["taper_ratio"] <= 1.0:
