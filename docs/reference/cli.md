@@ -18,6 +18,16 @@ Exit status is 0 on success and 1 on error; errors are printed to standard error
 :language: text
 ```
 
+(cli-acd-compliance)=
+### `acd compliance`
+
+`acd compliance project.toml [--format text|csv|json] [--units si|imperial]` solves the project
+and prints the compliance matrix: every requirement with its source and basis, the loading it
+demands at the design wing loading, the loading the design provides, the margin and a status
+(`pass`, `pass (sizing)` for the requirement that sizes the design, or `FAIL`). The first line
+reads `N of M met`. CSV and JSON are always in SI. The same matrix is the first view of the
+Requirements tab in the desktop app.
+
 (cli-acd-run)=
 ### `acd review`
 
@@ -107,6 +117,14 @@ $ acd trades doe      project.toml --var ID:LO:HI:LEVELS ... --sampling grid|lhs
 ```
 
 All subcommands take `--format table|csv|json`, `--out FILE` and `--si`.
+(cli-acd-loads)=
+### `acd loads`
+
+```console
+$ acd loads examples/loads_light.toml --json vn.json
+```
+
+Solves the project, then prints the V-n envelope at the design point from the `[loads]` table: stall, VA, VB, VC and VD speeds, the gust alleviation factor and gust load factors, and the limit and ultimate load factors with the case that drives each. See [`[loads]`](project-file.md).
 
 (cli-acd-classes)=
 ### `acd classes` and `acd new`
@@ -119,9 +137,18 @@ All subcommands take `--format table|csv|json`, `--out FILE` and `--si`.
 :language: text
 ```
 
+`acd new --requirements mil3013|far25|far23` also applies a requirement set to the new project (`--engines 2|3|4` for `far25`,
+`--turbine` and `--twin` for `far23`); see [Requirement sets](../workflow/requirements-presets.md).
 `acd classes` lists the aircraft-class presets (`--sources` adds the note on which numbers were read from a book and which are
 placeholders). `acd new --class trainer --payload "400 kg" --range "500 nmi" --out my.toml` writes a complete project
 scaled to your numbers. See [Start from an aircraft class](../examples/short/start-from-a-class.md).
+
+(cli-acd-update)=
+### `acd update`
+
+`acd update` asks GitHub Releases whether a newer version exists and prints its release notes. `acd update --install` downloads
+it, verifies the download against `SHA256SUMS.txt` and installs it (MSI or zip). `acd update --startup-check on|off` turns the
+desktop app's check at startup on or off and exits. See [Install](../getting-started/install.md).
 
 (cli-acd-tools)=
 ### `acd tools`
@@ -164,7 +191,7 @@ what was ignored go to stderr. The OpenVSP and XFLR5 importers are experimental.
 ```
 
 `--set KEY=VALUE` overrides an option of the project's [`[mdo]` table](mdo-table.md) for one run,
-for example `--set multistart=16 --set optimizer=COBYLA --set objective=wing_area`. Values are
+`--set engine=native` runs the built-in pure-Rust optimizer (no Python needed) when it supports the run, and falls back to OpenMDAO otherwise (the result's `native_fallback` says why); for example `--set multistart=16 --set optimizer=COBYLA --set objective=wing_area`. Values are
 parsed as JSON when possible (numbers, `true`, lists, objects), otherwise taken as strings. `--json` prints the full result
 instead of the summary, which is useful in scripts:
 
