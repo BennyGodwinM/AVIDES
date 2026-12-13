@@ -258,6 +258,19 @@ Landing gear layout checks, report only (CLI, HTML report, JSON, `landing_gear.c
 | `wingtip_height`, `wing_span` | Lateral clearance; the span defaults to `[stability]` |
 | `main_tire_diameter`, `main_tire_width`, `main_tire_rated_load_kg`, `main_tire_pressure_kpa`, `surface` | Optional selected tire and surface for the rating and flotation first look |
 
+## `[concepts]` (optional)
+
+Concept generation and down-select, report only (`acd concepts`, CLI run output, HTML report, JSON, `concepts.csv`). Needs no sized design point. See [Concept generation and down-select](../workflow/concepts.md) and `examples/concepts_light.toml`.
+
+| Key | Meaning |
+|---|---|
+| `max_concepts` | Cap on enumerated concepts (default 500, at most 10 000) |
+| `[[concepts.function]]` | `name` and `option`, a list of `{ name, scores }`; `scores` maps criterion names to a merit of -2 to 2 (omitted means 0) |
+| `[[concepts.criterion]]` | Pugh criterion: `name` and `weight` (default 1, used only without AHP comparisons) |
+| `[[concepts.compare]]` | AHP comparison `a`, `b`, `value`: `a` is `value` times as important as `b`, 1/9 to 9. Give all pairs or none |
+| `[[concepts.incompatible]]` | `function_a`, `option_a`, `function_b`, `option_b`: a pair that cannot be combined |
+| `[concepts.datum]` | Datum option per function name; omitted functions use their first option |
+
 ## `[supersonic]` (optional)
 
 Supersonic first look, report only (CLI, HTML report, JSON, `supersonic.csv`). See [Supersonic first look](../workflow/supersonic.md) and `examples/supersonic_fighter.toml`.

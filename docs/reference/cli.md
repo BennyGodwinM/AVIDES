@@ -218,6 +218,15 @@ $ acd aeroelastics examples/aeroelastics_light.toml [--json out.json] [--aswing]
 
 Report only. Solves the project, then reports the wing divergence speed (typical section, from the torsion frequency, mass and elastic-axis offset) and the flutter speed margin (AGARD 445.6 flutter speed index) against the required 1.15 x VD (14 CFR 25.629(b)(1)); VD comes from `[loads]` or `vd_eas_ms`. Preliminary and unswept; see [`[aeroelastics]`](project-file.md).
 
+(cli-acd-concepts)=
+### `acd concepts`
+
+```console
+$ acd concepts examples/concepts_light.toml [--top 10] [--json out.json]
+```
+
+Report only. Enumerates the morphological matrix of the `[concepts]` table, scores every candidate against the datum with a Pugh matrix, derives the criterion weights by AHP when pairwise comparisons are given (with the consistency ratio), and prints the ranking. It does not need a feasible design point. See [`[concepts]`](project-file.md) and [Concept generation and down-select](../workflow/concepts.md).
+
 (cli-acd-classes)=
 ### `acd classes` and `acd new`
 
@@ -295,7 +304,7 @@ what was ignored go to stderr. The OpenVSP and XFLR5 importers are experimental.
 ### `acd oml`
 
 ```text
-acd oml <project.toml> --out DIR [--class C] [--formats stl,step,step-smooth,iges,svg,vsp3,vspscript,json,md] [--guided]
+acd oml <project.toml> --out DIR [--class C] [--formats stl,step,step-smooth,step-united,iges,svg,vsp3,vspscript,json,md] [--guided]
 ```
 
 ```{literalinclude} /_generated/cli/acd-oml-help.txt
@@ -307,7 +316,9 @@ writes the model files into `DIR`. `--formats` picks from the available model fo
 formats `json` and `md`); the default is all of them. `oml-report.json` and `oml-report.md` are always written and hold
 every parameter with its source, the notes, the centre-of-gravity cases, static margin, gear, fuel volume and area-rule
 check. `--class` takes a snake_case class id (for example `jet_fighter`, `ga_twin`, `uav_male`) and wins over `[oml] class`.
-`--guided` also prints the parameter walkthrough. Layout overrides go in the project's [`[oml]` table](oml-table.md).
+`step-united` is opt-in (not in the default set): it fuses the `step-smooth` solids into `airframe_united.step` with OpenCASCADE through
+`tools/occ/unite.py`, which needs Python with `pip install cadquery-ocp` (`ACD_PYTHON` selects the interpreter, `ACD_OCC_TOOLS` the `tools/occ` folder); without them
+it prints a message and is skipped. `--guided` also prints the parameter walkthrough. Layout overrides go in the project's [`[oml]` table](oml-table.md).
 `step-smooth` writes `airframe_smooth.step` (B-spline and analytic surfaces instead of triangles) and `vsp3` writes
 `airframe.vsp3` for OpenVSP; what was and was not checked for each is in
 [Layout and OML](../workflow/layout-and-oml.md#exports).
