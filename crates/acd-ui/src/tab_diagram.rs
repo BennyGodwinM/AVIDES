@@ -250,6 +250,10 @@ pub fn buildup(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
             ui.add_space(8.0);
             component_card(ui, b, d.sized.empty, &p);
         }
+        if let Some(st) = &s.stability {
+            ui.add_space(8.0);
+            stability_card(ui, st, &p);
+        }
         ui.add_space(8.0);
         theme::card_frame(ui.ctx()).show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -364,6 +368,46 @@ fn component_card(
                 "Sized empty weight {e:.1} lb: the buildup is {:+.1}% of it.",
                 100.0 * (total / e - 1.0)
             ));
+        }
+    });
+}
+
+/// Static stability card: tail sizing, neutral point, margin, derivatives and range checks.
+fn stability_card(ui: &mut egui::Ui, s: &acd_core::stability::StabilityReport, p: &theme::Pal) {
+    use acd_core::stability::Status;
+    theme::card_frame(ui.ctx()).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        theme::card_title(ui, "Static stability (design level)");
+        theme::caption(
+            ui,
+            "Power-off estimate from the sized wing area; the AVL tool gives a vortex-lattice check.",
+            "buildup.stability",
+        );
+        egui::Grid::new("stability").num_columns(2).spacing([16.0, 5.0]).show(ui, |ui| {
+            let mut row = |k: &str, v: String| {
+                ui.label(k);
+                ui.label(v);
+                ui.end_row();
+            };
+            row("Horizontal tail", format!("{:.2} m2 (Vh {:.2})", s.htail_area, s.htail_volume));
+            row("Vertical tail", format!("{:.2} m2 (Vv {:.3})", s.vtail_area, s.vtail_volume));
+            row("Neutral point", format!("{:.1}% MAC", 100.0 * s.neutral_point_mac));
+            row("CG", format!("{:.1}% MAC", 100.0 * s.cg_mac));
+            row("Static margin", format!("{:.1}% MAC", 100.0 * s.static_margin));
+            row("Aft CG limit", format!("{:.1}% MAC", 100.0 * s.aft_cg_limit_mac));
+            row("Cm_alpha / Cn_beta / Cl_beta", format!("{:.3} / {:.3} / {:.3} per rad", s.cm_alpha, s.cn_beta, s.cl_beta));
+        });
+        ui.add_space(4.0);
+        for c in &s.checks {
+            let (mark, col) = match c.status {
+                Status::Ok => ("ok", p.accent),
+                Status::Warn => ("outside typical range", egui::Color32::from_rgb(230, 170, 40)),
+                Status::Fail => ("FAIL", egui::Color32::from_rgb(220, 80, 80)),
+            };
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(mark).color(col).strong());
+                ui.label(format!("{}: {:.3}", c.name, c.value)).on_hover_text(&c.note);
+            });
         }
     });
 }

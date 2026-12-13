@@ -1,0 +1,5 @@
+# Optional analysis tools (acd_mdo.analysis). Installed by the Windows bundle; the optimizer itself needs only requirements.txt.
+openaerostruct>=2.10
+# pyCycle: the PyPI package named "pycycle" is a different tool. om-pycycle is installed from this commit with
+# `pip install --no-deps` (pure Python, no wheel on PyPI); the bundle script and CI do that separately.
+# om-pycycle @ https://github.com/OpenMDAO/pyCycle/archive/ee7e16126a7a54b5fe35292c53b7eb4e9572620b.zip

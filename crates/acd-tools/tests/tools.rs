@@ -70,6 +70,11 @@ fn golden_decks() {
         (ToolId::Aswing, "wing.asw", "aswing_skeleton.asw"),
         (ToolId::Mbdyn, "wing.mbd", "mbdyn_skeleton.mbd"),
         (ToolId::Dust, "dust.in", "dust_skeleton.in"),
+        (
+            ToolId::Openvsp,
+            "model.vspscript",
+            "openvsp_model.vspscript",
+        ),
     ] {
         let d = tool_for(id).build_deck(&m, &cfg).unwrap();
         let text = &d.files.iter().find(|(n, _)| n == file).unwrap().1;
@@ -529,4 +534,45 @@ awk -v a="$a" 'BEGIN{cl=0.1*a+0.05; cd=0.008+0.045*cl*cl;
         |_, _, _| {}
     )
     .is_err());
+}
+
+#[test]
+fn openvsp_end_to_end_with_fake_vspscript() {
+    let dir = scratch("openvsp");
+    // The fake program checks its arguments and the script, then prints what the real script
+    // would print and writes the exports.
+    let exe = fake(
+        &dir,
+        "vspscript",
+        r#"test "$1" = "-script" || { echo bad args; exit 2; }
+grep -q ComputeCompGeom "$2" || { echo no compgeom; exit 3; }
+echo "ACD_WETTED ACD_Wing_Surf0 30.0"
+echo "ACD_WETTED ACD_HTail_Surf0 5.0"
+echo "ACD_WETTED ACD_Fuselage 15.0"
+echo "ACD_VOLUME ACD_Fuselage 2.0"
+echo fake > model.stp; echo fake > model.stl; echo fake > model.vsp3"#,
+    );
+    let s = settings_with(ToolId::Openvsp, &exe, &dir);
+    let m = model();
+    let r = run_blocking(ToolId::Openvsp, &m, &s, &AtomicBool::new(false), |_| {}).unwrap();
+    assert_eq!(r.extra["wetted_area_wing_m2"], 30.0);
+    assert_eq!(r.extra["wetted_area_total_m2"], 50.0);
+    assert!((r.extra["wetted_area_ratio"] - 50.0 / m.area).abs() < 1e-12);
+    assert!(r.artifacts.iter().any(|p| p.ends_with("model.stp")));
+}
+
+#[test]
+fn openvsp_failed_script_is_reported() {
+    let dir = scratch("openvspfail");
+    let exe = fake(&dir, "vspscript", "echo nothing useful");
+    let s = settings_with(ToolId::Openvsp, &exe, &dir);
+    let e = run_blocking(
+        ToolId::Openvsp,
+        &model(),
+        &s,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(e.to_string().contains("ACD_WETTED"), "{e}");
 }

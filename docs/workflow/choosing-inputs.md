@@ -75,6 +75,14 @@ An ordered list of segments. Each segment multiplies the weight by a fraction.
 | `fixed` | `fraction` | Start, taxi, takeoff, climb, descent, landing: a fixed $W_\text{end}/W_\text{start}$ (often 0.97 to 0.99 each) |
 | `cruise` | `range`, `altitude`, `mach` or `speed`, `sfc` | Breguet range with $L/D$ evaluated at the actual wing loading ([theory](../theory/mission.md)) |
 | `loiter` | `endurance`, `sfc` | Breguet endurance at maximum $L/D$ |
+| `climb` | `mach` | Climb and accelerate from Mach 0.1 to `mach`: Raymer Eqs. 6.9 and 6.10 ($1.0065-0.0325M$ subsonic, $0.991-0.007M-0.01M^2$ supersonic) |
+| `combat` | `duration`, `thrust_ratio`, `sfc` | Constant thrust-to-weight burn: $W_\text{end}/W_\text{start}=\exp(-c\,(T/W)\,t)$ |
+| `hover` | `duration`, `thrust_ratio` (1), `sfc` | Same burn law with thrust equal to weight, for VTOL |
+
+In the Editor, the Mission card has a palette of one-click segment presets (Takeoff, Climb, Cruise,
+Loiter, Combat, Hover, Descent, Landing), rows reorder by dragging the `::` handle, and a profile
+sketch under the list shows the altitude of each segment. Dropped stores and refuelling are not
+modelled: the payload is carried for the whole mission.
 
 `sfc` is the thrust-specific fuel consumption in 1/h (pounds of fuel per pound of thrust per hour).
 For a propeller aircraft enter the equivalent TSFC at the segment's speed: $c_p V/\eta$, where

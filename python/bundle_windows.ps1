@@ -32,7 +32,11 @@ $site = Join-Path $py "Lib\site-packages"
 New-Item -ItemType Directory -Force $site | Out-Null
 python -m pip install --disable-pip-version-check --no-warn-script-location --only-binary=:all: `
     --python-version ($PythonVersion -replace '^(\d+)\.(\d+).*', '$1$2') --platform win_amd64 `
-    --target $site -r (Join-Path $root "python\requirements.txt")
+    --target $site -r (Join-Path $root "python\requirements.txt") -r (Join-Path $root "python\requirements-analysis.txt")
+
+# pyCycle (om-pycycle) is pure Python and not on PyPI: install the pinned source archive without its dependencies.
+python -m pip install --disable-pip-version-check --no-warn-script-location --no-deps --target $site https://github.com/OpenMDAO/pyCycle/archive/ee7e16126a7a54b5fe35292c53b7eb4e9572620b.zip
+if ($LASTEXITCODE -ne 0) { throw "could not install om-pycycle" }
 
 # Ship the engine package itself.
 $eng = Join-Path $Dest "engine"

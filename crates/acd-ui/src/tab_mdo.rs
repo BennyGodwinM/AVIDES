@@ -71,6 +71,8 @@ pub struct State {
     doctor_busy: bool,
     // options
     optimizer: usize,
+    /// 0 = OpenMDAO (Python), 1 = native Rust optimizer (falls back to Python when it cannot run the problem).
+    engine_mode: usize,
     objective: usize,
     multistart: u32,
     tol_exp: f64,
@@ -131,6 +133,7 @@ impl Default for State {
             doctor: None,
             doctor_busy: false,
             optimizer: 0,
+            engine_mode: 0,
             objective: 0,
             multistart: 0,
             tol_exp: -10.0,
@@ -181,6 +184,7 @@ impl State {
     /// The `[mdo]` options object sent to the engine (only keys the engine knows).
     fn options_json(&self) -> Value {
         let mut o = json!({
+            "engine": if self.engine_mode == 1 { "native" } else { "python" },
             "optimizer": OPTIMIZERS[self.optimizer],
             "objective": OBJECTIVES[self.objective].0,
             "tol": 10f64.powf(self.tol_exp),
@@ -527,6 +531,16 @@ fn options_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         });
     ui.add_space(4.0);
     egui::Grid::new("mdo_opts").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
+        ui.label("Engine");
+        egui::ComboBox::from_id_salt("mdo_engine")
+            .selected_text(if state.engine_mode == 1 { "Native Rust (no Python)" } else { "OpenMDAO (Python)" })
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut state.engine_mode, 0, "OpenMDAO (Python)");
+                ui.selectable_value(&mut state.engine_mode, 1, "Native Rust (no Python)");
+            })
+            .response
+            .on_hover_text("Native: built-in SLSQP, starts instantly and needs no Python. Handles W/S, loading, weight/area/thrust/cost objectives, multistart and numeric design variables; anything else (Pareto, parametric, wing geometry, other optimizers) automatically runs on OpenMDAO.");
+        ui.end_row();
         ui.label("Optimizer");
         egui::ComboBox::from_id_salt("mdo_opt").selected_text(OPTIMIZERS[state.optimizer]).show_ui(ui, |ui| {
             for (i, o) in OPTIMIZERS.iter().enumerate() {
@@ -785,6 +799,16 @@ fn result_view(r: &Value, state: &State, ui: &mut egui::Ui, u: UnitSystem) {
         }
         ui.label(format!("{:.1} s wall", state.result_seconds));
     });
+    if r.get("engine").and_then(Value::as_str) == Some("native") {
+        ui.label(RichText::new("Solved by the native Rust optimizer (no Python).").weak());
+    } else if let Some(why) = r.get("native_fallback").and_then(Value::as_str) {
+        ui.label(
+            RichText::new(format!(
+                "Ran on OpenMDAO: the native optimizer cannot do this yet ({why})."
+            ))
+            .weak(),
+        );
+    }
     if let Some(t) = r.get("summary_text").and_then(Value::as_str) {
         egui::CollapsingHeader::new("Engine summary")
             .default_open(true)
@@ -1193,6 +1217,10 @@ mod tests {
         let mut s = State::default();
         let o = s.options_json();
         assert_eq!(o["optimizer"], "SLSQP");
+        assert_eq!(o["engine"], "python");
+        s.engine_mode = 1;
+        assert_eq!(s.options_json()["engine"], "native");
+        s.engine_mode = 0;
         assert_eq!(o["multistart"], 0);
         assert!(o.get("pareto").is_none() && o.get("parametric").is_none());
         s.pareto = true;

@@ -128,3 +128,14 @@ ws_min = "30 psf"
 ws_max = "110 psf"
 n_ws = 400
 n_loading = 100
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "twin_turboprop"
+aspect_ratio = 10.0
+taper = 0.45
+sweep_quarter_deg = 0
+dihedral_deg = 2
+mach = 0.3
+cg_mac = 0.44

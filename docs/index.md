@@ -132,7 +132,10 @@ examples/index
 
 reference/index
 external-tools/index
+analysis-tools
 military-requirements
+propeller
+propeller-validation
 ```
 
 ```{toctree}
@@ -140,6 +143,7 @@ military-requirements
 :caption: Project
 
 development/status
+ipad
 research-brief
 development/building-the-docs
 development/contributing

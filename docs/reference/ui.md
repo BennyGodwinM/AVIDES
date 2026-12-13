@@ -16,7 +16,7 @@ The [tour](../getting-started/tour.md) explains the window; this page is the com
 
 | Control | Effect |
 |---|---|
-| Path box, **Load**, **Save** | Load the project at the typed path; save the project as currently set |
+| Path box, **Load**, **Save**, **Import model…** | Load the project at the typed path; save the project as currently set; import an AVL, OpenVSP or XFLR5 model as a starter project |
 | **Reset** | Reload the bundled fighter |
 | **New from class** | Replace the project by an aircraft-class preset |
 | **Units** | SI or Imperial display |

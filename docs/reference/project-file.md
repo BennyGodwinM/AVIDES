@@ -56,6 +56,9 @@ The bundled projects (`examples\fighter.toml`, `turboprop_trainer.toml`, `tactic
 | `fixed` | `name`, `fraction` |
 | `cruise` | `name`, `range`, `altitude`, `mach` or `speed`, `sfc` |
 | `loiter` | `name`, `endurance`, `sfc` |
+| `climb` | `name`, `mach` |
+| `combat` | `name`, `duration`, `thrust_ratio`, `sfc` |
+| `hover` | `name`, `duration`, `thrust_ratio` (default 1), `sfc` |
 
 `sfc` is thrust-specific fuel consumption in 1/h (or `"lb/lbf/h"`, equivalent); see
 [Mission and fuel](../theory/mission.md). The mission may be empty; then the fuel fraction is zero.
@@ -120,6 +123,45 @@ See [Layouts and lift systems](../theory/layouts.md) and `examples/layout_*.toml
 
 See [Weight models](../theory/weights.md) and `examples/weights_*.toml`. The custom kinds take your own regression constants.
 
+## `[loads]` (optional)
+
+Flight loads: the V-n (maneuver and gust) envelope at the sized design point, from `acd loads project.toml [--json f]`. Never changes the sizing.
+
+| Key | Meaning |
+|---|---|
+| `vc_eas_ms` | Design cruise speed VC, equivalent airspeed in m/s (required) |
+| `category` | `ga_normal`, `ga_utility`, `ga_aerobatic`, `transport` (default), `strategic_bomber`, `tactical_bomber`, `fighter`: default limit load factors (Raymer Table 14.2) |
+| `n_max`, `n_min` | Limit load factors, overriding the category (n_min is negative) |
+| `vd_eas_ms` | Dive speed VD (default 1.4 VC) |
+| `cl_alpha_per_rad`, `aspect_ratio` | Lift-curve slope (default 5.0) and aspect ratio (default 8), for the gust alleviation factor Kg |
+| `gust`, `gust_altitude_m` | `far` (66/50/25 ft/s at VB/VC/VD, FAR 23.333(c), reduced above 20,000 ft) or `raymer` (30 ft/s falling to 15 at VD); gust altitude |
+| `negative_clmax_ratio` | Negative CLmax over positive (default 0.8) |
+
+Outputs: VS, VA, VB, VC, VD, Kg, gust load factor increments, limit and ultimate (1.5 x limit) load factors and which case drives. Rigid, quasi-steady, one lift-curve slope: a first look, not a certification loads analysis. See `examples/loads_light.toml`.
+
+## `[installation]` (optional)
+
+Propulsion integration first look, report only (jets); read by `acd install`. Keys: `engines`, `bleed_fraction`, `c_bleed`, `power_extraction_fraction`, an `[installation.inlet]` and `[installation.nozzle]` table, an optional `[installation.engine]` reference engine to scale, and `[[installation.conditions]]` flight conditions (default: sea-level static and Mach 0.8 at 11 km). It never affects sizing. Example: `crates/acd-core/tests/data/installation_fighter.toml`.
+
+## `[subsystems]` (optional)
+
+Subsystems first look, report only; read by `acd subsystems`. Keys: `mtow_kg` (default: the sized takeoff mass), `engines`, `weight_basis` (`transport` or `ga`), and an optional `[subsystems.fuel]` table with `kind` (`avgas`, `jet_a1`, `jp4`, `jp5`, `jp8`, `jp10`), `density_kg_m3`, `fuel_mass_kg` (default: the sized fuel), `trapped_fraction`, `expansion_fraction`, `max_fuel_flow_kg_s`, `loading`, and `[[subsystems.fuel.tanks]]` (`name`, `kind` of `wing_integral`, `wing_bladder`, `fuselage_integral` or `fuselage_bladder`, `volume_m3`, `x_cg_m`, `burn_group`). `[subsystems.electrical]` takes loads in VA by flight phase (`[[subsystems.electrical.loads]]`, with `essential`), `generator_kva`, `routing_length_m` and `avionics_weight_kg`, and reports peak and essential load, generators and battery needed, and system weight. `[subsystems.hydraulics]` takes `pressure_mpa`, `pumps`, `design_mach`, `k_h` and `[[subsystems.hydraulics.loads]]` (`flow_l_min`, optional `phases`). It never affects sizing. Example: `examples/subsystems_light_twin.toml`.
+
+## `[stability]` (optional)
+
+Design-level static stability and tail sizing, reported with the design point (CLI, report, PDF, XLSX, `stability.csv`, Diagram tab). Never changes the sizing.
+
+| Key | Meaning |
+|---|---|
+| `class` | `ga_single` (default), `ga_twin`, `sailplane`, `homebuilt`, `agricultural`, `twin_turboprop`, `flying_boat`, `jet_trainer`, `jet_fighter`, `military_cargo`, `jet_transport`: picks the typical tail volume coefficients (Raymer Table 6.4) and the static margin band |
+| `aspect_ratio`, `taper`, `sweep_quarter_deg`, `dihedral_deg`, `mach` | Wing geometry for the lift slope and the dihedral effect |
+| `htail_volume`, `vtail_volume` | Tail volume coefficients; 0 takes the class value |
+| `htail_aspect_ratio`, `vtail_aspect_ratio`, `tail_sweep_quarter_deg`, `tail_efficiency` | Tail lift slopes and dynamic pressure ratio |
+| `fuselage_length_m`, `fuselage_diameter_m`, `tail_arm_fuselage_frac` | Fuselage (0 derives from the span) and tail arm over fuselage length (Raymer: 0.6 front propeller, 0.5 to 0.55 wing engines, 0.45 to 0.5 aft engines) |
+| `wing_ac_mac`, `cg_mac` | Wing aerodynamic centre and CG as fractions of the MAC |
+
+Outputs: tail areas, neutral point, static margin, aft CG limit, Cm_alpha, Cn_beta, Cl_beta, and checks against textbook ranges. See [Static stability](../workflow/stability.md) and `examples/stability_light.toml`.
+
 ## Optional tables for higher fidelity
 
 | Table | Purpose |
@@ -127,6 +169,8 @@ See [Weight models](../theory/weights.md) and `examples/weights_*.toml`. The cus
 | `[aero_buildup]` | Component drag buildup (skin friction, form factors, Oswald efficiency, Korn wave drag) that replaces `aero.cd0` and `aero.k1`. See [Optimization](../theory/optimization.md) |
 | `[aero_cfd]` | `cd0`, `k1`, optional `cl_alpha_per_deg` and `source` from the SU2 tool, used as the sizing polar; `[aero_cfd.surrogate]` is the response surface the optimizer uses when wing geometry varies. See [External tools](../external-tools/index.md) |
 | `[component_weights]` | `method`, `from_sizing` and `[component_weights.inputs]`: component weight buildups (Raymer general aviation, transport and fighter, Roskam Part V, Torenbeek, Nicolai) in the solve, shown as a grouped table in `acd run` and on the Buildup tab |
+| `[survivability]` | Radar cross-section first look from simple shapes (fuselage, fins, edges, inlets) with shaping and RAM credits, detection range scaling as the fourth root of RCS; `[survivability.ir]` adds a band IR intensity (range scales as the square root). Report only: it never changes sizing |
+| `[[stores]]` and `[store_options]` | Weapons and external stores (`name`, `count`, `mass`, `length`, `diameter`, `carriage` internal or external). Gives internal bay length, width, height and volume, external drag area and the CD0 increment (printed, not applied), and total store mass. Built-in public dimensions for AIM-9X, AIM-120C, Mk-82, GBU-12 and JDAM. See `examples/military_extras_fighter.toml` |
 | `[mdo.cost]` | Inputs of the cost objective: quantity, flight-test aircraft, wrap rates, engine and avionics cost, material factor. Edit them in the Editor's "Program cost" section |
 
 ## `[tools]` (optional)

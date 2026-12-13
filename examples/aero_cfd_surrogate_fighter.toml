@@ -150,3 +150,14 @@ hi = [8.0, 55.0, 0.12]
 # terms: 1, u1, u2, u3, u1^2, u2^2, u3^2, u1u2, u1u3, u2u3 with u = 2 (x - lo) / (hi - lo) - 1
 cd0_coeffs = [0.020, 0.0, 0.001, 0.002, 0.0, 0.0, 0.0005, 0.0, 0.0, 0.0]
 k1_coeffs = [0.12, -0.04, 0.01, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "jet_fighter"
+aspect_ratio = 3.2
+taper = 0.25
+sweep_quarter_deg = 40
+dihedral_deg = 3
+mach = 0.85
+cg_mac = 0.29
