@@ -44,10 +44,10 @@ How each stage got there:
   Table 6.4 value of 0.09, because the fin's own arm is a little shorter than the horizontal tail's.
 * **Fuel.** 757 kg at 800 kg/m³ plus 3 % is 0.975 m³; the wing tank holds only 0.326 m³ of it (a 5 % thick, low-aspect-ratio wing), so
   0.649 m³ is in a fuselage tank.
-* **Balance.** The wing root leading edge lands at 5.06 m (49 % of the length). The neutral point is at 6.09 m, the aft CG at
-  5.97 m: the static margin is 5.8 % of the 2.06 m MAC. The target was 5 %. The wing was placed for 5 %, and the final
-  figure is evaluated again after the area rule narrowed the fuselage (which moves the neutral point), so the two differ by 0.8 points.
-  The forward CG (empty with crew and with fuel) is 16.7 % margin, so the CG range is only 0.23 m.
+* **Balance.** The wing root leading edge lands at 5.00 m (49 % of the length). The neutral point is at 6.04 m, the aft CG at
+  5.93 m: the static margin is 5.0 % of the 2.06 m MAC, the 5 % target. The wing position is found with the area-rule waist
+  already applied to the fuselage (the waist moves the neutral point), so the final figure matches the target.
+  The forward CG (empty with crew and with fuel) is 15.2 % margin, so the CG range is only 0.21 m.
 * **Area rule.** Applied because the dash Mach is 1.2: the fuselage is waisted to the 80 % limit of the section area
   (the minimum scale is 0.800, the clamp), and the rms deviation from the Sears-Haack body is still 15 % of the peak
   area. The waist limit is reached and the match is still loose: the layout is a first-look contour, not a tuned area distribution.
@@ -101,8 +101,8 @@ the wide CG range: that comes from the payload position, not the class.
 
 ## What to learn from it
 
-* The fighter shows a layout in which every check passes; the 0.8-point static-margin difference and the area-rule
-  clamp are what a "pass" looks like at this fidelity.
+* The fighter shows a layout in which every check passes, with the static margin on its target; the area-rule
+  clamp is what a "pass" looks like at this fidelity.
 * The airlifter shows the layout doing its job as a check: the sizing result is fine, the geometry that comes out of
   it has a CG problem that the sizing could not see.
 * Both are first guesses. Use `[oml]` overrides ([reference](../../reference/oml-table.md)) to explore a different wing

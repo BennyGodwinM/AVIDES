@@ -10,13 +10,13 @@ fn run(file: &str) -> Design {
     design(&inp)
 }
 
-/// Static margin met (the area rule of the supersonic examples moves it a little after the
-/// solve), finite meshes, no fallback note.
+/// Static margin met (the wing is placed with the area-rule waist already applied), finite
+/// meshes, no fallback note.
 fn common(d: &Design) {
     let s = &d.report.stability;
     assert!(s.margin_aft.is_finite());
     assert!(
-        (s.margin_aft - s.target_margin).abs() < 0.03,
+        (s.margin_aft - s.target_margin).abs() < 0.003,
         "static margin {} vs target {}",
         s.margin_aft,
         s.target_margin
@@ -72,6 +72,20 @@ fn blended_wing_body() {
     let fus = d.airframe.fuselage().unwrap();
     assert!(fus.max_width() <= 2.0 * w.sections[1].y + 1e-9);
     assert!(fus.max_height() <= tc0 * c0 + 1e-9);
+    // The cabin and bay volume fits the centre body (no "too narrow" note), the gear checks hold.
+    assert!(
+        d.report.notes.iter().all(|n| !n.contains("too narrow")),
+        "{:?}",
+        d.report.notes
+    );
+    // The shaped fuselage holds about three quarters of the gross prism the plan fits.
+    assert!(fus.volume() > 230.0, "{}", fus.volume());
+    let g = &d.report.gear;
+    assert!(g.overturn_deg <= 63.0 && g.tipback_deg >= 15.0, "{g:?}");
+    assert!(
+        g.nose_load_aft_cg > 0.08 && g.nose_load_aft_cg < 0.20,
+        "{g:?}"
+    );
     // Fins at the tips.
     let fins = d
         .airframe

@@ -42,6 +42,7 @@ def main() -> int:
     GEN.mkdir(parents=True)
 
     run([acd, "--help"], GEN / "cli" / "acd-help.txt")
+    for sub in ("run", "check", "example", "pareto", "trade", "classes", "new", "tools", "mdo", "engine"):
     for sub in ("run", "check", "example", "pareto", "classes", "new", "tools", "oml", "mdo", "engine"):
         run([acd, sub, "--help"], GEN / "cli" / f"acd-{sub}-help.txt")
     run([mdo, "--help"], GEN / "cli" / "acd-mdo-help.txt")

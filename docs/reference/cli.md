@@ -132,6 +132,20 @@ $ acd trades doe      project.toml --var ID:LO:HI:LEVELS ... --sampling grid|lhs
 ```
 
 All subcommands take `--format table|csv|json`, `--out FILE` and `--si`.
+
+(cli-acd-trade)=
+### `acd trade`
+
+```{literalinclude} /_generated/cli/acd-trade-help.txt
+:language: text
+```
+
+Requirements trades: re-solves the project with one requirement changed at a time and reports the cost in takeoff weight, fuel, wing area, thrust and cost. With no `--vary` it ranks every requirement the project has by its effect on takeoff weight. See [Requirements trades](../workflow/requirements-trades.md).
+
+```console
+$ acd trade examples/fighter.toml --vary range=300:900:5 --out trade
+```
+
 (cli-acd-uncertainty)=
 ### `acd uncertainty`
 
@@ -281,7 +295,7 @@ what was ignored go to stderr. The OpenVSP and XFLR5 importers are experimental.
 ### `acd oml`
 
 ```text
-acd oml <project.toml> --out DIR [--class C] [--formats stl,step,iges,svg,vspscript,json,md] [--guided]
+acd oml <project.toml> --out DIR [--class C] [--formats stl,step,step-smooth,iges,svg,vsp3,vspscript,json,md] [--guided]
 ```
 
 ```{literalinclude} /_generated/cli/acd-oml-help.txt
@@ -289,13 +303,14 @@ acd oml <project.toml> --out DIR [--class C] [--formats stl,step,iges,svg,vspscr
 ```
 
 Solves the project, lays out an airframe from the result (wing, tails, fuselage, engines, gear, balance, area rule) and
-writes the model files into `DIR`. `--formats` picks from the available model formats (`stl`, `step`, `iges`, `svg`, `vspscript`, plus the report
+writes the model files into `DIR`. `--formats` picks from the available model formats (`stl`, `step`, `step-smooth`, `iges`, `svg`, `vsp3`, `vspscript`, plus the report
 formats `json` and `md`); the default is all of them. `oml-report.json` and `oml-report.md` are always written and hold
 every parameter with its source, the notes, the centre-of-gravity cases, static margin, gear, fuel volume and area-rule
 check. `--class` takes a snake_case class id (for example `jet_fighter`, `ga_twin`, `uav_male`) and wins over `[oml] class`.
 `--guided` also prints the parameter walkthrough. Layout overrides go in the project's [`[oml]` table](oml-table.md).
-The SVG, STEP, IGES and OpenVSP exports of the crate are not options of the command yet; see
-[Layout and OML](../workflow/layout-and-oml.md).
+`step-smooth` writes `airframe_smooth.step` (B-spline and analytic surfaces instead of triangles) and `vsp3` writes
+`airframe.vsp3` for OpenVSP; what was and was not checked for each is in
+[Layout and OML](../workflow/layout-and-oml.md#exports).
 
 :::{admonition} Versioning
 `acd snapshot` (save, list, show, restore, delete, rename, tag, resolve) and `acd diff` are described on [Versions and comparison](../workflow/versions.md).
