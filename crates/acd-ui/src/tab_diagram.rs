@@ -5,7 +5,7 @@ use acd_core::methods::Method;
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::Solution;
 use eframe::egui::{self, Color32};
-use egui_plot::{Legend, Line, LineStyle, Plot, PlotPoints, Points, VLine};
+use egui_plot::{Line, LineStyle, Plot, PlotPoints, Points, VLine};
 
 pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem) {
     let Some((_, s0)) = results.first() else {
@@ -19,10 +19,19 @@ pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
     );
     let k = u.show(Dim::WingLoading, 1.0).0;
     let (_, unit) = u.show(Dim::WingLoading, 1.0);
+    let mut chips: Vec<(String, Color32)> = s0
+        .constraint_names
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.clone(), theme::series_color(i)))
+        .collect();
+    chips.push(("feasible above".into(), p.good));
+    chips.push(("design point".into(), p.warn));
+    theme::legend_row(ui, &chips);
+    ui.add_space(4.0);
     theme::plot_scope(ui, |ui| {
         Plot::new("diagram")
             .grid_spacing(36.0..=360.0)
-            .legend(Legend::default().position(egui_plot::Corner::LeftBottom))
             .x_axis_label(format!("W/S ({unit})"))
             .y_axis_label(s0.axis_label.clone())
             .include_y(0.0)
@@ -47,7 +56,12 @@ pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
                             .collect();
                         let mut l = Line::new(format!("{name}{tag}"), PlotPoints::from(pts))
                             .color(theme::series_color(i))
-                            .width(1.6_f32);
+                            .style(theme::series_style(i))
+                            .width(if theme::access().patterns {
+                                2.2_f32
+                            } else {
+                                1.6_f32
+                            });
                         if mi > 0 {
                             l = l.style(LineStyle::dashed_dense());
                         }

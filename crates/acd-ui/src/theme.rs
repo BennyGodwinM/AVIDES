@@ -29,6 +29,24 @@ pub struct Pal {
 }
 
 pub fn palette(dark: bool) -> Pal {
+    let mut p = base_palette(dark);
+    if access().high_contrast {
+        if dark {
+            p.text = Color32::WHITE;
+            p.dim = Color32::from_rgb(0xc4, 0xc4, 0xc4);
+            p.border = Color32::from_rgb(0x6a, 0x6a, 0x6a);
+            p.accent = Color32::from_rgb(0x8c, 0xbf, 0xff);
+        } else {
+            p.text = Color32::BLACK;
+            p.dim = Color32::from_rgb(0x30, 0x30, 0x30);
+            p.border = Color32::from_rgb(0x70, 0x70, 0x70);
+            p.accent = Color32::from_rgb(0x0b, 0x3d, 0xa8);
+        }
+    }
+    p
+}
+
+fn base_palette(dark: bool) -> Pal {
     if dark {
         // OLED: true #000 canvas, neutral grey raised surfaces, one restrained blue accent.
         Pal {
@@ -66,8 +84,72 @@ pub fn pal(ctx: &Context) -> Pal {
     palette(ctx.style().visuals.dark_mode)
 }
 
-/// Categorical plot colours shared by every tab (readable on both backgrounds).
-const SERIES: [Color32; 8] = [
+/// Colour-vision modes for plot series. Deuteranopia and protanopia share the Okabe-Ito set (designed to stay
+/// distinguishable for red-green deficiencies); tritanopia gets a set that avoids blue/green and yellow/violet pairs.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Cvd {
+    #[default]
+    Standard,
+    Deuteranopia,
+    Protanopia,
+    Tritanopia,
+}
+
+impl Cvd {
+    pub const ALL: [Cvd; 4] = [
+        Cvd::Standard,
+        Cvd::Deuteranopia,
+        Cvd::Protanopia,
+        Cvd::Tritanopia,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            Cvd::Standard => "Standard",
+            Cvd::Deuteranopia => "Deuteranopia-safe",
+            Cvd::Protanopia => "Protanopia-safe",
+            Cvd::Tritanopia => "Tritanopia-safe",
+        }
+    }
+}
+
+/// Accessibility preferences. Read by every tab through the palette and series helpers.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Access {
+    pub cvd: Cvd,
+    /// Also separate plot series by line pattern, so colour is never the only cue.
+    pub patterns: bool,
+    pub high_contrast: bool,
+    /// UI zoom, 0.8..=1.6.
+    pub text_scale: f32,
+}
+
+impl Default for Access {
+    fn default() -> Self {
+        Access {
+            cvd: Cvd::Standard,
+            patterns: false,
+            high_contrast: false,
+            text_scale: 1.0,
+        }
+    }
+}
+
+static ACCESS: std::sync::Mutex<Access> = std::sync::Mutex::new(Access {
+    cvd: Cvd::Standard,
+    patterns: false,
+    high_contrast: false,
+    text_scale: 1.0,
+});
+
+pub fn access() -> Access {
+    *ACCESS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub fn set_access(a: Access) {
+    *ACCESS.lock().unwrap_or_else(|e| e.into_inner()) = a;
+}
+
+const STANDARD: [Color32; 8] = [
     Color32::from_rgb(0x4e, 0x8c, 0xf5),
     Color32::from_rgb(0xf2, 0x8e, 0x2b),
     Color32::from_rgb(0x3f, 0xb2, 0x7a),
@@ -77,9 +159,98 @@ const SERIES: [Color32; 8] = [
     Color32::from_rgb(0xd9, 0xb3, 0x2f),
     Color32::from_rgb(0x9c, 0x75, 0x5f),
 ];
+/// Okabe and Ito (2008), lightened where needed for black backgrounds.
+const OKABE_ITO: [Color32; 8] = [
+    Color32::from_rgb(0x56, 0xb4, 0xe9),
+    Color32::from_rgb(0xe6, 0x9f, 0x00),
+    Color32::from_rgb(0x00, 0x9e, 0x73),
+    Color32::from_rgb(0xf0, 0xe4, 0x42),
+    Color32::from_rgb(0xd5, 0x5e, 0x00),
+    Color32::from_rgb(0xcc, 0x79, 0xa7),
+    Color32::from_rgb(0x4a, 0x7f, 0xd8),
+    Color32::from_rgb(0xbb, 0xbb, 0xbb),
+];
+const TRITAN: [Color32; 8] = [
+    Color32::from_rgb(0xe8, 0x4a, 0x5f),
+    Color32::from_rgb(0x10, 0xb0, 0xb0),
+    Color32::from_rgb(0xf4, 0xa2, 0x61),
+    Color32::from_rgb(0xe0, 0xe0, 0xe0),
+    Color32::from_rgb(0xc2, 0x2f, 0x9b),
+    Color32::from_rgb(0x7a, 0x86, 0xa0),
+    Color32::from_rgb(0xff, 0xd1, 0x66),
+    Color32::from_rgb(0x8a, 0x3a, 0x3a),
+];
 
 pub fn series_color(i: usize) -> Color32 {
-    SERIES[i % SERIES.len()]
+    let set = match access().cvd {
+        Cvd::Standard => &STANDARD,
+        Cvd::Deuteranopia | Cvd::Protanopia => &OKABE_ITO,
+        Cvd::Tritanopia => &TRITAN,
+    };
+    set[i % set.len()]
+}
+
+/// Line pattern for series `i`; solid unless pattern cues are on.
+pub fn series_style(i: usize) -> egui_plot::LineStyle {
+    use egui_plot::LineStyle as L;
+    if !access().patterns {
+        return L::Solid;
+    }
+    match i % 5 {
+        0 => L::Solid,
+        1 => L::dashed_loose(),
+        2 => L::dotted_dense(),
+        3 => L::dashed_dense(),
+        _ => L::dotted_loose(),
+    }
+}
+
+pub fn parse_access(text: &str) -> Access {
+    let mut a = Access::default();
+    for l in text.lines() {
+        let Some((k, v)) = l.split_once('=') else {
+            continue;
+        };
+        match (k.trim(), v.trim()) {
+            ("cvd", v) => {
+                a.cvd = Cvd::ALL
+                    .into_iter()
+                    .find(|c| format!("{c:?}") == v)
+                    .unwrap_or_default()
+            }
+            ("patterns", v) => a.patterns = v == "true",
+            ("high_contrast", v) => a.high_contrast = v == "true",
+            ("text_scale", v) => a.text_scale = v.parse::<f32>().unwrap_or(1.0).clamp(0.8, 1.6),
+            _ => {}
+        }
+    }
+    a
+}
+
+fn access_file() -> Option<PathBuf> {
+    config_file().map(|f| f.with_file_name("access.txt"))
+}
+
+pub fn load_access() -> Access {
+    access_file()
+        .and_then(|f| std::fs::read_to_string(f).ok())
+        .map(|t| parse_access(&t))
+        .unwrap_or_default()
+}
+
+pub fn save_access(a: &Access) {
+    if let Some(f) = access_file() {
+        if let Some(d) = f.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let _ = std::fs::write(
+            f,
+            format!(
+                "cvd={:?}\npatterns={}\nhigh_contrast={}\ntext_scale={}\n",
+                a.cvd, a.patterns, a.high_contrast, a.text_scale
+            ),
+        );
+    }
 }
 
 /// Apply fonts, spacing and colours at startup and when the light/dark choice changes.
@@ -148,7 +319,12 @@ pub fn apply(ctx: &Context, dark: bool) {
     ] {
         x.corner_radius = r;
     }
+    if access().high_contrast {
+        v.selection.stroke = Stroke::new(2.5_f32, p.accent);
+        v.widgets.hovered.bg_stroke = Stroke::new(1.5_f32, p.text);
+    }
     ctx.set_visuals(v);
+    ctx.set_zoom_factor(access().text_scale);
 
     ctx.style_mut(|s| {
         s.spacing.item_spacing = vec2(8.0, 6.0);
@@ -363,6 +539,52 @@ pub fn caption(ui: &mut Ui, text: &str, topic: &str) {
     ui.horizontal_wrapped(|ui| {
         ui.label(egui::RichText::new(text).small().weak());
         crate::help::tip(ui, topic);
+    });
+}
+
+/// Component layer: a titled card spanning the available width. Use for every grouped block of content.
+pub fn card<R>(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    card_frame(ui.ctx())
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            if !title.is_empty() {
+                card_title(ui, title);
+                ui.add_space(6.0);
+            }
+            add(ui)
+        })
+        .inner
+}
+
+/// Component layer: the single primary action of a view (accent fill, dark label).
+pub fn primary_button(ui: &mut Ui, text: &str, enabled: bool) -> egui::Response {
+    let p = pal(ui.ctx());
+    let fg = if ui.visuals().dark_mode {
+        Color32::BLACK
+    } else {
+        Color32::WHITE
+    };
+    ui.add_enabled(
+        enabled,
+        egui::Button::new(egui::RichText::new(text).color(fg).strong())
+            .fill(p.accent)
+            .min_size(vec2(120.0, 28.0)),
+    )
+}
+
+/// Component layer: legend chips (dot + name) laid out in a wrapping row, for plots whose in-plot legend would cover data.
+pub fn legend_row(ui: &mut Ui, items: &[(String, Color32)]) {
+    let p = pal(ui.ctx());
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 14.0;
+        for (name, c) in items {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 5.0;
+                let (r, _) = ui.allocate_exact_size(vec2(9.0, 9.0), egui::Sense::hover());
+                ui.painter().circle_filled(r.center(), 4.0, *c);
+                ui.label(egui::RichText::new(name).small().color(p.dim));
+            });
+        }
     });
 }
 

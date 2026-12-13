@@ -23,3 +23,11 @@ Tokens live in `crates/acd-ui/src/theme.rs` (`palette`, `apply`, `RADIUS`, `DUR`
 - The quick-controls sidebar appears only on live tabs (Overview, Diagram, 3D surface, Buildup, Trade study); form tabs (Editor, Requirements, OpenMDAO, Tools, Reports) use the full width.
 - Plots: quiet grid, series colours from `series_color`, legends never overlap data.
 - Screenshots for review: `tools/ui-shots.sh <outdir>`.
+
+## Accessibility
+Preferences live in `theme::Access` (saved to `<config>/acd/access.txt`) and are opened from the **Aa** button in the top bar. Every plot takes its colours from `theme::series_color` and line patterns from `theme::series_style`, so new plots inherit them.
+- Colour-vision modes: Standard, Deuteranopia-safe and Protanopia-safe (Okabe-Ito), Tritanopia-safe.
+- Line patterns: optional dashed/dotted cues so colour is never the only signal.
+- High contrast: pure text, brighter borders and accent, thicker focus ring.
+- Text and UI size: 0.8 to 1.6 zoom.
+- Keyboard: Tab / Shift+Tab move focus, Space or Enter activates, arrows adjust sliders.

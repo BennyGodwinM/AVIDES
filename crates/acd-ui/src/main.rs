@@ -132,6 +132,7 @@ struct App {
     help: help::State,
     dark: bool,
     sidebar_open: bool,
+    access_open: bool,
     tab_since: f64,
     solve_started: Option<std::time::Instant>,
     fps: Option<(std::time::Instant, u32)>,
@@ -161,6 +162,7 @@ impl App {
             Ok("dark") => true,
             _ => theme::load_pref().unwrap_or(true),
         };
+        theme::set_access(theme::load_access());
         theme::apply(&cc.egui_ctx, dark);
         App {
             units: project.units,
@@ -187,6 +189,7 @@ impl App {
             editor: Default::default(),
             help: Default::default(),
             dark,
+            access_open: false,
             sidebar_open: std::env::var_os("ACD_NO_SIDEBAR").is_none(),
             tab_since: f64::NEG_INFINITY,
             solve_started: None,
@@ -473,6 +476,46 @@ impl App {
         }
     }
 
+    fn access_window(&mut self, ctx: &egui::Context) {
+        if !self.access_open {
+            return;
+        }
+        let mut a = theme::access();
+        let before = a;
+        let mut open = true;
+        egui::Window::new("Accessibility")
+            .open(&mut open)
+            .anchor(egui::Align2::RIGHT_TOP, [-12.0, 56.0])
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                ui.label(RichText::new("Plot colours").strong());
+                for c in theme::Cvd::ALL {
+                    ui.radio_value(&mut a.cvd, c, c.label());
+                }
+                ui.checkbox(&mut a.patterns, "Also use line patterns (colour is never the only cue)");
+                ui.separator();
+                ui.checkbox(&mut a.high_contrast, "High contrast");
+                ui.horizontal(|ui| {
+                    ui.label("Text and UI size");
+                    ui.add(egui::Slider::new(&mut a.text_scale, 0.8..=1.6).fixed_decimals(2));
+                });
+                if ui.button("Reset").clicked() {
+                    a = theme::Access::default();
+                }
+                ui.separator();
+                ui.label(RichText::new("Keyboard: Tab / Shift+Tab move focus, Space or Enter activates, arrows adjust sliders.").small().weak());
+            });
+        if !open {
+            self.access_open = false;
+        }
+        if a != before {
+            theme::set_access(a);
+            theme::save_access(&a);
+            theme::apply(ctx, self.dark);
+        }
+    }
+
     fn set_dark(&mut self, ctx: &egui::Context, dark: bool) {
         self.dark = dark;
         theme::apply(ctx, dark);
@@ -554,6 +597,15 @@ impl App {
                             .clicked()
                         {
                             self.help.open = !self.help.open;
+                        }
+                        if ui
+                            .add(egui::Button::new("Aa").min_size(vec2(26.0, 26.0)))
+                            .on_hover_text(
+                                "Accessibility: colour-blind palettes, contrast, text size",
+                            )
+                            .clicked()
+                        {
+                            self.access_open = !self.access_open;
                         }
                         let dark = self.dark;
                         let tip = if dark {
@@ -711,7 +763,11 @@ impl App {
         let p = theme::pal(ctx);
         let w = ctx.animate_value_with_time(
             Id::new("sidebar-w"),
-            if self.sidebar_open && self.tab.uses_sidebar() { SIDEBAR_W } else { 0.0 },
+            if self.sidebar_open && self.tab.uses_sidebar() {
+                SIDEBAR_W
+            } else {
+                0.0
+            },
             0.18,
         );
         if w < 2.0 {
@@ -807,7 +863,9 @@ impl eframe::App for App {
                         self.tab_since = f64::NEG_INFINITY;
                     }
                     if ph == 20 {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+                        ctx.send_viewport_cmd(
+                            egui::ViewportCommand::Screenshot(Default::default()),
+                        );
                     }
                     let shots: Vec<_> = ctx.input(|i| {
                         i.events
@@ -822,7 +880,13 @@ impl eframe::App for App {
                         let [w, h] = img.size;
                         let _ = std::fs::create_dir_all(&*dir);
                         let f = dir.join(format!("{}.png", name.to_lowercase().replace(' ', "-")));
-                        let _ = image::save_buffer(f, img.as_raw(), w as u32, h as u32, image::ColorType::Rgba8);
+                        let _ = image::save_buffer(
+                            f,
+                            img.as_raw(),
+                            w as u32,
+                            h as u32,
+                            image::ColorType::Rgba8,
+                        );
                     }
                     ctx.request_repaint();
                 } else {
@@ -842,6 +906,7 @@ impl eframe::App for App {
         if self.solving && !busy {
             ctx.request_repaint_after(std::time::Duration::from_millis(130));
         }
+        self.access_window(ctx);
         help::show_guide(ctx, &mut self.help);
         self.top_bar(ctx);
         let (clicked, strip) = self.tab_strip(ctx);

@@ -142,6 +142,7 @@ military-requirements
 development/status
 research-brief
 development/building-the-docs
+design-system
 development/contributing
 downloads
 bibliography
