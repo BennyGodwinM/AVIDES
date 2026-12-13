@@ -1335,7 +1335,8 @@ pub fn run_native() -> eframe::Result {
             } else {
                 [900.0, 600.0]
             })
-            .with_title("AVIDES"),
+            .with_title("AVIDES")
+            .with_icon(app_icon()),
         ..Default::default()
     };
     eframe::run_native("acd-ui", opts, Box::new(|cc| Ok(Box::new(App::new(cc)))))
@@ -1395,4 +1396,13 @@ fn lslider(
         egui::Slider::new(v, range).clamping(egui::SliderClamping::Never),
     )
     .changed()
+}
+
+/// Window icon (256 px RGBA from `assets/icons`).
+fn app_icon() -> egui::IconData {
+    egui::IconData {
+        rgba: include_bytes!("../../../assets/icons/icon-256.rgba").to_vec(),
+        width: 256,
+        height: 256,
+    }
 }
