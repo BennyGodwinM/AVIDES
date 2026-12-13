@@ -324,5 +324,18 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             h.push_str("</table>");
         }
     }
+    let trace = crate::requirements::trace(p);
+    if !trace.is_empty() {
+        h.push_str("<h2>Requirements traceability</h2><table><tr><th>Constraint</th><th>Requirement</th><th>Source</th><th>Basis</th></tr>");
+        for t in &trace {
+            let req = if t.requirement.is_empty() {
+                t.kind.replace('_', " ")
+            } else {
+                t.requirement.clone()
+            };
+            let _ = write!(h, "<tr><td>{}</td><td style='text-align:left'>{}</td><td style='text-align:left'>{}</td><td style='text-align:left'>{}</td></tr>", esc(&t.constraint), esc(&req), esc(&t.source), t.basis);
+        }
+        h.push_str("</table><p><i>Basis: spec = value printed in the cited specification; derived = restated from spec values; program = defined by the program; regulation = named in the constraint; user = no citation.</i></p>");
+    }
     h
 }
