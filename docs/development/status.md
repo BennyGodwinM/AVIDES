@@ -42,7 +42,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Feature | Status |
 |---|---|
 | OpenMDAO optimizer with exact derivatives, KKT, multipliers | {bdg-success}`available` |
-| Native pure-Rust optimizer (`engine = "native"`, no Python): W/S and loading, weight/area/thrust/cost objectives, multistart | {bdg-info}`partial` finite-difference gradients; other runs fall back to Python |
+| Native pure-Rust optimizer (`engine = "native"`, no Python): W/S and loading, weight/area/thrust/cost objectives, multistart, Pareto | {bdg-info}`partial` finite-difference gradients; other runs fall back to Python |
 | Sensitivities, multistart, parametric, Pareto, extra design variables | {bdg-success}`available` |
 | Wing geometry design variables (aspect ratio, sweep, thickness) with Korn wave drag | {bdg-info}`partial` weight scalings flagged for verification |
 | Optimizer in the desktop app | {bdg-success}`available` |

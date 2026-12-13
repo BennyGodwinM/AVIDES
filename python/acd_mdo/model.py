@@ -175,7 +175,7 @@ class WeightComp(_ParamComp):
     closure are exact, not finite-difference approximations.
     """
 
-    OUTPUTS = ("denominator", "w0", "fuel", "wing", "engine", "fixed", "lift_system", "empty", "wing_area", "installed", "cost")
+    OUTPUTS = ("denominator", "w0", "fuel", "wing", "engine", "fixed", "lift_system", "growth", "empty", "wing_area", "installed", "cost")
 
     def initialize(self):
         super().initialize()
