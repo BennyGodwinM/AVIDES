@@ -109,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="with --stdin: first line is the request, then stream ACD-PROGRESS events on stderr; 'cancel' on stdin stops the run",
     )
-    ap.add_argument("--tool", metavar="NAME", help="run an analysis tool (oas) on the sized project instead of the optimizer")
+    ap.add_argument("--tool", metavar="NAME", help="run an analysis tool (oas, openconcept) on the sized project instead of the optimizer")
     ap.add_argument("--tools", action="store_true", help="list the analysis tools and whether their Python packages are installed (JSON)")
     ap.add_argument("--version", action="store_true", help="print engine and library versions as JSON")
     a = ap.parse_args(argv)

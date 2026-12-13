@@ -11,6 +11,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ### Added
 - OpenMDAO analysis tools framework (`python -m acd_mdo --tools`, `--tool NAME project.toml`, stdin requests with a `tool` key) and the first tool, OpenAeroStruct: coupled aero-structural wing analysis and twist/thickness optimization on the sized design, reporting k1, span efficiency, cruise L/D, deflection and a wing mass per area to compare with the sizing assumption. The Python loader now accepts the `[tools]` table. See docs/analysis-tools.md.
+- OpenConcept analysis tool (`openconcept`): electric and series-hybrid-electric propulsion sizing of the sized design. Flies the project's mission with OpenConcept's climb/cruise/descent analysis and reports the battery mass and energy, motor power, mission feasibility, the takeoff-mass delta against the fuel-burning sizing and, for a hybrid at a chosen degree of hybridization, the fuel burn. A screening estimate, see docs/analysis-tools.md for the approximations. Options under `[tools.openconcept]`.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
