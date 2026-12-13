@@ -45,6 +45,8 @@ jobs:
       - name: Build website, LaTeX and PDF
         run: bash docs/build.sh ${{ github.event_name == 'schedule' && 'site' || 'all' }}
       - name: Generate the roadmap (Gantt chart) page
+        # The Gantt page is only deployed from main; a GitHub API hiccup there must not turn a docs PR red.
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/roadmap/gen.py docs/_build/html/roadmap
