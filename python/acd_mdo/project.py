@@ -125,7 +125,7 @@ def _fill(where: str, raw: dict, spec: dict, dims: dict) -> dict:
 # must fail loudly with its name, never be ignored (a silently ignored field gives a result
 # that differs from the Rust one without warning).
 
-# `component_weights` is a Rust-side report-only buildup; it never affects sizing, so it is accepted and ignored (`loads` is the same: V-n report only).
+# `component_weights` is a Rust-side report-only buildup; it never affects sizing, so it is accepted and ignored (`loads` and `structures` are the same: report only).
 TOP_LEVEL = {
     "name",
     "units",
@@ -144,6 +144,7 @@ TOP_LEVEL = {
     "aero_cfd",
     "component_weights",
     "loads",
+    "structures",
 }
 METHODS = ("mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam")
 STALL_CONFIGS = ("clean", "takeoff", "landing")

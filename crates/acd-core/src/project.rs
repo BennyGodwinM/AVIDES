@@ -69,6 +69,9 @@ pub struct Project {
     /// Optional flight-loads inputs (V-n diagram); report-only, never affects sizing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loads: Option<crate::loads::LoadsSpec>,
+    /// Optional first-pass structural sizing (wing box bending material, fuselage shell); report-only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structures: Option<crate::structures::StructuresSpec>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -173,6 +176,7 @@ impl Project {
                 "aero_buildup",
                 "aero_cfd",
                 "loads",
+                "structures",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -192,6 +196,9 @@ impl Project {
     pub fn validate(&self) -> Result<(), ProjectError> {
         self.cost_inputs()?;
         if let Some(l) = &self.loads {
+            l.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(l) = &self.structures {
             l.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(c) = &self.aero_cfd {
