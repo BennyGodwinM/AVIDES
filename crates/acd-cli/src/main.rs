@@ -138,6 +138,16 @@ enum Cmd {
         #[arg(long)]
         json: Option<PathBuf>,
     },
+    /// Concept generation and down-select from the project's `[concepts]` table: morphological matrix, Pugh matrix against a datum, AHP weights; report only.
+    Concepts {
+        project: PathBuf,
+        /// Number of ranked concepts to print (all are in the JSON and CSV).
+        #[arg(long, default_value_t = 10)]
+        top: usize,
+        /// Also write the full report as JSON to this file.
+        #[arg(long)]
+        json: Option<PathBuf>,
+    },
     /// Check a project file without solving it.
     Check { project: PathBuf },
     /// Explain the design point in plain words: active requirements, the cost of each, what pins W/S, and ranked levers.
@@ -588,6 +598,44 @@ fn run(cli: Cli) -> Result<(), String> {
                         if ok { "ok" } else { "BELOW requirement" }
                     );
                 }
+            }
+            for n in &r.notes {
+                println!("  note: {n}");
+            }
+            if let Some(f) = json {
+                fs::write(
+                    &f,
+                    serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?,
+                )
+                .map_err(|e| format!("cannot write {}: {e}", f.display()))?;
+            }
+            Ok(())
+        }
+        Cmd::Concepts { project, top, json } => {
+            let p = load(&project)?;
+            let spec = p
+                .concepts
+                .as_ref()
+                .ok_or("the project has no [concepts] table")?;
+            let r = acd_core::concepts::analyse(spec)?;
+            println!("Concept down-select for '{}'", p.name);
+            for (k, v) in r.rows() {
+                println!("  {k:<30} {v}");
+            }
+            println!(
+                "\n  {:<5} {:<8} {:<7} {:>8}  options",
+                "rank", "id", "+/-/S", "weighted"
+            );
+            for c in r.concepts.iter().take(top) {
+                println!(
+                    "  {:<5} {:<8} {:<7} {:>+8.3}  {}{}",
+                    c.rank,
+                    c.id,
+                    format!("{}/{}/{}", c.plus, c.minus, c.same),
+                    c.weighted_total,
+                    c.options.join(" / "),
+                    if c.is_datum { "  (datum)" } else { "" }
+                );
             }
             for n in &r.notes {
                 println!("  note: {n}");
@@ -1102,6 +1150,12 @@ fn run(cli: Cli) -> Result<(), String> {
                         c.status_text(),
                         c.range_text()
                     );
+                }
+            }
+            if let Some(c) = &s.concepts {
+                println!("\nConcept down-select");
+                for (k, v) in c.rows() {
+                    println!("  {k:<30} {v}");
                 }
             }
             let out_dir = out.clone();

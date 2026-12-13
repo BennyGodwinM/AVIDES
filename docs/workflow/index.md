@@ -16,6 +16,7 @@ stability
 performance-charts
 balance
 landing-gear
+concepts
 aircraft-database
 import
 ../requirements-library

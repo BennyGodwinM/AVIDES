@@ -681,6 +681,48 @@ fn landing_gear_html(g: &crate::landing_gear::LandingGearReport) -> String {
     h
 }
 
+/// "Concept down-select" section: weights, AHP consistency and the ranked concepts.
+fn concepts_html(c: &crate::concepts::ConceptsReport) -> String {
+    let mut h = String::from("<h2>Concept down-select</h2><table>");
+    for (k, v) in c.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Rank</th><th>Concept</th>");
+    for f in &c.functions {
+        let _ = write!(h, "<th>{}</th>", esc(f));
+    }
+    h.push_str("<th>+</th><th>-</th><th>S</th><th>Weighted</th></tr>");
+    for r in c.concepts.iter().take(25) {
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{}{}</td>",
+            r.rank,
+            esc(&r.id),
+            if r.is_datum { " (datum)" } else { "" }
+        );
+        for o in &r.options {
+            let _ = write!(h, "<td>{}</td>", esc(o));
+        }
+        let _ = write!(
+            h,
+            "<td>{}</td><td>{}</td><td>{}</td><td>{:+.3}</td></tr>",
+            r.plus, r.minus, r.same, r.weighted_total
+        );
+    }
+    h.push_str("</table>");
+    if c.concepts.len() > 25 {
+        let _ = write!(
+            h,
+            "<p><i>Top 25 of {} shown; all are in concepts.csv.</i></p>",
+            c.concepts.len()
+        );
+    }
+    for n in &c.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
 /// Weight-c.g. excursion diagram (Roskam Part II Fig. 10.2, Raymer Fig. 15.1): CG as a fraction
 /// of the MAC on the horizontal axis, mass on the vertical, the loading sequence as a line, the
 /// envelope of every loading state shaded and the forward and aft limits dashed.
@@ -825,6 +867,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             if let Some(g) = &s.landing_gear {
                 h.push_str(&landing_gear_html(g));
+            }
+            if let Some(c) = &s.concepts {
+                h.push_str(&concepts_html(c));
             }
             if let Some(e) = &s.engine {
                 h.push_str(&engine_html(e));

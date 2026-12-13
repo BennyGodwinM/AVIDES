@@ -66,6 +66,9 @@ pub struct Solution {
     /// Landing gear layout checks when the project has `[landing_gear]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landing_gear: Option<crate::landing_gear::LandingGearReport>,
+    /// Concept down-select (morphological matrix, Pugh, AHP) when the project has `[concepts]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub concepts: Option<crate::concepts::ConceptsReport>,
     /// Catalog engine scaled to the sized rating when `[propulsion] engine` is set (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub engine: Option<crate::engine_catalog::EngineReport>,
@@ -378,6 +381,16 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             None
         }
     });
+    let concepts = p
+        .concepts
+        .as_ref()
+        .and_then(|c| match crate::concepts::analyse(c) {
+            Ok(r) => Some(r),
+            Err(e) => {
+                notes.push(format!("Concept down-select failed: {e}"));
+                None
+            }
+        });
     let engine = crate::engine_catalog::report(p, design.as_ref()).and_then(|r| match r {
         Ok(r) => Some(r),
         Err(e) => {
@@ -404,6 +417,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         stability,
         balance,
         landing_gear,
+        concepts,
         engine,
         axis_label: p.propulsion.axis_label().to_string(),
         objective_label: p.objective.label().to_string(),

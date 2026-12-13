@@ -189,6 +189,15 @@ $ acd aeroelastics examples/aeroelastics_light.toml [--json out.json]
 
 Report only. Solves the project, then reports the wing divergence speed (typical section, from the torsion frequency, mass and elastic-axis offset) and the flutter speed margin (AGARD 445.6 flutter speed index) against the required 1.15 x VD (14 CFR 25.629(b)(1)); VD comes from `[loads]` or `vd_eas_ms`. Preliminary and unswept; see [`[aeroelastics]`](project-file.md).
 
+(cli-acd-concepts)=
+### `acd concepts`
+
+```console
+$ acd concepts examples/concepts_light.toml [--top 10] [--json out.json]
+```
+
+Report only. Enumerates the morphological matrix of the `[concepts]` table, scores every candidate against the datum with a Pugh matrix, derives the criterion weights by AHP when pairwise comparisons are given (with the consistency ratio), and prints the ranking. It does not need a feasible design point. See [`[concepts]`](project-file.md) and [Concept generation and down-select](../workflow/concepts.md).
+
 (cli-acd-classes)=
 ### `acd classes` and `acd new`
 

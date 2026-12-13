@@ -116,6 +116,10 @@ pub struct Project {
     /// flotation first look (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landing_gear: Option<crate::landing_gear::LandingGearInputs>,
+    /// Optional concept generation and down-select: morphological matrix, Pugh matrix and AHP
+    /// weights (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub concepts: Option<crate::concepts::ConceptsInputs>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -247,6 +251,7 @@ impl Project {
                 "technology",
                 "balance",
                 "landing_gear",
+                "concepts",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -277,6 +282,9 @@ impl Project {
         }
         if let Some(g) = &p.landing_gear {
             g.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(c) = &p.concepts {
+            c.check().map_err(ProjectError::Invalid)?;
         }
         Ok(p)
     }
