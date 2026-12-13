@@ -1,20 +1,25 @@
 //! Aircraft constraint-diagram and sizing engine.
 pub mod aero_buildup;
 pub mod aero_cfd;
+pub mod aeroelastics;
 pub mod atmosphere;
 pub mod balance;
 pub mod compliance;
 pub mod component_weights;
 pub mod constraints;
 pub mod cost;
+pub mod depth;
 pub mod engine_catalog;
 pub mod environment;
+pub mod explain;
+pub mod landing_gear;
 pub mod layout;
 pub mod library;
 pub mod loads;
 pub mod methods;
 pub mod mission;
 pub mod pareto;
+pub mod performance;
 pub mod project;
 pub mod propulsion;
 pub mod propulsion_install;

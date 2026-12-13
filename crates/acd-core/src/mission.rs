@@ -99,7 +99,10 @@ pub fn fuel_fraction(segments: &[Segment], aero: &Aero, ws: f64, reserve: f64) -
                 };
                 let q = 0.5 * a.density * v * v;
                 let cl = beta * ws / q;
-                let cd = aero.cd0 + aero.k1 * cl * cl + aero.k2 * cl;
+                let cd = aero.cd0
+                    + aero.k1 * cl * cl
+                    + aero.k2 * cl
+                    + aero.wave_drag(v / a.sound_speed, cl);
                 let ld = cl / cd;
                 (name.clone(), (-range.0 * sfc.0 / (v * ld)).exp(), Some(ld))
             }
@@ -158,6 +161,7 @@ mod tests {
             cl_max_takeoff: 1.8,
             cl_max_landing: 2.2,
             delta_cd0_takeoff: 0.0,
+            wave: None,
         };
         let seg = vec![
             Segment::Climb {
@@ -194,6 +198,7 @@ mod tests {
             cl_max_takeoff: 1.8,
             cl_max_landing: 2.2,
             delta_cd0_takeoff: 0.0,
+            wave: None,
         };
         let seg = vec![Segment::Cruise {
             name: "c".into(),
@@ -221,6 +226,7 @@ mod tests {
             cl_max_takeoff: 1.8,
             cl_max_landing: 2.2,
             delta_cd0_takeoff: 0.0,
+            wave: None,
         };
         let seg = vec![Segment::Loiter {
             name: "l".into(),

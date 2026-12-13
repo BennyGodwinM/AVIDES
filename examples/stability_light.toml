@@ -122,3 +122,10 @@ aspect_ratio = 7.5
 taper = 0.65
 dihedral_deg = 1.5
 cg_mac = 0.30
+
+# Control surfaces (Raymer Sec. 6.6, Table 6.5; Roskam Part II Table 8.3b). Zero chord ratios take
+# the class values. Aileron span and deflection are PLACEHOLDERS: edit them.
+aileron_chord_ratio = 0.20
+aileron_span_inner = 0.50
+aileron_span_outer = 0.90
+aileron_deflection_deg = 20.0
