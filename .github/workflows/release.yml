@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
   # Packaging changes are built and install-tested on the PR itself (no release is published).
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "packaging/**"
       - "python/bundle_windows.ps1"
@@ -15,6 +16,7 @@ permissions:
   contents: write
 jobs:
   windows:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: windows-latest
     env:
       # Optional code signing. When the secrets are not set, signing is skipped and files ship unsigned.
