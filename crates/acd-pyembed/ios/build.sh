@@ -14,10 +14,11 @@ fi
 XCF="$WORK/support/Python.xcframework"
 if [ "${1:-simulator}" = device ]; then SLICE=ios-arm64; TRIPLE=aarch64-apple-ios; CT=arm64-apple-ios13.0; SDK=iphoneos
 else SLICE=ios-arm64_x86_64-simulator; TRIPLE=aarch64-apple-ios-sim; CT=arm64-apple-ios13.0-simulator; SDK=iphonesimulator; fi
-ls "$XCF"
+ls "$XCF" "$XCF/$SLICE" "$XCF/$SLICE/lib" "$XCF/$SLICE/platform-config"/* || true
+SYSCONF="$(find "$XCF/$SLICE" -name "_sysconfigdata*.py" | head -1)"; echo "sysconfigdata: $SYSCONF"
 rustup target add "$TRIPLE"
 # pyo3 cross build: version + stdlib dir come from the xcframework slice; no host interpreter is run.
-export PYO3_CROSS=1 PYO3_CROSS_PYTHON_VERSION="$PYV" PYO3_CROSS_LIB_DIR="$XCF/$SLICE/lib"
+export PYO3_CROSS=1 PYO3_CROSS_PYTHON_VERSION="$PYV" PYO3_CROSS_LIB_DIR="$(dirname "$SYSCONF")"
 cargo rustc --release --features embed --target "$TRIPLE" --lib --crate-type staticlib
 SDKROOT="$(xcrun --sdk $SDK --show-sdk-path)"
 clang -target "$CT" -isysroot "$SDKROOT" ios/host.c \
