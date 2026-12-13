@@ -158,6 +158,8 @@ and a *Sensitivity* sheet to the workbook (every input, low and high values and 
 mass, fuel, wing area, T/W, W/S and cost, then the growth factors). The Reports tab includes the
 sections whenever the Sensitivity tab has results.
 
+`acd run project.toml --format xlsx --uncertainty` adds an *Uncertainty* sheet: spread of takeoff weight, fuel and loadings (mean, SD, P5, P50, P95), the probability that each constraint drives the design, the probability that the fixed design stays feasible, and the sensitivity of takeoff weight to each uncertain input. It uses the project's `[uncertainty]` inputs, or the standard distributions when there are none (see [Uncertainty](uncertainty.md)).
+
 ## Which metric is what
 
 | key | metric | unit in files |
