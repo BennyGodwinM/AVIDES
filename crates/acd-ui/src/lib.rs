@@ -69,6 +69,9 @@ pub struct Ctx<'a> {
     pub solve_ms: f64,
     /// True while a solve is running in the worker.
     pub solving: bool,
+    /// File the project was loaded from or saved to; None for a new or example project. Relative
+    /// paths inside the project (the `[oml] propeller` file) resolve against its folder.
+    pub project_path: Option<&'a std::path::Path>,
 }
 
 #[derive(PartialEq, Clone, Copy, Debug)]
@@ -1469,6 +1472,8 @@ impl eframe::App for App {
                         egui: ctx,
                         solve_ms: self.last_solve_ms,
                         solving: self.solving,
+                        project_path: (!self.path_text.is_empty())
+                            .then(|| std::path::Path::new(&self.path_text)),
                     };
                     jump = tab_overview::show(&mut self.overview, ui, &c).map(|r| match r {
                         tab_overview::TabRequest::Diagram => Tab::Diagram,
@@ -1500,6 +1505,8 @@ impl eframe::App for App {
                         egui: ctx,
                         solve_ms: self.last_solve_ms,
                         solving: self.solving,
+                        project_path: (!self.path_text.is_empty())
+                            .then(|| std::path::Path::new(&self.path_text)),
                     };
                     match self.tab {
                         Tab::Pareto => tab_pareto::show(&mut self.pareto, ui, &c),

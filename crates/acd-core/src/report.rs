@@ -651,6 +651,50 @@ fn depth_html(d: &crate::depth::Depth) -> String {
     h
 }
 
+/// "Supersonic first look" section: buildup rows, area-rule table, Mach table and checks.
+fn supersonic_html(g: &crate::supersonic::SupersonicReport) -> String {
+    let mut h = String::from("<h2>Supersonic first look</h2><table>");
+    for (k, v) in g.rows().into_iter().take(8) {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><h3>Drag against Mach</h3><table><tr><th>Mach</th><th>Regime</th><th>CD wave</th><th>CD0</th><th>CD wave, ideal Sears-Haack</th></tr>");
+    for m in &g.mach_table {
+        let _ = write!(
+            h,
+            "<tr><td>{:.2}</td><td>{}</td><td>{:.4}</td><td>{:.4}</td><td>{:.4}</td></tr>",
+            m.mach, m.regime, m.cd_wave, m.cd0, m.cd_wave_ideal
+        );
+    }
+    h.push_str("</table><h3>Area-rule check</h3><table><tr><th>Station (m)</th><th>Area (m2)</th><th>Sears-Haack (m2)</th><th>Deviation</th></tr>");
+    for s in &g.stations {
+        let _ = write!(
+            h,
+            "<tr><td>{:.2}</td><td>{:.3}</td><td>{:.3}</td><td>{:.1} %</td></tr>",
+            s.station,
+            s.area,
+            s.ideal_area,
+            100.0 * s.deviation
+        );
+    }
+    h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+    for c in &g.checks {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+            esc(&c.note),
+            esc(&c.name),
+            c.value,
+            c.range_text(),
+            c.status_text()
+        );
+    }
+    h.push_str("</table>");
+    for n in &g.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
 /// "Weight and balance" section: loading table, CG envelope plot, limits and checks.
 fn balance_html(b: &crate::balance::BalanceReport, u: UnitSystem) -> String {
     let mut h = String::from("<h2>Weight and balance</h2><table>");
@@ -900,6 +944,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             if let Some(m) = &s.multimission {
                 h.push_str(&multimission_html(m));
+            }
+            if let Some(g) = &s.supersonic {
+                h.push_str(&supersonic_html(g));
             }
             if let Some(b) = &s.balance {
                 h.push_str(&balance_html(b, u));
