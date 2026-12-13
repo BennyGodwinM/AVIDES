@@ -1,0 +1,35 @@
+id = "mattingly-aaf-turn-16"
+title = "Air-to-air fighter: 1.6 M sustained turn"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed. (AIAA, 2002)"
+chapter = "Chapter 2, Constraint Analysis, Sec. 2.4.1 (AAF example, combat turn 1)"
+pages = "p. 51"
+given = [
+  "1.6 M at 30 000 ft, 5 g sustained turn, afterburning, beta = 0.78",
+  "CD0 = 0.028, K1 = 0.288, CL max 2.0",
+  "Throttle ratio 1.07, afterburning low-bypass turbofan lapse",
+]
+published = "Required T_SL/W_TO of 2.12, 0.970 and 0.899 at W_TO/S = 20, 60 and 100 lbf/ft2 (table, p. 51)."
+look_at = "This curve has a minimum near W/S = 90 lbf/ft2: below it induced drag grows, above it the load factor limit takes over. Compare it with the 0.9 M turn."
+project = "mattingly-aaf-turn-16.project.toml"
+
+[[check]]
+label = "T/W at W/S = 20 psf"
+kind = "required_loading"
+constraint = "Combat turn 1.6 M, 5 g, 30 kft"
+ws_psf = 20.0
+book = 2.12
+tol = 0.01
+[[check]]
+label = "T/W at W/S = 60 psf"
+kind = "required_loading"
+constraint = "Combat turn 1.6 M, 5 g, 30 kft"
+ws_psf = 60.0
+book = 0.970
+tol = 0.01
+[[check]]
+label = "T/W at W/S = 100 psf"
+kind = "required_loading"
+constraint = "Combat turn 1.6 M, 5 g, 30 kft"
+ws_psf = 100.0
+book = 0.899
+tol = 0.01
