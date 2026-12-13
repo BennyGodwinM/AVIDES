@@ -256,6 +256,28 @@ fn compliance_prints_text_csv_and_json() {
 }
 
 #[test]
+fn fleet_commands_list_stats_regress_and_check() {
+    let o = acd(&["fleet", "list", "--class", "fighter", "--search", "F-16"]);
+    assert!(o.status.success());
+    assert!(String::from_utf8_lossy(&o.stdout).contains("F-16"));
+    let o = acd(&["fleet", "stats"]);
+    assert!(o.status.success());
+    assert!(String::from_utf8_lossy(&o.stdout).contains("aircraft in total"));
+    let o = acd(&[
+        "fleet", "regress", "--class", "fighter", "--x", "w0", "--y", "ws", "--at", "20000",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(String::from_utf8_lossy(&o.stdout).contains("R2 ="));
+    let p = root().join("examples/fighter.toml");
+    let o = acd(&["fleet", "check", p.to_str().unwrap(), "--class", "fighter"]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(String::from_utf8_lossy(&o.stdout).contains("Wing loading"));
+    assert!(!acd(&["fleet", "list", "--class", "zeppelin"])
+        .status
+        .success());
+}
+
+#[test]
 fn review_pdr_and_cdr_packages() {
     let ex = root().join("examples/fighter.toml");
     for kind in ["--pdr", "--cdr"] {
