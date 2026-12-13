@@ -670,7 +670,7 @@ impl App {
             .inner_margin(egui::Margin::symmetric(12, 0))
             .stroke(Stroke::new(1.0_f32, p.border));
         egui::TopBottomPanel::top("top")
-            .exact_height(46.0)
+            .exact_height(50.0)
             .show_separator_line(false)
             .frame(frame)
             .show(ctx, |ui| {
@@ -775,7 +775,7 @@ impl App {
             .stroke(Stroke::new(1.0_f32, p.border));
         let mut clicked = None;
         let out = egui::TopBottomPanel::top("tabs")
-            .exact_height(36.0)
+            .exact_height(40.0)
             .show_separator_line(false)
             .frame(frame)
             .show(ctx, |ui| {
@@ -852,7 +852,7 @@ impl App {
             .inner_margin(egui::Margin::symmetric(12, 0))
             .stroke(Stroke::new(1.0_f32, p.border));
         egui::TopBottomPanel::bottom("status")
-            .exact_height(26.0)
+            .exact_height(28.0)
             .show_separator_line(false)
             .frame(frame)
             .show(ctx, |ui| {
@@ -1083,7 +1083,7 @@ impl eframe::App for App {
         let p = theme::pal(ctx);
         let mut jump = None;
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(16))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
             let k = ((now - self.tab_since) / TAB_FADE_S).clamp(0.0, 1.0);
             if k < 1.0 {

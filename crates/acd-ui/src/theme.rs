@@ -159,10 +159,10 @@ pub enum Density {
 pub enum InputStyle {
     /// Subtle filled box.
     Filled,
-    /// Transparent with a hairline border.
-    Outlined,
-    /// Bottom line only (default).
+    /// Transparent with a hairline ring and rounded corners (Nuxt UI look, default).
     #[default]
+    Outlined,
+    /// Bottom line only.
     Underline,
 }
 
@@ -229,7 +229,7 @@ impl Default for Access {
     fn default() -> Self {
         Access {
             density: Density::Comfortable,
-            input: InputStyle::Underline,
+            input: InputStyle::Outlined,
             scheme: Scheme::Graphite,
             cvd: Cvd::Standard,
             patterns: false,
@@ -241,7 +241,7 @@ impl Default for Access {
 
 static ACCESS: std::sync::Mutex<Access> = std::sync::Mutex::new(Access {
     density: Density::Comfortable,
-    input: InputStyle::Underline,
+    input: InputStyle::Outlined,
     scheme: Scheme::Graphite,
     cvd: Cvd::Standard,
     patterns: false,
@@ -531,6 +531,7 @@ pub fn apply(ctx: &Context, dark: bool) {
         // Nuxt UI-like outline buttons: transparent with a ring, soft fill on hover.
         v.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
         v.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, p.border);
+        v.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, p.dim);
     }
     v.selection.stroke = Stroke::new(2.0_f32, p.accent);
     if access().high_contrast {
@@ -543,17 +544,17 @@ pub fn apply(ctx: &Context, dark: bool) {
     ctx.style_mut(|s| {
         let compact = access().density == Density::Compact;
         s.spacing.item_spacing = if compact {
-            vec2(6.0, 3.0)
+            vec2(6.0, 4.0)
         } else {
             vec2(8.0, 6.0)
         };
         s.spacing.button_padding = if compact {
-            vec2(8.0, 2.0)
+            vec2(10.0, 3.0)
         } else {
-            vec2(10.0, 4.0)
+            vec2(12.0, 5.0)
         };
-        s.spacing.interact_size.y = if compact { 20.0 } else { 24.0 };
-        s.spacing.window_margin = Margin::same(12);
+        s.spacing.interact_size.y = if compact { 24.0 } else { 28.0 };
+        s.spacing.window_margin = Margin::same(14);
         s.spacing.slider_width = 150.0;
         s.spacing.combo_width = 120.0;
         s.spacing.indent = 14.0;
@@ -742,7 +743,7 @@ pub fn card_frame(ctx: &Context) -> egui::Frame {
         .fill(p.card)
         .stroke(Stroke::new(1.0_f32, p.border))
         .corner_radius(CornerRadius::same(RADIUS))
-        .inner_margin(Margin::same(12))
+        .inner_margin(Margin::same(14))
 }
 
 /// Run `add` with softer line and text colours so egui_plot grids and axes stay quiet (they derive from the text colour).
@@ -780,6 +781,7 @@ pub fn card<R>(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
 }
 
 /// Component layer: the single primary action of a view (accent fill, dark label).
+#[allow(dead_code)]
 pub fn primary_button(ui: &mut Ui, text: &str, enabled: bool) -> egui::Response {
     let p = pal(ui.ctx());
     let fg = if ui.visuals().dark_mode {

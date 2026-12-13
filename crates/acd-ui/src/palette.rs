@@ -17,18 +17,10 @@ pub enum Action {
     ResetExample,
 }
 
+#[derive(Default)]
 pub struct State {
     query: String,
     sel: usize,
-}
-
-impl Default for State {
-    fn default() -> Self {
-        State {
-            query: String::new(),
-            sel: 0,
-        }
-    }
 }
 
 /// Subsequence match score (lower is better); `None` when the letters do not appear in order.

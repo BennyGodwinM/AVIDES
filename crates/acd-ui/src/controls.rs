@@ -16,8 +16,8 @@ pub fn field(ui: &mut Ui, state: FieldState, add: impl FnOnce(&mut Ui) -> Respon
     let style = theme::access().input;
     let enabled = ui.is_enabled();
     let (fill, radius, margin) = match style {
-        InputStyle::Filled => (p.card_hover, 6, Margin::symmetric(8, 3)),
-        InputStyle::Outlined => (Color32::TRANSPARENT, 6, Margin::symmetric(8, 3)),
+        InputStyle::Filled => (p.card_hover, 6, Margin::symmetric(8, 4)),
+        InputStyle::Outlined => (Color32::TRANSPARENT, 6, Margin::symmetric(8, 4)),
         InputStyle::Underline => (Color32::TRANSPARENT, 0, Margin::symmetric(2, 3)),
     };
     let frame = egui::Frame::NONE
@@ -42,7 +42,7 @@ pub fn field(ui: &mut Ui, state: FieldState, add: impl FnOnce(&mut Ui) -> Respon
         (_, _, true) => p.dim,
         _ => p.border,
     };
-    let w = if focused { 1.5_f32 } else { 1.0_f32 };
+    let w = if focused { 2.0_f32 } else { 1.0_f32 };
     if style != InputStyle::Underline {
         prep.frame.stroke = Stroke::new(w, line);
     }
@@ -228,8 +228,8 @@ pub fn badge(ui: &mut Ui, text: &str, color: Color32) {
     let (rect, _) = ui.allocate_exact_size(galley.size() + vec2(12.0, 4.0), egui::Sense::hover());
     ui.painter().rect(
         rect,
-        CornerRadius::same(255),
-        color.gamma_multiply(0.14),
+        CornerRadius::same(6),
+        color.gamma_multiply(0.12),
         Stroke::new(1.0_f32, color.gamma_multiply(0.5)),
         egui::StrokeKind::Inside,
     );
