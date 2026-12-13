@@ -134,13 +134,14 @@ impl Tab {
         (Tab::Versions, "Versions"),
     ];
 
-    /// Tabs shown in the tab bar. The optimizer and external-tool tabs start Python and other
-    /// programs, which an iPad cannot do, so they are hidden there (see `touch::companion_note`).
+    /// Tabs shown in the tab bar. The external-tool tab starts other programs, which an iPad
+    /// cannot do, so it is hidden there (see `touch::companion_note`). The optimizer tab stays: it
+    /// uses the built-in Rust engine (`plat::native_only`).
     fn shown() -> Vec<(Tab, &'static str)> {
         Self::ALL
             .iter()
             .copied()
-            .filter(|(t, _)| !(touch::forced() && matches!(t, Tab::Optimizer | Tab::Tools)))
+            .filter(|(t, _)| !(touch::forced() && matches!(t, Tab::Tools)))
             .collect()
     }
 }
@@ -1030,8 +1031,8 @@ impl App {
                         );
                     }
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                        // The optimizer needs Python, so it is a Mac/PC companion feature.
-                        if !touch::forced() {
+                        // The optimizer runs on the built-in Rust engine where Python is unavailable (iPad).
+                        {
                             let running = self.mdo.is_running();
                             let label = if running {
                                 "Optimizing…"
