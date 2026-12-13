@@ -120,6 +120,13 @@ enum Cmd {
         #[arg(long)]
         json: Option<PathBuf>,
     },
+    /// First-pass structures: wing box bending material and fuselage shell weight at the sized design point, from the project's `[structures]` table.
+    Structures {
+        project: PathBuf,
+        /// Also write the result as JSON to this file.
+        #[arg(long)]
+        json: Option<PathBuf>,
+    },
     /// Check a project file without solving it.
     Check { project: PathBuf },
     /// Print the bundled example project to stdout.
@@ -448,6 +455,53 @@ fn run(cli: Cli) -> Result<(), String> {
                 fs::write(
                     &f,
                     serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?,
+                )
+                .map_err(|e| format!("cannot write {}: {e}", f.display()))?;
+            }
+            Ok(())
+        }
+        Cmd::Structures { project, json } => {
+            let p = load(&project)?;
+            let spec = p
+                .structures
+                .clone()
+                .ok_or("the project has no [structures] table (an empty one uses the defaults)")?;
+            let sol = solve(&p);
+            let d = sol
+                .design
+                .as_ref()
+                .ok_or("no feasible design point to size structures for")?;
+            // Limit load factor from the V-n diagram when [structures] gives none.
+            let n_loads = match (&p.loads, spec.n_limit) {
+                (Some(l), None) => {
+                    let w = d.sized.w0 * acd_core::atmosphere::G0;
+                    Some(l.vn(w, d.wing_area, p.aero.cl_max_clean, 0.8)?.n_limit_pos)
+                }
+                _ => None,
+            };
+            let r = spec.size(d.sized.w0, d.wing_area, n_loads)?;
+            let w = &r.wing;
+            println!("Structures for '{}' (W0 = {:.0} kg, S = {:.2} m2, n_limit = {:.2}, ultimate x{:.2})", p.name, d.sized.w0, d.wing_area, w.n_limit, spec.ultimate_factor);
+            println!(
+                "  wing    b = {:.2} m, root chord {:.2} m, root bending moment {:.0} N m (limit)",
+                w.span_m, w.root_chord_m, w.root_moment_limit_nm
+            );
+            println!("          root cap area {:.1} cm2 each; bending material {:.1} kg; box x{:.2} = {:.1} kg", w.root_cap_area_m2 * 1.0e4, w.bending_material_kg, spec.wing_non_optimum_factor, w.box_kg);
+            if let Some(f) = &r.fuselage {
+                println!("  fuselage  t bending {:.2} mm, t pressure {:.2} mm -> {:.2} mm ({}); shell {:.1} kg", f.t_bending_mm, f.t_pressure_mm, f.t_used_mm, f.governs, f.shell_kg);
+            }
+            println!(
+                "  structural weight (wing box + fuselage shell): {:.1} kg ({:.1} % of W0)",
+                r.total_kg,
+                100.0 * r.total_kg / d.sized.w0
+            );
+            for n in &r.notes {
+                println!("  note: {n}");
+            }
+            if let Some(f) = json {
+                fs::write(
+                    &f,
+                    serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?,
                 )
                 .map_err(|e| format!("cannot write {}: {e}", f.display()))?;
             }
@@ -843,6 +897,25 @@ fn run(cli: Cli) -> Result<(), String> {
                     println!("  {k:<30} {v}");
                 }
                 for c in st
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
+                }
+            }
+            if let Some(b) = &s.balance {
+                println!("\nWeight and balance");
+                for (k, v) in b.rows() {
+                    println!("  {k:<30} {v}");
+                }
+                for c in b
                     .checks
                     .iter()
                     .filter(|c| c.status != acd_core::stability::Status::Ok)
