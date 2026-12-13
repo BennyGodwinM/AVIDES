@@ -908,7 +908,20 @@ fn draw_rotors(sv: &mut Svg, c: &Ctx, v: &View) {
             let (a, b) = (v.p(r.hub), v.p(g.hub));
             sv.line(a, b, St::line(col, 0.2));
         }
-        if c.af.blades.is_some() && is_bladed(r) {
+        if r.stowed_in_cruise {
+            // Cruise state: the blades are stopped along the flow; the hover disc is the dashed ghost.
+            let ghost = rotor_disk(r, 48);
+            sv.poly(
+                &v.pts(&ghost),
+                St::line(col, 0.3).dash("1.4 1.0").fill(col, 0.06),
+                true,
+            );
+            sv.poly(
+                &v.pts(&crate::rotors::stowed_bar(r)),
+                St::line(col, 0.25).fill(col, 0.55),
+                true,
+            );
+        } else if c.af.blades.is_some() && is_bladed(r) {
             // Swept disc edge, then the blades at the current azimuth.
             sv.poly(
                 &v.pts(&rotor_disk(r, 48)),

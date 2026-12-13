@@ -314,6 +314,10 @@ pub struct Rotor {
     /// Tilt range `[min, max]` in degrees from the hover axis (conversion corridor).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tilt_range_deg: Option<[f64; 2]>,
+    /// A lift rotor that is stopped and stowed in cruise (blades locked along the flow): drawn as a bar,
+    /// left out of the cruise overlap check.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stowed_in_cruise: bool,
 }
 
 impl Rotor {

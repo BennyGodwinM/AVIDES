@@ -53,6 +53,52 @@ pub struct RotorGroup {
     /// Propeller efficiency when the rotor tilts or is a cruise rotor.
     #[serde(default = "d_eta")]
     pub prop_efficiency: f64,
+    /// Rotor radius (m) of every rotor in the group. Omitted: lift and tilt groups share the radius that
+    /// the project disk loading leaves over, cruise propellers are sized by the OML.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radius_m: Option<f64>,
+    /// Blades per rotor (2 to 12). Omitted: 3.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blades: Option<u32>,
+    /// Where the OML mounts the group (a layout hint only, no effect on the sizing).
+    #[serde(default, skip_serializing_if = "RotorMount::is_auto")]
+    pub mount: RotorMount,
+    /// Lift rotors that are stopped and stowed in cruise: drawn stowed and left out of the cruise
+    /// overlap check. Only for `role = "lift"`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stowed_in_cruise: bool,
+}
+
+/// Where the OML mounts a rotor group.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum RotorMount {
+    /// Role default: lift rotors on booms, tilt rotors on wing-tip nacelles, cruise propellers at the tail
+    /// (odd one) and on the wing trailing edge (pairs).
+    #[default]
+    Auto,
+    /// Wing tip (tilt rotors, cruise propellers).
+    Wingtip,
+    /// Boom beside the fuselage (lift rotors) or boom end (cruise propellers).
+    Boom,
+    /// Fuselage tail (cruise propellers).
+    Tail,
+    /// Fuselage nose (cruise propellers, tractor).
+    Nose,
+}
+impl RotorMount {
+    pub fn is_auto(&self) -> bool {
+        *self == RotorMount::Auto
+    }
+    pub fn name(&self) -> &'static str {
+        match self {
+            RotorMount::Auto => "auto",
+            RotorMount::Wingtip => "wingtip",
+            RotorMount::Boom => "boom",
+            RotorMount::Tail => "tail",
+            RotorMount::Nose => "nose",
+        }
+    }
 }
 fn one() -> u32 {
     1
@@ -253,6 +299,20 @@ impl VtolProject {
             if !(r.prop_efficiency > 0.0 && r.prop_efficiency <= 1.0) {
                 return bad("prop_efficiency must be in (0, 1]");
             }
+            if r.radius_m.is_some_and(|x| !(x > 0.0 && x.is_finite())) {
+                return bad("rotor radius_m must be positive");
+            }
+            if r.blades.is_some_and(|b| !(2..=12).contains(&b)) {
+                return bad("rotor blades must be in 2 to 12");
+            }
+            if r.stowed_in_cruise && r.role != RotorRole::Lift {
+                return bad("stowed_in_cruise applies to lift groups only");
+            }
+        }
+        if self.rotors.iter().any(|r| r.stowed_in_cruise) && self.wing.is_none() {
+            return bad(
+                "stowed_in_cruise needs a [wing] table (the wing carries the weight in cruise)",
+            );
         }
         if let Some(w) = &self.wing {
             if !(w.wing_loading > 0.0 && w.cd0 > 0.0 && w.k > 0.0) {
@@ -376,6 +436,9 @@ pub struct PowerCase {
 
 #[derive(Clone, Debug, Serialize)]
 pub struct VtolSolution {
+    /// Radius and disk area of every rotor group, in the order of `VtolProject::rotors` (not in the JSON).
+    #[serde(skip)]
+    pub groups: Vec<GroupSize>,
     pub name: String,
     pub gross_weight_n: f64,
     pub gross_mass_kg: f64,
@@ -394,6 +457,73 @@ pub struct VtolSolution {
     pub cruise_power_w: f64,
     pub cruise_lift_to_drag: f64,
     pub iterations: usize,
+}
+
+/// Radius and disk area of one rotor group at the sized gross weight.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GroupSize {
+    pub name: String,
+    pub role: RotorRole,
+    pub count: u32,
+    /// Radius of each rotor (m). `None` for a cruise group without `radius_m` (no propeller diameter in
+    /// the rotorcraft data: the OML sizes it).
+    pub radius_m: Option<f64>,
+    /// Disk area of each rotor (m2).
+    pub disk_area_m2: Option<f64>,
+    /// Blades per rotor (`blades` of the group, 3 when omitted).
+    pub blades: u32,
+}
+
+/// Default blade count when a group does not give one.
+pub const DEFAULT_BLADES: u32 = 3;
+
+/// Per-group radii for a total lifting disk area `area` (m2). Groups with `radius_m` keep it; the other
+/// lift and tilt groups share the remaining area with one common radius (all of it when no group sets a
+/// radius, which is the single `rotor_radius_m`). The total disk area, and so the hover power, does not
+/// change.
+pub fn group_sizes(p: &VtolProject, area: f64) -> Result<Vec<GroupSize>, VtolError> {
+    let pi = std::f64::consts::PI;
+    let fixed: f64 = p
+        .rotors
+        .iter()
+        .filter(|g| g.role != RotorRole::Cruise)
+        .filter_map(|g| g.radius_m.map(|r| g.count as f64 * pi * r * r))
+        .sum();
+    let n_free: u32 = p
+        .rotors
+        .iter()
+        .filter(|g| g.role != RotorRole::Cruise && g.radius_m.is_none())
+        .map(|g| g.count)
+        .sum();
+    let r_free = if n_free > 0 {
+        let rest = area - fixed;
+        if !(rest > 0.0) {
+            return Err(VtolError::Invalid(format!(
+                "rotor groups with radius_m take {fixed:.2} m2 of disk, but the disk loading leaves only {area:.2} m2 for all lifting rotors"
+            )));
+        }
+        (rest / (n_free as f64 * pi)).sqrt()
+    } else {
+        0.0
+    };
+    Ok(p.rotors
+        .iter()
+        .map(|g| {
+            let radius_m = match (g.radius_m, g.role) {
+                (Some(r), _) => Some(r),
+                (None, RotorRole::Cruise) => None,
+                (None, _) => Some(r_free),
+            };
+            GroupSize {
+                name: g.name.clone(),
+                role: g.role,
+                count: g.count,
+                radius_m,
+                disk_area_m2: radius_m.map(|r| pi * r * r),
+                blades: g.blades.unwrap_or(DEFAULT_BLADES),
+            }
+        })
+        .collect())
 }
 
 /// Disk area of the hover-capable rotors and number of them.
@@ -573,7 +703,9 @@ pub fn size(p: &VtolProject) -> Result<VtolSolution, VtolError> {
     }
     let (cases, p_cruise, ld, area, wing_area, idx, inst, pp_n, energy_mass) = last.unwrap();
     let hover = &cases[0];
+    let groups = group_sizes(p, area)?;
     Ok(VtolSolution {
+        groups,
         name: p.name.clone(),
         gross_weight_n: w,
         gross_mass_kg: w / G0,
@@ -787,6 +919,88 @@ cruise_range = 800000.0
     fn wing_kind_without_wing_rejected() {
         let s = TILT.replace("[wing]\nwing_loading = 3500.0\ncd0 = 0.030\nk = 0.06\n", "");
         assert!(VtolProject::from_toml(&s).is_err());
+    }
+}
+
+#[cfg(test)]
+mod group_tests {
+    use super::*;
+
+    const TWO: &str = r#"
+name = "Two groups"
+kind = "multicopter"
+disk_loading = 200.0
+[[rotors]]
+name = "big"
+count = 4
+[[rotors]]
+name = "small"
+count = 4
+role = "lift"
+radius_m = 0.5
+blades = 2
+mount = "boom"
+[[rotors]]
+name = "prop"
+role = "cruise"
+[requirements]
+cruise_speed = 40.0
+[masses]
+payload = 100.0
+empty_fraction = 0.4
+powerplant_specific = 400.0
+energy_density = 200.0
+cruise_range = 20000.0
+"#;
+
+    #[test]
+    fn defaults_keep_the_single_radius_and_the_fields_are_optional() {
+        let t = TWO.replace("radius_m = 0.5\nblades = 2\nmount = \"boom\"\n", "");
+        let p = VtolProject::from_toml(&t).unwrap();
+        assert!(p.rotors.iter().all(|g| g.radius_m.is_none()
+            && g.blades.is_none()
+            && g.mount == RotorMount::Auto
+            && !g.stowed_in_cruise));
+        let s = size(&p).unwrap();
+        assert_eq!(s.groups.len(), 3);
+        assert!((s.groups[0].radius_m.unwrap() - s.rotor_radius_m).abs() < 1e-12);
+        assert_eq!(s.groups[0].blades, DEFAULT_BLADES);
+        assert!(s.groups[2].radius_m.is_none() && s.groups[2].disk_area_m2.is_none());
+        // Nothing new reaches the serialised project when the fields are unset.
+        let j = serde_json::to_string(&p).unwrap();
+        assert!(!j.contains("radius_m") && !j.contains("mount") && !j.contains("stowed"));
+    }
+
+    #[test]
+    fn fixed_radius_groups_keep_the_total_disk_area() {
+        let p = VtolProject::from_toml(TWO).unwrap();
+        let s = size(&p).unwrap();
+        let (big, small) = (&s.groups[0], &s.groups[1]);
+        assert_eq!(small.radius_m, Some(0.5));
+        assert_eq!(small.blades, 2);
+        assert_eq!(p.rotors[1].mount, RotorMount::Boom);
+        let total = 4.0 * big.disk_area_m2.unwrap() + 4.0 * small.disk_area_m2.unwrap();
+        assert!((total - s.disk_area_m2).abs() < 1e-9 * total);
+        // The disk loading is unchanged, so is the closure: same mass as without the radius.
+        let t = TWO.replace("radius_m = 0.5\n", "");
+        let s0 = size(&VtolProject::from_toml(&t).unwrap()).unwrap();
+        assert!((s0.gross_mass_kg - s.gross_mass_kg).abs() < 1e-6);
+    }
+
+    #[test]
+    fn bad_group_fields_are_refused() {
+        for (from, to) in [
+            ("radius_m = 0.5", "radius_m = -1.0"),
+            ("blades = 2", "blades = 1"),
+            ("blades = 2", "blades = 20"),
+            ("mount = \"boom\"", "mount = \"roof\""),
+            ("radius_m = 0.5", "radius_m = 50.0"),
+            ("radius_m = 0.5", "radius_m = 0.5\nstowed_in_cruise = true"),
+        ] {
+            let t = TWO.replace(from, to);
+            let r = VtolProject::from_toml(&t).and_then(|p| size(&p).map(|_| ()));
+            assert!(r.is_err(), "{to}");
+        }
     }
 }
 

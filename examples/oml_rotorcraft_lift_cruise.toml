@@ -80,7 +80,7 @@ ws_max = "4500 N/m2"
 n_ws = 200
 n_loading = 100
 
-# Rotor data for acd oml: counts, radii, roles and tilt range come from here (see docs/workflow/layout-and-oml.md).
+# Rotor data for acd oml (the rotorcraft gross mass is closed on the project takeoff mass through `payload`, so the rotors are sized for the mass the OML draws): counts, radii, roles and tilt range come from here (see docs/workflow/layout-and-oml.md).
 [oml.rotorcraft]
 name = "Lift+cruise eVTOL"
 kind = "lift_cruise"
@@ -93,12 +93,16 @@ role = "lift"
 figure_of_merit = 0.68
 solidity = 0.12
 tip_speed = 180.0
+blades = 3
+stowed_in_cruise = true   # stopped bars along the flow in cruise, left out of the cruise overlap check
 
 [[oml.rotorcraft.rotors]]
 name = "pusher"
 count = 1
 role = "cruise"
 prop_efficiency = 0.80
+blades = 4
+mount = "tail"            # radius_m omitted: sized from the cruise shaft power (Raymer Eq. 10.23, rule of thumb)
 
 [oml.rotorcraft.wing]
 wing_loading = 1100.0
@@ -113,7 +117,7 @@ cruise_speed = 60.0
 cruise_altitude = 600.0
 
 [oml.rotorcraft.masses]
-payload = 400.0
+payload = 2250.0   # mass-closure payload: makes the rotorcraft gross mass match the OML takeoff mass (about 5370 kg)
 empty_fraction = 0.38
 powerplant_specific = 450.0    # about 4.5 kW/kg electric drive installed
 energy_density = 230.0
