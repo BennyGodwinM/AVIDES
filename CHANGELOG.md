@@ -9,6 +9,9 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
+### Changed
+- Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
+
 ### Added
 - Docs: new pages for the FAR/CS climb gradient and balanced field theory, requirement sets and the Requirements tab, and the program cost model; live optimizer, auto-update (`acd update`), `acd new --requirements` and the `cost` objective added to the workflow, install, CLI and `[mdo]` references; help map rows for the new controls; MSRV 1.89 and the lint gates in the contributing page.
 - Docs: status page rows for stability, mission segments, vertical lift, survivability, review packages, traceability, import, scripting, AVL/XFOIL/OpenVSP; mission limits and Import button corrected.
