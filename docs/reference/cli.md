@@ -117,6 +117,17 @@ $ acd pareto examples/fighter.toml --objectives w0,thrust --sweep 0
 :lines: 1-8
 ```
 
+(cli-acd-trade)=
+### `acd trade`
+
+```{literalinclude} /_generated/cli/acd-trade-help.txt
+:language: text
+```
+
+Requirements trades: re-solves the project with one requirement changed at a time and reports the cost in takeoff weight, fuel, wing area, thrust and cost. With no `--vary` it ranks every requirement the project has by its effect on takeoff weight. See [Requirements trades](../workflow/requirements-trades.md).
+
+```console
+$ acd trade examples/fighter.toml --vary range=300:900:5 --out trade
 (cli-acd-uncertainty)=
 ### `acd uncertainty`
 

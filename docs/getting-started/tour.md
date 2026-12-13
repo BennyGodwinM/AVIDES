@@ -221,6 +221,21 @@ follows, and the sizing constraint it maps to, marked when the open project alre
 definitions, the textbook typical values and the source documents. The tab never changes the project; apply a set from
 the Editor's constraint menus. See [Requirements library](../requirements-library.md).
 
+(tab-aircraft-database)=
+## Tab: Aircraft database
+
+:::{figure} /_static/screenshots/ui-fleet.png
+:alt: The Aircraft database tab with the empty-weight fraction of fighters against take-off mass
+:class: screenshot
+
+Empty-weight fraction against take-off mass for the fighter class: the fitted power law with its 95 percent
+prediction band, and the example project as a star, below the band's centre.
+:::
+
+About 450 historical aircraft to compare your design with. Filter by class, propulsion, first-flight years or name,
+plot any two quantities (log axes optional) with a fit and a 95 percent band, hover a point for its numbers and source,
+and read your design's percentile among its peers. See [Historical aircraft database](../workflow/aircraft-database.md).
+
 (tab-tools)=
 ## Tab: Tools
 

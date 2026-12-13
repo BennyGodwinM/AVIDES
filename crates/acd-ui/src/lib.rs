@@ -7,6 +7,7 @@ mod tab_analysis;
 mod tab_diagram;
 mod tab_editor;
 mod tab_explain;
+mod tab_fleet;
 mod tab_loads;
 mod tab_mdo;
 mod tab_oml;
@@ -84,11 +85,12 @@ enum Tab {
     Propeller,
     Layout,
     Report,
+    Fleet,
     Versions,
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 15] = [
+    const ALL: [(Tab, &'static str); 16] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
@@ -103,6 +105,7 @@ impl Tab {
         (Tab::Propeller, "Propeller"),
         (Tab::Layout, "Layout / OML"),
         (Tab::Report, "Reports"),
+        (Tab::Fleet, "Aircraft database"),
         (Tab::Versions, "Versions"),
     ];
 
@@ -161,6 +164,7 @@ struct App {
     view: surface3d::View,
     surface_pick: Option<(f64, f64)>,
     pareto: tab_pareto::State,
+    fleet: tab_fleet::State,
     versions: tab_versions::State,
     uncertainty: tab_uncertainty::State,
     mdo: tab_mdo::State,
@@ -281,6 +285,7 @@ impl App {
             view: surface3d::View::default(),
             surface_pick: None,
             pareto: Default::default(),
+            fleet: Default::default(),
             versions: Default::default(),
             uncertainty: Default::default(),
             mdo: Default::default(),
@@ -566,7 +571,14 @@ impl App {
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                tab_diagram::diagram(ui, &self.results, self.units, sel.as_deref(), h);
+                tab_diagram::diagram(
+                    ui,
+                    &self.results,
+                    self.units,
+                    &mut self.fleet,
+                    sel.as_deref(),
+                    h,
+                );
                 ui.add_space(8.0);
                 let r = egui::CollapsingHeader::new(RichText::new("Explain this design").strong())
                     .open(Some(open))
@@ -1370,7 +1382,7 @@ impl eframe::App for App {
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
         let mut oml_apply: Option<Option<toml::Value>> = None;
         let mut suggested: Option<(Project, String)> = None;
-        let mut eta_apply: Option<f64> = None;
+        let mut eta_apply: Option<(f64, Vec<[f64; 2]>)> = None;
         let mut loads_action: Option<tab_loads::Action> = None;
         let mut versions_action: Option<tab_versions::Action> = None;
         let mut unc_action = None;
@@ -1415,7 +1427,7 @@ impl eframe::App for App {
                     let s = &self.results[0].1;
                     surface3d::show(ui, s, self.units, &mut self.view, &mut self.surface_pick);
                 }
-                Tab::Buildup => tab_diagram::buildup(ui, &self.results, self.units),
+                Tab::Buildup => tab_diagram::buildup(ui, &self.results, self.units, &mut self.fleet),
                 _ => {
                     let c = Ctx {
                         project: &self.project,
@@ -1428,6 +1440,7 @@ impl eframe::App for App {
                     };
                     match self.tab {
                         Tab::Pareto => tab_pareto::show(&mut self.pareto, ui, &c),
+                        Tab::Fleet => tab_fleet::show(&mut self.fleet, ui, &c),
                         Tab::Uncertainty => unc_action = tab_uncertainty::show(&mut self.uncertainty, ui, &c),
                         Tab::Optimizer => tab_mdo::show(&mut self.mdo, ui, &c),
                         Tab::Tools => {
@@ -1482,15 +1495,23 @@ impl eframe::App for App {
             self.status = msg;
             self.dirty = true;
         }
-        if let Some(e) = eta_apply {
-            if let acd_core::propulsion::Propulsion::Propeller { eta, .. } =
+        if let Some((e, curve)) = eta_apply {
+            if let acd_core::propulsion::Propulsion::Propeller { eta, eta_curve, .. } =
                 &mut self.project.propulsion
             {
-                *eta = (e * 1000.0).round() / 1000.0;
-                self.status = format!(
-                    "Propeller efficiency set to {:.3} from the propeller design",
-                    *eta
-                );
+                if curve.is_empty() {
+                    *eta = (e * 1000.0).round() / 1000.0;
+                    self.status = format!(
+                        "Propeller efficiency set to {:.3} from the propeller design",
+                        *eta
+                    );
+                } else {
+                    self.status = format!(
+                        "Propeller efficiency curve set ({} points) from the propeller design",
+                        curve.len()
+                    );
+                    *eta_curve = curve;
+                }
                 self.dirty = true;
             }
         }
@@ -1576,6 +1597,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "buildup" => StartArg::Tab(Tab::Buildup),
         "loads" => StartArg::Tab(Tab::Loads),
         "pareto" => StartArg::Tab(Tab::Pareto),
+        "fleet" => StartArg::Tab(Tab::Fleet),
         "versions" => StartArg::Tab(Tab::Versions),
         "uncertainty" => StartArg::Tab(Tab::Uncertainty),
         "mdo" => StartArg::Tab(Tab::Optimizer),
