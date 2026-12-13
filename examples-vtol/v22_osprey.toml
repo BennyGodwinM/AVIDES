@@ -1,0 +1,43 @@
+# Bell Boeing V-22 Osprey (tiltrotor). Real aircraft; every value below has a source or is marked ASSUMED / DERIVED.
+# Model vs published (acd vtol, hover OGE at sea level ISA is the sizing case): gross mass 24,091 kg vs MTOW 23,859 kg (+1.0%);
+# installed power 7,268 kW vs 9,180 kW (2 x 4,590 kW, Wikipedia) (-21%; the real engines also cover OEI and hot/high, not modelled).
+# The sizing reports hover C_T/sigma 0.156 (above the 0.15 stall-margin warning) at the published disk loading and solidity.
+name = "Bell Boeing V-22 Osprey"
+kind = "tiltrotor"
+# DERIVED: MTOW 23,859 kg (Wikipedia V-22 specs, VTOL) * 9.80665 / total rotor area 210.7 m2 (Wikipedia, 2 x 38 ft 1 in rotors)
+disk_loading = 1110.0           # N/m2
+
+[[rotors]]
+name = "proprotor"
+count = 2                       # 2 proprotors (Wikipedia V-22 specs)
+role = "tilt"
+figure_of_merit = 0.75          # ASSUMED: typical tiltrotor hover FM, not published for the V-22
+solidity = 0.105                # NASA 20080047463 (TRAM, 1/4-scale V-22 proprotor): thrust-weighted solidity 0.105
+tip_speed = 241.0               # NASA 20080047463 (TRAM): 790 ft/s helicopter-mode tip speed = 240.8 m/s
+radius_m = 5.805                # Wikipedia V-22 specs: rotor diameter 38 ft 1 in (11.61 m) / 2
+blades = 3                      # Wikipedia V-22 specs: 3 blades per rotor
+
+[wing]
+# DERIVED: 23,859 kg * 9.80665 / wing area 28.00 m2 (Wikipedia V-22 specs, 301.4 sq ft)
+wing_loading = 8357.0           # N/m2
+cd0 = 0.030                     # ASSUMED: typical clean tiltrotor, not published
+# DERIVED: AR = 13.97 m span (Wikipedia, 45 ft 10 in)^2 / 28.00 m2 = 6.97; e = 0.80 ASSUMED; K = 1/(pi AR e)
+k = 0.057
+download_fraction = 0.1         # ASSUMED: placeholder-class value, not published
+
+[requirements]
+engines = 2                     # 2 x Rolls-Royce T406-AD-400 (Wikipedia V-22 specs)
+oei_hover_fraction = 0.0        # not modelled: no published OEI hover weight
+cruise_speed = 130.0            # ASSUMED: about 250 kn cruise (Wikipedia gives only max 275 kn / 509 km/h)
+cruise_altitude = 3000.0        # ASSUMED
+
+[masses]
+# Wikipedia V-22 specs: max internal cargo 9,100 kg (20,000 lb), the design point that closes the published VTOL MTOW
+payload = 9100.0
+# DERIVED: (empty weight 14,432 kg (Wikipedia, 31,818 lb) - powerplant) / MTOW; powerplant = 2 x 4,590 kW
+# (Wikipedia, T406 6,150 hp max each) / 2.0 kW/kg ASSUMED = 4,590 kg  ->  (14,432 - 4,590) / 23,859
+empty_fraction = 0.41
+powerplant_specific = 200.0     # ASSUMED: about 2.0 kW/kg installed turboshaft with gearbox (model default guidance)
+specific_fuel_consumption = 0.30  # ASSUMED: typical turboshaft, kg/(kW h)
+hover_time = 300.0              # ASSUMED
+cruise_range = 400000.0         # ASSUMED: short-range mission with max internal cargo (published 1,628 km range is at lower payload)

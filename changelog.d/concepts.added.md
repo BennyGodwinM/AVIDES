@@ -1,1 +1,0 @@
-Added a `[concepts]` section and `acd concepts` command: report-only concept generation and down-select with a morphological matrix of options per function, a Pugh matrix against a datum, and AHP criterion weights (principal eigenvector, consistency ratio), plus HTML report section and `concepts.csv`.

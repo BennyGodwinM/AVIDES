@@ -1,1 +1,0 @@
-Rotorcraft requirement sets (`acd vtol --requirements`): re-checked against ADS-33E-PRF, SC-VTOL-01 Issue 1 and 14 CFR 29.67. Category A OEI climb (100 ft/min at 200 ft, 150 ft/min at 1000 ft) stays verified; the ADS-33E and SC-VTOL classes stay placeholder because those documents give no sizing numbers, and each `source` now says exactly what was read.

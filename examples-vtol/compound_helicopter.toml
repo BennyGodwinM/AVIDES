@@ -1,4 +1,4 @@
-# Compound helicopter: main rotor plus a pusher propeller and a small wing that carries 40% of the weight in cruise.
+# Generic, not a real aircraft. Compound helicopter: main rotor plus a pusher propeller and a small wing that carries 40% of the weight in cruise.
 name = "Compound helicopter"
 kind = "compound"
 disk_loading = 350.0

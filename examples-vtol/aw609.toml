@@ -1,0 +1,41 @@
+# Leonardo AW609 (civil tiltrotor). Real aircraft; every value below has a source or is marked ASSUMED / DERIVED.
+# Model vs published (acd vtol): gross mass 10,274 kg vs MTOW 7,620 kg (+35%); installed power 2,605 kW vs 2,894 kW
+# (2 x 1,447 kW, Wikipedia) (-10%). The mass is high because the published 2,500 kg payload and 1,389 km range are not at MTOW
+# (MTOW - empty weight - payload leaves only 355 kg for fuel), so the pair cannot close at 7,620 kg in this model.
+name = "Leonardo AW609"
+kind = "tiltrotor"
+# DERIVED: MTOW 7,620 kg (Wikipedia AW609 specs) * 9.80665 / (2 x 49 m2 disk area, Wikipedia)
+disk_loading = 763.0            # N/m2
+
+[[rotors]]
+name = "proprotor"
+count = 2                       # Wikipedia AW609 specs
+role = "tilt"
+figure_of_merit = 0.74          # ASSUMED: typical tiltrotor hover FM, not published
+solidity = 0.097                # NASA 20180008646 (AW609-based "609" proprotor): geometric solidity 0.097
+# DERIVED: 569 rpm (100%, helicopter mode, NASA 20180008646) = 59.6 rad/s * radius 3.96 m (13.0 ft, same report)
+tip_speed = 236.0               # m/s (775 ft/s)
+radius_m = 3.95                 # Wikipedia AW609 specs: rotor diameter 7.9 m / 2
+blades = 3                      # NASA 20180008646: three blades
+
+[wing]
+wing_loading = 4000.0           # ASSUMED: wing area not found in public sources
+cd0 = 0.030                     # ASSUMED
+k = 0.06                        # ASSUMED
+download_fraction = 0.1         # ASSUMED
+
+[requirements]
+engines = 2                     # 2 x PT6C-67A (Wikipedia AW609 specs)
+oei_hover_fraction = 0.0        # not modelled: no published OEI hover weight
+cruise_speed = 128.6            # Wikipedia AW609 specs: 463 km/h at the 1,389 km range point
+cruise_altitude = 4500.0        # ASSUMED
+
+[masses]
+payload = 2500.0                # Wikipedia AW609 specs: 2,500 kg (5,500 lb) payload at the 1,389 km range point
+# DERIVED: (empty weight 4,765 kg (Wikipedia) - powerplant) / MTOW 7,620 kg; powerplant = 2 x 1,447 kW
+# (Wikipedia, PT6C-67A) / 2.0 kW/kg ASSUMED = 1,447 kg  ->  (4,765 - 1,447) / 7,620
+empty_fraction = 0.435
+powerplant_specific = 200.0     # ASSUMED: about 2.0 kW/kg installed
+specific_fuel_consumption = 0.33  # ASSUMED: typical turboshaft
+hover_time = 300.0              # ASSUMED
+cruise_range = 1389000.0        # Wikipedia AW609 specs: 1,389 km with 2,500 kg payload

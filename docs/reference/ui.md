@@ -12,6 +12,20 @@ The [tour](../getting-started/tour.md) explains the window; this page is the com
 | Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Trade study, Sensitivity, Uncertainty, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
 | Status bar | Messages and the solve time ("solved in 1.2 ms on 4 threads") |
 
+## Appearance and navigation
+
+The interface is compact and uses the bundled Inter and JetBrains Mono fonts.
+
+| Feature | Effect |
+|---|---|
+| Colour schemes | Four schemes; Graphite (OLED black) is the default |
+| Inputs | Outlined by default, or underlined |
+| Command bar and palette | Ctrl+K (Cmd+K on a Mac) opens a VS Code style palette to jump to tabs and actions |
+| Number display | Coefficients use engineering notation |
+| Accessibility panel | Colourblind-safe plot palettes and line patterns |
+
+See the [design system](../design-system.md) for the colour tokens.
+
 ## Sidebar controls
 
 | Control | Effect |

@@ -1,0 +1,44 @@
+# Joby S4 (6 tilt-prop eVTOL, pilot + 4 passengers). Real aircraft, but Joby publishes little: propeller diameter, rpm,
+# motor power and battery size were NOT found, so many values below are ASSUMED. Treat as an approximation.
+# Model vs published (acd vtol): gross mass 2,721 kg vs MTOW 2,177 kg (+25%); installed power 611 kW vs not published.
+# The mass error is dominated by ASSUMED inputs (empty fraction, L/D, battery density): do not read this as a Joby prediction.
+name = "Joby S4"
+kind = "tiltrotor"
+# DERIVED: MTOW 4,800 lb = 2,177 kg (evtol.news Joby S4 page, quoting Aviation Week) * 9.80665 / (6 x pi x 1.45^2 = 39.6 m2);
+# the 2.9 m propeller diameter is ASSUMED (not published in sources found), so this disk loading is ASSUMED too.
+disk_loading = 540.0            # N/m2
+
+[[rotors]]
+name = "tilt-prop"
+count = 6                       # evtol.news: six tilt-props; NASA Schatzman AIAA 2025: six tilting propulsion stations
+role = "tilt"
+figure_of_merit = 0.70          # ASSUMED
+solidity = 0.12                 # ASSUMED (5-bladed composite propeller, NASA Schatzman AIAA 2025; chord not published)
+tip_speed = 190.0               # ASSUMED
+radius_m = 1.45                 # ASSUMED: 2.9 m diameter
+blades = 5                      # NASA Schatzman AIAA 2025: "5-bladed composite propeller"
+prop_efficiency = 0.85          # ASSUMED
+
+[wing]
+# DERIVED: 2,177 kg * 9.80665 / wing area; span 10.7 m (35 ft, evtol.news) with mean chord 1.2 m ASSUMED -> S about 12.8 m2
+wing_loading = 1670.0           # N/m2 (ASSUMED chord)
+cd0 = 0.025                     # ASSUMED
+k = 0.045                       # ASSUMED: AR about 8.9 (span 10.7 m, chord 1.2 m ASSUMED), e = 0.8
+download_fraction = 0.05        # ASSUMED
+
+[requirements]
+engines = 6                     # six electric motors (evtol.news)
+oei_hover_fraction = 0.0        # not modelled: not published
+cruise_speed = 80.0             # ASSUMED cruise; published max speed 200 mph (322 km/h = 89 m/s, evtol.news)
+cruise_altitude = 1500.0        # ASSUMED
+
+[masses]
+# ASSUMED: pilot + 4 passengers at 91 kg (200 lb) each; no payload figure found
+payload = 455.0
+empty_fraction = 0.35           # ASSUMED: empty weight and battery mass not published
+powerplant_specific = 400.0     # ASSUMED: about 4 kW/kg installed electric drive
+energy_density = 230.0          # ASSUMED: NMC pack, usable Wh/kg (evtol.news names NMC chemistry only)
+drive_efficiency = 0.90         # ASSUMED
+hover_time = 120.0              # ASSUMED
+cruise_range = 241000.0         # evtol.news: 150 miles (241 km) range
+reserve_factor = 1.2            # ASSUMED
