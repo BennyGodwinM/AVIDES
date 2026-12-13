@@ -1,5 +1,22 @@
 # Reports and output files
 
+## Design review packages (PDR and CDR)
+
+`acd review --pdr project.toml --out DIR` (or `--cdr`) assembles a review package from the
+project and its solution: `review.md`, `review.html` (diagram inlined), `review.pdf`,
+`constraint_diagram.svg`, `requirements_trace.csv` and `design_buildup.pdf`. The sections follow
+the public NASA PDR template (NID 7120.99) and the AFSC technical-review outcomes for PDR and CDR:
+review purpose, system overview, mission, requirements traceability, constraint diagram, sizing
+results, mass buildup, trade study (when present), a generated risk and open-item list, entry
+criteria and success or exit criteria, action items and sign-off.
+
+Add `--class fighter` (any id from `acd classes`) to trace that requirements-library class to the
+project's constraints; unmatched requirements become open items. The checklist marks an item
+`[x]` only where the project data supports it, `[ ]` where the data shows a gap, and `[?]` where
+a person must decide. Interfaces, sponsor agreement, owners and dates are bracketed
+placeholders. The Report tab has "Write PDR package" and "Write CDR package" buttons (no class
+trace there). The output has no timestamp, so it is identical for identical input.
+
 ## The HTML buildup report
 
 `acd run --out DIR` writes `report.html`: a self-contained page (no network, no scripts needed

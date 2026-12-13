@@ -46,6 +46,28 @@ enum Cmd {
         #[arg(long)]
         trades: bool,
     },
+    /// Build a PDR or CDR review package (Markdown, HTML, PDF, SVG, traceability CSV).
+    Review {
+        project: PathBuf,
+        /// Preliminary Design Review package.
+        #[arg(long, conflicts_with = "cdr")]
+        pdr: bool,
+        /// Critical Design Review package.
+        #[arg(long)]
+        cdr: bool,
+        /// Output directory.
+        #[arg(long)]
+        out: PathBuf,
+        /// Requirements-library class to trace (see `acd classes`), e.g. fighter.
+        #[arg(long)]
+        class: Option<String>,
+        /// Review date text to print (default: a placeholder).
+        #[arg(long)]
+        date: Option<String>,
+        /// Display units (default: the project's own setting).
+        #[arg(long, value_enum)]
+        units: Option<Units>,
+    },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
     /// Check a project file without solving it.
@@ -274,6 +296,38 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
                 None => print!("{text}"),
+            }
+            Ok(())
+        }
+        Cmd::Review {
+            project,
+            pdr,
+            cdr,
+            out,
+            class,
+            date,
+            units,
+        } => {
+            if !pdr && !cdr {
+                return Err("choose a review type: --pdr or --cdr".into());
+            }
+            let p = load(&project)?;
+            let u = match units {
+                Some(Units::Si) => UnitSystem::Si,
+                Some(Units::Imperial) => UnitSystem::Imperial,
+                None => p.units,
+            };
+            let s = solve(&p);
+            let mut opts = acd_report::ReviewOptions::new(if cdr {
+                acd_report::ReviewKind::Cdr
+            } else {
+                acd_report::ReviewKind::Pdr
+            });
+            opts.class = class;
+            opts.date = date;
+            let input = acd_report::ReportInput::new(&p, &s, u);
+            for f in acd_report::write_review(&input, &opts, &out).map_err(|e| e.to_string())? {
+                println!("wrote {}", f.display());
             }
             Ok(())
         }
