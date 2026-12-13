@@ -1,5 +1,6 @@
 //! Design-summary (one page) and full buildup (multi-page) PDF reports.
 
+use crate::full::pdf::ascii;
 use crate::pdfw::{fit, text_width, Doc, Font, Page, Rgb, A4};
 use crate::view::*;
 use acd_core::solve::DesignPoint;
@@ -1007,6 +1008,129 @@ fn pareto_figure(
     pg.restore();
 }
 
+/// V-n diagram: maneuver envelope (blue), gust lines (red) and the characteristic speeds.
+fn vn_figure(pg: &mut Page, v: &acd_core::loads::VnDiagram, x: f64, y: f64, w: f64, h: f64) {
+    let pl = Plot {
+        x: x + 44.0,
+        y: y + 4.0,
+        w: w - 52.0,
+        h: h - 32.0,
+        x0: 0.0,
+        x1: v.vd * 1.08,
+        y0: (v.n_min.min(v.n_limit_neg) * 1.12).min(-0.5),
+        y1: (v.n_max.max(v.n_limit_pos) * 1.12).max(1.5),
+    };
+    axes(
+        pg,
+        &pl,
+        1.0,
+        0,
+        1,
+        "Equivalent airspeed (m/s)",
+        "Load factor n",
+        true,
+    );
+    pg.save();
+    pg.clip_rect(pl.x, pl.y, pl.w, pl.h);
+    let map = |l: &[acd_core::loads::VnPoint]| -> Vec<(f64, f64)> {
+        l.iter().map(|p| (pl.px(p.v), pl.py(p.n))).collect()
+    };
+    pg.polyline(&map(&v.maneuver), palette(0), 1.6);
+    pg.polyline(&map(&v.gust_up), palette(3), 1.0);
+    pg.polyline(&map(&v.gust_down), palette(3), 1.0);
+    pg.line(pl.x, pl.py(0.0), pl.x + pl.w, pl.py(0.0), MUTED, 0.5);
+    pg.restore();
+    for (k, (name, sp)) in [
+        ("Vs", v.vs1),
+        ("VA", v.va),
+        ("VB", v.vb),
+        ("VC", v.vc),
+        ("VD", v.vd),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let xx = pl.px(sp);
+        pg.line(xx, pl.y + pl.h - 5.0, xx, pl.y + pl.h, INK, 0.8);
+        pg.text_center(
+            xx,
+            pl.y + 8.0 + 8.0 * (k % 3) as f64,
+            &format!("{name} {sp:.0}"),
+            Font::Regular,
+            6.5,
+            MUTED,
+        );
+    }
+}
+
+/// Loads, structures, subsystems, installation, environment and aeroelastics sections.
+fn depth_pdf(b: &mut Builder, dp: &acd_core::depth::Depth, cw: f64) {
+    for (title, _, tables) in dp.groups() {
+        if title.starts_with("Flight loads") && dp.loads.is_some() {
+            b.ensure(310.0);
+        }
+        b.section(title);
+        if title.starts_with("Flight loads") {
+            if let Some(v) = &dp.loads {
+                b.ensure(250.0);
+                let y = b.y;
+                vn_figure(b.page(), v, MX, y, cw, 230.0);
+                b.y += 244.0;
+            }
+        }
+        for t in &tables {
+            b.ensure(40.0);
+            let y = b.y;
+            b.page()
+                .text(MX, y + 8.0, &ascii(&t.title), Font::Bold, 8.5, INK);
+            b.y += 14.0;
+            let (cols, size): (Vec<Col>, f64) = if t.header.is_empty() {
+                (
+                    vec![col("Item", cw - 260.0, false), col("Value", 260.0, true)],
+                    8.0,
+                )
+            } else {
+                let n = t.header.len();
+                let first = if n > 2 { cw * 0.22 } else { cw - 120.0 };
+                let rest = (cw - first) / (n - 1) as f64;
+                let mut c = vec![col(ascii(&t.header[0]), first, false)];
+                for hd in &t.header[1..] {
+                    c.push(col(ascii(hd), rest, true));
+                }
+                (c, 7.5)
+            };
+            let rows: Vec<Row> = t
+                .rows
+                .iter()
+                .map(|r| Row::new(r.iter().map(|c| ascii(c)).collect()))
+                .collect();
+            b.table(&cols, &rows, size);
+            for n in &t.notes {
+                for line in wrap(&ascii(n), Font::Italic, 7.0, cw) {
+                    b.ensure(12.0);
+                    let y = b.y;
+                    b.page().text(MX, y + 7.0, &line, Font::Italic, 7.0, MUTED);
+                    b.y += 9.0;
+                }
+            }
+            b.y += 4.0;
+        }
+    }
+    for e in &dp.errors {
+        b.ensure(14.0);
+        let y = b.y;
+        b.page().text(
+            MX,
+            y + 8.0,
+            &ascii(&format!("Not evaluated: {e}")),
+            Font::Italic,
+            7.5,
+            INK,
+        );
+        b.y += 12.0;
+    }
+}
+
 /// Full multi-page buildup report.
 pub fn buildup(r: &ReportInput) -> Vec<u8> {
     let s = r.solution;
@@ -1240,6 +1364,9 @@ pub fn buildup(r: &ReportInput) -> Vec<u8> {
             &crows,
             8.0,
         );
+    }
+    if let Some(dp) = &s.depth {
+        depth_pdf(&mut b, dp, cw);
     }
     b.section("Constraint margins at the design point");
     b.table(

@@ -1,1 +1,0 @@
-New `[aeroelastics]` project table and `acd aeroelastics` command: report-only wing divergence speed (typical section) and flutter speed margin (AGARD 445.6 flutter speed index) against 1.15 x VD, with an example.

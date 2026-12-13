@@ -1,0 +1,18 @@
+fighter.toml@baseline  ->  fighter.toml@clean-up drag
+  Objective                     4427 kg -> 4922 kg         +495.5 kg   +11.2%
+  Takeoff mass                  4427 kg -> 4922 kg         +495.5 kg   +11.2%
+  Empty mass                    1870 kg -> 2021 kg         +151.3 kg    +8.1%
+  Fuel mass                    757.2 kg -> 801.4 kg        +44.15 kg    +5.8%
+  Wing loading W/S            3415 N/m² -> 3492 N/m²        +77 N/m²    +2.3%
+  T/W (or P/W)                   0.8834 -> 0.9062           +0.02274    +2.6%
+
+3 input change(s)
+  aero.cd0                                     0.02 -> 0.018
+  masses.engine_specific                       8 -> 9
+  masses.payload                               1800 kg -> 2100 kg
+
+what caused the change in objective:
+  masses.payload                               +720.5 kg
+  masses.engine_specific                       -139.3 kg
+  aero.cd0                                     -85.1 kg
+  (interaction between inputs)                 -0.6122 kg

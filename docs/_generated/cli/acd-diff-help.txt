@@ -1,0 +1,15 @@
+Compare two project files or snapshots (`a.toml` or `project.toml@name`): inputs, results, causes
+
+Usage: acd diff [OPTIONS] <A> [B]
+
+Arguments:
+  <A>  `a.toml`, or `project.toml@name` for a snapshot (id, name, tag, `latest`, `head`)
+  [B]  Second side, same syntax. Default: the current project file of A
+
+Options:
+      --json           Machine-readable output (comparison plus attribution with --why)
+      --markdown       Markdown report (headings and tables), reusable in reports
+      --why            Attribute the result change to the changed inputs (replays each change; takes a moment)
+      --resolve        Re-solve both sides instead of using the result stored in a snapshot
+      --units <UNITS>  [possible values: si, imperial]
+  -h, --help           Print help

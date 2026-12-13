@@ -42,7 +42,6 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
     };
     for (k, why) in [
         ("cost", "cost options passed outside the project"),
-        ("geometry", "geometry variables"),
         ("ws_bounds", "custom wing-loading bounds"),
         ("loading_bounds", "custom loading bounds"),
     ] {
@@ -50,6 +49,11 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
             return Some(format!("{why} still need the Python engine"));
         }
     }
+    let pg = match with_geometry(p, opts) {
+        Ok(pg) => pg,
+        Err(why) => return Some(why),
+    };
+    let p = &pg;
     if let Err(why) = parse_studies(p, opts) {
         return Some(why);
     }
@@ -65,6 +69,175 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
         }
     }
     weights(p, opts).err()
+}
+
+/// Wing-geometry design space (`[mdo.geometry]`), carried in the project's `mdo` table so the
+/// design variables `geometry.aspect_ratio|sweep|thickness` are ordinary JSON paths.
+#[derive(Clone, Copy, Debug)]
+struct Geometry {
+    ar: f64,
+    sweep: f64,
+    tc: f64,
+    ar0: f64,
+    sweep0: f64,
+    tc0: f64,
+    cd0_share: f64,
+    kappa: f64,
+    ar_exponent: f64,
+    xcm: f64,
+    wave: bool,
+}
+
+const GEOMETRY_KEYS: [&str; 12] = [
+    "aspect_ratio",
+    "sweep",
+    "thickness",
+    "ref_aspect_ratio",
+    "ref_sweep",
+    "ref_thickness",
+    "wing_cd0_share",
+    "kappa",
+    "wave_drag",
+    "ar_exponent",
+    "xcm",
+    "wing_components",
+];
+
+/// `project` with `opts.geometry` stored as `mdo.geometry` (validated and defaulted exactly as
+/// `normalise_geometry` in the Python engine). Errors say why the run needs OpenMDAO.
+fn with_geometry(p: &Project, opts: &Value) -> Result<Project, String> {
+    let Some(raw) = opts.get("geometry").filter(|v| !v.is_null()) else {
+        return Ok(p.clone());
+    };
+    let Some(raw) = raw.as_object() else {
+        return Err("[mdo.geometry] must be a table".into());
+    };
+    if raw.is_empty() {
+        return Ok(p.clone());
+    }
+    if let Some(k) = raw.keys().find(|k| !GEOMETRY_KEYS.contains(&k.as_str())) {
+        return Err(format!("unsupported field '{k}' in [mdo.geometry]"));
+    }
+    if p.method != acd_core::methods::Method::Mattingly {
+        return Err("geometry with a method other than mattingly needs the Python engine".into());
+    }
+    if p.aero_buildup.is_some() || p.aero_cfd.is_some() {
+        return Err("geometry with a drag buildup or CFD polar needs the Python engine".into());
+    }
+    if raw
+        .get("wing_components")
+        .and_then(Value::as_array)
+        .is_some_and(|a| !a.is_empty())
+    {
+        return Err("geometry wing_components need the Python engine".into());
+    }
+    let num = |k: &str, d: Option<f64>| -> Result<f64, String> {
+        match raw.get(k) {
+            Some(v) => v
+                .as_f64()
+                .ok_or_else(|| format!("[mdo.geometry] {k} must be a number")),
+            None => d.ok_or_else(|| format!("[mdo.geometry] needs '{k}'")),
+        }
+    };
+    let ar = num("aspect_ratio", None)?;
+    let sweep = num("sweep", Some(0.0))?;
+    let tc = num("thickness", Some(0.10))?;
+    let g = json!({
+        "aspect_ratio": ar, "sweep": sweep, "thickness": tc,
+        "ref_aspect_ratio": num("ref_aspect_ratio", Some(ar))?,
+        "ref_sweep": num("ref_sweep", Some(sweep))?,
+        "ref_thickness": num("ref_thickness", Some(tc))?,
+        "wing_cd0_share": num("wing_cd0_share", Some(0.30))?,
+        "kappa": num("kappa", Some(0.87))?,
+        "ar_exponent": num("ar_exponent", Some(0.5))?,
+        "xcm": num("xcm", Some(0.3))?,
+        "wave_drag": raw.get("wave_drag").and_then(Value::as_bool).unwrap_or(true),
+    });
+    let f = |k: &str| g[k].as_f64().unwrap_or(0.0);
+    if !(0.05..=0.95).contains(&f("xcm")) {
+        return Err(
+            "geometry xcm (chordwise position of maximum thickness) must be in [0.05, 0.95]".into(),
+        );
+    }
+    if f("aspect_ratio") <= 0.0 || f("ref_aspect_ratio") <= 0.0 {
+        return Err("geometry aspect_ratio must be positive".into());
+    }
+    if !(f("thickness") > 0.0
+        && f("thickness") < 0.5
+        && f("ref_thickness") > 0.0
+        && f("ref_thickness") < 0.5)
+    {
+        return Err("geometry thickness (t/c) must be in (0, 0.5)".into());
+    }
+    if f("sweep").abs() >= 80.0 || f("ref_sweep").abs() >= 80.0 {
+        return Err("geometry sweep must be within +-80 degrees".into());
+    }
+    if !(0.0..=1.0).contains(&f("wing_cd0_share")) {
+        return Err("geometry wing_cd0_share must be in [0, 1]".into());
+    }
+    let mut j = serde_json::to_value(p).map_err(|e| e.to_string())?;
+    if !j["mdo"].is_object() {
+        j["mdo"] = json!({});
+    }
+    j["mdo"]["geometry"] = g;
+    serde_json::from_value(j).map_err(|e| e.to_string())
+}
+
+fn geometry_of(p: &Project) -> Option<Geometry> {
+    let g = p.mdo.as_ref()?.get("geometry")?;
+    let f = |k: &str| g.get(k).and_then(|v| v.as_float());
+    Some(Geometry {
+        ar: f("aspect_ratio")?,
+        sweep: f("sweep")?,
+        tc: f("thickness")?,
+        ar0: f("ref_aspect_ratio")?,
+        sweep0: f("ref_sweep")?,
+        tc0: f("ref_thickness")?,
+        cd0_share: f("wing_cd0_share")?,
+        kappa: f("kappa")?,
+        ar_exponent: f("ar_exponent")?,
+        xcm: f("xcm")?,
+        wave: g.get("wave_drag").and_then(|v| v.as_bool()).unwrap_or(true),
+    })
+}
+
+/// Raymer 6th ed. Eqs. (12.48) and (12.49), p. 444: empirical Oswald efficiency.
+fn oswald_efficiency(ar: f64, sweep_deg: f64) -> f64 {
+    let lam = sweep_deg.abs();
+    let x = 1.0 - 0.045 * ar.powf(0.68);
+    let straight = 1.78 * x - 0.64;
+    let swept = 4.61 * x * (lam * std::f64::consts::PI / 180.0).cos().powf(0.15) - 3.1;
+    if lam >= 30.0 {
+        swept
+    } else {
+        let t = lam / 30.0;
+        (1.0 - t) * straight + t * swept
+    }
+}
+
+impl Geometry {
+    /// Scale factors relative to the reference planform (`geometry_scales` in the Python engine).
+    fn scales(&self) -> (f64, f64, f64, f64, f64) {
+        let rad = std::f64::consts::PI / 180.0;
+        let (cs, cs0) = ((self.sweep * rad).cos(), (self.sweep0 * rad).cos());
+        let ff = |t: f64, c: f64| (1.0 + 0.6 / self.xcm * t + 100.0 * t.powi(4)) * c.powf(0.28);
+        let k1 = self.ar0 * oswald_efficiency(self.ar0, self.sweep0)
+            / (self.ar * oswald_efficiency(self.ar, self.sweep));
+        let cd0 = (1.0 - self.cd0_share) + self.cd0_share * ff(self.tc, cs) / ff(self.tc0, cs0);
+        let wing_mass =
+            (self.ar / self.ar0).powf(self.ar_exponent) * (self.tc / self.tc0).powf(-0.4) * cs0
+                / cs;
+        (cs, k1, cd0, cs / cs0, wing_mass)
+    }
+}
+
+/// Where a design-variable path lives in the project JSON.
+fn dv_slot_path(path: &str) -> String {
+    if path.starts_with("geometry.") {
+        format!("mdo.{path}")
+    } else {
+        path.to_string()
+    }
 }
 
 fn weights(p: &Project, opts: &Value) -> Result<Vec<(&'static str, f64)>, String> {
@@ -168,7 +341,7 @@ fn parse_dvs(p: &Project, opts: &Value) -> Result<Vec<Dv>, String> {
         if lo >= hi {
             return Err(format!("design variable '{path}' needs lower < upper"));
         }
-        let start = json_slot(&mut base, path)
+        let start = json_slot(&mut base, &dv_slot_path(path))
             .and_then(|v| v.as_f64())
             .ok_or_else(|| format!("design variable '{path}' is not a numeric Rust project field (geometry and derived parameters need the Python engine)"))?;
         out.push(Dv {
@@ -184,7 +357,7 @@ fn parse_dvs(p: &Project, opts: &Value) -> Result<Vec<Dv>, String> {
 fn apply_dvs(p: &Project, dvs: &[Dv], z: &[f64]) -> Option<Project> {
     let mut v = serde_json::to_value(p).ok()?;
     for (d, t) in dvs.iter().zip(z) {
-        *json_slot(&mut v, &d.path)? = serde_json::json!(d.lo + t * (d.hi - d.lo));
+        *json_slot(&mut v, &dv_slot_path(&d.path))? = serde_json::json!(d.lo + t * (d.hi - d.lo));
     }
     serde_json::from_value(v).ok()
 }
@@ -215,7 +388,21 @@ struct Sizing<'a> {
 
 impl<'a> Sizing<'a> {
     fn build(p: &'a Project, w: Vec<(&'static str, f64)>) -> Result<Sizing<'a>, MdoError> {
-        let res = p.resolve();
+        let mut res = p.resolve();
+        if let Some(g) = geometry_of(p) {
+            let (cs, k1, cd0, cl_max, wing_mass) = g.scales();
+            res.aero.cd0 *= cd0;
+            res.aero.k1 *= k1;
+            res.aero.cl_max_clean *= cl_max;
+            res.aero.cl_max_takeoff *= cl_max;
+            res.aero.cl_max_landing *= cl_max;
+            res.aero.wave = g.wave.then_some(acd_core::constraints::Wave {
+                kappa: g.kappa,
+                tc: g.tc,
+                cos_sweep: cs,
+            });
+            res.layout.deltas.wing_mass_factor *= wing_mass;
+        }
         let (mut ws_cap, mut cap_name) =
             max_wing_loading(p.method, &res.constraints, &res.aero, &p.propulsion);
         // Constraints with no solution above some W/S (a lift-coefficient limit such as the turn)
@@ -518,6 +705,8 @@ pub fn run_native(
         return Err(MdoError::Options(why));
     }
     let t0 = Instant::now();
+    let pg = with_geometry(p, opts).map_err(MdoError::Options)?;
+    let p = &pg;
     let w = weights(p, opts).map_err(MdoError::Options)?;
     let dvs = parse_dvs(p, opts).map_err(MdoError::Options)?;
     let t_start: Vec<f64> = dvs
@@ -720,11 +909,21 @@ pub fn run_native(
         "infeasible"
     };
     let _ = per;
-    let design = json!({
+    let mut design = json!({
         "ws": ws, "loading": loading, "w0": s.w0, "empty": s.empty, "fuel": s.fuel, "wing": s.wing,
         "engine": s.engine, "fixed": s.fixed, "lift_system": s.lift_system,
         "wing_area": s.w0 * G0 / ws, "installed": loading * s.w0 * G0, "objective": objective * 1.0,
     });
+    if let Some(g) = geometry_of(p) {
+        let wing_area = s.w0 * G0 / ws;
+        design["geometry"] = json!({
+            "aspect_ratio": g.ar, "sweep": g.sweep, "thickness": g.tc,
+            "wing_area": wing_area, "span": (g.ar * wing_area).sqrt(),
+            "cd0": prob.res.aero.cd0, "k1": prob.res.aero.k1,
+            "cl_max_clean": prob.res.aero.cl_max_clean,
+            "wing_mass_factor": prob.res.layout.deltas.wing_mass_factor,
+        });
+    }
     let secs = t0.elapsed().as_secs_f64();
     let mut result = json!({
         "engine": "native",

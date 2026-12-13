@@ -63,6 +63,7 @@ pub const AREAS: &[(&str, &str)] = &[
     ("Analysis tools and reports", "report"),
     ("Military extras", "mil"),
     ("Aircraft database", "fleet"),
+    ("Design versions", "versions"),
     ("Layout and OML", "oml"),
     ("Reference", "units"),
     ("Reference", "glossary"),
@@ -86,6 +87,7 @@ pub const GROUPS: &[&str] = &[
     "Analysis tools and reports",
     "Military extras",
     "Aircraft database",
+    "Design versions",
     "Layout and OML",
     "Reference",
 ];
@@ -158,6 +160,17 @@ pub const TOPICS: &[Topic] = &[
         source: "Constraint-analysis method of Mattingly, Heiser and Pratt, Aircraft Engine Design 2e, Ch. 2.",
         related: &["constraint.master_equation", "surface.reading", "constraint.stall", "constraint.landing_roll", "method.mattingly"],
         doc: RB,
+        ..E
+    },
+    Topic {
+        key: "diagram.explain",
+        title: "Explain this design (design assistant)",
+        summary: "Plain-words reasons for the design point, the cost of each requirement, what pins wing loading, and ranked levers. Computed, not generated.",
+        effect: "Each card is one requirement. ACTIVE means its curve touches the design point. The cost is a finite difference on the solver: the requirement is tightened and relaxed 5 percent, the aircraft is re-sized, and the change in the objective per 1 percent is reported (a Lagrange-multiplier-like price of that requirement). Slack requirements cost nothing until they would become active. The lever list re-solves the design with each requirement relaxed 10 percent and each vehicle assumption (CLmax, CD0, K1, wing mass, engine T/W, fixed fraction) improved 10 percent, largest saving first. Click a card to thicken its curve on the diagram. The same text is available as `acd explain project.toml`.",
+        pitfalls: "Sensitivities are local: a large relaxation can hand the design to another requirement, so the saving for 10 percent can be smaller than ten times the 1 percent cost. Assumption levers show what a better value would be worth, not that it is achievable. No external AI is involved; the same inputs always give the same text.",
+        source: "Finite differences on the project's own solver (acd-core explain.rs).",
+        related: &["diagram.reading", "buildup.reading", "constraint.master_equation", "pareto.trade_study"],
+        doc: "workflow/reading-results.md",
         ..E
     },
     Topic {
@@ -1433,6 +1446,74 @@ pub const TOPICS: &[Topic] = &[
         source: "docs/workflow/aircraft-database.md; Raymer Ch. 5 and 6 (use of historical trends).",
         related: &["fleet.database", "fleet.regression", "overview.kpi.driver"],
         doc: "workflow/aircraft-database.md",
+        ..E
+    },
+    // ---- Design versions -------------------------------------------------------------
+    Topic {
+        key: "versions.overview",
+        title: "Versions and snapshots",
+        summary: "Save a named snapshot of the design, change it, and compare any two versions or restore an old one.",
+        effect: "A snapshot stores the project text, a note, tags and the solved result, in a folder named after the project file (<project>.acd-snapshots) next to it. Snapshots form a history: saving after restoring an older version starts a branch. Ctrl+Shift+S saves a quick snapshot from any tab; the app also keeps an automatic one before it replaces a lot of your inputs (a CFD polar, a restore).",
+        pitfalls: "Snapshots are separate from undo: undo steps are lost when you close the app, snapshots are not. A project that was never saved keeps its snapshots in your config folder until you save it.",
+        source: "docs/workflow/versions.md.",
+        related: &["versions.compare", "versions.causes"],
+        doc: "workflow/versions.md",
+        ..E
+    },
+    Topic {
+        key: "versions.compare",
+        title: "Comparing two versions",
+        summary: "A and B choose what to compare; the working copy can be either side.",
+        effect: "Results shows how every output moved with bars scaled to 50 %. Diagram overlay draws both constraint diagrams on one plot. Inputs changed lists each field that differs. What caused it replays the changes one at a time.",
+        pitfalls: "Results of old snapshots are the ones stored when they were saved; use Re-solve if the app's models changed since.",
+        related: &["versions.results", "versions.inputs", "versions.diagram", "versions.causes"],
+        ..E
+    },
+    Topic {
+        key: "versions.results",
+        title: "Result changes",
+        summary: "Objective, masses, wing loading, thrust loading and sizing outputs for A and B, with the change and the percentage.",
+        effect: "Green marks an improvement (less mass, less fuel), red a penalty, blue a change that is neither good nor bad (wing loading, T/W). The bar saturates at 50 %. Component masses appear when the project has a component weight buildup.",
+        related: &["versions.margins"],
+        ..E
+    },
+    Topic {
+        key: "versions.margins",
+        title: "Constraint margins",
+        summary: "Headroom of each requirement at the design point, as a share of what the design provides.",
+        equation: "margin = (available - required) / available",
+        symbols: &[("available", "design thrust (or power) loading, or the wing-loading ceiling of a stall or landing limit"), ("required", "what that constraint needs at the design wing loading")],
+        effect: "0 % means the constraint sets the design (it drives the sizing). A drop towards 0 % between A and B means a requirement became more critical; a driver change means a different constraint now binds.",
+        related: &["overview.kpi.driver", "constraint.master_equation"],
+        ..E
+    },
+    Topic {
+        key: "versions.diagram",
+        title: "Diagram overlay",
+        summary: "Both constraint diagrams on one plot: dashed lines are A, solid lines are B.",
+        effect: "Each constraint keeps its colour in both versions. The envelope is grey for A and green for B; the arrow joins the two design points so you can see how the optimum moved along the diagram.",
+        related: &["diagram.reading", "versions.compare"],
+        ..E
+    },
+    Topic {
+        key: "versions.inputs",
+        title: "Inputs changed",
+        summary: "Every field that differs, grouped by section, compared by value.",
+        effect: "The compare ignores comments, key order and number formatting, and treats 5000 ft and 1524 m as the same value. Constraints are matched by name, so reordering them is not a change; an added, removed, enabled or disabled constraint is called out on top. Values are shown in the project's unit system.",
+        pitfalls: "A renamed constraint appears as one removed and one added.",
+        related: &["versions.compare", "units.system"],
+        ..E
+    },
+    Topic {
+        key: "versions.causes",
+        title: "What caused the change",
+        summary: "How much of a result change each changed input is responsible for, with the leftover shown as interaction.",
+        equation: "share_i = 1/2 [ f(A + c_i) - f(A) ] + 1/2 [ f(B) - f(B - c_i) ]\nresidual = f(B) - f(A) - sum(share_i)",
+        symbols: &[("f", "the solved result (objective, fuel, W/S, ...)"), ("c_i", "one changed input, applied alone"), ("A, B", "the two versions")],
+        effect: "Each change is replayed from A towards B and undone from B, and the two estimates are averaged. The bars of the waterfall add up from A to B; the hatched bar is the interaction between inputs (a heavier payload costs more at higher drag), so the shares plus that bar always equal the total. With two changes the split is exact.",
+        pitfalls: "A large hatched bar means the inputs interact strongly and no single input explains the change. A share marked infeasible means that input alone breaks the design. With many changes the replays are merged by constraint or section.",
+        related: &["versions.compare"],
+        doc: "workflow/versions.md",
         ..E
     },
     // ---- Uncertainty and robust design ----------------------------------------------
