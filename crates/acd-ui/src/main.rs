@@ -10,6 +10,7 @@ mod tab_pareto;
 mod tab_report;
 mod tab_requirements;
 mod tab_tools;
+mod tab_versions;
 mod theme;
 mod updater;
 mod worker;
@@ -57,11 +58,12 @@ enum Tab {
     Pareto,
     Optimizer,
     Tools,
+    Versions,
     Report,
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 10] = [
+    const ALL: [(Tab, &'static str); 11] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
@@ -71,6 +73,7 @@ impl Tab {
         (Tab::Pareto, "Trade study"),
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
+        (Tab::Versions, "Versions"),
         (Tab::Report, "Reports"),
     ];
 }
@@ -120,6 +123,7 @@ struct App {
     tools: tab_tools::State,
     report: tab_report::State,
     requirements: tab_requirements::State,
+    versions: tab_versions::State,
     overview: tab_overview::State,
     editor: tab_editor::State,
     help: help::State,
@@ -144,6 +148,7 @@ impl App {
             Some("report") => Tab::Report,
             Some("editor") => Tab::Editor,
             Some("requirements") => Tab::Requirements,
+            Some("versions") => Tab::Versions,
             Some("diagram") => Tab::Diagram,
             _ => Tab::Overview,
         };
@@ -153,7 +158,7 @@ impl App {
             _ => theme::load_pref().unwrap_or(true),
         };
         theme::apply(&cc.egui_ctx, dark);
-        App {
+        let mut app = App {
             units: project.units,
             project,
             results: Vec::new(),
@@ -174,6 +179,7 @@ impl App {
             tools: Default::default(),
             report: Default::default(),
             requirements: Default::default(),
+            versions: Default::default(),
             overview: Default::default(),
             editor: Default::default(),
             help: Default::default(),
@@ -183,7 +189,12 @@ impl App {
             solve_started: None,
             selftest: std::env::var_os("ACD_UI_SELFTEST").map(|_| 0),
             fps: std::env::var_os("ACD_UI_FPS").map(|_| (std::time::Instant::now(), 0)),
+        };
+        // ACD_UI_PROJECT=path opens that project at startup (screenshots, kiosks).
+        if let Some(p) = std::env::var_os("ACD_UI_PROJECT").filter(|p| !p.is_empty()) {
+            app.load(PathBuf::from(p));
         }
+        app
     }
 
     fn set_project(&mut self, p: Project, msg: String) {
@@ -797,6 +808,9 @@ impl eframe::App for App {
         if self.solving && !busy {
             ctx.request_repaint_after(std::time::Duration::from_millis(130));
         }
+        if tab_versions::shortcut_pressed(ctx) {
+            self.status = self.versions.quick_snapshot(&self.project, self.units, &self.path_text);
+        }
         help::show_guide(ctx, &mut self.help);
         self.top_bar(ctx);
         let (clicked, strip) = self.tab_strip(ctx);
@@ -810,6 +824,7 @@ impl eframe::App for App {
         let p = theme::pal(ctx);
         let mut jump = None;
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
+        let mut versions_action: Option<tab_versions::Action> = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
             let k = ((now - self.tab_since) / TAB_FADE_S).clamp(0.0, 1.0);
@@ -852,6 +867,10 @@ impl eframe::App for App {
                     surface3d::show(ui, s, self.units, &mut self.view, &mut self.surface_pick);
                 }
                 Tab::Buildup => tab_diagram::buildup(ui, &self.results, self.units),
+                Tab::Versions => {
+                    let sol = self.results.first().map(|r| &r.1);
+                    versions_action = tab_versions::show(&mut self.versions, ui, &self.project, sol, self.units, &self.path_text);
+                }
                 _ => {
                     let c = Ctx {
                         project: &self.project,
@@ -881,7 +900,14 @@ impl eframe::App for App {
         if let Some(t) = jump {
             self.goto(t, now);
         }
+        match versions_action {
+            Some(tab_versions::Action::Restore { project, label }) => {
+                self.set_project(*project, format!("Restored version \"{label}\""));
+            }
+            None => {}
+        }
         if let Some(polar) = cfd_apply {
+            self.versions.auto_snapshot(&self.project, self.units, &self.path_text, acd_versions::AutoReason::BulkEdit);
             self.status = format!(
                 "CFD polar applied: CD0 {:.4}, K1 {:.3}",
                 polar.cd0, polar.k1

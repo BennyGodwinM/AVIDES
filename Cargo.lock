@@ -109,6 +109,7 @@ dependencies = [
  "acd-requirements",
  "acd-tools",
  "acd-update",
+ "acd-versions",
  "eframe",
  "egui_plot",
  "rfd",
