@@ -507,6 +507,7 @@ fn dashboard(
     // ----- margins + notes/methods -----
     let mh = 64.0 + rows.len() as f32 * 28.0;
     let side_h = 48.0
+        + checks_card_height(s)
         + s.notes.len() as f32 * 48.0
         + if ctx.results.len() > 1 {
             76.0 + ctx.results.len() as f32 * 28.0
@@ -898,9 +899,60 @@ fn ellipsize(s: &str, width: f32, size: f32) -> String {
     }
 }
 
+/// Most failing checks listed on the Overview card; the rest are summarised in one line.
+const MAX_FAILING_SHOWN: usize = 6;
+
+/// Height reserved for the design-checks card (zero when no section has checks).
+fn checks_card_height(s: &Solution) -> f32 {
+    if s.design_checks.is_empty() {
+        return 0.0;
+    }
+    let fails = s.design_checks.tally().fail;
+    let shown = fails.min(MAX_FAILING_SHOWN) + usize::from(fails > MAX_FAILING_SHOWN);
+    80.0 + shown as f32 * 36.0
+}
+
 fn side_cards(ui: &mut Ui, ctx: &Ctx, s: &Solution, p: &Pal) {
     let u = ctx.units;
     let w = ui.available_width();
+    if !s.design_checks.is_empty() {
+        let t = s.design_checks.tally();
+        let stroke = if t.fail > 0 { p.bad } else { p.warn };
+        theme::card_frame(ui.ctx())
+            .stroke(if t.fail > 0 || t.warn > 0 {
+                Stroke::new(1.0_f32, stroke.gamma_multiply(0.6))
+            } else {
+                Stroke::new(1.0_f32, p.good.gamma_multiply(0.6))
+            })
+            .show(ui, |ui| {
+                ui.set_width(w - 26.0);
+                theme::card_title(ui, "Design checks");
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(format!("{} pass", t.pass)).color(p.good));
+                    ui.label(RichText::new(format!("{} warn", t.warn)).color(p.warn));
+                    ui.label(RichText::new(format!("{} fail", t.fail)).color(p.bad));
+                });
+                let failing: Vec<_> = s.design_checks.failing().collect();
+                for c in failing.iter().take(MAX_FAILING_SHOWN) {
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(acd_core::checks::DesignChecks::line(c)).color(p.bad),
+                        )
+                        .wrap(),
+                    );
+                }
+                if failing.len() > MAX_FAILING_SHOWN {
+                    ui.label(
+                        RichText::new(format!(
+                            "and {} more failing (see the design_checks list in the report)",
+                            failing.len() - MAX_FAILING_SHOWN
+                        ))
+                        .color(p.dim),
+                    );
+                }
+            });
+        ui.add_space(GAP - ui.spacing().item_spacing.y);
+    }
     if !s.notes.is_empty() {
         theme::card_frame(ui.ctx())
             .stroke(Stroke::new(1.0_f32, p.warn.gamma_multiply(0.6)))
@@ -1113,6 +1165,33 @@ mod tests {
         // Identical solution: nothing changes.
         s.observe(20.0, k(5.0));
         assert_eq!(s.base, Some(k(4.0)));
+    }
+
+    #[test]
+    fn checks_card_height_grows_with_failures_and_caps() {
+        use acd_core::checks::{CheckStatus, DesignCheck, DesignChecks};
+        let mut s = acd_core::solve(
+            &acd_core::Project::from_toml(include_str!("../../../examples/fighter.toml")).unwrap(),
+        );
+        s.design_checks = DesignChecks::default();
+        assert_eq!(checks_card_height(&s), 0.0);
+        let mk = |st| DesignCheck {
+            section: "x".into(),
+            name: "n".into(),
+            value: Some(1.0),
+            lo: None,
+            hi: None,
+            status: st,
+            note: String::new(),
+        };
+        s.design_checks.checks = vec![mk(CheckStatus::Pass)];
+        let base = checks_card_height(&s);
+        s.design_checks.checks.push(mk(CheckStatus::Fail));
+        assert!(checks_card_height(&s) > base);
+        s.design_checks.checks = (0..20).map(|_| mk(CheckStatus::Fail)).collect();
+        let capped = checks_card_height(&s);
+        s.design_checks.checks.push(mk(CheckStatus::Fail));
+        assert_eq!(checks_card_height(&s), capped);
     }
 
     #[test]

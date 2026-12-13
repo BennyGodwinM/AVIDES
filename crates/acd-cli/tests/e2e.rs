@@ -219,6 +219,36 @@ fn units_switch_changes_labels_not_physics() {
     assert!((ratio - 2.2046).abs() < 0.005, "kg/lb ratio {ratio}");
 }
 
+/// `--strict` exits 1 when a design check fails, after writing every report; without it the run
+/// succeeds. A project whose checks only pass or warn is not affected.
+#[test]
+fn strict_exits_nonzero_on_a_failing_check_after_writing_reports() {
+    let hale = root().join("examples/class_uas_hale.toml");
+    let hale = hale.to_str().unwrap();
+    let d = tmp("strict");
+    let out = d.to_str().unwrap();
+    let r = acd(&["run", hale, "--out", out]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let text = String::from_utf8_lossy(&r.stdout);
+    assert!(
+        text.contains("Design checks: 10 pass, 0 warn, 2 fail"),
+        "{text}"
+    );
+    assert!(text.contains("[stability] Cn_beta"), "{text}");
+    let _ = std::fs::remove_dir_all(&d);
+    let r = acd(&["run", hale, "--out", out, "--strict"]);
+    assert_eq!(r.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&r.stderr).contains("design check"));
+    assert!(d.join("report.html").exists() && d.join("design_checks.csv").exists());
+    let sol: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(d.join("solution.json")).unwrap()).unwrap();
+    assert!(sol["design_checks"]["checks"].as_array().unwrap().len() >= 12);
+    let ok = root().join("examples/landing_gear_light.toml");
+    let r = acd(&["run", ok.to_str().unwrap(), "--strict"]);
+    assert!(r.status.success(), "warnings must not fail --strict");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 #[test]
 fn infeasible_project_exits_nonzero() {
     let d = tmp("infeasible");

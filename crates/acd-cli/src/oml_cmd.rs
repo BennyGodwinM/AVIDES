@@ -384,7 +384,13 @@ fn report_md(d: &Design) -> String {
             i.sense,
             i.limit,
             i.margin,
-            if i.pass { "yes" } else { "NO" },
+            if i.pass {
+                "yes"
+            } else if i.infeasible {
+                "NO (infeasible)"
+            } else {
+                "NO"
+            },
             i.source,
             if i.rule_of_thumb {
                 " (rule of thumb)"

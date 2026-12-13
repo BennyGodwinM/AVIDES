@@ -391,7 +391,146 @@ fn wing_z(fp: &FusePlan, body: &Body, x: f64, pos: WingPos) -> f64 {
     }
 }
 
+/// Smallest front-surface share of the wing area the design pass may fall back to for a canard or
+/// tandem layout (engineering choice: below about a tenth the front surface is a trim tab).
+const FRONT_FRACTION_MIN: f64 = 0.10;
+/// Largest stretch of the fuselage (tail boom) the design pass may apply to reach the static margin
+/// target, as a multiple of the class-table length (engineering choice).
+const FUSELAGE_STRETCH_MAX: f64 = 3.0;
+
+/// True when the layout positions the wing by the static-margin bisection and the margin target was
+/// missed with the wing at its limit.
+fn margin_missed(d: &Design) -> bool {
+    d.report
+        .notes
+        .iter()
+        .any(|n| n.starts_with("Static margin below the target"))
+}
+
+/// Bisect `p` in `[from, to]` (`ok` becomes true towards `to`) for the value nearest `from` that
+/// satisfies `ok`. `None` when `to` does not either.
+fn search_margin(
+    inp: &OmlInputs,
+    from: f64,
+    to: f64,
+    set: &dyn Fn(&mut OmlInputs, f64),
+    ok: &dyn Fn(&Design) -> bool,
+) -> Option<(f64, Design)> {
+    let run = |p: f64| {
+        let mut i = inp.clone();
+        set(&mut i, p);
+        design_once(&i)
+    };
+    let d_to = run(to);
+    if !ok(&d_to) {
+        return None;
+    }
+    let (mut bad, mut good, mut best) = (from, to, d_to);
+    for _ in 0..12 {
+        let mid = 0.5 * (bad + good);
+        let d = run(mid);
+        if ok(&d) {
+            good = mid;
+            best = d;
+        } else {
+            bad = mid;
+        }
+    }
+    Some((good, best))
+}
+
+/// Design the airframe. When the static-margin target cannot be reached with the class-table
+/// layout (a canard or tandem front surface that is too large for the CG, or a fuselage too short
+/// for a tail arm), the front-surface share, then the fuselage length, is adjusted and noted. If
+/// nothing reaches the target the class-table design is returned with its note.
 pub fn design(inp: &OmlInputs) -> Design {
+    let d = design_once(inp);
+    if !margin_missed(&d) {
+        return d;
+    }
+    let o = &inp.overrides;
+    let front_layout = matches!(inp.layout, LayoutKind::Canard | LayoutKind::TandemWing);
+    let tail_layout = !matches!(
+        inp.layout,
+        LayoutKind::FlyingWing
+            | LayoutKind::BlendedWingBody
+            | LayoutKind::JoinedWing
+            | LayoutKind::BoxWing
+    );
+    let l0 = d.airframe.fuselage().map(|f| f.length()).unwrap_or(0.0);
+    let finish = |mut r: Design, note: String| {
+        r.inputs = inp.clone();
+        r.report.notes.push(note);
+        r
+    };
+    let mut front_floor: Option<f64> = None;
+    if front_layout && o.front_area_fraction.is_none() {
+        let f0 = if inp.layout == LayoutKind::Canard {
+            0.20
+        } else {
+            0.5
+        };
+        let set = |i: &mut OmlInputs, p: f64| i.overrides.front_area_fraction = Some(p);
+        // First the largest share that reaches the margin and also passes the gear table (a smaller
+        // front surface moves the airplane forward on the gear and narrows the CG range), then the
+        // largest share that reaches the margin.
+        let both = |d: &Design| !margin_missed(d) && d.report.gear.ok;
+        let margin_only = |d: &Design| !margin_missed(d);
+        for (ok, why) in [
+            (
+                &both as &dyn Fn(&Design) -> bool,
+                " and the gear table passes",
+            ),
+            (&margin_only, ""),
+        ] {
+            if let Some((f, r)) = search_margin(inp, f0, FRONT_FRACTION_MIN, &set, ok) {
+                return finish(
+                    r,
+                    format!(
+                        "Static margin: the front surface share was reduced from {:.0} % to {:.0} % of the wing area so that the target is reached{why} (the class-table share puts the neutral point ahead of the aft CG); engineering choice, lower limit {:.0} %.",
+                        100.0 * f0,
+                        100.0 * f,
+                        100.0 * FRONT_FRACTION_MIN
+                    ),
+                );
+            }
+        }
+        front_floor = Some(FRONT_FRACTION_MIN);
+    }
+    if tail_layout && o.fuselage_length.is_none() && l0 > 0.0 {
+        let set = move |i: &mut OmlInputs, k: f64| {
+            i.overrides.fuselage_length = Some(k * l0);
+            if let Some(f) = front_floor {
+                i.overrides.front_area_fraction = Some(f);
+            }
+        };
+        if let Some((k, r)) =
+            search_margin(inp, 1.0, FUSELAGE_STRETCH_MAX, &set, &|d| !margin_missed(d))
+        {
+            let mut note = format!(
+                "Static margin: the fuselage (tail boom) was lengthened from {:.2} to {:.2} m to reach the target (the class-table length leaves too short a tail arm); engineering limit {:.0}x.",
+                l0,
+                k * l0,
+                FUSELAGE_STRETCH_MAX
+            );
+            if let Some(f) = front_floor {
+                note.push_str(&format!(
+                    " The front surface share was also reduced to {:.0} %.",
+                    100.0 * f
+                ));
+            }
+            return finish(r, note);
+        }
+    }
+    let mut d = d;
+    d.report.notes.push(
+        "Static margin: the target cannot be reached by moving the wing, resizing the front surface or stretching the fuselage within the limits (3x length); the class-table design is kept. Move mass aft, enlarge the tail or lengthen the fuselage by hand."
+            .into(),
+    );
+    d
+}
+
+fn design_once(inp: &OmlInputs) -> Design {
     let o = &inp.overrides;
     let mut notes: Vec<String> = Vec::new();
     let cls = inp.class;

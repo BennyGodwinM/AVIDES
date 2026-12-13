@@ -46,6 +46,8 @@ const TIRE_FLAT: f64 = 0.25;
 const STRUT_GROWTH_MAX: f64 = 0.6;
 const TRACK_GROWTH_MAX: f64 = 0.6;
 const FIX_ITERATIONS: usize = 10;
+/// Furthest forward the nose gear may go: distance behind the fuselage nose tip (m; engineering choice).
+const NOSE_GEAR_MIN_X: f64 = 0.5;
 
 #[derive(Clone, Debug, Serialize, Default)]
 pub struct GearCheck {
@@ -87,6 +89,9 @@ pub struct GearItem {
     pub source: String,
     /// The limit (or the model behind the value) is an engineering rule of thumb, not a printed rule.
     pub rule_of_thumb: bool,
+    /// The row fails and no placement of a tricycle gear inside the fuselage can pass it (see the
+    /// note of the check for the numbers): the row reports the best achievable value.
+    pub infeasible: bool,
 }
 
 /// One change of the automatic fix.
@@ -152,7 +157,7 @@ fn layout(g: &GearInput, rotor_low: Option<f64>) -> Layout {
     let dx = (g.x_cg_aft - g.x_cg_fwd).max(0.0);
     let base = (x_m0 - x_n0).max(dx / 0.11);
     let x_m = g.x_cg_aft + nose_frac * base;
-    let x_n = (x_m - base).max(g.fuselage.x_start() + 0.5);
+    let x_n = (x_m - base).max(g.fuselage.x_start() + NOSE_GEAR_MIN_X);
     let (a_d, b_d, a_w, b_w) = g.class.tire_fit();
     let wheels_main: u32 = {
         let per_leg = g.w0 * (1.0 - nose_frac) / 2.0;
@@ -556,6 +561,7 @@ fn item(
         pass: margin >= -1e-6,
         source: source.into(),
         rule_of_thumb: rule,
+        infeasible: false,
     }
 }
 
@@ -704,7 +710,7 @@ fn items(lay: &Layout, g: &GearInput, c: &GearCheck, cl: &[Cloud]) -> Vec<GearIt
             "Propeller and rotor tips"
         };
         let src = if pusher {
-            "Raymer ch. 10 p. 312: 9 in at all attitudes"
+            "Raymer ch. 10 p. 314: 9 in at all attitudes (pusher)"
         } else if g.taildragger {
             "Raymer ch. 11 p. 340: 9 in taildragger"
         } else {
@@ -894,6 +900,49 @@ fn evaluate(lay: &Layout, g: &GearInput, cl: &[Cloud]) -> GearCheck {
     c
 }
 
+/// Flag the forward-CG nose load row when no tricycle placement inside the fuselage can meet it, and
+/// say why. The best placement has the nose gear as far forward as the fuselage allows and the main
+/// gear as far forward as the aft-CG nose load (5 %) and the tipback angle allow.
+fn mark_infeasible(c: &mut GearCheck, lay: &Layout, g: &GearInput) {
+    let Some(row) = c
+        .items
+        .iter()
+        .position(|i| i.item == "Nose load, forward CG" && !i.pass)
+    else {
+        return;
+    };
+    let x_n = g.fuselage.x_start() + NOSE_GEAR_MIN_X;
+    let tip_floor = g.x_cg_aft + (g.z_cg + lay.h) * c.tipback_required_deg.to_radians().tan();
+    let aft_floor = (g.x_cg_aft - 0.05 * x_n) / 0.95;
+    let x_m = tip_floor.max(aft_floor);
+    let best = (x_m - g.x_cg_fwd) / (x_m - x_n);
+    if best <= 0.20 + 1e-9 {
+        return;
+    }
+    let range = (g.x_cg_aft - g.x_cg_fwd).max(0.0);
+    let cause = if tip_floor > aft_floor {
+        format!(
+            "the {:.0} deg tipback angle at this strut height puts the main gear at least {:.2} m behind the aft CG",
+            c.tipback_required_deg,
+            tip_floor - g.x_cg_aft
+        )
+    } else {
+        format!(
+            "the CG range of {:.2} m needs a wheelbase of {:.1} m to stay inside the 5 % to 20 % window, the fuselage allows {:.1} m",
+            range,
+            range / 0.15,
+            x_m - x_n
+        )
+    };
+    c.items[row].infeasible = true;
+    c.notes.push(format!(
+        "Infeasible: the nose load at the forward CG cannot meet Raymer's 20 % limit with a tricycle gear (best {:.1} % with the nose gear {:.1} m behind the nose): {}. Narrow the CG range (payload and fuel placement) or choose another gear arrangement.",
+        best * 100.0,
+        NOSE_GEAR_MIN_X,
+        cause
+    ));
+}
+
 /// Place the gear for the airframe `af` (without gear), check every item and, where one fails, try the
 /// cheap automatic fixes (strut, track, main gear position) for a bounded number of rounds.
 pub fn design(g: &GearInput, af: &Airframe) -> GearResult {
@@ -993,7 +1042,9 @@ pub fn design(g: &GearInput, af: &Airframe) -> GearResult {
             let nx = need.min(lay.l - 1.0).max(lay.x_m);
             // Nose gear x so that (x_m - x_fwd) <= 0.19 (x_m - x_n) at the new main gear position.
             let xn_need = nx - (nx - g.x_cg_fwd) / 0.19;
-            let xn = xn_need.max(g.fuselage.x_start() + 0.5).min(lay.x_n);
+            let xn = xn_need
+                .max(g.fuselage.x_start() + NOSE_GEAR_MIN_X)
+                .min(lay.x_n);
             if nx > lay.x_m + 1e-6 {
                 fixes.push(GearFix {
                     change: "Move the main gear aft".into(),
@@ -1023,7 +1074,7 @@ pub fn design(g: &GearInput, af: &Airframe) -> GearResult {
             let b_fwd = (lay.x_m - g.x_cg_fwd) / 0.19;
             let b_aft = (lay.x_m - g.x_cg_aft) / 0.06;
             let xn = (lay.x_m - b_fwd.min(b_aft).max(b))
-                .max(g.fuselage.x_start() + 0.5)
+                .max(g.fuselage.x_start() + NOSE_GEAR_MIN_X)
                 .min(lay.x_n);
             if xn < lay.x_n - 1e-6 {
                 fixes.push(GearFix {
@@ -1042,9 +1093,12 @@ pub fn design(g: &GearInput, af: &Airframe) -> GearResult {
                 let floor = (g.x_cg_aft - 0.06 * lay.x_n) / 0.94;
                 let tip_floor = g.x_cg_aft + hcg(&lay) * c.tipback_required_deg.to_radians().tan();
                 let nx = cap.max(floor).max(tip_floor).min(lay.x_m);
-                // Only when it cures the forward load: a partial move just costs nose-wheel traction.
+                // Only when it cures the forward load, or when the nose gear is already as far forward
+                // as the fuselage allows (then the window cannot be met and the smallest forward load
+                // is the best placement): a partial move otherwise just costs nose-wheel traction.
                 let cures = (nx - g.x_cg_fwd) / (nx - lay.x_n) <= 0.20 + 1e-9;
-                if nx < lay.x_m - 1e-6 && cures {
+                let nose_at_limit = lay.x_n <= g.fuselage.x_start() + NOSE_GEAR_MIN_X + 1e-6;
+                if nx < lay.x_m - 1e-6 && (cures || nose_at_limit) {
                     fixes.push(GearFix {
                         change: "Move the main gear forward".into(),
                         from: lay.x_m,
@@ -1102,6 +1156,7 @@ pub fn design(g: &GearInput, af: &Airframe) -> GearResult {
             break;
         }
     }
+    mark_infeasible(&mut c, &lay, g);
     // Merge repeated steps of the same change into one line each.
     let mut merged: Vec<GearFix> = Vec::new();
     for f in fixes {

@@ -1332,9 +1332,21 @@ fn gear_card(ui: &mut egui::Ui, d: &Design) {
                 ui.label(format!("{} {:.2}", i.sense, i.limit));
                 ui.label(format!("{:+.2}", i.margin));
                 ui.label(
-                    RichText::new(if i.pass { "ok" } else { "FAIL" })
-                        .strong()
-                        .color(if i.pass { p.good } else { p.bad }),
+                    RichText::new(if i.pass {
+                        "ok"
+                    } else if i.infeasible {
+                        "infeasible"
+                    } else {
+                        "FAIL"
+                    })
+                    .strong()
+                    .color(if i.pass {
+                        p.good
+                    } else if i.infeasible {
+                        p.warn
+                    } else {
+                        p.bad
+                    }),
                 );
                 let src = if i.rule_of_thumb && !i.source.contains("rule of thumb") {
                     format!("{} (rule of thumb)", i.source)
