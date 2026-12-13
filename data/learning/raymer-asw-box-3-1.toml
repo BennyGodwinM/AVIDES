@@ -1,0 +1,40 @@
+id = "raymer-asw-box-3-1"
+title = "ASW aircraft: mission segment weight fractions"
+source = "Raymer, Aircraft Design: A Conceptual Approach, 6th ed. (AIAA, 2018)"
+chapter = "Chapter 3, Sec. 3.6 Design Example, Box 3.1"
+pages = "p. 46"
+given = [
+  "Mach 0.6 at 30 000 ft, cruise L/D = 0.866 (L/D)max = 13.9, loiter at (L/D)max = 16",
+  "SFC 0.5 1/h cruise, 0.4 1/h loiter",
+  "Cruise 1500 nmi out and back, loiter 3 h, then 20 min",
+]
+published = "W3/W2 = 0.858 (cruise 1500 nmi), W4/W3 = 0.9277 (3 h loiter), W6/W5 = 0.9917 (20 min loiter). The book then reaches W0 = 56 702 lb through the empty-weight iteration, which this page does not run."
+look_at = "Each Breguet leg is flown alone at beta = 1 (the book holds L/D constant). Change a range or SFC and see the segment fraction respond."
+project = "raymer-asw-box-3-1.project.toml"
+
+[[check]]
+label = "Cruise W3/W2, 1500 nmi"
+kind = "mission_fraction"
+constraint = ""
+segment = "Cruise out"
+ws_psf = 43.88489
+book = 0.858
+tol = 0.002
+
+[[check]]
+label = "Loiter W4/W3, 3 h"
+kind = "mission_fraction"
+constraint = ""
+segment = "Loiter 3 h"
+ws_psf = 43.88489
+book = 0.9277
+tol = 0.001
+
+[[check]]
+label = "Loiter W6/W5, 20 min"
+kind = "mission_fraction"
+constraint = ""
+segment = "Loiter 20 min"
+ws_psf = 43.88489
+book = 0.9917
+tol = 0.001
