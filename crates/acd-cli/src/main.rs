@@ -1382,6 +1382,28 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
             }
+            if let Some(b) = &s.carrier {
+                println!("\nCarrier and austere-field operations");
+                for (k, v) in b.rows() {
+                    println!("  {k:<46} {v}");
+                }
+                for c in b
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
+                }
+                if let Some(n) = b.notes.first() {
+                    println!("  ! {n}");
+                }
+            }
             if let Some(sr) = &s.solar {
                 println!("\nSolar energy balance");
                 for (k, v) in sr.rows() {

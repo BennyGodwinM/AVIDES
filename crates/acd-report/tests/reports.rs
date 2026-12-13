@@ -178,6 +178,23 @@ fn landing_gear_example_writes_csv_and_html() {
 }
 
 #[test]
+fn carrier_example_writes_csv_and_html() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/carrier_trainer.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    assert!(s.carrier.is_some(), "{:?}", s.notes);
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    let csv = acd_report::carrier_csv(&r).expect("carrier.csv");
+    assert!(csv.contains("catapult,\"launch airspeed\"") && csv.contains("check,"));
+    assert!(csv.contains("flotation,\"tire contact pressure\""));
+    assert!(html(&r).contains("Carrier and austere-field operations"));
+}
+
+#[test]
 fn materials_example_writes_csv_and_html() {
     let text = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),

@@ -175,6 +175,7 @@ TOP_LEVEL = {
     "alt_mission",  # report-only multi-mission envelope (Rust: acd run); ignored here
     "family",  # report-only aircraft family variants (Rust: acd run); ignored here
     "landing_gear",
+    "carrier",  # report-only carrier and austere-field operations (Rust: acd run); ignored here
     "supersonic",
     "concepts",
     "materials",  # report-only structural materials trade (Rust: acd run); ignored here
