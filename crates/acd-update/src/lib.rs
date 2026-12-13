@@ -458,14 +458,19 @@ mod tests {
     }
     #[test]
     fn kinds_and_script() {
-        assert_eq!(
-            install_kind(Path::new(r"C:\Program Files\ACD\acd.exe")),
-            Kind::Msi
-        );
-        assert_eq!(
-            install_kind(Path::new(r"C:\Users\b\acd\acd.exe")),
-            Kind::Zip
-        );
+        if cfg!(target_os = "macos") {
+            // On macOS every copy updates from the disk image.
+            assert_eq!(install_kind(Path::new("/Applications/acd-ui")), Kind::Dmg);
+        } else {
+            assert_eq!(
+                install_kind(Path::new(r"C:\Program Files\ACD\acd.exe")),
+                Kind::Msi
+            );
+            assert_eq!(
+                install_kind(Path::new(r"C:\Users\b\acd\acd.exe")),
+                Kind::Zip
+            );
+        }
         let s = helper_script(
             Kind::Zip,
             Path::new("a.zip"),
