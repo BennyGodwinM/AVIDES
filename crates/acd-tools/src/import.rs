@@ -44,6 +44,7 @@ pub enum ModelFormat {
     Avl,
     Vsp3,
     Xflr5,
+    Cpacs,
 }
 
 impl ModelFormat {
@@ -52,6 +53,7 @@ impl ModelFormat {
             ModelFormat::Avl => "AVL",
             ModelFormat::Vsp3 => "OpenVSP",
             ModelFormat::Xflr5 => "XFLR5",
+            ModelFormat::Cpacs => "CPACS",
         }
     }
 }

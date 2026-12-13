@@ -134,6 +134,10 @@ pub struct Project {
     /// flotation first look (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landing_gear: Option<crate::landing_gear::LandingGearInputs>,
+    /// Optional carrier and austere-field operations: catapult launch, wind-over-deck, deck run,
+    /// arrested landing and soft-field ground roll and flotation (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carrier: Option<crate::carrier::CarrierInputs>,
     /// Optional concept generation and down-select: morphological matrix, Pugh matrix and AHP
     /// weights (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -298,6 +302,7 @@ impl Project {
                 "alt_mission",
                 "family",
                 "landing_gear",
+                "carrier",
                 "concepts",
                 "qfd",
                 "supersonic",
@@ -343,6 +348,9 @@ impl Project {
         }
         if let Some(g) = &p.landing_gear {
             g.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(c) = &p.carrier {
+            c.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(c) = &p.concepts {
             c.check().map_err(ProjectError::Invalid)?;

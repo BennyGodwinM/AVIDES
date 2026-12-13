@@ -1,0 +1,184 @@
+# CLASS: carrier-capable jet trainer, with landing gear checks and carrier / austere-field
+# operations (report only). Same requirements as class_trainer.toml.
+#
+# SOURCES (read): Roskam "Airplane Design" Part I Table 2.1 and Table 2.2, Raymer 6th ed.
+# Table 3.3 for the mission; Raymer Sec. 5.3 (Eq. 5.10; Figs. 5.5 and 5.6 are
+# charts), Sec. 11.3 / 11.4 and Sec. 17.8 (Eqs. 17.100 to 17.104, Table 17.1) for [carrier].
+# NOT read: any Navy specification or carrier suitability data. NO compliance is claimed. Every
+# requirement and every [carrier] / [landing_gear] value below is a PLACEHOLDER: edit it.
+name = "Carrier trainer example (generic placeholders)"
+units = "imperial"
+objective = "takeoff_weight"
+
+[aero]
+cd0 = 0.022                 # PLACEHOLDER
+k1 = 0.075                  # PLACEHOLDER (AR about 5-6, e = 0.8)
+cl_max_clean = 1.3          # PLACEHOLDER
+cl_max_takeoff = 1.7        # PLACEHOLDER
+cl_max_landing = 2.1        # PLACEHOLDER
+delta_cd0_takeoff = 0.015   # PLACEHOLDER flaps + gear
+
+[propulsion]
+kind = "turbojet"           # lapse shape of Mattingly Eq. (2.55), max power (approximation for a dry engine)
+throttle_ratio = 1.0
+military = false
+
+[masses]
+payload = "500 kg"          # PLACEHOLDER: two crew with equipment, no stores
+fixed_fraction = 0.35       # PLACEHOLDER
+wing_mass_per_area = 30.0   # PLACEHOLDER kg/m2
+engine_specific = 5.5       # PLACEHOLDER installed engine T/W
+fuel_reserve_factor = 1.10  # PLACEHOLDER
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.9703           # Roskam Table 2.1 trainers: 0.990^3
+
+[[mission]]
+type = "fixed"
+name = "Climb"
+fraction = 0.980            # Roskam Table 2.1 trainers
+
+[[mission]]
+type = "cruise"
+name = "Transit to training area"
+range = "200 nmi"           # PLACEHOLDER
+altitude = "25000 ft"       # PLACEHOLDER
+mach = 0.65                 # PLACEHOLDER
+sfc = "0.8 1/h"            # Raymer Table 3.3 low-bypass turbofan, cruise
+
+[[mission]]
+type = "loiter"
+name = "Training maneuvers"
+endurance = "40 min"        # PLACEHOLDER
+sfc = "0.7 1/h"            # Raymer Table 3.3 low-bypass turbofan, loiter
+
+[[mission]]
+type = "cruise"
+name = "Return"
+range = "200 nmi"
+altitude = "25000 ft"
+mach = 0.65
+sfc = "0.8 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing, shutdown"
+fraction = 0.9851           # Roskam Table 2.1 trainers: 0.990 x 0.995
+
+[[constraints]]
+name = "Takeoff 3500 ft (PLACEHOLDER)"
+type = "takeoff_roll"
+altitude = "0 ft"
+distance = "3500 ft"
+beta = 1.0
+
+[[constraints]]
+name = "Landing 3500 ft (PLACEHOLDER)"
+type = "landing_roll"
+altitude = "0 ft"
+distance = "3500 ft"
+decel_g = 0.3
+beta = 0.75
+
+[[constraints]]
+name = "Stall 85 kt (PLACEHOLDER)"
+type = "stall"
+altitude = "0 ft"
+speed = "85 kt"
+beta = 0.8
+
+[[constraints]]
+name = "Max speed M0.8 at 20 kft (PLACEHOLDER)"
+type = "cruise"
+altitude = "20000 ft"
+mach = 0.8
+beta = 0.9
+cdr = 0.004                 # PLACEHOLDER: pylons/stores
+
+[[constraints]]
+name = "Sustained 3 g turn M0.6 at 10 kft (PLACEHOLDER)"
+type = "turn"
+altitude = "10000 ft"
+mach = 0.6
+n = 3.0
+beta = 0.9
+
+[[constraints]]
+name = "Ps 100 ft/s M0.6 at 10 kft (PLACEHOLDER)"
+type = "specific_excess_power"
+altitude = "10000 ft"
+mach = 0.6
+n = 1.0
+ps = "100 ft/s"
+beta = 0.9
+
+[[constraints]]
+name = "Initial climb 4000 ft/min (PLACEHOLDER)"
+type = "climb"
+altitude = "0 ft"
+mach = 0.45
+rate = "4000 ft/min"
+beta = 0.95
+
+[[constraints]]
+name = "Service ceiling 40 kft (PLACEHOLDER)"
+type = "climb"
+altitude = "40000 ft"
+mach = 0.7
+rate = "100 ft/min"
+beta = 0.7
+
+[sweep]
+ws_min = "30 psf"
+ws_max = "110 psf"
+n_ws = 400
+n_loading = 100
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "jet_trainer"
+aspect_ratio = 5.5
+taper = 0.4
+sweep_quarter_deg = 15
+dihedral_deg = 2
+mach = 0.65
+cg_mac = 0.34
+
+# Landing gear (report only), tricycle, CG range given explicitly. All geometry is a PLACEHOLDER.
+[landing_gear]
+config = "tricycle"
+nose_station = "2.0 m"
+main_station = "7.15 m"
+track = "3.0 m"
+cg_height = "1.3 m"
+cg_forward_station = "6.5 m"
+cg_aft_station = "6.75 m"
+main_wheels_per_strut = 1
+tire_class = "fighter"
+rough_field = true
+strut_stroke = "0.6 m"
+main_tire_pressure_kpa = 700.0   # PLACEHOLDER: about 100 psi
+rotation_angle_deg = 12.0
+
+# Carrier and austere-field operations (report only). The catapult end speed and the arresting
+# gear limit are PLACEHOLDERS: read your own values from Raymer Figs. 5.5 and 5.6 for the sized
+# takeoff and landing mass. Rolling friction 0.07 is soft turf (Raymer Table 17.1).
+[carrier]
+catapult_end_speed = "110 kt"          # PLACEHOLDER (Raymer Fig. 5.5)
+thrust_speed_gain = "5 kt"             # Raymer: 3 to 10 kt
+ship_speed = "25 kt"                   # PLACEHOLDER
+headwind = "10 kt"                     # PLACEHOLDER (wind over deck 35 kt, Raymer 20 to 40 kt)
+launch_speed_margin = 1.10             # Raymer Sec. 5.3
+landing_mass_fraction = 0.85           # PLACEHOLDER
+glideslope_deg = 3.5                   # PLACEHOLDER
+arresting_limit_mass = "4000 kg"       # PLACEHOLDER (Raymer Fig. 5.6)
+arresting_limit_speed = "90 kt"       # PLACEHOLDER (Raymer Fig. 5.6)
+deck_run_available = "160 m"            # PLACEHOLDER
+rotation_time_s = 1.0                  # Raymer: about 1 s for small aircraft
+rolling_friction = 0.07                # Raymer Table 17.1 soft turf
+field_length_available = "900 m"       # PLACEHOLDER
+cbr = 20.0                             # PLACEHOLDER (Roskam Part V design values: fighters 3 to 5, transports 12)
+psi_per_cbr = 6.0                      # PLACEHOLDER

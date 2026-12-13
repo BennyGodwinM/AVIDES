@@ -9,8 +9,7 @@ license.workspace = true
 acd-core = { path = "../acd-core" }
 serde.workspace = true
 serde_json.workspace = true
+roxmltree = "0.21.3"
 thiserror.workspace = true
 toml.workspace = true
 
-[dev-dependencies]
-roxmltree = "0.21.3"

@@ -17,7 +17,7 @@ fighter and the airlifter is in [Layout and OML of the fighter and the airlifter
 | Layout engine (crate `acd-oml`), including the blended wing body, joined wing and box wing layouts | available |
 | `acd oml` command and the `[oml]` project table | available |
 | STL mesh and the JSON and Markdown reports | written by `acd oml` |
-| SVG three-view drawing, STEP (faceted and smooth), IGES, OpenVSP `.vsp3` and script | `acd oml --formats svg,step,step-smooth,iges,vsp3,vspscript` (also in the crate as `acd_oml::export`) |
+| SVG three-view drawing, STEP (faceted and smooth), IGES, OpenVSP `.vsp3` and script, CPACS | `acd oml --formats svg,step,step-smooth,iges,vsp3,vspscript,cpacs` (also in the crate as `acd_oml::export`) |
 :::
 
 ## What goes in, what comes out
@@ -71,10 +71,10 @@ $ acd oml my.toml --out out-oml --class jet_trainer
 | `<project.toml>` | The project to size and lay out. |
 | `--out DIR` | Output directory, created if needed (required). |
 | `--class C` | Aircraft class as a snake_case id (`jet_fighter`, `ga_twin`, `uav_male`, ...; dashes are accepted). Wins over `[oml] class`. |
-| `--formats a,b` | Comma-separated model formats to write; the default is all that are available. These are `stl`, `step`, `step-smooth`, `iges`, `svg`, `vsp3`, `vspscript`, `json` and `md`, plus the opt-in `step-united` (not in the default set; see [United STEP](#united-step)). An unknown name is an error that lists the available ones. |
+| `--formats a,b` | Comma-separated model formats to write; the default is all that are available. These are `stl`, `step`, `step-smooth`, `iges`, `svg`, `vsp3`, `cpacs`, `vspscript`, `json` and `md`, plus the opt-in `step-united` (not in the default set; see [United STEP](#united-step)). An unknown name is an error that lists the available ones. |
 | `--guided` | Also print the parameter walkthrough: every parameter, value, unit and source, then the notes. |
 
-The files written: `airframe.stl`, `airframe.step`, `airframe_smooth.step`, `airframe.igs`, `three-view.svg`, `airframe.vsp3`, `airframe.vspscript`, and with `step-united` `airframe_united.step` (each only if its format is listed; all by default) and, **always**, `oml-report.json` and
+The files written: `airframe.stl`, `airframe.step`, `airframe_smooth.step`, `airframe.igs`, `three-view.svg`, `airframe.vsp3`, `airframe.cpacs.xml`, `airframe.vspscript`, and with `step-united` `airframe_united.step` (each only if its format is listed; all by default) and, **always**, `oml-report.json` and
 `oml-report.md` (all parameters with sources, notes, CG cases, stability, fuel, gear and area-rule results), whatever
 `--formats` says. The command prints one summary line (name, class, takeoff mass, aft-CG static margin) and the path
 of each file. `acd oml` stops with an error if the project has no feasible design point.
@@ -96,6 +96,7 @@ All exports come from the same airframe model, so they agree with each other and
 | **Smooth STEP** (`--formats step-smooth`, library: `export::step_smooth`) | ISO 10303-21 AP214, one `MANIFOLD_SOLID_BREP` per part on `B_SPLINE_SURFACE_WITH_KNOTS` and analytic (`PLANE`, `CYLINDRICAL_SURFACE`) faces, millimetres | **Smooth**, pure Rust (no CAD kernel). See below for what is lofted and what was checked. |
 | **United STEP** (`--formats step-united`, post-process `tools/occ/unite.py`) | The smooth STEP's solids fused by OpenCASCADE, `airframe_united.step` | {bdg-info}`partial` Optional, needs Python with `cadquery-ocp`. Valid on every layout example, with the airframe fused into one solid; the lift+cruise rotor booms are joined to the wing by pylons and fuse with it; gear that hangs clear and rotor disks stay separate; see [United STEP](#united-step). |
 | **OpenVSP `.vsp3`** (`--formats vsp3`, library: `export::vsp3`) | OpenVSP 3 XML: one `Wing` per surface, `Fuselage` per body, `Propeller` per rotor, with the parameter values of the script below | {bdg-info}`partial` Well-formed and checked against the model, **not opened in OpenVSP**. See below. |
+| **CPACS 3.4** (`--formats cpacs`, library: `export::cpacs`; read back by `import::cpacs` and `acd import`) | DLR's aircraft XML: `header`, `vehicles/aircraft/model` with `reference`, a `wing` per surface (sections, elements with `airfoilUID`, positionings, segments, `symmetry`), a `fuselage` per body (sections, elements with `profileUID`; nacelles, booms and pods are fuselages), `profiles` (NACA outlines as `pointList`, superellipse rings), and an `acd` block under `toolspecific` for roles, rotors, gear and masses | {bdg-info}`partial` Well-formed, uIDs unique, every reference resolves, and the geometry round-trips through the importer (span, area, chord, twist, fuselage length and sections). **Not validated against the CPACS XSD and not loaded in TiGL or TiXI**: the DLR repositories could not be fetched from the build container and TiGL has no pip package. Rotors, gear and engines are not written as CPACS engine or landing-gear elements. See below. |
 | **OpenVSP script** (library: `export::vsp`) | An AngelScript `.vspscript` that rebuilds one `WING` per surface, one `FUSELAGE` per body, one `PROP` per rotor (with the blade chord, twist and thickness curves when blades are given), then writes the `.vsp3` | {bdg-info}`partial` The API names follow the public OpenVSP scripting documentation, but the script has not been run against OpenVSP (an install of the OpenVSP Python package was tried and no package exists on the package index here, so nothing in the script or the `.vsp3` has been verified). Gear, compartments and mass items appear only as comments. The `SetPCurve` blade calls and their constant names (`PROP_CHORD`, `PROP_TWIST`, `PROP_THICKNESS`) are likewise unverified. |
 
 ### Smooth STEP
@@ -191,6 +192,25 @@ The airframe is one solid on every layout; what stays separate is only gear that
 rotor disks and other rotating parts. The command warns (and `unite.py` exits 2) if a wing, fuselage, nacelle, tail
 or pod could not be joined, or any solid is invalid. Use the separate-solid `airframe_smooth.step` if you need every
 part untouched.
+
+### CPACS
+
+`airframe.cpacs.xml` is a CPACS 3.4 file for exchange with CPACS-based MDO tools. Each lifting surface is a `wing`
+(`symmetry="x-z-plane"` when mirrored; translation is the root leading edge, rotation x the cant, or 90 degrees for a
+fin) with one section and element per planform station: the element's scaling is the chord, its rotation y the twist
+plus incidence about the leading edge (with the translation that reproduces the quarter-chord pivot the OML uses), and
+its `airfoilUID` a NACA 4-digit outline in `wingAirfoils`. `positionings` give each section's `length`, `sweepAngle` and
+`dihedralAngle` from the previous one: with the offset `(dx, dy, dz)`, `dihedralAngle = atan2(dz, dy)` and
+`sweepAngle = atan2(dx, hypot(dy, dz))`. This is the convention both the writer and the reader use; TiGL's own
+positioning convention was not checked. Bodies are `fuselage` elements with unit superellipse profiles scaled by width
+and height, positioned along x. `reference` holds the main wing area, MAC and quarter-MAC point.
+
+`acd import file.cpacs.xml` (or `acd_oml::import::cpacs::airframe`) reads wings and fuselages back; airfoils are reduced
+to thickness, camber and camber position, fuselage profiles to width, height and a superellipse exponent. Files
+written here return their surface and body roles, incidence, rotors, gear and masses from the `toolspecific/acd` block;
+for other files the roles are guessed (largest horizontal surface is the wing). Wing scaling, element rotations other
+than y, `parentUID`, component segments, control surfaces, engines and the schema's own mass and landing-gear data
+are not read.
 
 ### OpenVSP `.vsp3`
 
