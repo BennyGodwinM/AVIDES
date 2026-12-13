@@ -27,6 +27,27 @@ The log is listed newest first (entries on the same date: the later one in the f
 
 For each design variable (W/S and the thrust or power loading) it gives the range explored and its value at the optimum of each metric (takeoff weight, empty weight, fuel weight, wing area, installed thrust or power, cost). For each metric it gives the best value and the constraint that is active there. A thrust constraint is active when its requirement is within 0.5 percent of the required loading at that W/S, the same rule that lists the active constraints of the design point; a wing-loading limit (stall, landing) is active when W/S is within 0.5 percent of it. An optimum in the interior of the feasible region reports no active constraint.
 
+## In the app
+
+Both views live on the **Trade study** tab, under the switch **Pareto front / Design space / Decisions** (the `?` next to it opens the help topic).
+
+- **Decisions** is a read-only table, newest first: date, title, choice, a status chip (decided, open, superseded) and the sections each decision affects. Click a title to see the alternatives considered and the rationale in the detail pane. Edit the `[[decision]]` tables in the project file (Editor tab or a text editor); the view updates when the project does.
+- **Design space** shows the range explored for each design variable, its value at the optimum of each metric, and for each metric the best value with the constraint active there. It uses the candidates of the same background run as the Pareto front, so there is no extra solve: press **Run trade study** (or tick **live**) first.
+
+:::{figure} /_static/screenshots/ui-decisions-dark.png
+:alt: The Decisions view on the Trade study tab
+:class: screenshot
+
+The decision log with the detail pane (dark scheme).
+:::
+
+:::{figure} /_static/screenshots/ui-design-space-light.png
+:alt: The Design space view on the Trade study tab
+:class: screenshot
+
+The design-space summary (light scheme).
+:::
+
 ## Limits
 
 The log is your record: nothing checks that a decision matches the numbers in the project. The summary is only as fine as the `[sweep]` grid, and the best value of a metric is the best candidate on that grid, not a refined optimum. The example log is a PLACEHOLDER.
