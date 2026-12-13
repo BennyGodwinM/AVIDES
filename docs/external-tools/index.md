@@ -57,3 +57,5 @@ Limits: wing only (no fuselage, tail, nacelles), inviscid Euler (no boundary lay
 ### Using the CFD polar for sizing
 
 After a run, `acd tools run su2` prints an `[aero_cfd]` block (`cd0`, `k1`, `cl_alpha_per_deg`). Paste it into the project file: it replaces `aero.cd0` and `aero.k1` (and wins over `[aero_buildup]`), in the constraint diagram, the Pareto sweep and the OpenMDAO optimizer alike, with the Python engine mirroring it. Lift limits and the takeoff flap drag still come from `[aero]`. With MDO geometry variables the CFD values are scaled from the baseline geometry like any `[aero]` polar, so re-run the CFD after large geometry changes. See `examples/aero_cfd_fighter.toml`.
+
+In the window, the Tools tab does this for you: with **Apply the fitted polar to the project when a run finishes** ticked (the default), pressing Run on SU2 stores the polar in the project when the run ends, and the **CFD drag polar** card in the Editor tab shows and edits it (or removes it again).

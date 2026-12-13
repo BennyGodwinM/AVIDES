@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- Editor section "CFD drag polar" for `[aero_cfd]`, and on the Tools tab SU2 gets "Apply the fitted polar to the project when a run finishes" (on by default) plus an "Apply to project now" button: one click runs SU2 and feeds the constraint diagram and optimizer. New help topic.
 - `[aero_cfd]` project table (cd0, k1, optional cl_alpha_per_deg and source) takes the CFD polar from the SU2 tool as the sizing polar in the constraint diagram, Pareto sweep and OpenMDAO engine (Python parity and golden fixture included); `acd tools run su2` prints the block to paste.
 - SU2 CFD tool hook (`acd tools run su2`, Tools tab): builds a half wing from the sizing result, meshes it with Gmsh, runs `SU2_CFD` (Euler) at the angles in `[tools.cfd] alphas_deg`, and fits the CFD polar (CD0, k1, CL-alpha, Oswald e). Both programs run as separate executables; SU2 is not bundled. Partly verified: the Gmsh half ran for real, the solver half is tested against SU2's documented option and history names.
 - Auto-update from GitHub Releases (new `acd-update` crate): the UI checks at startup (opt-out), shows the release notes and the checks-passed status, and installs only if the user accepts; the download is verified against `SHA256SUMS.txt`, installed (MSI or zip) and the app restarts. CLI: `acd update [--install] [--startup-check on|off]`.
