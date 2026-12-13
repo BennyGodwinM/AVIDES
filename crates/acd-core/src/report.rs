@@ -1090,6 +1090,57 @@ fn materials_html(m: &crate::materials::MaterialsReport) -> String {
     h
 }
 
+/// "Decision log" section: newest first.
+fn decisions_html(d: &crate::decisions::DecisionLog) -> String {
+    let mut h = String::from("<h2>Decision log</h2><table>");
+    for (k, v) in d.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Date</th><th>Status</th><th>Decision</th><th>Choice</th><th>Alternatives</th><th>Rationale</th><th>Affects</th></tr>");
+    for r in &d.entries {
+        let e = &r.entry;
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+            esc(&e.date),
+            e.status.label(),
+            esc(&e.title),
+            esc(&e.choice),
+            esc(&e.alternatives.join("; ")),
+            esc(&e.rationale),
+            esc(&e.affects.join(", "))
+        );
+    }
+    h.push_str("</table>");
+    h
+}
+
+/// "Design space" section: range explored per variable and the best value per metric with the
+/// constraint active there (from the trade-study candidates).
+fn design_space_html(d: &crate::design_space::DesignSpace, u: UnitSystem) -> String {
+    let mut h = format!(
+        "<h2>Design space</h2><p>{} feasible candidates from the constraint diagram sweep.</p>",
+        d.candidates
+    );
+    for (head, rows) in [d.variable_table(u), d.metric_table(u)] {
+        h.push_str("<table><tr>");
+        for c in &head {
+            let _ = write!(h, "<th>{}</th>", esc(c));
+        }
+        h.push_str("</tr>");
+        for r in &rows {
+            h.push_str("<tr>");
+            for c in r {
+                let _ = write!(h, "<td>{}</td>", esc(c));
+            }
+            h.push_str("</tr>");
+        }
+        h.push_str("</table>");
+    }
+    h.push_str("<p><i>Ranges are limited to the [sweep] grid. A constraint is active when its requirement is within 0.5 % of the required loading (or W/S is within 0.5 % of a wing-loading limit).</i></p>");
+    h
+}
+
 /// Weight-c.g. excursion diagram (Roskam Part II Fig. 10.2, Raymer Fig. 15.1): CG as a fraction
 /// of the MAC on the horizontal axis, mass on the vertical, the loading sequence as a line, the
 /// envelope of every loading state shaded and the forward and aft limits dashed.
@@ -1184,6 +1235,17 @@ fn balance_svg(b: &crate::balance::BalanceReport, u: UnitSystem) -> String {
 }
 
 pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
+    html_with(p, s, u, None)
+}
+
+/// [`html`] plus the optional design-space section (computed from a trade study, so it is
+/// not part of [`Solution`]).
+pub fn html_with(
+    p: &Project,
+    s: &Solution,
+    u: UnitSystem,
+    design_space: Option<&crate::design_space::DesignSpace>,
+) -> String {
     let mut h = String::new();
     let _ = write!(h, "<!doctype html><meta charset='utf-8'><title>{0}</title><style>body{{font:14px/1.4 sans-serif;max-width:900px;margin:24px auto;padding:0 12px}}table{{border-collapse:collapse;margin:8px 0}}td,th{{border:1px solid #ccc;padding:3px 8px;text-align:right}}th:first-child,td:first-child{{text-align:left}}h2{{margin-top:22px;border-bottom:1px solid #ddd}}</style><h1>{0}</h1>", esc(&s.name));
     let _ = write!(
@@ -1243,6 +1305,12 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             if let Some(c) = &s.concepts {
                 h.push_str(&concepts_html(c));
+            }
+            if let Some(d) = &s.decisions {
+                h.push_str(&decisions_html(d));
+            }
+            if let Some(d) = design_space {
+                h.push_str(&design_space_html(d, u));
             }
             if let Some(q) = &s.qfd {
                 h.push_str(&qfd_html(q));

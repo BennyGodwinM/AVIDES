@@ -1,5 +1,5 @@
 use acd_core::library::{self, AircraftClass, Basis, Params};
-use acd_core::report::{curve_csv, html, surface_csv};
+use acd_core::report::{curve_csv, surface_csv};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::{solve, Project};
 mod cpacs_import;
@@ -168,6 +168,16 @@ enum Cmd {
         /// Needs `[tools.aswing] commands` and scan rules `flutter_speed_ms` (m/s EAS); see docs.
         #[arg(long)]
         aswing: bool,
+    },
+    /// List the project's `[[decision]]` log, newest first; report only.
+    Decisions {
+        project: PathBuf,
+        /// Only show decisions with this status: open, decided or superseded.
+        #[arg(long)]
+        status: Option<String>,
+        /// Also write the log as JSON to this file.
+        #[arg(long)]
+        json: Option<PathBuf>,
     },
     /// Check a project file without solving it.
     Check { project: PathBuf },
@@ -780,6 +790,33 @@ fn run(cli: Cli) -> Result<(), String> {
                 fs::write(
                     &f,
                     serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?,
+                )
+                .map_err(|e| format!("cannot write {}: {e}", f.display()))?;
+            }
+            Ok(())
+        }
+        Cmd::Decisions {
+            project,
+            status,
+            json,
+        } => {
+            let p = load(&project)?;
+            let mut log = acd_core::decisions::report(&p.decision)
+                .ok_or("the project has no [[decision]] entries")?;
+            if let Some(st) = &status {
+                if !["open", "decided", "superseded"].contains(&st.as_str()) {
+                    return Err(format!(
+                        "unknown status '{st}' (use open, decided or superseded)"
+                    ));
+                }
+                log.entries.retain(|r| r.entry.status.label() == st);
+            }
+            println!("Decision log for '{}'", p.name);
+            print!("{}", log.render(None));
+            if let Some(f) = json {
+                fs::write(
+                    &f,
+                    serde_json::to_string_pretty(&log).map_err(|e| e.to_string())?,
                 )
                 .map_err(|e| format!("cannot write {}: {e}", f.display()))?;
             }
@@ -1512,13 +1549,30 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
             }
+            if let Some(d) = &s.decisions {
+                println!("\nDecision log");
+                print!("{}", d.render(Some(5)));
+            }
+            let trade = pareto_objs.as_ref().map(|m| {
+                let cands = acd_core::pareto::candidates(&p, &s);
+                let ds = acd_core::design_space::summarize(&s, &cands, p.propulsion.is_propeller());
+                (acd_core::pareto::front_of(cands, m, None), ds)
+            });
+            let design_space = trade.as_ref().and_then(|(_, d)| d.as_ref());
+            if let Some(d) = design_space {
+                println!("\nDesign space");
+                print!("{}", d.render(u));
+            }
             let out_dir = out.clone();
             if let Some(dir) = out.filter(|_| format.is_none()) {
                 fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
                 let w = |name: &str, text: String| {
                     fs::write(dir.join(name), text).map_err(|e| e.to_string())
                 };
-                w("report.html", html(&p, &s, u))?;
+                w(
+                    "report.html",
+                    acd_core::report::html_with(&p, &s, u, design_space),
+                )?;
                 w(
                     "solution.json",
                     serde_json::to_string_pretty(&s).map_err(|e| e.to_string())?,
@@ -1548,12 +1602,13 @@ fn run(cli: Cli) -> Result<(), String> {
                 let formats = parsed_formats.clone().unwrap_or_default();
                 let _ = &list;
                 let dir = out_dir.unwrap_or_else(|| PathBuf::from("report"));
-                let pr = pareto_objs
-                    .as_ref()
-                    .map(|m| acd_core::pareto::pareto_front(&p, &s, m, None));
+                let pr = trade.as_ref().map(|(r, _)| r);
                 let mut input = acd_report::ReportInput::new(&p, &s, u);
-                if let Some(r) = &pr {
+                if let Some(r) = pr {
                     input = input.with_pareto(r);
+                }
+                if let Some(d) = design_space {
+                    input = input.with_design_space(d);
                 }
                 let tor = trades
                     .then(|| acd_trades::tornado(&p, &acd_trades::TornadoOpts::default(), None))

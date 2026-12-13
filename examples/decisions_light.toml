@@ -1,0 +1,165 @@
+# CLASS: light aircraft / utility (single-engine piston, 4 seats), with a decision log
+# ([[decision]], report only). The sizing numbers are the class_light preset; the decisions are
+# an illustrative PLACEHOLDER log showing the fields, not a record of a real program.
+#
+# SOURCES (read): Roskam "Airplane Design" Part I Table 2.1 (single-engine: start 0.995,
+# taxi 0.997, takeoff 0.998, climb 0.992, descent 0.993, landing 0.993) and Table 2.2 (single
+# engine: cruise L/D 8-10, loiter L/D 10-12, cp 0.5-0.7 lb/hp/h); Raymer 6th ed. Table 3.4 (piston
+# cbhp 0.4 cruise / 0.5 loiter, eta_p 0.8, 0.7 fixed-pitch loiter).
+# NOT read: FAR Part 23 text (Roskam Part VII App. A, beyond the readable pages), so no FAR 23
+# compliance is claimed. Every requirement value is a PLACEHOLDER: edit it.
+# Propeller sfc = cbhp V / (550 eta_p) at the segment speed.
+name = "Light utility aircraft with decision log (generic placeholders)"
+units = "imperial"
+objective = "takeoff_weight"
+
+[aero]
+cd0 = 0.025                 # PLACEHOLDER
+k1 = 0.075                  # PLACEHOLDER
+cl_max_clean = 1.4          # PLACEHOLDER
+cl_max_takeoff = 1.7        # PLACEHOLDER
+cl_max_landing = 2.0        # PLACEHOLDER
+delta_cd0_takeoff = 0.012   # PLACEHOLDER
+
+[propulsion]
+kind = "propeller"
+eta = 0.8
+lapse = "piston"
+
+[masses]
+payload = "400 kg"          # PLACEHOLDER: pilot + 3 passengers/baggage
+fixed_fraction = 0.30       # PLACEHOLDER
+wing_mass_per_area = 12.0   # PLACEHOLDER kg/m2
+engine_specific = 75.0      # PLACEHOLDER installed piston P/W, W/N
+fuel_reserve_factor = 1.10  # PLACEHOLDER
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.9900           # Roskam Table 2.1 single-engine: 0.995 x 0.997 x 0.998
+
+[[mission]]
+type = "fixed"
+name = "Climb"
+fraction = 0.992            # Roskam Table 2.1
+
+[[mission]]
+type = "cruise"
+name = "Cruise"
+range = "500 nmi"           # PLACEHOLDER
+altitude = "8000 ft"
+speed = "130 kt"            # PLACEHOLDER
+sfc = "0.19 1/h"           # 0.4 x 220 ft/s / (550 x 0.8), Raymer Table 3.4
+
+[[mission]]
+type = "loiter"
+name = "Reserve loiter"
+endurance = "45 min"        # PLACEHOLDER
+sfc = "0.15 1/h"           # 0.5 x 135 ft/s (80 kt) / (550 x 0.7), Raymer Table 3.4
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing, shutdown"
+fraction = 0.9860           # Roskam Table 2.1 single-engine: 0.993 x 0.993
+
+[[constraints]]
+name = "Takeoff 1500 ft (PLACEHOLDER)"
+type = "takeoff_roll"
+altitude = "0 ft"
+distance = "1500 ft"
+mu = 0.04
+beta = 1.0
+
+[[constraints]]
+name = "Landing 1500 ft (PLACEHOLDER)"
+type = "landing_roll"
+altitude = "0 ft"
+distance = "1500 ft"
+decel_g = 0.3
+beta = 0.95
+
+[[constraints]]
+name = "Stall 55 kt (PLACEHOLDER)"
+type = "stall"
+altitude = "0 ft"
+speed = "55 kt"
+beta = 1.0
+
+[[constraints]]
+name = "Cruise 135 kt at 8000 ft (PLACEHOLDER)"
+type = "cruise"
+altitude = "8000 ft"
+speed = "135 kt"
+beta = 0.95
+
+[[constraints]]
+name = "Initial climb 800 ft/min (PLACEHOLDER)"
+type = "climb"
+altitude = "0 ft"
+speed = "75 kt"
+rate = "800 ft/min"
+beta = 1.0
+cdr = 0.012
+
+[[constraints]]
+name = "Service ceiling 15 kft (PLACEHOLDER)"
+type = "climb"
+altitude = "15000 ft"
+speed = "90 kt"
+rate = "100 ft/min"
+beta = 0.9
+
+[sweep]
+ws_min = "8 psf"
+ws_max = "40 psf"
+n_ws = 400
+n_loading = 100
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "ga_single"
+aspect_ratio = 7.5
+taper = 0.65
+sweep_quarter_deg = 0
+dihedral_deg = 1.5
+mach = 0.2
+cg_mac = 0.37
+
+# Decision log, report only. `date` is a quoted YYYY-MM-DD string; `status` is open, decided or
+# superseded; `affects` names project tables (optional). All entries are PLACEHOLDERS.
+[[decision]]
+date = "2026-01-12"
+title = "Engine type"
+choice = "Single piston engine with a fixed-pitch propeller"
+alternatives = ["Single turboprop", "Twin piston"]
+rationale = "Lowest acquisition cost for the 4-seat utility requirement; the turboprop weight and cost penalty is not justified at this payload."
+status = "superseded"
+affects = ["propulsion", "masses"]
+
+[[decision]]
+date = "2026-02-03"
+title = "Engine type (revised)"
+choice = "Single piston engine with a constant-speed propeller"
+alternatives = ["Fixed-pitch propeller", "Single turboprop"]
+rationale = "Constant-speed propeller keeps eta_p near 0.8 across climb and cruise; the fixed-pitch loiter value of 0.7 cost fuel on the reserve."
+status = "decided"
+affects = ["propulsion", "mission"]
+
+[[decision]]
+date = "2026-02-20"
+title = "Stall speed requirement"
+choice = "Hold the stall speed at the placeholder value in [[constraints]]"
+alternatives = ["Lower stall speed with a larger wing", "Higher stall speed with a smaller wing"]
+rationale = "A larger wing costs empty weight; revisit once the wing weight model is replaced by the component buildup."
+status = "decided"
+affects = ["constraints", "aero"]
+
+[[decision]]
+date = "2026-03-09"
+title = "Cruise altitude"
+choice = ""
+alternatives = ["8000 ft", "12 000 ft"]
+rationale = "Waiting on the oxygen and pressurisation trade; no cabin pressurisation is assumed."
+status = "open"
+affects = ["mission"]

@@ -84,6 +84,9 @@ pub struct Solution {
     /// Concept down-select (morphological matrix, Pugh, AHP) when the project has `[concepts]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub concepts: Option<crate::concepts::ConceptsReport>,
+    /// Decision log, newest first, when the project has `[[decision]]` entries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decisions: Option<crate::decisions::DecisionLog>,
     /// Requirements derivation (QFD) when the project has `[qfd]`.
     pub qfd: Option<crate::qfd::QfdReport>,
     /// Supersonic wave drag, area-rule check and Mach drag table when the project has
@@ -527,6 +530,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             None
         }
     });
+    let decisions = crate::decisions::report(&p.decision);
     let concepts = p
         .concepts
         .as_ref()
@@ -664,6 +668,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         landing_gear,
         carrier,
         concepts,
+        decisions,
         qfd,
         supersonic,
         ir_signature,
