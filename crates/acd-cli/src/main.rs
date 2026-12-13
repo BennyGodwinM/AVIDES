@@ -1401,6 +1401,25 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
             }
+            if let Some(pt) = &s.powertrain {
+                println!("\nElectric and hybrid powertrain");
+                for (k, v) in pt.rows() {
+                    println!("  {k:<30} {v}");
+                }
+                for c in pt
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
+                }
+            }
             let out_dir = out.clone();
             if let Some(dir) = out.filter(|_| format.is_none()) {
                 fs::create_dir_all(&dir).map_err(|e| e.to_string())?;

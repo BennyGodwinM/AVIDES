@@ -118,6 +118,10 @@ pub struct Project {
     /// Optional solar / HALE energy balance at cruise power: day and night closure (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub solar: Option<crate::solar::SolarInputs>,
+    /// Optional electric and hybrid powertrain sizing: battery, motor, inverter and fuel mass
+    /// over the primary mission (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub powertrain: Option<crate::powertrain::PowertrainInputs>,
     /// Alternate missions (ferry, strike, training ...): the aircraft is sized to the heaviest of
     /// these and the primary `[[mission]]` at the same design point (see `multimission.rs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -286,6 +290,7 @@ impl Project {
                 "technology",
                 "balance",
                 "solar",
+                "powertrain",
                 "alt_mission",
                 "family",
                 "landing_gear",
@@ -323,6 +328,9 @@ impl Project {
         }
         if let Some(s) = &p.solar {
             s.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(t) = &p.powertrain {
+            t.check().map_err(ProjectError::Invalid)?;
         }
         crate::multimission::check(&p.alt_mission).map_err(ProjectError::Invalid)?;
         if let Some(f) = &p.family {
