@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- Python scripting API (`acd_mdo.api`: load, size, constraint analysis, optimize, parallel sweeps, CSV/JSON helpers, `run_cli`) and a plugin SDK (`acd_mdo.plugins`: custom aero models, weight models, constraint kinds and mission segments from `.py` files via `--plugin`, `ACD_PLUGIN_DIR` or `%APPDATA%/acd/plugins`, selected in `[mdo.plugin]`; Python engine only). See docs/reference/scripting.md and examples/scripting/.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
