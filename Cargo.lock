@@ -59,11 +59,19 @@ name = "acd-mdo"
 version = "0.2.4"
 dependencies = [
  "acd-core",
+ "acd-opt",
  "clap",
  "serde",
  "serde_json",
  "thiserror 1.0.69",
  "toml",
+]
+
+[[package]]
+name = "acd-opt"
+version = "0.2.4"
+dependencies = [
+ "thiserror 1.0.69",
 ]
 
 [[package]]

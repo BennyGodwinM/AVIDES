@@ -131,7 +131,7 @@ scaled to your numbers. See [Start from an aircraft class](../examples/short/sta
 ```
 
 `--set KEY=VALUE` overrides an option of the project's [`[mdo]` table](mdo-table.md) for one run,
-for example `--set multistart=16 --set optimizer=COBYLA --set objective=wing_area`. Values are
+`--set engine=native` runs the built-in pure-Rust optimizer (no Python needed) when it supports the run, and falls back to OpenMDAO otherwise (the result's `native_fallback` says why); for example `--set multistart=16 --set optimizer=COBYLA --set objective=wing_area`. Values are
 parsed as JSON when possible (numbers, `true`, lists, objects), otherwise taken as strings. `--json` prints the full result
 instead of the summary, which is useful in scripts:
 
