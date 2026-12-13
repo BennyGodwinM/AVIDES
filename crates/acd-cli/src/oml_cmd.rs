@@ -88,7 +88,16 @@ pub fn run(a: OmlArgs) -> Result<(), String> {
     let inp = OmlInputs::from_solution(&p, &sol, ov).ok_or(
         "no feasible design point: cannot lay out an airframe (run `acd run` for details)",
     )?;
-    let d = design(&inp);
+    let mut d = design(&inp);
+    if let Some(rel) = inp.overrides.propeller.clone() {
+        let base = a
+            .project
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_default();
+        let set = load_propeller(&base.join(&rel)).map_err(|e| format!("[oml] propeller: {e}"))?;
+        d.set_propeller(set)?;
+    }
     fs::create_dir_all(&a.out).map_err(|e| format!("cannot create {}: {e}", a.out.display()))?;
     let mut written = Vec::new();
     for (name, file, w) in FORMATS {
@@ -118,6 +127,21 @@ pub fn run(a: OmlArgs) -> Result<(), String> {
         println!("\n{}", guided(&d));
     }
     Ok(())
+}
+
+/// Design the propeller in a `prop.toml` and return its blade stations for the OML.
+fn load_propeller(path: &std::path::Path) -> Result<acd_oml::blades::BladeSet, String> {
+    let text =
+        fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let f = acd_prop::config::PropFile::from_toml(&text).map_err(|e| e.to_string())?;
+    let dir = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let polar = f
+        .polar(|p| fs::read_to_string(dir.join(p)))
+        .map_err(|e| e.to_string())?;
+    let r = acd_prop::analysis::analyze(&f, polar).map_err(|e| e.to_string())?;
+    let ex = acd_prop::export::blade_export(&r.design.propeller);
+    let json = serde_json::to_string(&ex).map_err(|e| e.to_string())?;
+    acd_oml::blades::BladeSet::from_blade_json(&json)
 }
 
 fn report_json(d: &Design) -> serde_json::Value {

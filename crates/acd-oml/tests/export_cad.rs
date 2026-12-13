@@ -177,3 +177,107 @@ fn step_and_iges_fighter() {
     check_step(&af);
     check_iges(&af);
 }
+
+fn test_blades(radius: f64) -> blades::BladeSet {
+    let n = 8;
+    let hub = 0.15 * radius;
+    let sections = (0..n)
+        .map(|i| {
+            let f = i as f64 / (n - 1) as f64;
+            let r = hub + f * (radius - hub);
+            blades::BladeSection {
+                r,
+                chord: radius * (0.16 - 0.09 * f),
+                beta_deg: 45.0 - 30.0 * f,
+                t_c: 0.20 - 0.12 * f,
+            }
+        })
+        .collect();
+    blades::BladeSet {
+        radius,
+        hub_radius: hub,
+        n_blades: 2,
+        sections,
+    }
+}
+
+#[test]
+fn propeller_blades_replace_disk_and_stay_closed() {
+    let mut d = run("turboprop_trainer.toml");
+    let before = mesh::airframe_parts(&d.airframe, true, true);
+    let rotors: Vec<Rotor> = d.airframe.rotors.clone();
+    assert!(!rotors.is_empty());
+    // Designed for a different radius: stations are scaled to the airframe rotor.
+    let n = d
+        .set_propeller(test_blades(rotors[0].radius * 1.2))
+        .unwrap();
+    assert_eq!(n, rotors.len());
+    assert!(d.report.notes.iter().any(|s| s.contains("scaled by")));
+    let af = &d.airframe;
+    check_step(af);
+    check_iges(af);
+    let after = mesh::airframe_parts(af, true, true);
+    assert_eq!(before.len(), after.len());
+    for r in &rotors {
+        let p = after.iter().find(|p| p.name == r.name).unwrap();
+        let ax = r.axis();
+        let mut rmax = 0.0f64;
+        for q in &p.mesh.v {
+            let rel = [q[0] - r.hub[0], q[1] - r.hub[1], q[2] - r.hub[2]];
+            let along = rel[0] * ax[0] + rel[1] * ax[1] + rel[2] * ax[2];
+            let rad = (rel.iter().map(|x| x * x).sum::<f64>() - along * along).sqrt();
+            rmax = rmax.max(rad);
+        }
+        // Tip radius matches the airframe rotor radius (tip chord adds a little at the section).
+        assert!(rmax >= r.radius * 0.999 && rmax < r.radius * 1.03, "{rmax}");
+        assert!(p.mesh.volume() > 0.0);
+        // Blade count: vertices are a multiple of the blade vertex count.
+        assert_eq!(p.mesh.v.len() % r.blades as usize, 0);
+        let one = after
+            .iter()
+            .find(|q| q.name == r.name)
+            .unwrap()
+            .mesh
+            .v
+            .len()
+            / r.blades as usize;
+        assert_eq!(one, 8 * 33 + 2);
+        // Disk is gone: much less volume than the disk.
+        let disk = before.iter().find(|q| q.name == r.name).unwrap();
+        assert!(p.mesh.volume() < disk.mesh.volume());
+    }
+}
+
+#[test]
+fn propeller_blades_on_tilt_rotor_and_without_blades_disk_remains() {
+    let d0 = run("layout_vtol_tiltrotor.toml");
+    let disk_parts = mesh::airframe_parts(&d0.airframe, true, true);
+    let mut d = d0;
+    let r = d.airframe.rotors[0].clone();
+    d.set_propeller(test_blades(r.radius)).unwrap();
+    check_closed(&d.airframe);
+    let parts = mesh::airframe_parts(&d.airframe, true, true);
+    let a = disk_parts.iter().find(|p| p.name == r.name).unwrap();
+    let b = parts.iter().find(|p| p.name == r.name).unwrap();
+    assert_ne!(a.mesh.v.len(), b.mesh.v.len());
+    // Without blade data nothing changes.
+    let mut af = d.airframe.clone();
+    af.blades = None;
+    let c = mesh::airframe_parts(&af, true, true);
+    assert_eq!(
+        c.iter().map(|p| p.mesh.v.len()).sum::<usize>(),
+        disk_parts.iter().map(|p| p.mesh.v.len()).sum::<usize>()
+    );
+}
+
+#[test]
+fn blade_json_schema_and_overrides_field() {
+    let j = r#"{"schema":"acd-prop-blade/1","n_blades":3,"radius":1.0,"hub_radius":0.15,"pitch_offset_deg":0.0,
+      "sections":[{"r":0.15,"chord":0.1,"beta_deg":40.0,"t_c":0.15,"leading_edge":[0,0,0],"trailing_edge":[0,0,0]},
+                  {"r":1.0,"chord":0.05,"beta_deg":15.0,"t_c":0.08,"leading_edge":[0,0,0],"trailing_edge":[0,0,0]}]}"#;
+    let b = blades::BladeSet::from_blade_json(j).unwrap();
+    assert_eq!(b.sections.len(), 2);
+    assert!(blades::BladeSet::from_blade_json(&j.replace("blade/1", "blade/9")).is_err());
+    let ov: Overrides = toml::from_str("propeller = \"p.toml\"").unwrap();
+    assert_eq!(ov.propeller.as_deref(), Some("p.toml"));
+}
