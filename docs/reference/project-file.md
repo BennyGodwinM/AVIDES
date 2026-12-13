@@ -165,9 +165,28 @@ Design-level static stability and tail sizing, reported with the design point (C
 | `htail_aspect_ratio`, `vtail_aspect_ratio`, `tail_sweep_quarter_deg`, `tail_efficiency` | Tail lift slopes and dynamic pressure ratio |
 | `fuselage_length_m`, `fuselage_diameter_m`, `tail_arm_fuselage_frac` | Fuselage (0 derives from the span) and tail arm over fuselage length (Raymer: 0.6 front propeller, 0.5 to 0.55 wing engines, 0.45 to 0.5 aft engines) |
 | `wing_ac_mac`, `cg_mac` | Wing aerodynamic centre and CG as fractions of the MAC |
+| `aileron_chord_ratio`, `elevator_chord_ratio`, `rudder_chord_ratio` | Control surface chord over surface chord; 0 takes the class value (Raymer Table 6.5, Roskam Part II Table 8.3b) |
+| `aileron_span_inner`, `aileron_span_outer`, `aileron_deflection_deg` | Aileron span stations (fractions of the semispan; defaults 0.5 and 0.9) and deflection for the helix angle check (default 20, placeholder) |
+| `tail_control_span`, `tail_taper` | Elevator and rudder span as a fraction of the tail span (default 0.9) and tail taper (default 0.5) |
 
-Outputs: tail areas, neutral point, static margin, aft CG limit, Cm_alpha, Cn_beta, Cl_beta, and checks against textbook ranges. See [Static stability](../workflow/stability.md) and `examples/stability_light.toml`.
+Outputs: tail areas, neutral point, static margin, aft CG limit, Cm_alpha, Cn_beta, Cl_beta, control surface areas and chord ratios, aileron Cl_da and helix angle, rudder deflection for the crosswind sideslip, and checks against textbook ranges. See [Static stability](../workflow/stability.md) and `examples/stability_light.toml`.
 
+## `[environment]` (optional)
+
+Report-only community noise and emissions screening, printed by `acd environment`. Never changes the sizing. Every formula is checked against a cited source; anything without a verified source is an input you supply (nothing is assumed silently).
+
+| Key | Meaning |
+|---|---|
+| `fuel` | `jet_a` (default), `avgas`, `electric` |
+| `co2_kg_per_kg_fuel` | kg CO2 per kg fuel. Jet A defaults to 3.16 (ICAO, EU ETS); required for `avgas` (EIA gives 8.31 kg CO2 per US gallon, so the per-kg value depends on the density you use) |
+| `grid_kg_co2_per_kwh`, `energy_kwh` | Electric: grid intensity (placeholder 0.4, set your own) and mission battery energy (required) |
+| `engines`, `engine_class` | Engine count; `turbofan` (default), `turbojet`, `turboprop`. The class selects the ICAO LTO cycle times and power settings (40 CFR 1031.140(e)) |
+| `lto_fuel_flow_kg_s`, `nox_ei` | Four values each (take-off, climb-out, approach, idle): fuel flow per engine in kg/s and NOx emission index in g/kg, from the ICAO Aircraft Engine Emissions Databank. Both are required for LTO NOx; there are no built-in typical values |
+| `jet_velocity_ms` | Subsonic jet exit velocity in m/s; required for the jet noise estimate. Supersonic exit speeds are skipped (the transition is not implemented, no verified source) |
+| `jet_k` | Lighthill constant K, default 3e-5 (von Glahn, NASA TM X-68059; 4e-5 also appears there) |
+| `observer_distance_m`, `temperature_c`, `rel_humidity_pct`, `directivity_db` | Observer distance (default 300 m), air temperature (15 C), relative humidity (70 %), directivity index (default 0 dB) |
+
+Jet noise uses Lighthill's eighth-power law, a Strouhal 0.2 peak frequency (Yamamoto and Arndt 1979), spherical spreading, ISO 9613-1 absorption and IEC 61672-1 A-weighting. EPNL is not computed, and propeller noise is not estimated here (see `acd-prop`).
 ## `[balance]` (optional)
 
 Weight and balance, report only (CLI, HTML report with the CG envelope plot, JSON, `balance.csv`). See [Weight and balance](../workflow/balance.md) and `examples/balance_light.toml`.
@@ -203,6 +222,21 @@ solver; used by `acd tools` and the Tools tab. See [Using the tools](../external
 ## `[mdo]` (optional)
 
 Ignored by `acd`; see [The `[mdo]` table](mdo-table.md).
+
+## `[oml]` (optional)
+
+Designer overrides for `acd oml`; ignored by the solver and the Python engine. Every key is optional and unknown keys are
+an error. Keys: `class`, `aspect_ratio`, `taper`, `sweep_deg`, `tc`, `twist_deg`, `dihedral_deg`, `wing_position`
+(`high|mid|low`), `tail` (`conventional|t_tail|v_tail|twin_fin|none`), `engine_mount`, `n_engines`, `fuselage_length`,
+`fineness`, `static_margin`, `crew`, `passengers`, `payload_density`, `horizontal_tail_volume`, `vertical_tail_volume`,
+`n_vertical_tails`, `area_rule`, `front_area_fraction`, `n_rotors`, `taildragger`, `notes`. What is left out comes from
+the class tables (Raymer ch. 4 to 6 and 11).
+
+```toml
+[oml]
+class = "jet_trainer"
+aspect_ratio = 4.5
+```
 
 ## A minimal project
 

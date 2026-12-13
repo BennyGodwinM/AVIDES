@@ -48,6 +48,9 @@ pub struct Project {
     /// Optional CFD polar (SU2 tool output); its CD0 and K1 win over `aero` and `aero_buildup`.
     #[serde(default)]
     pub aero_cfd: Option<crate::aero_cfd::AeroCfd>,
+    /// Report-only community noise and emissions inputs (`acd environment`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<crate::environment::EnvironmentInputs>,
     pub propulsion: Propulsion,
     pub masses: Masses,
     /// Weight model; default `simple` keeps the original closure.
@@ -59,6 +62,9 @@ pub struct Project {
     /// The `[tools]` section as written (analysis-tool settings read by the Python engine); kept so it survives a round trip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tools: Option<toml::Value>,
+    /// The optional `[oml]` table: designer overrides for the automatic layout (read by `acd-oml`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oml: Option<toml::Value>,
     /// Configuration layout (airframe arrangement and lift system); default conventional.
     #[serde(default)]
     pub layout: Layout,
@@ -212,11 +218,13 @@ impl Project {
                 "constraints",
                 "sweep",
                 "mdo",
+                "oml",
                 "tools",
                 "component_weights",
                 "stability",
                 "aero_buildup",
                 "aero_cfd",
+                "environment",
                 "subsystems",
                 "installation",
                 "loads",
@@ -259,6 +267,9 @@ impl Project {
 
     pub fn validate(&self) -> Result<(), ProjectError> {
         self.cost_inputs()?;
+        if let Some(e) = &self.environment {
+            e.validate().map_err(ProjectError::Invalid)?;
+        }
         crate::engine_catalog::check_selection(&self.propulsion).map_err(ProjectError::Invalid)?;
         if let Some(l) = &self.loads {
             l.check().map_err(ProjectError::Invalid)?;
