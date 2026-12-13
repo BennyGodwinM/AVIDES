@@ -1564,6 +1564,23 @@ pub fn constraints(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 ui.separator();
                 ui.label(RichText::new("Add FAR 25 climb cases (Roskam Part I, Sec. 3.4.6):").weak().small());
                 ui.horizontal(|ui| {
+                    for n in 2..=4u32 {
+                        if ui.button(format!("{n} engines")).clicked() {
+                            let mut q = p.clone();
+                            let msg = match acd_core::requirements::apply_far25(&mut q, n) {
+                                Ok(a) => {
+                                    *p = q;
+                                    ch = true;
+                                    a.warning.unwrap_or_else(|| format!("Added {} FAR 25 climb cases.", a.added.len()))
+                                }
+                                Err(e) => e.to_string(),
+                            };
+                            ui.ctx().data_mut(|d| d.insert_temp(warn_id, msg));
+                            ui.close();
+                        }
+                    }
+                });
+                ui.horizontal(|ui| {
                     ui.label(RichText::new("FAR 23 climb cases:").weak().small());
                     for (label, turbine, twin) in [
                         ("piston", false, false),
@@ -1577,23 +1594,6 @@ pub fn constraints(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                                     *p = q;
                                     ch = true;
                                     a.warning.unwrap_or_else(|| format!("Added {} FAR 23 climb cases.", a.added.len()))
-                                }
-                                Err(e) => e.to_string(),
-                            };
-                            ui.ctx().data_mut(|d| d.insert_temp(warn_id, msg));
-                            ui.close();
-                        }
-                    }
-                });
-                ui.horizontal(|ui| {
-                    for n in 2..=4u32 {
-                        if ui.button(format!("{n} engines")).clicked() {
-                            let mut q = p.clone();
-                            let msg = match acd_core::requirements::apply_far25(&mut q, n) {
-                                Ok(a) => {
-                                    *p = q;
-                                    ch = true;
-                                    a.warning.unwrap_or_else(|| format!("Added {} FAR 25 climb cases.", a.added.len()))
                                 }
                                 Err(e) => e.to_string(),
                             };

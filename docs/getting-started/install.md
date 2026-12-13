@@ -51,7 +51,7 @@ acd-mdo engine
 
 ## Build from source
 
-You need [Rust](https://rustup.rs) (stable, 1.80 or newer) and, for the optimizer, Python 3.10 or
+You need [Rust](https://rustup.rs) (stable; the minimum supported version is 1.89, checked in CI) and, for the optimizer, Python 3.10 or
 newer.
 
 ```powershell
@@ -71,6 +71,14 @@ variable, `runtime\python.exe` next to the executable, then `python3` or `python
 engine package is found from `--engine`, `ACD_MDO_ENGINE`, `engine\` next to the executable, then
 the `python\` folder of a source checkout.
 ```
+
+## Updates
+
+On Windows the app checks GitHub Releases for a newer version when it starts, shows the release notes and the result of
+the release's checks, and installs only if you accept; the download is verified against the release's `SHA256SUMS.txt`,
+installed (MSI or zip) and the app restarts. You can skip a version. From the command line, `acd update` reports whether a newer
+release exists, `acd update --install` downloads, verifies and installs it, and `acd update --startup-check off` (or `on`)
+switches the startup check in the app. The setting is stored in `update.json` in the `acd` folder of your user configuration.
 
 ## Uninstall
 
