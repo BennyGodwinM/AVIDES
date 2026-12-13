@@ -829,6 +829,7 @@ fn result_view(r: &Value, state: &State, ui: &mut egui::Ui, u: UnitSystem) {
                 );
             });
     }
+    explain_section(r, ui);
     design_parity(r, ui, u, &axis);
     checks(r, ui);
     constraints_table(r, ui, u, &axis);
@@ -836,6 +837,20 @@ fn result_view(r: &Value, state: &State, ui: &mut egui::Ui, u: UnitSystem) {
     multistart_view(r, ui);
     pareto_view(r, ui, u, &axis);
     parametric_view(r, ui, u, &axis);
+}
+
+/// Collapsible plain-words explanation of the result (deterministic, no external AI).
+fn explain_section(r: &Value, ui: &mut egui::Ui) {
+    egui::CollapsingHeader::new(RichText::new("Explain this result").strong())
+        .id_salt("mdo_explain")
+        .default_open(false)
+        .show(ui, |ui| {
+            let e = acd_core::explain_mdo::explain_mdo(r, None);
+            ui.add(
+                egui::Label::new(RichText::new(acd_core::explain_mdo::to_text(&e)).size(12.5))
+                    .wrap_mode(egui::TextWrapMode::Wrap),
+            );
+        });
 }
 
 fn design_parity(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
