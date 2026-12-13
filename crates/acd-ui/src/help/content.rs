@@ -939,6 +939,23 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "buildup.stability",
+        title: "Static stability (design level)",
+        summary: "Tail sizing, neutral point, static margin and the main stability derivatives of the sized aircraft, checked against textbook ranges.",
+        equation: "SM = (x_np - x_cg)/MAC;  Cm_alpha = -CLa_total SM;  x_np from Raymer Eq. 16.9 (power off)",
+        symbols: &[
+            ("class", "picks typical tail volume coefficients (Raymer Table 6.4) and the static margin band"),
+            ("cg_mac", "CG as a fraction of the MAC; the static margin follows from it"),
+            ("htail_volume / vtail_volume", "tail volume coefficients; 0 takes the class value"),
+        ],
+        typical: "Add a [stability] section. See examples/stability_light.toml. Transports 5 to 10 % margin, light aircraft up to about 19 %.",
+        effect: "Reported only: it does not change the constraint diagram or the optimizer. A negative margin, Cn_beta <= 0 or Cl_beta >= 0 is a failure; other values outside the textbook range are flagged.",
+        pitfalls: "Power-off and rigid. Propeller, inlet, flap and ground effects are not included, so leave extra margin. Cl_beta has the dihedral term only: run the AVL tool for a vortex-lattice check of the same geometry.",
+        source: "Raymer Ch. 6 and 16; Nicolai Ch. 21 and 23; Nelson, Flight Stability and Automatic Control, Ch. 2 and 3; docs/workflow/stability.md.",
+        related: &["buildup.components", "tools.verified"],
+        doc: "workflow/stability.md",
+    },
+    Topic {
         key: "weights.simple",
         title: "Simple weight model",
         summary: "Placeholder closure from a fixed fraction, wing mass per area and engine specific loading.",
