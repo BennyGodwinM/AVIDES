@@ -64,7 +64,7 @@ inside the closure. It works on top of any `[weight_model]`.
 
 The wing area is $S = W_0 g/(W/S)$ and the limit load factor is `n_limit` or, from `[loads]`, the
 positive limit of the V-n diagram (maneuver or gust, evaluated at the current weight and the clean
-$C_{L,\max}$). With $W_b$ and $W_f$ the box and shell masses, times the `[technology]`
+$C_{L,\max}$; `[loads] gust = "far25"` uses the 14 CFR 25.341(a) design gust velocity with the same Kg alleviation, see the project file reference). With $W_b$ and $W_f$ the box and shell masses, times the `[technology]`
 `structure_factor`, the empty mass changes by
 
 $$
