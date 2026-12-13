@@ -83,9 +83,8 @@ pub fn spawn(job: CfdJob, tx: Sender<CfdEvent>) -> JoinHandle<()>
 * The deck (`su2_config`) and mesh inputs reuse `acd-tools` unchanged: the same `.cfg` text is written into the
   app sandbox (`Documents/cfd/<job>/`) and the same `read_history_last` / `fit_polar` parse the result. Only
   the *runner* differs: `ProcessRunner` on desktop, `InProcessRunner` on iOS, behind one trait.
-* Cancel: SU2 has no cooperative cancel hook. The wrapper sets `ITER` low and polls the history file; to stop
-  early it writes a `STOP` convergence file is not supported by SU2, so cancel means "ignore the result and let
-  the iteration cap run out". A real cancel needs a one-line patch in SU2's driver loop.
+* Cancel: SU2 has no cooperative cancel hook, so cancel means "ignore the result and let the iteration cap run
+  out". A real cancel needs a small patch in SU2's driver loop (see the `exit()` item above).
 * Pre-flight checks in Rust (cell count from the mesh header, estimated memory, keyword whitelist for the cfg)
   guard the `exit()` problem above.
 * Gmsh runs the same way, before SU2, on the same worker.

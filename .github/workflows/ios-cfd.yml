@@ -37,6 +37,7 @@ jobs:
           ls -l "$W/smoke" | awk '{printf "smoke binary (dead-stripped, Gmsh+SU2 linked): %.2f MB\n", $5/1048576}' | tee -a "$GITHUB_STEP_SUMMARY"
           /usr/bin/time -l "$W/smoke" "$W" 2>&1 | tee "$W/run.log" | tail -40
           { echo '```'; grep -E 'SMOKE|CL|CD|maxresident' "$W/run.log" | tail -15; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '```'; grep 'SMOKE mesh' "$W/run.log"; head -1 "$W/history.csv"; tail -1 "$W/history.csv"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
           grep -q 'SMOKE su2 rc=0' "$W/run.log"
       - name: XCFramework
         if: matrix.plat != 'macos' && success()
