@@ -1570,7 +1570,7 @@ pub fn cost(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
         let none = U::None;
         let usd = U::Label("USD");
         grid(ui, "g_cost", |ui| {
-            *ch |= row(ui, "Production quantity", "cost.quantity", |ui| {
+            *ch |= row(ui, "Production quantity", "mdo.cost", |ui| {
                 num(
                     ui,
                     cx,
@@ -1579,21 +1579,16 @@ pub fn cost(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     spec(none, Rule::Pos),
                 )
             });
-            *ch |= row(
-                ui,
-                "Flight-test aircraft",
-                "cost.flight_test_aircraft",
-                |ui| {
-                    num(
-                        ui,
-                        cx,
-                        "/mdo/cost/flight_test_aircraft",
-                        &mut c.flight_test_aircraft,
-                        spec(none, Rule::NonNeg).typ(2.0, 6.0),
-                    )
-                },
-            );
-            *ch |= row(ui, "Engines per aircraft", "cost.engines", |ui| {
+            *ch |= row(ui, "Flight-test aircraft", "mdo.cost", |ui| {
+                num(
+                    ui,
+                    cx,
+                    "/mdo/cost/flight_test_aircraft",
+                    &mut c.flight_test_aircraft,
+                    spec(none, Rule::NonNeg).typ(2.0, 6.0),
+                )
+            });
+            *ch |= row(ui, "Engines per aircraft", "mdo.cost", |ui| {
                 num(
                     ui,
                     cx,
@@ -1602,7 +1597,7 @@ pub fn cost(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     spec(none, Rule::Pos),
                 )
             });
-            *ch |= row(ui, "Maximum speed", "cost.max_speed_kt", |ui| {
+            *ch |= row(ui, "Maximum speed", "mdo.cost", |ui| {
                 opt_num_note(
                     ui,
                     cx,
@@ -1613,11 +1608,11 @@ pub fn cost(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     Some("fastest enabled constraint"),
                 )
             });
-            *ch |= row(ui, "Cargo airplane", "cost.cargo", |ui| {
+            *ch |= row(ui, "Cargo airplane", "mdo.cost", |ui| {
                 ui.checkbox(&mut c.cargo, "quality-control factor 0.076")
                     .changed()
             });
-            *ch |= row(ui, "Material factor", "cost.material_factor", |ui| {
+            *ch |= row(ui, "Material factor", "mdo.cost", |ui| {
                 num(
                     ui,
                     cx,
@@ -1626,7 +1621,7 @@ pub fn cost(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     spec(none, Rule::Pos).typ(1.0, 2.0),
                 )
             });
-            *ch |= row(ui, "Modern-design factor", "cost.modern_factor", |ui| {
+            *ch |= row(ui, "Modern-design factor", "mdo.cost", |ui| {
                 num(
                     ui,
                     cx,
@@ -1636,7 +1631,7 @@ pub fn cost(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 )
             });
             let w = &mut c.wrap_rates;
-            *ch |= row(ui, "Engineering wrap rate", "", |ui| {
+            *ch |= row(ui, "Engineering wrap rate", "mdo.cost", |ui| {
                 num(
                     ui,
                     cx,
@@ -1645,7 +1640,7 @@ pub fn cost(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     spec(U::Label("USD/h"), Rule::Pos),
                 )
             });
-            *ch |= row(ui, "Tooling wrap rate", "", |ui| {
+            *ch |= row(ui, "Tooling wrap rate", "mdo.cost", |ui| {
                 num(
                     ui,
                     cx,
@@ -1654,7 +1649,7 @@ pub fn cost(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     spec(U::Label("USD/h"), Rule::Pos),
                 )
             });
-            *ch |= row(ui, "Quality wrap rate", "", |ui| {
+            *ch |= row(ui, "Quality wrap rate", "mdo.cost", |ui| {
                 num(
                     ui,
                     cx,
@@ -1663,7 +1658,7 @@ pub fn cost(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     spec(U::Label("USD/h"), Rule::Pos),
                 )
             });
-            *ch |= row(ui, "Manufacturing wrap rate", "", |ui| {
+            *ch |= row(ui, "Manufacturing wrap rate", "mdo.cost", |ui| {
                 num(
                     ui,
                     cx,
@@ -1672,7 +1667,7 @@ pub fn cost(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     spec(U::Label("USD/h"), Rule::Pos),
                 )
             });
-            *ch |= row(ui, "Engine unit cost", "cost.engine_unit_cost", |ui| {
+            *ch |= row(ui, "Engine unit cost", "mdo.cost", |ui| {
                 opt_num_note(
                     ui,
                     cx,
@@ -1683,7 +1678,7 @@ pub fn cost(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     Some("Raymer jet equation, 150 USD/kW for propellers"),
                 )
             });
-            *ch |= row(ui, "Turbine inlet temperature", "", |ui| {
+            *ch |= row(ui, "Turbine inlet temperature", "mdo.cost", |ui| {
                 num(
                     ui,
                     cx,
@@ -1692,7 +1687,7 @@ pub fn cost(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     spec(U::Label("K"), Rule::Pos),
                 )
             });
-            *ch |= row(ui, "Avionics per aircraft", "", |ui| {
+            *ch |= row(ui, "Avionics per aircraft", "mdo.cost", |ui| {
                 num(
                     ui,
                     cx,
@@ -1701,7 +1696,7 @@ pub fn cost(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     spec(usd, Rule::NonNeg),
                 )
             });
-            *ch |= row(ui, "Escalation from 2012", "", |ui| {
+            *ch |= row(ui, "Escalation from 2012", "mdo.cost", |ui| {
                 num(
                     ui,
                     cx,

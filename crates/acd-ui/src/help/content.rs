@@ -328,6 +328,18 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "constraint.requirements_browser",
+        title: "Requirements tab",
+        summary: "Browse the requirements library: each requirement's wording, values, source paragraph, the rules it follows and the constraint it maps to.",
+        equation: "",
+        symbols: &[],
+        effect: "Nothing here changes your project. A green line says the open project already has a matching constraint; an amber line says it does not, and Editor, Requirements sets adds the usual cases.",
+        pitfalls: "SPEC means the number is printed in the cited specification. PROGRAM means the specification only defines the quantity and the program sets the value, so check it against your own requirement. MIL-STD-3013 is the 2003 text; later revisions were not available.",
+        source: "MIL-STD-3013 (2003) and the textbooks listed under Sources in the tab.",
+        related: &["constraint.requirements"],
+        ..E
+    },
+    Topic {
         key: "constraint.requirements",
         title: "MIL-STD-3013 definitions",
         summary: "Replaces your takeoff, landing, ceiling, maximum-speed and turn cases by the military specification's definitions of those cases.",
@@ -337,6 +349,23 @@ pub const TOPICS: &[Topic] = &[
         pitfalls: "A takeoff distance written for a plain ground roll can become infeasible over a 50 ft obstacle. The editor then says what distance first works. The set is the class's, e.g. fighter, trainer, transport.",
         source: "MIL-STD-3013 (2003), definitions of the cases; see the requirements library for paragraph citations.",
         related: &["constraint.takeoff_roll", "constraint.landing_roll", "constraint.specific_excess_power"],
+        ..E
+    },
+    Topic {
+        key: "mdo.cost",
+        title: "Program cost model (DAPCA IV)",
+        summary: "Research, development, test and evaluation plus flyaway cost per aircraft, from the empty weight, maximum speed, production quantity and engine count.",
+        equation: "H_E = 5.18 W_e^0.777 V^0.894 Q^0.163 hours, similarly tooling, manufacturing and quality hours\ncost = sum(hours x wrap rate) + development support + flight test + materials + engines + avionics",
+        symbols: &[
+            ("W_e", "empty weight (lb in the book's fits)"),
+            ("V", "maximum speed"),
+            ("Q", "production quantity"),
+            ("wrap rate", "fully burdened cost of an hour of labour (2012 USD)"),
+        ],
+        effect: "The cost objective of the OpenMDAO optimizer and the cost axis of the trade study use these inputs. Material and modern-design factors multiply the hours; escalation moves the 2012 dollars to the year wanted.",
+        pitfalls: "The fits were made on 1970s to 2000s aircraft, so treat the result as a ranking between designs, not a price quote. The maximum speed defaults to the fastest enabled constraint.",
+        source: "Raymer, Aircraft Design: A Conceptual Approach, 6th ed., Ch. 18, Eqs. 18.1 to 18.9.",
+        related: &["constraint.balanced_field"],
         ..E
     },
     Topic {
@@ -886,6 +915,23 @@ pub const TOPICS: &[Topic] = &[
         source: "acd-core component_weights module; equations from Raymer, Roskam Part V, Torenbeek and Nicolai as cited on each line.",
         related: &["buildup.reading", "weights.raymer", "weights.roskam"],
         ..E
+    },
+    Topic {
+        key: "buildup.stability",
+        title: "Static stability (design level)",
+        summary: "Tail sizing, neutral point, static margin and the main stability derivatives of the sized aircraft, checked against textbook ranges.",
+        equation: "SM = (x_np - x_cg)/MAC;  Cm_alpha = -CLa_total SM;  x_np from Raymer Eq. 16.9 (power off)",
+        symbols: &[
+            ("class", "picks typical tail volume coefficients (Raymer Table 6.4) and the static margin band"),
+            ("cg_mac", "CG as a fraction of the MAC; the static margin follows from it"),
+            ("htail_volume / vtail_volume", "tail volume coefficients; 0 takes the class value"),
+        ],
+        typical: "Add a [stability] section. See examples/stability_light.toml. Transports 5 to 10 % margin, light aircraft up to about 19 %.",
+        effect: "Reported only: it does not change the constraint diagram or the optimizer. A negative margin, Cn_beta <= 0 or Cl_beta >= 0 is a failure; other values outside the textbook range are flagged.",
+        pitfalls: "Power-off and rigid. Propeller, inlet, flap and ground effects are not included, so leave extra margin. Cl_beta has the dihedral term only: run the AVL tool for a vortex-lattice check of the same geometry.",
+        source: "Raymer Ch. 6 and 16; Nicolai Ch. 21 and 23; Nelson, Flight Stability and Automatic Control, Ch. 2 and 3; docs/workflow/stability.md.",
+        related: &["buildup.components", "tools.verified"],
+        doc: "workflow/stability.md",
     },
     Topic {
         key: "weights.simple",
