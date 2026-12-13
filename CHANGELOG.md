@@ -13,6 +13,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - OML landing gear: a wide centre-of-gravity range (cargo aircraft) now lengthens the wheelbase so the nose gear carries between 8 % (aft CG) and 19 % (forward CG) of the weight.
 
 ### Added
+- Dymos analysis tool (`dymos`): fuel-optimal point-mass mission (dynamic climb, cruise, loiter, descent with collocation) on the sized design, using the project's polar, installed thrust lapse and segment sfc. Reports fuel per phase, total fuel against the sizing engine's fixed-fraction fuel, time, the optimal altitude/Mach profile and the implied fuel fraction. Performance only. See docs/analysis-tools.md.
 - `CONTRACTS.md` and `contracts.yaml` at the repo root: interface contracts for the other tools ALDER and ORION (what AVIDES provides and expects, stability guarantees, requirements with the reason each was added or removed, change log), regenerated nightly by `tools/contracts/gen.py`.
 - Optimizer tab: **Engine** selector (OpenMDAO or Native Rust, no Python). The result says when the native optimizer solved it or why the run fell back to OpenMDAO.
 
