@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- Historical aircraft database (new `acd-fleet` crate and `data/aircraft/aircraft.toml`, 450 aircraft from GA to tiltrotors, every entry with its source). `acd fleet list|stats|regress|check` lists and filters the fleet, prints per-class loading statistics, fits log-log or linear regressions with R2, residual sigma and 95 percent prediction bands (for example We/W0 against W0, as in Raymer and Roskam), and shows where a project's sized design sits (percentile, z-score, nearest peer). Values are approximate public data (Wikipedia, CC BY-SA 4.0): verify before relying on them. Build scripts and spot checks are in `tools/aircraft_db`.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb

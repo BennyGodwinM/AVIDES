@@ -90,9 +90,14 @@ def parse(rec, cls):
     o["span_m"] = length(d, "span")
     o["length_m"] = length(d, "length")
     o["wing_area_m2"] = first(d, ["wing area sqm", "wing area sqft"], [1, FT * FT])
+    wl = first(d, ["wing loading kg/m2", "wing loading lb/sqft"], [1, LB / (FT * FT)])  # kg/m2
     o["empty_kg"] = first(d, ["empty weight kg", "empty weight lb"], [1, LB])
     o["mtow_kg"] = first(d, ["max takeoff weight kg", "max takeoff weight lb", "gross weight kg", "gross weight lb"], [1, LB, 1, LB])
     o["fuel_kg"] = None
+    o["wing_area_derived"] = False
+    if not o["wing_area_m2"] and wl and o["mtow_kg"]:
+        o["wing_area_m2"] = o["mtow_kg"] / wl
+        o["wing_area_derived"] = True
     o["n_engines"] = int(num(d.get("eng1 number")) or 0) or None
     o["thrust_n"] = first(d, ["eng1 kn", "eng1 lbf"], [1000, LBF])
     o["thrust_ab_n"] = first(d, ["eng1 kn ab", "eng1 lbf ab", "eng1 kn reheat", "eng1 lbf reheat"], [1000, LBF, 1000, LBF])
@@ -109,6 +114,13 @@ def parse(rec, cls):
     if not o["disc_area_m2"] and o["rotor_diameter_m"]:
         n = int(num(d.get("lift rotor number") or d.get("main rotor number") or "1") or 1)
         o["disc_area_m2"] = math.pi * (o["rotor_diameter_m"] / 2) ** 2
+    o["year"] = None
+    for fld in ("first[ _]flight", "introduction", "introduced"):
+        m = re.search(r"\|\s*" + fld + r"\s*=\s*([^\n]*)", rec["text"], flags=re.I)
+        y = re.search(r"\b(1[89]\d\d|20[0-2]\d)\b", m.group(1)) if m else None
+        if y:
+            o["year"] = int(y.group(1))
+            break
     o["aspect_ratio"] = num(d.get("aspect ratio"))
     if not o["aspect_ratio"] and o["span_m"] and o["wing_area_m2"]:
         o["aspect_ratio"] = o["span_m"] ** 2 / o["wing_area_m2"]

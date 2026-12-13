@@ -563,3 +563,180 @@ tiltrotor|Archer Midnight
 tiltrotor|Beta Technologies Alia
 tiltrotor|Lilium Jet
 tiltrotor|Eviation Alice
+uav|Boeing Insitu ScanEagle
+uav|Aerosonde
+uav|General Atomics Gray Eagle
+uav|Northrop Grumman MQ-8 Fire Scout
+uav|AAI RQ-2 Pioneer
+uav|IAI Harop
+uav|Bayraktar TB2
+uav|CASC CH-4
+uav|Wing Loong I
+uav|Wing Loong II
+uav|Textron Aerosonde
+uav|Northrop Grumman RQ-5 Hunter
+uav|Lockheed Martin RQ-3 DarkStar
+uav|Ryan Firebee
+uav|Teledyne Ryan Model 147
+uav|General Atomics MQ-1B Predator
+uav|AeroVironment Raven
+uav|AeroVironment Puma
+uav|AeroVironment Global Observer
+uav|NASA Helios Prototype
+uav|Zephyr (UAV)
+uav|AeroVironment Pathfinder
+uav|DJI Agras
+uav|Kratos XQ-58 Valkyrie
+uav|Dassault nEUROn
+uav|BAE Systems Taranis
+uav|Predator C Avenger
+uav|Northrop Grumman MQ-4C Triton
+uav|IAI Eitan
+uav|Elbit Skylark
+uav|Orbiter (UAV)
+uav|Boeing Phantom Eye
+uav|Lockheed D-21
+uav|Hermes 900
+uav|Anka (UAV)
+uav|Tai Anka
+uav|Bayraktar TB3
+uav|Shahed 136
+uav|Thales Watchkeeper WK450
+uav|EADS Barracuda
+uav|Sagem Sperwer
+uav|Schiebel Camcopter S-100
+uav|Insitu Integrator
+uav|Textron Shadow
+uav|Silent Falcon
+uav|Volansi
+uav|Quantix Recon
+uav|Skydio X2
+uav|Sky-Hero
+uav|RQ-11 Raven
+uav|AAI Aerosonde
+uav|Boeing X-45
+uav|Mojave (aircraft)
+glider|Schleicher ASW 20
+glider|Schleicher ASK 13
+glider|Schempp-Hirth Nimbus-4
+glider|Schleicher ASH 25
+glider|Glaser-Dirks DG-800
+glider|Slingsby T.21
+glider|Schweizer SGS 2-33
+glider|Pilatus B4
+glider|Rolladen-Schneider LS4
+glider|Rolladen-Schneider LS8
+glider|Akaflieg Stuttgart fs24
+glider|Jonker JS-1
+glider|Stemme S10
+glider|Glasflügel Libelle
+glider|Grob G 102 Astir
+glider|Schempp-Hirth Arcus
+glider|Schempp-Hirth Janus
+glider|Schempp-Hirth Duo Discus
+glider|Schleicher ASK 23
+glider|Schleicher ASW 22
+glider|Let L-13 Blaník
+glider|PZL Bielsko SZD-48 Jantar Standard
+glider|Eiriavion PIK-20
+seaplane|Dornier Do 24
+seaplane|Dornier Seastar
+seaplane|Martin Mars
+seaplane|Martin PBM Mariner
+seaplane|Consolidated PB2Y Coronado
+seaplane|Sikorsky S-43
+seaplane|Short Empire
+seaplane|Saunders-Roe Princess
+seaplane|Beriev Be-12
+seaplane|Beriev Be-103
+seaplane|Seawind 3000
+seaplane|Quest Kodiak
+seaplane|Cessna 206
+seaplane|Piper PA-12 Super Cruiser
+seaplane|De Havilland Canada DHC-6 Twin Otter
+seaplane|De Havilland Canada DHC-5 Buffalo
+seaplane|Grumman Mallard
+seaplane|Republic RC-3 Seabee
+seaplane|Dornier Do 18
+seaplane|Dornier Do J
+seaplane|Dornier Do X
+seaplane|Short Sandringham
+seaplane|Supermarine Sea Otter
+seaplane|Supermarine Walrus
+seaplane|Vought OS2U Kingfisher
+seaplane|Piaggio P.136
+seaplane|Spencer Air Car
+fighter|Messerschmitt Bf 109
+fighter|North American P-51 Mustang
+fighter|Republic P-47 Thunderbolt
+fighter|Hawker Hurricane
+fighter|Hawker Tempest
+fighter|Hawker Typhoon
+fighter|Bell P-39 Airacobra
+fighter|Curtiss P-40 Warhawk
+fighter|Messerschmitt Me 262
+fighter|Heinkel He 162
+fighter|Lockheed P-80 Shooting Star
+fighter|Grumman F9F Panther
+fighter|Grumman F9F Cougar
+fighter|McDonnell F2H Banshee
+fighter|North American FJ-1 Fury
+fighter|Vought F7U Cutlass
+fighter|Douglas F4D Skyray
+fighter|Grumman F11F Tiger
+fighter|Saab 35 Draken
+fighter|Saab 37 Viggen
+fighter|Saab JAS 39 Gripen
+fighter|Eurofighter Typhoon
+fighter|Dassault Rafale
+fighter|Dassault Mirage III
+fighter|Dassault Mirage F1
+fighter|Dassault Mirage 5
+fighter|Panavia Tornado
+fighter|Chengdu J-10
+fighter|Chengdu J-20
+fighter|Shenyang J-15
+fighter|Shenyang J-16
+fighter|Mitsubishi F-2
+fighter|Mitsubishi F-1
+fighter|Northrop F-5E Tiger II
+fighter|Northrop YF-17
+fighter|General Dynamics YF-16
+fighter|Fairchild Republic A-10 Thunderbolt II
+fighter|McDonnell Douglas F-15EX
+fighter|Boeing X-32
+fighter|Lockheed Martin X-35
+fighter|Grumman F-14 Tomcat
+fighter|Mikoyan MiG-35
+fighter|Mikoyan MiG-27
+fighter|Mikoyan-Gurevich MiG-9
+fighter|Sukhoi Su-35
+fighter|Sukhoi Su-34
+fighter|Sukhoi Su-9
+fighter|Sukhoi Su-15
+fighter|Yakovlev Yak-38
+fighter|Yakovlev Yak-141
+fighter|Hawker Siddeley Harrier
+fighter|BAE Hawk
+fighter|Folland Gnat
+fighter|Gloster Javelin
+fighter|De Havilland Sea Vixen
+fighter|Supermarine Swift
+fighter|Hawker P.1052
+fighter|FMA IA 63 Pampa
+fighter|Embraer EMB 314 Super Tucano
+fighter|Embraer EMB 312 Tucano
+fighter|Pilatus PC-7
+fighter|Hawker Siddeley Hawk
+fighter|Saab 105
+fighter|Saab 29 Tunnan
+fighter|Saab 32 Lansen
+fighter|Fiat G.91
+fighter|Aermacchi MB-339
+fighter|Aermacchi MB-326
+fighter|Hindustan Aeronautics HF-24 Marut
+fighter|Chengdu J-7
+fighter|Shenyang J-8
+fighter|Nanchang Q-5
+fighter|Xian JH-7
+fighter|Lockheed XF-90
