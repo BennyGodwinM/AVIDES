@@ -42,6 +42,13 @@ jobs:
           cp "$CONT/Documents/acd-ios.log" shots/ 2>/dev/null || echo "no acd-ios.log" > shots/acd-ios.log
           xcrun simctl spawn "$UDID" log show --last 2m --style compact \
             --predicate 'process == "AircraftDesigner" OR eventMessage CONTAINS "AircraftDesigner"' > shots/syslog.txt 2>&1 || true
+          # Second launch: visit every tab and save a PNG of each (selftest mode, see lib.rs ACD_UI_SHOT_DIR).
+          xcrun simctl terminate "$UDID" io.github.bennygodwinm.aircraftdesigner || true
+          mkdir -p "$CONT/Documents/tabs"
+          SIMCTL_CHILD_ACD_UI_SELFTEST=1 SIMCTL_CHILD_ACD_UI_SHOT_DIR="$CONT/Documents/tabs" \
+            xcrun simctl launch --console "$UDID" io.github.bennygodwinm.aircraftdesigner > shots/console-tabs.txt 2>&1 &
+          sleep 90
+          mkdir -p shots/tabs && cp "$CONT"/Documents/tabs/*.png shots/tabs/ 2>/dev/null || echo "no tab shots" > shots/tabs/none.txt
           sleep 5
           ls -la ~/Library/Logs/DiagnosticReports/ > shots/diag-list.txt 2>&1 || true
           cp ~/Library/Logs/DiagnosticReports/AircraftDesigner* shots/ 2>/dev/null || true
