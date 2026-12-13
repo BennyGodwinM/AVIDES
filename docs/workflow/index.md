@@ -15,6 +15,8 @@ uncertainty
 stability
 performance-charts
 balance
+solar
+multi-mission
 landing-gear
 concepts
 aircraft-database
@@ -23,6 +25,7 @@ import
 presets
 requirements-presets
 program-cost
+requirements-trades
 technology-factors
 engine-catalog
 ```

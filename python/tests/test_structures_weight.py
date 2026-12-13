@@ -18,7 +18,7 @@ from acd_mdo import structures as st
 from acd_mdo.project import ProjectError, normalise
 
 GOLDEN_DIR = Path(os.environ.get("ACD_GOLDEN_DIR") or Path(__file__).parent / "data" / "golden")
-NAMES = ["structures_sizing_light", "structures_sizing_gust", "structures_sizing_raymer"]
+NAMES = ["structures_sizing_light", "structures_sizing_gust", "structures_sizing_raymer", "structures_sizing_buckling"]
 
 
 def _load(name):
@@ -89,3 +89,27 @@ def test_off_by_default_and_validated():
     with pytest.raises(ProjectError, match="limit load factor"):
         normalise(bad)
     assert np.isfinite(ph.size(p, 700.0, 0.1)["w0"])
+
+
+def test_buckling_torsion_terms_add_mass_and_are_validated():
+    _, p = _load("structures_sizing_buckling")
+    sz = dict(p["structures_sizing"])
+    base = dict(sz, buckling=False, torsion=False, n_negative=None, vtail_area_m2=None, vtail_arm_m=None, vtail_cp_height_m=None, maneuver_speed_eas_ms=None)
+    w0, ws, clmax = 1378.0, 700.0, 1.4
+    box0, shell0 = st.masses(base, w0, ws, clmax)
+    box1, shell1 = st.masses(sz, w0, ws, clmax)
+    assert box1 > box0 and shell1 > shell0
+    # each switch alone cannot lower the mass
+    for k, v in (("buckling", True), ("torsion", True)):
+        b, s = st.masses(dict(base, **{k: v}), w0, ws, clmax)
+        assert b >= box0 and s >= shell0
+    # complex-step derivative with respect to W0 is exact
+    h = 1e-40
+    cs = st.masses(sz, w0 + 1j * h * w0, ws, clmax)[0].imag / (h * w0)
+    fd = (st.masses(sz, w0 * (1 + 1e-6), ws, clmax)[0] - st.masses(sz, w0 * (1 - 1e-6), ws, clmax)[0]) / (2e-6 * w0)
+    assert cs == pytest.approx(fd, rel=1e-5)
+    g, _ = _load("structures_sizing_buckling")
+    bad = copy.deepcopy(g["project"])
+    bad["structures"]["vtail_area_m2"] = None
+    with pytest.raises(ProjectError):
+        normalise(bad)

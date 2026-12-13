@@ -1,0 +1,80 @@
+name = "Sadraey Example 4.4 stall-speed limit (turboprop transport)"
+units = "imperial"
+objective = "takeoff_weight"
+method = "mattingly"
+
+[aero]
+cd0 = 0.025
+k1 = 0.031
+cl_max_clean = 2.7
+cl_max_takeoff = 2.7
+cl_max_landing = 2.7
+
+[propulsion]
+kind = "propeller"
+eta = 0.7
+lapse = "piston"
+
+[masses]
+payload = "2000 kg"
+fixed_fraction = 0.22
+wing_mass_per_area = 32.0
+engine_specific = 450.0
+fuel_reserve_factor = 1.06
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.97
+
+[[mission]]
+type = "fixed"
+name = "Climb"
+fraction = 0.985
+
+[[mission]]
+type = "cruise"
+name = "Cruise out"
+range = "250 nmi"
+altitude = "35000 ft"
+mach = 0.85
+sfc = "0.9 1/h"
+
+[[mission]]
+type = "loiter"
+name = "Loiter"
+endurance = "20 min"
+sfc = "0.8 1/h"
+
+[[mission]]
+type = "cruise"
+name = "Cruise back"
+range = "250 nmi"
+altitude = "35000 ft"
+mach = 0.85
+sfc = "0.9 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing"
+fraction = 0.995
+
+[[constraints]]
+name = "Stall 70 KEAS"
+type = "stall"
+altitude = "0 m"
+speed = "70 kt"
+
+[[constraints]]
+name = "Cruise 200 kt at 10 kft"
+type = "cruise"
+altitude = "10000 ft"
+speed = "200 kt"
+beta = 0.9
+
+
+[sweep]
+ws_min = "20 psf"
+ws_max = "130 psf"
+n_ws = 200
+n_loading = 80

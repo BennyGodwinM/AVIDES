@@ -126,3 +126,24 @@ to 30), 10x6 12 to 12 percent (power 20 to 17); high-J thrust errors 5 percent (
 percent (10x6). The residual low-J power under-prediction (about 15 to 30 percent) is the
 low-Reynolds-number section drag, which a measured or XFOIL polar for the actual section would
 replace. Rerun with `cargo test -p acd-prop --release --test validation -- --nocapture`.
+
+## Full-scale GA propeller (NACA Report 640)
+
+The 10 ft, 2-blade Clark Y propeller 5868-9 of NACA Report 640 (Hartman and Biermann, 1938),
+tested in the NACA 20 ft tunnel at blade angles of 15 to 45 degrees at 0.75R. The geometry and the
+faired CT, CP and efficiency curves were digitised from the report figures (about 1% of reading,
+see `crates/acd-prop/data/validation/`). Test `naca640_full_scale_clark_y`, default parametric
+section, no tuning:
+
+| Blade angle at 0.75R | 15 | 20 | 25 | 30 | 35 | 40 | 45 |
+|---|---|---|---|---|---|---|---|
+| Peak efficiency, measured | 0.819 | 0.848 | 0.863 | 0.863 | 0.860 | 0.844 | 0.836 |
+| Peak efficiency, BEMT | 0.825 | 0.853 | 0.862 | 0.870 | 0.878 | 0.883 | 0.889 |
+
+Peak efficiency agrees within 1% up to 30 degrees and is 2 to 6% optimistic at 35 to 45 degrees (the
+tests include the nacelle; the BEMT is an isolated blade). In the efficient part of every curve
+(efficiency of at least 0.75, thrust above a quarter of its maximum) efficiency is within about
+13%. The thrust and power coefficients show the known limits: at high blade angles and low J
+(stalled blade) power is under-predicted by 40 to 55%, and the J of zero thrust is 5 to 10% low,
+so the steep drop-off is not predicted well. Use the module for design-point and cruise efficiency,
+not for the stalled corner.

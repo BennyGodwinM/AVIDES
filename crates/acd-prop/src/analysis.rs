@@ -4,7 +4,7 @@ use crate::acoustics::certification::{
     check_far36_g, check_icao_annex16_ch10, flyover, Ch10Variant, Compliance, FlyoverInput,
 };
 use crate::acoustics::tonal::{directivity, tonal, Observer, Tonal};
-use crate::bemt::{solve, Condition, Performance};
+use crate::bemt::{solve, solve_n, Condition, Performance};
 use crate::config::PropFile;
 use crate::design::{design, Design};
 use crate::maps::{efficiency_map, trim_pitch_for_power, MapPoint};
@@ -40,6 +40,11 @@ pub struct Analysis {
     pub design: Design,
     pub points: Vec<PointResult>,
     pub map: Vec<MapPoint>,
+    /// Efficiency versus airspeed for the fixed-pitch blade at the design rpm and altitude
+    /// (`[speed m/s, eta]`, the form of the project's `propulsion.eta_curve`).
+    pub eta_fixed: Vec<[f64; 2]>,
+    /// Same for a constant-speed (variable-pitch) propeller absorbing the design power at every speed.
+    pub eta_constant_speed: Vec<[f64; 2]>,
     pub noise: Noise,
 }
 
@@ -79,6 +84,37 @@ pub fn analyze(file: &PropFile, polar: Polar) -> Result<Analysis> {
     let js: Vec<f64> = (1..=24).map(|i| 0.05 * i as f64).collect();
     let offs = [-6.0, -3.0, 0.0, 3.0, 6.0];
     let map = efficiency_map(prop, &Condition { v: 0.0, ..base }, &js, &offs);
+
+    // Efficiency versus airspeed for the sizing: fixed pitch and constant speed.
+    let v_d = file.design.point.speed.max(10.0);
+    let speeds: Vec<f64> = (0..12)
+        .map(|i| (v_d * (0.3 + 0.1 * i as f64) * 10.0).round() / 10.0)
+        .collect();
+    let round3 = |x: f64| (x * 1000.0).round() / 1000.0;
+    let eta_fixed: Vec<[f64; 2]> = speeds
+        .iter()
+        .filter_map(|&v| {
+            let r = solve(prop, &Condition { v, ..base }).ok()?;
+            (r.eta > 0.0 && r.eta < 1.0).then_some([v, round3(r.eta)])
+        })
+        .collect();
+    // Constant speed: pitch trimmed to absorb the design power. Where no pitch can (low speed, the
+    // blade stalls before it takes that power) the best pitch that absorbs at most the design power.
+    let eta_constant_speed: Vec<[f64; 2]> = speeds
+        .iter()
+        .filter_map(|&v| {
+            let c = Condition { v, ..base };
+            let eta = match trim_pitch_for_power(prop, &c, design_power) {
+                Some(o) => solve_n(&prop.with_pitch(o), &c, 40).ok()?.eta,
+                None => (-15..=20)
+                    .filter_map(|i| solve_n(&prop.with_pitch(2.0 * i as f64), &c, 30).ok())
+                    .filter(|r| r.power <= design_power)
+                    .map(|r| r.eta)
+                    .fold(f64::NAN, f64::max),
+            };
+            (eta > 0.0 && eta < 1.0).then_some([v, round3(eta)])
+        })
+        .collect();
 
     // Noise.
     let n = &file.noise;
@@ -139,6 +175,8 @@ pub fn analyze(file: &PropFile, polar: Polar) -> Result<Analysis> {
         design: d,
         points,
         map,
+        eta_fixed,
+        eta_constant_speed,
         noise,
     })
 }

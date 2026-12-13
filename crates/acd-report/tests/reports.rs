@@ -178,20 +178,20 @@ fn landing_gear_example_writes_csv_and_html() {
 }
 
 #[test]
-fn concepts_example_writes_csv_and_html() {
+fn solar_example_writes_csv_and_html_section() {
     let text = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/concepts_light.toml"
+        "/../../examples/solar_hale_uav.toml"
     ))
     .unwrap();
     let p = acd_core::Project::from_toml(&text).unwrap();
     let s = solve(&p);
+    assert!(s.solar.as_ref().expect("solar report").closes);
     let r = ReportInput::new(&p, &s, UnitSystem::Si);
-    let csv = acd_report::concepts_csv(&r).expect("concepts.csv");
-    assert!(csv.starts_with("rank,id,datum,") && csv.lines().count() > 2);
-    assert!(html(&r).contains("Concept down-select"));
+    let csv = acd_report::solar_csv(&r).expect("solar.csv");
+    assert!(csv.contains("balance,\"energy margin\"") && csv.contains("season,162,"));
+    assert!(html(&r).contains("Solar energy balance"));
 }
-
 fn example(name: &str) -> String {
     std::fs::read_to_string(format!(
         "{}/../../examples/{name}",
@@ -277,4 +277,34 @@ fn installation_and_subsystems_reports_and_unevaluable_tables() {
     assert!(d.loads.is_none() && d.errors.iter().any(|e| e.contains("[loads]")));
     let h = html(&ReportInput::new(&p, &s, UnitSystem::Si));
     assert!(h.contains("Subsystems") && h.contains("Not evaluated"));
+}
+
+#[test]
+fn multimission_example_writes_csv_and_html_table() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/multimission_trainer.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let m = s.multimission.as_ref().expect("multimission");
+    assert!(m.csv().contains("\"Light strike\",false"));
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    assert!(html(&r).contains("Multi-mission envelope"));
+}
+
+#[test]
+fn concepts_example_writes_csv_and_html() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/concepts_light.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    let csv = acd_report::concepts_csv(&r).expect("concepts.csv");
+    assert!(csv.starts_with("rank,id,datum,") && csv.lines().count() > 2);
+    assert!(html(&r).contains("Concept down-select"));
 }
