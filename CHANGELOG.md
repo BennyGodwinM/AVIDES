@@ -15,6 +15,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - CI: heavy jobs (tests, lint, engine, perf, packaging) skip draft pull requests and run when a PR is marked ready; engine and perf runs cancel when superseded. Drafts no longer send failure emails.
 
 ### Added
+- Command bar in the header (Ctrl/Cmd+K): a centred "Search or run a command…" box that opens the command palette.
 - Command palette (Ctrl/Cmd+K) to jump to any tab or run an action, and a compact density mode (Aa panel or palette).
 - Bundled Inter and JetBrains Mono fonts; central engineering symbol table (`acd_core::symbols`) with subscript, superscript and bar rendering in the UI; underline inputs; Nuxt UI-style buttons, pill tabs and badges; component gallery under Aa.
 - Colour schemes: Graphite, Instrument, Blueprint and Paper, selectable in the Aa panel; accessibility options apply on top of each.

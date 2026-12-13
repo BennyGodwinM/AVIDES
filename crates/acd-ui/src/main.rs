@@ -674,6 +674,41 @@ impl App {
             .show_separator_line(false)
             .frame(frame)
             .show(ctx, |ui| {
+                // VS Code-style command bar, centred in the header.
+                let full = ui.max_rect();
+                let w = 360.0_f32.min(full.width() * 0.34);
+                let bar = Rect::from_center_size(full.center(), vec2(w, 28.0));
+                let resp = ui.interact(bar, Id::new("cmd-bar"), Sense::click());
+                let hv = ctx.animate_bool_with_time(Id::new("cmd-bar-h"), resp.hovered(), 0.12);
+                ui.painter().rect(
+                    bar,
+                    CornerRadius::same(theme::RADIUS - 2),
+                    p.card.lerp_to_gamma(p.card_hover, hv),
+                    Stroke::new(1.0_f32, p.border.lerp_to_gamma(p.dim, hv)),
+                    egui::StrokeKind::Inside,
+                );
+                ui.painter().text(
+                    bar.left_center() + vec2(10.0, 0.0),
+                    egui::Align2::LEFT_CENTER,
+                    "Search or run a command…",
+                    egui::FontId::proportional(13.0),
+                    p.dim,
+                );
+                ui.painter().text(
+                    bar.right_center() - vec2(10.0, 0.0),
+                    egui::Align2::RIGHT_CENTER,
+                    if cfg!(target_os = "macos") {
+                        "⌘K"
+                    } else {
+                        "Ctrl K"
+                    },
+                    egui::FontId::monospace(11.0),
+                    p.dim,
+                );
+                if resp.clicked() {
+                    self.palette = palette::open();
+                }
+                resp.on_hover_cursor(egui::CursorIcon::PointingHand);
                 ui.horizontal_centered(|ui| {
                     if theme::icon_button(ui, "menu", "Show or hide the sidebar", |pt, r, c, _| {
                         theme::paint_menu(pt, r, c)
