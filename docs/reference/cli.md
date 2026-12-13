@@ -200,6 +200,14 @@ desktop app's check at startup on or off and exits. See [Install](../getting-sta
 :language: text
 ```
 
+(cli-acd-environment)=
+### `acd environment`
+
+```text
+acd environment <project.toml>
+```
+
+Sizes the project and prints a report-only screening of mission fuel and CO2 (also per tonne-km), ICAO reference-cycle LTO NOx and a subsonic jet noise estimate at an observer distance. Settings come from the optional `[environment]` table ([project file reference](project-file.md)). LTO NOx needs `lto_fuel_flow_kg_s` and `nox_ei` from the ICAO Aircraft Engine Emissions Databank, and jet noise needs `jet_velocity_ms`; when an input is missing that part is skipped with a note. It exits with an error when there is no feasible design point. EPNL and propeller noise are not computed.
 (cli-acd-import)=
 ### `acd import`
 
@@ -211,6 +219,19 @@ Reads an AVL (`.avl`), OpenVSP (`.vsp3`) or XFLR5 plane (`.xml`) model and write
 sizing, `[tools.inputs]` and `[stability]` filled from the geometry); without `--out` it prints the project. Notes on
 what was ignored go to stderr. The OpenVSP and XFLR5 importers are experimental. See
 [Import an existing model](../workflow/import.md).
+(cli-acd-oml)=
+### `acd oml`
+
+```text
+acd oml <project.toml> --out DIR [--class C] [--formats stl,json,md] [--guided]
+```
+
+Solves the project, lays out an airframe from the result (wing, tails, fuselage, engines, gear, balance, area rule) and
+writes the model files into `DIR`. `--formats` picks from the available model formats (`stl` today, plus the report
+formats `json` and `md`); the default is all of them. `oml-report.json` and `oml-report.md` are always written and hold
+every parameter with its source, the notes, the centre-of-gravity cases, static margin, gear, fuel volume and area-rule
+check. `--class` takes a snake_case class id (for example `jet_fighter`, `ga_twin`, `uav_male`) and wins over `[oml] class`.
+`--guided` also prints the parameter walkthrough. Layout overrides go in the project's [`[oml]` table](project-file.md).
 
 (cli-acd-mdo)=
 ## `acd-mdo`
