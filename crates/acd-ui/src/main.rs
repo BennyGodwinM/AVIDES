@@ -4,6 +4,7 @@ mod controls;
 mod gallery;
 mod help;
 mod notation;
+mod palette;
 mod surface3d;
 mod tab_diagram;
 mod tab_editor;
@@ -136,6 +137,7 @@ struct App {
     dark: bool,
     sidebar_open: bool,
     access_open: bool,
+    palette: Option<palette::State>,
     gallery: Option<gallery::State>,
     tab_since: f64,
     solve_started: Option<std::time::Instant>,
@@ -196,6 +198,9 @@ impl App {
             help: Default::default(),
             dark,
             access_open: false,
+            palette: std::env::var("ACD_UI_PALETTE")
+                .ok()
+                .and_then(|q| palette::open_with(&q)),
             gallery: std::env::var_os("ACD_UI_SHEET").map(|_| gallery::State::default()),
             sidebar_open: std::env::var_os("ACD_NO_SIDEBAR").is_none(),
             tab_since: f64::NEG_INFINITY,
@@ -532,6 +537,55 @@ impl App {
         }
     }
 
+    fn run_action(&mut self, ctx: &egui::Context, a: palette::Action, now: f64) {
+        use palette::Action as A;
+        self.gallery = None;
+        match a {
+            A::Goto(i) => {
+                if let Some((t, _)) = Tab::ALL.get(i) {
+                    self.goto(*t, now);
+                }
+            }
+            A::Optimize => {
+                self.mdo.request_run();
+                self.tab = Tab::Optimizer;
+            }
+            A::ToggleSidebar => self.sidebar_open = !self.sidebar_open,
+            A::Guide => self.help.open = true,
+            A::Accessibility => self.access_open = true,
+            A::Gallery => self.gallery = Some(gallery::State::default()),
+            A::Scheme(sc) => {
+                let mut a = theme::access();
+                a.scheme = sc;
+                self.dark = sc.is_dark();
+                theme::save_pref(self.dark);
+                theme::set_access(a);
+                theme::save_access(&a);
+                theme::apply(ctx, self.dark);
+            }
+            A::Density(d) => {
+                let mut a = theme::access();
+                a.density = d;
+                theme::set_access(a);
+                theme::save_access(&a);
+                theme::apply(ctx, self.dark);
+            }
+            A::Units(si) => {
+                self.units = if si {
+                    UnitSystem::Si
+                } else {
+                    UnitSystem::Imperial
+                };
+            }
+            A::ResetExample => {
+                self.set_project(
+                    Project::from_toml(EXAMPLE).unwrap(),
+                    "Example project loaded.".into(),
+                );
+            }
+        }
+    }
+
     fn access_window(&mut self, ctx: &egui::Context) {
         if !self.access_open {
             return;
@@ -549,6 +603,12 @@ impl App {
                 for sc in theme::Scheme::ALL {
                     ui.radio_value(&mut a.scheme, sc, sc.label());
                 }
+                ui.separator();
+                ui.label(RichText::new("Density").strong());
+                ui.horizontal(|ui| {
+                    ui.radio_value(&mut a.density, theme::Density::Comfortable, "Comfortable");
+                    ui.radio_value(&mut a.density, theme::Density::Compact, "Compact");
+                });
                 ui.separator();
                 ui.label(RichText::new("Input style").strong());
                 for st in theme::InputStyle::ALL {
@@ -997,6 +1057,17 @@ impl eframe::App for App {
             .is_some_and(|t| t.elapsed().as_millis() > 120);
         if self.solving && !busy {
             ctx.request_repaint_after(std::time::Duration::from_millis(130));
+        }
+        if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::K)) {
+            self.palette = if self.palette.is_some() {
+                None
+            } else {
+                palette::open()
+            };
+        }
+        let labels: Vec<&str> = Tab::ALL.iter().map(|(_, l)| *l).collect();
+        if let Some(a) = palette::show(ctx, &mut self.palette, &labels) {
+            self.run_action(ctx, a, now);
         }
         self.access_window(ctx);
         help::show_guide(ctx, &mut self.help);

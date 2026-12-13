@@ -146,6 +146,14 @@ impl Cvd {
     }
 }
 
+/// Spacing density.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Density {
+    #[default]
+    Comfortable,
+    Compact,
+}
+
 /// Look of text and number inputs.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum InputStyle {
@@ -206,6 +214,7 @@ impl Scheme {
 /// Accessibility preferences. Read by every tab through the palette and series helpers.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Access {
+    pub density: Density,
     pub input: InputStyle,
     pub scheme: Scheme,
     pub cvd: Cvd,
@@ -219,6 +228,7 @@ pub struct Access {
 impl Default for Access {
     fn default() -> Self {
         Access {
+            density: Density::Comfortable,
             input: InputStyle::Underline,
             scheme: Scheme::Graphite,
             cvd: Cvd::Standard,
@@ -230,6 +240,7 @@ impl Default for Access {
 }
 
 static ACCESS: std::sync::Mutex<Access> = std::sync::Mutex::new(Access {
+    density: Density::Comfortable,
     input: InputStyle::Underline,
     scheme: Scheme::Graphite,
     cvd: Cvd::Standard,
@@ -345,6 +356,13 @@ pub fn parse_access(text: &str) -> Access {
                     .find(|c| format!("{c:?}") == v)
                     .unwrap_or_default()
             }
+            ("density", v) => {
+                a.density = if v == "Compact" {
+                    Density::Compact
+                } else {
+                    Density::Comfortable
+                }
+            }
             ("input", v) => {
                 a.input = InputStyle::ALL
                     .into_iter()
@@ -379,8 +397,8 @@ pub fn save_access(a: &Access) {
         let _ = std::fs::write(
             f,
             format!(
-                "input={:?}\nscheme={:?}\ncvd={:?}\npatterns={}\nhigh_contrast={}\ntext_scale={}\n",
-                a.input, a.scheme, a.cvd, a.patterns, a.high_contrast, a.text_scale
+                "density={:?}\ninput={:?}\nscheme={:?}\ncvd={:?}\npatterns={}\nhigh_contrast={}\ntext_scale={}\n",
+                a.density, a.input, a.scheme, a.cvd, a.patterns, a.high_contrast, a.text_scale
             ),
         );
     }
@@ -523,9 +541,18 @@ pub fn apply(ctx: &Context, dark: bool) {
     ctx.set_zoom_factor(access().text_scale);
 
     ctx.style_mut(|s| {
-        s.spacing.item_spacing = vec2(8.0, 6.0);
-        s.spacing.button_padding = vec2(10.0, 4.0);
-        s.spacing.interact_size.y = 24.0;
+        let compact = access().density == Density::Compact;
+        s.spacing.item_spacing = if compact {
+            vec2(6.0, 3.0)
+        } else {
+            vec2(8.0, 6.0)
+        };
+        s.spacing.button_padding = if compact {
+            vec2(8.0, 2.0)
+        } else {
+            vec2(10.0, 4.0)
+        };
+        s.spacing.interact_size.y = if compact { 20.0 } else { 24.0 };
         s.spacing.window_margin = Margin::same(12);
         s.spacing.slider_width = 150.0;
         s.spacing.combo_width = 120.0;
