@@ -155,6 +155,7 @@ propeller-validation
 :caption: Project
 
 development/status
+development/architecture
 ipad
 research-brief
 development/building-the-docs
