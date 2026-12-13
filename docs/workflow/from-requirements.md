@@ -85,10 +85,13 @@ The full project is in the [airlifter example](../examples/full/airlifter.md).
 
 ## Military and commercial requirements
 
-:::{admonition} Class presets today, full requirement libraries planned
+:::{admonition} Class presets and requirement sets today, full requirement libraries planned
 **Aircraft-class presets** (`acd classes`, `acd new`, **New from class** in the app) give each class a starting set of
 constraint cases, mission and values; see [Aircraft-class presets](../requirements-library.md). Many of those numbers are
-placeholders. Full military performance and flying-qualities libraries (for example the cases of {cite:p}`roskam7`, flying
+placeholders. **Requirement sets** add the MIL-STD-3013 definitions and the FAR 23 and FAR 25 climb cases to a project
+(`acd new --requirements`, the Editor's **Requirements sets** menu), and the **Requirements** tab shows each
+requirement with its source paragraph and page: see [Requirement sets and the Requirements tab](requirements-presets.md).
+Full military performance and flying-qualities libraries (for example the cases of {cite:p}`roskam7`, flying
 qualities per {cite:p}`milstd1797`, mission definitions per {cite:p}`milstd3013`) and the commercial FAR/CS 23 and 25 sets
 ({cite:p}`far23`, {cite:p}`far25`, {cite:p}`cs25`) are {bdg-warning}`planned`. Until then, take the numeric requirements from the
 relevant specification. See the [roadmap](../development/status.md).
