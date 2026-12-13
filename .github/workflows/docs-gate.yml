@@ -3,11 +3,12 @@ name: Docs gate
 # (with a sentence in the PR body saying why the user guide is unaffected).
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review]
 permissions:
   contents: read
 jobs:
   docs:
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
