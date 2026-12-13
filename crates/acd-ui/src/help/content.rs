@@ -1172,6 +1172,23 @@ pub const TOPICS: &[Topic] = &[
         doc: "workflow/landing-gear.md",
     },
     Topic {
+        key: "buildup.concepts",
+        title: "Concept down-select",
+        summary: "A morphological matrix of named options per function spawns candidate concepts; a Pugh matrix against a datum and AHP-derived criterion weights rank them before any sizing.",
+        equation: "concept = one option per function;  rating_j = sum_f (s_f,j - s_datum,j);  weighted = sum_j w_j sign(rating_j);  CR = CI/RI,  CI = (lambda_max - n)/(n - 1)",
+        symbols: &[
+            ("w_j", "criterion weight, from the principal eigenvector of the AHP pairwise matrix or the given weights, normalised to 1"),
+            ("sign", "Pugh score vs the datum: better +1, same 0, worse -1 (Ullman Sec. 8.5)"),
+            ("CR", "AHP consistency ratio, acceptable up to 0.10 (Saaty); RI is Saaty's random index"),
+        ],
+        typical: "Add a [concepts] section. See examples/concepts_light.toml. Two to six functions with two to four options each, three to six criteria, and every AHP pair compared on the 1 to 9 scale.",
+        effect: "Enumerates the combinations (capped at max_concepts, minus incompatible pairs), counts plus, minus and same against the datum, ranks by weighted total, and reports the AHP consistency ratio. It does not change the sizing and does not size the concepts.",
+        pitfalls: "Every option score and comparison is your judgement (the example values are PLACEHOLDERS). Scores add up per option, so interactions need an incompatible pair or a separate function. Pugh totals are guidance, not absolute value (Ullman). A consistency ratio above 0.10 means the comparisons contradict each other. Saaty's random index table is not in the project books: check it against the original.",
+        source: "Ullman, The Mechanical Design Process, morphological method (pp. 204 to 208) and Sec. 8.5 (Pugh's method); Saaty, The Analytic Hierarchy Process (1980); Raymer ch. 2; docs/workflow/concepts.md.",
+        related: &["buildup.landing_gear"],
+        doc: "workflow/concepts.md",
+    },
+    Topic {
         key: "buildup.supersonic",
         title: "Supersonic first look",
         summary: "Wave drag from a Sears-Haack equivalent-body estimate, an area-rule check of the cross-section distribution, a drag-rise table against Mach and a supersonic CD0 buildup.",
