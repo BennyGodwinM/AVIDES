@@ -625,11 +625,18 @@ GEOMETRY_KEYS = {
 }
 
 
-AERO_CFD_KEYS = {"cd0", "k1", "cl_alpha_per_deg", "source"}
+AERO_CFD_KEYS = {"cd0", "k1", "cl_alpha_per_deg", "source", "surrogate"}
+SURROGATE_KEYS = {"vars", "lo", "hi", "cd0_coeffs", "k1_coeffs", "points", "rms_cd0", "rms_k1"}
+SURROGATE_VARS = {"aspect_ratio", "sweep", "thickness"}
 
 
 def normalise_aero_cfd(raw: dict) -> dict:
-    """``[aero_cfd]``: CFD polar whose cd0 and k1 replace aero.cd0/k1 and any buildup (acd_core::aero_cfd)."""
+    """``[aero_cfd]``: CFD polar whose cd0 and k1 replace aero.cd0/k1 and any buildup (acd_core::aero_cfd).
+
+    An optional ``surrogate`` (quadratic response surface of cd0 and k1 over the wing geometry
+    variables, fitted from a CFD design of experiments) replaces the analytic geometry scaling
+    when the optimizer varies the geometry.
+    """
     if not isinstance(raw, dict):
         raise ProjectError("[aero_cfd] must be a table")
     _strict("aero_cfd", raw, AERO_CFD_KEYS)
@@ -639,7 +646,29 @@ def normalise_aero_cfd(raw: dict) -> dict:
     cd0, k1 = float(raw["cd0"]), float(raw["k1"])
     if not (0.0 < cd0 < 1.0 and 0.0 < k1 < 2.0):
         raise ProjectError("[aero_cfd] needs 0 < cd0 < 1 and 0 < k1 < 2")
-    return {"cd0": cd0, "k1": k1, "cl_alpha_per_deg": raw.get("cl_alpha_per_deg"), "source": str(raw.get("source") or "")}
+    out = {
+        "cd0": cd0,
+        "k1": k1,
+        "cl_alpha_per_deg": raw.get("cl_alpha_per_deg"),
+        "source": str(raw.get("source") or ""),
+        "surrogate": None,
+    }
+    sg = raw.get("surrogate")
+    if sg is not None:
+        _strict("aero_cfd.surrogate", sg, SURROGATE_KEYS)
+        n = len(sg.get("vars", []))
+        bad = [v for v in sg.get("vars", []) if v not in SURROGATE_VARS]
+        if n == 0 or bad:
+            raise ProjectError(f"aero_cfd.surrogate vars must be a non-empty subset of {sorted(SURROGATE_VARS)}")
+        lo, hi = [float(x) for x in sg["lo"]], [float(x) for x in sg["hi"]]
+        m = 1 + 2 * n + n * (n - 1) // 2
+        if len(lo) != n or len(hi) != n or any(h <= lo_ for lo_, h in zip(lo, hi)):
+            raise ProjectError("aero_cfd.surrogate needs lo < hi for each variable")
+        c0, c1 = [float(x) for x in sg["cd0_coeffs"]], [float(x) for x in sg["k1_coeffs"]]
+        if len(c0) != m or len(c1) != m:
+            raise ProjectError(f"aero_cfd.surrogate needs {m} coefficients per response for {n} variables")
+        out["surrogate"] = {"vars": list(sg["vars"]), "lo": lo, "hi": hi, "cd0_coeffs": c0, "k1_coeffs": c1}
+    return out
 
 
 AERO_BUILDUP_KEYS = {"components", "misc_d_over_q", "leakage_fraction", "roughness", "mach", "altitude_m", "aspect_ratio", "le_sweep_deg"}

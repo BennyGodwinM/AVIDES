@@ -1,0 +1,152 @@
+# Lightweight multirole fighter, afterburning low-bypass turbofan. Inputs may be plain
+# numbers (SI) or strings with units, e.g. "5000 ft", "1000 ft/min", "100 psf".
+name = "Lightweight fighter (example)"
+units = "imperial"
+objective = "takeoff_weight"
+
+[aero]
+cd0 = 0.020
+k1 = 0.12
+cl_max_clean = 1.6
+cl_max_takeoff = 2.0
+cl_max_landing = 2.4
+delta_cd0_takeoff = 0.012
+
+[propulsion]
+kind = "low_bypass_max"
+throttle_ratio = 1.0
+
+[masses]
+payload = "1800 kg"          # crew + weapons + avionics payload
+fixed_fraction = 0.22
+wing_mass_per_area = 32.0    # kg/m2
+engine_specific = 8.0        # engine T/W
+fuel_reserve_factor = 1.06
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.97
+
+[[mission]]
+type = "fixed"
+name = "Climb"
+fraction = 0.985
+
+[[mission]]
+type = "cruise"
+name = "Cruise out"
+range = "250 nmi"
+altitude = "35000 ft"
+mach = 0.85
+sfc = "0.9 1/h"
+
+[[mission]]
+type = "loiter"
+name = "Loiter"
+endurance = "20 min"
+sfc = "0.8 1/h"
+
+[[mission]]
+type = "cruise"
+name = "Cruise back"
+range = "250 nmi"
+altitude = "35000 ft"
+mach = 0.85
+sfc = "0.9 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing"
+fraction = 0.995
+
+[[constraints]]
+name = "Takeoff 1500 ft"
+type = "takeoff_roll"
+altitude = "0 ft"
+distance = "1500 ft"
+
+[[constraints]]
+name = "Landing 2500 ft"
+type = "landing_roll"
+altitude = "0 ft"
+distance = "2500 ft"
+beta = 0.7
+
+[[constraints]]
+name = "Stall 110 kt"
+type = "stall"
+altitude = "0 ft"
+speed = "110 kt"
+beta = 0.8
+
+[[constraints]]
+name = "Supercruise-ish Mach 1.2 at 30k"
+type = "cruise"
+altitude = "30000 ft"
+mach = 1.2
+beta = 0.85
+cdr = 0.004
+
+[[constraints]]
+name = "Sustained 4g turn M0.9 at 15k"
+type = "turn"
+altitude = "15000 ft"
+mach = 0.9
+n = 4.0
+beta = 0.85
+cdr = 0.004
+
+[[constraints]]
+name = "Ps 500 ft/s M0.9 at 15k"
+type = "specific_excess_power"
+altitude = "15000 ft"
+mach = 0.9
+n = 1.0
+ps = "500 ft/s"
+beta = 0.85
+
+[[constraints]]
+name = "Service ceiling 50k"
+type = "climb"
+altitude = "50000 ft"
+mach = 0.9
+rate = "100 ft/min"
+beta = 0.7
+
+[sweep]
+ws_min = "40 psf"
+ws_max = "120 psf"
+n_ws = 400
+n_loading = 100
+
+# Wing geometry in the loop: the polar above belongs to the reference planform below (subsonic CD0);
+# the engine rescales K1 ~ 1/AR, CD0 with the wing form factor, CLmax with cos(sweep), wing mass with
+# AR, t/c and sweep, and adds Korn wave drag. `acd run` ignores this table.
+[mdo]
+design_variables = [
+  { param = "geometry.aspect_ratio", lower = 1.0, upper = 8.0 },
+  { param = "geometry.sweep", lower = 0.0, upper = 55.0 },
+  { param = "geometry.thickness", lower = 0.04, upper = 0.12 },
+]
+
+[mdo.geometry]
+aspect_ratio = 3.5
+sweep = 35.0       # degrees
+thickness = 0.06   # t/c
+ar_exponent = 0.785
+
+# CFD response surface (illustrative numbers; `acd tools su2-doe` writes the real thing). With
+# geometry in the loop it replaces the analytic CD0/K1 scaling and the wave-drag term above.
+[aero_cfd]
+cd0 = 0.020
+k1 = 0.12
+source = "example surrogate (illustrative)"
+
+[aero_cfd.surrogate]
+vars = ["aspect_ratio", "sweep", "thickness"]
+lo = [2.0, 0.0, 0.04]
+hi = [8.0, 55.0, 0.12]
+# terms: 1, u1, u2, u3, u1^2, u2^2, u3^2, u1u2, u1u3, u2u3 with u = 2 (x - lo) / (hi - lo) - 1
+cd0_coeffs = [0.020, 0.0, 0.001, 0.002, 0.0, 0.0, 0.0005, 0.0, 0.0, 0.0]
+k1_coeffs = [0.12, -0.04, 0.01, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0]

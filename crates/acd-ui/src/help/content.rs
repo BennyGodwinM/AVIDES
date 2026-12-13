@@ -1022,7 +1022,7 @@ pub const TOPICS: &[Topic] = &[
         title: "CFD drag polar (SU2)",
         summary: "SU2 runs the sized wing at several angles of attack and fits CD0 and K1; Apply stores them as the project's CFD polar.",
         effect: "With a CFD polar present, its CD0 and K1 replace the Aerodynamics values in the constraint diagram, the Pareto sweep and the optimizer. Lift limits and takeoff flap drag still come from Aerodynamics.",
-        pitfalls: "Wing only, inviscid Euler: friction is estimated, and fuselage, tail and nacelle drag are not included. Re-run after big geometry changes.",
+        pitfalls: "Wing only, inviscid Euler: friction is estimated, and fuselage, tail and nacelle drag are not included. Re-run after big geometry changes, or fit a response surface with `acd tools su2-doe` so the optimizer can vary the wing.",
         source: "docs/external-tools.md, SU2 CFD polar.",
         related: &["tools.verified", "tools.analysis"],
         doc: ET,
