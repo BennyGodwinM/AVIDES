@@ -5,7 +5,7 @@ table. Any key can be overridden for one run with `--set KEY=VALUE`.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `optimizer` | `"SLSQP"` | `SLSQP`, `COBYLA`, `trust-constr`, or a pyOptSparse optimizer (`IPOPT`, `SNOPT`, `PSQP`, `NSGA2`, `ALPSO`) when pyOptSparse is installed |
+| `optimizer` | `"SLSQP"` | `SLSQP`, `COBYLA`, `trust-constr`, or a pyOptSparse optimizer (`IPOPT`, `SNOPT`, `PSQP`, `NSGA2`, `ALPSO`); the latter need a self-installed pyOptSparse (not available on Windows, not shipped) and give a clear error otherwise |
 | `objective` | the project's | `takeoff_weight`, `empty_weight`, `fuel_weight`, `wing_area`, `installed`, or a table of weights such as `{ takeoff_weight = 1.0, fuel_weight = 0.5 }` |
 | `tol` | `1e-10` | Optimizer tolerance |
 | `maxiter` | 300 | Iteration limit |
