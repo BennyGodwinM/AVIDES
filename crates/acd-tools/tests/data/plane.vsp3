@@ -1,0 +1,91 @@
+<?xml version="1.0"?>
+<!-- Written by hand from OpenVSP parameter names for the importer tests; not an OpenVSP file. -->
+<Vsp_Geometry>
+  <Version>3</Version>
+  <Vehicle>
+    <ParmContainer>
+      <ID>VEHICLEAAA</ID>
+      <Name>Vehicle</Name>
+      <Settings>
+        <LenUnit Value="2" Type="Parm" ID="LENUNITAAA"/>
+      </Settings>
+    </ParmContainer>
+    <Geom>
+      <ParmContainer>
+        <ID>WINGAAAAAA</ID>
+        <Name>Wing</Name>
+        <GeomBase><TypeName>Wing</TypeName><ParentID>NONE</ParentID></GeomBase>
+        <XForm>
+          <X_Rel_Location Value="2.5" Type="Parm" ID="A"/>
+          <Z_Rel_Location Value="0.3" Type="Parm" ID="B"/>
+          <Y_Rel_Rotation Value="1" Type="Parm" ID="C"/>
+        </XForm>
+        <Sym><Sym_Planar_Flag Value="2" Type="Parm" ID="D"/></Sym>
+        <XSecSurf>
+          <XSec_1>
+            <Span Value="3.5" Type="Parm" ID="E"/><Root_Chord Value="2" Type="Parm" ID="F"/><Tip_Chord Value="1.5" Type="Parm" ID="G"/>
+            <Sweep Value="3" Type="Parm" ID="H"/><Sweep_Location Value="0.25" Type="Parm" ID="I"/><Dihedral Value="2" Type="Parm" ID="J"/>
+            <Twist Value="0" Type="Parm" ID="K"/>
+          </XSec_1>
+          <XSec_2>
+            <Span Value="2" Type="Parm" ID="L"/><Root_Chord Value="1.5" Type="Parm" ID="M"/><Tip_Chord Value="0.9" Type="Parm" ID="N"/>
+            <Sweep Value="8" Type="Parm" ID="O"/><Sweep_Location Value="0.25" Type="Parm" ID="P"/><Dihedral Value="2" Type="Parm" ID="Q"/>
+            <Twist Value="-2" Type="Parm" ID="R"/>
+          </XSec_2>
+          <XSecCurve_0><ThickChord Value="0.12" Type="Parm" ID="S"/><Camber Value="0.02" Type="Parm" ID="T"/><CamberLoc Value="0.4" Type="Parm" ID="U"/></XSecCurve_0>
+          <XSecCurve_1><ThickChord Value="0.12" Type="Parm" ID="V"/><Camber Value="0.02" Type="Parm" ID="W"/><CamberLoc Value="0.4" Type="Parm" ID="X"/></XSecCurve_1>
+          <XSecCurve_2><ThickChord Value="0.09" Type="Parm" ID="Y"/><Camber Value="0" Type="Parm" ID="Z"/><CamberLoc Value="0.4" Type="Parm" ID="AA"/></XSecCurve_2>
+        </XSecSurf>
+      </ParmContainer>
+    </Geom>
+    <Geom>
+      <ParmContainer>
+        <ID>HTAILAAAAA</ID>
+        <Name>HTail</Name>
+        <GeomBase><TypeName>Wing</TypeName></GeomBase>
+        <XForm><Parm Name="X_Rel_Location" Value="7.5"/><Parm Name="Z_Rel_Location" Value="0.5"/></XForm>
+        <Sym><Parm Name="Sym_Planar_Flag" Value="2"/></Sym>
+        <XSecSurf>
+          <XSec_1>
+            <Parm Name="Span" Value="1.6"/><Parm Name="Root_Chord" Value="1.1"/><Parm Name="Tip_Chord" Value="0.6"/>
+            <Parm Name="Sweep" Value="10"/><Parm Name="Sweep_Location" Value="0.25"/><Parm Name="Dihedral" Value="0"/>
+          </XSec_1>
+        </XSecSurf>
+      </ParmContainer>
+    </Geom>
+    <Geom>
+      <ParmContainer>
+        <ID>FINAAAAAAA</ID>
+        <Name>Fin</Name>
+        <GeomBase><TypeName>Wing</TypeName></GeomBase>
+        <XForm><X_Rel_Location Value="7.2"/><Z_Rel_Location Value="0.3"/><X_Rel_Rotation Value="90"/></XForm>
+        <Sym><Sym_Planar_Flag Value="0"/></Sym>
+        <XSecSurf>
+          <XSec_1>
+            <Span Value="1.5"/><Root_Chord Value="1.3"/><Tip_Chord Value="0.7"/>
+            <Sweep Value="20"/><Sweep_Location Value="0.25"/><Dihedral Value="0"/>
+          </XSec_1>
+        </XSecSurf>
+      </ParmContainer>
+    </Geom>
+    <Geom>
+      <ParmContainer>
+        <ID>FUSEAAAAAA</ID>
+        <Name>Fuselage</Name>
+        <GeomBase><TypeName>Fuselage</TypeName></GeomBase>
+        <XForm><X_Rel_Location Value="0"/></XForm>
+        <Design><Length Value="9"/></Design>
+        <XSecSurf>
+          <XSec_0><XLocPercent Value="0"/><ZLocPercent Value="0"/></XSec_0>
+          <XSec_1><XLocPercent Value="0.1"/><ZLocPercent Value="0"/></XSec_1>
+          <XSec_2><XLocPercent Value="0.6"/><ZLocPercent Value="0"/></XSec_2>
+          <XSec_3><XLocPercent Value="1"/><ZLocPercent Value="0.02"/></XSec_3>
+          <XSecCurve_0><ShapeType>XS_POINT</ShapeType></XSecCurve_0>
+          <XSecCurve_1><ShapeType>XS_ELLIPSE</ShapeType><Ellipse_Width Value="0.9"/><Ellipse_Height Value="1.0"/></XSecCurve_1>
+          <XSecCurve_2><ShapeType>XS_SUPER_ELLIPSE</ShapeType><Super_Width Value="1.3"/><Super_Height Value="1.4"/><Super_M Value="2.5"/><Super_N Value="2.5"/></XSecCurve_2>
+          <XSecCurve_3><ShapeType>XS_POINT</ShapeType></XSecCurve_3>
+        </XSecSurf>
+      </ParmContainer>
+    </Geom>
+  </Vehicle>
+</Vsp_Geometry>
