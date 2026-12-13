@@ -821,6 +821,9 @@ def normalise_structures(raw, loads_raw) -> dict | None:
         if k == "use_in_sizing":
             continue
         v = raw.get(k)
+        if isinstance(default, bool):
+            sz[k] = default if v is None else _flag("structures", k, v)
+            continue
         sz[k] = default if v is None else _num("structures", k, v, None)
     for k in (
         "ultimate_factor",
@@ -835,9 +838,27 @@ def normalise_structures(raw, loads_raw) -> dict | None:
         "shell_area_factor",
         "wing_non_optimum_factor",
         "fuselage_non_optimum_factor",
+        "elastic_modulus_mpa",
+        "farrar_efficiency",
+        "compression_stress_cap_mpa",
+        "rib_pitch_m",
+        "box_width_fraction",
+        "shear_allowable_fraction",
     ):
         if not sz[k] > 0.0:
             raise ProjectError(f"structures.{k} must be positive")
+    if not 0.0 <= sz["poisson_ratio"] < 0.5:
+        raise ProjectError("structures.poisson_ratio must be in [0, 0.5)")
+    if sz["box_width_fraction"] >= 1.0 or not 0.0 <= sz["elastic_axis_fraction"] < 1.0:
+        raise ProjectError("structures.box_width_fraction and elastic_axis_fraction must be below 1")
+    for k in ("n_negative", "dive_speed_eas_ms", "vtail_area_m2", "vtail_arm_m", "maneuver_speed_eas_ms"):
+        if sz[k] is not None and not sz[k] > 0.0:
+            raise ProjectError(f"structures.{k} must be positive")
+    if sz["torsion"] and sz["cm0"] != 0.0 and sz["dive_speed_eas_ms"] is None:
+        raise ProjectError("structures: torsion with cm0 needs dive_speed_eas_ms")
+    vt = [sz[k] is not None for k in ("vtail_area_m2", "vtail_arm_m", "vtail_cp_height_m", "maneuver_speed_eas_ms")]
+    if any(vt) != all(vt):
+        raise ProjectError("structures: give vtail_area_m2, vtail_arm_m, vtail_cp_height_m and maneuver_speed_eas_ms together")
     if sz["n_limit"] is not None and not sz["n_limit"] > 0.0:
         raise ProjectError("structures.n_limit must be positive")
     if not 0.0 < sz["taper_ratio"] <= 1.0:
