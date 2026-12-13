@@ -8,6 +8,7 @@ mod tab_mdo;
 mod tab_overview;
 mod tab_pareto;
 mod tab_report;
+mod tab_requirements;
 mod tab_tools;
 mod theme;
 mod updater;
@@ -49,6 +50,7 @@ pub struct Ctx<'a> {
 enum Tab {
     Overview,
     Editor,
+    Requirements,
     Diagram,
     Surface,
     Buildup,
@@ -59,9 +61,10 @@ enum Tab {
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 9] = [
+    const ALL: [(Tab, &'static str); 10] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
+        (Tab::Requirements, "Requirements"),
         (Tab::Diagram, "Diagram"),
         (Tab::Surface, "3D surface"),
         (Tab::Buildup, "Buildup"),
@@ -116,6 +119,7 @@ struct App {
     updater: updater::Updater,
     tools: tab_tools::State,
     report: tab_report::State,
+    requirements: tab_requirements::State,
     overview: tab_overview::State,
     editor: tab_editor::State,
     help: help::State,
@@ -139,6 +143,7 @@ impl App {
             Some("tools") => Tab::Tools,
             Some("report") => Tab::Report,
             Some("editor") => Tab::Editor,
+            Some("requirements") => Tab::Requirements,
             Some("diagram") => Tab::Diagram,
             _ => Tab::Overview,
         };
@@ -168,6 +173,7 @@ impl App {
             updater: updater::Updater::start(std::env::var_os("ACD_UI_SELFTEST").is_some()),
             tools: Default::default(),
             report: Default::default(),
+            requirements: Default::default(),
             overview: Default::default(),
             editor: Default::default(),
             help: Default::default(),
@@ -866,6 +872,7 @@ impl eframe::App for App {
                             }
                         }
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
+                        Tab::Requirements => tab_requirements::show(&mut self.requirements, ui, &c),
                         _ => {}
                     }
                 }
