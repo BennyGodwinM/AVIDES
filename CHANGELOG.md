@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- iOS CFD feasibility spike: build scripts and a macOS-runner workflow (`ios-cfd`) that cross-compile SU2 and Gmsh as static libraries for iOS device and simulator and run a NACA0012 Euler smoke case, with `docs/ios-cfd.md` covering the Rust FFI design, licence consequences for the App Store, and a LAN/shared-folder companion fallback. Not wired into the app.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
