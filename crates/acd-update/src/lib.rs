@@ -249,7 +249,7 @@ fn sh_quote(p: &Path) -> String {
 /// POSIX shell script that waits for `pid`, mounts `dmg`, replaces `<dest_dir>/APP_BUNDLE` with
 /// the bundle from the image, clears quarantine, detaches and relaunches the app with `open`.
 pub fn dmg_helper_script(dmg: &Path, dest_dir: &Path, pid: u32) -> String {
-    let dest = dest_dir.join(APP_BUNDLE);
+    let dest = PathBuf::from(format!("{}/{APP_BUNDLE}", dest_dir.display()));
     format!(
         "#!/bin/sh\n\
          set -eu\n\
