@@ -22,4 +22,4 @@ runners (`softwareupdate --install-rosetta --agree-to-license`) for the SU2 chec
 signed upstream; sign them (`codesign --force --options runtime`) in the signing step.
 
 ## Project file type (.avides)
-`Info.plist.documents.xml` holds the UTI and document-type keys for `.avides` (and the earlier `.acdx`) (TOML inside). Merge them into the app's `Info.plist` (and the iPad app's) and add `avides.icns` to `Contents/Resources`. The icon needs the Pareto logo rendered as a document icon; the Windows installer registers the type with `acd.ico` for now.
+`Info.plist.documents.xml` holds the UTI and document-type keys for `.avides` (and the earlier `.acdx`) (TOML inside). Merge them into the app's `Info.plist` (and the iPad app's) and add `acd.icns` to `Contents/Resources`. The icon needs the Pareto logo rendered as a document icon; the Windows installer registers the type with `acd.ico` for now.

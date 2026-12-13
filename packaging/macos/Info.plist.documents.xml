@@ -1,6 +1,6 @@
 <!-- Merge these keys into the app bundle's Contents/Info.plist (and, for the iPad app, its Info.plist).
      They declare the .avides project type (and the earlier .acdx) (TOML inside) so Finder / Files shows its icon and opens it in the app.
-     Icon: Contents/Resources/avides.icns (a document icon built from the Pareto logo; CFBundleTypeIconFile has no extension). -->
+     Icon: Contents/Resources/acd.icns (assets/icons/acd.icns, the AVIDES Pareto logo; CFBundleTypeIconFile has no extension). -->
 <key>UTExportedTypeDeclarations</key>
 <array>
   <dict>
@@ -8,7 +8,7 @@
     <key>UTTypeDescription</key><string>Aircraft Constraint Designer project</string>
     <key>UTTypeConformsTo</key>
     <array><string>public.plain-text</string><string>public.data</string></array>
-    <key>UTTypeIconFiles</key><array><string>avides.icns</string></array>
+    <key>UTTypeIconFiles</key><array><string>acd.icns</string></array>
     <key>UTTypeTagSpecification</key>
     <dict>
       <key>public.filename-extension</key><array><string>avides</string><string>acdx</string></array>
@@ -23,7 +23,7 @@
     <key>CFBundleTypeRole</key><string>Editor</string>
     <key>LSHandlerRank</key><string>Owner</string>
     <key>LSItemContentTypes</key><array><string>io.github.bennygodwinm.acd.project</string></array>
-    <key>CFBundleTypeIconFile</key><string>avides</string>
+    <key>CFBundleTypeIconFile</key><string>acd</string>
   </dict>
   <dict>
     <key>CFBundleTypeName</key><string>TOML project</string>
