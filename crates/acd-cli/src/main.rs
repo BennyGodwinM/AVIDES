@@ -170,6 +170,17 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
+    /// Explain an optimizer result (`acd mdo --json > result.json`): bounds hit, active constraints and their cost, and suggestions.
+    ExplainMdo {
+        /// Result JSON from `acd mdo --json`.
+        result: PathBuf,
+        /// Project file: compare against its constraint-diagram design point.
+        #[arg(long)]
+        project: Option<PathBuf>,
+        /// Print the explanation as JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Print the bundled example project to stdout.
     Example,
     /// List the worked textbook examples; with an id, write its project file and print our result against the book's.
@@ -1029,6 +1040,38 @@ fn run(cli: Cli) -> Result<(), String> {
                 );
             } else {
                 print!("{}", acd_core::explain::to_text(&e, u));
+            }
+            Ok(())
+        }
+        Cmd::ExplainMdo {
+            result,
+            project,
+            json,
+        } => {
+            let text = std::fs::read_to_string(&result)
+                .map_err(|e| format!("cannot read {}: {e}", result.display()))?;
+            let r: serde_json::Value = serde_json::from_str(&text)
+                .map_err(|e| format!("{} is not valid JSON: {e}", result.display()))?;
+            let pt = match project {
+                Some(path) => {
+                    let s = solve(&load(&path)?);
+                    s.design
+                        .as_ref()
+                        .map(|d| acd_core::explain_mdo::DiagramPoint {
+                            ws: d.ws,
+                            loading: d.loading,
+                        })
+                }
+                None => None,
+            };
+            let e = acd_core::explain_mdo::explain_mdo(&r, pt);
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&e).map_err(|e| e.to_string())?
+                );
+            } else {
+                print!("{}", acd_core::explain_mdo::to_text(&e));
             }
             Ok(())
         }
