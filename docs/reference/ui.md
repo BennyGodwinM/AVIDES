@@ -45,6 +45,18 @@ Sliders never clamp: a typed value outside the travel is kept.
 |---|---|
 | Ctrl+Z, Ctrl+Y | Undo, redo an edit |
 
+## Keyboard (everywhere)
+
+On macOS use Cmd in place of Ctrl.
+
+| Keys | Effect |
+|---|---|
+| Ctrl+O, Ctrl+S | Open a project, save the project |
+| Ctrl+B | Show or hide the sidebar |
+| Ctrl+1 to Ctrl+9, Ctrl+0 | Jump to the first to tenth tab |
+
+Settings and presets live in `~/Library/Application Support/acd` on macOS. Set `ACD_UI_SHOT_DIR` together with `ACD_UI_SELFTEST=1` to save a PNG of every tab.
+
 ## Startup
 
 The first argument selects the opening tab: `acd-ui overview|editor|diagram|surface|buildup|pareto|mdo|requirements|tools|report`.

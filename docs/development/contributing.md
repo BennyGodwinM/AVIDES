@@ -3,7 +3,7 @@
 ACD is free and open source (MIT). Contributions are welcome: bug reports, project files, textbook
 verification of equations, new constraint types, documentation.
 
-* **Bugs and ideas:** [GitHub issues](https://github.com/BennyGodwinM/Constraint-Optimization/issues).
+* **Bugs and ideas:** [GitHub issues](https://github.com/BennyGodwinM/AVIDES/issues).
   Please include the project file and the command that failed.
 * **Verification:** the most valuable contribution is checking a model against a textbook and
   recording the chapter and equation in `docs/research-brief.md`; see
