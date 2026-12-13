@@ -8,10 +8,9 @@
 //! Verification level: Partial. The API names (`AddGeom`, `SetParmVal`, `InsertXSec`,
 //! `ChangeXSecShape`, `SetDriverGroup`, `WriteVSPFile`, parm groups `XSec_i`, `XSecCurve_i`,
 //! `XForm`, `Sym`, `Design`) follow the public OpenVSP scripting documentation, but OpenVSP is not
-//! installed in the build environment, so the script has not been executed. A `.vsp3` file is NOT
-//! written directly: its XML carries hundreds of per-geometry parameters with internal ids and the
-//! format changes between releases, so it is not reproduced here. Let OpenVSP write it by running
-//! the script. The workspace has no OpenVSP tool in `acd-tools`; the command above is the run step.
+//! installed in the build environment, so the script has not been executed. [`super::vsp3`]
+//! writes the `.vsp3` XML directly (structure only, also not opened in OpenVSP); running this script
+//! lets OpenVSP write the `.vsp3` itself through the documented API, which is the safer route.
 //!
 //! Landing gear, compartments and mass items have no OpenVSP geometry here and appear as comments.
 

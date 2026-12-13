@@ -95,6 +95,7 @@ name = "acd-oml"
 version = "0.6.1"
 dependencies = [
  "acd-core",
+ "roxmltree",
  "serde",
  "serde_json",
  "thiserror 1.0.69",
