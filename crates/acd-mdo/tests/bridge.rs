@@ -412,3 +412,256 @@ fn native_design_variable_matches_openmdao() {
     }
     assert!(compared >= 3, "only {compared} examples compared");
 }
+
+/// Native epsilon-constraint Pareto fronts match OpenMDAO's.
+#[test]
+fn native_pareto_matches_openmdao() {
+    if !engine_available() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut compared = 0;
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        let path = e.path();
+        if path.extension().is_none_or(|x| x != "toml") {
+            continue;
+        }
+        let p = Project::from_toml(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        if solve(&p).design.is_none() {
+            continue;
+        }
+        let pareto =
+            serde_json::json!({ "objectives": ["takeoff_weight", "wing_area"], "points": 5 });
+        let base =
+            serde_json::json!({ "check_totals": false, "sensitivities": false, "pareto": pareto });
+        let py = run(&p, base, None, None, None, &EngineConfig::default())
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let native = run(
+            &p,
+            serde_json::json!({ "engine": "native", "pareto": pareto }),
+            None,
+            None,
+            None,
+            &EngineConfig::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            native["engine"],
+            "native",
+            "{}: {}",
+            path.display(),
+            native["native_fallback"]
+        );
+        let (pf, nf) = (
+            py["pareto"]["points"].as_array().unwrap(),
+            native["pareto"]["points"].as_array().unwrap(),
+        );
+        assert_eq!(pf.len(), nf.len());
+        for (a, b) in pf.iter().zip(nf) {
+            if a["feasible"] != true {
+                continue;
+            }
+            let (x, y) = (
+                a["takeoff_weight"].as_f64().unwrap(),
+                b["takeoff_weight"].as_f64().unwrap(),
+            );
+            // Native may beat OpenMDAO's point (never meaningfully worse) and must be feasible.
+            assert!(
+                y <= x * (1.0 + 2e-3),
+                "{}: native {y} vs OpenMDAO {x}",
+                path.display()
+            );
+            assert_eq!(
+                b["feasible"],
+                true,
+                "{}: native point infeasible",
+                path.display()
+            );
+        }
+        compared += 1;
+        if compared >= 5 {
+            break;
+        }
+    }
+    assert!(compared >= 3, "only {compared} examples compared");
+}
+
+/// Native parametric studies (re-optimise per parameter value) match OpenMDAO's.
+#[test]
+fn native_parametric_matches_openmdao() {
+    if !engine_available() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut compared = 0;
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        let path = e.path();
+        if path.extension().is_none_or(|x| x != "toml") {
+            continue;
+        }
+        let p = Project::from_toml(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        if solve(&p).design.is_none() || p.aero_buildup.is_some() || p.aero_cfd.is_some() {
+            continue;
+        }
+        let cd0 = p.aero.cd0;
+        let study =
+            serde_json::json!([{ "param": "aero.cd0", "values": [0.9 * cd0, cd0, 1.1 * cd0] }]);
+        let base = serde_json::json!({ "check_totals": false, "sensitivities": false, "parametric": study });
+        let py = run(&p, base, None, None, None, &EngineConfig::default())
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let native = run(
+            &p,
+            serde_json::json!({ "engine": "native", "parametric": study }),
+            None,
+            None,
+            None,
+            &EngineConfig::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            native["engine"],
+            "native",
+            "{}: {}",
+            path.display(),
+            native["native_fallback"]
+        );
+        let (pr, nr) = (
+            py["parametric"][0]["rows"].as_array().unwrap(),
+            native["parametric"][0]["rows"].as_array().unwrap(),
+        );
+        assert_eq!(pr.len(), nr.len());
+        for (a, b) in pr.iter().zip(nr) {
+            let (x, y) = (a["w0"].as_f64().unwrap(), b["w0"].as_f64().unwrap());
+            assert!(
+                (x - y).abs() / x < 1e-4,
+                "{}: native {y} vs OpenMDAO {x}",
+                path.display()
+            );
+        }
+        compared += 1;
+        if compared >= 5 {
+            break;
+        }
+    }
+    assert!(compared >= 3, "only {compared} examples compared");
+}
+
+/// Multipliers, KKT status, derivative check and the top post-optimal sensitivities of the
+/// native engine agree with OpenMDAO on the examples where both converge.
+#[test]
+fn native_analysis_matches_openmdao() {
+    if !engine_available() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut compared = 0;
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        let path = e.path();
+        if path.extension().is_none_or(|x| x != "toml") {
+            continue;
+        }
+        let p = Project::from_toml(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        if solve(&p).design.is_none() {
+            continue;
+        }
+        let py = run(
+            &p,
+            serde_json::json!({ "check_totals": false }),
+            None,
+            None,
+            None,
+            &EngineConfig::default(),
+        )
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let nat = run(
+            &p,
+            serde_json::json!({ "engine": "native" }),
+            None,
+            None,
+            None,
+            &EngineConfig::default(),
+        )
+        .unwrap();
+        if nat["engine"] != "native" || py["status"] != "optimal" || nat["status"] == "infeasible" {
+            eprintln!(
+                "{}: skipped ({} / {})",
+                path.display(),
+                nat["engine"],
+                py["status"]
+            );
+            continue;
+        }
+        let name = path.display().to_string();
+        assert_eq!(
+            nat["derivative_check"]["ok"], true,
+            "{name}: {}",
+            nat["derivative_check"]
+        );
+        assert_eq!(
+            nat["kkt"]["satisfied"],
+            true,
+            "{name}: {}\nnative ws {} loading {}; py ws {}\n{}",
+            nat["kkt"],
+            nat["design"]["ws"],
+            nat["design"]["loading"],
+            py["design"]["ws"],
+            nat["constraints"]
+        );
+        // Multipliers agree on every constraint. They are per unit of margin normalised by the
+        // starting loading, which differs slightly between the two engines' scans, hence 1 %.
+        let scale = py["design"]["objective"]
+            .as_f64()
+            .unwrap_or(1.0)
+            .abs()
+            .max(1e-9);
+        for c in py["constraints"].as_array().unwrap() {
+            let n = c["name"].as_str().unwrap();
+            let Some(d) = nat["constraints"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|d| d["name"] == n)
+            else {
+                continue;
+            };
+            let (a, b) = (
+                c["multiplier"].as_f64().unwrap(),
+                d["multiplier"].as_f64().unwrap(),
+            );
+            assert!(
+                (a - b).abs() <= 1e-2 * a.abs().max(b.abs()).max(scale * 1e-6),
+                "{name}: multiplier of {n}: OpenMDAO {a} vs native {b}"
+            );
+        }
+        // Top sensitivities (those that matter) agree.
+        let sens = |r: &serde_json::Value, k: &str| {
+            r["sensitivities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|s| s["param"] == k)
+                .and_then(|s| s["derivative"].as_f64())
+        };
+        let mut matched = 0;
+        for s in py["sensitivities"].as_array().unwrap().iter().take(12) {
+            let k = s["param"].as_str().unwrap();
+            let a = s["derivative"].as_f64().unwrap();
+            if let Some(b) = sens(&nat, k) {
+                assert!(
+                    (a - b).abs() <= 5e-3 * a.abs().max(b.abs()).max(1e-12),
+                    "{name}: d f / d {k}: OpenMDAO {a} vs native {b}"
+                );
+                matched += 1;
+            } else {
+                // Derived coefficients (layout factors, statistical a/c) are Python-only.
+                continue;
+            }
+        }
+        assert!(
+            matched >= 3,
+            "{name}: only {matched} sensitivities compared"
+        );
+        compared += 1;
+    }
+    assert!(compared >= 8, "only {compared} examples compared");
+}

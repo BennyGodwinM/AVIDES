@@ -153,6 +153,12 @@ Subsystems first look, report only; read by `acd subsystems`. Keys: `mtow_kg` (d
 
 First-pass structures, report only; read by `acd structures`. An empty table uses the defaults. Keys include `n_limit` (default: the limit load factor from `[loads]`), `ultimate_factor`, `aspect_ratio`, `taper_ratio`, `thickness_to_chord`, `box_depth_fraction`, `wing_non_optimum_factor`, and material properties `fty_mpa`, `ftu_mpa`, `density_kg_m3`, plus an optional fuselage shell section. Gives the wing root bending moment, bending material and box weight, and fuselage shell thickness and weight at the sized design point. It never affects sizing. Example: `examples/structures_light.toml`.
 
+## `[aeroelastics]` (optional)
+
+Aeroelastics first look, report only; read by `acd aeroelastics`. Required: `torsion_frequency_hz`. Optional: `bending_frequency_hz` (reported as a ratio), `aspect_ratio` (8), `taper_ratio` (0.4), `wing_mass_kg` or `wing_mass_fraction` (of takeoff mass), `ea_offset_chords` and `radius_of_gyration_chords` (both needed for divergence), `cl_alpha_per_rad` (5.0), `flutter_speed_index` (from a test or flutter solution), `vd_eas_ms` (default: VD from `[loads]`) and `margin_factor` (1.15, 14 CFR 25.629(b)(1)).
+
+Divergence uses the typical-section result `q_D = K_theta / (e S a)` with `K_theta` taken from the torsion frequency and section inertia. Flutter uses the AGARD 445.6 flutter speed index `V_f / (b_s w_a sqrt(mu))`; with no index given the report states the index the wing needs. Unswept, incompressible, wing only: not a clearance. The ASWING hook in `acd tools` is template-only, so no flutter deck is written yet (follow-up). It never affects sizing. Example: `examples/aeroelastics_light.toml`.
+
 ## `[stability]` (optional)
 
 Design-level static stability and tail sizing, reported with the design point (CLI, report, PDF, XLSX, `stability.csv`, Diagram tab). Never changes the sizing.
@@ -165,9 +171,28 @@ Design-level static stability and tail sizing, reported with the design point (C
 | `htail_aspect_ratio`, `vtail_aspect_ratio`, `tail_sweep_quarter_deg`, `tail_efficiency` | Tail lift slopes and dynamic pressure ratio |
 | `fuselage_length_m`, `fuselage_diameter_m`, `tail_arm_fuselage_frac` | Fuselage (0 derives from the span) and tail arm over fuselage length (Raymer: 0.6 front propeller, 0.5 to 0.55 wing engines, 0.45 to 0.5 aft engines) |
 | `wing_ac_mac`, `cg_mac` | Wing aerodynamic centre and CG as fractions of the MAC |
+| `aileron_chord_ratio`, `elevator_chord_ratio`, `rudder_chord_ratio` | Control surface chord over surface chord; 0 takes the class value (Raymer Table 6.5, Roskam Part II Table 8.3b) |
+| `aileron_span_inner`, `aileron_span_outer`, `aileron_deflection_deg` | Aileron span stations (fractions of the semispan; defaults 0.5 and 0.9) and deflection for the helix angle check (default 20, placeholder) |
+| `tail_control_span`, `tail_taper` | Elevator and rudder span as a fraction of the tail span (default 0.9) and tail taper (default 0.5) |
 
-Outputs: tail areas, neutral point, static margin, aft CG limit, Cm_alpha, Cn_beta, Cl_beta, and checks against textbook ranges. See [Static stability](../workflow/stability.md) and `examples/stability_light.toml`.
+Outputs: tail areas, neutral point, static margin, aft CG limit, Cm_alpha, Cn_beta, Cl_beta, control surface areas and chord ratios, aileron Cl_da and helix angle, rudder deflection for the crosswind sideslip, and checks against textbook ranges. See [Static stability](../workflow/stability.md) and `examples/stability_light.toml`.
 
+## `[environment]` (optional)
+
+Report-only community noise and emissions screening, printed by `acd environment`. Never changes the sizing. Every formula is checked against a cited source; anything without a verified source is an input you supply (nothing is assumed silently).
+
+| Key | Meaning |
+|---|---|
+| `fuel` | `jet_a` (default), `avgas`, `electric` |
+| `co2_kg_per_kg_fuel` | kg CO2 per kg fuel. Jet A defaults to 3.16 (ICAO, EU ETS); required for `avgas` (EIA gives 8.31 kg CO2 per US gallon, so the per-kg value depends on the density you use) |
+| `grid_kg_co2_per_kwh`, `energy_kwh` | Electric: grid intensity (placeholder 0.4, set your own) and mission battery energy (required) |
+| `engines`, `engine_class` | Engine count; `turbofan` (default), `turbojet`, `turboprop`. The class selects the ICAO LTO cycle times and power settings (40 CFR 1031.140(e)) |
+| `lto_fuel_flow_kg_s`, `nox_ei` | Four values each (take-off, climb-out, approach, idle): fuel flow per engine in kg/s and NOx emission index in g/kg, from the ICAO Aircraft Engine Emissions Databank. Both are required for LTO NOx; there are no built-in typical values |
+| `jet_velocity_ms` | Subsonic jet exit velocity in m/s; required for the jet noise estimate. Supersonic exit speeds are skipped (the transition is not implemented, no verified source) |
+| `jet_k` | Lighthill constant K, default 3e-5 (von Glahn, NASA TM X-68059; 4e-5 also appears there) |
+| `observer_distance_m`, `temperature_c`, `rel_humidity_pct`, `directivity_db` | Observer distance (default 300 m), air temperature (15 C), relative humidity (70 %), directivity index (default 0 dB) |
+
+Jet noise uses Lighthill's eighth-power law, a Strouhal 0.2 peak frequency (Yamamoto and Arndt 1979), spherical spreading, ISO 9613-1 absorption and IEC 61672-1 A-weighting. EPNL is not computed, and propeller noise is not estimated here (see `acd-prop`).
 ## `[balance]` (optional)
 
 Weight and balance, report only (CLI, HTML report with the CG envelope plot, JSON, `balance.csv`). See [Weight and balance](../workflow/balance.md) and `examples/balance_light.toml`.
@@ -183,6 +208,22 @@ Weight and balance, report only (CLI, HTML report with the CG envelope plot, JSO
 | `[[balance.crew]]`, `[[balance.payload]]` | `fraction` of `masses.payload` or absolute `mass`, plus a station |
 | `[[balance.fuel_tank]]` | Tanks in burn order: `fraction` of the sized fuel, plus a station |
 
+## `[landing_gear]` (optional)
+
+Landing gear layout checks, report only (CLI, HTML report, JSON, `landing_gear.csv`). See [Landing gear checks](../workflow/landing-gear.md) and `examples/landing_gear_light.toml`.
+
+| Key | Meaning |
+|---|---|
+| `config` | `tricycle` (default) or `taildragger` |
+| `main_station`, `nose_station` or `tail_station`, `track`, `cg_height` | Required geometry: stations from the `[balance]` datum, main wheel track, static CG height above the ground |
+| `cg_forward_station`, `cg_aft_station` | CG range; omitted: the most forward and aft CG of `[balance]` |
+| `main_wheels_per_strut`, `nose_wheels` | Wheel counts (defaults 1) |
+| `tire_class`, `rough_field` | Raymer Table 11.1 class (`general_aviation`, `business_twin`, `transport`, `fighter`); rough field: tires +30 % and 50 deg overturn limit |
+| `far25_margin`, `growth_margin` | 7 % FAR 25 wheel-load margin; growth margin (0.25 is common) |
+| `rotation_angle_deg`, `tail_strike_station`, `tail_strike_height`, `strut_stroke` | Tail clearance (tricycle): attitude to clear and the lowest tail point |
+| `wingtip_height`, `wing_span` | Lateral clearance; the span defaults to `[stability]` |
+| `main_tire_diameter`, `main_tire_width`, `main_tire_rated_load_kg`, `main_tire_pressure_kpa`, `surface` | Optional selected tire and surface for the rating and flotation first look |
+
 ## Optional tables for higher fidelity
 
 | Table | Purpose |
@@ -192,6 +233,7 @@ Weight and balance, report only (CLI, HTML report with the CG envelope plot, JSO
 | `[component_weights]` | `method`, `from_sizing` and `[component_weights.inputs]`: component weight buildups (Raymer general aviation, transport and fighter, Roskam Part V, Torenbeek, Nicolai) in the solve, shown as a grouped table in `acd run` and on the Buildup tab |
 | `[survivability]` | Radar cross-section first look from simple shapes (fuselage, fins, edges, inlets) with shaping and RAM credits, detection range scaling as the fourth root of RCS; `[survivability.ir]` adds a band IR intensity (range scales as the square root). Report only: it never changes sizing |
 | `[[stores]]` and `[store_options]` | Weapons and external stores (`name`, `count`, `mass`, `length`, `diameter`, `carriage` internal or external). Gives internal bay length, width, height and volume, external drag area and the CD0 increment (printed, not applied), and total store mass. Built-in public dimensions for AIM-9X, AIM-120C, Mk-82, GBU-12 and JDAM. See `examples/military_extras_fighter.toml` |
+| `[technology]` | Component mass multipliers (`structure_factor`, `propulsion_factor`, `systems_factor`) and `growth_margin` (fraction of empty weight), applied inside sizing and shown in the weight buildup. See [Technology factors](../workflow/technology-factors.md) and `examples/technology_trainer.toml` |
 | `[mdo.cost]` | Inputs of the cost objective: quantity, flight-test aircraft, wrap rates, engine and avionics cost, material factor. Edit them in the Editor's "Program cost" section |
 
 ## `[tools]` (optional)
@@ -202,6 +244,24 @@ solver; used by `acd tools` and the Tools tab. See [Using the tools](../external
 ## `[mdo]` (optional)
 
 Ignored by `acd`; see [The `[mdo]` table](mdo-table.md).
+
+## `[uncertainty]` (optional)
+
+Input distributions for `acd uncertainty` and the Uncertainty tab; ignored by the solver. See [The `[uncertainty]` table](uncertainty-table.md).
+## `[oml]` (optional)
+
+Designer overrides for `acd oml`; ignored by the solver and the Python engine. Every key is optional and unknown keys are
+an error. Keys: `class`, `aspect_ratio`, `taper`, `sweep_deg`, `tc`, `twist_deg`, `dihedral_deg`, `wing_position`
+(`high|mid|low`), `tail` (`conventional|t_tail|v_tail|twin_fin|none`), `engine_mount`, `n_engines`, `fuselage_length`,
+`fineness`, `static_margin`, `crew`, `passengers`, `payload_density`, `horizontal_tail_volume`, `vertical_tail_volume`,
+`n_vertical_tails`, `area_rule`, `front_area_fraction`, `n_rotors`, `taildragger`, `notes`. What is left out comes from
+the class tables (Raymer ch. 4 to 6 and 11).
+
+```toml
+[oml]
+class = "jet_trainer"
+aspect_ratio = 4.5
+```
 
 ## A minimal project
 

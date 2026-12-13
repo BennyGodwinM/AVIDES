@@ -141,7 +141,7 @@ fn write_all_creates_requested_files() {
     let dir = std::env::temp_dir().join(format!("acd-report-test-{}", std::process::id()));
     let formats = Format::parse_list("pdf,xlsx,html,json,csv").unwrap();
     let files = write_all(&r, &formats, &dir).unwrap();
-    assert_eq!(files.len(), 8); // includes stability.csv (the example has [stability])
+    assert_eq!(files.len(), 10); // includes stability.csv (the example has [stability]), payload_range.csv and ps_map.csv
     assert!(files.iter().all(|f| f.metadata().unwrap().len() > 100));
     assert!(Format::parse_list("pdf,doc").is_err());
     let _ = std::fs::remove_dir_all(dir);
@@ -160,4 +160,19 @@ fn balance_example_writes_csv_and_html_plot() {
     let csv = acd_report::balance_csv(&r).expect("balance.csv");
     assert!(csv.contains("limit,\"aft limit\"") && csv.contains("envelope,1,"));
     assert!(html(&r).contains("Weight and balance"));
+}
+
+#[test]
+fn landing_gear_example_writes_csv_and_html() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/landing_gear_light.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    let csv = acd_report::landing_gear_csv(&r).expect("landing_gear.csv");
+    assert!(csv.contains("wheel_load,\"main wheel static\"") && csv.contains("check,"));
+    assert!(html(&r).contains("Landing gear"));
 }

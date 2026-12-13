@@ -3,9 +3,11 @@ use acd_core::report::{curve_csv, html, surface_csv};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::{solve, Project};
 mod fleet_cmd;
+mod oml_cmd;
 mod pareto_cmd;
 mod prop_cmd;
 mod tools_cmd;
+mod uncertainty_cmd;
 mod versions_cmd;
 use clap::{Parser, Subcommand, ValueEnum};
 use std::{fs, path::PathBuf, process::ExitCode};
@@ -96,6 +98,8 @@ enum Cmd {
     },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
+    /// First-look community noise and emissions (CO2, LTO NOx, jet/propeller noise); report only.
+    Environment { project: PathBuf },
     /// Report-only subsystems first look from the `[subsystems]` table: fuel, electrical and hydraulic budgets, thermal.
     Subsystems {
         project: PathBuf,
@@ -122,6 +126,13 @@ enum Cmd {
     },
     /// First-pass structures: wing box bending material and fuselage shell weight at the sized design point, from the project's `[structures]` table.
     Structures {
+        project: PathBuf,
+        /// Also write the result as JSON to this file.
+        #[arg(long)]
+        json: Option<PathBuf>,
+    },
+    /// Aeroelastics first look: wing divergence and flutter-speed margin against VD, from the project's `[aeroelastics]` table.
+    Aeroelastics {
         project: PathBuf,
         /// Also write the result as JSON to this file.
         #[arg(long)]
@@ -182,6 +193,8 @@ enum Cmd {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Uncertainty analysis: seeded Monte Carlo / Latin hypercube over the project's `[uncertainty]` inputs, feasibility of a fixed design and the robust design point.
+    Uncertainty(uncertainty_cmd::UncertaintyArgs),
     /// Design snapshots (`<project>.acd-snapshots/`): save, list, show, restore, delete.
     Snapshot(versions_cmd::SnapshotArgs),
     /// Compare two project files or snapshots (`a.toml` or `project.toml@name`): inputs, results, causes.
@@ -199,6 +212,8 @@ enum Cmd {
         #[arg(long, default_value_t = 1.0)]
         scale: f64,
     },
+    /// Design an airframe (outer mold line) from the solved project and write model files and a report.
+    Oml(oml_cmd::OmlArgs),
     /// Detect and run external analysis tools (ASWING, DUST, MBDyn, MYSTRAN, CalculiX).
     Tools(tools_cmd::ToolsArgs),
     /// Propeller design (Adkins-Liebeck), BEMT analysis, efficiency map and noise from a prop.toml.
@@ -460,6 +475,7 @@ fn run(cli: Cli) -> Result<(), String> {
             }
             Ok(())
         }
+        Cmd::Oml(a) => oml_cmd::run(a),
         Cmd::Structures { project, json } => {
             let p = load(&project)?;
             let spec = p
@@ -507,7 +523,76 @@ fn run(cli: Cli) -> Result<(), String> {
             }
             Ok(())
         }
+        Cmd::Aeroelastics { project, json } => {
+            let p = load(&project)?;
+            let spec = p
+                .aeroelastics
+                .clone()
+                .ok_or("the project has no [aeroelastics] table (needs torsion_frequency_hz)")?;
+            let sol = solve(&p);
+            let d = sol
+                .design
+                .as_ref()
+                .ok_or("no feasible design point for the aeroelastics check")?;
+            let vd_loads = match &p.loads {
+                Some(l) => {
+                    let w = d.sized.w0 * acd_core::atmosphere::G0;
+                    Some(l.vn(w, d.wing_area, p.aero.cl_max_clean, 0.8)?.vd)
+                }
+                None => None,
+            };
+            let r = spec.evaluate(d.sized.w0, d.wing_area, vd_loads)?;
+            println!(
+                "Aeroelastics for '{}' (W0 = {:.0} kg, S = {:.2} m2, b = {:.2} m); VD = {:.1} m/s EAS, required {:.1} m/s ({:.2} x VD)",
+                p.name, d.sized.w0, d.wing_area, r.span_m, r.vd_eas_ms, r.required_eas_ms, spec.margin_factor
+            );
+            if let Some(x) = r.frequency_ratio_bending_to_torsion {
+                println!("  frequency ratio bending/torsion = {x:.2}");
+            }
+            if let Some(v) = &r.divergence {
+                println!(
+                    "  divergence  q_D = {:.0} Pa, V_D = {:.1} m/s EAS = {:.2} x VD  [{}]",
+                    v.q_divergence_pa,
+                    v.v_divergence_eas_ms,
+                    v.ratio_to_vd,
+                    if v.meets_requirement {
+                        "ok"
+                    } else {
+                        "BELOW requirement"
+                    }
+                );
+            }
+            if let Some(f) = &r.flutter {
+                println!(
+                    "  flutter     b_s = {:.3} m, mu (sea level) = {:.1}, FSI required = {:.3}",
+                    f.root_semichord_m, f.mass_ratio_at_sea_level, f.fsi_required
+                );
+                if let (Some(v), Some(x), Some(ok)) =
+                    (f.v_flutter_eas_ms, f.ratio_to_vd, f.meets_requirement)
+                {
+                    println!(
+                        "              FSI given {:.3}: V_f = {:.1} m/s EAS = {:.2} x VD  [{}]",
+                        f.fsi_given.unwrap_or(0.0),
+                        v,
+                        x,
+                        if ok { "ok" } else { "BELOW requirement" }
+                    );
+                }
+            }
+            for n in &r.notes {
+                println!("  note: {n}");
+            }
+            if let Some(f) = json {
+                fs::write(
+                    &f,
+                    serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?,
+                )
+                .map_err(|e| format!("cannot write {}: {e}", f.display()))?;
+            }
+            Ok(())
+        }
         Cmd::Tools(a) => tools_cmd::run(a),
+        Cmd::Uncertainty(a) => uncertainty_cmd::run(a),
         Cmd::Snapshot(a) => versions_cmd::run_snapshot(a),
         Cmd::Diff(a) => versions_cmd::run_diff(a),
         Cmd::Prop(a) => prop_cmd::run(a),
@@ -515,6 +600,28 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Analyze(a) => acd_mdo::cli::run_analyze(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
+        Cmd::Environment { project } => {
+            let p = load(&project)?;
+            let s = solve(&p);
+            let d = s
+                .design
+                .as_ref()
+                .ok_or("no feasible design point; run `acd run` to see why")?;
+            let inp = p.environment.clone().unwrap_or_default();
+            let rep = acd_core::environment::evaluate(
+                &inp,
+                &acd_core::environment::DesignFacts {
+                    mission: &p.mission,
+                    w0_kg: d.sized.w0,
+                    payload_kg: d.sized.payload,
+                    end_fraction: d.sized.mission.end_fraction,
+                    installed: d.installed,
+                    propulsion: &p.propulsion,
+                },
+            )?;
+            print!("{}", rep.format());
+            Ok(())
+        }
         Cmd::Engines { json } => {
             if json {
                 println!(
@@ -891,6 +998,21 @@ fn run(cli: Cli) -> Result<(), String> {
                     }
                 }
             }
+            if let Some(perf) = &s.performance {
+                if let Some(pr) = &perf.payload_range {
+                    println!(
+                        "\nPayload-range (Breguet cruise at {:.1} km, {:.0} m/s; tank capacity is a placeholder)",
+                        pr.altitude_m / 1000.0,
+                        pr.speed_ms
+                    );
+                    for l in pr.lines() {
+                        println!("  {l}");
+                    }
+                }
+                if let Some(m) = &perf.ps_map {
+                    println!("\n{}", m.summary());
+                }
+            }
             if let Some(st) = &s.stability {
                 println!("\nStatic stability (design level)");
                 for (k, v) in st.rows() {
@@ -929,6 +1051,25 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
             }
+            if let Some(b) = &s.landing_gear {
+                println!("\nLanding gear");
+                for (k, v) in b.rows() {
+                    println!("  {k:<30} {v}");
+                }
+                for c in b
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
+                }
+            }
             let out_dir = out.clone();
             if let Some(dir) = out.filter(|_| format.is_none()) {
                 fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -942,8 +1083,16 @@ fn run(cli: Cli) -> Result<(), String> {
                 )?;
                 w("curve.csv", curve_csv(&s))?;
                 w("surface.csv", surface_csv(&s))?;
+                if let Some(perf) = &s.performance {
+                    if let Some(pr) = &perf.payload_range {
+                        w("payload_range.csv", pr.csv())?;
+                    }
+                    if let Some(m) = &perf.ps_map {
+                        w("ps_map.csv", m.csv())?;
+                    }
+                }
                 println!(
-                    "wrote report.html, solution.json, curve.csv, surface.csv to {}",
+                    "wrote report.html, solution.json, curve.csv, surface.csv (and payload_range.csv, ps_map.csv when charts exist) to {}",
                     dir.display()
                 );
             }

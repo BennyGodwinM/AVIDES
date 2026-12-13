@@ -57,8 +57,8 @@ landing, propulsion lapse, the mission, weights and optimization.
 :link: examples/index
 :link-type: doc
 
-Ten short recipes and four long worked projects: a fighter, a turboprop trainer, a tactical
-airlifter and a long-endurance UAV.
+Ten short recipes and five long worked projects: a fighter, a turboprop trainer, a tactical
+airlifter, a long-endurance UAV and the layout of the fighter and the airlifter.
 :::
 
 :::{grid-item-card} Reference
@@ -95,6 +95,9 @@ and verification of the layout and external-tool hooks.
    traces Pareto fronts and parametric studies.
 5. You get a **buildup report** as PDF, Excel and HTML plus JSON and CSV tables for
    your own tooling.
+6. The `acd-oml` layout step turns the sized aircraft into wing, tails, fuselage, engines, gear and a
+   balance check, and exports the outer mold line ({bdg-info}`partial`, see
+   [Layout and OML](workflow/layout-and-oml.md)).
 
 :::{note}
 ACD is early software. The core constraint, mission and sizing models are complete and checked

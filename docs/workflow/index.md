@@ -8,15 +8,19 @@ choosing-inputs
 reading-results
 optimizing
 reports
+layout-and-oml
 calibration
 stability
+performance-charts
 balance
+landing-gear
 aircraft-database
 import
 ../requirements-library
 presets
 requirements-presets
 program-cost
+technology-factors
 engine-catalog
 ```
 
@@ -50,6 +54,10 @@ Project files are presets: copy, edit, share. [Presets](presets.md).
 :::
 :::{grid-item-card} 7. Report
 Export the buildup report and the tables. [Reports](reports.md).
+:::
+:::{grid-item-card} 8. Lay it out
+Turn the sized aircraft into wing, tails, fuselage, engines, gear and a balance check, and export the
+shape. [Layout and OML](layout-and-oml.md).
 :::
 ::::
 
