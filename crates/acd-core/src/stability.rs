@@ -227,6 +227,20 @@ impl StabilityInputs {
     }
 }
 
+impl TailClass {
+    /// (lower, upper) static margin the check "Static margin at this CG" accepts: the class band
+    /// with the lower end raised to 5 % (a relaxed-stability margin is a warning, not a pass).
+    pub fn static_margin_limits(self) -> (f64, f64) {
+        let (lo, hi) = self.static_margin_band();
+        (lo.max(0.05).min(hi), hi)
+    }
+}
+
+/// (lower, upper) accepted tail volume coefficient for a typical value: +/- 30 % (Raymer Table 6.4).
+pub fn tail_volume_band(typical: f64) -> (f64, f64) {
+    (0.7 * typical, 1.3 * typical)
+}
+
 /// Lift-curve slope (per rad) of a finite wing, Raymer Eq. 12.6 with section efficiency 0.95.
 pub fn lift_slope(aspect_ratio: f64, sweep_deg: f64, mach: f64) -> f64 {
     let t = sweep_deg.to_radians().tan();
@@ -516,8 +530,8 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
     let x_np = (a_w * inp.wing_ac_mac + tail_term * x_ac_h - cm_a_fus) / a_total;
     let sm = x_np - inp.cg_mac;
     let cm_alpha = -a_total * sm;
-    let (sm_lo, sm_hi) = inp.class.static_margin_band();
-    let aft_limit = x_np - sm_lo.max(0.05);
+    let (sm_lo, sm_hi) = inp.class.static_margin_limits();
+    let aft_limit = x_np - sm_lo;
 
     // Lateral-directional.
     let v_wf = v_fus;
@@ -562,21 +576,21 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
     checks.push(band(
         "Horizontal tail volume coefficient",
         ch,
-        Some(0.7 * ch0),
-        Some(1.3 * ch0),
+        Some(tail_volume_band(ch0).0),
+        Some(tail_volume_band(ch0).1),
         "Raymer Table 6.4 typical value for the class, +/- 30 %",
     ));
     checks.push(band(
         "Vertical tail volume coefficient",
         cv,
-        Some(0.7 * cv0),
-        Some(1.3 * cv0),
+        Some(tail_volume_band(cv0).0),
+        Some(tail_volume_band(cv0).1),
         "Raymer Table 6.4 typical value for the class, +/- 30 %",
     ));
     let mut sm_check = band(
         "Static margin at this CG",
         sm,
-        Some(sm_lo.max(0.05).min(sm_hi)),
+        Some(sm_lo),
         Some(sm_hi),
         "Raymer Ch. 16: transports 5 to 10 %, GA up to about 19 %, relaxed-stability fighters 0 to -15 % with a flight control system",
     );
@@ -713,9 +727,120 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
     })
 }
 
+/// Names of the checks that can be optimizer constraints (`[mdo.check_constraints]`, section
+/// `stability`). Each is a two-sided band in the report, so it gives two constraint rows.
+pub const CHECK_NAMES: [&str; 3] = [
+    "Static margin at this CG",
+    "Horizontal tail volume coefficient",
+    "Vertical tail volume coefficient",
+];
+
+/// Row labels of the selected checks in the order [`check_margins`] returns them: for each name
+/// a lower-bound row and an upper-bound row.
+pub fn check_row_labels(selected: &[String]) -> Vec<String> {
+    selected
+        .iter()
+        .flat_map(|n| [format!("{n} (lower bound)"), format!("{n} (upper bound)")])
+        .collect()
+}
+
+/// Masses and lift coefficient the balance analysis needs from the sized design.
+pub struct SizedMasses {
+    pub empty_kg: f64,
+    pub payload_kg: f64,
+    pub fuel_kg: f64,
+    pub fuel_reserve_factor: f64,
+    pub cl_max_landing: f64,
+}
+
+/// Normalised margins `value / upper - 1` and `1 - value / lower` (both `<= 0` when the check
+/// passes, the form of the wing-loading constraints) for the selected stability checks, from
+/// the same [`analyse`] as the report. The static margin is that of the most aft CG of
+/// `[balance]` (every loading state, `balance::analyse`) when the project has one, otherwise the
+/// one at `[stability] cg_mac`. The tail volumes are inputs of the analysis: they respond to no
+/// design variable and only keep a bad input from being optimised against.
+pub fn check_margins(
+    inp: &StabilityInputs,
+    balance: Option<&crate::balance::BalanceInputs>,
+    m: &SizedMasses,
+    wing_area: f64,
+    selected: &[String],
+) -> Result<Vec<f64>, String> {
+    let r = analyse(inp, wing_area)?;
+    let sm = match balance {
+        Some(b) => {
+            let ctx = crate::balance::BalanceContext {
+                empty_kg: m.empty_kg,
+                payload_kg: m.payload_kg,
+                fuel_kg: m.fuel_kg,
+                fuel_reserve_factor: m.fuel_reserve_factor,
+                cl_max_landing: m.cl_max_landing,
+                wing_area,
+                stability: Some((inp, &r)),
+            };
+            crate::balance::analyse(b, &ctx)?
+                .static_margin_aft
+                .unwrap_or(r.static_margin)
+        }
+        None => r.static_margin,
+    };
+    let (ch0, cv0) = inp.class.typical_volumes();
+    let mut out = vec![];
+    for n in selected {
+        let (v, (lo, hi)) = match n.as_str() {
+            "Static margin at this CG" => (sm, inp.class.static_margin_limits()),
+            "Horizontal tail volume coefficient" => (r.htail_volume, tail_volume_band(ch0)),
+            "Vertical tail volume coefficient" => (r.vtail_volume, tail_volume_band(cv0)),
+            _ => return Err(format!("unknown stability check '{n}'")),
+        };
+        out.push(1.0 - v / lo);
+        out.push(v / hi - 1.0);
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn check_margins_are_the_report_checks_in_ratio_form() {
+        let inp = StabilityInputs {
+            class: TailClass::JetTrainer,
+            cg_mac: 0.30,
+            ..Default::default()
+        };
+        let rep = analyse(&inp, 20.0).unwrap();
+        let sel: Vec<String> = CHECK_NAMES.iter().map(|n| n.to_string()).collect();
+        let m = SizedMasses {
+            empty_kg: 1000.0,
+            payload_kg: 100.0,
+            fuel_kg: 200.0,
+            fuel_reserve_factor: 1.1,
+            cl_max_landing: 2.0,
+        };
+        let g = check_margins(&inp, None, &m, 20.0, &sel).unwrap();
+        assert_eq!(g.len(), check_row_labels(&sel).len());
+        let (lo, hi) = inp.class.static_margin_limits();
+        assert!((1.0 - rep.static_margin / lo - g[0]).abs() < 1e-12);
+        assert!((rep.static_margin / hi - 1.0 - g[1]).abs() < 1e-12);
+        // Passes the report check exactly where both margins are <= 0.
+        let pass = rep
+            .checks
+            .iter()
+            .find(|c| c.name == CHECK_NAMES[0])
+            .unwrap();
+        assert_eq!(pass.status == Status::Ok, g[0] <= 0.0 && g[1] <= 0.0);
+        // Wing area and aspect ratio move the static margin.
+        let bigger = check_margins(&inp, None, &m, 30.0, &sel).unwrap();
+        assert!((bigger[1] - g[1]).abs() > 1e-6 || inp.fuselage_length_m == 0.0);
+        let slender = StabilityInputs {
+            aspect_ratio: 10.0,
+            ..inp.clone()
+        };
+        let g2 = check_margins(&slender, None, &m, 20.0, &sel).unwrap();
+        assert!((g2[1] - g[1]).abs() > 1e-3);
+    }
 
     #[test]
     fn lift_slope_matches_known_values() {

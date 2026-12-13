@@ -284,7 +284,7 @@ pub const TOPICS: &[Topic] = &[
         title: "Design checks",
         summary: "One pass, warn and fail count over every report-only section the project has (stability, balance, landing gear, supersonic, solar, carrier, IR signature, powertrain, family, multi-mission, aeroelastics), with each failing check listed.",
         typical: "A fail is a hard limit missed (for example a negative static margin or a flutter speed below 1.15 VD). A warn is outside the usual range for the class, not a limit. Run acd run --strict to exit with status 1 when any check fails.",
-        effect: "Reported only by default: the list is gathered from the finished sections, so a failing check never moves the design point. The three carrier checks that are wing-loading ceilings can be made optimizer constraints with [mdo.check_constraints] enabled = true (default off).",
+        effect: "Reported only by default: the list is gathered from the finished sections, so a failing check never moves the design point. The three carrier wing-loading ceilings, the solar cruise-CL ceiling and the static margin and tail volume bands of [stability] can be made optimizer constraints with [mdo.check_constraints] enabled = true and sections = [\"carrier\", \"stability\", \"solar\"] (default off, carrier only).",
         pitfalls: "A section with no table in the project contributes no checks, so 0 fail can mean nothing was checked. Warn thresholds are the section's own, taken as they are.",
         source: "Each check cites its own section; docs/workflow/design-checks.md.",
         related: &["overview.kpi.driver", "buildup.landing_gear"],

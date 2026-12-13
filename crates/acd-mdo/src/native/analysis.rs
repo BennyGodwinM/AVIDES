@@ -108,15 +108,20 @@ pub(super) fn analyse(i: &Inputs) -> Analysis {
         let mult = pos.map_or(0.0, |p| lam[p]) * phys;
         let is_check = k >= first_check;
         let mut e = json!({
-            "name": if is_check { format!("carrier: {}", prob.checks[k - first_check].0) } else if k < i.names.len() { i.names[k].clone() } else { i.cap_driver.clone().unwrap_or_else(|| "wing loading".into()) },
+            "name": if is_check { prob.checks[k - first_check].0.clone() } else if k < i.names.len() { i.names[k].clone() } else { i.cap_driver.clone().unwrap_or_else(|| "wing loading".into()) },
             "kind": if is_check { "check" } else if k < i.names.len() { "loading" } else { "wing_loading" },
             "g": i.g[k],
             "active": pos.is_some(),
             "multiplier": mult,
         });
         if is_check {
-            e["ws_max"] = json!(prob.checks[k - first_check].1);
-            e["margin_percent"] = json!(-100.0 * i.g[k] / (1.0 + i.g[k]));
+            if let Some(ws_max) = prob.checks[k - first_check].1 {
+                e["ws_max"] = json!(ws_max);
+                e["margin_percent"] = json!(-100.0 * i.g[k] / (1.0 + i.g[k]));
+            } else {
+                // Stability rows are `value / bound - 1` (or `1 - value / bound`): relative margin.
+                e["margin_percent"] = json!(-100.0 * i.g[k]);
+            }
         } else if k < i.names.len() {
             if let Some(req) = i.required.get(k).copied().flatten() {
                 e["required"] = json!(req);

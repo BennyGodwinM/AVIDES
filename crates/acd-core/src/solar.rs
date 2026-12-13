@@ -479,6 +479,24 @@ fn required_area(inp: &SolarInputs, day: u32, p_ratio: f64, load_w: f64) -> Opti
     Some(hi)
 }
 
+/// Names of the solar checks that are pure wing-loading ceilings (see [`ws_limits`]).
+pub const WS_CHECK_NAMES: [&str; 1] = ["Cruise CL over 0.9 CLmax"];
+
+/// Solar checks that are wing-loading ceilings, as `(check name, largest W/S in N/m2)`.
+///
+/// "Cruise CL over 0.9 CLmax" is `CL = (m g / S) / q <= 0.9 CLmax_clean`. With the sized mass and
+/// wing area (neither `mass` nor `wing_area_m2` given) `m g / S` is the design wing loading, so
+/// the check is `W/S <= 0.9 CLmax q` at the cruise altitude and speed. With either overridden
+/// the lift coefficient no longer follows the design wing loading and no limit is returned.
+/// Used by `[mdo.check_constraints]` as `W/S / ws_max - 1 <= 0`; mirrored in `physics.py`.
+pub fn ws_limits(inp: &SolarInputs, cl_max_clean: f64) -> Vec<(&'static str, f64)> {
+    if inp.mass.is_some() || inp.wing_area_m2.is_some() || !(inp.speed.0 > 0.0) {
+        return vec![];
+    }
+    let q = 0.5 * isa(inp.altitude.0).density * inp.speed.0 * inp.speed.0;
+    vec![(WS_CHECK_NAMES[0], 0.9 * cl_max_clean * q)]
+}
+
 pub fn analyse(inp: &SolarInputs, ctx: &SolarContext) -> Result<SolarReport, String> {
     inp.check()?;
     let mass = inp.mass.map_or(ctx.w0_kg, |m| m.0);
