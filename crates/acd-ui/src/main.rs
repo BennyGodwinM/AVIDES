@@ -10,6 +10,7 @@ mod tab_pareto;
 mod tab_report;
 mod tab_tools;
 mod theme;
+mod updater;
 mod worker;
 
 use acd_core::layout::Layout;
@@ -117,6 +118,7 @@ struct App {
     overview: tab_overview::State,
     editor: tab_editor::State,
     help: help::State,
+    updater: updater::State,
     dark: bool,
     sidebar_open: bool,
     tab_since: f64,
@@ -168,6 +170,10 @@ impl App {
             overview: Default::default(),
             editor: Default::default(),
             help: Default::default(),
+            updater: updater::State::start(
+                &cc.egui_ctx,
+                std::env::var_os("ACD_UI_SELFTEST").is_none(),
+            ),
             dark,
             sidebar_open: std::env::var_os("ACD_NO_SIDEBAR").is_none(),
             tab_since: f64::NEG_INFINITY,
@@ -502,6 +508,7 @@ impl App {
                     ui.add_space(6.0);
                     ui.label(RichText::new(&self.project.name).color(p.dim));
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                        self.updater.show(ui, p.accent);
                         let running = self.mdo.is_running();
                         let label = if running {
                             "Optimizing…"
