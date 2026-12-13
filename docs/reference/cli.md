@@ -70,6 +70,21 @@ positive `cd0` and `k1`, `beta` in (0, 1.2]).
 :language: text
 ```
 
+(cli-acd-explain)=
+### `acd explain`
+
+```text
+acd explain project.toml [--units si|imperial] [--json]
+```
+
+The deterministic design assistant, no external AI. Solves the project and prints, in plain
+words: which requirements are active and why (the physics of each kind), the cost of each
+requirement (change in the objective per 1 percent tighter, from finite differences on the
+solver), what pins the wing loading, and a ranked list of levers (relax a requirement 10
+percent, or improve a vehicle assumption such as CLmax, CD0 or wing mass 10 percent). `--json`
+prints the same structure for scripts. Exits with an error when there is no feasible design.
+The Diagram tab shows the same content under "Explain this design".
+
 (cli-acd-example)=
 ### `acd example`
 
@@ -281,6 +296,10 @@ check. `--class` takes a snake_case class id (for example `jet_fighter`, `ga_twi
 `--guided` also prints the parameter walkthrough. Layout overrides go in the project's [`[oml]` table](oml-table.md).
 The SVG, STEP, IGES and OpenVSP exports of the crate are not options of the command yet; see
 [Layout and OML](../workflow/layout-and-oml.md).
+
+:::{admonition} Versioning
+`acd snapshot` (save, list, show, restore, delete, rename, tag, resolve) and `acd diff` are described on [Versions and comparison](../workflow/versions.md).
+:::
 
 (cli-acd-mdo)=
 ## `acd-mdo`
