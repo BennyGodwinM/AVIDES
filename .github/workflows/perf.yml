@@ -1,9 +1,14 @@
 name: Performance budget
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: ["crates/acd-core/**", "crates/acd-bench/**"]
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   scaling:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
