@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- Compliance panel (Requirements tab, first view) and `acd compliance project.toml [--format text|csv|json]`: the live compliance matrix with source, basis, required and provided loading (in the display units), a margin bar and pass / sizing / FAIL chips, an "N of M met" header, click a row to open the Editor. New help topic.
 - Compliance matrix: every requirement traced to its source and checked against the solved design point, with required and provided loading, margin and pass / sizing / FAIL status. Replaces the traceability table in the PDF buildup and HTML reports and the Excel "Requirements" sheet (now "Compliance").
 - Requirements traceability in the reports (PDF buildup, HTML and Excel "Requirements" sheet): each constraint with the requirement it traces to, the source document, paragraph and PDF page, and whether the value is spec, derived, program-defined or a regulation named in the constraint.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.

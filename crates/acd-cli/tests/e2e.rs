@@ -186,3 +186,24 @@ fn infeasible_project_exits_nonzero() {
     std::fs::write(&f, t).unwrap();
     assert!(!acd(&["run", f.to_str().unwrap()]).status.success());
 }
+
+#[test]
+fn compliance_prints_text_csv_and_json() {
+    let ex = root().join("examples/fighter.toml");
+    let path = ex.to_str().unwrap();
+    let text = String::from_utf8(acd(&["compliance", path]).stdout).unwrap();
+    assert!(text.contains(" of ") && text.contains("met"), "{text}");
+    let csv = String::from_utf8(acd(&["compliance", path, "--format", "csv"]).stdout).unwrap();
+    assert!(csv.starts_with(
+        "constraint,requirement,source,basis,quantity,required,provided,margin,status"
+    ));
+    assert!(csv.lines().count() > 2, "{csv}");
+    let out = acd(&["compliance", path, "--format", "json"]);
+    assert!(out.status.success());
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["met"], v["total"]);
+    assert!(v["rows"].as_array().unwrap().len() > 1);
+    assert!(!acd(&["compliance", path, "--format", "xml"])
+        .status
+        .success());
+}
