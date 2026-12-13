@@ -56,6 +56,11 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Mission segments: climb, combat, hover, with a preset palette and profile sketch in the editor | {bdg-success}`available` |
 | Vertical-lift sizing (`acd vtol`: helicopters, compound, tiltrotor, tiltwing, lift+cruise, multicopter) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
 | Survivability first look (`[survivability]` RCS and IR) and weapons stores (`[[stores]]`) | {bdg-info}`partial` public sources, report only |
+| Engine catalog with rubber-engine scaling | {bdg-success}`available` see [Engine catalog](../workflow/engine-catalog.md) |
+| Historical aircraft database and fleet comparison (`acd fleet`) | {bdg-info}`partial` see [Aircraft database](../workflow/aircraft-database.md) |
+| Subsystems first look (thermal management and others) | {bdg-info}`partial` see the [CLI reference](../reference/cli.md) |
+| Full engineering design report (HTML, PDF, LaTeX, Excel) | {bdg-success}`available` see [Reports](../workflow/reports.md) |
+| Optimizer tab engine selector (OpenMDAO or native Rust) | {bdg-success}`available` |
 | Compliance matrix (`acd compliance`, Reports tab) | {bdg-success}`available` |
 | Rotorcraft requirement sets (`acd vtol --requirements`) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
 | Propeller design module with acoustics | {bdg-info}`partial` see [Propeller design](../propeller.md) |
