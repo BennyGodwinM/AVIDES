@@ -677,6 +677,8 @@ def effective_aero(p: dict) -> dict:
             b = ab.with_geometry(b, p["geometry"])
         cd0 = ab.parasite(b, 1.0, b["mach"], b["altitude"])["cd0"]
         k1 = ab.k1(b["aspect_ratio"], b["le_sweep_deg"])
+    if p.get("aero_cfd"):  # the CFD polar wins over the buildup and aero.cd0/k1
+        cd0, k1 = p["aero_cfd"]["cd0"], p["aero_cfd"]["k1"]
     out = {
         "cd0": cd0 * d["cd0_factor"] + d["delta_cd0"],
         "k1": k1 * d["k1_factor"],
@@ -689,7 +691,7 @@ def effective_aero(p: dict) -> dict:
     g = p.get("geometry")
     if g:
         s = geometry_scales(g)
-        if not p.get("aero_buildup"):  # with a buildup, the geometry already enters cd0 and k1 through its components
+        if not p.get("aero_buildup") or p.get("aero_cfd"):  # with a buildup, the geometry already enters cd0 and k1 through its components
             out["cd0"] = out["cd0"] * s["cd0"]
             out["k1"] = out["k1"] * s["k1"]
         for k in ("cl_max_clean", "cl_max_takeoff", "cl_max_landing"):

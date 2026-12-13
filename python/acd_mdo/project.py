@@ -141,6 +141,7 @@ TOP_LEVEL = {
     "sweep",
     "mdo",
     "aero_buildup",
+    "aero_cfd",
     "component_weights",
 }
 METHODS = ("mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam")
@@ -441,6 +442,8 @@ def normalise(raw: dict) -> dict:
     p["aero"] = aero
     if raw.get("aero_buildup") is not None:
         p["aero_buildup"] = normalise_aero_buildup(raw["aero_buildup"])
+    if raw.get("aero_cfd") is not None:
+        p["aero_cfd"] = normalise_aero_cfd(raw["aero_cfd"])
 
     prop_raw = raw.get("propulsion") or {}
     kind = prop_raw.get("kind")
@@ -622,6 +625,23 @@ GEOMETRY_KEYS = {
 }
 
 
+AERO_CFD_KEYS = {"cd0", "k1", "cl_alpha_per_deg", "source"}
+
+
+def normalise_aero_cfd(raw: dict) -> dict:
+    """``[aero_cfd]``: CFD polar whose cd0 and k1 replace aero.cd0/k1 and any buildup (acd_core::aero_cfd)."""
+    if not isinstance(raw, dict):
+        raise ProjectError("[aero_cfd] must be a table")
+    _strict("aero_cfd", raw, AERO_CFD_KEYS)
+    for k in ("cd0", "k1"):
+        if k not in raw:
+            raise ProjectError(f"aero_cfd is missing '{k}'")
+    cd0, k1 = float(raw["cd0"]), float(raw["k1"])
+    if not (0.0 < cd0 < 1.0 and 0.0 < k1 < 2.0):
+        raise ProjectError("[aero_cfd] needs 0 < cd0 < 1 and 0 < k1 < 2")
+    return {"cd0": cd0, "k1": k1, "cl_alpha_per_deg": raw.get("cl_alpha_per_deg"), "source": str(raw.get("source") or "")}
+
+
 AERO_BUILDUP_KEYS = {"components", "misc_d_over_q", "leakage_fraction", "roughness", "mach", "altitude_m", "aspect_ratio", "le_sweep_deg"}
 COMPONENT_KEYS = {"name", "form", "s_wet", "length", "q", "laminar", "tc", "xc_max", "sweep_max_t_deg", "fineness", "legacy_form_factor"}
 
@@ -768,6 +788,8 @@ def with_params(p: dict, values: dict) -> dict:
         q["geometry"] = dict(p["geometry"])
     if p.get("aero_buildup"):
         q["aero_buildup"] = p["aero_buildup"]
+    if p.get("aero_cfd"):
+        q["aero_cfd"] = dict(p["aero_cfd"])
     if p.get("cost"):
         q["cost"] = dict(p["cost"])
     for path, v in values.items():
