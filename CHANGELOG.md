@@ -9,6 +9,9 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
+### Fixed
+- OML landing gear: a wide centre-of-gravity range (cargo aircraft) now lengthens the wheelbase so the nose gear carries between 8 % (aft CG) and 19 % (forward CG) of the weight.
+
 ### Added
 - `CONTRACTS.md` and `contracts.yaml` at the repo root: interface contracts for the other tools ALDER and ORION (what AVIDES provides and expects, stability guarantees, requirements with the reason each was added or removed, change log), regenerated nightly by `tools/contracts/gen.py`.
 
