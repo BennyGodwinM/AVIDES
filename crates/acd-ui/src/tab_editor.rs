@@ -641,7 +641,7 @@ fn side_panel(state: &mut State, ui: &mut egui::Ui, _units: UnitSystem) -> SideA
                 if ui.add_enabled(has, egui::Button::new("Export")).clicked() {
                     act = SideAction::Export(path);
                 }
-                #[cfg(windows)]
+                #[cfg(any(windows, target_os = "macos"))]
                 {
                     if ui.button("Browse…").clicked() {
                         if let Some(p) = rfd::FileDialog::new()
