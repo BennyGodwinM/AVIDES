@@ -4,6 +4,7 @@ mod help;
 mod surface3d;
 mod tab_diagram;
 mod tab_editor;
+mod tab_learn;
 mod tab_mdo;
 mod tab_overview;
 mod tab_pareto;
@@ -58,10 +59,11 @@ enum Tab {
     Optimizer,
     Tools,
     Report,
+    Learn,
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 10] = [
+    const ALL: [(Tab, &'static str); 11] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
@@ -72,6 +74,7 @@ impl Tab {
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
         (Tab::Report, "Reports"),
+        (Tab::Learn, "Learn"),
     ];
 }
 
@@ -123,6 +126,7 @@ struct App {
     overview: tab_overview::State,
     editor: tab_editor::State,
     help: help::State,
+    learn: tab_learn::State,
     dark: bool,
     sidebar_open: bool,
     tab_since: f64,
@@ -145,6 +149,7 @@ impl App {
             Some("editor") => Tab::Editor,
             Some("requirements") => Tab::Requirements,
             Some("diagram") => Tab::Diagram,
+            Some("learn") => Tab::Learn,
             _ => Tab::Overview,
         };
         let dark = match std::env::var("ACD_THEME").as_deref() {
@@ -177,6 +182,7 @@ impl App {
             overview: Default::default(),
             editor: Default::default(),
             help: Default::default(),
+            learn: Default::default(),
             dark,
             sidebar_open: std::env::var_os("ACD_NO_SIDEBAR").is_none(),
             tab_since: f64::NEG_INFINITY,
@@ -456,6 +462,31 @@ impl App {
 }
 
 impl App {
+    fn learn_action(&mut self, a: tab_learn::Action, now: f64) {
+        use tab_learn::{Action, Goto};
+        match a {
+            Action::Goto(g) => {
+                let t = match g {
+                    Goto::Overview => Tab::Overview,
+                    Goto::Editor => Tab::Editor,
+                    Goto::Diagram => Tab::Diagram,
+                    Goto::Optimizer => Tab::Optimizer,
+                    Goto::Report => Tab::Report,
+                };
+                self.goto(t, now);
+            }
+            Action::Open(id) => match acd_core::learn::find(&id).map(|e| (e.load_project(), e)) {
+                Some((Ok(p), e)) => {
+                    self.path_text.clear();
+                    self.set_project(p, format!("Opened worked example: {}", e.title));
+                    self.goto(Tab::Diagram, now);
+                }
+                Some((Err(m), _)) => self.status = format!("Could not open example: {m}"),
+                None => self.status = format!("Unknown example {id}"),
+            },
+        }
+    }
+
     fn goto(&mut self, t: Tab, now: f64) {
         if t != self.tab {
             self.tab = t;
@@ -798,6 +829,17 @@ impl eframe::App for App {
             ctx.request_repaint_after(std::time::Duration::from_millis(130));
         }
         help::show_guide(ctx, &mut self.help);
+        let here = match self.tab {
+            Tab::Overview => Some(tab_learn::Goto::Overview),
+            Tab::Editor => Some(tab_learn::Goto::Editor),
+            Tab::Diagram => Some(tab_learn::Goto::Diagram),
+            Tab::Optimizer => Some(tab_learn::Goto::Optimizer),
+            Tab::Report => Some(tab_learn::Goto::Report),
+            _ => None,
+        };
+        if let Some(a) = tab_learn::show_tutorial(ctx, &mut self.learn, here) {
+            self.learn_action(a, now);
+        }
         self.top_bar(ctx);
         let (clicked, strip) = self.tab_strip(ctx);
         if let Some(t) = clicked {
@@ -809,6 +851,7 @@ impl eframe::App for App {
 
         let p = theme::pal(ctx);
         let mut jump = None;
+        let mut learn_req = None;
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
@@ -817,7 +860,7 @@ impl eframe::App for App {
                 ui.set_opacity((0.25 + 0.75 * theme::ease_out_cubic(k)) as f32);
                 ctx.request_repaint();
             }
-            if self.results.is_empty() && self.tab != Tab::Overview {
+            if self.results.is_empty() && self.tab != Tab::Overview && self.tab != Tab::Learn {
                 let w = ui.available_width();
                 theme::skeleton(ui, vec2(w, 40.0));
                 theme::skeleton(ui, vec2(w, (ui.available_height() - 20.0).max(80.0)));
@@ -844,6 +887,9 @@ impl eframe::App for App {
                     if tab_editor::show(&mut self.editor, ui, &mut self.project, self.units) {
                         self.dirty = true;
                     }
+                }
+                Tab::Learn => {
+                    learn_req = tab_learn::show(&mut self.learn, ui);
                 }
                 Tab::Diagram => tab_diagram::diagram(ui, &self.results, self.units),
                 Tab::Surface => {
@@ -880,6 +926,9 @@ impl eframe::App for App {
         });
         if let Some(t) = jump {
             self.goto(t, now);
+        }
+        if let Some(a) = learn_req {
+            self.learn_action(a, now);
         }
         if let Some(polar) = cfd_apply {
             self.status = format!(

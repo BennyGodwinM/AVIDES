@@ -186,3 +186,18 @@ fn infeasible_project_exits_nonzero() {
     std::fs::write(&f, t).unwrap();
     assert!(!acd(&["run", f.to_str().unwrap()]).status.success());
 }
+
+#[test]
+fn learn_lists_examples_and_writes_a_project_that_matches_the_book() {
+    let list = acd(&["learn"]);
+    assert!(list.status.success());
+    let text = String::from_utf8_lossy(&list.stdout);
+    assert!(text.contains("mattingly-aaf-supercruise"), "{text}");
+    let dir = tmp("learn");
+    let out = dir.join("x.toml");
+    let r = acd(&["learn", "sadraey-4-4-stall", "--out", out.to_str().unwrap()]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    assert!(String::from_utf8_lossy(&r.stdout).contains("44.8"));
+    assert!(acd(&["check", out.to_str().unwrap()]).status.success());
+    assert!(!acd(&["learn", "nope"]).status.success());
+}

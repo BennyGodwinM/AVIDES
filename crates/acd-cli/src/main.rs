@@ -48,6 +48,14 @@ enum Cmd {
     Check { project: PathBuf },
     /// Print the bundled example project to stdout.
     Example,
+    /// List the worked textbook examples; with an id, write its project file and print our result against the book's.
+    Learn {
+        /// Example id (see `acd learn`).
+        id: Option<String>,
+        /// Project file to write (default: ./<id>.toml).
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
     /// Check GitHub Releases for a newer version; with --install, download, verify and install it.
     Update {
         /// Download, verify (SHA256SUMS) and install the new version after showing the release notes.
@@ -132,12 +140,62 @@ fn main() -> ExitCode {
     }
 }
 
+fn learn_cmd(id: Option<String>, out: Option<PathBuf>) -> Result<(), String> {
+    let Some(id) = id else {
+        for e in acd_core::learn::examples() {
+            println!("{:<26} {}", e.id, e.title);
+            println!("{:<26} {}, {}, {}", "", e.source, e.chapter, e.pages);
+        }
+        println!("\nRun `acd learn <id>` to write the project file and compare with the book.");
+        return Ok(());
+    };
+    let e = acd_core::learn::find(&id)
+        .ok_or_else(|| format!("unknown example '{id}' (run `acd learn`)"))?;
+    let path = out.unwrap_or_else(|| PathBuf::from(format!("{}.toml", e.id)));
+    fs::write(&path, e.project_text())
+        .map_err(|err| format!("cannot write {}: {err}", path.display()))?;
+    println!("{}\n{}, {}, {}", e.title, e.source, e.chapter, e.pages);
+    println!("Given:");
+    for g in &e.given {
+        println!("  - {g}");
+    }
+    println!("Published: {}", e.published);
+    println!("Look at: {}", e.look_at);
+    println!(
+        "\n{:<26} {:>10} {:>10} {:>8} {:>6}",
+        "check", "ours", "book", "error", ""
+    );
+    let mut ok = true;
+    for r in e.compare()? {
+        ok &= r.pass;
+        println!(
+            "{:<26} {:>10.4} {:>10.4} {:>7.2}% {:>6}",
+            r.label,
+            r.ours,
+            r.book,
+            r.rel_err * 100.0,
+            if r.pass { "ok" } else { "OFF" }
+        );
+    }
+    println!(
+        "\nwrote {}; open it with `acd run {}` or in the app",
+        path.display(),
+        path.display()
+    );
+    if ok {
+        Ok(())
+    } else {
+        Err("a check is outside its tolerance".into())
+    }
+}
+
 fn run(cli: Cli) -> Result<(), String> {
     match cli.cmd {
         Cmd::Example => {
             print!("{}", include_str!("../../../examples/fighter.toml"));
             Ok(())
         }
+        Cmd::Learn { id, out } => learn_cmd(id, out),
         Cmd::Update {
             install,
             startup_check,
