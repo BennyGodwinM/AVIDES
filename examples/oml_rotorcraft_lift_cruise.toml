@@ -1,0 +1,123 @@
+# oml rotorcraft lift cruise: the layout example with [oml.rotorcraft] taken from examples-vtol/evtol_lift_cruise.toml. Run `acd oml examples/oml_rotorcraft_lift_cruise.toml`.
+# Lift + cruise VTOL: separate lift rotors sized by hover power (momentum theory,
+# P/W = margin sqrt(DL / 2 rho) / FM) and carried as a lift-system mass fraction. disk_loading, figure_of_merit, hover_margin are
+# PLACEHOLDERS (see docs/research-brief.md); edit them for your rotor.
+name = "VTOL lift + cruise (layout example)"
+units = "imperial"
+objective = "takeoff_weight"
+
+[layout]
+kind = "conventional"
+lift_system = "lift_plus_cruise"
+lift_power_specific = 2000.0   # W/kg of installed lift units (placeholder)
+disk_loading = 500.0     # N/m2
+figure_of_merit = 0.7
+hover_margin = 1.15
+
+[aero]
+cd0 = 0.030
+k1 = 0.060
+cl_max_clean = 1.5
+cl_max_takeoff = 1.8
+cl_max_landing = 2.0
+delta_cd0_takeoff = 0.0
+
+[propulsion]
+kind = "propeller"
+eta = 0.80
+lapse = "pressure_ratio"
+
+[masses]
+payload = "1200 kg"
+fixed_fraction = 0.28
+wing_mass_per_area = 25.0
+engine_specific = 300.0     # installed W per N of engine weight (about 3 kW/kg, incl. gearbox)
+fuel_reserve_factor = 1.10
+
+[[mission]]
+type = "fixed"
+name = "Takeoff, climb"
+fraction = 0.97
+
+[[mission]]
+type = "cruise"
+name = "Cruise"
+range = "300 nmi"
+altitude = "10000 ft"
+speed = "150 kt"
+sfc = "0.5 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing"
+fraction = 0.995
+
+[[constraints]]
+name = "Cruise 150 kt at 10k"
+type = "cruise"
+altitude = "10000 ft"
+speed = "150 kt"
+beta = 0.9
+
+[[constraints]]
+name = "Climb 1500 ft/min at 5k"
+type = "climb"
+altitude = "5000 ft"
+speed = "140 kt"
+rate = "1500 ft/min"
+beta = 0.95
+
+[[constraints]]
+name = "Stall 80 kt"
+type = "stall"
+altitude = "0 ft"
+speed = "80 kt"
+beta = 0.9
+
+[sweep]
+ws_min = "1000 N/m2"
+ws_max = "4500 N/m2"
+n_ws = 200
+n_loading = 100
+
+# Rotor data for acd oml: counts, radii, roles and tilt range come from here (see docs/workflow/layout-and-oml.md).
+[oml.rotorcraft]
+name = "Lift+cruise eVTOL"
+kind = "lift_cruise"
+disk_loading = 150.0
+
+[[oml.rotorcraft.rotors]]
+name = "lift rotors"
+count = 8
+role = "lift"
+figure_of_merit = 0.68
+solidity = 0.12
+tip_speed = 180.0
+
+[[oml.rotorcraft.rotors]]
+name = "pusher"
+count = 1
+role = "cruise"
+prop_efficiency = 0.80
+
+[oml.rotorcraft.wing]
+wing_loading = 1100.0
+cd0 = 0.028
+k = 0.05
+
+[oml.rotorcraft.requirements]
+engines = 8
+oei_hover_fraction = 1.0
+oei_rating = 1.0
+cruise_speed = 60.0
+cruise_altitude = 600.0
+
+[oml.rotorcraft.masses]
+payload = 400.0
+empty_fraction = 0.38
+powerplant_specific = 450.0    # about 4.5 kW/kg electric drive installed
+energy_density = 230.0
+drive_efficiency = 0.90
+hover_time = 120.0
+cruise_range = 80000.0
+reserve_factor = 1.3

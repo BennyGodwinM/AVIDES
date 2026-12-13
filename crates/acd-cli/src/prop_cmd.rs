@@ -94,6 +94,21 @@ pub fn run(a: PropArgs) -> Result<(), String> {
             );
         }
         std::fs::write(out.join("map.csv"), m).map_err(|e| e.to_string())?;
+        let fmt = |c: &[[f64; 2]]| {
+            c.iter()
+                .map(|p| format!("[{}, {}]", p[0], p[1]))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        std::fs::write(
+            out.join("eta_curve.toml"),
+            format!(
+                "# Paste one line under [propulsion] of a propeller project.\n# Fixed pitch:\neta_curve = [{}]\n# Constant speed (variable pitch):\n# eta_curve = [{}]\n",
+                fmt(&r.eta_fixed),
+                fmt(&r.eta_constant_speed)
+            ),
+        )
+        .map_err(|e| e.to_string())?;
     }
     if a.json {
         println!(

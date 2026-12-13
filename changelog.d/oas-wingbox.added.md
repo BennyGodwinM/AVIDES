@@ -1,1 +1,0 @@
-OpenAeroStruct tool: `[tools.oas] structure = "wingbox"` uses a thin-walled wing box with spar and skin thickness variables (and `min_thickness`) instead of the tube beam, and reports the thickness distributions; the tube stays the default.

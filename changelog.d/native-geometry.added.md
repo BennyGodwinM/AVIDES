@@ -1,1 +1,0 @@
-The native optimizer handles wing-geometry design variables (aspect ratio, sweep, thickness) with the same drag, lift and wing-weight scaling and wave drag as the OpenMDAO engine (method mattingly, no drag buildup or CFD polar); it matches OpenMDAO to 1e-6 on the geometry fighter example.
