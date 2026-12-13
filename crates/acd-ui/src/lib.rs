@@ -260,7 +260,7 @@ impl App {
             let names: Vec<&str> = Tab::ALL.iter().map(|t| t.1).collect();
             macmenu::Menu::install(&names, &cc.egui_ctx)
         };
-        App {
+        let mut app = App {
             units: project.units,
             project,
             results: Vec::new(),
@@ -313,7 +313,16 @@ impl App {
             #[cfg(target_arch = "wasm32")]
             inbox: Default::default(),
             fps: std::env::var_os("ACD_UI_FPS").map(|_| (web_time::Instant::now(), 0)),
+        };
+        // Double-clicking a .avides (or .acdx, .toml) project passes its path as the first argument.
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(arg) = std::env::args_os().nth(1) {
+            let path = PathBuf::from(arg);
+            if path.is_file() {
+                app.load(path);
+            }
         }
+        app
     }
 
     /// Build a starter project from an existing AVL, OpenVSP or XFLR5 model.
@@ -405,7 +414,7 @@ impl App {
         let _ = ctx;
         #[cfg(any(windows, target_os = "macos"))]
         if let Some(p) = rfd::FileDialog::new()
-            .add_filter("Project", &["toml"])
+            .add_filter("Project", &["avides", "acdx", "toml"])
             .pick_file()
         {
             self.load(p);
@@ -423,8 +432,9 @@ impl App {
         if !as_new && !self.path_text.is_empty() {
             self.save(PathBuf::from(self.path_text.clone()));
         } else if let Some(p) = rfd::FileDialog::new()
-            .add_filter("Project", &["toml"])
-            .set_file_name("project.toml")
+            .add_filter("Project (.avides)", &["avides"])
+            .add_filter("TOML", &["toml"])
+            .set_file_name("project.avides")
             .save_file()
         {
             self.path_text = p.display().to_string();
@@ -630,7 +640,7 @@ impl App {
                 #[cfg(any(windows, target_os = "macos"))]
                 {
                     if ui.button("Open…").clicked() {
-                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["toml"]).pick_file() {
+                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["avides", "acdx", "toml"]).pick_file() {
                             self.load(p);
                         }
                     }
@@ -647,13 +657,15 @@ impl App {
                         }
                     }
                     if ui.button("Save as…").clicked() {
-                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["toml"]).set_file_name("project.toml").save_file() {
+                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["avides", "acdx", "toml"]).set_file_name("project.toml").save_file() {
                             self.save(p);
                         }
                     }
                 }
                 #[cfg(target_arch = "wasm32")]
                 {
+                    if ui.button("Open…").on_hover_text("Open a .acdx or .toml project from this device").clicked() {
+}
                     if ui.button("Open…").on_hover_text("Open an .avides (or older .acdx / .toml) project from this device").clicked() {
                         plat::web::pick(self.inbox.clone(), ui.ctx().clone(), &["avides", "acdx", "toml"]);
                     }
@@ -680,7 +692,7 @@ impl App {
                 });
             } else if !plat::WEB {
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.toml").desired_width(if touch::is_touch() { ui.available_width() - 200.0 } else { 150.0 }));
+                ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.avides").desired_width(if touch::is_touch() { ui.available_width() - 200.0 } else { 150.0 }));
                 if ui.button("Load").clicked() && !self.path_text.is_empty() {
                     self.load(PathBuf::from(self.path_text.clone()));
                 }
