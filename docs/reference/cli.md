@@ -102,6 +102,24 @@ $ acd pareto examples/fighter.toml --objectives w0,thrust --sweep 0
 :lines: 1-8
 ```
 
+(cli-acd-uncertainty)=
+### `acd uncertainty`
+
+```{literalinclude} /_generated/cli/acd-uncertainty-help.txt
+:language: text
+```
+
+Samples the project's `[uncertainty]` inputs (see [The `[uncertainty]` table](uncertainty-table.md)), solves every sample and reports
+the distribution of the minimum-mass design, the probability that each constraint drives it, the probability that a fixed design
+point stays feasible, rank-correlation and variance-share sensitivities, and a convergence check. `--robust` also finds the
+(W/S, T/W) point that meets `--reliability` at the lowest expected mass. The run is seeded: the same seed gives the same numbers on any
+number of threads. For example:
+
+```console
+$ acd uncertainty examples/uncertainty_fighter.toml --robust
+$ acd uncertainty examples/fighter.toml --presets --samples 5000 --json
+```
+
 (cli-acd-loads)=
 ### `acd loads`
 

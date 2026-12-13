@@ -45,6 +45,7 @@ pub const AREAS: &[(&str, &str)] = &[
     ("Reading the views", "buildup"),
     ("Reading the views", "surface"),
     ("Reading the views", "overview"),
+    ("Reading the views", "loads"),
     ("Constraints", "constraint"),
     ("Aerodynamics", "aero"),
     ("Propulsion", "propulsion"),
@@ -1302,6 +1303,53 @@ pub const TOPICS: &[Topic] = &[
         effect: "Reports show what was solved, including the effective aero model and constraint list after layout deltas. PDF and Excel are not implemented yet.",
         related: &["guide.quick_tour", "layout.conventional"],
         doc: RB,
+        ..E
+    },
+    // ---- Loads and structures --------------------------------------------------------
+    Topic {
+        key: "loads.vn",
+        title: "V-n diagram",
+        summary: "The load factor the airframe may see at each equivalent airspeed.",
+        equation: "n_stall = 0.5 rho0 V^2 CLmax / (W/S)\ndn_gust = Kg Ude V a / (498 (W/S))   (W/S in lb/ft2, V in kt)",
+        symbols: &[
+            ("VA", "maneuvering speed, where the stall line meets the maneuver limit"),
+            ("VB, VC, VD", "gust, design cruise and dive speed (EAS)"),
+            ("Kg", "gust alleviation factor"),
+            ("Ude", "design gust velocity (66, 50, 25 ft/s at VB, VC, VD under FAR 23)"),
+        ],
+        typical: "Limit +3.8 / -1.52 g for normal-category light aircraft, +2.5 to +3.5 g for transports, +7.5 / -3 g for fighters.",
+        effect: "The shaded polygon is the maneuver envelope; the dashed lines are the positive and negative gust load factors. The outer of the two sets the limit load factor (yellow lines), and ultimate is limit times 1.5 (red dashed). Hover the plot for the speed and load factor.",
+        pitfalls: "Report only: the sizing does not use these loads. VC defaults are your input, not a computed requirement. Speeds are equivalent airspeed (EAS), not true airspeed.",
+        source: "Raymer ch. 14 and FAR 23.333 to 23.341 as implemented in acd-core loads.rs.",
+        related: &["loads.structures", "loads.subsystems"],
+        doc: "",
+    },
+    Topic {
+        key: "loads.structures",
+        title: "Wing box and fuselage shell",
+        summary: "First-pass material the limit load needs in the wing box caps and the fuselage skin.",
+        equation: "A_cap = M_ult / (h F_tu)   (at each span station, Schrenk lift distribution)",
+        symbols: &[
+            ("M_ult", "bending moment at ultimate load"),
+            ("h", "box depth"),
+            ("F_tu", "ultimate (or yield, when it governs) strength"),
+        ],
+        effect: "Root cap area is the largest area, at the wing root; bending material is the cap volume times density; the wing box weight adds the non-optimum factor for ribs, webs and fasteners. The fuselage shell takes the larger skin thickness of bending and cabin pressure.",
+        pitfalls: "A conceptual estimate for comparing configurations, not a stress analysis. The limit load factor comes from the V-n diagram unless [structures] sets n_limit.",
+        source: "Nicolai wing box method and Schrenk distribution, as implemented in acd-core structures.rs.",
+        related: &["loads.vn"],
+        doc: "",
+        ..E
+    },
+    Topic {
+        key: "loads.subsystems",
+        title: "Subsystems summary",
+        summary: "Fuel CG travel, peak electrical and hydraulic demand, and thermal heat load.",
+        effect: "Fuel CG travel is the x location of the fuel centre of gravity from full tanks to the end of the burn, which feeds balance checks. The electrical peak is the largest phase load in kVA; the hydraulic peak is the largest flow in L/min; the heat load is the sum of the thermal sources in kW.",
+        pitfalls: "Report only, and shown only when the project has a [subsystems] table with the matching section.",
+        source: "Raymer ch. 10 and 15, Roskam Part IV, as implemented in acd-core subsystems.rs.",
+        related: &["loads.vn"],
+        doc: "",
         ..E
     },
     // ---- Reference -------------------------------------------------------------------

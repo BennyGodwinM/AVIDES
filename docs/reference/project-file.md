@@ -223,6 +223,9 @@ solver; used by `acd tools` and the Tools tab. See [Using the tools](../external
 
 Ignored by `acd`; see [The `[mdo]` table](mdo-table.md).
 
+## `[uncertainty]` (optional)
+
+Input distributions for `acd uncertainty` and the Uncertainty tab; ignored by the solver. See [The `[uncertainty]` table](uncertainty-table.md).
 ## `[oml]` (optional)
 
 Designer overrides for `acd oml`; ignored by the solver and the Python engine. Every key is optional and unknown keys are
