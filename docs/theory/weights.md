@@ -55,5 +55,44 @@ the class, and treat a large spread as information about how far outside the dat
 example [Compare weight models and layouts](../examples/short/layouts-and-weights.md).
 :::
 
+## Structures as a weight model
+
+With `[structures] use_in_sizing = true` the wing box and fuselage shell of the first-pass
+structures module (spar cap bending material from a Schrenk load, plus a thin pressure and bending
+shell; {cite:t}`nicolai2010`, Chapter 19) replace the statistical wing and fuselage structural mass
+inside the closure. It works on top of any `[weight_model]`.
+
+The wing area is $S = W_0 g/(W/S)$ and the limit load factor is `n_limit` or, from `[loads]`, the
+positive limit of the V-n diagram (maneuver or gust, evaluated at the current weight and the clean
+$C_{L,\max}$). With $W_b$ and $W_f$ the box and shell masses, times the `[technology]`
+`structure_factor`, the empty mass changes by
+
+$$
+\Delta(W_0) = W_b + W_f - W_0\,(c_w g/(W/S) + f_f),
+$$
+
+with $c_w$ the `wing_mass_per_area` (layout factor applied) and $f_f$ the `fuselage_statistical_fraction`
+(taken only when a fuselage is sized). The closure is then
+$W_0 = W_\text{payload} / (1 - f_\text{fuel} - \ldots - W_e/W_0 - g_m \Delta/W_0)$, iterated like
+the statistical models. For `simple` this swaps the wing term for the box and the fixed fraction
+for itself minus $f_f$ plus the shell. For `raymer` and `roskam`, which give only a total, the same
+$\Delta$ is added to the regression, so the wing the regression is assumed to carry is the simple
+wing estimate, which is a modelling choice and not a result of the books.
+
+:::{admonition} First-pass limits
+:class: warning
+The box is spar cap bending material only (times `wing_non_optimum_factor`) and the shell is a thin
+cylinder: no buckling or compression knockdown, no torsion or shear-web sizing, one load case, no
+concentrated masses, and no coupling to the planform in `geometry` (it uses the `[structures]`
+aspect ratio and taper). Expect it to come out light until the non-optimum factors are calibrated
+against your own data. For `examples/structures_light.toml` replaced by
+`examples/structures_sizing_light.toml` the takeoff weight falls by about a third, mostly because
+the placeholder wing of 12 kg/m² is replaced by a bending-only box. Treat it as a first
+consistency check of loads against weight, not as a weight prediction.
+:::
+
+The OpenMDAO engine mirrors this with complex-step safe arithmetic (`python/acd_mdo/structures.py`),
+so gradients through the closure are exact; the two engines agree to the closure tolerance.
+
 Selecting a model in the app: **Weight model** in the sidebar (with a class picker for Raymer and
 Roskam) or the **weights** section of the Editor.

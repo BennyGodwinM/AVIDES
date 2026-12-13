@@ -28,7 +28,8 @@ def _load(path):
 def _rel(p):
     # Statistical weight models: the Rust fixed-point iteration stops at 1e-9; Python solves the
     # closure to machine precision. Everything else is the same arithmetic.
-    return 1e-12 if p["weight_model"]["kind"] == "simple" else 1e-8
+    # The structures weight model closes the weight iteratively too.
+    return 1e-12 if p["weight_model"]["kind"] == "simple" and not p.get("structures_sizing") else 1e-8
 
 
 def test_fixtures_cover_every_example_method_layout_and_weight_model():

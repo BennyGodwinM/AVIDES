@@ -283,6 +283,10 @@ check. `--class` takes a snake_case class id (for example `jet_fighter`, `ga_twi
 `airframe.vsp3` for OpenVSP; what was and was not checked for each is in
 [Layout and OML](../workflow/layout-and-oml.md#exports).
 
+:::{admonition} Versioning
+`acd snapshot` (save, list, show, restore, delete, rename, tag, resolve) and `acd diff` are described on [Versions and comparison](../workflow/versions.md).
+:::
+
 (cli-acd-mdo)=
 ## `acd-mdo`
 
