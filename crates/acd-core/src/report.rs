@@ -241,6 +241,98 @@ fn buildup_html(b: &crate::component_weights::Buildup, empty_kg: f64) -> String 
     h
 }
 
+/// Survivability and stores sections (report only; neither feeds the sizing).
+fn military_html(p: &Project, s: &Solution) -> String {
+    let mut h = String::new();
+    if let Some(sv) = &p.survivability {
+        let e = crate::survivability::estimate(sv, &p.stores);
+        let _ = write!(h, "<h2>Survivability (first look)</h2><p>Radar {} GHz, simple-shape sum, not fed to sizing. Detection range scales as sigma^(1/4) from {} m2 at {} km.</p><table><tr><th>Contributor</th><th>Peak (m2)</th><th>Peak (dBsm)</th></tr>", sv.frequency_ghz, sv.reference_rcs_m2, sv.reference_range_km);
+        for c in &e.contributors {
+            let _ = write!(
+                h,
+                "<tr><td>{}</td><td>{:.3}</td><td>{:.1}</td></tr>",
+                esc(&c.name),
+                c.peak_m2,
+                c.peak_dbsm
+            );
+        }
+        h.push_str("</table><table><tr><th>Aspect</th><th>RCS (m2)</th><th>dBsm</th><th>Detection range (km)</th></tr>");
+        for r in &e.summaries {
+            let _ = write!(
+                h,
+                "<tr><td>{}</td><td>{:.3}</td><td>{:.1}</td><td>{:.1}</td></tr>",
+                esc(&r.label),
+                r.rcs_m2,
+                r.dbsm,
+                r.detection_range_km
+            );
+        }
+        h.push_str("</table>");
+        if let Some(i) = &e.ir {
+            let _ = write!(h, "<p>IR {}: nozzle {:.1} W/sr, plume {:.1} W/sr, total {:.1} W/sr, detection range {:.1} km (R ~ I^(1/2)).</p>", esc(&i.band), i.nozzle_w_sr, i.plume_w_sr, i.total_w_sr, i.detection_range_km);
+        }
+    }
+    if !p.stores.is_empty() {
+        let o = p.store_opts();
+        let r = crate::stores::size(&p.stores, &o);
+        h.push_str("<h2>Stores and weapons bay</h2><table><tr><th>Store</th><th>Count</th><th>Mass each (kg)</th><th>Length (m)</th><th>Diameter (m)</th><th>Carriage</th></tr>");
+        for st in &p.stores {
+            let _ = write!(h, "<tr><td>{}</td><td>{}</td><td>{:.1}</td><td>{:.2}</td><td>{:.3}</td><td>{:?}</td></tr>", esc(&st.name), st.count, st.mass.0, st.length.0, st.diameter.0, st.carriage);
+        }
+        let _ = write!(
+            h,
+            "</table><p>Total store mass {:.0} kg (internal {:.0}, external {:.0}).",
+            r.total_mass, r.internal_mass, r.external_mass
+        );
+        if r.internal_count > 0 {
+            let _ = write!(
+                h,
+                " Internal bay {:.2} m long x {:.2} m wide x {:.2} m high, {:.2} m3.",
+                r.bay_length, r.bay_width, r.bay_height, r.bay_volume
+            );
+        }
+        if r.external_count > 0 {
+            let _ = write!(h, " External drag area {:.3} m2", r.external_drag_area);
+            if let Some(d) = &s.design {
+                let _ = write!(
+                    h,
+                    ", delta CD0 {:.4} on {:.1} m2 of wing",
+                    r.delta_cd0(d.wing_area),
+                    d.wing_area
+                );
+            }
+            h.push('.');
+        }
+        h.push_str(" Report only: masses.payload and the aero polar are what the sizing uses.</p>");
+    }
+    h
+}
+
+/// "Static stability" section: tail sizing, neutral point, static margin, derivatives, checks.
+fn stability_html(s: &crate::stability::StabilityReport) -> String {
+    let mut h = String::from("<h2>Static stability (design level)</h2><table>");
+    for (k, v) in s.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+    for c in &s.checks {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+            esc(&c.note),
+            esc(&c.name),
+            c.value,
+            c.range_text(),
+            c.status_text()
+        );
+    }
+    h.push_str("</table>");
+    for n in &s.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
 pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
     let mut h = String::new();
     let _ = write!(h, "<!doctype html><meta charset='utf-8'><title>{0}</title><style>body{{font:14px/1.4 sans-serif;max-width:900px;margin:24px auto;padding:0 12px}}table{{border-collapse:collapse;margin:8px 0}}td,th{{border:1px solid #ccc;padding:3px 8px;text-align:right}}th:first-child,td:first-child{{text-align:left}}h2{{margin-top:22px;border-bottom:1px solid #ddd}}</style><h1>{0}</h1>", esc(&s.name));
@@ -278,6 +370,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             if let Some(b) = &s.component_weights {
                 h.push_str(&buildup_html(b, d.sized.empty));
             }
+            if let Some(st) = &s.stability {
+                h.push_str(&stability_html(st));
+            }
             h.push_str("<h2>Mission</h2><table><tr><th>Segment</th><th>Wf/Wi</th><th>L/D</th></tr>");
             for sg in &d.sized.mission.segments {
                 let _ = write!(h, "<tr><td>{}</td><td>{:.4}</td><td>{}</td></tr>", esc(&sg.name), sg.fraction, sg.l_over_d.map_or("-".into(), |v| format!("{v:.1}")));
@@ -295,6 +390,20 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             h.push_str("</table>");
         }
+    }
+    h.push_str(&military_html(p, s));
+    let trace = crate::requirements::trace(p);
+    if !trace.is_empty() {
+        h.push_str("<h2>Requirements traceability</h2><table><tr><th>Constraint</th><th>Requirement</th><th>Source</th><th>Basis</th></tr>");
+        for t in &trace {
+            let req = if t.requirement.is_empty() {
+                t.kind.replace('_', " ")
+            } else {
+                t.requirement.clone()
+            };
+            let _ = write!(h, "<tr><td>{}</td><td style='text-align:left'>{}</td><td style='text-align:left'>{}</td><td style='text-align:left'>{}</td></tr>", esc(&t.constraint), esc(&req), esc(&t.source), t.basis);
+        }
+        h.push_str("</table><p><i>Basis: spec = value printed in the cited specification; derived = restated from spec values; program = defined by the program; regulation = named in the constraint; user = no citation.</i></p>");
     }
     h
 }

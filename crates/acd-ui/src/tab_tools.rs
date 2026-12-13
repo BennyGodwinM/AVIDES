@@ -136,6 +136,9 @@ fn title(id: ToolId) -> &'static str {
         ToolId::Mystran => "MYSTRAN (NASTRAN-style FE)",
         ToolId::Calculix => "CalculiX (FE)",
         ToolId::Su2 => "SU2 (CFD, Gmsh mesh)",
+        ToolId::Avl => "AVL (vortex lattice, stability)",
+        ToolId::Xfoil => "XFOIL (airfoil polar)",
+        ToolId::Openvsp => "OpenVSP (geometry, wetted area)",
     }
 }
 
