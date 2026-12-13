@@ -1,0 +1,535 @@
+{
+ "source": "supersonic_fighter.toml",
+ "project": {
+  "aero": {
+   "cd0": 0.02,
+   "cl_max_clean": 1.6,
+   "cl_max_landing": 2.4,
+   "cl_max_takeoff": 2.0,
+   "delta_cd0_takeoff": 0.012,
+   "k1": 0.12,
+   "k2": 0.0
+  },
+  "aero_buildup": null,
+  "aero_cfd": null,
+  "constraints": [
+   {
+    "altitude": 0.0,
+    "beta": 1.0,
+    "cdr": 0.0,
+    "distance": 457.20000000000005,
+    "liftoff_speed_factor": 1.2,
+    "mu": 0.04,
+    "name": "Takeoff 1500 ft",
+    "rotation_time": 3.0,
+    "type": "takeoff_roll"
+   },
+   {
+    "altitude": 0.0,
+    "beta": 0.7,
+    "cdr": 0.0,
+    "decel_g": 0.4,
+    "distance": 762.0,
+    "name": "Landing 2500 ft",
+    "touchdown_speed_factor": 1.15,
+    "type": "landing_roll"
+   },
+   {
+    "altitude": 0.0,
+    "beta": 0.8,
+    "cdr": 0.0,
+    "name": "Stall 110 kt",
+    "speed": 56.588888888888896,
+    "type": "stall"
+   },
+   {
+    "altitude": 9144.0,
+    "beta": 0.85,
+    "cdr": 0.004,
+    "mach": 1.2,
+    "name": "Supercruise-ish Mach 1.2 at 30k",
+    "speed": null,
+    "type": "cruise"
+   },
+   {
+    "altitude": 4572.0,
+    "beta": 0.85,
+    "cdr": 0.004,
+    "mach": 0.9,
+    "n": 4.0,
+    "name": "Sustained 4g turn M0.9 at 15k",
+    "speed": null,
+    "type": "turn"
+   },
+   {
+    "altitude": 4572.0,
+    "beta": 0.85,
+    "cdr": 0.0,
+    "mach": 0.9,
+    "n": 1.0,
+    "name": "Ps 500 ft/s M0.9 at 15k",
+    "ps": 152.4,
+    "speed": null,
+    "type": "specific_excess_power"
+   },
+   {
+    "altitude": 15240.0,
+    "beta": 0.7,
+    "cdr": 0.0,
+    "mach": 0.9,
+    "name": "Service ceiling 50k",
+    "rate": 0.508,
+    "speed": null,
+    "type": "climb"
+   }
+  ],
+  "layout": {
+   "kind": "conventional",
+   "lift_system": "none"
+  },
+  "masses": {
+   "engine_specific": 8.0,
+   "fixed_fraction": 0.22,
+   "fuel_reserve_factor": 1.06,
+   "payload": 1800.0,
+   "wing_mass_per_area": 32.0
+  },
+  "method": "mattingly",
+  "mission": [
+   {
+    "fraction": 0.97,
+    "name": "Start, taxi, takeoff",
+    "type": "fixed"
+   },
+   {
+    "fraction": 0.985,
+    "name": "Climb",
+    "type": "fixed"
+   },
+   {
+    "altitude": 10668.0,
+    "mach": 0.85,
+    "name": "Cruise out",
+    "range": 463000.0,
+    "sfc": 0.00025,
+    "speed": null,
+    "type": "cruise"
+   },
+   {
+    "endurance": 1200.0,
+    "name": "Loiter",
+    "sfc": 0.00022222222222222223,
+    "type": "loiter"
+   },
+   {
+    "altitude": 10668.0,
+    "mach": 0.85,
+    "name": "Cruise back",
+    "range": 463000.0,
+    "sfc": 0.00025,
+    "speed": null,
+    "type": "cruise"
+   },
+   {
+    "fraction": 0.995,
+    "name": "Descent, landing",
+    "type": "fixed"
+   }
+  ],
+  "name": "Lightweight supersonic fighter (example)",
+  "objective": "takeoff_weight",
+  "propulsion": {
+   "kind": "low_bypass_max",
+   "throttle_ratio": 1.0
+  },
+  "stability": {
+   "aileron_chord_ratio": 0.0,
+   "aileron_deflection_deg": 20.0,
+   "aileron_span_inner": 0.5,
+   "aileron_span_outer": 0.9,
+   "aspect_ratio": 3.2,
+   "cg_mac": 0.29,
+   "class": "jet_fighter",
+   "dihedral_deg": 3.0,
+   "elevator_chord_ratio": 0.0,
+   "fuselage_diameter_m": 0.0,
+   "fuselage_length_m": 0.0,
+   "htail_aspect_ratio": 4.0,
+   "htail_volume": 0.0,
+   "mach": 0.85,
+   "rudder_chord_ratio": 0.0,
+   "sweep_quarter_deg": 40.0,
+   "tail_arm_fuselage_frac": 0.6,
+   "tail_control_span": 0.9,
+   "tail_efficiency": 0.9,
+   "tail_sweep_quarter_deg": 10.0,
+   "tail_taper": 0.5,
+   "taper": 0.25,
+   "vtail_aspect_ratio": 1.5,
+   "vtail_volume": 0.0,
+   "wing_ac_mac": 0.25
+  },
+  "supersonic": {
+   "cd_friction": 0.0118,
+   "cd_leaks_protuberances": 0.0006,
+   "cd_misc": 0.0005,
+   "decay_coeff": 0.386,
+   "ewd": 2.0,
+   "inlet_capture_area": 0.25,
+   "mach": [
+    0.8,
+    0.9,
+    1.0,
+    1.05,
+    1.2,
+    1.4,
+    1.6,
+    1.8,
+    2.0,
+    2.2
+   ],
+   "mach_dd": 0.9,
+   "ref_area": null,
+   "section": [
+    {
+     "area": 0.0,
+     "station": 0.0
+    },
+    {
+     "area": 0.12,
+     "station": 1.0
+    },
+    {
+     "area": 0.45,
+     "station": 2.0
+    },
+    {
+     "area": 0.85,
+     "station": 3.0
+    },
+    {
+     "area": 1.2,
+     "station": 4.0
+    },
+    {
+     "area": 1.45,
+     "station": 5.0
+    },
+    {
+     "area": 1.8,
+     "station": 6.0
+    },
+    {
+     "area": 1.95,
+     "station": 7.0
+    },
+    {
+     "area": 1.85,
+     "station": 8.0
+    },
+    {
+     "area": 1.6,
+     "station": 9.0
+    },
+    {
+     "area": 1.45,
+     "station": 10.0
+    },
+    {
+     "area": 1.0,
+     "station": 11.0
+    },
+    {
+     "area": 0.6,
+     "station": 12.0
+    },
+    {
+     "area": 0.35,
+     "station": 13.0
+    }
+   ],
+   "sweep_le_deg": 45.0
+  },
+  "sweep": {
+   "loading_max": null,
+   "n_loading": 100,
+   "n_ws": 400,
+   "ws_max": 5745.631077640301,
+   "ws_min": 1915.2103592134335
+  },
+  "units": "imperial",
+  "weight_model": {
+   "kind": "simple"
+  }
+ },
+ "design": {
+  "ws": 3414.639280756738,
+  "loading": 0.883447902925693,
+  "objective": 4426.846815490791,
+  "w0": 4426.846815490791,
+  "empty": 1869.6042472606653,
+  "fuel": 757.2425682301265,
+  "active": [
+   "Takeoff 1500 ft"
+  ]
+ },
+ "constraint_names": [
+  "Takeoff 1500 ft",
+  "Supercruise-ish Mach 1.2 at 30k",
+  "Sustained 4g turn M0.9 at 15k",
+  "Ps 500 ft/s M0.9 at 15k",
+  "Service ceiling 50k"
+ ],
+ "wing_loading_limits": [
+  [
+   "Landing 2500 ft",
+   9492.689035721636
+  ],
+  [
+   "Stall 110 kt",
+   3922.820431496241
+  ]
+ ],
+ "curve": [
+  {
+   "ws": 1915.2103592134335,
+   "required": 0.9645917816837515,
+   "per_constraint": [
+    0.4845403990857037,
+    0.5797114451489082,
+    0.5958916561211571,
+    0.9645917816837515,
+    0.45011233067884565
+   ],
+   "objective": 6283.833988946982
+  },
+  {
+   "ws": 2015.842443037133,
+   "required": 0.9442913822284635,
+   "per_constraint": [
+    0.5079398854222518,
+    0.5516153498389474,
+    0.5763920547064002,
+    0.9442913822284635,
+    0.4370527841037218
+   ],
+   "objective": 5960.558919443112
+  },
+  {
+   "ws": 2116.4745268608326,
+   "required": 0.9259526627681456,
+   "per_constraint": [
+    0.5318172911742848,
+    0.5262321567977225,
+    0.5592464692856072,
+    0.9259526627681456,
+    0.42567717140266137
+   ],
+   "objective": 5696.600311004587
+  },
+  {
+   "ws": 2217.1066106845324,
+   "required": 0.9093085076691997,
+   "per_constraint": [
+    0.556171836770773,
+    0.5031924588791844,
+    0.5441343610984608,
+    0.9093085076691997,
+    0.41575619673492525
+   ],
+   "objective": 5477.185858452579
+  },
+  {
+   "ws": 2317.738694508232,
+   "required": 0.894138192037233,
+   "per_constraint": [
+    0.5810038481455932,
+    0.4821910049372243,
+    0.5307908602716895,
+    0.894138192037233,
+    0.40710038672694115
+   ],
+   "objective": 5292.072903485369
+  },
+  {
+   "ws": 2418.3707783319314,
+   "required": 0.8802577297712155,
+   "per_constraint": [
+    0.6063145841976262,
+    0.46297335168232423,
+    0.5189951834840573,
+    0.8802577297712155,
+    0.39955180510537364
+   ],
+   "objective": 5133.935904475584
+  },
+  {
+   "ws": 2519.002862155631,
+   "required": 0.8675125351412228,
+   "per_constraint": [
+    0.6321061040167141,
+    0.4453257150220224,
+    0.5085618278596546,
+    0.8675125351412228,
+    0.3929777532915893
+   ],
+   "objective": 4997.39697905916
+  },
+  {
+   "ws": 2619.634945979331,
+   "required": 0.8557717757790817,
+   "per_constraint": [
+    0.6583811637134448,
+    0.42906716053819144,
+    0.499333794556674,
+    0.8557717757790817,
+    0.3872659229288958
+   ],
+   "objective": 4878.418969165064
+  },
+  {
+   "ws": 2720.2670298030307,
+   "required": 0.8449239790834306,
+   "per_constraint": [
+    0.6851431355896216,
+    0.4140435273718174,
+    0.4911773164534813,
+    0.8449239790834306,
+    0.3823206243584581
+   ],
+   "objective": 4773.91215088067
+  },
+  {
+   "ws": 2820.89911362673,
+   "required": 0.8348735790411447,
+   "per_constraint": [
+    0.7123959443852345,
+    0.4001226526551107,
+    0.4839777143343268,
+    0.8348735790411447,
+    0.37805982236193125
+   ],
+   "objective": 4681.471713292504
+  },
+  {
+   "ws": 2921.5311974504298,
+   "required": 0.8255381767167624,
+   "per_constraint": [
+    0.740144016736982,
+    0.3871905829096613,
+    0.4776361094766569,
+    0.8255381767167624,
+    0.3744127845268089
+   ],
+   "objective": 4599.197942590768
+  },
+  {
+   "ws": 3022.163281274129,
+   "required": 0.8168463480637471,
+   "per_constraint": [
+    0.7683922409766072,
+    0.37514854236246326,
+    0.47206679302462695,
+    0.8168463480637471,
+    0.3713181994405793
+   ],
+   "objective": 4525.570229811124
+  },
+  {
+   "ws": 3122.795365097829,
+   "required": 0.8087358755954502,
+   "per_constraint": [
+    0.7971459351115543,
+    0.36391048743805343,
+    0.4671951039942596,
+    0.8087358755954502,
+    0.36872265873205384
+   ],
+   "objective": 4459.356999468272
+  },
+  {
+   "ws": 3223.4274489215286,
+   "required": 0.8264108213503731,
+   "per_constraint": [
+    0.8264108213503731,
+    0.3534011193280666,
+    0.46295570475756076,
+    0.8011523112885441,
+    0.36657942344732897
+   ],
+   "objective": 4433.76591934777
+  },
+  {
+   "ws": 3324.0595327452284,
+   "required": 0.8561930059181336,
+   "per_constraint": [
+    0.8561930059181336,
+    0.3435542575638307,
+    0.45929116977305906,
+    0.7940478005251353,
+    0.36484741450505237
+   ],
+   "objective": 4428.36082953518
+  },
+  {
+   "ws": 3424.6916165689277,
+   "required": 0.8864989631920153,
+   "per_constraint": [
+    0.8864989631920153,
+    0.33431150033731416,
+    0.4561508231311328,
+    0.7873801133805396,
+    0.3634903811401361
+   ],
+   "objective": 4426.865030952144
+  },
+  {
+   "ws": 3525.3237003926274,
+   "required": 0.9173355234014575,
+   "per_constraint": [
+    0.9173355234014575,
+    0.3256211142728232,
+    0.4534897751963504,
+    0.7811118418252304,
+    0.362476211770547
+   ],
+   "objective": 4429.0077936733605
+  },
+  {
+   "ws": 3625.9557842163267,
+   "required": 0.9487098632998582,
+   "per_constraint": [
+    0.9487098632998582,
+    0.3174371090734102,
+    0.4512681196676888,
+    0.7752097306083552,
+    0.36177635961824534
+   ],
+   "objective": 4434.5667681134755
+  },
+  {
+   "ws": 3726.5878680400265,
+   "required": 0.9806294993393844,
+   "per_constraint": [
+    0.9806294993393844,
+    0.3097184620957353,
+    0.44945026073336786,
+    0.7696441165534306,
+    0.3613653613926737
+   ],
+   "objective": 4443.360469122367
+  },
+  {
+   "ws": 3827.2199518637262,
+   "required": 1.0131022829767016,
+   "per_constraint": [
+    1.0131022829767016,
+    0.30242846525808387,
+    0.4480043463755467,
+    0.7643884563122556,
+    0.36122043190803166
+   ],
+   "objective": 4455.242330903993
+  }
+ ]
+}
