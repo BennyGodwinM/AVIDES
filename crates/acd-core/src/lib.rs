@@ -8,6 +8,7 @@ pub mod constraints;
 pub mod cost;
 pub mod layout;
 pub mod library;
+pub mod loads;
 pub mod methods;
 pub mod mission;
 pub mod pareto;
