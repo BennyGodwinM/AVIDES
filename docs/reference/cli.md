@@ -292,12 +292,13 @@ Sizes the project and prints a report-only screening of mission fuel and CO2 (al
 ### `acd import`
 
 ```
-acd import <file> [--out project.toml] [--scale <metres per file unit>]
+acd import <file> [--out project.toml] [--scale <metres per file unit>] [--airframe airframe.json]
 ```
 
-Reads an AVL (`.avl`), OpenVSP (`.vsp3`) or XFLR5 plane (`.xml`) model and writes a starter project (placeholder
+Reads an AVL (`.avl`), OpenVSP (`.vsp3`), XFLR5 plane (`.xml`) or CPACS (`.cpacs`, or an `.xml` with a `<cpacs>` root) model and writes a starter project (placeholder
 sizing, `[tools.inputs]` and `[stability]` filled from the geometry); without `--out` it prints the project. Notes on
-what was ignored go to stderr. The OpenVSP and XFLR5 importers are experimental. See
+what was ignored go to stderr. The OpenVSP, XFLR5 and CPACS importers are experimental. For CPACS, `--airframe FILE` also writes the file's wings and
+fuselages as an acd airframe model (JSON; the same data `acd_oml::import::cpacs::airframe` returns). See
 [Import an existing model](../workflow/import.md).
 
 (cli-acd-oml)=
@@ -312,15 +313,15 @@ acd oml <project.toml> --out DIR [--class C] [--formats stl,step,step-smooth,ste
 ```
 
 Solves the project, lays out an airframe from the result (wing, tails, fuselage, engines, gear, balance, area rule) and
-writes the model files into `DIR`. `--formats` picks from the available model formats (`stl`, `step`, `step-smooth`, `iges`, `svg`, `vsp3`, `vspscript`, plus the report
+writes the model files into `DIR`. `--formats` picks from the available model formats (`stl`, `step`, `step-smooth`, `iges`, `svg`, `vsp3`, `cpacs`, `vspscript`, plus the report
 formats `json` and `md`); the default is all of them. `oml-report.json` and `oml-report.md` are always written and hold
 every parameter with its source, the notes, the centre-of-gravity cases, static margin, gear, fuel volume and area-rule
 check. `--class` takes a snake_case class id (for example `jet_fighter`, `ga_twin`, `uav_male`) and wins over `[oml] class`.
 `step-united` is opt-in (not in the default set): it fuses the `step-smooth` solids into `airframe_united.step` with OpenCASCADE through
 `tools/occ/unite.py`, which needs Python with `pip install cadquery-ocp` (`ACD_PYTHON` selects the interpreter, `ACD_OCC_TOOLS` the `tools/occ` folder); without them
 it prints a message and is skipped. `--guided` also prints the parameter walkthrough. Layout overrides go in the project's [`[oml]` table](oml-table.md).
-`step-smooth` writes `airframe_smooth.step` (B-spline and analytic surfaces instead of triangles) and `vsp3` writes
-`airframe.vsp3` for OpenVSP; what was and was not checked for each is in
+`step-smooth` writes `airframe_smooth.step` (B-spline and analytic surfaces instead of triangles), `vsp3` writes
+`airframe.vsp3` for OpenVSP and `cpacs` writes `airframe.cpacs.xml` (CPACS 3.4); what was and was not checked for each is in
 [Layout and OML](../workflow/layout-and-oml.md#exports).
 
 :::{admonition} Versioning

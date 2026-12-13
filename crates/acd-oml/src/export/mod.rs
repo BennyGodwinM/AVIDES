@@ -1,4 +1,5 @@
 //! Exports from the airframe model. Each format lives in its own module.
+pub mod cpacs;
 pub mod iges;
 pub mod step;
 pub mod step_smooth;

@@ -2,6 +2,7 @@ use acd_core::library::{self, AircraftClass, Basis, Params};
 use acd_core::report::{curve_csv, html, surface_csv};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::{solve, Project};
+mod cpacs_import;
 mod fleet_cmd;
 mod oml_cmd;
 mod pareto_cmd;
@@ -262,9 +263,9 @@ enum Cmd {
     Diff(versions_cmd::DiffArgs),
     /// Historical aircraft database: list, stats, regress, and check a design against it.
     Fleet(fleet_cmd::FleetArgs),
-    /// Import an AVL (.avl), OpenVSP (.vsp3) or XFLR5 plane (.xml) model as a starter project.
+    /// Import an AVL (.avl), OpenVSP (.vsp3), XFLR5 plane (.xml) or CPACS (.cpacs, or .xml with a <cpacs> root) model as a starter project.
     Import {
-        /// Model file: .avl, .vsp3 or XFLR5 plane .xml.
+        /// Model file: .avl, .vsp3, XFLR5 plane .xml or CPACS (.cpacs, or .xml with a <cpacs> root).
         file: PathBuf,
         /// Write the starter project here (default: print to stdout).
         #[arg(long)]
@@ -272,6 +273,9 @@ enum Cmd {
         /// Multiply lengths by this factor to get metres (e.g. 0.3048 for a model in feet).
         #[arg(long, default_value_t = 1.0)]
         scale: f64,
+        /// CPACS only: also write the wings and fuselages as an acd airframe model (JSON) here.
+        #[arg(long)]
+        airframe: Option<PathBuf>,
     },
     /// Design an airframe (outer mold line) from the solved project and write model files and a report.
     Oml(oml_cmd::OmlArgs),
@@ -302,11 +306,50 @@ enum Cmd {
     Engine(acd_mdo::cli::EngineArgs),
 }
 
-fn import_cmd(file: &std::path::Path, out: Option<PathBuf>, scale: f64) -> Result<(), String> {
+fn import_cmd(
+    file: &std::path::Path,
+    out: Option<PathBuf>,
+    scale: f64,
+    airframe: Option<PathBuf>,
+) -> Result<(), String> {
     if !(scale.is_finite() && scale > 0.0) {
         return Err("--scale must be a positive number".into());
     }
-    let mut m = acd_tools::import::import_file(file).map_err(|e| e.to_string())?;
+    let name = file.to_string_lossy().to_ascii_lowercase();
+    let bytes = fs::read(file).map_err(|e| format!("cannot read {}: {e}", file.display()))?;
+    let text = String::from_utf8_lossy(&bytes);
+    let is_cpacs =
+        name.ends_with(".cpacs") || (name.ends_with(".xml") && cpacs_import::is_cpacs(&text));
+    let mut m = if is_cpacs {
+        let (mut af, m) = cpacs_import::read(&text)?;
+        if let Some(p) = &airframe {
+            for s in &mut af.surfaces {
+                s.root_le = s.root_le.map(|v| v * scale);
+                for q in &mut s.sections {
+                    for v in [&mut q.y, &mut q.chord, &mut q.x_le, &mut q.z] {
+                        *v *= scale;
+                    }
+                }
+            }
+            for b in &mut af.bodies {
+                b.y *= scale;
+                for q in &mut b.sections {
+                    for v in [&mut q.x, &mut q.width, &mut q.height, &mut q.zc] {
+                        *v *= scale;
+                    }
+                }
+            }
+            let json = serde_json::to_string_pretty(&af).map_err(|e| e.to_string())?;
+            fs::write(p, json).map_err(|e| format!("cannot write {}: {e}", p.display()))?;
+            eprintln!("wrote {}", p.display());
+        }
+        m
+    } else {
+        if airframe.is_some() {
+            return Err("--airframe is for CPACS files only".into());
+        }
+        acd_tools::import::import_text(&file.to_string_lossy(), &text).map_err(|e| e.to_string())?
+    };
     m.scale_lengths(scale);
     let text = acd_tools::import::to_project_toml(&m);
     // the file must load as a project before it is offered
@@ -748,7 +791,12 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Diff(a) => versions_cmd::run_diff(a),
         Cmd::Prop(a) => prop_cmd::run(a),
         Cmd::PropPolars(a) => prop_cmd::run_polars(a),
-        Cmd::Import { file, out, scale } => import_cmd(&file, out, scale),
+        Cmd::Import {
+            file,
+            out,
+            scale,
+            airframe,
+        } => import_cmd(&file, out, scale, airframe),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Analyze(a) => acd_mdo::cli::run_analyze(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
