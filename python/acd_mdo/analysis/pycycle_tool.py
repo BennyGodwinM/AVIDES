@@ -11,7 +11,7 @@ no inlet or nozzle installation losses beyond the cycle's own pressure recovery 
 
 Options (``[tools.pycycle]``): ``opr`` (13.5), ``t4_k`` (1317, turbine inlet total temperature), ``comp_eff``
 (0.83), ``turb_eff`` (0.86), ``nozzle_cv`` (0.99), ``burner_dp`` (0.03), ``nmech_limit`` (1.03),
-``altitudes_m`` and ``machs`` (the grid), ``design_thrust_n`` (default: the sized installed thrust).
+``altitudes_m`` and ``machs`` (the grid; a full default run takes about a minute), ``design_thrust_n`` (default: the sized installed thrust).
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ def options(p: dict) -> dict:
         "nmech_limit": number("tools.pycycle", t, "nmech_limit", 1.03, 1.0, 1.15),
         "design_thrust_n": None if "design_thrust_n" not in t else number("tools.pycycle", t, "design_thrust_n", 0.0, 100.0),
     }
-    for k, d in (("altitudes_m", [0.0, 3000.0, 6000.0, 9000.0, 11000.0, 13000.0]), ("machs", [0.0, 0.3, 0.6, 0.85])):
+    for k, d in (("altitudes_m", [0.0, 3000.0, 6000.0, 9000.0]), ("machs", [0.0, 0.3, 0.6, 0.85])):
         v = t.get(k, d)
         if not isinstance(v, list) or not v or not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v):
             raise ToolError(f"[tools.pycycle] {k} must be a list of numbers")
@@ -52,7 +52,7 @@ def options(p: dict) -> dict:
     return o
 
 
-def _cycle_classes(om, pyc):
+def _cycle_classes(om, pyc, o):
     class Turbojet(pyc.Cycle):
         def setup(self):
             self.options["thermo_method"] = "TABULAR"
@@ -98,7 +98,9 @@ def _cycle_classes(om, pyc):
             self.connect("balance.FAR", "burner.Fl_I:FAR")
             self.connect("burner.Fl_O:tot:T", "balance.lhs:FAR")
             n = self.nonlinear_solver = om.NewtonSolver()
-            n.options.update({"atol": 1e-6, "rtol": 1e-6, "iprint": -1, "maxiter": 30, "solve_subsystems": True, "max_sub_solves": 100, "reraise_child_analysiserror": False})
+            n.options.update(
+                {"atol": 1e-6, "rtol": 1e-6, "iprint": -1, "maxiter": 30, "solve_subsystems": True, "max_sub_solves": 100, "reraise_child_analysiserror": False}
+            )
             self.linear_solver = om.DirectSolver()
             super().setup()
 
@@ -110,8 +112,8 @@ def _cycle_classes(om, pyc):
             self.set_input_defaults("DESIGN.comp.MN", 0.020)
             self.set_input_defaults("DESIGN.burner.MN", 0.020)
             self.set_input_defaults("DESIGN.turb.MN", 0.4)
-            self.pyc_add_cycle_param("burner.dPqP", 0.03)
-            self.pyc_add_cycle_param("nozz.Cv", 0.99)
+            self.pyc_add_cycle_param("burner.dPqP", o["burner_dp"])
+            self.pyc_add_cycle_param("nozz.Cv", o["nozzle_cv"])
             self.pyc_add_pnt("OD", Turbojet(design=False))
             self.set_input_defaults("OD.fc.MN", 1e-6)
             self.set_input_defaults("OD.fc.alt", 0.0, units="m")
@@ -159,7 +161,7 @@ def run(p: dict, design: dict | None = None) -> dict:
         raise ToolError("the pyCycle turbojet deck is for jet engines; this project has a propeller (turboshaft decks are not available yet)")
     thrust = o["design_thrust_n"] or float(design["installed"])
     prob = om.Problem(reports=False)
-    prob.model = _cycle_classes(om, pyc)()
+    prob.model = _cycle_classes(om, pyc, o)()
     prob.setup(check=False)
     prob.set_val("DESIGN.fc.alt", 0.0, units="ft")
     prob.set_val("DESIGN.fc.MN", 1e-6)
@@ -168,7 +170,6 @@ def run(p: dict, design: dict | None = None) -> dict:
     prob.set_val("DESIGN.comp.PR", o["opr"])
     prob.set_val("DESIGN.comp.eff", o["comp_eff"])
     prob.set_val("DESIGN.turb.eff", o["turb_eff"])
-    prob.set_val("DESIGN.burner.dPqP", o["burner_dp"]) if False else None
     w0 = thrust / LBF / 11800.0 * 168.45  # mass flow guess scales with thrust (lbm/s)
     prob["DESIGN.balance.FAR"] = 0.0175
     prob["DESIGN.balance.W"] = w0
@@ -246,8 +247,14 @@ def run(p: dict, design: dict | None = None) -> dict:
                 continue  # keep `good` and `cur` at the last converged state
             cur = (h, m)
             results[(h, m)] = {
-                "altitude_m": h, "mach": m, "converged": True, **pt, "lapse": pt["thrust_n"] / des["thrust_n"], "speed_limited": limited,
-                "project_lapse": float(ph.alpha_atm(p["propulsion"], ph.isa(h), m)), "tsfc": pt["tsfc_per_hour"] / 3600.0,
+                "altitude_m": h,
+                "mach": m,
+                "converged": True,
+                **pt,
+                "lapse": pt["thrust_n"] / des["thrust_n"],
+                "speed_limited": limited,
+                "project_lapse": float(ph.alpha_atm(p["propulsion"], ph.isa(h), m)),
+                "tsfc": pt["tsfc_per_hour"] / 3600.0,
             }
     grid = [results[(h, m)] for h in o["altitudes_m"] for m in o["machs"]]
     ok = [r for r in grid if r["converged"]]
@@ -263,7 +270,16 @@ def run(p: dict, design: dict | None = None) -> dict:
         "design": des,
         "sized_installed_thrust_n": float(design["installed"]),
         "grid": grid,
-        "cruise": {"nearest_altitude_m": cruise["altitude_m"], "nearest_mach": cruise["mach"], "lapse": cruise["lapse"], "tsfc": cruise["tsfc"], "project_lapse": cruise["project_lapse"], "project_sfc": float(seg.get("sfc") or 0.0), "mission_altitude_m": cond["altitude"], "mission_mach": cond["mach"]},
+        "cruise": {
+            "nearest_altitude_m": cruise["altitude_m"],
+            "nearest_mach": cruise["mach"],
+            "lapse": cruise["lapse"],
+            "tsfc": cruise["tsfc"],
+            "project_lapse": cruise["project_lapse"],
+            "project_sfc": float(seg.get("sfc") or 0.0),
+            "mission_altitude_m": cond["altitude"],
+            "mission_mach": cond["mach"],
+        },
         "lapse_error": {
             "mean_abs": float(np.mean([abs(r["lapse"] - r["project_lapse"]) for r in ok])),
             "max_abs": float(np.max([abs(r["lapse"] - r["project_lapse"]) for r in ok])),
@@ -296,7 +312,9 @@ def summary(r: dict) -> str:
     ]
     for g in r["grid"]:
         if g["converged"]:
-            lines.append(f"  {g['altitude_m']:7.0f}  {g['mach']:4.2f}  {g['lapse']:5.3f}  {g['project_lapse']:7.3f}  {g['tsfc'] * 3600:10.3f}  {g['t4_k']:6.0f}  {'speed-limited' if g['speed_limited'] else ''}")
+            lines.append(
+                f"  {g['altitude_m']:7.0f}  {g['mach']:4.2f}  {g['lapse']:5.3f}  {g['project_lapse']:7.3f}  {g['tsfc'] * 3600:10.3f}  {g['t4_k']:6.0f}  {'speed-limited' if g['speed_limited'] else ''}"
+            )
         else:
             lines.append(f"  {g['altitude_m']:7.0f}  {g['mach']:4.2f}  no solution (outside the compressor/turbine maps)")
     return "\n".join(lines)
