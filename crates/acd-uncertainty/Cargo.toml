@@ -1,0 +1,14 @@
+[package]
+name = "acd-uncertainty"
+description = "Uncertainty analysis and robust design over the constraint-analysis solver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acd-core = { path = "../acd-core" }
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+rayon.workspace = true
+thiserror.workspace = true

@@ -13,6 +13,7 @@ stability
 performance-charts
 balance
 solar
+landing-gear
 aircraft-database
 import
 ../requirements-library
