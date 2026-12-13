@@ -27,7 +27,7 @@ deck and runs it, and the **Tools** tab does the same from the window. What is *
 half-wing beam model and reads the results back (partly verified format). For ASWING, DUST and MBDyn it writes a **template deck**
 with `@@FILL@@` markers: a skeleton you complete and check yourself before running, because those input formats could not be
 verified without the programs. Nothing ever runs automatically.
-ACD does not bundle any of them: you install the programs you want and point the app to them (a path in `[tools.<tool>]`, or the Tools tab).
+The Windows installer and zip bundle SU2, Gmsh, AVL and XFOIL under `tools\` (the app finds them without configuration; an optional feature in the MSI). AVL and XFOIL are GPL and ship as separate executables built from the unmodified MIT sources (only the X11 window layer is stubbed out, since the app runs them headless), with their licence text and source links in `tools\THIRD-PARTY-AVL-XFOIL.txt`; the app only runs them and is MIT licensed independently. For every other tool, and for non-Windows builds, you install the programs you want and point the app to them (a path in `[tools.<tool>]`, or the Tools tab).
 Their licences differ; check each. The commands, settings and limits are in [Using the tools](../external-tools.md).
 
 ```{literalinclude} /_generated/short/tools-detect.txt
