@@ -651,3 +651,39 @@ fn united_step_is_valid_on_fighter_and_tiltrotor() {
         }
     }
 }
+
+/// The booms of the lift+cruise layout are joined to the wing by pylons, so the united STEP fuses them into the
+/// airframe solid (only the gear and the rotors stay separate). Skipped without Python with `cadquery-ocp`.
+#[test]
+fn united_step_fuses_lift_cruise_booms_through_pylons() {
+    let Some(py) = python_with_ocp() else {
+        eprintln!("skipped: no Python with cadquery-ocp");
+        return;
+    };
+    let ex = "layout_vtol_lift_plus_cruise";
+    let lines = united(&py, ex);
+    let u = lines
+        .iter()
+        .find(|l| l.starts_with("united solids"))
+        .unwrap_or_else(|| panic!("{ex}: no united line in {lines:?}"));
+    assert!(u.contains("valid: True"), "{u}");
+    let a = lines
+        .iter()
+        .find(|l| l.starts_with("airframe solid"))
+        .unwrap();
+    for n in [
+        "Boom (left)",
+        "Boom (right)",
+        "Pylon (left) 1",
+        "Pylon (right) 2",
+        "Wing",
+        "Fuselage",
+    ] {
+        assert!(a.contains(n), "{n} not in the airframe solid: {a}");
+    }
+    let apart = lines.iter().find(|l| l.contains("no contact")).unwrap();
+    assert!(
+        !apart.contains("Boom") && !apart.contains("Pylon"),
+        "{apart}"
+    );
+}
