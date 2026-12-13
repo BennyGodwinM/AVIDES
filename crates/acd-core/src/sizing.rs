@@ -313,6 +313,7 @@ mod tests {
             cl_max_takeoff: 1.8,
             cl_max_landing: 2.2,
             delta_cd0_takeoff: 0.0,
+            wave: None,
         };
         let seg = vec![Segment::Fixed {
             name: "f".into(),
@@ -338,6 +339,7 @@ mod tests {
             cl_max_takeoff: 1.8,
             cl_max_landing: 2.2,
             delta_cd0_takeoff: 0.0,
+            wave: None,
         };
         let seg = vec![Segment::Fixed {
             name: "f".into(),
@@ -396,6 +398,7 @@ mod tests {
             cl_max_takeoff: 1.8,
             cl_max_landing: 2.2,
             delta_cd0_takeoff: 0.0,
+            wave: None,
         };
         assert!(size(&m, &[], &aero, 3500.0, 10.0).is_none());
     }

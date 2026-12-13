@@ -418,6 +418,7 @@ impl ResolvedLayout {
             cl_max_takeoff: a.cl_max_takeoff * d.cl_max_takeoff_factor,
             cl_max_landing: a.cl_max_landing * d.cl_max_landing_factor,
             delta_cd0_takeoff: a.delta_cd0_takeoff,
+            wave: None,
         }
     }
 

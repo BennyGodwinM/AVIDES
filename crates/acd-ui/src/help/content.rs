@@ -159,6 +159,17 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "diagram.explain",
+        title: "Explain this design (design assistant)",
+        summary: "Plain-words reasons for the design point, the cost of each requirement, what pins wing loading, and ranked levers. Computed, not generated.",
+        effect: "Each card is one requirement. ACTIVE means its curve touches the design point. The cost is a finite difference on the solver: the requirement is tightened and relaxed 5 percent, the aircraft is re-sized, and the change in the objective per 1 percent is reported (a Lagrange-multiplier-like price of that requirement). Slack requirements cost nothing until they would become active. The lever list re-solves the design with each requirement relaxed 10 percent and each vehicle assumption (CLmax, CD0, K1, wing mass, engine T/W, fixed fraction) improved 10 percent, largest saving first. Click a card to thicken its curve on the diagram. The same text is available as `acd explain project.toml`.",
+        pitfalls: "Sensitivities are local: a large relaxation can hand the design to another requirement, so the saving for 10 percent can be smaller than ten times the 1 percent cost. Assumption levers show what a better value would be worth, not that it is achievable. No external AI is involved; the same inputs always give the same text.",
+        source: "Finite differences on the project's own solver (acd-core explain.rs).",
+        related: &["diagram.reading", "buildup.reading", "constraint.master_equation", "pareto.trade_study"],
+        doc: "workflow/reading-results.md",
+        ..E
+    },
+    Topic {
         key: "buildup.reading",
         title: "Reading the weight buildup",
         summary: "A breakdown of takeoff mass into payload, fuel, wing, engine, fixed structure and lift system at the chosen design point.",

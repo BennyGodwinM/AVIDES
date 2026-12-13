@@ -7,7 +7,13 @@ use acd_core::Solution;
 use eframe::egui::{self, Color32};
 use egui_plot::{Legend, Line, LineStyle, Plot, PlotPoints, Points, VLine};
 
-pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem) {
+pub fn diagram(
+    ui: &mut egui::Ui,
+    results: &[(Method, Solution)],
+    u: UnitSystem,
+    highlight: Option<&str>,
+    height: Option<f32>,
+) {
     let Some((_, s0)) = results.first() else {
         return;
     };
@@ -47,8 +53,11 @@ pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
         ui.label(egui::RichText::new(text).strong());
     }
     let plot_resp = theme::plot_scope(ui, |ui| {
-        crate::touch::plot_nav(Plot::new("diagram"), ui.ctx(), false)
-            .grid_spacing(36.0..=360.0)
+        let mut plot = crate::touch::plot_nav(Plot::new("diagram"), ui.ctx(), false);
+        if let Some(h) = height {
+            plot = plot.height(h);
+        }
+        plot.grid_spacing(36.0..=360.0)
             .legend(Legend::default().position(egui_plot::Corner::LeftBottom))
             .x_axis_label(format!("W/S ({unit})"))
             .y_axis_label(s0.axis_label.clone())
@@ -98,7 +107,11 @@ pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
                             .collect();
                         let mut l = Line::new(format!("{name}{tag}"), PlotPoints::from(pts))
                             .color(theme::series_color(i))
-                            .width(1.6_f32);
+                            .width(if mi == 0 && highlight == Some(name.as_str()) {
+                                4.5_f32
+                            } else {
+                                1.6_f32
+                            });
                         if mi > 0 {
                             l = l.style(LineStyle::dashed_dense());
                         }
