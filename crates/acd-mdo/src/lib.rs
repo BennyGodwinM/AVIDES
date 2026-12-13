@@ -13,6 +13,7 @@
 
 pub mod cli;
 pub mod live;
+pub mod native;
 
 pub use live::{run_live, Progress};
 
@@ -202,8 +203,58 @@ pub fn request(
     serde_json::to_value(&req).unwrap_or(serde_json::Value::Null)
 }
 
-/// Run the OpenMDAO engine. `reference` is the Rust solution, used for a parity check.
+/// Which optimizer an `[mdo]` run uses, from its `engine` option.
+///
+/// `engine = "python"` (the default) always uses OpenMDAO. `"native"` (alias `"auto"`) uses the
+/// pure-Rust optimizer when it supports the run and otherwise falls back to Python; the reason is
+/// returned so the result can say so. The `engine` key is removed from `options` (the Python
+/// engine does not know it).
+pub fn choose_engine(
+    project: &Project,
+    options: &mut serde_json::Value,
+) -> Result<(bool, Option<String>), MdoError> {
+    let want = match options.as_object_mut().and_then(|o| o.remove("engine")) {
+        None => "python".to_string(),
+        Some(v) => v.as_str().unwrap_or("").to_string(),
+    };
+    match want.as_str() {
+        "python" => Ok((false, None)),
+        "native" | "auto" => match native::unsupported(project, options) {
+            None => Ok((true, None)),
+            Some(why) => Ok((false, Some(why))),
+        },
+        other => Err(MdoError::Options(format!(
+            "engine must be \"python\", \"native\" or \"auto\", got \"{other}\""
+        ))),
+    }
+}
+
+pub(crate) fn with_note(mut v: serde_json::Value, note: Option<String>) -> serde_json::Value {
+    if let (Some(n), Some(o)) = (note, v.as_object_mut()) {
+        o.insert("engine".into(), "python".into());
+        o.insert("native_fallback".into(), n.into());
+    }
+    v
+}
+
+/// Run the OpenMDAO engine (or the native one, see [`choose_engine`]). `reference` is the Rust solution, used for a parity check.
 pub fn run(
+    project: &Project,
+    options: serde_json::Value,
+    reference: Option<&Solution>,
+    out: Option<&Path>,
+    units: Option<&str>,
+    cfg: &EngineConfig,
+) -> Result<serde_json::Value, MdoError> {
+    let mut options = options;
+    let (native, note) = choose_engine(project, &mut options)?;
+    if native {
+        return native::run_native(project, &options, None);
+    }
+    run_python(project, options, reference, out, units, cfg).map(|v| with_note(v, note))
+}
+
+fn run_python(
     project: &Project,
     options: serde_json::Value,
     reference: Option<&Solution>,
@@ -301,5 +352,55 @@ mod tests {
         let dirs = resource_dirs(Path::new("/Apps/ACD.app/Contents/MacOS"));
         assert_eq!(dirs[0], Path::new("/Apps/ACD.app/Contents/MacOS"));
         assert_eq!(dirs[1], Path::new("/Apps/ACD.app/Contents/Resources"));
+    }
+}
+
+#[cfg(test)]
+mod engine_choice_tests {
+    use super::*;
+
+    fn project() -> Project {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        let f = std::fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.extension().is_some_and(|x| x == "toml"))
+            .unwrap();
+        Project::from_toml(&std::fs::read_to_string(f).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn engine_option_selects_and_falls_back() {
+        let p = project();
+        let mut o = serde_json::json!({"engine": "native"});
+        assert_eq!(choose_engine(&p, &mut o).unwrap(), (true, None));
+        assert!(o.get("engine").is_none());
+        let mut o = serde_json::json!({"engine": "native", "multistart": 4});
+        let (native, why) = choose_engine(&p, &mut o).unwrap();
+        assert!(!native && why.unwrap().contains("multistart"));
+        let mut o = serde_json::json!({});
+        assert_eq!(choose_engine(&p, &mut o).unwrap(), (false, None));
+        let mut o = serde_json::json!({"engine": "bogus"});
+        assert!(choose_engine(&p, &mut o).is_err());
+    }
+
+    #[test]
+    fn native_run_needs_no_python() {
+        let p = project();
+        let r = run(
+            &p,
+            serde_json::json!({"engine": "native"}),
+            None,
+            None,
+            None,
+            &EngineConfig {
+                python: Some("/nonexistent".into()),
+                engine: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(r["engine"], "native");
+        assert!(r["status"] == "optimal" || r["status"] == "feasible");
     }
 }

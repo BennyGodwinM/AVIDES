@@ -62,3 +62,7 @@ Run `acd run my_plane.toml` to see the sizing and the stability report, then rep
 OpenVSP tool hooks ([External tools](../external-tools/index.md)) take their geometry from `[tools.inputs]`, which
 the import fills; they rebuild the wing as a single trapezoid, so a multi-panel or twisted imported wing is
 simplified.
+
+## In the app
+
+On the Diagram tab's Project panel, **Import model…** (file dialog) or the path box plus **Import** loads the same starter project that `acd import` writes. The status bar says whether the importer is experimental. Sizing values are placeholders: edit them before trusting the result.

@@ -59,6 +59,7 @@ name = "acd-mdo"
 version = "0.2.4"
 dependencies = [
  "acd-core",
+ "acd-opt",
  "clap",
  "serde",
  "serde_json",
@@ -67,10 +68,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "acd-opt"
+version = "0.2.4"
+dependencies = [
+ "thiserror 1.0.69",
+]
+
+[[package]]
 name = "acd-report"
 version = "0.2.4"
 dependencies = [
  "acd-core",
+ "acd-requirements",
  "calamine",
  "rust_xlsxwriter",
  "serde_json",
