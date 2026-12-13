@@ -37,6 +37,8 @@ pub struct Subsystems {
     pub electrical: Option<ElectricalSpec>,
     #[serde(default)]
     pub hydraulics: Option<HydraulicsSpec>,
+    #[serde(default)]
+    pub thermal: Option<ThermalSpec>,
 }
 
 fn one_usize() -> usize {
@@ -187,6 +189,9 @@ impl Subsystems {
         }
         if let Some(h) = &self.hydraulics {
             h.check()?;
+        }
+        if let Some(t) = &self.thermal {
+            t.check()?;
         }
         Ok(())
     }
@@ -976,12 +981,297 @@ impl HydraulicsSpec {
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Thermal management
+// ---------------------------------------------------------------------------------------------
+
+const CP_AIR: f64 = 1005.0;
+
+/// A heat source rejecting waste heat. Either `heat_w` is given directly, or the heat follows from
+/// the power the unit delivers and its efficiency: `Q = P (1 / eta - 1)`. Raymer, Ch. 20: a motor
+/// controller "typically loses about 2 percent of the electrical energy as waste heat" (eta = 0.98).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HeatSource {
+    pub name: String,
+    /// Output power of the unit (W): shaft power of a motor, electrical power of a battery or inverter.
+    #[serde(default)]
+    pub power_w: f64,
+    #[serde(default = "d_one")]
+    pub efficiency: f64,
+    /// Heat rejected directly (W), instead of from `power_w` and `efficiency`.
+    #[serde(default)]
+    pub heat_w: Option<f64>,
+}
+
+impl HeatSource {
+    pub fn heat(&self) -> f64 {
+        self.heat_w
+            .unwrap_or_else(|| self.power_w * (1.0 / self.efficiency - 1.0))
+    }
+}
+
+/// Battery pack heat and heat-up during a high-power leg such as an eVTOL hover.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BatteryPack {
+    /// Electrical power the pack delivers in the sizing leg (W).
+    pub power_w: f64,
+    /// Discharge efficiency (pack output over cell energy); the loss is heat in the pack.
+    #[serde(default = "d_pack_eff")]
+    pub efficiency: f64,
+    pub mass_kg: f64,
+    /// Pack specific heat (J/kg/K); about 1000 for lithium-ion packs (an assumption).
+    #[serde(default = "d_pack_cp")]
+    pub specific_heat_j_kg_k: f64,
+    /// Length of the high-power leg (s).
+    pub duration_s: f64,
+    #[serde(default = "d_pack_t0")]
+    pub start_temp_c: f64,
+    #[serde(default = "d_pack_tmax")]
+    pub limit_temp_c: f64,
+}
+
+fn d_pack_eff() -> f64 {
+    0.95
+}
+fn d_pack_cp() -> f64 {
+    1000.0
+}
+fn d_pack_t0() -> f64 {
+    25.0
+}
+fn d_pack_tmax() -> f64 {
+    55.0
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ThermalSpec {
+    /// Altitude (m) and true airspeed (m/s) of the ram-air case.
+    #[serde(default)]
+    pub altitude_m: f64,
+    #[serde(default)]
+    pub speed_m_s: f64,
+    /// Hot-day offset from ISA (K).
+    #[serde(default)]
+    pub delta_isa_k: f64,
+    /// Coolant (hot side) temperature entering the heat exchanger (degC).
+    #[serde(default = "d_coolant")]
+    pub coolant_temp_c: f64,
+    /// Heat-exchanger effectiveness with the air side as the minimum-capacity stream.
+    #[serde(default = "d_eff")]
+    pub effectiveness: f64,
+    /// Air velocity at the exchanger face (m/s).
+    #[serde(default = "d_face_v")]
+    pub face_velocity_m_s: f64,
+    /// Exit air velocity over flight speed; 1.0 would give no momentum drag.
+    #[serde(default = "d_exit_ratio")]
+    pub exit_velocity_ratio: f64,
+    /// Fan pressure rise (Pa) and efficiency for the no-ram case (hover, ground).
+    #[serde(default = "d_fan_dp")]
+    pub fan_pressure_pa: f64,
+    #[serde(default = "d_fan_eff")]
+    pub fan_efficiency: f64,
+    /// Reference thrust (N) to compare the cooling drag with Raymer's 6 percent figure.
+    #[serde(default)]
+    pub reference_thrust_n: Option<f64>,
+    #[serde(default)]
+    pub sources: Vec<HeatSource>,
+    #[serde(default)]
+    pub battery_pack: Option<BatteryPack>,
+}
+
+fn d_coolant() -> f64 {
+    60.0
+}
+fn d_eff() -> f64 {
+    0.6
+}
+fn d_face_v() -> f64 {
+    8.0
+}
+fn d_exit_ratio() -> f64 {
+    0.8
+}
+fn d_fan_dp() -> f64 {
+    500.0
+}
+fn d_fan_eff() -> f64 {
+    0.5
+}
+
+impl ThermalSpec {
+    pub fn check(&self) -> Result<(), String> {
+        if !self.altitude_m.is_finite() || !self.speed_m_s.is_finite() || self.speed_m_s < 0.0 {
+            return Err(
+                "subsystems.thermal: altitude_m and speed_m_s must be finite, speed >= 0".into(),
+            );
+        }
+        for (n, v) in [
+            ("effectiveness", self.effectiveness),
+            ("fan_efficiency", self.fan_efficiency),
+        ] {
+            if !(v > 0.0 && v <= 1.0) {
+                return Err(format!(
+                    "subsystems.thermal.{n} must be in (0, 1] (got {v})"
+                ));
+            }
+        }
+        pos(
+            "subsystems.thermal.face_velocity_m_s",
+            self.face_velocity_m_s,
+        )?;
+        pos("subsystems.thermal.fan_pressure_pa", self.fan_pressure_pa)?;
+        if !(0.0..=1.0).contains(&self.exit_velocity_ratio) {
+            return Err("subsystems.thermal.exit_velocity_ratio must be in [0, 1]".into());
+        }
+        if self.sources.is_empty() && self.battery_pack.is_none() {
+            return Err(
+                "subsystems.thermal: add [[subsystems.thermal.sources]] or a battery_pack".into(),
+            );
+        }
+        for s in &self.sources {
+            if !(s.efficiency > 0.0 && s.efficiency <= 1.0)
+                || !s.power_w.is_finite()
+                || s.power_w < 0.0
+            {
+                return Err(format!(
+                    "heat source {}: power_w >= 0 and efficiency in (0, 1] required",
+                    s.name
+                ));
+            }
+        }
+        if let Some(b) = &self.battery_pack {
+            pos("subsystems.thermal.battery_pack.mass_kg", b.mass_kg)?;
+            pos("subsystems.thermal.battery_pack.duration_s", b.duration_s)?;
+            pos(
+                "subsystems.thermal.battery_pack.specific_heat_j_kg_k",
+                b.specific_heat_j_kg_k,
+            )?;
+            if !(b.efficiency > 0.0 && b.efficiency <= 1.0) || b.power_w < 0.0 {
+                return Err(
+                    "subsystems.thermal.battery_pack: power_w >= 0 and efficiency in (0, 1]".into(),
+                );
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ThermalReport {
+    /// Heat of each source (W), the battery pack included.
+    pub sources: Vec<(String, f64)>,
+    pub heat_w: f64,
+    pub air_static_k: f64,
+    pub air_total_k: f64,
+    pub coolant_k: f64,
+    pub air_mass_flow_kg_s: f64,
+    /// Heat-exchanger conductance `UA = NTU m cp` (W/K) for the effectiveness chosen.
+    pub ua_w_k: f64,
+    pub face_area_m2: f64,
+    /// Free-stream capture area of the inlet (m2); `None` at zero speed.
+    pub capture_area_m2: Option<f64>,
+    /// Momentum cooling drag (N) and the power it costs at flight speed (W).
+    pub cooling_drag_n: f64,
+    pub cooling_drag_power_w: f64,
+    pub drag_fraction_of_thrust: Option<f64>,
+    /// Fan electrical-or-shaft power to move the same air with no ram (W).
+    pub fan_power_w: f64,
+    /// Pack heat-up: adiabatic temperature rise over the leg (K) and time to the limit (s).
+    pub pack_rise_k: Option<f64>,
+    pub pack_time_to_limit_s: Option<f64>,
+    pub notes: Vec<String>,
+}
+
+impl ThermalSpec {
+    pub fn report(&self) -> Result<ThermalReport, String> {
+        self.check()?;
+        let mut sources: Vec<(String, f64)> = self
+            .sources
+            .iter()
+            .map(|s| (s.name.clone(), s.heat()))
+            .collect();
+        let mut pack_rise = None;
+        let mut pack_t_lim = None;
+        if let Some(b) = &self.battery_pack {
+            let q = b.power_w * (1.0 / b.efficiency - 1.0);
+            sources.push(("battery pack".to_string(), q));
+            let c = b.mass_kg * b.specific_heat_j_kg_k;
+            pack_rise = Some(q * b.duration_s / c);
+            pack_t_lim = Some(if q > 0.0 {
+                c * (b.limit_temp_c - b.start_temp_c).max(0.0) / q
+            } else {
+                f64::INFINITY
+            });
+        }
+        let q: f64 = sources.iter().map(|s| s.1).sum();
+        let atm = crate::atmosphere::isa_offset(self.altitude_m, self.delta_isa_k);
+        let t_static = atm.temperature;
+        let t_total = t_static + self.speed_m_s * self.speed_m_s / (2.0 * CP_AIR);
+        let t_cool = self.coolant_temp_c + 273.15;
+        if t_cool <= t_total {
+            return Err(format!(
+                "coolant at {:.1} degC cannot reject heat to air at {:.1} degC total temperature",
+                self.coolant_temp_c,
+                t_total - 273.15
+            ));
+        }
+        let mdot = q / (self.effectiveness * CP_AIR * (t_cool - t_total));
+        let ntu = -(1.0 - self.effectiveness).ln();
+        let rho = atm.density;
+        let face = mdot / (rho * self.face_velocity_m_s);
+        let capture = (self.speed_m_s > 0.0).then(|| mdot / (rho * self.speed_m_s));
+        let drag = mdot * self.speed_m_s * (1.0 - self.exit_velocity_ratio);
+        let fan = mdot * self.fan_pressure_pa / (rho * self.fan_efficiency);
+        let mut notes = Vec::new();
+        let frac = self
+            .reference_thrust_n
+            .filter(|t| *t > 0.0)
+            .map(|t| drag / t);
+        if let Some(f) = frac {
+            notes.push(format!(
+                "cooling drag is {:.1}% of the reference thrust (Raymer Ch. 13: about 6% for an expertly designed cooling system, 8 to 10% for a poor one)",
+                f * 100.0
+            ));
+        }
+        if let (Some(t), Some(b)) = (pack_t_lim, &self.battery_pack) {
+            if t < b.duration_s {
+                notes.push(format!(
+                    "the pack reaches {:.0} degC after {:.0} s, before the {:.0} s leg ends, if it is not cooled",
+                    b.limit_temp_c, t, b.duration_s
+                ));
+            }
+        }
+        Ok(ThermalReport {
+            sources,
+            heat_w: q,
+            air_static_k: t_static,
+            air_total_k: t_total,
+            coolant_k: t_cool,
+            air_mass_flow_kg_s: mdot,
+            ua_w_k: ntu * mdot * CP_AIR,
+            face_area_m2: face,
+            capture_area_m2: capture,
+            cooling_drag_n: drag,
+            cooling_drag_power_w: drag * self.speed_m_s,
+            drag_fraction_of_thrust: frac,
+            fan_power_w: fan,
+            pack_rise_k: pack_rise,
+            pack_time_to_limit_s: pack_t_lim,
+            notes,
+        })
+    }
+}
+
 /// Everything the `acd subsystems` command prints.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SubsystemsReport {
     pub fuel: Option<FuelReport>,
     pub electrical: Option<ElectricalReport>,
     pub hydraulics: Option<HydraulicReport>,
+    pub thermal: Option<ThermalReport>,
 }
 
 impl Subsystems {
@@ -1000,10 +1290,15 @@ impl Subsystems {
             Some(h) => Some(h.report(self, sizing)?),
             None => None,
         };
+        let thermal = match &self.thermal {
+            Some(t) => Some(t.report()?),
+            None => None,
+        };
         Ok(SubsystemsReport {
             fuel,
             electrical,
             hydraulics,
+            thermal,
         })
     }
 }
@@ -1130,9 +1425,55 @@ impl SubsystemsReport {
                 let _ = writeln!(o, "  note: {n}");
             }
         }
+        if let Some(t) = &self.thermal {
+            let _ = writeln!(o, "Thermal management (report only)");
+            for (n, q) in &t.sources {
+                let _ = writeln!(o, "  heat {:>10.0} W  {}", q, n);
+            }
+            let _ = writeln!(
+                o,
+                "  total heat {:.1} kW; air {:.1} degC static, {:.1} degC total; coolant {:.1} degC",
+                t.heat_w / 1000.0,
+                t.air_static_k - 273.15,
+                t.air_total_k - 273.15,
+                t.coolant_k - 273.15
+            );
+            let _ = writeln!(
+                o,
+                "  cooling air {:.3} kg/s, UA {:.0} W/K, exchanger face {:.3} m2",
+                t.air_mass_flow_kg_s, t.ua_w_k, t.face_area_m2
+            );
+            match t.capture_area_m2 {
+                Some(a) => {
+                    let _ = writeln!(
+                        o,
+                        "  inlet capture area {:.4} m2; cooling drag {:.1} N ({:.0} W at flight speed)",
+                        a, t.cooling_drag_n, t.cooling_drag_power_w
+                    );
+                }
+                None => {
+                    let _ = writeln!(o, "  no ram air at zero speed");
+                }
+            }
+            let _ = writeln!(
+                o,
+                "  fan power for the same flow with no ram {:.0} W",
+                t.fan_power_w
+            );
+            if let (Some(r), Some(l)) = (t.pack_rise_k, t.pack_time_to_limit_s) {
+                let _ = writeln!(
+                    o,
+                    "  uncooled battery pack: +{:.1} K over the leg, {:.0} s to the limit",
+                    r, l
+                );
+            }
+            for n in &t.notes {
+                let _ = writeln!(o, "  note: {n}");
+            }
+        }
         if o.is_empty() {
             o.push_str(
-                "[subsystems] has no sections to report (add [subsystems.fuel], .electrical or .hydraulics).\n",
+                "[subsystems] has no sections to report (add [subsystems.fuel], .electrical, .hydraulics or .thermal).\n",
             );
         }
         o
@@ -1519,5 +1860,132 @@ mod tests {
             12.57 * (50.0 * LB_PER_KG).powf(0.51),
             1e-9,
         );
+    }
+
+    fn thermal_spec() -> ThermalSpec {
+        ThermalSpec {
+            altitude_m: 0.0,
+            speed_m_s: 60.0,
+            delta_isa_k: 0.0,
+            coolant_temp_c: 60.0,
+            effectiveness: 0.6,
+            face_velocity_m_s: 8.0,
+            exit_velocity_ratio: 0.8,
+            fan_pressure_pa: 500.0,
+            fan_efficiency: 0.5,
+            reference_thrust_n: None,
+            sources: vec![],
+            battery_pack: None,
+        }
+    }
+
+    fn src(name: &str, p: f64, eta: f64) -> HeatSource {
+        HeatSource {
+            name: name.into(),
+            power_w: p,
+            efficiency: eta,
+            heat_w: None,
+        }
+    }
+
+    /// Raymer Ch. 20: a motor controller loses about 2 percent of the electrical energy as waste heat.
+    #[test]
+    fn controller_at_98_percent_loses_2_percent_of_its_input() {
+        let s = src("controller", 100_000.0, 0.98);
+        let input = 100_000.0 / 0.98;
+        close(s.heat() / input, 0.02, 1e-12);
+    }
+
+    #[test]
+    fn direct_heat_overrides_efficiency() {
+        let mut s = src("x", 1000.0, 0.5);
+        s.heat_w = Some(42.0);
+        close(s.heat(), 42.0, 1e-12);
+    }
+
+    #[test]
+    fn evtol_pack_heat_and_heat_up_by_hand() {
+        let mut t = thermal_spec();
+        t.speed_m_s = 0.0;
+        t.battery_pack = Some(BatteryPack {
+            power_w: 200_000.0,
+            efficiency: 0.95,
+            mass_kg: 300.0,
+            specific_heat_j_kg_k: 1000.0,
+            duration_s: 120.0,
+            start_temp_c: 25.0,
+            limit_temp_c: 55.0,
+        });
+        let r = t.report().unwrap();
+        let q = 200_000.0 * (1.0 / 0.95 - 1.0);
+        close(r.heat_w, q, 1e-12);
+        close(r.pack_rise_k.unwrap(), q * 120.0 / 300_000.0, 1e-12);
+        close(r.pack_time_to_limit_s.unwrap(), 300_000.0 * 30.0 / q, 1e-12);
+        assert!(r.capture_area_m2.is_none());
+        assert_eq!(r.cooling_drag_n, 0.0);
+    }
+
+    #[test]
+    fn heat_exchanger_energy_balance_closes() {
+        let mut t = thermal_spec();
+        t.sources = vec![
+            src("motor", 150_000.0, 0.95),
+            src("inverter", 150_000.0, 0.98),
+        ];
+        let r = t.report().unwrap();
+        // Sea-level ISA static temperature is 288.15 K; ram rise is V^2 / 2 cp = 1.79 K at 60 m/s.
+        close(r.air_static_k, 288.15, 1e-9);
+        close(r.air_total_k, 288.15 + 3600.0 / 2010.0, 1e-9);
+        // Q = effectiveness x mdot x cp x (T_coolant - T_air_total).
+        let back = 0.6 * r.air_mass_flow_kg_s * CP_AIR * (r.coolant_k - r.air_total_k);
+        close(back, r.heat_w, 1e-9);
+        // Capture area: mdot / (rho V); face area: mdot / (rho x 8).
+        let rho = crate::atmosphere::isa(0.0).density;
+        close(
+            r.capture_area_m2.unwrap(),
+            r.air_mass_flow_kg_s / (rho * 60.0),
+            1e-9,
+        );
+        close(r.face_area_m2, r.air_mass_flow_kg_s / (rho * 8.0), 1e-9);
+        // Momentum drag with an 80 percent exit velocity ratio.
+        close(r.cooling_drag_n, r.air_mass_flow_kg_s * 60.0 * 0.2, 1e-9);
+        // NTU of a 0.6 effectiveness exchanger with Cr = 0.
+        close(
+            r.ua_w_k,
+            -(0.4_f64).ln() * r.air_mass_flow_kg_s * CP_AIR,
+            1e-9,
+        );
+    }
+
+    #[test]
+    fn hot_day_and_altitude_change_the_air_flow() {
+        let mut t = thermal_spec();
+        t.sources = vec![src("motor", 100_000.0, 0.95)];
+        let cool = t.report().unwrap().air_mass_flow_kg_s;
+        t.delta_isa_k = 20.0;
+        let hot = t.report().unwrap().air_mass_flow_kg_s;
+        assert!(hot > cool);
+    }
+
+    #[test]
+    fn coolant_colder_than_the_air_is_an_error() {
+        let mut t = thermal_spec();
+        t.sources = vec![src("motor", 1000.0, 0.9)];
+        t.coolant_temp_c = 10.0;
+        assert!(t.report().is_err());
+    }
+
+    #[test]
+    fn drag_fraction_note_cites_the_reference_thrust() {
+        let mut t = thermal_spec();
+        t.sources = vec![src("motor", 100_000.0, 0.95)];
+        t.reference_thrust_n = Some(2000.0);
+        let r = t.report().unwrap();
+        close(
+            r.drag_fraction_of_thrust.unwrap(),
+            r.cooling_drag_n / 2000.0,
+            1e-12,
+        );
+        assert!(r.notes[0].contains("6%"));
     }
 }
