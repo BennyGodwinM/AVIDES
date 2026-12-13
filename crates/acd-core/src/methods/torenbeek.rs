@@ -225,6 +225,7 @@ mod tests {
         };
         let prop = Propulsion::HighBypass {
             throttle_ratio: 1.0,
+            engine: None,
         };
         let mk = |d: f64| Constraint {
             name: "to".into(),

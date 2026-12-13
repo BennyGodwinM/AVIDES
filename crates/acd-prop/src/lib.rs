@@ -17,6 +17,7 @@ pub mod design;
 pub mod export;
 pub mod maps;
 pub mod polar;
+pub mod sweep;
 
 pub use bemt::{solve, Condition, Performance};
 pub use blade::{Blade, Propeller, Station};

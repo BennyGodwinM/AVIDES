@@ -43,7 +43,7 @@ writes a PDR or CDR document package. See [Reports](../workflow/reports.md).
 Solves the project and prints the summary. The solve time and thread count are printed on the
 first line; the solver uses every logical core. With `--out DIR` it creates `DIR` if needed and
 writes the four [output files](outputs.md). `--units` changes only the display, never the files.
-`--format` writes reports in the formats you list (`pdf`, `xlsx`, `html`, `json`, `csv`, or `all`) into `--out` (default `./report`), and `--pareto w0,thrust` adds a trade study to the PDF and Excel reports. See [Reports](../workflow/reports.md).
+`--format` writes reports in the formats you list (`pdf`, `xlsx`, `html`, `json`, `csv`, `full`, or `all`) into `--out` (default `./report`), and `--pareto w0,thrust` adds a trade study to the PDF and Excel reports. See [Reports](../workflow/reports.md). `--full` adds the full engineering design report (HTML, PDF, LaTeX source and an Excel data workbook), and `acd report` is an alias of `acd run`.
 
 **Example.**
 
@@ -120,6 +120,15 @@ $ acd install crates/acd-core/tests/data/installation_fighter.toml [--json]
 
 Report only (jets). Solves the project, then prints installed thrust losses at the flight conditions of the `[installation]` table (inlet ram recovery, bleed and power extraction, nozzle losses and drag), the installed SFC, inlet capture and nozzle exit area, and the rubber-engine scaling of a reference engine. See [`[installation]`](project-file.md).
 
+(cli-acd-engines)=
+### `acd engines`
+
+```console
+$ acd engines [--json]
+```
+
+Lists the bundled engine catalog: id, name, kind, rated thrust or power, dry thrust, mass and SFC. Use an id in `[propulsion] engine = "<id>"`. See [Engine catalog](../workflow/engine-catalog.md).
+
 (cli-acd-subsystems)=
 ### `acd subsystems`
 
@@ -127,7 +136,7 @@ Report only (jets). Solves the project, then prints installed thrust losses at t
 $ acd subsystems examples/subsystems_light_twin.toml [--json]
 ```
 
-Report only. Solves the project, then reports the `[subsystems]` fuel tanks: usable volume against the volume the fuel needs, tank capacity, fuel CG travel as fuel burns, and the book fuel-system weight, and the electrical and hydraulic power budgets (peak and essential load, generators, battery, system weight). See [`[subsystems]`](project-file.md).
+Report only. Solves the project, then reports the `[subsystems]` fuel tanks: usable volume against the volume the fuel needs, tank capacity, fuel CG travel as fuel burns, and the book fuel-system weight, and the electrical and hydraulic power budgets (peak and essential load, generators, battery, system weight), and thermal management (waste heat, ram-air heat exchanger, cooling drag, battery pack temperature rise). See [`[subsystems]`](project-file.md).
 
 (cli-acd-classes)=
 ### `acd classes` and `acd new`

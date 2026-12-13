@@ -1,0 +1,263 @@
+# Bundled engine catalog for `[propulsion] engine = "<id>"` and `acd engines`.
+#
+# Only widely published public figures: sea-level static (SLS) rating, mass, envelope and
+# specific fuel consumption, rounded as in manufacturer data sheets and encyclopedic summaries.
+# They are first-look values for rubber-engine sizing, NOT installation data: check the
+# manufacturer's data before relying on a number. Every `approximate` list names the fields that
+# are rounded, class-typical or uncertain (SFC and dimensions are always approximate; the engine
+# envelope is the bare engine without nacelle, inlet or nozzle extension).
+#
+# Fields
+#   kind          high_bypass_turbofan | low_bypass_turbofan | turbojet | turboprop | piston
+#   thrust_kn     jets: maximum rated SLS thrust (afterburning where fitted), kN
+#   thrust_dry_kn jets with afterburner: military (dry) SLS thrust, kN
+#   power_kw      turboprop / piston: SLS shaft power, kW
+#   sfc_mg_per_ns jets: SLS thrust specific fuel consumption at `thrust_kn`, mg/(N s)
+#                 (1 lb/(lbf h) = 28.33 mg/(N s))
+#   sfc_dry_mg_per_ns  the same at `thrust_dry_kn`
+#   psfc_kg_per_kwh    shaft engines: SLS fuel consumption per shaft power, kg/(kW h)
+#   mass_kg       dry engine mass
+#   length_m, diameter_m  bare engine envelope (maximum diameter); absent for piston engines
+#   bypass_ratio  turbofans
+#   source        where the figures come from (public, redistributable)
+#   approximate   fields that are rounded or uncertain
+
+[[engine]]
+id = "cfm56-7b27"
+name = "CFM56-7B27"
+manufacturer = "CFM International"
+kind = "high_bypass_turbofan"
+thrust_kn = 121.4
+sfc_mg_per_ns = 10.6
+mass_kg = 2366
+length_m = 2.5
+diameter_m = 1.55
+bypass_ratio = 5.1
+source = "Manufacturer data sheet; Wikipedia article 'CFM International CFM56' (CC BY-SA 4.0), rounded"
+approximate = ["sfc_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+
+[[engine]]
+id = "cfm56-3c1"
+name = "CFM56-3C1"
+manufacturer = "CFM International"
+kind = "high_bypass_turbofan"
+thrust_kn = 104.6
+sfc_mg_per_ns = 10.9
+mass_kg = 1954
+length_m = 2.36
+diameter_m = 1.52
+bypass_ratio = 6.0
+source = "Manufacturer data sheet; Wikipedia article 'CFM International CFM56' (CC BY-SA 4.0), rounded"
+approximate = ["sfc_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+
+[[engine]]
+id = "v2527-a5"
+name = "IAE V2527-A5"
+manufacturer = "International Aero Engines"
+kind = "high_bypass_turbofan"
+thrust_kn = 117.9
+sfc_mg_per_ns = 9.6
+mass_kg = 2359
+length_m = 3.2
+diameter_m = 1.6
+bypass_ratio = 4.8
+source = "Wikipedia article 'International Aero Engines V2500' (CC BY-SA 4.0), rounded"
+approximate = ["sfc_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+
+[[engine]]
+id = "ge90-115b"
+name = "GE90-115B"
+manufacturer = "General Electric"
+kind = "high_bypass_turbofan"
+thrust_kn = 513.9
+sfc_mg_per_ns = 8.5
+mass_kg = 8762
+length_m = 7.29
+diameter_m = 3.25
+bypass_ratio = 9.0
+source = "Manufacturer data sheet; Wikipedia article 'General Electric GE90' (CC BY-SA 4.0), rounded"
+approximate = ["sfc_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+
+[[engine]]
+id = "tfe731-3"
+name = "Honeywell TFE731-3"
+manufacturer = "Honeywell"
+kind = "high_bypass_turbofan"
+thrust_kn = 16.5
+sfc_mg_per_ns = 14.2
+mass_kg = 335
+length_m = 1.52
+diameter_m = 0.72
+bypass_ratio = 2.8
+source = "Wikipedia article 'Garrett TFE731' (CC BY-SA 4.0), rounded"
+approximate = ["thrust_kn", "sfc_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+notes = "Bypass ratio 2.8 is below the high-bypass class; use it for business-jet class studies, the high-bypass lapse is optimistic at altitude."
+
+[[engine]]
+id = "fj44-1a"
+name = "Williams FJ44-1A"
+manufacturer = "Williams International"
+kind = "high_bypass_turbofan"
+thrust_kn = 8.45
+sfc_mg_per_ns = 12.9
+mass_kg = 200
+length_m = 1.12
+diameter_m = 0.53
+bypass_ratio = 3.3
+source = "Wikipedia article 'Williams FJ44' (CC BY-SA 4.0), rounded"
+approximate = ["sfc_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+notes = "Small business-jet turbofan; bypass ratio is low for the high-bypass lapse model."
+
+[[engine]]
+id = "f100-pw-229"
+name = "Pratt & Whitney F100-PW-229"
+manufacturer = "Pratt & Whitney"
+kind = "low_bypass_turbofan"
+thrust_kn = 129.0
+thrust_dry_kn = 79.2
+sfc_mg_per_ns = 58.1
+sfc_dry_mg_per_ns = 20.7
+mass_kg = 1740
+length_m = 4.86
+diameter_m = 1.18
+bypass_ratio = 0.36
+source = "Wikipedia article 'Pratt & Whitney F100' (CC BY-SA 4.0), rounded"
+approximate = ["sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+
+[[engine]]
+id = "f110-ge-129"
+name = "General Electric F110-GE-129"
+manufacturer = "General Electric"
+kind = "low_bypass_turbofan"
+thrust_kn = 129.0
+thrust_dry_kn = 76.3
+sfc_mg_per_ns = 56.7
+sfc_dry_mg_per_ns = 21.0
+mass_kg = 1810
+length_m = 4.63
+diameter_m = 1.18
+bypass_ratio = 0.76
+source = "Wikipedia article 'General Electric F110' (CC BY-SA 4.0), rounded"
+approximate = ["sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+
+[[engine]]
+id = "f404-ge-400"
+name = "General Electric F404-GE-400"
+manufacturer = "General Electric"
+kind = "low_bypass_turbofan"
+thrust_kn = 71.2
+thrust_dry_kn = 48.9
+sfc_mg_per_ns = 49.3
+sfc_dry_mg_per_ns = 23.0
+mass_kg = 1036
+length_m = 3.91
+diameter_m = 0.89
+bypass_ratio = 0.34
+source = "Wikipedia article 'General Electric F404' (CC BY-SA 4.0), rounded"
+approximate = ["sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+
+[[engine]]
+id = "ej200"
+name = "Eurojet EJ200"
+manufacturer = "Eurojet Turbo GmbH"
+kind = "low_bypass_turbofan"
+thrust_kn = 90.0
+thrust_dry_kn = 60.0
+sfc_mg_per_ns = 48.5
+sfc_dry_mg_per_ns = 22.0
+mass_kg = 989
+length_m = 4.0
+diameter_m = 0.74
+bypass_ratio = 0.4
+source = "Wikipedia article 'Eurojet EJ200' (CC BY-SA 4.0), rounded"
+approximate = ["sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m", "bypass_ratio"]
+
+[[engine]]
+id = "j85-ge-21"
+name = "General Electric J85-GE-21"
+manufacturer = "General Electric"
+kind = "turbojet"
+thrust_kn = 22.2
+thrust_dry_kn = 15.5
+sfc_mg_per_ns = 60.3
+sfc_dry_mg_per_ns = 29.2
+mass_kg = 310
+length_m = 2.97
+diameter_m = 0.53
+source = "Wikipedia article 'General Electric J85' (CC BY-SA 4.0), rounded"
+approximate = ["sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+
+[[engine]]
+id = "j79-ge-17"
+name = "General Electric J79-GE-17"
+manufacturer = "General Electric"
+kind = "turbojet"
+thrust_kn = 79.6
+thrust_dry_kn = 52.8
+sfc_mg_per_ns = 55.8
+sfc_dry_mg_per_ns = 23.8
+mass_kg = 1750
+length_m = 5.3
+diameter_m = 0.99
+source = "Wikipedia article 'General Electric J79' (CC BY-SA 4.0), rounded"
+approximate = ["sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+
+[[engine]]
+id = "pt6a-34"
+name = "Pratt & Whitney Canada PT6A-34"
+manufacturer = "Pratt & Whitney Canada"
+kind = "turboprop"
+power_kw = 559
+psfc_kg_per_kwh = 0.36
+mass_kg = 150
+length_m = 1.6
+diameter_m = 0.48
+source = "Wikipedia article 'Pratt & Whitney Canada PT6' (CC BY-SA 4.0), rounded"
+approximate = ["psfc_kg_per_kwh", "mass_kg", "length_m", "diameter_m"]
+
+[[engine]]
+id = "t56-a-15"
+name = "Allison T56-A-15"
+manufacturer = "Allison Engine Company"
+kind = "turboprop"
+power_kw = 3424
+psfc_kg_per_kwh = 0.33
+mass_kg = 828
+length_m = 3.7
+diameter_m = 0.69
+source = "Wikipedia article 'Allison T56' (CC BY-SA 4.0), rounded"
+approximate = ["psfc_kg_per_kwh", "mass_kg", "length_m", "diameter_m"]
+notes = "Rating is equivalent shaft power (includes residual jet thrust)."
+
+[[engine]]
+id = "o-360-a"
+name = "Lycoming O-360-A"
+manufacturer = "Lycoming"
+kind = "piston"
+power_kw = 134
+psfc_kg_per_kwh = 0.27
+mass_kg = 125
+source = "Wikipedia article 'Lycoming O-360' (CC BY-SA 4.0), rounded"
+approximate = ["psfc_kg_per_kwh", "mass_kg"]
+
+[[engine]]
+id = "io-550-b"
+name = "Continental IO-550-B"
+manufacturer = "Continental"
+kind = "piston"
+power_kw = 224
+psfc_kg_per_kwh = 0.28
+mass_kg = 193
+source = "Wikipedia article 'Continental IO-550' (CC BY-SA 4.0), rounded"
+approximate = ["psfc_kg_per_kwh", "mass_kg"]
+
+[[engine]]
+id = "rotax-912-uls"
+name = "Rotax 912 ULS"
+manufacturer = "BRP-Rotax"
+kind = "piston"
+power_kw = 73.5
+psfc_kg_per_kwh = 0.285
+mass_kg = 60
+source = "Wikipedia article 'Rotax 912' (CC BY-SA 4.0), rounded"
+approximate = ["psfc_kg_per_kwh", "mass_kg"]
