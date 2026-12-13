@@ -88,6 +88,10 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Solar and HALE energy balance (`[solar]`) | {bdg-info}`partial` report only; see [Solar](../workflow/solar.md) |
 | Vertical-lift tab in the app and blade-element rotor check (`acd vtol --bemt`) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
 | Learn tab (`acd learn`: textbook examples with live checks, guided tutorial) | {bdg-success}`available` |
+| Carrier and austere-field checks (`[carrier]`: catapult, arrestment, soft field, CBR) | {bdg-info}`partial` report only; see [Carrier](../workflow/carrier.md) |
+| Infrared signature first look (`[ir_signature]`) | {bdg-info}`partial` report only; see [IR signature](../workflow/ir-signature.md) |
+| CPACS 3.4 export and import for the OML (`acd oml --formats cpacs`, `acd import`) | {bdg-info}`partial` see [Layout and OML](../workflow/layout-and-oml.md) |
+| Full landing-gear check against the OML geometry (`gear_checks`) | {bdg-success}`available` see [Landing gear](../workflow/landing-gear.md) |
 | Aircraft families (`[family]`: stretch, payload and thrust variants, shared wing, commonality) | {bdg-success}`available` report only; see [Aircraft family](../workflow/aircraft-family.md) |
 | Electric and hybrid powertrain sizing (`[powertrain]`) | {bdg-info}`partial` report only; see [Powertrain](../workflow/powertrain.md) |
 | Uncertainty sheet in the Excel workbook (`acd run --uncertainty`) | {bdg-success}`available` |

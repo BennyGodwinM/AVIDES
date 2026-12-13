@@ -274,6 +274,13 @@ enum Cmd {
     /// Historical aircraft database: list, stats, regress, and check a design against it.
     Fleet(fleet_cmd::FleetArgs),
     /// Import an AVL (.avl), OpenVSP (.vsp3), XFLR5 plane (.xml) or CPACS (.cpacs, or .xml with a <cpacs> root) model as a starter project.
+    ///
+    /// The starter project holds the model's reference geometry (area, span, aspect ratio, taper,
+    /// sweep, dihedral, tail volumes, CG) in [tools.inputs] and [stability], and the planform as an
+    /// [oml] table of overrides for `acd oml` (the sizing part is a placeholder preset: edit it).
+    /// With --airframe the surfaces (wing, tails, canard, winglets with sections, twist and NACA
+    /// airfoils) and bodies are also written as an acd airframe (JSON). AVL AFILE and BFILE files are
+    /// read from the model's folder. Lengths in the file are taken as metres unless --scale is given.
     Import {
         /// Model file: .avl, .vsp3, XFLR5 plane .xml or CPACS (.cpacs, or .xml with a <cpacs> root).
         file: PathBuf,
@@ -283,7 +290,7 @@ enum Cmd {
         /// Multiply lengths by this factor to get metres (e.g. 0.3048 for a model in feet).
         #[arg(long, default_value_t = 1.0)]
         scale: f64,
-        /// CPACS only: also write the wings and fuselages as an acd airframe model (JSON) here.
+        /// Also write the imported surfaces and bodies as an acd airframe model (JSON) here.
         #[arg(long)]
         airframe: Option<PathBuf>,
     },
@@ -355,12 +362,25 @@ fn import_cmd(
         }
         m
     } else {
-        if airframe.is_some() {
-            return Err("--airframe is for CPACS files only".into());
-        }
-        acd_tools::import::import_text(&file.to_string_lossy(), &text).map_err(|e| e.to_string())?
+        // read from disk so that AVL AFILE / BFILE files next to the model are found
+        acd_tools::import::import_file(file).map_err(|e| e.to_string())?
     };
     m.scale_lengths(scale);
+    if let (Some(p), false) = (&airframe, is_cpacs) {
+        let (af, notes) = acd_oml::import::model::airframe(&m);
+        if af.surfaces.is_empty() {
+            return Err("no surface could be turned into an airframe".into());
+        }
+        let json = serde_json::to_string_pretty(&af).map_err(|e| e.to_string())?;
+        fs::write(p, json).map_err(|e| format!("cannot write {}: {e}", p.display()))?;
+        eprintln!(
+            "wrote {} ({} surfaces, {} bodies)",
+            p.display(),
+            af.surfaces.len(),
+            af.bodies.len()
+        );
+        m.notes.extend(notes);
+    }
     let text = acd_tools::import::to_project_toml(&m);
     // the file must load as a project before it is offered
     Project::from_toml(&text)

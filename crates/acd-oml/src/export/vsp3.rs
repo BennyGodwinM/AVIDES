@@ -5,7 +5,7 @@
 //! with the same parameter names and values the `.vspscript` sets: `XForm` (`X_Rel_Location`,
 //! `Y_Rel_Rotation`, ...), `Sym` (`Sym_Planar_Flag`), one `XSec_i` group per wing panel
 //! (`Span`, `Root_Chord`, `Tip_Chord`, `Sweep`, `Sweep_Location`, `Dihedral`, `Twist`,
-//! `Twist_Location`, plus the derived `Area`, `Aspect`, `Taper` so any driver group gives the same
+//! `Twist_Location`, `ProjectedSpan` (`Span` is the length in the panel's own plane), plus the derived `Area`, `Aspect`, `Taper` so any driver group gives the same
 //! panel), `XSecCurve_i` groups for the airfoil (`ThickChord`, `Camber`, `CamberLoc`) and the body
 //! sections (`Super_Width`, `Super_Height`, `Super_M`, `Super_N`, `Ellipse_Width`,
 //! `Ellipse_Height`, `XLocPercent`, `ZLocPercent`, `Length`). Every parameter is an element named
@@ -162,10 +162,13 @@ fn wing(x: &mut X, sf: &Surface) {
                 ((b.z - a.z) / dy).atan().to_degrees()
             };
             let area = 0.5 * (a.chord + b.chord) * dy;
+            // Span is the length of the panel in its own plane, ProjectedSpan its extent along y
+            let span = dy / dih.to_radians().cos().max(1e-6);
             x.parm_group(
                 &format!("XSec_{i}"),
                 &[
-                    ("Span", dy),
+                    ("Span", span),
+                    ("ProjectedSpan", dy),
                     ("Root_Chord", a.chord),
                     ("Tip_Chord", b.chord),
                     ("Area", area),
