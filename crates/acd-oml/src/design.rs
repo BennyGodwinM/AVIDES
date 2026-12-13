@@ -589,13 +589,21 @@ pub fn design(inp: &OmlInputs) -> Design {
     let _ = (n_rot, rotor_r);
 
     let l = ctx.fuse.len;
+    // The area rule waists the fuselage after assembly and moves the neutral point a little, so
+    // the wing bisection below evaluates the airframe with the waist already applied.
+    let area_rule_on = o.area_rule.unwrap_or(inp.mach_max >= 0.95);
+    let build = |ctx: &Ctx, xw: f64| -> (Built, Option<arearule::AreaRuleResult>) {
+        let mut b = assemble(ctx, xw);
+        let r = area_rule_on.then(|| arearule::apply(&mut b.airframe, inp.wing_area));
+        (b, r)
+    };
     let mut xw = 0.4 * l;
     let (mut flo, mut fhi) = (0.0, 0.0);
     for _pass in 0..4 {
         let (mut lo, mut hi) = layouts::xw_range(layout, l).unwrap_or((0.12 * l, 0.80 * l));
         let ctx_ref = &ctx;
         let eval = |xw: f64| -> f64 {
-            let b = assemble(ctx_ref, xw);
+            let (b, _) = build(ctx_ref, xw);
             metrics(ctx_ref, &b.airframe, &b).margin_aft - ctx_ref.sm_target
         };
         flo = eval(lo);
@@ -616,7 +624,7 @@ pub fn design(inp: &OmlInputs) -> Design {
             0.5 * (lo + hi)
         };
         // Gear for this wing position, to feed the next pass.
-        let b = assemble(&ctx, xw);
+        let (b, _) = build(&ctx, xw);
         let m = metrics(&ctx, &b.airframe, &b);
         let fus = b.airframe.fuselage().unwrap().clone();
         let (legs, _) = gear::place(&GearInput {
@@ -639,7 +647,7 @@ pub fn design(inp: &OmlInputs) -> Design {
             break;
         }
     }
-    let mut built = assemble(&ctx, xw);
+    let (mut built, ar_applied) = build(&ctx, xw);
     let mut notes = ctx.notes.clone();
     notes.extend(built.layout_notes.iter().cloned());
     if flo >= 0.0 {
@@ -649,13 +657,8 @@ pub fn design(inp: &OmlInputs) -> Design {
         notes.push("Static margin below the target even with the wing at its aft limit (80 % of the fuselage length): enlarge the tail or move mass aft.".into());
     }
     // Area rule for transonic and supersonic designs.
-    let area_rule_on = o.area_rule.unwrap_or(inp.mach_max >= 0.95);
-    let mut ar_result = None;
-    if area_rule_on {
-        ar_result = Some(arearule::apply(&mut built.airframe, inp.wing_area));
-    } else {
-        ar_result = Some(arearule::analyze(&built.airframe, inp.wing_area));
-    }
+    let ar_result =
+        Some(ar_applied.unwrap_or_else(|| arearule::analyze(&built.airframe, inp.wing_area)));
     let m = metrics(&ctx, &built.airframe, &built);
     // Landing gear (needs the CG range).
     let fus = built.airframe.fuselage().unwrap().clone();
