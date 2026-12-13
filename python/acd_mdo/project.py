@@ -128,7 +128,7 @@ def _fill(where: str, raw: dict, spec: dict, dims: dict) -> dict:
 # must fail loudly with its name, never be ignored (a silently ignored field gives a result
 # that differs from the Rust one without warning).
 
-# `component_weights` and `stability` are Rust-side report-only sections; it never affects sizing, so it is accepted and ignored.
+# `component_weights`, `stability`, `survivability`, `stores` and `store_options` are Rust-side report-only sections; they never affect sizing, so they are accepted and ignored.
 TOP_LEVEL = {
     "name",
     "units",
@@ -145,6 +145,9 @@ TOP_LEVEL = {
     "mdo",
     "aero_buildup",
     "aero_cfd",
+    "survivability",
+    "stores",
+    "store_options",
     "component_weights",
     "stability",
 }
