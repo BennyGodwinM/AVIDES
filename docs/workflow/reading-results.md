@@ -26,6 +26,18 @@ The [Buildup tab](../getting-started/tour.md) and the HTML report list the **mar
 constraint at the design point. A constraint with a small margin is nearly active: a modest
 change in any input will make it the driver.
 
+### Let the assistant read it for you
+
+The Diagram tab has a collapsible **Explain this design** panel, and `acd explain project.toml`
+prints the same thing. It lists every requirement as a ranked card: whether it is active, the
+physics of why, and its **cost**, the change in the objective per 1 percent tighter requirement
+(found by tightening and relaxing the requirement 5 percent and re-sizing the aircraft, so it
+works like a Lagrange multiplier). It also says what pins wing loading and ranks the levers that
+would move the design point, for example "relax the takeoff distance 10 percent saves 340 lb".
+Click a card to thicken its curve on the diagram. Nothing is sent anywhere: the text is computed
+from the solver, so the same project always gives the same explanation. Costs are local, so a
+large relaxation can hand the design to another requirement.
+
 ## Minimum on the envelope versus the edge of the feasible region
 
 The design point is the minimum of the objective along the envelope. The envelope falls as W/S

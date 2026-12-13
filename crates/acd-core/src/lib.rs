@@ -5,6 +5,7 @@ pub mod atmosphere;
 pub mod component_weights;
 pub mod constraints;
 pub mod cost;
+pub mod explain;
 pub mod layout;
 pub mod library;
 pub mod methods;
