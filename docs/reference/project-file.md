@@ -220,6 +220,21 @@ solver; used by `acd tools` and the Tools tab. See [Using the tools](../external
 
 Ignored by `acd`; see [The `[mdo]` table](mdo-table.md).
 
+## `[oml]` (optional)
+
+Designer overrides for `acd oml`; ignored by the solver and the Python engine. Every key is optional and unknown keys are
+an error. Keys: `class`, `aspect_ratio`, `taper`, `sweep_deg`, `tc`, `twist_deg`, `dihedral_deg`, `wing_position`
+(`high|mid|low`), `tail` (`conventional|t_tail|v_tail|twin_fin|none`), `engine_mount`, `n_engines`, `fuselage_length`,
+`fineness`, `static_margin`, `crew`, `passengers`, `payload_density`, `horizontal_tail_volume`, `vertical_tail_volume`,
+`n_vertical_tails`, `area_rule`, `front_area_fraction`, `n_rotors`, `taildragger`, `notes`. What is left out comes from
+the class tables (Raymer ch. 4 to 6 and 11).
+
+```toml
+[oml]
+class = "jet_trainer"
+aspect_ratio = 4.5
+```
+
 ## A minimal project
 
 ```toml

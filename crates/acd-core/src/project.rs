@@ -62,6 +62,9 @@ pub struct Project {
     /// The `[tools]` section as written (analysis-tool settings read by the Python engine); kept so it survives a round trip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tools: Option<toml::Value>,
+    /// The optional `[oml]` table: designer overrides for the automatic layout (read by `acd-oml`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oml: Option<toml::Value>,
     /// Configuration layout (airframe arrangement and lift system); default conventional.
     #[serde(default)]
     pub layout: Layout,
@@ -215,6 +218,7 @@ impl Project {
                 "constraints",
                 "sweep",
                 "mdo",
+                "oml",
                 "tools",
                 "component_weights",
                 "stability",

@@ -3,6 +3,7 @@ use acd_core::report::{curve_csv, html, surface_csv};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::{solve, Project};
 mod fleet_cmd;
+mod oml_cmd;
 mod pareto_cmd;
 mod prop_cmd;
 mod tools_cmd;
@@ -201,6 +202,8 @@ enum Cmd {
         #[arg(long, default_value_t = 1.0)]
         scale: f64,
     },
+    /// Design an airframe (outer mold line) from the solved project and write model files and a report.
+    Oml(oml_cmd::OmlArgs),
     /// Detect and run external analysis tools (ASWING, DUST, MBDyn, MYSTRAN, CalculiX).
     Tools(tools_cmd::ToolsArgs),
     /// Propeller design (Adkins-Liebeck), BEMT analysis, efficiency map and noise from a prop.toml.
@@ -462,6 +465,7 @@ fn run(cli: Cli) -> Result<(), String> {
             }
             Ok(())
         }
+        Cmd::Oml(a) => oml_cmd::run(a),
         Cmd::Structures { project, json } => {
             let p = load(&project)?;
             let spec = p
