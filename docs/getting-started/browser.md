@@ -17,6 +17,10 @@ It is the same interface as the desktop app, compiled to WebAssembly, and everyt
 - External tools: SU2, AVL, XFOIL, OpenVSP, ASWING, DUST, MBDyn, MYSTRAN and CalculiX. The Tools tab shows them as desktop only.
 - Model import by file path, output folders, self-update and saved user presets. The browser version has no file system.
 
+## Screen sizes
+
+The layout follows the window: on a phone or an iPad in portrait or split view the sidebar becomes a drawer that slides over the content (tap the menu button, tap outside to close), the title shortens, and the tab strip scrolls. The first touch switches to bigger buttons, sliders and tabs. Resizing the window, rotating the iPad or changing the browser zoom re-lays everything out immediately and keeps the picture sharp on high-density screens.
+
 ## Speed and limits
 
 The browser build runs on one thread, so large trade studies take longer than on the desktop and the window pauses while they run. Touch works throughout: tap to select, drag sliders, pinch is not needed. Install the desktop app ([Install](install.md)) for the full tool set.

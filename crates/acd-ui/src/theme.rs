@@ -564,3 +564,25 @@ mod tests {
         assert_ne!(series_color(0), series_color(1));
     }
 }
+
+/// Bigger hit targets for touch screens (iPad, phone): taller controls, wider padding and gaps.
+pub fn set_touch(ctx: &Context, on: bool) {
+    ctx.style_mut(|s| {
+        if on {
+            s.spacing.interact_size = vec2(40.0, 38.0);
+            s.spacing.button_padding = vec2(14.0, 8.0);
+            s.spacing.item_spacing = vec2(10.0, 10.0);
+            s.spacing.icon_width = 22.0;
+            s.spacing.icon_width_inner = 12.0;
+            s.spacing.slider_rail_height = 10.0;
+            s.spacing.combo_height = 320.0;
+        } else {
+            s.spacing.interact_size = vec2(40.0, 24.0);
+            s.spacing.button_padding = vec2(10.0, 4.0);
+            s.spacing.item_spacing = vec2(8.0, 6.0);
+            s.spacing.icon_width = 14.0;
+            s.spacing.icon_width_inner = 8.0;
+            s.spacing.slider_rail_height = 8.0;
+        }
+    });
+}

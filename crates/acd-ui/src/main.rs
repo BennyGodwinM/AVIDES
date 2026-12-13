@@ -130,6 +130,10 @@ struct App {
     help: help::State,
     dark: bool,
     sidebar_open: bool,
+    /// Narrow window (phone or iPad split view): the sidebar becomes an overlay drawer.
+    narrow: bool,
+    touch: bool,
+    layout_seen: bool,
     tab_since: f64,
     solve_started: Option<web_time::Instant>,
     fps: Option<(web_time::Instant, u32)>,
@@ -186,6 +190,9 @@ impl App {
             help: Default::default(),
             dark,
             sidebar_open: std::env::var_os("ACD_NO_SIDEBAR").is_none(),
+            narrow: false,
+            touch: false,
+            layout_seen: false,
             tab_since: f64::NEG_INFINITY,
             solve_started: None,
             selftest: std::env::var_os("ACD_UI_SELFTEST").map(|_| 0),
@@ -544,6 +551,27 @@ impl App {
         theme::save_pref(dark);
     }
 
+    /// Track window width and touch input each frame: narrow windows get a drawer sidebar,
+    /// touch screens get bigger controls. Works for live resize and rotation.
+    fn responsive(&mut self, ctx: &egui::Context) {
+        let w = ctx.content_rect().width();
+        let narrow = w < 900.0;
+        if narrow != self.narrow || !self.layout_seen {
+            if narrow {
+                self.sidebar_open = false; // start closed on narrow screens
+            } else if !narrow && self.layout_seen {
+                self.sidebar_open = true;
+            }
+            self.narrow = narrow;
+            self.layout_seen = true;
+        }
+        let touch = ctx.input(|i| i.has_touch_screen());
+        if touch != self.touch {
+            self.touch = touch;
+            theme::set_touch(ctx, touch);
+        }
+    }
+
     fn top_bar(&mut self, ctx: &egui::Context) {
         let p = theme::pal(ctx);
         let frame = egui::Frame::NONE
@@ -551,7 +579,7 @@ impl App {
             .inner_margin(egui::Margin::symmetric(12, 0))
             .stroke(Stroke::new(1.0_f32, p.border));
         egui::TopBottomPanel::top("top")
-            .exact_height(46.0)
+            .exact_height(if self.touch { 54.0 } else { 46.0 })
             .show_separator_line(false)
             .frame(frame)
             .show(ctx, |ui| {
@@ -578,13 +606,20 @@ impl App {
                         .collect();
                     ui.painter()
                         .add(egui::Shape::line(pts, Stroke::new(1.8_f32, Color32::WHITE)));
-                    ui.label(
-                        RichText::new("Aircraft Constraint Designer")
-                            .strong()
-                            .size(15.0),
-                    );
-                    ui.add_space(6.0);
-                    ui.label(RichText::new(&self.project.name).color(p.dim));
+                    if !self.narrow {
+                        ui.label(
+                            RichText::new("Aircraft Constraint Designer")
+                                .strong()
+                                .size(15.0),
+                        );
+                        ui.add_space(6.0);
+                    }
+                    if ctx.content_rect().width() > 560.0 {
+                        ui.add(
+                            egui::Label::new(RichText::new(&self.project.name).color(p.dim))
+                                .truncate(),
+                        );
+                    }
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         let running = self.mdo.is_running();
                         let label = if running {
@@ -596,7 +631,7 @@ impl App {
                             egui::Button::new(RichText::new(label).strong().color(Color32::WHITE))
                                 .fill(p.accent)
                                 .corner_radius(CornerRadius::same(14))
-                                .min_size(vec2(0.0, 26.0));
+                                .min_size(vec2(0.0, if self.touch { 34.0 } else { 26.0 }));
                         if ui
                             .add_enabled(!running, opt)
                             .on_hover_text(
@@ -612,7 +647,7 @@ impl App {
                         }
                         let guide = egui::Button::new(RichText::new("? Guide").strong())
                             .corner_radius(CornerRadius::same(14))
-                            .min_size(vec2(0.0, 26.0));
+                            .min_size(vec2(0.0, if self.touch { 34.0 } else { 26.0 }));
                         if ui
                             .add(guide)
                             .on_hover_text("Open the searchable guide")
@@ -647,7 +682,7 @@ impl App {
             .stroke(Stroke::new(1.0_f32, p.border));
         let mut clicked = None;
         let out = egui::TopBottomPanel::top("tabs")
-            .exact_height(36.0)
+            .exact_height(if self.touch { 46.0 } else { 36.0 })
             .show_separator_line(false)
             .frame(frame)
             .show(ctx, |ui| {
@@ -666,7 +701,10 @@ impl App {
                                     p.text,
                                 );
                                 let (rect, resp) = ui.allocate_exact_size(
-                                    vec2(galley.size().x + 26.0, 36.0),
+                                    vec2(
+                                        galley.size().x + if self.touch { 34.0 } else { 26.0 },
+                                        if self.touch { 46.0 } else { 36.0 },
+                                    ),
                                     Sense::click(),
                                 );
                                 let h = ctx.animate_bool_with_time(
@@ -674,7 +712,8 @@ impl App {
                                     resp.hovered() && !selected,
                                     0.12,
                                 );
-                                let bg = rect.shrink2(vec2(0.0, 5.0));
+                                let bg =
+                                    rect.shrink2(vec2(0.0, if self.touch { 6.0 } else { 5.0 }));
                                 ui.painter().rect_filled(
                                     bg,
                                     CornerRadius::same(6),
@@ -772,8 +811,58 @@ impl App {
         ctx.request_repaint();
     }
 
+    /// Narrow screens: the sidebar slides over the content with a dimmed backdrop; tap outside to close.
+    fn drawer(&mut self, ctx: &egui::Context) {
+        let open = ctx.animate_bool_with_time(Id::new("drawer"), self.sidebar_open, 0.18);
+        if open < 0.01 {
+            return;
+        }
+        let p = theme::pal(ctx);
+        let area = ctx.available_rect();
+        let w = SIDEBAR_W.min(area.width() * 0.88);
+        egui::Area::new(Id::new("drawer-scrim"))
+            .order(egui::Order::Middle)
+            .fixed_pos(area.min)
+            .show(ctx, |ui| {
+                let (rect, resp) = ui.allocate_exact_size(area.size(), Sense::click());
+                ui.painter().rect_filled(
+                    rect,
+                    0.0,
+                    Color32::from_black_alpha((120.0 * open) as u8),
+                );
+                if resp.clicked() {
+                    self.sidebar_open = false;
+                }
+            });
+        let x = area.left() - (1.0 - open) * w;
+        egui::Area::new(Id::new("drawer-panel"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(Pos2::new(x, area.top()))
+            .show(ctx, |ui| {
+                egui::Frame::NONE
+                    .fill(p.panel)
+                    .stroke(Stroke::new(1.0_f32, p.border))
+                    .inner_margin(egui::Margin::same(8))
+                    .show(ui, |ui| {
+                        ui.set_width(w - 16.0);
+                        ui.set_height(area.height() - 16.0);
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                ui.set_max_width(w - 34.0);
+                                self.controls(ui);
+                                ui.add_space(12.0);
+                            });
+                    });
+            });
+    }
+
     fn sidebar(&mut self, ctx: &egui::Context) {
         let p = theme::pal(ctx);
+        if self.narrow {
+            self.drawer(ctx);
+            return;
+        }
         let w = ctx.animate_value_with_time(
             Id::new("sidebar-w"),
             if self.sidebar_open { SIDEBAR_W } else { 0.0 },
@@ -827,6 +916,7 @@ impl eframe::App for App {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.responsive(ctx);
         self.mdo.tick(ctx);
         self.updater.show(ctx);
         if let Some((t0, n)) = &mut self.fps {
@@ -895,7 +985,7 @@ impl eframe::App for App {
         let p = theme::pal(ctx);
         let mut jump = None;
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(if self.narrow { 8 } else { 14 }))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
             let k = ((now - self.tab_since) / TAB_FADE_S).clamp(0.0, 1.0);
             if k < 1.0 {
