@@ -1,5 +1,6 @@
 mod files;
 mod help;
+mod plat;
 mod surface3d;
 mod tab_analysis;
 mod tab_diagram;
@@ -14,6 +15,10 @@ mod tab_tools;
 mod tab_vtol;
 mod theme;
 mod touch;
+#[cfg(not(target_arch = "wasm32"))]
+mod updater;
+#[cfg(target_arch = "wasm32")]
+#[path = "updater_web.rs"]
 mod updater;
 mod worker;
 
@@ -156,10 +161,12 @@ struct App {
     /// Last frame's compact-layout state, to close the drawer when the window narrows.
     was_compact: Option<bool>,
     tab_since: f64,
-    solve_started: Option<std::time::Instant>,
-    fps: Option<(std::time::Instant, u32)>,
+    solve_started: Option<web_time::Instant>,
+    fps: Option<(web_time::Instant, u32)>,
     /// ACD_UI_SELFTEST=1: visit every tab for a few frames once results exist, then exit (CI smoke test).
     selftest: Option<u32>,
+    #[cfg(target_arch = "wasm32")]
+    inbox: plat::web::Inbox,
 }
 
 impl App {
@@ -233,7 +240,9 @@ impl App {
             tab_since: f64::NEG_INFINITY,
             solve_started: None,
             selftest: std::env::var_os("ACD_UI_SELFTEST").map(|_| 0),
-            fps: std::env::var_os("ACD_UI_FPS").map(|_| (std::time::Instant::now(), 0)),
+            #[cfg(target_arch = "wasm32")]
+            inbox: Default::default(),
+            fps: std::env::var_os("ACD_UI_FPS").map(|_| (web_time::Instant::now(), 0)),
         }
     }
 
@@ -327,8 +336,31 @@ impl App {
                 }
             }
         }
-        #[cfg(not(any(windows, target_os = "macos")))]
+        #[cfg(target_arch = "wasm32")]
+        {
+            if open {
+                plat::web::pick(self.inbox.clone(), ctx.clone(), &["acdx", "toml"]);
+            }
+            if save {
+                self.download_project();
+            }
+        }
+        #[cfg(not(any(windows, target_os = "macos", target_arch = "wasm32")))]
         let _ = (open, save);
+    }
+
+    /// Browser: hand the project to the browser as a `.acdx` download.
+    #[cfg(target_arch = "wasm32")]
+    fn download_project(&mut self) {
+        let mut p = self.project.clone();
+        p.units = self.units;
+        self.status = match toml::to_string_pretty(&p) {
+            Ok(t) => {
+                plat::web::download("project.acdx", t.into_bytes());
+                "Project downloaded.".into()
+            }
+            Err(e) => format!("Could not save project: {e}"),
+        };
     }
 
     fn load(&mut self, path: PathBuf) {
@@ -410,7 +442,7 @@ impl App {
         });
         self.solving = true;
         self.solve_started
-            .get_or_insert_with(std::time::Instant::now);
+            .get_or_insert_with(web_time::Instant::now);
         self.dirty = false;
     }
 
@@ -444,6 +476,15 @@ impl App {
                         }
                     }
                 }
+                #[cfg(target_arch = "wasm32")]
+                {
+                    if ui.button("Open…").on_hover_text("Open a .acdx or .toml project from this device").clicked() {
+                        plat::web::pick(self.inbox.clone(), ui.ctx().clone(), &["acdx", "toml"]);
+                    }
+                    if ui.button("Save as…").on_hover_text("Download the project as a .acdx file").clicked() {
+                        self.download_project();
+                    }
+                }
                 if ui.button("Reset").on_hover_text("Reload the bundled example").clicked() {
                     self.set_project(Project::from_toml(EXAMPLE).unwrap(), "Example project loaded.".into());
                 }
@@ -461,7 +502,7 @@ impl App {
                         self.save(PathBuf::from(self.path_text.clone()));
                     }
                 });
-            } else {
+            } else if !plat::WEB {
             ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.toml").desired_width(if touch::is_touch() { ui.available_width() - 200.0 } else { 150.0 }));
                 if ui.button("Load").clicked() && !self.path_text.is_empty() {
@@ -715,9 +756,13 @@ impl App {
                         ui.label(RichText::new("AVIDES").strong().size(15.0));
                         ui.add_space(6.0);
                     }
-                    ui.add(
-                        egui::Label::new(RichText::new(&self.project.name).color(p.dim)).truncate(),
-                    );
+                    // Leave room for the buttons on the right; drop the name on very narrow screens.
+                    if ui.available_width() > 420.0 {
+                        ui.add(
+                            egui::Label::new(RichText::new(&self.project.name).color(p.dim))
+                                .truncate(),
+                        );
+                    }
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         // The optimizer needs Python, so it is a Mac/PC companion feature.
                         if !touch::forced() {
@@ -875,7 +920,7 @@ impl App {
                 ui.horizontal_centered(|ui| {
                     ui.label(RichText::new(&self.status).small().color(p.dim));
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                        let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+                        let threads = crate::plat::threads();
                         let state = if self.solving {
                             "solving".to_string()
                         } else {
@@ -1048,7 +1093,7 @@ impl eframe::App for App {
                     "ACD_UI_FPS: {n} frames in {dt:.2} s = {:.1} fps",
                     *n as f64 / dt
                 );
-                *t0 = std::time::Instant::now();
+                *t0 = web_time::Instant::now();
                 *n = 0;
             }
             ctx.request_repaint_after(std::time::Duration::from_secs(1));
@@ -1057,6 +1102,16 @@ impl eframe::App for App {
         self.shortcuts(ctx);
         let now = ctx.input(|i| i.time);
         self.poll_worker();
+        #[cfg(target_arch = "wasm32")]
+        {
+            let files: Vec<_> = self.inbox.lock().unwrap().drain(..).collect();
+            for (name, bytes) in files {
+                match Project::from_toml(&String::from_utf8_lossy(&bytes)) {
+                    Ok(p) => self.set_project(p, format!("Loaded {name}")),
+                    Err(e) => self.status = format!("Could not load {name}: {e}"),
+                }
+            }
+        }
         if let Some(n) = &mut self.selftest {
             if !self.results.is_empty() {
                 *n += 1;
@@ -1269,6 +1324,7 @@ fn save_screenshots(ctx: &egui::Context) {
 }
 
 /// Desktop entry point (Windows, Linux, macOS).
+#[cfg(not(target_arch = "wasm32"))]
 pub fn run_native() -> eframe::Result {
     touch::init();
     let size = std::env::var("ACD_UI_SIZE")
@@ -1286,10 +1342,42 @@ pub fn run_native() -> eframe::Result {
             } else {
                 [900.0, 600.0]
             })
-            .with_title("AVIDES"),
+            .with_title("AVIDES")
+            .with_icon(app_icon()),
         ..Default::default()
     };
     eframe::run_native("acd-ui", opts, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+}
+
+/// Browser entry point: start the app on the `#acd_canvas` element of the host page.
+#[cfg(target_arch = "wasm32")]
+pub fn run_web() {
+    use eframe::wasm_bindgen::JsCast as _;
+    touch::init();
+    let window = web_sys::window().expect("window");
+    let canvas = window
+        .document()
+        .and_then(|d| d.get_element_by_id("acd_canvas"))
+        .and_then(|c| c.dyn_into::<web_sys::HtmlCanvasElement>().ok())
+        .expect("canvas #acd_canvas");
+    wasm_bindgen_futures::spawn_local(async move {
+        let r = eframe::WebRunner::new()
+            .start(
+                canvas,
+                eframe::WebOptions::default(),
+                Box::new(|cc| Ok(Box::new(App::new(cc)))),
+            )
+            .await;
+        if let Some(el) = web_sys::window()
+            .and_then(|w| w.document())
+            .and_then(|d| d.get_element_by_id("acd_loading"))
+        {
+            el.set_inner_html(&match r {
+                Ok(()) => String::new(),
+                Err(e) => format!("Could not start: {e:?}"),
+            });
+        }
+    });
 }
 
 #[cfg(feature = "touch")]
@@ -1315,4 +1403,13 @@ fn lslider(
         egui::Slider::new(v, range).clamping(egui::SliderClamping::Never),
     )
     .changed()
+}
+
+/// Window icon (256 px RGBA from `assets/icons`).
+fn app_icon() -> egui::IconData {
+    egui::IconData {
+        rgba: include_bytes!("../../../assets/icons/icon-256.rgba").to_vec(),
+        width: 256,
+        height: 256,
+    }
 }

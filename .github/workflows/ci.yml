@@ -116,3 +116,14 @@ jobs:
       - run: cargo build -p acd-ui --locked
       - name: Visit every tab under software GL
         run: LIBGL_ALWAYS_SOFTWARE=1 ACD_UI_SELFTEST=1 xvfb-run -a -s "-screen 0 1400x850x24" ./target/debug/acd-ui
+
+  web:
+    name: browser build (wasm)
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: cargo check -p acd-ui --target wasm32-unknown-unknown --locked

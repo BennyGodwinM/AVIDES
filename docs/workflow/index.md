@@ -10,6 +10,7 @@ optimizing
 reports
 calibration
 stability
+performance-charts
 balance
 aircraft-database
 import
@@ -17,6 +18,7 @@ import
 presets
 requirements-presets
 program-cost
+technology-factors
 engine-catalog
 ```
 

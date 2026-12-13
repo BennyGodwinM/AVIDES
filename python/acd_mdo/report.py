@@ -180,8 +180,8 @@ def html_report(r: dict, units: str | None = None) -> str:
             ["Item", "Mass", "Fraction of W0"],
             [
                 [k.replace("_", " ").capitalize(), fmt(u, "mass", d[k]), f"{d[k] / d['w0']:.3f}"]
-                for k in ("payload", "fuel", "wing", "engine", "fixed", "lift_system")
-                if k != "lift_system" or d.get(k)
+                for k in ("payload", "fuel", "wing", "engine", "fixed", "lift_system", "growth")
+                if k not in ("lift_system", "growth") or d.get(k)
             ]
             + [["Takeoff", fmt(u, "mass", d["w0"]), "1.000"]],
         ),
