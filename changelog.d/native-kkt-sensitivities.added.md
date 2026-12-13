@@ -1,1 +1,0 @@
-The native optimizer now reports the constraint table with Lagrange multipliers, KKT residuals, post-optimal sensitivities and a derivative check, matching OpenMDAO on the examples. W/S limits from constraints that have no solution above some loading (such as the turn) are now smooth caps, so the native result matches OpenMDAO there too.

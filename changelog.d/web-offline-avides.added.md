@@ -1,1 +1,0 @@
-Browser version: works offline after the first visit (service worker), remembers the current project and the light or dark choice between visits, and uses the `.avides` extension for Save as (Open also accepts `.acdx` and `.toml`).
