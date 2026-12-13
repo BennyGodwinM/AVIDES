@@ -280,8 +280,14 @@ fn run(cli: Cli) -> Result<(), String> {
                         mid,
                         p.masses.fuel_reserve_factor,
                     );
+                    let blockers = infeasible_drivers(&s);
                     let why = if mf.fuel_fraction.is_nan() || mf.fuel_fraction >= 0.9 {
                         format!("mission fuel fraction is {:.2} (>= 0.90) at mid-sweep wing loading: the mission cannot close, shorten the range or lower sfc", mf.fuel_fraction)
+                    } else if !blockers.is_empty() {
+                        format!(
+                            "no wing loading in the sweep can meet the constraint(s) {} (unreachable at every swept W/S: the requirement exceeds what the aerodynamic model allows, e.g. a speed above the drag-limited maximum, a load factor above the lift limit, or a rate the thrust lapse cannot give); relax them or change cd0, k1 or the propulsion model",
+                            blockers.join(", ")
+                        )
                     } else {
                         "no (W/S, loading) point satisfies all constraints within the sweep and the weight closure; relax a constraint, widen the sweep, or check fixed_fraction, engine_specific and wing_mass_per_area".to_string()
                     };
@@ -354,6 +360,23 @@ fn run(cli: Cli) -> Result<(), String> {
             Ok(())
         }
     }
+}
+
+/// Constraints that have no solution at any swept wing loading (the usual reason a project is infeasible).
+fn infeasible_drivers(s: &acd_core::solve::Solution) -> Vec<String> {
+    if s.curve.is_empty() {
+        return Vec::new();
+    }
+    s.constraint_names
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| {
+            s.curve
+                .iter()
+                .all(|c| c.per_constraint.get(*i).is_some_and(|v| v.is_none()))
+        })
+        .map(|(_, n)| format!("\"{n}\""))
+        .collect()
 }
 
 fn rayon_threads() -> usize {

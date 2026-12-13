@@ -12,6 +12,11 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ### Added
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
+### Fixed
+- `acd run` now names the constraint(s) no swept wing loading can satisfy when a project is infeasible, instead of a generic message.
+- Non-finite inputs (`inf`, `NaN`, `1e999` as a number or a quantity string such as `"inf kg"`) are rejected with a clear error instead of solving to `inf`.
+- Editor "Requirements sets" menu: the FAR 25 engine-count buttons now sit under the FAR 25 label rather than under the FAR 23 row.
+
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
 
 ### Added
