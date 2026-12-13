@@ -17,6 +17,9 @@ on:
       - ".github/workflows/release.yml"
 permissions:
   contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   windows:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
