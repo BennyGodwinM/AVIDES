@@ -12,7 +12,7 @@ verification of equations, new constraint types, documentation.
   physics, and update the guide's pages and [status](status.md) in the same PR.
 * **Checks that gate a merge:** `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`
   and a build on the minimum supported Rust version (1.89, set by the dependencies), plus ruff (pinned in CI) for the
-  Python engine. Run them before you push; a user-visible change also adds a line under **Unreleased** in `CHANGELOG.md`.
+  Python engine. Run them before you push; a user-visible change also adds one fragment file `changelog.d/<slug>.<added|changed|fixed|removed>.md` with the plain user-facing line (do not edit `CHANGELOG.md`; the release script folds the fragments into **Unreleased**; docs-only PRs take the `skip-changelog` label).
 * **Layout of the code:** `crates/acd-core` (engine), `crates/acd-cli`, `crates/acd-ui`,
   `crates/acd-mdo` (bridge), `python/acd_mdo` (OpenMDAO engine); see the repository README.
 
