@@ -13,6 +13,7 @@
   | `wing_loading_limits` | `[name, N/m²]` for every stall and landing constraint |
   | `curve` | List over wing loading: `ws`, `required` (null if infeasible), `driver`, `per_constraint`, `objective` |
   | `surface` | `ws`, `loading` axes and `objective` flattened as `[i * len(ws) + j]` for `loading[i]`, `ws[j]`, null where infeasible |
+  | `depth` | Only when the project has at least one of `[loads]`, `[structures]`, `[subsystems]`, `[installation]`, `[environment]`, `[aeroelastics]`. Keys `loads` (V-n diagram: speeds, load factors, `maneuver`, `gust_up`, `gust_down` polygons), `structures`, `subsystems`, `installation`, `environment`, `aeroelastics` (each present only with its table, the same numbers as the `acd loads`, `acd structures`, `acd subsystems`, `acd install`, `acd environment` and `acd aeroelastics` commands) and `errors` (tables that could not be evaluated, with the reason). Report only; never changes sizing |
   | `design` | `ws`, `loading`, `objective`, `wing_area`, `installed` (N or W), `active`, `per_constraint`, `sized` (`w0`, `payload`, `fuel`, `wing`, `engine`, `fixed`, `empty`, `mission`); `null` if no feasible point |
 
 `curve.csv`
@@ -23,6 +24,9 @@
 
 `report.html`
 : The self-contained report ([Reports](../workflow/reports.md)).
+
+Flight loads, structures, subsystems, installation, environment and aeroelastics
+: Sections appear in the HTML, PDF buildup, Excel workbook (sheets `Loads`, `Structures`, `Subsystems`, `Installation`, `Environment`, `Aeroelastics`) and the full design report only for the tables the project has. The V-n diagram is drawn as a plot in the HTML, PDF and full report, and as an embedded chart (with its polygon data) in the workbook. A table that cannot be evaluated (for example `[loads]` without `vc_eas_ms`, or `[installation]` on a propeller project) is listed as "Not evaluated" with the reason instead of failing the report.
 
 ## `acd-mdo run --out DIR`
 

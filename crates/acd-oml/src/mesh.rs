@@ -1,6 +1,7 @@
 //! Triangle meshes of the OML: lofted lifting surfaces, superellipse bodies, rotor disks, tires.
 
 use crate::airfoil;
+use crate::blades::{BladeSection, BladeSet};
 use crate::model::*;
 
 #[derive(Clone, Debug, Default)]
@@ -272,6 +273,66 @@ pub fn rotor_mesh(r: &Rotor, n: usize) -> Mesh {
     m
 }
 
+/// Lofted blades of a propeller: `r.blades` copies of the blade of `set` around the rotor axis at
+/// the current tilt, scaled uniformly so the tip lands on the rotor radius. Each blade is a closed
+/// shell (airfoil-like sections with the station t/c, chord and twist; root and tip capped).
+pub fn propeller_mesh(r: &Rotor, set: &BladeSet, n_chord: usize) -> Mesh {
+    use std::f64::consts::PI;
+    let k = r.radius / set.tip_r();
+    // Blade frame: x radial, y tangential, z along the thrust axis.
+    let mut rows: Vec<Vec<V3>> = Vec::new();
+    // Sharp tips (chord 0) get a minimum chord so no section collapses to a point.
+    let min_chord = 0.002 * set.tip_r();
+    for s in &set.sections {
+        let s = &BladeSection {
+            chord: s.chord.max(min_chord),
+            ..*s
+        };
+        let (sb, cb) = s.beta_deg.to_radians().sin_cos();
+        let le = [s.r, 0.25 * s.chord * cb, 0.25 * s.chord * sb];
+        let te = [s.r, -0.75 * s.chord * cb, -0.75 * s.chord * sb];
+        let nrm = [0.0, -sb, cb];
+        let row = airfoil::outline(s.t_c.max(0.01), 0.0, 0.0, n_chord)
+            .into_iter()
+            .map(|p| {
+                let off = p[1] * s.chord;
+                [0, 1, 2].map(|i| k * (le[i] + p[0] * (te[i] - le[i]) + off * nrm[i]))
+            })
+            .collect();
+        rows.push(row);
+    }
+    let mut blade = Mesh::quad_grid(&rows, true);
+    let w = rows[0].len() as u32;
+    let first: Vec<u32> = (0..w).collect();
+    let last: Vec<u32> = ((rows.len() as u32 - 1) * w..rows.len() as u32 * w).collect();
+    blade.cap(&first, true);
+    blade.cap(&last, false);
+    if blade.volume() < 0.0 {
+        for t in blade.t.iter_mut() {
+            t.swap(1, 2);
+        }
+    }
+    let ax = r.axis();
+    let u = [0.0, 1.0, 0.0];
+    let v = [
+        ax[1] * u[2] - ax[2] * u[1],
+        ax[2] * u[0] - ax[0] * u[2],
+        ax[0] * u[1] - ax[1] * u[0],
+    ];
+    let mut m = Mesh::default();
+    for j in 0..r.blades.max(1) {
+        let (s, c) = (2.0 * PI * j as f64 / r.blades.max(1) as f64).sin_cos();
+        let er = [0, 1, 2].map(|i| c * u[i] + s * v[i]);
+        let et = [0, 1, 2].map(|i| -s * u[i] + c * v[i]);
+        let mut b = blade.clone();
+        for p in b.v.iter_mut() {
+            *p = [0, 1, 2].map(|i| r.hub[i] + p[0] * er[i] + p[1] * et[i] + p[2] * ax[i]);
+        }
+        m.append(b);
+    }
+    m
+}
+
 /// Tire as a cylinder along y.
 pub fn tire_mesh(centre: V3, d: f64, w: f64, n: usize) -> Mesh {
     let mut m = Mesh::default();
@@ -324,10 +385,17 @@ pub fn airframe_parts(af: &Airframe, rotors: bool, gear: bool) -> Vec<Part> {
     }
     if rotors {
         for r in &af.rotors {
+            let blades = af
+                .blades
+                .as_ref()
+                .filter(|_| matches!(r.kind, RotorKind::Propeller | RotorKind::Tilting));
             out.push(Part {
                 name: r.name.clone(),
                 kind: PartKind::Rotor,
-                mesh: rotor_mesh(r, 48),
+                mesh: match blades {
+                    Some(set) => propeller_mesh(r, set, 16),
+                    None => rotor_mesh(r, 48),
+                },
             });
         }
     }

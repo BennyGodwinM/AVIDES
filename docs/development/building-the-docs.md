@@ -24,6 +24,7 @@ $ bash docs/build.sh pdf        # PDF only
 | Step | Script | Writes | When |
 |---|---|---|---|
 | Run examples through both engines | `python docs/tools/run_examples.py` | `docs/_generated/` | Engine changed |
+| Layout (OML) reports of the fighter and the airlifter | `python docs/tools/oml_report.py` (also run by the first script) | `docs/_generated/oml/` | `acd-oml` changed |
 | Draw figures | `python docs/tools/make_figures.py` | `docs/_static/figures/` | After the step above |
 | Capture screenshots | `bash docs/tools/capture_screenshots.sh` | `docs/_static/screenshots/` | UI changed |
 

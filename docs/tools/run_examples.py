@@ -43,6 +43,7 @@ def main() -> int:
 
     run([acd, "--help"], GEN / "cli" / "acd-help.txt")
     for sub in ("run", "check", "example", "pareto", "trade", "classes", "new", "tools", "mdo", "engine"):
+    for sub in ("run", "check", "example", "pareto", "classes", "new", "tools", "oml", "mdo", "engine"):
         run([acd, sub, "--help"], GEN / "cli" / f"acd-{sub}-help.txt")
     run([mdo, "--help"], GEN / "cli" / "acd-mdo-help.txt")
     eng = run([mdo, "engine"])
@@ -131,6 +132,9 @@ def main() -> int:
     for r in rows(GEN / "short" / "param-out" / "mdo_parametric.csv"):
         out.append(f"  {float(r['value_si']):.3f}   {float(r['w0']) / lb:>18,.0f}   {float(r['ws']) / psf:>9.1f}   {float(r['loading']):.3f}")
     (GEN / "short" / "param-table.txt").write_text("\n".join(out) + "\n", encoding="utf-8")
+    import oml_report
+
+    oml_report.main()
     return 0
 
 

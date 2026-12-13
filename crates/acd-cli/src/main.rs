@@ -134,8 +134,25 @@ enum Cmd {
         #[arg(long)]
         json: Option<PathBuf>,
     },
+    /// Aeroelastics first look: wing divergence and flutter-speed margin against VD, from the project's `[aeroelastics]` table.
+    Aeroelastics {
+        project: PathBuf,
+        /// Also write the result as JSON to this file.
+        #[arg(long)]
+        json: Option<PathBuf>,
+    },
     /// Check a project file without solving it.
     Check { project: PathBuf },
+    /// Explain the design point in plain words: active requirements, the cost of each, what pins W/S, and ranked levers.
+    Explain {
+        project: PathBuf,
+        /// Display units (default: the project's own setting).
+        #[arg(long, value_enum)]
+        units: Option<Units>,
+        /// Print the explanation as JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Print the bundled example project to stdout.
     Example,
     /// Check GitHub Releases for a newer version; with --install, download, verify and install it.
@@ -520,6 +537,74 @@ fn run(cli: Cli) -> Result<(), String> {
             }
             Ok(())
         }
+        Cmd::Aeroelastics { project, json } => {
+            let p = load(&project)?;
+            let spec = p
+                .aeroelastics
+                .clone()
+                .ok_or("the project has no [aeroelastics] table (needs torsion_frequency_hz)")?;
+            let sol = solve(&p);
+            let d = sol
+                .design
+                .as_ref()
+                .ok_or("no feasible design point for the aeroelastics check")?;
+            let vd_loads = match &p.loads {
+                Some(l) => {
+                    let w = d.sized.w0 * acd_core::atmosphere::G0;
+                    Some(l.vn(w, d.wing_area, p.aero.cl_max_clean, 0.8)?.vd)
+                }
+                None => None,
+            };
+            let r = spec.evaluate(d.sized.w0, d.wing_area, vd_loads)?;
+            println!(
+                "Aeroelastics for '{}' (W0 = {:.0} kg, S = {:.2} m2, b = {:.2} m); VD = {:.1} m/s EAS, required {:.1} m/s ({:.2} x VD)",
+                p.name, d.sized.w0, d.wing_area, r.span_m, r.vd_eas_ms, r.required_eas_ms, spec.margin_factor
+            );
+            if let Some(x) = r.frequency_ratio_bending_to_torsion {
+                println!("  frequency ratio bending/torsion = {x:.2}");
+            }
+            if let Some(v) = &r.divergence {
+                println!(
+                    "  divergence  q_D = {:.0} Pa, V_D = {:.1} m/s EAS = {:.2} x VD  [{}]",
+                    v.q_divergence_pa,
+                    v.v_divergence_eas_ms,
+                    v.ratio_to_vd,
+                    if v.meets_requirement {
+                        "ok"
+                    } else {
+                        "BELOW requirement"
+                    }
+                );
+            }
+            if let Some(f) = &r.flutter {
+                println!(
+                    "  flutter     b_s = {:.3} m, mu (sea level) = {:.1}, FSI required = {:.3}",
+                    f.root_semichord_m, f.mass_ratio_at_sea_level, f.fsi_required
+                );
+                if let (Some(v), Some(x), Some(ok)) =
+                    (f.v_flutter_eas_ms, f.ratio_to_vd, f.meets_requirement)
+                {
+                    println!(
+                        "              FSI given {:.3}: V_f = {:.1} m/s EAS = {:.2} x VD  [{}]",
+                        f.fsi_given.unwrap_or(0.0),
+                        v,
+                        x,
+                        if ok { "ok" } else { "BELOW requirement" }
+                    );
+                }
+            }
+            for n in &r.notes {
+                println!("  note: {n}");
+            }
+            if let Some(f) = json {
+                fs::write(
+                    &f,
+                    serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?,
+                )
+                .map_err(|e| format!("cannot write {}: {e}", f.display()))?;
+            }
+            Ok(())
+        }
         Cmd::Tools(a) => tools_cmd::run(a),
         Cmd::Uncertainty(a) => uncertainty_cmd::run(a),
         Cmd::Snapshot(a) => versions_cmd::run_snapshot(a),
@@ -800,6 +885,30 @@ fn run(cli: Cli) -> Result<(), String> {
                 p.constraints.len(),
                 p.mission.len()
             );
+            Ok(())
+        }
+        Cmd::Explain {
+            project,
+            units,
+            json,
+        } => {
+            let p = load(&project)?;
+            let u = match units {
+                Some(Units::Si) => UnitSystem::Si,
+                Some(Units::Imperial) => UnitSystem::Imperial,
+                None => p.units,
+            };
+            let s = solve(&p);
+            let e = acd_core::explain::explain(&p, &s, u)
+                .ok_or("no feasible design point to explain: run `acd run` for the reason")?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&e).map_err(|e| e.to_string())?
+                );
+            } else {
+                print!("{}", acd_core::explain::to_text(&e, u));
+            }
             Ok(())
         }
         Cmd::Run {
