@@ -8,6 +8,7 @@ mod pareto_cmd;
 mod prop_cmd;
 mod tools_cmd;
 mod trades_cmd;
+mod uncertainty_cmd;
 mod versions_cmd;
 use clap::{Parser, Subcommand, ValueEnum};
 use std::{fs, path::PathBuf, process::ExitCode};
@@ -188,6 +189,8 @@ enum Cmd {
     },
     /// Sensitivity tornado, carpet plots, growth factors and DOE sweeps.
     Trades(trades_cmd::TradesArgs),
+    /// Uncertainty analysis: seeded Monte Carlo / Latin hypercube over the project's `[uncertainty]` inputs, feasibility of a fixed design and the robust design point.
+    Uncertainty(uncertainty_cmd::UncertaintyArgs),
     /// Design snapshots (`<project>.acd-snapshots/`): save, list, show, restore, delete.
     Snapshot(versions_cmd::SnapshotArgs),
     /// Compare two project files or snapshots (`a.toml` or `project.toml@name`): inputs, results, causes.
@@ -518,6 +521,7 @@ fn run(cli: Cli) -> Result<(), String> {
             Ok(())
         }
         Cmd::Tools(a) => tools_cmd::run(a),
+        Cmd::Uncertainty(a) => uncertainty_cmd::run(a),
         Cmd::Snapshot(a) => versions_cmd::run_snapshot(a),
         Cmd::Diff(a) => versions_cmd::run_diff(a),
         Cmd::Prop(a) => prop_cmd::run(a),

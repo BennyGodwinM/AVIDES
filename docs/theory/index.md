@@ -14,6 +14,7 @@ weights
 layouts
 vertical-lift
 optimization
+uncertainty
 methods
 verification
 ```
@@ -36,6 +37,7 @@ assumptions, the page says which one ACD implements today and which are
 | [Weight models](weights.md) | Simple, Raymer and Roskam empty weight |
 | [Layouts and lift systems](layouts.md) | Canard, tandem, flying wing, BWB, twin boom, STOL and VTOL |
 | [Optimization](optimization.md) | OpenMDAO, exact derivatives, KKT, multipliers, sensitivities, Pareto |
+| [Uncertainty and robust design](uncertainty.md) | Input distributions, Monte Carlo and Latin hypercube sampling, probability of feasibility, sensitivities, chance-constrained design |
 | [Methods and perspectives](methods.md) | Mattingly, Torenbeek and Loftin / Scholz overlays; what the other books add |
 | [Verification](verification.md) | How each model is tested and against what |
 
