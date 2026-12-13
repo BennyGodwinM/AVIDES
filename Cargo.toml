@@ -2,6 +2,7 @@
 resolver = "2"
 # Every directory under crates/ is a member, so adding a crate never edits this file (it was a constant merge conflict).
 members = ["crates/*"]
+exclude = ["crates/acd-pyembed"]
 
 [workspace.package]
 version = "0.6.1"
