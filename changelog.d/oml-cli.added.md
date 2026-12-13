@@ -1,0 +1,1 @@
+`acd oml <project> --out DIR [--class] [--formats] [--guided]` designs an airframe from the solved project and writes STL plus `oml-report.json` and `oml-report.md`; new optional `[oml]` project table holds layout overrides (ignored by the solver and the Python engine).
