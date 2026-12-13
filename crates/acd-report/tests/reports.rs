@@ -295,6 +295,23 @@ fn multimission_example_writes_csv_and_html_table() {
 }
 
 #[test]
+fn supersonic_example_writes_csv_and_html() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/supersonic_fighter.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    let csv = acd_report::supersonic_csv(&r).expect("supersonic.csv");
+    assert!(
+        csv.contains("sears_haack,\"(D/q) Sears-Haack\"") && csv.contains("cd0,\"Mach 1.200\"")
+    );
+    assert!(html(&r).contains("Supersonic first look"));
+}
+
+#[test]
 fn concepts_example_writes_csv_and_html() {
     let text = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),

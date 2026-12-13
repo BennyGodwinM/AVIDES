@@ -140,6 +140,10 @@ enum Cmd {
         /// Also write the result as JSON to this file.
         #[arg(long)]
         json: Option<PathBuf>,
+        /// Run ASWING (when found) and compare its flutter/divergence speeds with the margin.
+        /// Needs `[tools.aswing] commands` and scan rules `flutter_speed_ms` (m/s EAS); see docs.
+        #[arg(long)]
+        aswing: bool,
     },
     /// Check a project file without solving it.
     Check { project: PathBuf },
@@ -239,6 +243,8 @@ enum Cmd {
     Tools(tools_cmd::ToolsArgs),
     /// Propeller design (Adkins-Liebeck), BEMT analysis, efficiency map and noise from a prop.toml.
     Prop(prop_cmd::PropArgs),
+    /// Run XFOIL at several Reynolds numbers and write the polar files a prop.toml `[airfoil] polar_files` reads.
+    PropPolars(prop_cmd::PolarsArgs),
     /// Gradient-based optimization with the OpenMDAO engine (needs Python; see `acd engine`).
     Mdo(acd_mdo::cli::MdoArgs),
     /// Run an OpenMDAO analysis tool (OpenAeroStruct, ...) on a project; `acd analyze --list` shows them.
@@ -601,7 +607,11 @@ fn run(cli: Cli) -> Result<(), String> {
             }
             Ok(())
         }
-        Cmd::Aeroelastics { project, json } => {
+        Cmd::Aeroelastics {
+            project,
+            json,
+            aswing,
+        } => {
             let p = load(&project)?;
             let spec = p
                 .aeroelastics
@@ -619,7 +629,10 @@ fn run(cli: Cli) -> Result<(), String> {
                 }
                 None => None,
             };
-            let r = spec.evaluate(d.sized.w0, d.wing_area, vd_loads)?;
+            let mut r = spec.evaluate(d.sized.w0, d.wing_area, vd_loads)?;
+            if aswing {
+                r = tools_cmd::aswing_margin(&project, &sol, r)?;
+            }
             println!(
                 "Aeroelastics for '{}' (W0 = {:.0} kg, S = {:.2} m2, b = {:.2} m); VD = {:.1} m/s EAS, required {:.1} m/s ({:.2} x VD)",
                 p.name, d.sized.w0, d.wing_area, r.span_m, r.vd_eas_ms, r.required_eas_ms, spec.margin_factor
@@ -657,6 +670,29 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
             }
+            if let Some(x) = &r.external {
+                let line = |what: &str, v: Option<f64>, ratio: Option<f64>, ok: Option<bool>| {
+                    if let (Some(v), Some(q), Some(ok)) = (v, ratio, ok) {
+                        println!(
+                            "  {} {what} V = {v:.1} m/s EAS = {q:.2} x VD  [{}]",
+                            x.source,
+                            if ok { "ok" } else { "BELOW requirement" }
+                        );
+                    }
+                };
+                line(
+                    "flutter  ",
+                    x.v_flutter_eas_ms,
+                    x.flutter_ratio_to_vd,
+                    x.flutter_meets_requirement,
+                );
+                line(
+                    "divergence",
+                    x.v_divergence_eas_ms,
+                    x.divergence_ratio_to_vd,
+                    x.divergence_meets_requirement,
+                );
+            }
             for n in &r.notes {
                 println!("  note: {n}");
             }
@@ -674,6 +710,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Snapshot(a) => versions_cmd::run_snapshot(a),
         Cmd::Diff(a) => versions_cmd::run_diff(a),
         Cmd::Prop(a) => prop_cmd::run(a),
+        Cmd::PropPolars(a) => prop_cmd::run_polars(a),
         Cmd::Import { file, out, scale } => import_cmd(&file, out, scale),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Analyze(a) => acd_mdo::cli::run_analyze(a),
@@ -1138,6 +1175,25 @@ fn run(cli: Cli) -> Result<(), String> {
                 println!("\nMulti-mission envelope (heaviest mission sets the design)");
                 for l in m.lines() {
                     println!("  {l}");
+                }
+            }
+            if let Some(b) = &s.supersonic {
+                println!("\nSupersonic first look");
+                for (k, v) in b.rows() {
+                    println!("  {k:<40} {v}");
+                }
+                for c in b
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
                 }
             }
             if let Some(c) = &s.concepts {

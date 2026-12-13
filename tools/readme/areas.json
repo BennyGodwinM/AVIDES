@@ -1,20 +1,92 @@
 [
-  {"area": "Constraint analysis and methods (Mattingly, Torenbeek, Raymer, Nicolai, Roskam)", "status": "done", "notes": "FAR/CS climb gradients and balanced field included"},
-  {"area": "Sizing, mission and weight models", "status": "done", "notes": "component buildups, mission segments, cost"},
-  {"area": "Requirements library and presets", "status": "done", "notes": "MIL-STD-3013, JSSG-2001B, FAR/CS 23 and 25; rotorcraft sets partly verified"},
-  {"area": "OpenMDAO optimizer and trade studies", "status": "done", "notes": "exact derivatives, multistart, Pareto"},
-  {"area": "Native Rust optimizer", "status": "in progress", "notes": "first version merged; wiring into the app and browser"},
-  {"area": "External tools: SU2, AVL, XFOIL, OpenVSP", "status": "in progress", "notes": "OpenVSP script and SU2 solver half not yet run end to end"},
-  {"area": "Stability and loads", "status": "in progress", "notes": "design-level static stability and V-n diagram merged; structures next"},
-  {"area": "Reports and review packages", "status": "done", "notes": "PDF, Excel, HTML, JSON, CSV, PDR/CDR packages, traceability"},
-  {"area": "Rotorcraft and tilt-rotor", "status": "in progress", "notes": "sizing core merged; requirements and UI in progress"},
-  {"area": "Design through to the outer mold line", "status": "in progress", "notes": "three-view and STEP/IGES/.vsp3/STL export"},
-  {"area": "Aircraft database and uncertainty analysis", "status": "in progress", "notes": ""},
-  {"area": "Compliance matrix, in-app learning", "status": "in progress", "notes": "compliance panel merged"},
-  {"area": "Propeller design and acoustics", "status": "in progress", "notes": "module merged, validation in progress"},
-  {"area": "Windows app, installer and auto-update", "status": "done", "notes": "MSI and zip"},
-  {"area": "macOS app", "status": "in progress", "notes": "native build; hands-on testing in January"},
-  {"area": "iPad app and browser version", "status": "in progress", "notes": "hands-on testing in January"},
-  {"area": "User guide, README and roadmap", "status": "in progress", "notes": "kept current automatically; Docs gate on every PR"},
-  {"area": "Aeroelastics, ML surrogates, cloud sync", "status": "planned", "notes": "queued after the current scope"}
+  {
+    "area": "Constraint analysis and methods (Mattingly, Torenbeek, Raymer, Nicolai, Roskam)",
+    "status": "done",
+    "notes": "FAR/CS climb gradients and balanced field included"
+  },
+  {
+    "area": "Sizing, mission and weight models",
+    "status": "done",
+    "notes": "component buildups, mission segments, cost"
+  },
+  {
+    "area": "Requirements library and presets",
+    "status": "done",
+    "notes": "MIL-STD-3013, JSSG-2001B, FAR/CS 23 and 25; rotorcraft sets partly verified"
+  },
+  {
+    "area": "OpenMDAO optimizer and trade studies",
+    "status": "done",
+    "notes": "exact derivatives, multistart, Pareto"
+  },
+  {
+    "area": "Native Rust optimizer",
+    "status": "in progress",
+    "notes": "selectable in the app next to OpenMDAO; browser version in progress"
+  },
+  {
+    "area": "External tools: SU2, AVL, XFOIL, OpenVSP",
+    "status": "in progress",
+    "notes": "OpenVSP script and SU2 solver half not yet run end to end"
+  },
+  {
+    "area": "Stability and loads",
+    "status": "in progress",
+    "notes": "static stability, V-n diagram and thermal first look merged; structures next"
+  },
+  {
+    "area": "Reports and review packages",
+    "status": "done",
+    "notes": "PDF, Excel, HTML, JSON, CSV, PDR/CDR packages, traceability"
+  },
+  {
+    "area": "Rotorcraft and tilt-rotor",
+    "status": "in progress",
+    "notes": "sizing core merged; requirements and UI in progress"
+  },
+  {
+    "area": "Design through to the outer mold line",
+    "status": "in progress",
+    "notes": "three-view and STEP/IGES/.vsp3/STL export"
+  },
+  {
+    "area": "Aircraft database and uncertainty analysis",
+    "status": "in progress",
+    "notes": "historical aircraft database and engine catalog merged; uncertainty analysis in progress"
+  },
+  {
+    "area": "Compliance matrix, in-app learning",
+    "status": "in progress",
+    "notes": "compliance panel merged"
+  },
+  {
+    "area": "Propeller design and acoustics",
+    "status": "in progress",
+    "notes": "module merged, validation in progress"
+  },
+  {
+    "area": "Windows app, installer and auto-update",
+    "status": "done",
+    "notes": "MSI and zip"
+  },
+  {
+    "area": "macOS app",
+    "status": "in progress",
+    "notes": "native build; hands-on testing in January"
+  },
+  {
+    "area": "iPad app and browser version",
+    "status": "in progress",
+    "notes": "hands-on testing in January"
+  },
+  {
+    "area": "User guide, README and roadmap",
+    "status": "in progress",
+    "notes": "kept current automatically; Docs gate on every PR"
+  },
+  {
+    "area": "Aeroelastics, ML surrogates, cloud sync",
+    "status": "planned",
+    "notes": "queued after the current scope"
+  }
 ]

@@ -1,0 +1,1 @@
+Added a `[supersonic]` section with a report-only supersonic first look: Sears-Haack and Raymer Eq. 12.45 wave drag from a cross-section distribution, an area-rule check against the ideal Sears-Haack body, a Mach drag-rise table and a supersonic CD0 buildup summary, with `supersonic.csv`, a help topic and an example.

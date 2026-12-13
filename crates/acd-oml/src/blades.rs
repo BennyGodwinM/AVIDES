@@ -6,7 +6,7 @@
 //! (schema `acd-prop-blade/1`, see [`BladeSet::from_blade_json`]).
 
 use crate::design::Design;
-use crate::model::RotorKind;
+use crate::model::{Rotor, RotorKind, V3};
 use serde::{Deserialize, Serialize};
 
 /// One radial station of a blade. Lengths in metres, `beta_deg` measured from the plane of
@@ -84,6 +84,32 @@ impl BladeSet {
     pub fn tip_r(&self) -> f64 {
         self.sections.last().map(|s| s.r).unwrap_or(self.radius)
     }
+}
+
+impl BladeSet {
+    /// Stations as `(r/R, chord/R, beta_deg, t/c)` with R the blade tip radius. Scaling the blade
+    /// uniformly to another rotor radius leaves these ratios unchanged.
+    pub fn nondimensional(&self) -> Vec<(f64, f64, f64, f64)> {
+        let t = self.tip_r();
+        self.sections
+            .iter()
+            .map(|s| (s.r / t, s.chord / t, s.beta_deg, s.t_c))
+            .collect()
+    }
+}
+
+/// Planform outline of blade `j` (0-based) of rotor `r` in world coordinates: leading edge from
+/// root to tip, then trailing edge from tip to root. The blade is scaled so the tip lands on the
+/// rotor radius and placed at the rotor's current tilt, like the meshed blade. Used by the 2D
+/// views (SVG drawing, UI).
+pub fn planform(r: &Rotor, set: &BladeSet, j: u32) -> Vec<V3> {
+    let rows = crate::mesh::blade_rows(set, r.radius / set.tip_r(), 8);
+    // The airfoil outline starts at the trailing edge; its middle point is the leading edge.
+    let le = rows.iter().map(|row| row[row.len() / 2]);
+    let te = rows.iter().rev().map(|row| row[0]);
+    le.chain(te)
+        .map(|p| crate::mesh::blade_to_world(r, j, r.blades.max(1), p))
+        .collect()
 }
 
 impl Design {

@@ -75,6 +75,10 @@ pub struct Solution {
     /// Concept down-select (morphological matrix, Pugh, AHP) when the project has `[concepts]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub concepts: Option<crate::concepts::ConceptsReport>,
+    /// Supersonic wave drag, area-rule check and Mach drag table when the project has
+    /// `[supersonic]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub supersonic: Option<crate::supersonic::SupersonicReport>,
     /// Catalog engine scaled to the sized rating when `[propulsion] engine` is set (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub engine: Option<crate::engine_catalog::EngineReport>,
@@ -455,6 +459,26 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
                 None
             }
         });
+    let supersonic = p.supersonic.as_ref().and_then(|s| {
+        let wing_area = match (&design, s.ref_area) {
+            (Some(d), _) => d.wing_area,
+            (None, Some(a)) => a.0,
+            (None, None) => {
+                notes.push(
+                    "Supersonic check skipped: no feasible design point to take the wing area from."
+                        .to_string(),
+                );
+                return None;
+            }
+        };
+        match crate::supersonic::analyse(s, &crate::supersonic::SupersonicContext { wing_area }) {
+            Ok(r) => Some(r),
+            Err(e) => {
+                notes.push(format!("Supersonic check failed: {e}"));
+                None
+            }
+        }
+    });
     let engine = crate::engine_catalog::report(p, design.as_ref()).and_then(|r| match r {
         Ok(r) => Some(r),
         Err(e) => {
@@ -484,6 +508,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         multimission,
         landing_gear,
         concepts,
+        supersonic,
         engine,
         axis_label: p.propulsion.axis_label().to_string(),
         objective_label: p.objective.label().to_string(),

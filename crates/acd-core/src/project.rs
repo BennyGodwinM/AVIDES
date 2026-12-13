@@ -127,6 +127,10 @@ pub struct Project {
     /// weights (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub concepts: Option<crate::concepts::ConceptsInputs>,
+    /// Optional supersonic first look: Sears-Haack wave drag, area-rule check, Mach drag-rise
+    /// table and CD0 buildup (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub supersonic: Option<crate::supersonic::SupersonicInputs>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -262,6 +266,7 @@ impl Project {
                 "alt_mission",
                 "landing_gear",
                 "concepts",
+                "supersonic",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -299,6 +304,9 @@ impl Project {
         }
         if let Some(c) = &p.concepts {
             c.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(s) = &p.supersonic {
+            s.check().map_err(ProjectError::Invalid)?;
         }
         Ok(p)
     }

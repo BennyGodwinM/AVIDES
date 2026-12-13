@@ -1,0 +1,1 @@
+Propeller sections can now come from XFOIL runs at several Reynolds numbers (`polar_files` in `[airfoil]`), and `acd prop-polars` runs XFOIL for you. Low-speed power error on the 14x13 validation case drops from 30% to 7%.

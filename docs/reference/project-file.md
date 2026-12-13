@@ -157,7 +157,7 @@ First-pass structures, report only; read by `acd structures`. An empty table use
 
 Aeroelastics first look, report only; read by `acd aeroelastics`. Required: `torsion_frequency_hz`. Optional: `bending_frequency_hz` (reported as a ratio), `aspect_ratio` (8), `taper_ratio` (0.4), `wing_mass_kg` or `wing_mass_fraction` (of takeoff mass), `ea_offset_chords` and `radius_of_gyration_chords` (both needed for divergence), `cl_alpha_per_rad` (5.0), `flutter_speed_index` (from a test or flutter solution), `vd_eas_ms` (default: VD from `[loads]`) and `margin_factor` (1.15, 14 CFR 25.629(b)(1)).
 
-Divergence uses the typical-section result `q_D = K_theta / (e S a)` with `K_theta` taken from the torsion frequency and section inertia. Flutter uses the AGARD 445.6 flutter speed index `V_f / (b_s w_a sqrt(mu))`; with no index given the report states the index the wing needs. Unswept, incompressible, wing only: not a clearance. The ASWING hook in `acd tools` is template-only, so no flutter deck is written yet (follow-up). It never affects sizing. Example: `examples/aeroelastics_light.toml`.
+Divergence uses the typical-section result `q_D = K_theta / (e S a)` with `K_theta` taken from the torsion frequency and section inertia. Flutter uses the AGARD 445.6 flutter speed index `V_f / (b_s w_a sqrt(mu))`; with no index given the report states the index the wing needs. Unswept, incompressible, wing only: not a clearance. `acd aeroelastics --aswing` can add ASWING flutter and divergence speeds from the partly verified ASWING hook (see [External tools](../external-tools/index.md)). It never affects sizing. Example: `examples/aeroelastics_light.toml`.
 
 ## `[stability]` (optional)
 
@@ -267,6 +267,22 @@ Concept generation and down-select, report only (`acd concepts`, CLI run output,
 | `[[concepts.compare]]` | AHP comparison `a`, `b`, `value`: `a` is `value` times as important as `b`, 1/9 to 9. Give all pairs or none |
 | `[[concepts.incompatible]]` | `function_a`, `option_a`, `function_b`, `option_b`: a pair that cannot be combined |
 | `[concepts.datum]` | Datum option per function name; omitted functions use their first option |
+
+## `[supersonic]` (optional)
+
+Supersonic first look, report only (CLI, HTML report, JSON, `supersonic.csv`). See [Supersonic first look](../workflow/supersonic.md) and `examples/supersonic_fighter.toml`.
+
+| Key | Meaning |
+|---|---|
+| `[[supersonic.section]]` | Cross-section distribution, nose to tail, at least 5 rows: `station` (length) and total `area` (wing, tails, nacelles and body) |
+| `sweep_le_deg` | Required wing leading-edge sweep for Raymer Eq. 12.45 |
+| `ewd` | Wave-drag efficiency factor E_WD (1.0 is a Sears-Haack body; default 2.0, PLACEHOLDER) |
+| `inlet_capture_area` | Subtracted from the maximum area (default 0) |
+| `decay_coeff` | The 0.386 of Eq. 12.45 (Raymer: 0.2 gives better results) |
+| `mach_dd` | Drag-divergence Mach number (default 0.9, PLACEHOLDER) |
+| `cd_friction`, `cd_misc`, `cd_leaks_protuberances` | Terms of the supersonic CD0 buildup, Raymer Eq. 12.41 (default 0) |
+| `ref_area` | Reference area; default the sized wing area |
+| `mach` | Mach numbers of the drag table; default 0.8 to 2.2 |
 
 ## Optional tables for higher fidelity
 

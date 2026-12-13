@@ -49,7 +49,7 @@ material come from `[tools.inputs]` because the sizing project has no such data.
 |---|---|---|---|
 | CalculiX | `ccx` (dhondt.de) | `wing.inp`: half-wing as B31 beam chain, clamped root, chord-weighted lift at nodes, static step, `U` and `S` printed | Partial |
 | MYSTRAN | `mystran` (github.com/MYSTRANsolver/MYSTRAN) | `wing.dat`: SOL 101, GRID/CBAR/PBAR/MAT1/SPC1/FORCE, displacements | Partial |
-| ASWING | `aswing` (MIT licence, Mark Drela) | commented skeleton only | Template only |
+| ASWING | `aswing` (MIT licence, Mark Drela) | `wing.asw` (global blocks plus a half-wing beam with EI, GJ, EA and weight per span from the sized wing) and `wing.commands.txt` (unverified command suggestions) | Partial; run still needs your `commands` |
 | DUST | `dust_pre` and `dust` in one directory | skeleton `dust_pre.in`, `dust.in` | Template only |
 | MBDyn | `mbdyn` | skeleton with the `begin: data;` block | Template only |
 
@@ -63,9 +63,9 @@ only through your `[[tools.<tool>.scan]]` rules.
 
 ## Verified versus template-only
 
-Research was done in this build; some official sites could not be read (ASWING docs are
-blocked to automated access by robots.txt; DUST and MYSTRAN manuals and the MBDyn
-chapters 4 and 8 were not retrievable).
+Research was done in this build; some official sites could not be read (the ASWING
+`asw_doc.txt` is blocked to automated access by robots.txt; DUST and MYSTRAN manuals and the
+MBDyn chapters 4 and 8 were not retrievable).
 
 * CalculiX: keywords `*NODE *ELEMENT *MATERIAL *ELASTIC *DENSITY *BOUNDARY *STATIC *CLOAD
   *NODE PRINT *EL PRINT` and the `.dat` headers were confirmed from the 2.21 manual,
@@ -74,16 +74,34 @@ chapters 4 and 8 were not retrievable).
 * MYSTRAN: standard NASTRAN cards (the solver advertises NASTRAN input compatibility), not
   confirmed against the MYSTRAN manual. The `mystran wing.dat` invocation and F06 layout
   are assumptions; the parser is tolerant (looks for the `D I S P L A C E M E N T S` title).
-* ASWING, DUST, MBDyn: syntax not verified, so the generated decks contain the marker
+* ASWING: the deck is **partly verified** against the
+  [ASWING Extended User Manual](https://web.mit.edu/drela/Public/web/aswing/ASWING_Extended_User_Manual.pdf)
+  (only the first ~100 000 characters could be read).
+  *Verified:* block structure closed by `End`; `Name`, `Unit` (`L`, `T`, `F` lines), `Constant`
+  (`g rhoSL VsoSL`), `Reference` (`Sref Cref Bref`), `Ground` (`Nbeam t KGtype`); `Beam n`, a name
+  line, distribution sub-blocks opened by a `t var ...` line (`x y z`, `chord alpha`, `EIcc EInn GJ EA`,
+  `mg mgcc mgnn`, `Xax`) with units (`mg` is *weight* per length), closed by `End`; automatic mirroring
+  about `t = 0`; `aswing <case>` reads `<case>.asw`; menus OPER and MODE, `!V <speed>`, `X`, MODE `N`, `-`, `W`.
+  *Not verified:* whether sub-blocks need a terminator (blank lines are written), axis convention,
+  which of `EIcc`/`EInn` is vertical bending (`EIcc` is used), the meaning of `Xax` (set to the elastic-axis
+  fraction), the `mgcc`/`mgnn` definition (weight per length times `h^2/12`, `w^2/12`), the full command
+  sequence of a flutter or divergence sweep, the operating-point files, and the layout of the eigenvalue
+  file. There is therefore **no eigenvalue parser**. The run stays refused until you give
+  `commands = ["...", "..."]` (lines typed at ASWING's prompt; `{{placeholders}}` allowed, plus `{{vd_eas}}`
+  under `acd aeroelastics --aswing`) and `[[tools.aswing.scan]]` rules that read the flutter speed from
+  ASWING's printed output into `flutter_speed_ms` (and optionally `divergence_speed_ms`), interpreted as m/s
+  equivalent airspeed. `template = "my.asw"` replaces the generated deck. `acd tools run aswing project.toml
+  --deck-only DIR` writes `wing.asw` and `wing.commands.txt` and runs nothing. The deck holds only the wing
+  structure (no point masses, fuselage or engines). Check it by eye against the manual before trusting results.
+* DUST, MBDyn: syntax not verified, so the generated decks contain the marker
   `@@FILL@@` and the run is refused until you supply a complete deck:
-  * ASWING: `template = "my.asw"`, `commands = ["...", "..."]` (lines typed at its prompt).
   * DUST: `template = "dir"` containing `dust_pre.in`, `dust.in` and geometry files.
   * MBDyn: `template = "my.mbd"`.
   Templates may use `{{span}} {{half_span}} {{area}} {{aspect_ratio}} {{taper}} {{sweep_le_deg}}
   {{root_chord}} {{tip_chord}} {{mac}} {{mass_total}} {{mass_wing}} {{mass_fuel}} {{mass_payload}}
   {{weight_n}} {{cg_x}} {{load_factor}} {{speed}} {{altitude}} {{density}} {{youngs_modulus}}
   {{poisson}} {{material_density}} {{name}}`.
-  Run lines: `aswing wing.asw` (stdin commands), `dust_pre dust_pre.in` then `dust dust.in`,
+  Run lines: `aswing wing.asw` (stdin commands, ASWING), `dust_pre dust_pre.in` then `dust dust.in`,
   `mbdyn -f wing.mbd`.
 
 Source URLs are in the module doc comment of each `crates/acd-tools/src/tools/*.rs`.
