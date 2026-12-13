@@ -1364,7 +1364,7 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                 let n = eng.n.max(1);
                 let fr: Vec<f64> = match n {
                     1 => vec![0.0],
-                    2 => vec![0.30],
+                    2 => vec![0.30, -0.30],
                     3 => vec![0.0, 0.30, -0.30],
                     _ => vec![0.26, 0.58, -0.26, -0.58],
                 };

@@ -304,7 +304,9 @@ impl OmlInputs {
     pub fn n_engines(&self) -> u32 {
         self.overrides.n_engines.unwrap_or(match self.propulsion {
             PropKind::Jet { thrust, .. } => {
-                if thrust > 250_000.0 || self.class == AircraftClass::JetTransport {
+                if thrust > 600_000.0 && self.class == AircraftClass::JetTransport {
+                    4
+                } else if thrust > 250_000.0 || self.class == AircraftClass::JetTransport {
                     2
                 } else if self.class == AircraftClass::JetFighter && thrust > 150_000.0 {
                     2
@@ -313,7 +315,9 @@ impl OmlInputs {
                 }
             }
             PropKind::Prop { power, .. } => {
-                if power > 1.0e6 {
+                if power > 6.0e6 {
+                    4
+                } else if power > 1.0e6 {
                     2
                 } else {
                     1

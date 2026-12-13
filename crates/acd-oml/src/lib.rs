@@ -6,6 +6,15 @@
 //! transonic and supersonic designs. The `export` module writes a 3-view drawing, STL, STEP and an
 //! OpenVSP script from the same model.
 
+#![allow(
+    clippy::too_many_arguments,
+    clippy::if_same_then_else,
+    clippy::manual_clamp,
+    clippy::type_complexity,
+    unused_assignments,
+    dead_code
+)]
+
 pub mod airfoil;
 pub mod arearule;
 pub mod design;
