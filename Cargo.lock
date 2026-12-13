@@ -26,6 +26,7 @@ dependencies = [
  "acd-mdo",
  "acd-report",
  "acd-tools",
+ "acd-uncertainty",
  "acd-update",
  "clap",
  "serde_json",
@@ -113,6 +114,18 @@ dependencies = [
  "rfd",
  "serde",
  "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "acd-uncertainty"
+version = "0.2.4"
+dependencies = [
+ "acd-core",
+ "rayon",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
  "toml",
 ]
 

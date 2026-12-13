@@ -126,6 +126,7 @@ def _fill(where: str, raw: dict, spec: dict, dims: dict) -> dict:
 # that differs from the Rust one without warning).
 
 # `component_weights` is a Rust-side report-only buildup; it never affects sizing, so it is accepted and ignored.
+# `uncertainty` is read by `acd uncertainty` and by the robust option (acd_mdo.robust); `acd_mdo` sizing ignores it.
 TOP_LEVEL = {
     "name",
     "units",
@@ -143,6 +144,7 @@ TOP_LEVEL = {
     "aero_buildup",
     "aero_cfd",
     "component_weights",
+    "uncertainty",
 }
 METHODS = ("mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam")
 STALL_CONFIGS = ("clean", "takeoff", "landing")
