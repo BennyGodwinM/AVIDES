@@ -1,0 +1,269 @@
+{
+ "waves": {
+  "1": [
+   "12-21",
+   "01-03"
+  ],
+  "2": [
+   "01-04",
+   "01-17"
+  ],
+  "3": [
+   "01-18",
+   "01-29"
+  ]
+ },
+ "items": {
+  "172": {
+   "theme": "Analysis",
+   "prio": 2,
+   "wave": 2,
+   "desc": "Divergence, aileron reversal and flutter margin screening on the sized wing",
+   "dep": "Loads track; ASWING and MYSTRAN hooks"
+  },
+  "176": {
+   "theme": "Analysis",
+   "prio": 2,
+   "wave": 2,
+   "desc": "Supersonic tier: area rule, Sears-Haack and wave-drag optimization",
+   "dep": "MDO engine"
+  },
+  "185": {
+   "theme": "Analysis",
+   "prio": 1,
+   "wave": 1,
+   "desc": "High-lift flaps and slats, CLmax and takeoff/landing drag build-up",
+   "dep": "Feeds constraint diagram"
+  },
+  "186": {
+   "theme": "Analysis",
+   "prio": 2,
+   "wave": 2,
+   "desc": "Static sizing of aileron, elevator and rudder; no flight simulation",
+   "dep": "#127 stability"
+  },
+  "188": {
+   "theme": "Analysis",
+   "prio": 3,
+   "wave": 3,
+   "desc": "Constrained inverse airfoil design (Campbell method), XFOIL polars",
+   "dep": "#120 XFOIL"
+  },
+  "211": {
+   "theme": "Analysis",
+   "prio": 1,
+   "wave": 1,
+   "desc": "TRL technology factors and weight growth margins in the buildup",
+   "dep": "Component weights"
+  },
+  "179": {
+   "theme": "Analysis",
+   "prio": 2,
+   "wave": 2,
+   "desc": "Metal versus composite weight and cost trade",
+   "dep": "Component weights"
+  },
+  "215": {
+   "theme": "Analysis",
+   "prio": 3,
+   "wave": 3,
+   "desc": "First-look IR signature from engine and airframe",
+   "dep": "Pairs with RCS work"
+  },
+  "198": {
+   "theme": "Tools",
+   "prio": 1,
+   "wave": 1,
+   "desc": "NASA Aviary as cross-check and optional engine",
+   "dep": "OpenMDAO tools track"
+  },
+  "199": {
+   "theme": "Tools",
+   "prio": 3,
+   "wave": 3,
+   "desc": "RCAIDE multi-fidelity hook, strongest for eVTOL",
+   "dep": "#124 rotorcraft"
+  },
+  "202": {
+   "theme": "Tools",
+   "prio": 2,
+   "wave": 2,
+   "desc": "OpenFOAM RANS as a second CFD tool beside SU2",
+   "dep": "#126 SU2"
+  },
+  "203": {
+   "theme": "Tools",
+   "prio": 3,
+   "wave": 3,
+   "desc": "Code_Aster FEA and pyNastran deck I/O",
+   "dep": "MYSTRAN, CalculiX hooks"
+  },
+  "204": {
+   "theme": "Tools",
+   "prio": 3,
+   "wave": 3,
+   "desc": "FLOWUnsteady rotor-on-wing interaction",
+   "dep": "#124, DUST hook"
+  },
+  "205": {
+   "theme": "Tools",
+   "prio": 2,
+   "wave": 2,
+   "desc": "QBlade or CCBlade (BEMT) for blade design",
+   "dep": "Feeds #187"
+  },
+  "212": {
+   "theme": "Tools",
+   "prio": 2,
+   "wave": 2,
+   "desc": "Engine catalog with rubber-engine scaling (redistributable data only)",
+   "dep": "Propulsion"
+  },
+  "173": {
+   "theme": "Geometry",
+   "prio": 1,
+   "wave": 1,
+   "desc": "Import OpenVSP, AVL and XFLR5 models into a project",
+   "dep": "#120, #122"
+  },
+  "187": {
+   "theme": "Geometry",
+   "prio": 2,
+   "wave": 2,
+   "desc": "Propeller and rotor blade element design",
+   "dep": "#124 rotorcraft; #205"
+  },
+  "189": {
+   "theme": "Geometry",
+   "prio": 1,
+   "wave": 1,
+   "desc": "Weight and balance envelope, loading diagram and CG limits",
+   "dep": "#122 OML track"
+  },
+  "190": {
+   "theme": "Geometry",
+   "prio": 2,
+   "wave": 2,
+   "desc": "Landing gear: tip-over, clearance, flotation, runway loading",
+   "dep": "#122; #214"
+  },
+  "193": {
+   "theme": "Geometry",
+   "prio": 1,
+   "wave": 1,
+   "desc": "CPACS export and import for DLR-style MDO tools",
+   "dep": "#122, #173"
+  },
+  "200": {
+   "theme": "Geometry",
+   "prio": 2,
+   "wave": 2,
+   "desc": "TiGL and TiXI for exact STEP/IGES OML via CPACS",
+   "dep": "#193, #122"
+  },
+  "201": {
+   "theme": "Geometry",
+   "prio": 2,
+   "wave": 2,
+   "desc": "CadQuery/OpenCASCADE B-rep kernel for clean STEP files",
+   "dep": "#122"
+  },
+  "177": {
+   "theme": "Mission and ops",
+   "prio": 2,
+   "wave": 2,
+   "desc": "Solar and HALE UAV energy-balance sizing",
+   "dep": "Mission editor"
+  },
+  "192": {
+   "theme": "Mission and ops",
+   "prio": 1,
+   "wave": 1,
+   "desc": "Payload-range, Ps maps and turn-rate envelopes",
+   "dep": "Mission editor, sized design"
+  },
+  "209": {
+   "theme": "Mission and ops",
+   "prio": 1,
+   "wave": 1,
+   "desc": "Requirement sweeps: cost in weight of +range, +Mach and others",
+   "dep": "Native optimizer, DOE"
+  },
+  "210": {
+   "theme": "Mission and ops",
+   "prio": 2,
+   "wave": 2,
+   "desc": "Multi-mission design (ferry, strike, training in one aircraft)",
+   "dep": "Mission editor"
+  },
+  "213": {
+   "theme": "Mission and ops",
+   "prio": 2,
+   "wave": 3,
+   "desc": "Electric and hybrid powertrain sizing beyond OpenConcept",
+   "dep": "#124, #177, #199"
+  },
+  "214": {
+   "theme": "Mission and ops",
+   "prio": 3,
+   "wave": 3,
+   "desc": "Catapult, arrested landing, unprepared-runway flotation constraints",
+   "dep": "#190"
+  },
+  "178": {
+   "theme": "Mission and ops",
+   "prio": 3,
+   "wave": 3,
+   "desc": "Aircraft families: shared wing, stretch variants, commonality",
+   "dep": "Multi-mission #210"
+  },
+  "174": {
+   "theme": "Platform and process",
+   "prio": 1,
+   "wave": 1,
+   "desc": "ML surrogate library (GP, polynomial, neural) over CFD/FEA DOE runs",
+   "dep": "SU2 response surface"
+  },
+  "175": {
+   "theme": "Platform and process",
+   "prio": 3,
+   "wave": 3,
+   "desc": "Opt-in cloud sync of projects across PC, Mac and iPad",
+   "dep": "Mac and iPad apps"
+  },
+  "182": {
+   "theme": "Platform and process",
+   "prio": 2,
+   "wave": 2,
+   "desc": "Concept generation and down-select (morphological matrix, Pugh, AHP)",
+   "dep": "Front end of sizing"
+  },
+  "184": {
+   "theme": "Platform and process",
+   "prio": 2,
+   "wave": 2,
+   "desc": "CONOPS to quantified requirements (QFD)",
+   "dep": "#125 requirements"
+  },
+  "191": {
+   "theme": "Platform and process",
+   "prio": 2,
+   "wave": 2,
+   "desc": "Parallel-coordinates trade views and a decision log",
+   "dep": "Native optimizer, reports"
+  },
+  "194": {
+   "theme": "Platform and process",
+   "prio": 1,
+   "wave": 1,
+   "desc": "Redesign 5 to 10 real aircraft from requirements; errors become regression tests",
+   "dep": "#37 validation, #122"
+  }
+ },
+ "milestones": {
+  "10": 1,
+  "11": 2,
+  "12": 3,
+  "9": 3
+ }
+}

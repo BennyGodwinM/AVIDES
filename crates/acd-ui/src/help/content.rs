@@ -58,6 +58,7 @@ pub const AREAS: &[(&str, &str)] = &[
     ("OpenMDAO optimizer", "mdo"),
     ("Analysis tools and reports", "tools"),
     ("Analysis tools and reports", "report"),
+    ("Military extras", "mil"),
     ("Reference", "units"),
     ("Reference", "glossary"),
 ];
@@ -77,6 +78,7 @@ pub const GROUPS: &[&str] = &[
     "Objectives and trade study",
     "OpenMDAO optimizer",
     "Analysis tools and reports",
+    "Military extras",
     "Reference",
 ];
 
@@ -337,6 +339,18 @@ pub const TOPICS: &[Topic] = &[
         pitfalls: "SPEC means the number is printed in the cited specification. PROGRAM means the specification only defines the quantity and the program sets the value, so check it against your own requirement. MIL-STD-3013 is the 2003 text; later revisions were not available.",
         source: "MIL-STD-3013 (2003) and the textbooks listed under Sources in the tab.",
         related: &["constraint.requirements"],
+        ..E
+    },
+    Topic {
+        key: "constraint.compliance_matrix",
+        title: "Compliance matrix",
+        summary: "Every enabled requirement checked at the solved design point: what it demands, what the design provides, the margin and whether it passes.",
+        equation: "margin = provided / required - 1",
+        symbols: &[("required", "thrust or power loading the requirement demands at the design wing loading (or the wing loading ceiling)"), ("provided", "the installed loading of the design (or its wing loading)")],
+        effect: "Green is met with margin. Amber (sizing) is met with under half a percent to spare: that requirement sizes the design. Red FAIL means the design does not meet it. Click a row to open the constraint in the Editor.",
+        pitfalls: "Loadings follow the unit system in the sidebar. With no feasible design there is nothing to check against and rows show no design.",
+        source: "Computed from the project's constraints and the requirement traceability of the Requirements tab.",
+        related: &["constraint.requirements_browser"],
         ..E
     },
     Topic {
@@ -918,6 +932,41 @@ pub const TOPICS: &[Topic] = &[
         effect: "A horizontal line on the diagram. Vectoring hardware mass 0.03 is a placeholder.",
         related: &["lift.tiltrotor", "lift.lift_plus_cruise"],
         doc: RB,
+        ..E
+    },
+    // ---- Military extras (report only) -----------------------------------------------
+    Topic {
+        key: "mil.survivability",
+        title: "Survivability first look (RCS and IR)",
+        summary: "A rough radar cross section from simple shapes, the detection range it implies, and an optional IR intensity. Report only.",
+        equation: "plate 4 pi A^2/l^2 · cylinder 2 pi a L/l · sphere pi a^2 · dihedral 8 pi a^4/l^2 · R = R_ref (s/s_ref)^(1/4)",
+        symbols: &[
+            ("A", "flat plate area, m2"),
+            ("a, L", "cylinder radius and length, m"),
+            ("l", "radar wavelength, m (0.03 m at 10 GHz)"),
+            ("s", "RCS in m2; dBsm = 10 log10(s)"),
+        ],
+        typical: "Untreated non-stealth fighter about 10 dBsm nose-on; B-52 about 20 dBsm; B-1B about 0 dBsm; stealth design -20 to -10 dBsm (Raymer Ch. 8).",
+        effect: "Add a [survivability] section (and optionally [survivability.ir]). The aircraft is split into a fuselage cylinder, vertical tails, aligned wing edges, an inlet, dihedral corners, a sphere and the external stores, each with a lobe about its specular direction, summed as power. The table gives nose, beam, tail, all-aspect and peak RCS and the radar detection range. Shaping and RAM credits (dB) are inputs, and fin cant moves the tail spike out of the horizontal plane. Detection range scales with the fourth root of RCS, so 16 times less RCS halves the range. IR uses Planck band radiance of the nozzle and plume, range scaling with the square root of intensity.",
+        pitfalls: "Rust-only post-processing: it never feeds the constraint diagram, the sizing or the optimizer. Components add without phase, lobes are averaged over the lobe width, and the edge term is an order-of-magnitude placeholder. Use it to compare shaping choices, not to quote a signature. Real values are classified; do not treat the output as one.",
+        source: "AIAA Aerospace Design Engineer's Guide, Sec. 8 Radar Cross Section (primitives, sphere, plate, cylinder, radar equation, design guidelines); Raymer, Aircraft Design, Ch. 8 RCS discussion and Figs. 8.16 and 8.17; Nicolai and Carichner; acd-core survivability module.",
+        related: &["mil.stores"],
+        ..E
+    },
+    Topic {
+        key: "mil.stores",
+        title: "Stores and weapons-bay sizing",
+        summary: "Total store mass, internal bay size and the drag area of external stores from a list of weapons and tanks. Report only.",
+        equation: "bay length = longest column of stores x (1 + clearance) · CD0 increment = (D/q) / S_ref",
+        symbols: &[
+            ("D/q", "drag area of the external stores, m2: count x (CD x frontal area x interference + pylon drag area)"),
+            ("S_ref", "wing reference area at the design point, m2"),
+        ],
+        typical: "Built-in table: AIM-9X, AIM-120C, Mk-82, GBU-12, GBU-38 and GBU-31 JDAM, with public dimensions (rounded; check your variant).",
+        effect: "[[stores]] rows give name, count, mass, length, diameter and carriage (internal or external). Internal stores are packed into columns across the bay (abreast) with a clearance; the bay length, width, height and volume follow. External stores give a drag area and a CD0 increment you can add to Aerodynamics. External stores also add to the RCS estimate, internal ones do not.",
+        pitfalls: "Report only: the sizing still uses masses.payload, and the drag increment is not added to the polar automatically, so the optimizer and constraint diagram are unchanged. The frontal drag coefficient (0.30), pylon drag area and interference factor are assumptions, set in [store_options]. Bay doors, ejector racks and structure are not sized.",
+        source: "Raymer Sec. 9.5 Weapons Carriage and Ch. 12 Miscellaneous Drags (D/q, Figs. 12.24 to 12.26), Table 15.3; Nicolai and Carichner Fig. 13.24; store dimensions from public USAF and US Navy fact sheets.",
+        related: &["mil.survivability"],
         ..E
     },
     // ---- Weight models ---------------------------------------------------------------
