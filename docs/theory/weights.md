@@ -83,13 +83,27 @@ wing estimate, which is a modelling choice and not a result of the books.
 :class: warning
 By default the box is spar cap bending material only (times `wing_non_optimum_factor`) and the shell is a thin
 cylinder: no buckling or compression knockdown, no torsion or shear-web sizing, one load case, no
-concentrated masses, and no coupling to the planform in `geometry` (it uses the `[structures]` aspect ratio and
-taper). Expect it to come out light until the non-optimum factors are calibrated against your own data. For
+concentrated masses. The box uses the `[structures]` aspect ratio, sweep, thickness and taper, except
+inside the optimizer with `[mdo.geometry]` (next section). Expect it to come out light until the non-optimum factors are calibrated against your own data. For
 `examples/structures_light.toml` replaced by `examples/structures_sizing_light.toml` the takeoff weight falls by
 about a third, mostly because the placeholder wing of 12 kg/m² is replaced by a bending-only box. Treat it as a
 first consistency check of loads against weight, not as a weight prediction. The optional terms below make it
 less optimistic; they are off by default so existing projects do not change.
 :::
+
+### Coupling to the wing-geometry design variables
+
+When the optimizer runs with `[mdo.geometry]` (design variables `geometry.aspect_ratio`, `geometry.sweep`,
+`geometry.thickness`) and `use_in_sizing` is on, the box no longer uses the `[structures]` planform values. At every
+evaluation the design vector supplies the aspect ratio $A$ (span $b=\sqrt{AS}$, so the Schrenk load and the root chord
+follow), the thickness-to-chord ratio (spar depth, so cap area scales as $1/(t/c)$) and the quarter-chord sweep
+(`sweep_qc_deg`, used by the torsion term only: the bending model itself has no $1/\cos\Lambda$ factor). The `[loads]`
+gust mean chord takes the same aspect ratio. The taper ratio stays the `[structures]` value. The statistical
+$A^{n}(t/c)^{-0.4}/\cos\Lambda$ wing-mass scaling of `[mdo.geometry]` is subtracted together with the statistical wing, so it
+no longer acts. A high aspect ratio then lowers induced drag but raises the cap mass roughly as $A^{1.5}$ at fixed area
+and load factor, which gives the interior optimum the statistical scaling only imitates. Both engines implement this
+(OpenMDAO by complex step through `structures.with_geometry`, native by finite differences), and they agree on the
+bundled test case to 1e-5 in takeoff weight. Without `[mdo.geometry]` nothing changes.
 
 ### Optional terms: buckling, second case, torsion, vertical tail
 

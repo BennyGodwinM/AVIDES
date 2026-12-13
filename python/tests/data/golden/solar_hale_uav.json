@@ -1,0 +1,235 @@
+{
+ "source": "solar_hale_uav.toml",
+ "project": {
+  "aero": {
+   "cd0": 0.012,
+   "cl_max_clean": 1.4,
+   "cl_max_landing": 1.6,
+   "cl_max_takeoff": 1.6,
+   "delta_cd0_takeoff": 0.004,
+   "k1": 0.018,
+   "k2": 0.0
+  },
+  "aero_buildup": null,
+  "aero_cfd": null,
+  "constraints": [
+   {
+    "altitude": 0.0,
+    "beta": 1.0,
+    "cdr": 0.0,
+    "name": "Stall 5.5 m/s (PLACEHOLDER)",
+    "speed": 5.5,
+    "type": "stall"
+   },
+   {
+    "altitude": 20000.0,
+    "beta": 1.0,
+    "cdr": 0.0,
+    "mach": null,
+    "name": "Cruise 24 m/s at 20 km (PLACEHOLDER)",
+    "speed": 24.0,
+    "type": "cruise"
+   }
+  ],
+  "layout": {
+   "kind": "conventional",
+   "lift_system": "none"
+  },
+  "masses": {
+   "engine_specific": 150.0,
+   "fixed_fraction": 0.12,
+   "fuel_reserve_factor": 1.0,
+   "payload": 10.0,
+   "wing_mass_per_area": 0.5
+  },
+  "method": "mattingly",
+  "mission": [
+   {
+    "fraction": 0.46,
+    "name": "Energy system allowance (array plus battery stand-in)",
+    "type": "fixed"
+   }
+  ],
+  "name": "Solar HALE UAV (generic placeholders)",
+  "objective": "takeoff_weight",
+  "propulsion": {
+   "eta": 0.85,
+   "kind": "propeller",
+   "lapse": "pressure_ratio"
+  },
+  "solar": {
+   "altitude": 20000.0,
+   "array_efficiency": 0.92,
+   "array_mass_per_area": 0.6,
+   "avionics_power_w": 30.0,
+   "battery_mass": null,
+   "battery_round_trip": 0.92,
+   "battery_specific_energy": 300.0,
+   "battery_usable_fraction": 0.9,
+   "cell_coverage": 0.4,
+   "cell_efficiency": 0.22,
+   "clear_sky_transmittance": 0.76,
+   "day_of_year": 172,
+   "drive_efficiency": 0.72,
+   "latitude_deg": 35.0,
+   "mass": null,
+   "payload_power_w": 40.0,
+   "required_margin": 1.05,
+   "speed": 24.0,
+   "wing_area_m2": null
+  },
+  "sweep": {
+   "loading_max": null,
+   "n_loading": 100,
+   "n_ws": 300,
+   "ws_max": 120.0,
+   "ws_min": 15.0
+  },
+  "units": "si",
+  "weight_model": {
+   "kind": "simple"
+  }
+ },
+ "design": {
+  "ws": 25.939375383781798,
+  "loading": 15.679666657571389,
+  "objective": 215.33763328243074,
+  "w0": 215.33763328243074,
+  "empty": 89.05531130991814,
+  "fuel": 116.2823219725126,
+  "active": [
+   "Cruise 24 m/s at 20 km (PLACEHOLDER)"
+  ]
+ },
+ "constraint_names": [
+  "Cruise 24 m/s at 20 km (PLACEHOLDER)"
+ ],
+ "wing_loading_limits": [
+  [
+   "Stall 5.5 m/s (PLACEHOLDER)",
+   25.939375383781798
+  ]
+ ],
+ "curve": [
+  {
+   "ws": 15.0,
+   "required": 16.089343160150047,
+   "per_constraint": [
+    16.089343160150047
+   ],
+   "objective": null
+  },
+  {
+   "ws": 15.731730794901793,
+   "required": 15.868831370051579,
+   "per_constraint": [
+    15.868831370051579
+   ],
+   "objective": null
+  },
+  {
+   "ws": 16.463461589803586,
+   "required": 15.691940612516257,
+   "per_constraint": [
+    15.691940612516257
+   ],
+   "objective": null
+  },
+  {
+   "ws": 17.19519238470538,
+   "required": 15.553102089222252,
+   "per_constraint": [
+    15.553102089222252
+   ],
+   "objective": null
+  },
+  {
+   "ws": 17.92692317960717,
+   "required": 15.4476562178201,
+   "per_constraint": [
+    15.4476562178201
+   ],
+   "objective": null
+  },
+  {
+   "ws": 18.65865397450896,
+   "required": 15.371674349692494,
+   "per_constraint": [
+    15.371674349692494
+   ],
+   "objective": null
+  },
+  {
+   "ws": 19.390384769410755,
+   "required": 15.321820854506122,
+   "per_constraint": [
+    15.321820854506122
+   ],
+   "objective": null
+  },
+  {
+   "ws": 20.122115564312548,
+   "required": 15.295245296126573,
+   "per_constraint": [
+    15.295245296126573
+   ],
+   "objective": null
+  },
+  {
+   "ws": 20.853846359214337,
+   "required": 15.28949730886448,
+   "per_constraint": [
+    15.28949730886448
+   ],
+   "objective": null
+  },
+  {
+   "ws": 21.58557715411613,
+   "required": 15.302458787413583,
+   "per_constraint": [
+    15.302458787413583
+   ],
+   "objective": null
+  },
+  {
+   "ws": 22.317307949017923,
+   "required": 15.332289416760766,
+   "per_constraint": [
+    15.332289416760766
+   ],
+   "objective": null
+  },
+  {
+   "ws": 23.049038743919716,
+   "required": 15.377382577568037,
+   "per_constraint": [
+    15.377382577568037
+   ],
+   "objective": 404.0461515043572
+  },
+  {
+   "ws": 23.78076953882151,
+   "required": 15.436329392264039,
+   "per_constraint": [
+    15.436329392264039
+   ],
+   "objective": 323.5986489918108
+  },
+  {
+   "ws": 24.512500333723303,
+   "required": 15.507889210768097,
+   "per_constraint": [
+    15.507889210768097
+   ],
+   "objective": 273.37030165418815
+  },
+  {
+   "ws": 25.244231128625096,
+   "required": 15.590965229229596,
+   "per_constraint": [
+    15.590965229229596
+   ],
+   "objective": 239.0927919177007
+  }
+ ]
+}
