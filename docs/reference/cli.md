@@ -92,6 +92,15 @@ $ acd pareto examples/fighter.toml --objectives w0,thrust --sweep 0
 :lines: 1-8
 ```
 
+(cli-acd-loads)=
+### `acd loads`
+
+```console
+$ acd loads examples/loads_light.toml --json vn.json
+```
+
+Solves the project, then prints the V-n envelope at the design point from the `[loads]` table: stall, VA, VB, VC and VD speeds, the gust alleviation factor and gust load factors, and the limit and ultimate load factors with the case that drives each. See [`[loads]`](project-file.md).
+
 (cli-acd-classes)=
 ### `acd classes` and `acd new`
 
@@ -148,7 +157,7 @@ what was ignored go to stderr. The OpenVSP and XFLR5 importers are experimental.
 ```
 
 `--set KEY=VALUE` overrides an option of the project's [`[mdo]` table](mdo-table.md) for one run,
-for example `--set multistart=16 --set optimizer=COBYLA --set objective=wing_area`. Values are
+`--set engine=native` runs the built-in pure-Rust optimizer (no Python needed) when it supports the run, and falls back to OpenMDAO otherwise (the result's `native_fallback` says why); for example `--set multistart=16 --set optimizer=COBYLA --set objective=wing_area`. Values are
 parsed as JSON when possible (numbers, `true`, lists, objects), otherwise taken as strings. `--json` prints the full result
 instead of the summary, which is useful in scripts:
 
