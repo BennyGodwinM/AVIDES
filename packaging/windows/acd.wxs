@@ -59,10 +59,6 @@
     </ComponentGroup>
 
     <!-- SU2 and Gmsh as separate programs (tools\su2, tools\gmsh), found by acd next to the exes. -->
-    <ComponentGroup Id="CfdToolFiles">
-      <Files Directory="Su2Dir" Include="$(var.Source)\tools\su2\**" />
-      <Files Directory="GmshDir" Include="$(var.Source)\tools\gmsh\**" />
-      <Files Directory="ToolsDir" Include="$(var.Source)\tools\THIRD-PARTY-NOTICES.txt" />
     <!-- Files Include="dir\**" installs relative to the part before the wildcard, so each program needs its own directory. -->
     <ComponentGroup Id="Su2Files" Directory="Su2Dir">
       <Files Include="$(var.Source)\tools\su2\**" />
