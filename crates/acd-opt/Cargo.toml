@@ -1,0 +1,13 @@
+[package]
+name = "acd-opt"
+description = "Pure-Rust SLSQP-style optimizer and post-optimal analysis for acd projects (no Python)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acd-core = { path = "../acd-core" }
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
