@@ -102,6 +102,24 @@ pub trait Tool: Send + Sync {
     ) -> Result<ToolResult, ToolError> {
         self.parse_results(workdir, log, model)
     }
+    /// Like [`Tool::build_deck`] with the airfoil options; only XFOIL uses them.
+    fn build_deck_airfoil(
+        &self,
+        model: &AircraftModel,
+        cfg: &ToolConfig,
+        _o: &crate::AirfoilOptions,
+    ) -> Result<Deck, ToolError> {
+        self.build_deck(model, cfg)
+    }
+    /// Like [`Tool::parse_results`] with the airfoil options.
+    fn parse_airfoil(
+        &self,
+        workdir: &Path,
+        model: &AircraftModel,
+        _o: &crate::AirfoilOptions,
+    ) -> Result<ToolResult, ToolError> {
+        self.parse_results(workdir, &[], model)
+    }
     /// Parse results from the work directory and the captured log.
     fn parse_results(
         &self,
