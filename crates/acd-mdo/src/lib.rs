@@ -242,6 +242,105 @@ pub fn run(
     Ok(value)
 }
 
+/// One entry of `python -m acd_mdo --tools`.
+#[derive(Clone, Debug, serde::Deserialize, Serialize)]
+pub struct ToolInfo {
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub packages: Vec<String>,
+    #[serde(default)]
+    pub available: bool,
+    #[serde(default)]
+    pub missing: Vec<String>,
+}
+
+/// The analysis tools the engine knows (OpenAeroStruct, ...) and whether their packages import.
+pub fn list_tools(cfg: &EngineConfig) -> Result<Vec<ToolInfo>, MdoError> {
+    let (mut cmd, py) = command(cfg)?;
+    let out = cmd
+        .args(["-m", "acd_mdo", "--tools"])
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| MdoError::Spawn(py, e))?;
+    if !out.status.success() {
+        return Err(MdoError::Engine(
+            String::from_utf8_lossy(&out.stderr).trim().to_string(),
+        ));
+    }
+    parse_tools(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// Parse the `--tools` listing.
+pub fn parse_tools(text: &str) -> Result<Vec<ToolInfo>, MdoError> {
+    serde_json::from_str(text.trim()).map_err(|e| MdoError::Output(e.to_string()))
+}
+
+/// Run one analysis tool on a project (the project is sent in full, including its `[tools]`
+/// table). Returns the tool's result JSON; a `{"error": ...}` reply becomes `MdoError::Engine`.
+pub fn run_tool(
+    name: &str,
+    project: &Project,
+    cfg: &EngineConfig,
+) -> Result<serde_json::Value, MdoError> {
+    let project = serde_json::to_value(project).map_err(|e| MdoError::Output(e.to_string()))?;
+    run_tool_json(name, project, cfg)
+}
+
+/// As [`run_tool`], with the raw project JSON.
+pub fn run_tool_json(
+    name: &str,
+    project: serde_json::Value,
+    cfg: &EngineConfig,
+) -> Result<serde_json::Value, MdoError> {
+    let (mut cmd, py) = command(cfg)?;
+    let body = serde_json::to_vec(&serde_json::json!({ "tool": name, "project": project }))
+        .map_err(|e| MdoError::Output(e.to_string()))?;
+    let mut child = cmd
+        .args(["-m", "acd_mdo", "--stdin"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| MdoError::Spawn(py.clone(), e))?;
+    child
+        .stdin
+        .take()
+        .expect("piped stdin")
+        .write_all(&body)
+        .map_err(|e| MdoError::Spawn(py.clone(), e))?;
+    let out = child
+        .wait_with_output()
+        .map_err(|e| MdoError::Spawn(py, e))?;
+    parse_reply(
+        &String::from_utf8_lossy(&out.stdout),
+        &out.stderr,
+        out.status,
+    )
+}
+
+fn parse_reply(
+    stdout: &str,
+    stderr: &[u8],
+    status: std::process::ExitStatus,
+) -> Result<serde_json::Value, MdoError> {
+    let value: serde_json::Value = serde_json::from_str(stdout.trim()).map_err(|_| {
+        let err = String::from_utf8_lossy(stderr);
+        let tail: Vec<&str> = err.lines().rev().take(12).collect();
+        let tail = tail.into_iter().rev().collect::<Vec<_>>().join("\n");
+        MdoError::Engine(if tail.is_empty() {
+            format!("exit status {status}")
+        } else {
+            tail
+        })
+    })?;
+    if let Some(e) = value.get("error").and_then(|e| e.as_str()) {
+        return Err(MdoError::Engine(e.to_string()));
+    }
+    Ok(value)
+}
+
 /// Versions of Python, OpenMDAO, NumPy and SciPy the engine would use, plus the paths found.
 pub fn doctor(cfg: &EngineConfig) -> Result<serde_json::Value, MdoError> {
     let (mut cmd, py) = command(cfg)?;
@@ -277,6 +376,23 @@ mod tests {
         assert_eq!(v["multistart"], 4);
         let e = options_from_toml("name = 'x'\n").unwrap();
         assert!(e.as_object().unwrap().is_empty());
+    }
+
+    #[test]
+    fn tools_listing_parses() {
+        let t = parse_tools(r#"[{"name":"oas","description":"d","packages":["openaerostruct"],"available":false,"missing":["openaerostruct"]}]"#).unwrap();
+        assert_eq!(t[0].name, "oas");
+        assert!(!t[0].available);
+        assert!(parse_tools("nope").is_err());
+    }
+
+    #[test]
+    fn tools_section_survives_a_round_trip() {
+        let text = include_str!("../../../examples/class_trainer.toml");
+        let text = format!("{text}\n[tools.oas]\nnum_y = 11\n");
+        let p = Project::from_toml(&text).unwrap();
+        let v = serde_json::to_value(&p).unwrap();
+        assert_eq!(v["tools"]["oas"]["num_y"], 11);
     }
 
     #[test]

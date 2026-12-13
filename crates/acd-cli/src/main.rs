@@ -103,6 +103,8 @@ enum Cmd {
     Tools(tools_cmd::ToolsArgs),
     /// Gradient-based optimization with the OpenMDAO engine (needs Python; see `acd engine`).
     Mdo(acd_mdo::cli::MdoArgs),
+    /// Run an OpenMDAO analysis tool (OpenAeroStruct, ...) on a project; `acd analyze --list` shows them.
+    Analyze(acd_mdo::cli::AnalyzeArgs),
     /// Show which Python and OpenMDAO the optimizer would use.
     Engine(acd_mdo::cli::EngineArgs),
 }
@@ -222,6 +224,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Pareto(a) => pareto_cmd::run(a),
         Cmd::Tools(a) => tools_cmd::run(a),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
+        Cmd::Analyze(a) => acd_mdo::cli::run_analyze(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
         Cmd::Check { project } => {
             let p = load(&project)?;

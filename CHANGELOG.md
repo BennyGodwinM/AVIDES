@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- Rust and UI access to the OpenMDAO analysis tools: `acd analyze --list` and `acd analyze NAME project.toml [--json] [--python PATH]`, `acd_mdo::list_tools` / `run_tool`, and an "OpenMDAO analysis tools" group on the Tools tab (availability, background Run, key numbers in the active unit system, tables, warnings, and a button that copies a tool's suggested values such as `aero.k1` into the project). The project now keeps its `[tools]` table through load and save. Tools registered in Python appear without further Rust changes; help topics added.
 - OpenMDAO analysis tools framework (`python -m acd_mdo --tools`, `--tool NAME project.toml`, stdin requests with a `tool` key) and the first tool, OpenAeroStruct: coupled aero-structural wing analysis and twist/thickness optimization on the sized design, reporting k1, span efficiency, cruise L/D, deflection and a wing mass per area to compare with the sizing assumption. The Python loader now accepts the `[tools]` table. See docs/analysis-tools.md.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
