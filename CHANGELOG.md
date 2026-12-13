@@ -9,11 +9,15 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
+### Fixed
+- OML landing gear: a wide centre-of-gravity range (cargo aircraft) now lengthens the wheelbase so the nose gear carries between 8 % (aft CG) and 19 % (forward CG) of the weight.
+
 ### Added
 - `acd vtol --bemt`: designs a blade-element rotor (Adkins-Liebeck, `acd-prop`) at the sized radius and tip speed, trims collective to the hover thrust and prints the figure of merit it gives next to the one assumed in the sizing. The BEMT figure runs optimistic (about 0.84 against 0.72 assumed) because it has no root, installation or download losses.
 
 ### Added
 - `CONTRACTS.md` and `contracts.yaml` at the repo root: interface contracts for the other tools ALDER and ORION (what AVIDES provides and expects, stability guarantees, requirements with the reason each was added or removed, change log), regenerated nightly by `tools/contracts/gen.py`.
+- Optimizer tab: **Engine** selector (OpenMDAO or Native Rust, no Python). The result says when the native optimizer solved it or why the run fell back to OpenMDAO.
 
 ### Changed
 - Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
