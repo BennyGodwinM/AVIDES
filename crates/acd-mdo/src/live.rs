@@ -97,6 +97,35 @@ pub fn run_live(
     cancel: &AtomicBool,
     on_event: &mut dyn FnMut(Progress),
 ) -> Result<serde_json::Value, MdoError> {
+    let mut options = options;
+    let (native, note) = crate::choose_engine(project, &mut options)?;
+    if native {
+        let started = Instant::now();
+        let mut cb = |n: usize, f: f64, ws: f64, loading: f64| {
+            on_event(Progress::Iteration {
+                n: n as u64,
+                objective: f,
+                ws: Some(ws),
+                loading: Some(loading),
+                stage: "optimize".into(),
+                seconds: started.elapsed().as_secs_f64(),
+            });
+            !cancel.load(Ordering::Relaxed)
+        };
+        let r = crate::native::run_native(project, &options, Some(&mut cb))?;
+        let d = &r["design"];
+        on_event(Progress::Design {
+            ws: d["ws"].as_f64().unwrap_or(0.0),
+            loading: d["loading"].as_f64().unwrap_or(0.0),
+            w0: d["w0"].as_f64().unwrap_or(0.0),
+            status: r["status"].as_str().unwrap_or("").into(),
+            seconds: started.elapsed().as_secs_f64(),
+        });
+        on_event(Progress::Done {
+            seconds: started.elapsed().as_secs_f64(),
+        });
+        return Ok(r);
+    }
     let (mut cmd, py) = command(cfg)?;
     let mut body = serde_json::to_vec(&request(project, options, reference, out, units))
         .map_err(|e| MdoError::Output(e.to_string()))?;
@@ -178,7 +207,7 @@ pub fn run_live(
         }
         Ok(v) => match v.get("error").and_then(|e| e.as_str()) {
             Some(e) => Err(MdoError::Engine(e.to_string())),
-            None => Ok(v),
+            None => Ok(crate::with_note(v, note)),
         },
         Err(_) if cancel.load(Ordering::Relaxed) => Err(MdoError::Cancelled),
         Err(_) => {
