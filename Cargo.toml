@@ -6,7 +6,7 @@ members = ["crates/acd-core", "crates/acd-oml", "crates/acd-prop", "crates/acd-r
 version = "0.2.4"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/BennyGodwinM/Constraint-Optimization"
+repository = "https://github.com/BennyGodwinM/AVIDES"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
