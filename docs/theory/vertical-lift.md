@@ -43,6 +43,15 @@ the aircraft at each loading, so the gross-mass curve shows the weight-optimal l
 thrust equal to weight, rotor forward thrust equal to drag) and reports the feasible tilt range and stall-limited
 minimum speed. A `[[mission]]` list adds hover, climb, cruise, loiter, descent, reserve and landing segments.
 
+## The Vertical lift tab
+
+The **Vertical lift** tab holds its own project, separate from the fixed-wing one. Pick a preset (helicopter,
+tiltrotor or lift+cruise eVTOL) or load a `.toml`, then move the sliders: the aircraft re-sizes on every edit.
+The constraint diagram shows hover, climb, one-engine-inoperative and cruise power per weight against disk loading
+with the installed-power envelope; drag the orange dot to change the disk loading. The gross-mass plot below it
+marks the lightest design. Tables give the mass buildup, the power cases and the rotor and wing geometry. Points above
+twice the design value are clipped so the useful region stays visible. The tab uses SI units.
+
 ## Requirements
 
 `acd vtol file --requirements SET[:CLASS]` applies a rotorcraft requirement set (FAR 27, FAR 29 Category A,

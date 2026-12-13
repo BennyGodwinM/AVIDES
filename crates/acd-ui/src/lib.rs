@@ -22,6 +22,7 @@ mod tab_tools;
 mod tab_trades;
 mod tab_uncertainty;
 mod tab_versions;
+mod tab_vtol;
 mod theme;
 mod touch;
 #[cfg(not(target_arch = "wasm32"))]
@@ -90,6 +91,7 @@ enum Tab {
     Optimizer,
     Tools,
     Propeller,
+    Vtol,
     Layout,
     Report,
     Fleet,
@@ -110,7 +112,7 @@ fn goto_tab(g: tab_learn::Goto) -> Tab {
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 18] = [
+    const ALL: &'static [(Tab, &'static str)] = &[
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
@@ -125,6 +127,7 @@ impl Tab {
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
         (Tab::Propeller, "Propeller"),
+        (Tab::Vtol, "Vertical lift"),
         (Tab::Layout, "Layout / OML"),
         (Tab::Report, "Reports"),
         (Tab::Fleet, "Aircraft database"),
@@ -135,7 +138,8 @@ impl Tab {
     /// programs, which an iPad cannot do, so they are hidden there (see `touch::companion_note`).
     fn shown() -> Vec<(Tab, &'static str)> {
         Self::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .filter(|(t, _)| !(touch::forced() && matches!(t, Tab::Optimizer | Tab::Tools)))
             .collect()
     }
@@ -194,6 +198,7 @@ struct App {
     updater: updater::Updater,
     tools: tab_tools::State,
     prop: tab_prop::State,
+    vtol: tab_vtol::State,
     report: tab_report::State,
     oml: tab_oml::State,
     requirements: tab_requirements::State,
@@ -319,6 +324,7 @@ impl App {
             ),
             tools: Default::default(),
             prop: Default::default(),
+            vtol: Default::default(),
             report: Default::default(),
             oml: Default::default(),
             requirements: Default::default(),
@@ -1536,6 +1542,7 @@ impl eframe::App for App {
                                 eta_apply = Some(e);
                             }
                         }
+                        Tab::Vtol => tab_vtol::show(&mut self.vtol, ui),
                         Tab::Layout => oml_apply = tab_oml::show(&mut self.oml, ui, &c),
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
                         Tab::Versions => {
@@ -1686,6 +1693,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "mdo" => StartArg::Tab(Tab::Optimizer),
         "tools" => StartArg::Tab(Tab::Tools),
         "propeller" => StartArg::Tab(Tab::Propeller),
+        "vtol" => StartArg::Tab(Tab::Vtol),
         "report" => StartArg::Tab(Tab::Report),
         "oml" | "layout" => StartArg::Tab(Tab::Layout),
         "editor" => StartArg::Tab(Tab::Editor),
