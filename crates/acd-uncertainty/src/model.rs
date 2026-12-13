@@ -119,10 +119,11 @@ impl Names for Project {
     fn mission_names(&self) -> Vec<String> {
         self.mission
             .iter()
-            .map(|s| match s {
-                Segment::Fixed { name, .. }
-                | Segment::Cruise { name, .. }
-                | Segment::Loiter { name, .. } => name.clone(),
+            .map(|s| {
+                serde_json::to_value(s)
+                    .ok()
+                    .and_then(|v| v.get("name").and_then(|n| n.as_str().map(str::to_string)))
+                    .unwrap_or_default()
             })
             .collect()
     }
