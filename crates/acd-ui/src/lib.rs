@@ -1746,7 +1746,7 @@ pub fn run_native() -> eframe::Result {
                 .and_then(|(w, h)| Some([w.parse::<f32>().ok()?, h.parse::<f32>().ok()?]))
         })
         .unwrap_or([1360.0, 820.0]);
-    let opts = eframe::NativeOptions {
+    let options = |acceleration: eframe::HardwareAcceleration| eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(size)
             .with_min_inner_size(if touch::forced() {
@@ -1756,9 +1756,39 @@ pub fn run_native() -> eframe::Result {
             })
             .with_title("AVIDES")
             .with_icon(app_icon()),
+        hardware_acceleration: acceleration,
         ..Default::default()
     };
-    eframe::run_native("acd-ui", opts, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+    let launch = |acceleration| {
+        // A machine with no usable GPU makes the renderer fail with an error or, for wgpu, a panic.
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            eframe::run_native(
+                "acd-ui",
+                options(acceleration),
+                Box::new(|cc| Ok(Box::new(App::new(cc)))),
+            )
+        }))
+    };
+    match launch(eframe::HardwareAcceleration::Preferred) {
+        Ok(Ok(())) => Ok(()),
+        first => {
+            eprintln!(
+                "AVIDES: the GPU renderer could not start ({}); retrying with software rendering.",
+                match &first {
+                    Ok(Err(e)) => e.to_string(),
+                    _ => "panic".into(),
+                }
+            );
+            // Mesa's software rasteriser (llvmpipe) for Linux; harmless elsewhere.
+            std::env::set_var("LIBGL_ALWAYS_SOFTWARE", "1");
+            match launch(eframe::HardwareAcceleration::Off) {
+                Ok(r) => r,
+                Err(_) => Err(eframe::Error::AppCreation(
+                    "no usable graphics device (GPU or software renderer)".into(),
+                )),
+            }
+        }
+    }
 }
 
 /// Browser entry point: start the app on the `#acd_canvas` element of the host page.
