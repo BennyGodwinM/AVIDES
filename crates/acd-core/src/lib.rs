@@ -27,6 +27,7 @@ pub mod mission;
 pub mod multimission;
 pub mod pareto;
 pub mod performance;
+pub mod powertrain;
 pub mod project;
 pub mod propulsion;
 pub mod propulsion_install;

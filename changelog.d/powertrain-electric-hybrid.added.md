@@ -1,0 +1,1 @@
+New report-only `[powertrain]` section: battery-electric and series or parallel hybrid sizing over the primary mission (battery, motor, inverter, cooling, engine and fuel mass from the power required on each leg, takeoff mass change against the fuel design, all-electric range and endurance, `powertrain.csv`, help topic, `examples/powertrain_trainer.toml`).
