@@ -73,6 +73,18 @@ Common keys: `name` (string), `type`, `beta` (default 1.0), `cdr` (default 0). T
 | `takeoff_roll` | `altitude`, `distance`, `mu`, `liftoff_speed_factor`, `rotation_time` | 0.04, 1.2, 3 s |
 | `landing_roll` | `altitude`, `distance`, `decel_g`, `touchdown_speed_factor` | 0.4, 1.15 |
 | `stall` | `altitude`, `speed` | |
+| `climb_gradient` | `altitude`, `gradient`, `speed_factor`, `configuration` (`clean`, `takeoff`, `landing`), optional `stall_rate_coefficient` | |
+| `balanced_field` | `altitude`, `distance`, `engines` (2 or more), `v2_speed_factor`, `run_factor` | 1.2, 0.85 |
+
+Keys available on every type: `thrust_factor` (part-throttle fraction of the thrust, for example military against
+maximum power) and `engines_total` (one engine inoperative: the surviving engines give (n-1)/n of the thrust).
+
+`climb_gradient` is the FAR/CS 25 climb family (second segment, en-route, approach and landing climb): the gradient is
+flown at `speed_factor` times the stall speed of the chosen configuration, and `engines_total` gives the one-engine-out
+cases. Setting `stall_rate_coefficient` (0.027 for the light twin) switches to FAR 23.67, where the rate of climb is
+`coefficient * Vso^2` and `gradient` is ignored. `balanced_field` is the FAR/CS 25 balanced field length by Torenbeek's
+quasi-analytical expression ([Constraints](../theory/constraints.md)); it already includes the engine failure, so do not
+also set `engines_total` on it.
 
 `rate` and `ps` are speeds (`"3000 ft/min"`, `"500 ft/s"`, or m/s).
 
@@ -122,6 +134,15 @@ Design-level static stability and tail sizing, reported with the design point (C
 | `wing_ac_mac`, `cg_mac` | Wing aerodynamic centre and CG as fractions of the MAC |
 
 Outputs: tail areas, neutral point, static margin, aft CG limit, Cm_alpha, Cn_beta, Cl_beta, and checks against textbook ranges. See [Static stability](../workflow/stability.md) and `examples/stability_light.toml`.
+
+## Optional tables for higher fidelity
+
+| Table | Purpose |
+|---|---|
+| `[aero_buildup]` | Component drag buildup (skin friction, form factors, Oswald efficiency, Korn wave drag) that replaces `aero.cd0` and `aero.k1`. See [Optimization](../theory/optimization.md) |
+| `[aero_cfd]` | `cd0`, `k1`, optional `cl_alpha_per_deg` and `source` from the SU2 tool, used as the sizing polar; `[aero_cfd.surrogate]` is the response surface the optimizer uses when wing geometry varies. See [External tools](../external-tools/index.md) |
+| `[component_weights]` | `method`, `from_sizing` and `[component_weights.inputs]`: component weight buildups (Raymer general aviation, transport and fighter, Roskam Part V, Torenbeek, Nicolai) in the solve, shown as a grouped table in `acd run` and on the Buildup tab |
+| `[mdo.cost]` | Inputs of the cost objective: quantity, flight-test aircraft, wrap rates, engine and avionics cost, material factor. Edit them in the Editor's "Program cost" section |
 
 ## `[tools]` (optional)
 
