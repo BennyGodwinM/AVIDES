@@ -1,5 +1,7 @@
 """Physics checks: the same hand calculations the Rust unit tests use, plus complex-step safety."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -131,3 +133,23 @@ def test_complex_step_matches_finite_difference(fighter, ctype):
     cs = np.imag(f(ws + 1j * h)) / h
     fd = (f(ws * (1 + 1e-6)) - f(ws * (1 - 1e-6))) / (2e-6 * ws)
     assert cs == pytest.approx(fd, rel=1e-5)
+
+
+def test_technology_growth_margin_and_factors_match_closure():
+    from acd_mdo import physics as ph
+    from acd_mdo import project as pj
+
+    path = Path(__file__).resolve().parents[2] / "examples" / "class_trainer.toml"
+    p, _ = pj.load(path)
+    assert p["technology"]["growth_margin"] == 0.0
+    base = ph.size(p, 3000.0, 0.5)
+    q = pj.with_params(p, {})
+    q["technology"] = pj.normalise_technology({"structure_factor": 0.9, "systems_factor": 0.95, "growth_margin": 0.05})
+    s = ph.size(q, 3000.0, 0.5)
+    assert abs(s["growth"] - 0.05 * (s["wing"] + s["engine"] + s["fixed"] + s["lift_system"])) < 1e-9
+    assert abs(s["payload"] + s["fuel"] + s["empty"] - s["w0"]) < 1e-6
+    assert base["growth"] == 0.0 and abs(base["payload"] + base["fuel"] + base["empty"] - base["w0"]) < 1e-6
+    with pytest.raises(pj.ProjectError):
+        pj.normalise_technology({"growth_margin": 0.9})
+    with pytest.raises(pj.ProjectError):
+        pj.normalise_technology({"bogus": 1.0})

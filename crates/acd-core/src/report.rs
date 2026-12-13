@@ -163,7 +163,7 @@ fn weight_bar(d: &crate::solve::DesignPoint, u: UnitSystem) -> String {
         ("fuel", d.sized.fuel),
         ("wing", d.sized.wing),
         ("engine", d.sized.engine),
-        ("other empty", d.sized.fixed),
+        ("other empty", d.sized.fixed + d.sized.growth),
     ];
     let w = 640.0;
     let mut x = 0.0;
@@ -557,7 +557,7 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             h.push_str("<h2>Weight buildup</h2>");
             h.push_str(&weight_bar(d, u));
             h.push_str("<table><tr><th>Item</th><th>Mass</th><th>Fraction</th></tr>");
-            for (n, v) in [("Payload + crew", d.sized.payload), ("Fuel (incl. reserve)", d.sized.fuel), ("Wing", d.sized.wing), ("Engines", d.sized.engine), ("Fuselage, systems, other", d.sized.fixed), ("Takeoff total", d.sized.w0)] {
+            for (n, v) in [("Payload + crew", d.sized.payload), ("Fuel (incl. reserve)", d.sized.fuel), ("Wing", d.sized.wing), ("Engines", d.sized.engine), ("Fuselage, systems, other", d.sized.fixed), ("Weight growth margin", d.sized.growth), ("Takeoff total", d.sized.w0)].into_iter().filter(|(n, v)| *n != "Weight growth margin" || *v > 0.0) {
                 let _ = write!(h, "<tr><td>{n}</td><td>{}</td><td>{:.1}%</td></tr>", u.fmt(Dim::Mass, v), 100.0 * v / d.sized.w0);
             }
             h.push_str("</table>");
