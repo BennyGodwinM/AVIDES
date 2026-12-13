@@ -1,7 +1,8 @@
 # Sikorsky S-76C++ (twin-turboshaft helicopter). Real aircraft; every value below has a source or is marked ASSUMED / DERIVED.
-# Model vs published (acd vtol): gross mass 3,413 kg vs MTOW 5,306 kg (-36%); installed power 613 kW vs 1,375 kW
-# (2 x 922 shp, Wikipedia) (-55%). The model sizes power for hover OGE at sea level only; the real engines are sized for
-# OEI and hot/high operation (not modelled), so the powerplant and then the whole aircraft come out small.
+# Model vs published (acd vtol, calibrated: payload and empty_fraction are solved so the mission closes at the published
+# MTOW and empty weight; see docs/theory/vertical-lift.md): gross mass 5,306 kg = MTOW; rotor radius 6.71 m vs 6.705 m;
+# installed power 1,314 kW vs 1,375 kW (2 x 922 shp, Wikipedia) (-4%), driven by hover OGE at 4,000 ft / ISA+26 K with
+# engine lapse. Independent checks are the power, radius and fuel (466 kg mission fuel vs 851 kg tank).
 name = "Sikorsky S-76C++"
 kind = "helicopter"
 # DERIVED: MTOW 5,306 kg (Wikipedia S-76C++ specs, 11,700 lb) * 9.80665 / disk area pi * 6.705^2 = 141.2 m2
@@ -16,16 +17,21 @@ radius_m = 6.705                # Wikipedia S-76C++ specs: main rotor diameter 4
 blades = 4                      # Wikipedia S-76C++ specs
 
 [requirements]
+hover_altitude = 1219.0           # ASSUMED: 4,000 ft / ISA+26 K, the usual hot-and-high hover sizing point
+hover_delta_isa = 26.0
+engine_lapse_exponent = 0.8     # ASSUMED: typical turboshaft power lapse (rho/rho0)^0.8
+transmission_efficiency = 0.95  # ASSUMED: gearbox and accessory losses
+parasite_coefficient = 0.035    # ASSUMED: Prouty f = 0.0116 W^(2/3) (lb, ft2) is 0.040 in kN and m2 for a clean helicopter
+max_speed = 79.7                # Wikipedia S-76C++: 155 kn max cruise
 engines = 2                     # 2 x Turbomeca Arriel 2S2, 922 shp each (Wikipedia S-76C++ specs)
 cruise_speed = 79.7             # Wikipedia S-76C++ specs: 155 kn (287 km/h)
 cruise_altitude = 1219.0        # Wikipedia gives range at 4,000 ft
 
 [masses]
 # DERIVED: MTOW 5,306 kg - empty weight 3,177 kg (Wikipedia, utility config) - fuel 281 US gal (1,064 L) * 0.80 kg/L ASSUMED density = 851 kg
-payload = 1278.0
-# DERIVED: (empty weight 3,177 kg - powerplant) / MTOW; powerplant = 2 x 922 shp = 1,375 kW
-# (Wikipedia) / 1.8 kW/kg ASSUMED = 764 kg  ->  (3,177 - 764) / 5,306
-empty_fraction = 0.455
+payload = 1662.8                # SOLVED: closes the 761 km mission at MTOW 5,306 kg and empty weight 3,177 kg (useful load 2,129 kg)
+# SOLVED with the model powerplant mass: (empty weight 3,177 kg (Wikipedia, utility config) - powerplant 744 kg) / MTOW; installed power = 2 x 922 shp
+empty_fraction = 0.4585
 powerplant_specific = 180.0     # ASSUMED: about 1.8 kW/kg installed
 specific_fuel_consumption = 0.33  # ASSUMED: typical small turboshaft
 hover_time = 300.0              # ASSUMED

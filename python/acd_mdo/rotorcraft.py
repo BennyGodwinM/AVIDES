@@ -62,6 +62,10 @@ _REQ = {
     "oei_rating": 1.25,
     "oei_hover_fraction": 0.0,
     "cruise_speed": None,
+    "max_speed": 0.0,
+    "oei_flight_speed": 0.0,
+    "engine_lapse_exponent": 0.0,
+    "transmission_efficiency": 1.0,
     "cruise_altitude": 0.0,
     "cruise_delta_isa": 0.0,
     "parasite_coefficient": 0.011,
@@ -168,6 +172,10 @@ def _validate(p: dict) -> None:
     q = p["requirements"]
     if not (q["cruise_speed"] > 0.0 and q["hover_margin"] >= 1.0 and q["engines"] >= 1 and q["oei_rating"] >= 1.0):
         bad("cruise_speed > 0, hover_margin >= 1, engines >= 1 and oei_rating >= 1 are required")
+    if not (q["max_speed"] >= 0.0 and q["oei_flight_speed"] >= 0.0 and q["engine_lapse_exponent"] >= 0.0):
+        bad("max_speed, oei_flight_speed and engine_lapse_exponent must be >= 0")
+    if not (0.0 < q["transmission_efficiency"] <= 1.0):
+        bad("transmission_efficiency must be in (0, 1]")
     m = p["masses"]
     if not (m["payload"] > 0.0 and 0.0 < m["empty_fraction"] < 1.0 and m["powerplant_specific"] > 0.0):
         bad("payload, empty_fraction in (0,1) and powerplant_specific must be positive")
@@ -294,9 +302,7 @@ def lift_rotors(p: dict):
     return n, fm / n, sigma / n, cd / n, tip / n
 
 
-def _cruise_power(p, weight, area, ac, sigma, cd0b, tip, f):
-    q = p["requirements"]
-    v = q["cruise_speed"]
+def _cruise_power(p, weight, area, ac, sigma, cd0b, tip, f, v):
     prop_eta = min(r["prop_efficiency"] for r in p["rotors"])
     w = p["wing"]
     if w is not None:
@@ -321,19 +327,32 @@ def power_cases(p: dict, weight):
     w = p["wing"]
     t_hover = q["hover_margin"] * weight * (1.0 + (0.05 * w["download_fraction"] if w else 0.0))
     p_hover = hover_power(t_hover, ah.density, area, fm)
-    cases.append(PowerCase("Hover OGE", p_hover / weight, p_hover, p_hover))
+    n_lapse = q["engine_lapse_exponent"]
+
+    def lapse(rho):
+        base = max((rho / 1.225) ** n_lapse, 0.05) if n_lapse > 0.0 else 1.0
+        return base * q["transmission_efficiency"]
+
+    cases.append(PowerCase("Hover OGE", p_hover / weight, p_hover, p_hover / lapse(ah.density)))
     if q["vertical_climb_rate"] > 0.0:
         pc = climb_power(t_hover, ah.density, area, q["vertical_climb_rate"], fm)
-        cases.append(PowerCase(f"Vertical climb {q['vertical_climb_rate']:.1f} m/s", pc / weight, pc, pc))
+        cases.append(PowerCase(f"Vertical climb {q['vertical_climb_rate']:.1f} m/s", pc / weight, pc, pc / lapse(ah.density)))
     if q["engines"] >= 2 and q["oei_hover_fraction"] > 0.0:
         t = q["oei_hover_fraction"] * weight
         po = hover_power(t, ah.density, area, fm)
         eng = max(q["engines"] - 1.0, 1.0) / q["engines"] * q["oei_rating"]
-        cases.append(PowerCase("OEI hover", po / weight, po, po / eng))
+        cases.append(PowerCase("OEI hover", po / weight, po, po / eng / lapse(ah.density)))
     ac = isa_offset(q["cruise_altitude"], q["cruise_delta_isa"])
     f = q["parasite_coefficient"] * max((weight / 1000.0) ** (2.0 / 3.0), 1e-9)
-    p_cruise, ld = _cruise_power(p, weight, area, ac, sigma, cd0b, tip, f)
-    cases.append(PowerCase(f"Cruise {q['cruise_speed']:.0f} m/s", p_cruise / weight, p_cruise, p_cruise))
+    p_cruise, ld = _cruise_power(p, weight, area, ac, sigma, cd0b, tip, f, q["cruise_speed"])
+    cases.append(PowerCase(f"Cruise {q['cruise_speed']:.0f} m/s", p_cruise / weight, p_cruise, p_cruise / lapse(ac.density)))
+    if q["max_speed"] > 0.0:
+        pm, _ = _cruise_power(p, weight, area, ac, sigma, cd0b, tip, f, q["max_speed"])
+        cases.append(PowerCase(f"Max speed {q['max_speed']:.0f} m/s", pm / weight, pm, pm / lapse(ac.density)))
+    if q["engines"] >= 2 and q["oei_flight_speed"] > 0.0:
+        po, _ = _cruise_power(p, weight, area, ah, sigma, cd0b, tip, f, q["oei_flight_speed"])
+        eng = max(q["engines"] - 1.0, 1.0) / q["engines"] * q["oei_rating"]
+        cases.append(PowerCase(f"OEI flight {q['oei_flight_speed']:.0f} m/s", po / weight, po, po / eng / lapse(ah.density)))
     wing_area = weight / w["wing_loading"] if w else 0.0
     return cases, p_cruise, ld, area, wing_area
 
@@ -350,7 +369,7 @@ def _closure_step(p: dict, w):
     p_hover = cases[0].power
     v = p["requirements"]["cruise_speed"]
     t_cruise = m["cruise_range"] / v if v > 0.0 else 0.0
-    shaft_energy_j = p_hover * m["hover_time"] + p_cruise * t_cruise
+    shaft_energy_j = (p_hover * m["hover_time"] + p_cruise * t_cruise) / p["requirements"]["transmission_efficiency"]
     if m["specific_fuel_consumption"] is not None:
         energy_mass = m["specific_fuel_consumption"] * (shaft_energy_j / 3.6e6) * m["reserve_factor"]
     else:
