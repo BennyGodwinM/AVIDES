@@ -832,6 +832,8 @@ def with_params(p: dict, values: dict) -> dict:
         q["aero_cfd"] = dict(p["aero_cfd"])
     if p.get("cost"):
         q["cost"] = dict(p["cost"])
+    if p.get("plugin"):
+        q["plugin"] = p["plugin"]
     for path, v in values.items():
         parts = path.split(".")
         if len(parts) == 2:
