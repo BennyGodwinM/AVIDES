@@ -13,6 +13,7 @@ mod tab_prop;
 mod tab_report;
 mod tab_requirements;
 mod tab_tools;
+mod tab_uncertainty;
 mod theme;
 mod touch;
 #[cfg(not(target_arch = "wasm32"))]
@@ -72,6 +73,7 @@ enum Tab {
     Buildup,
     Loads,
     Pareto,
+    Uncertainty,
     Optimizer,
     Tools,
     Propeller,
@@ -79,7 +81,7 @@ enum Tab {
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 12] = [
+    const ALL: [(Tab, &'static str); 13] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
@@ -88,6 +90,7 @@ impl Tab {
         (Tab::Buildup, "Buildup"),
         (Tab::Loads, "Loads and structures"),
         (Tab::Pareto, "Trade study"),
+        (Tab::Uncertainty, "Uncertainty"),
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
         (Tab::Propeller, "Propeller"),
@@ -146,6 +149,7 @@ struct App {
     view: surface3d::View,
     surface_pick: Option<(f64, f64)>,
     pareto: tab_pareto::State,
+    uncertainty: tab_uncertainty::State,
     mdo: tab_mdo::State,
     updater: updater::Updater,
     tools: tab_tools::State,
@@ -187,6 +191,7 @@ impl App {
             Some("buildup") => Tab::Buildup,
             Some("loads") => Tab::Loads,
             Some("pareto") => Tab::Pareto,
+            Some("uncertainty") => Tab::Uncertainty,
             Some("mdo") => Tab::Optimizer,
             Some("tools") => Tab::Tools,
             Some("propeller") => Tab::Propeller,
@@ -232,6 +237,7 @@ impl App {
             view: surface3d::View::default(),
             surface_pick: None,
             pareto: Default::default(),
+            uncertainty: Default::default(),
             mdo: Default::default(),
             updater: updater::Updater::start(
                 std::env::var_os("ACD_UI_SELFTEST").is_some() || touch::forced(),
@@ -1178,6 +1184,7 @@ impl eframe::App for App {
         let mut suggested: Option<(Project, String)> = None;
         let mut eta_apply: Option<f64> = None;
         let mut loads_action: Option<tab_loads::Action> = None;
+        let mut unc_action = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
             let k = ((now - self.tab_since) / TAB_FADE_S).clamp(0.0, 1.0);
@@ -1232,6 +1239,7 @@ impl eframe::App for App {
                     };
                     match self.tab {
                         Tab::Pareto => tab_pareto::show(&mut self.pareto, ui, &c),
+                        Tab::Uncertainty => unc_action = tab_uncertainty::show(&mut self.uncertainty, ui, &c),
                         Tab::Optimizer => tab_mdo::show(&mut self.mdo, ui, &c),
                         Tab::Tools => {
                             tab_tools::show(&mut self.tools, ui, &c);
@@ -1263,6 +1271,11 @@ impl eframe::App for App {
         });
         if let Some(t) = jump {
             self.goto(t, now);
+        }
+        if let Some(tab_uncertainty::Action::SetSpec(spec)) = unc_action {
+            if spec.write_to(&mut self.project).is_ok() {
+                self.status = "Uncertainty inputs stored in the project.".into();
+            }
         }
         if let Some(a) = loads_action {
             self.status = tab_loads::apply(&mut self.project, a);
