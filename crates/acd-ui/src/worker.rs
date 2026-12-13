@@ -79,3 +79,71 @@ impl Worker {
         self.slot.wake.notify_one();
     }
 }
+
+/// Layout / OML design request: the solved project plus the designer's overrides.
+pub struct OmlRequest {
+    pub generation: u64,
+    pub project: Project,
+    pub solution: Solution,
+    pub overrides: acd_oml::Overrides,
+}
+
+pub struct OmlResponse {
+    pub generation: u64,
+    /// `None` when the project has no feasible design point.
+    pub design: Option<Box<acd_oml::Design>>,
+    pub elapsed: Duration,
+}
+
+#[derive(Default)]
+struct OmlSlot {
+    pending: Mutex<Option<OmlRequest>>,
+    wake: Condvar,
+}
+
+/// Latest-wins background worker for the Layout / OML tab, same scheme as [`Worker`].
+pub struct OmlWorker {
+    slot: Arc<OmlSlot>,
+    pub rx: mpsc::Receiver<OmlResponse>,
+}
+
+impl OmlWorker {
+    pub fn spawn(ctx: eframe::egui::Context) -> OmlWorker {
+        let slot = Arc::new(OmlSlot::default());
+        let (tx, rx) = mpsc::channel();
+        let s = slot.clone();
+        std::thread::Builder::new()
+            .name("oml-worker".into())
+            .spawn(move || loop {
+                let req = {
+                    let mut g = s.pending.lock().unwrap();
+                    while g.is_none() {
+                        g = s.wake.wait(g).unwrap();
+                    }
+                    g.take().unwrap()
+                };
+                let t0 = Instant::now();
+                let design =
+                    acd_oml::OmlInputs::from_solution(&req.project, &req.solution, req.overrides)
+                        .map(|i| Box::new(acd_oml::design(&i)));
+                if tx
+                    .send(OmlResponse {
+                        generation: req.generation,
+                        design,
+                        elapsed: t0.elapsed(),
+                    })
+                    .is_err()
+                {
+                    return;
+                }
+                ctx.request_repaint();
+            })
+            .expect("spawn oml worker");
+        OmlWorker { slot, rx }
+    }
+
+    pub fn post(&self, r: OmlRequest) {
+        *self.slot.pending.lock().unwrap() = Some(r);
+        self.slot.wake.notify_one();
+    }
+}

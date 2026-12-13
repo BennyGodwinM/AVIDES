@@ -58,6 +58,7 @@ pub const AREAS: &[(&str, &str)] = &[
     ("OpenMDAO optimizer", "mdo"),
     ("Analysis tools and reports", "tools"),
     ("Analysis tools and reports", "report"),
+    ("Layout and OML", "oml"),
     ("Reference", "units"),
     ("Reference", "glossary"),
 ];
@@ -77,6 +78,7 @@ pub const GROUPS: &[&str] = &[
     "Objectives and trade study",
     "OpenMDAO optimizer",
     "Analysis tools and reports",
+    "Layout and OML",
     "Reference",
 ];
 
@@ -1078,6 +1080,271 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     // ---- Reference -------------------------------------------------------------------
+    // ---- Layout and OML ---------------------------------------------------------------
+    Topic {
+        key: "oml.layout",
+        title: "Layout and outer mold line",
+        summary: "From the sizing result to a complete airframe: wing, tail, fuselage, engines, gear, balance and the area rule.",
+        effect: "The Layout / OML tab turns the sized design point (takeoff mass, wing area, installed thrust or power, cruise Mach) into a full airframe model: planforms and sections, a fuselage with compartments, engines or rotors, landing gear, internal fuel volume, mass and balance, and for fast designs an area-rule check. The wing is placed along the fuselage so that the aft-most centre of gravity gives the requested static margin. Every number shown carries its source (a statistical table, a formula, or the sizing).",
+        pitfalls: "The layout is a first-pass conceptual geometry from statistical rules. It is not a structural, aerodynamic or regulatory check; compare it with your own references before relying on it. Settings you change here live in this tab only and are not saved with the project file yet.",
+        source: "Raymer, Aircraft Design: A Conceptual Approach, ch. 4 to 7, 10, 11 and 16; Roskam Aircraft Design Parts II to IV; Torenbeek, Synthesis of Subsonic Airplane Design. Implementation: crates/acd-oml.",
+        related: &["oml.modes", "oml.canvas", "oml.exports"],
+        ..E
+    },
+    Topic {
+        key: "oml.modes",
+        title: "Automatic and guided modes",
+        summary: "Automatic lays out everything at once; guided walks through eight stages and lets you approve each.",
+        effect: "Automatic mode shows the finished layout; open any stage in the left column to read its results and sources and to override choices. Guided mode steps through Wing, Tail, Fuselage, Propulsion, Gear, Internal and CG, Area rule and OML. The drawing and panels appear stage by stage. Edit a stage, then Approve and continue; click an approved stage to go back, which asks you to re-approve the stages after it.",
+        pitfalls: "Both modes use the same design code, so the same overrides give the same airframe. Guided mode only changes what is revealed and when you can edit.",
+        related: &["oml.layout", "oml.class"],
+        ..E
+    },
+    Topic {
+        key: "oml.class",
+        title: "Aircraft class",
+        summary: "Selects the statistical tables for fuselage length, tail volumes, aspect ratio, fineness and tires.",
+        effect: "The class is inferred from design Mach, engine type and takeoff mass unless you choose one. It sets the starting values for most automatic choices: Raymer Table 6.3 fuselage length, Table 6.4 tail volume coefficients, a typical aspect ratio and fineness ratio, and Table 11.1 tire sizes.",
+        pitfalls: "A wrong class gives plausible but wrong defaults. A UAS has no table of its own and uses the single-engine general-aviation fuselage line.",
+        source: "Raymer Tables 6.3, 6.4 and 11.1; Roskam Part II.",
+        related: &["oml.fuselage", "oml.tail"],
+        ..E
+    },
+    Topic {
+        key: "oml.wing",
+        title: "Wing planform",
+        summary: "Aspect ratio, sweep, taper, thickness, twist, dihedral and vertical position of the main wing.",
+        effect: "Area comes from sizing. Aspect ratio starts at the class value. Sweep comes from the Korn drag-divergence relation for subsonic cruise and from the Mach angle for supersonic dash. Taper follows the Torenbeek rule, thickness is chosen against the drag-divergence Mach number, and the NACA section gets thin-airfoil camber for the cruise lift coefficient.",
+        pitfalls: "Raising aspect ratio saves induced drag and lengthens the span; sweep delays compressibility drag but raises structural weight. Tiltrotor span is set by rotor clearance, so low aspect ratios there may be overridden by the rotors.",
+        source: "Raymer ch. 4; Torenbeek ch. 10 (Korn equation); Raymer Table 4.2 for dihedral.",
+        related: &["oml.aspect_ratio", "oml.sweep", "oml.taper", "oml.tc", "oml.wing_position"],
+        ..E
+    },
+    Topic {
+        key: "oml.aspect_ratio",
+        title: "Wing aspect ratio",
+        summary: "Span squared over area. The class table gives the starting value; override it to see the span change.",
+        effect: "AR = b^2 / S. A glider is near 25, a fighter near 3.5, a transport near 9. Higher AR cuts induced drag (CDi = CL^2 / (pi AR e)) but makes a longer, heavier wing.",
+        pitfalls: "Changing AR here changes the geometry only; the sizing result (wing area, weight) is not re-run. Use the Editor tab to change inputs that the sizing depends on.",
+        source: "Raymer Table 4.1; Roskam Part II.",
+        related: &["oml.wing"],
+        ..E
+    },
+    Topic {
+        key: "oml.taper",
+        title: "Taper ratio",
+        summary: "Tip chord over root chord.",
+        effect: "The default follows 0.2 (2 - sweep in radians) of Torenbeek, near 0.3 for a swept wing and near 0.45 for an unswept one. Lower taper moves lift inboard and saves structure, but tips stall first and tip chords get small.",
+        pitfalls: "Very low taper gives a tip Reynolds number that is too small for the airfoil assumed.",
+        source: "Torenbeek, Synthesis of Subsonic Airplane Design, ch. 5.",
+        related: &["oml.wing"],
+        ..E
+    },
+    Topic {
+        key: "oml.sweep",
+        title: "Wing sweep",
+        summary: "Quarter-chord sweep angle in degrees.",
+        effect: "Sweep is picked so the drag-divergence Mach number (Korn) is a margin above cruise, or from the Mach angle when the design flies supersonic. Forward sweep is allowed but not sized for aeroelastic effects.",
+        pitfalls: "Sweep moves the aerodynamic centre aft along the span, so the layout re-solves the wing position for the static margin when you change it.",
+        source: "Torenbeek ch. 10; Raymer ch. 4.",
+        related: &["oml.wing"],
+        ..E
+    },
+    Topic {
+        key: "oml.tc",
+        title: "Wing thickness ratio",
+        summary: "Mean thickness over chord.",
+        effect: "Thicker wings are lighter and hold more fuel, thinner wings delay drag rise. The default is chosen from the design Mach number with the Korn relation. The report shows the resulting NACA designation.",
+        pitfalls: "Wing tank volume scales with t/c, so a thinner wing moves fuel into the fuselage and can fail the fuel check.",
+        source: "Torenbeek ch. 10; Raymer ch. 10 for tank volume.",
+        related: &["oml.wing", "oml.fuel"],
+        ..E
+    },
+    Topic {
+        key: "oml.twist",
+        title: "Wing twist",
+        summary: "Tip twist in degrees, nose up positive.",
+        effect: "Washout (negative twist) starts the stall inboard and trims the span loading toward elliptic. The default comes from Raymer ch. 4.",
+        source: "Raymer ch. 4.",
+        related: &["oml.wing"],
+        ..E
+    },
+    Topic {
+        key: "oml.dihedral",
+        title: "Wing dihedral",
+        summary: "Upward angle of the wing in degrees; negative is anhedral.",
+        effect: "Defaults follow Raymer Table 4.2 by wing position and sweep: low wings have more dihedral, high wings less or anhedral. It adds roll stability.",
+        source: "Raymer Table 4.2.",
+        related: &["oml.wing", "oml.wing_position"],
+        ..E
+    },
+    Topic {
+        key: "oml.wing_position",
+        title: "Wing vertical position",
+        summary: "High, mid or low on the fuselage.",
+        effect: "High wings keep the fuselage low to the ground (cargo aircraft, UAS), low wings suit transports and light aircraft, mid wings suit fighters. The choice moves the wing root and the dihedral default, and it determines where the gear and engine pods can go.",
+        source: "Raymer ch. 4 and 11.",
+        related: &["oml.wing", "oml.dihedral"],
+        ..E
+    },
+    Topic {
+        key: "oml.tail",
+        title: "Tail",
+        summary: "Horizontal and vertical stabilizers sized by tail volume coefficients.",
+        effect: "Horizontal tail area S_ht = Cht c_w S_w / L_ht and vertical tail area S_vt = Cvt b_w S_w / L_vt, where L is the distance from the wing quarter chord to the tail quarter chord. The coefficients come from Raymer Table 6.4 by class. Tail type chooses conventional, T-tail, V-tail, twin fin or none.",
+        pitfalls: "Tail volume sets static stability and control power, but a longer arm shrinks the tail and lengthens the airplane.",
+        source: "Raymer Eqs. 6.28 and 6.29, Table 6.4.",
+        related: &["oml.tail_type", "oml.tail_volume"],
+        ..E
+    },
+    Topic {
+        key: "oml.tail_type",
+        title: "Tail type",
+        summary: "Conventional, T-tail, V-tail, twin fin or none.",
+        effect: "A T-tail raises the horizontal tail out of the wing wake but adds weight and risks deep stall. A V-tail replaces both tails with two canted surfaces. Twin fins split the vertical area. With no horizontal tail the wing or canard layout supplies pitch control.",
+        source: "Raymer ch. 6.",
+        related: &["oml.tail"],
+        ..E
+    },
+    Topic {
+        key: "oml.tail_volume",
+        title: "Tail volume coefficient",
+        summary: "Horizontal (Cht) and vertical (Cvt) tail volume.",
+        effect: "Cht = S_ht L_ht / (S_w c_w) and Cvt = S_vt L_vt / (S_w b_w). Typical values: fighters 0.4 and 0.09, transports 1.0 and 0.09, light aircraft 0.7 and 0.04. Raising them grows the tail and improves stability and control at a weight and drag cost.",
+        source: "Raymer Table 6.4.",
+        related: &["oml.tail"],
+        ..E
+    },
+    Topic {
+        key: "oml.fuselage",
+        title: "Fuselage",
+        summary: "Length from takeoff mass, section from fineness and contents, with labelled compartments.",
+        effect: "Length L = a W0^C from Raymer Table 6.3 by class. The cross section is sized from fineness ratio (length over equivalent diameter) and from what must fit: crew, passengers, payload at the payload density, engine and internal fuel. Compartments are listed along the side view.",
+        pitfalls: "A smaller fineness gives a short, fat body that is light but draggy.",
+        source: "Raymer Table 6.3 and ch. 6; Roskam Part III.",
+        related: &["oml.fuselage_length", "oml.fineness", "oml.crew", "oml.payload_density"],
+        ..E
+    },
+    Topic {
+        key: "oml.fuselage_length",
+        title: "Fuselage length",
+        summary: "Overall body length in metres.",
+        effect: "Leave it automatic to use Raymer's statistical length for the class and takeoff mass. Override to test a longer body for more tail arm or more cargo volume.",
+        source: "Raymer Table 6.3.",
+        related: &["oml.fuselage"],
+        ..E
+    },
+    Topic {
+        key: "oml.fineness",
+        title: "Fuselage fineness",
+        summary: "Length over equivalent diameter.",
+        effect: "Class defaults range from 6.5 (general aviation) to about 9.5 (transports and cargo aircraft). A higher fineness lowers drag for a given volume.",
+        source: "Raymer ch. 6.",
+        related: &["oml.fuselage"],
+        ..E
+    },
+    Topic {
+        key: "oml.crew",
+        title: "Crew and passengers",
+        summary: "Seat count that sizes the cockpit and cabin.",
+        effect: "Crew and passengers set the cockpit length and the cabin cross section. Leave them automatic to use the class default.",
+        source: "Raymer ch. 6.",
+        related: &["oml.fuselage"],
+        ..E
+    },
+    Topic {
+        key: "oml.payload_density",
+        title: "Payload bulk density",
+        summary: "Density of the payload in kg per cubic metre.",
+        effect: "The payload bay is sized as payload mass over this density. Dense cargo gives a short bay; bulky cargo gives a long one.",
+        related: &["oml.fuselage"],
+        ..E
+    },
+    Topic {
+        key: "oml.propulsion",
+        title: "Propulsion",
+        summary: "Engines, inlets, nacelles and rotor disks laid out from installed thrust or power.",
+        effect: "Engine count follows installed thrust or power. Mounts are buried with inlets, wing pods, aft fuselage pods, nose or wing tractor propellers, or a pusher. Rotors are sized from the disk loading in the project's layout settings.",
+        pitfalls: "Engine mounts change the CG, the area distribution and the gear (nacelle ground clearance).",
+        source: "Raymer ch. 10; Roskam Part II.",
+        related: &["oml.engine_mount"],
+        ..E
+    },
+    Topic {
+        key: "oml.engine_mount",
+        title: "Engine mount",
+        summary: "Where the engines sit.",
+        effect: "Buried engines save drag and suit fighters; under-wing pods suit transports and ease access; aft pods keep the wing clean; nose and wing tractors suit propeller aircraft; a pusher keeps the propeller out of the fuselage wake.",
+        source: "Raymer ch. 10.",
+        related: &["oml.propulsion"],
+        ..E
+    },
+    Topic {
+        key: "oml.gear",
+        title: "Landing gear",
+        summary: "Tricycle or taildragger gear placed against nose-load, tipback, overturn and tail-strike limits.",
+        effect: "Nose gear takes 8 to 15 percent of the weight over the CG range; the tipback angle must be at least 15 degrees and larger than the takeoff rotation angle; the overturn angle must be at most 63 degrees. Tires come from the statistical fits for the load on one main wheel.",
+        pitfalls: "Moving the wing or fuel changes the CG, which moves the gear. The layout iterates the two.",
+        source: "Raymer ch. 11 and Table 11.1.",
+        related: &["oml.balance"],
+        ..E
+    },
+    Topic {
+        key: "oml.balance",
+        title: "Static margin and balance",
+        summary: "The distance between the centre of gravity and the neutral point, as a share of the wing MAC.",
+        effect: "SM = (x_np - x_cg) / MAC. The wing is positioned so the aft-most CG over the loading cases gives the target margin; the forward CG then has a larger margin. The neutral point includes the tail with downwash and the fuselage destabilizing moment of Munk. Positive is stable.",
+        pitfalls: "A small margin gives light stick forces but needs good damping; a large margin needs more elevator power for rotation. Many fighters are relaxed or unstable on purpose and rely on the flight-control system.",
+        source: "Raymer ch. 16; Roskam Part VI; Munk apparent-mass fuselage moment.",
+        related: &["oml.cg_envelope", "oml.gear"],
+        ..E
+    },
+    Topic {
+        key: "oml.cg_envelope",
+        title: "CG envelope",
+        summary: "Mass and CG for each loading case.",
+        effect: "Each row is a loading case. The bold rows are the forward and aft limits that set the static margin range and the gear check. The percent MAC column locates the CG on the wing mean aerodynamic chord.",
+        source: "Raymer ch. 16.",
+        related: &["oml.balance"],
+        ..E
+    },
+    Topic {
+        key: "oml.fuel",
+        title: "Fuel volume check",
+        summary: "Whether the fuel the sizing needs fits in the wing and fuselage.",
+        effect: "Required volume is fuel mass over fuel density plus 3 percent. Wing tanks get 85 percent of the usable wing volume; any remainder goes into the fuselage, limited to 92 percent usable. When the total capacity is short, the design does not fit as laid out.",
+        pitfalls: "A thin or small wing pushes fuel into the fuselage. A failing check means a larger or thicker wing, a longer fuselage, or less fuel.",
+        source: "Raymer ch. 7 and 10.",
+        related: &["oml.tc", "oml.balance"],
+        ..E
+    },
+    Topic {
+        key: "oml.area_rule",
+        title: "Area rule",
+        summary: "Cross-section area along the length compared with the ideal Sears-Haack body.",
+        effect: "A(x) is the area cut by a plane normal to the axis: fuselage and nacelles from their sections, wing and tails from airfoil thickness. The ideal body of the same length and volume has the least wave drag, D/q = 128 V^2 / (pi L^4). Waisting scales the fuselage where the total exceeds the ideal, never below 80 percent of the section. It is on by default from Mach 0.95.",
+        pitfalls: "A smooth area curve matters near Mach 1; for subsonic designs the plot is hidden by default.",
+        source: "Whitcomb; Sears-Haack; Raymer ch. 12 and 14.",
+        related: &["oml.fuselage"],
+        ..E
+    },
+    Topic {
+        key: "oml.canvas",
+        title: "The three-view canvas",
+        summary: "Live top, side and front views drawn from the model.",
+        effect: "Top view has the nose at left and starboard down; side view has the nose at left; front view is seen from ahead. The circle with two dark quarters is the centre of gravity, the band shows the forward to aft CG range, and the triangle is the neutral point. The line on the wing is the mean aerodynamic chord. Tinted regions in the side view are compartments. Hover over the left views for a position read-out. Paper switches the drawing (and the SVG export) between light and dark.",
+        related: &["oml.layout"],
+        ..E
+    },
+    Topic {
+        key: "oml.exports",
+        title: "Exports",
+        summary: "STL mesh, SVG three-view and OpenVSP script from the same model.",
+        effect: "Files are named from the project and written into the folder you choose, on a background thread. STL is a binary triangle mesh of surfaces, bodies, rotors and gear. SVG is an A3 three-view with dimensions and a title block. The OpenVSP script rebuilds the airframe in OpenVSP; it is written but not run against OpenVSP in tests.",
+        pitfalls: "Meshes are for visualization and tooling, not for certified geometry exchange.",
+        related: &["oml.layout"],
+        ..E
+    },
     Topic {
         key: "units.system",
         title: "Units",

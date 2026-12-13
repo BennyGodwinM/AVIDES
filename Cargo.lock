@@ -114,6 +114,7 @@ version = "0.2.4"
 dependencies = [
  "acd-core",
  "acd-mdo",
+ "acd-oml",
  "acd-report",
  "acd-requirements",
  "acd-tools",

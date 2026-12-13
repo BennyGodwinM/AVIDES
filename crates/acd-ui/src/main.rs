@@ -5,6 +5,8 @@ mod surface3d;
 mod tab_diagram;
 mod tab_editor;
 mod tab_mdo;
+mod tab_oml;
+mod tab_oml_view;
 mod tab_overview;
 mod tab_pareto;
 mod tab_report;
@@ -57,11 +59,12 @@ enum Tab {
     Pareto,
     Optimizer,
     Tools,
+    Layout,
     Report,
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 10] = [
+    const ALL: [(Tab, &'static str); 11] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
@@ -71,6 +74,7 @@ impl Tab {
         (Tab::Pareto, "Trade study"),
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
+        (Tab::Layout, "Layout / OML"),
         (Tab::Report, "Reports"),
     ];
 }
@@ -119,6 +123,7 @@ struct App {
     updater: updater::Updater,
     tools: tab_tools::State,
     report: tab_report::State,
+    oml: tab_oml::State,
     requirements: tab_requirements::State,
     overview: tab_overview::State,
     editor: tab_editor::State,
@@ -134,7 +139,12 @@ struct App {
 
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        let project = Project::from_toml(EXAMPLE).expect("bundled example is valid");
+        // ACD_UI_PROJECT=<file.toml> starts from that project (screenshots, demos).
+        let project = std::env::var("ACD_UI_PROJECT")
+            .ok()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|t| Project::from_toml(&t).ok())
+            .unwrap_or_else(|| Project::from_toml(EXAMPLE).expect("bundled example is valid"));
         let tab = match std::env::args().nth(1).as_deref() {
             Some("surface") => Tab::Surface,
             Some("buildup") => Tab::Buildup,
@@ -142,6 +152,7 @@ impl App {
             Some("mdo") => Tab::Optimizer,
             Some("tools") => Tab::Tools,
             Some("report") => Tab::Report,
+            Some("oml") | Some("layout") => Tab::Layout,
             Some("editor") => Tab::Editor,
             Some("requirements") => Tab::Requirements,
             Some("diagram") => Tab::Diagram,
@@ -173,6 +184,7 @@ impl App {
             updater: updater::Updater::start(std::env::var_os("ACD_UI_SELFTEST").is_some()),
             tools: Default::default(),
             report: Default::default(),
+            oml: Default::default(),
             requirements: Default::default(),
             overview: Default::default(),
             editor: Default::default(),
@@ -871,6 +883,7 @@ impl eframe::App for App {
                                 cfd_apply = Some(polar);
                             }
                         }
+                        Tab::Layout => tab_oml::show(&mut self.oml, ui, &c),
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
                         Tab::Requirements => tab_requirements::show(&mut self.requirements, ui, &c),
                         _ => {}
