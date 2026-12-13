@@ -11,6 +11,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ### Added
 - Vertical-lift sizing core (`acd_core::rotorcraft`) and `acd vtol project.toml [--sweep MIN,MAX] [--json]`: one airframe model with any mix of lifting, tilting and cruise-only rotor groups plus an optional wing, covering helicopters, compound, tiltrotors, tiltwings, lift+cruise eVTOL and multicopters. Hover and climb by momentum theory with figure of merit, edgewise forward flight (Glauert induced, profile, parasite), wing-borne cruise, OEI hover, gross-weight closure with fuel or battery energy, and a disk-loading sweep for the vertical-lift constraint diagram. Examples `examples-vtol/*.toml`.
+- Tilt-conversion corridor, NDARC-style `[[mission]]` segments and rotor sanity checks (`acd_core::rotorcraft_ext`): feasible nacelle-tilt range per airspeed from wing-lift plus rotor-thrust force balance (optional `[wing] cl_max`), power vs speed, stall-limited minimum speed, mission fuel/energy closure, and `C_T/sigma` and tip-Mach warnings; `acd vtol project.toml --corridor` prints the corridor table.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
 

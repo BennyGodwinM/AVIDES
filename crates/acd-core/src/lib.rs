@@ -15,6 +15,7 @@ pub mod propulsion;
 pub mod report;
 pub mod requirements;
 pub mod rotorcraft;
+pub mod rotorcraft_ext;
 pub mod sizing;
 pub mod solve;
 pub mod units;
