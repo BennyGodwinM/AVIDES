@@ -139,6 +139,7 @@ mod tests {
         // Book table: W/S CL = 30 x 1.2 psf gives (W/P) = 5.0 lb/hp (sigma 0.8616, TOP 145.6): W/P = 125.4 CL / (W/S).
         let prop = Propulsion::Propeller {
             eta: 0.8,
+            eta_curve: vec![],
             lapse: Default::default(),
             engine: None,
         };

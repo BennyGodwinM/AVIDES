@@ -916,7 +916,10 @@ fn prop_label(p: &Propulsion) -> String {
         Propulsion::LowBypassDry { throttle_ratio, .. } => format!("low-bypass mixed-flow turbofan, dry, throttle ratio {throttle_ratio} (Mattingly Eq. 2.53)"),
         Propulsion::LowBypassMax { throttle_ratio, .. } => format!("low-bypass mixed-flow turbofan, maximum power, throttle ratio {throttle_ratio}"),
         Propulsion::Turbojet { throttle_ratio, military, .. } => format!("turbojet ({}), throttle ratio {throttle_ratio} (Mattingly Eq. 2.54)", if *military { "military" } else { "maximum" }),
-        Propulsion::Propeller { eta, lapse, .. } => format!("propeller, efficiency {eta}, lapse {lapse:?}"),
+        Propulsion::Propeller { eta, lapse, eta_curve, .. } => {
+            let curve = if eta_curve.is_empty() { String::new() } else { format!(", efficiency curve of {} points", eta_curve.len()) };
+            format!("propeller, efficiency {eta}{curve}, lapse {lapse:?}")
+        }
     }
 }
 

@@ -37,7 +37,7 @@ The bundled projects (`examples\fighter.toml`, `turboprop_trainer.toml`, `tactic
 | `low_bypass_dry` | `throttle_ratio` (1.0) |
 | `low_bypass_max` | `throttle_ratio` (1.0) |
 | `turbojet` | `throttle_ratio` (1.0), `military` (false) |
-| `propeller` | `eta` (0.8), `lapse` (`"piston"` or `"pressure_ratio"`; default `"piston"`) |
+| `propeller` | `eta` (0.8), `lapse` (`"piston"` or `"pressure_ratio"`; default `"piston"`), `eta_curve` (optional `[[speed m/s, eta], ...]`, increasing speeds; efficiency at each constraint speed is interpolated linearly, constant outside, and replaces `eta`; the Propeller tab fills it from its operating points) |
 
 Every kind also accepts an optional `engine = "<id>"` from the bundled engine catalog (`acd engines`). It must suit the kind (a turbofan for `high_bypass` and the low-bypass kinds, a turbojet for `turbojet`, a turboprop or piston engine for `propeller`). Report only: the report shows the engine and its scale factor and never changes the sizing. The engine count comes from `[installation] engines` (default 1). See [Engine catalog](../workflow/engine-catalog.md).
 
@@ -151,7 +151,7 @@ Subsystems first look, report only; read by `acd subsystems`. Keys: `mtow_kg` (d
 
 ## `[structures]` (optional)
 
-First-pass structures, report only; read by `acd structures`. An empty table uses the defaults. Keys include `n_limit` (default: the limit load factor from `[loads]`), `ultimate_factor`, `aspect_ratio`, `taper_ratio`, `thickness_to_chord`, `box_depth_fraction`, `wing_non_optimum_factor`, and material properties `fty_mpa`, `ftu_mpa`, `density_kg_m3`, plus an optional fuselage shell section. Gives the wing root bending moment, bending material and box weight, and fuselage shell thickness and weight at the sized design point. It never affects sizing. Example: `examples/structures_light.toml`.
+First-pass structures, report only; read by `acd structures`. An empty table uses the defaults. Keys include `n_limit` (default: the limit load factor from `[loads]`), `ultimate_factor`, `aspect_ratio`, `taper_ratio`, `thickness_to_chord`, `box_depth_fraction`, `wing_non_optimum_factor`, and material properties `fty_mpa`, `ftu_mpa`, `density_kg_m3`, plus an optional fuselage shell section. Gives the wing root bending moment, bending material and box weight, and fuselage shell thickness and weight at the sized design point. By default it never affects sizing. Set `use_in_sizing = true` to use it as a weight model: the wing box and fuselage shell then replace the statistical wing and fuselage structural mass in the sizing weight closure, which iterates on takeoff mass because the loads depend on weight (see [Weight models](../theory/weights.md#structures-as-a-weight-model)). Extra keys for this: `use_in_sizing` (default `false`) and `fuselage_statistical_fraction` (default 0; the share of takeoff mass that the statistical model attributed to the fuselage structure, removed when the shell is added; for the simple model it comes out of `fixed_fraction`). Without `n_limit`, `use_in_sizing` needs a `[loads]` table with `vc_eas_ms`. First-pass limits: no buckling, torsion or shear-web sizing, one load case; the box weight is spar cap bending material times `wing_non_optimum_factor`, so it is optimistic until that factor is calibrated. Examples: `examples/structures_light.toml` (report only), `examples/structures_sizing_light.toml` (weight model). `[component_weights] method = "structures"` lists the same two items in the buildup table.
 
 ## `[aeroelastics]` (optional)
 

@@ -1,6 +1,6 @@
 //! Constraint diagram and weight-buildup tabs. Owned by the overview/theme developer.
 
-use crate::theme;
+use crate::{tab_fleet, theme};
 use acd_core::methods::Method;
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::Solution;
@@ -11,6 +11,7 @@ pub fn diagram(
     ui: &mut egui::Ui,
     results: &[(Method, Solution)],
     u: UnitSystem,
+    fleet: &mut tab_fleet::State,
     highlight: Option<&str>,
     height: Option<f32>,
 ) {
@@ -25,6 +26,19 @@ pub fn diagram(
     );
     let k = u.show(Dim::WingLoading, 1.0).0;
     let (_, unit) = u.show(Dim::WingLoading, 1.0);
+    let power_axis = s0.axis_label.starts_with("P/W");
+    tab_fleet::overlay_bar(fleet, ui, power_axis);
+    // Keep the history inside the window the curves already fill, so it never rescales the plot.
+    let x_max = s0.curve.last().map_or(f64::MAX, |c| c.ws * k);
+    let y_max = s0
+        .curve
+        .iter()
+        .flat_map(|c| c.per_constraint.iter().flatten().copied().chain(c.required))
+        .fold(0.0_f64, f64::max);
+    let hist = tab_fleet::overlay_points(fleet, power_axis, k, x_max, y_max.max(1e-9));
+    let hist_class = tab_fleet::overlay_class_of(fleet, power_axis);
+    let hist_total = tab_fleet::overlay_total(fleet, power_axis);
+    let mut hovered: Option<&acd_fleet::Aircraft> = None;
     // Uncertainty overlay: 5 to 95 % band of the envelope and the tested design's feasibility.
     let unc = crate::tab_uncertainty::last_study();
     let unc_id = egui::Id::new("diagram_uncertainty_band");
@@ -143,6 +157,9 @@ pub fn diagram(
                             );
                         }
                     }
+                    if mi == 0 {
+                        hovered = tab_fleet::draw_overlay(pu, &hist, hist_class, hist_total);
+                    }
                     if let Some(d) = &s.design {
                         pu.points(
                             Points::new(format!("design point{tag}"), vec![[d.ws * k, d.loading]])
@@ -153,6 +170,13 @@ pub fn diagram(
                 }
             })
     });
+    if let Some(a) = hovered {
+        plot_resp
+            .response
+            .clone()
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_ui_at_pointer(|ui| tab_fleet::overlay_tip(ui, a, u));
+    }
     if touch && plot_resp.response.clicked() {
         if let Some(pos) = plot_resp.response.interact_pointer_pos() {
             let mut best: Option<(f32, Pick)> = None;
@@ -234,7 +258,12 @@ struct Pick {
     text: String,
 }
 
-pub fn buildup(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem) {
+pub fn buildup(
+    ui: &mut egui::Ui,
+    results: &[(Method, Solution)],
+    u: UnitSystem,
+    fleet: &mut tab_fleet::State,
+) {
     let Some((_, s)) = results.first() else {
         return;
     };
@@ -298,6 +327,8 @@ pub fn buildup(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
             ui.add_space(8.0);
             stability_card(ui, st, &p);
         }
+        ui.add_space(8.0);
+        tab_fleet::buildup_card(fleet, ui, s, u);
         ui.add_space(8.0);
         theme::card_frame(ui.ctx()).show(ui, |ui| {
             ui.set_width(ui.available_width());

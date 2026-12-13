@@ -26,7 +26,7 @@ pub struct State {
     sweep_running: bool,
     stx: mpsc::Sender<Result<Vec<SweepRow>, String>>,
     srx: mpsc::Receiver<Result<Vec<SweepRow>, String>>,
-    pending_eta: Option<f64>,
+    pending_eta: Option<(f64, Vec<[f64; 2]>)>,
     status: String,
 }
 
@@ -54,7 +54,7 @@ impl Default for State {
 
 impl State {
     /// Efficiency the user asked to put into the project, once.
-    pub fn take_eta(&mut self) -> Option<f64> {
+    pub fn take_eta(&mut self) -> Option<(f64, Vec<[f64; 2]>)> {
         self.pending_eta.take()
     }
 }
@@ -225,7 +225,7 @@ fn summary(
     ui: &mut egui::Ui,
     a: &Analysis,
     c: &Ctx,
-    pending: &mut Option<f64>,
+    pending: &mut Option<(f64, Vec<[f64; 2]>)>,
     status: &mut String,
 ) {
     let bl = &a.design.propeller.blade;
@@ -246,8 +246,22 @@ fn summary(
         let can = matches!(c.project.propulsion, Propulsion::Propeller { .. });
         ui.horizontal(|ui| {
             if ui.add_enabled(can, egui::Button::new(format!("Use eta = {:.3} in the sizing", d.eta))).on_hover_text("Replaces the constant propeller efficiency of the open project with this design-point value").clicked() {
-                *pending = Some(d.eta);
+                *pending = Some((d.eta, Vec::new()));
                 *status = format!("Project propeller efficiency set to {:.3}", d.eta);
+            }
+            let curve: Vec<[f64; 2]> = {
+                let mut v: Vec<[f64; 2]> = a.points.iter().filter(|p| p.speed > 0.0 && p.perf.eta > 0.0).map(|p| [p.speed, (p.perf.eta * 1000.0).round() / 1000.0]).collect();
+                v.sort_by(|x, y| x[0].partial_cmp(&y[0]).unwrap());
+                v.dedup_by(|x, y| x[0] == y[0]);
+                v
+            };
+            if ui
+                .add_enabled(can && curve.len() >= 2, egui::Button::new(format!("Use eta curve ({} points)", curve.len())))
+                .on_hover_text("Sets the efficiency-versus-airspeed table of the open project from the operating points, so take-off and climb are sized with their own efficiency")
+                .clicked()
+            {
+                *status = format!("Project eta_curve set from {} operating points", curve.len());
+                *pending = Some((d.eta, curve));
             }
             if !can {
                 ui.label(RichText::new("(open project is not a propeller aircraft)").small().weak());

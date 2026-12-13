@@ -71,7 +71,7 @@ PROPULSION_DEFAULTS = {
     "low_bypass_dry": {"throttle_ratio": 1.0},
     "low_bypass_max": {"throttle_ratio": 1.0},
     "turbojet": {"throttle_ratio": 1.0, "military": False},
-    "propeller": {"eta": 0.8, "lapse": "piston"},
+    "propeller": {"eta": 0.8, "lapse": "piston", "eta_curve": []},
 }
 AERO_DEFAULTS = {"k2": 0.0, "delta_cd0_takeoff": 0.0}
 AERO_REQUIRED = ("cd0", "k1", "cl_max_clean", "cl_max_takeoff", "cl_max_landing")
@@ -129,6 +129,7 @@ def _fill(where: str, raw: dict, spec: dict, dims: dict) -> dict:
 # that differs from the Rust one without warning).
 
 # `component_weights` and `stability` are Rust-side report-only sections; they never affect sizing, so they are accepted and ignored.
+# `[structures] use_in_sizing = true` is the exception: it feeds the weight closure (normalise_structures) and is modelled here.
 # `uncertainty` is read by `acd uncertainty` and by the robust option (acd_mdo.robust); `acd_mdo` sizing ignores it.
 # `component_weights` is a Rust-side report-only buildup; it never affects sizing, so it is accepted and ignored (`loads` and `structures` are the same: report only).
 # `component_weights`, `stability` and `subsystems` are Rust-side report-only tables; they never affect sizing, so they are accepted and ignored.
@@ -435,6 +436,23 @@ def normalise_layout(raw) -> tuple[dict, list[dict]]:
     return layout, extra
 
 
+def _eta_curve(v) -> list:
+    """`[[speed m/s, eta], ...]`: increasing speeds, eta in (0, 1] (mirrors Project::validate)."""
+    if not isinstance(v, list):
+        raise ProjectError("propulsion.eta_curve must be a list of [speed, eta] points")
+    pts = []
+    for q in v:
+        if not isinstance(q, (list, tuple)) or len(q) != 2:
+            raise ProjectError("propulsion.eta_curve points must be [speed, eta]")
+        x, y = float(q[0]), float(q[1])
+        if not (x >= 0.0 and 0.0 < y <= 1.0):
+            raise ProjectError("propulsion.eta_curve points must be [speed >= 0 m/s, eta in (0, 1]]")
+        pts.append([x, y])
+    if any(b[0] <= a[0] for a, b in zip(pts, pts[1:])):
+        raise ProjectError("propulsion.eta_curve speeds must increase")
+    return pts
+
+
 def normalise(raw: dict) -> dict:
     """Return a validated, SI, defaults-filled copy of a raw project dict."""
     if not isinstance(raw, dict):
@@ -482,6 +500,8 @@ def normalise(raw: dict) -> dict:
         v = prop_raw.get(k, d)
         if k == "military":
             prop[k] = bool(v)
+        elif k == "eta_curve":
+            prop[k] = _eta_curve(v)
         elif k == "lapse":
             if v not in ("piston", "pressure_ratio"):
                 raise ProjectError("propulsion.lapse must be 'piston' or 'pressure_ratio'")
@@ -595,6 +615,9 @@ def normalise(raw: dict) -> dict:
 
     p["technology"] = normalise_technology(raw.get("technology"))
     p["weight_model"] = normalise_weight_model(raw.get("weight_model"))
+    sz = normalise_structures(raw.get("structures"), raw.get("loads"))
+    if sz is not None:
+        p["structures_sizing"] = sz
     p["layout"], extra = normalise_layout(raw.get("layout"))
     p["constraints"].extend(extra)
 
@@ -778,6 +801,82 @@ def normalise_technology(raw) -> dict:
     return t
 
 
+def normalise_structures(raw, loads_raw) -> dict | None:
+    """``[structures] use_in_sizing``: wing box and fuselage shell as the structural weight model.
+
+    Returns ``None`` when the table is absent or report-only (``use_in_sizing`` false); the table is
+    then ignored, as before. Otherwise the numbers of ``StructuresSpec`` plus the ``[loads]`` table
+    for the limit load factor (``acd_core::structures_weight``).
+    """
+    from .structures import CATEGORY_NMAX, LOADS_DEFAULTS, STRUCTURES_DEFAULTS
+
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ProjectError("[structures] must be a table")
+    if not _flag("structures", "use_in_sizing", raw.get("use_in_sizing", False)):
+        return None
+    _strict("structures", raw, set(STRUCTURES_DEFAULTS))
+    sz = {}
+    for k, default in STRUCTURES_DEFAULTS.items():
+        if k == "use_in_sizing":
+            continue
+        v = raw.get(k)
+        sz[k] = default if v is None else _num("structures", k, v, None)
+    for k in (
+        "ultimate_factor",
+        "aspect_ratio",
+        "thickness_to_chord",
+        "box_depth_fraction",
+        "fty_mpa",
+        "ftu_mpa",
+        "density_kg_m3",
+        "pressure_factor",
+        "min_skin_mm",
+        "shell_area_factor",
+        "wing_non_optimum_factor",
+        "fuselage_non_optimum_factor",
+    ):
+        if not sz[k] > 0.0:
+            raise ProjectError(f"structures.{k} must be positive")
+    if sz["n_limit"] is not None and not sz["n_limit"] > 0.0:
+        raise ProjectError("structures.n_limit must be positive")
+    if not 0.0 < sz["taper_ratio"] <= 1.0:
+        raise ProjectError("structures.taper_ratio must be in (0, 1]")
+    if not (0.0 <= sz["wing_mass_fraction"] < 1.0 and sz["wing_fuel_kg"] >= 0.0):
+        raise ProjectError("structures.wing_mass_fraction must be in [0, 1) and wing_fuel_kg non-negative")
+    if not 0.0 <= sz["fuel_span_start"] < sz["fuel_span_end"] <= 1.0:
+        raise ProjectError("structures needs 0 <= fuel_span_start < fuel_span_end <= 1")
+    if sz["cabin_delta_p_pa"] < 0.0:
+        raise ProjectError("structures.cabin_delta_p_pa must be non-negative")
+    if not 0.0 <= sz["fuselage_statistical_fraction"] < 1.0:
+        raise ProjectError("structures.fuselage_statistical_fraction must be in [0, 1)")
+    if (sz["fuselage_length_m"] is None) != (sz["fuselage_diameter_m"] is None):
+        raise ProjectError("structures: give fuselage_length_m and fuselage_diameter_m together")
+    for k in ("fuselage_length_m", "fuselage_diameter_m"):
+        if sz[k] is not None and not sz[k] > 0.0:
+            raise ProjectError(f"structures.{k} must be positive")
+    sz["loads"] = None
+    if sz["n_limit"] is None:
+        if loads_raw is None:
+            raise ProjectError("[structures] use_in_sizing needs a limit load factor: set n_limit or add a [loads] table")
+        if not isinstance(loads_raw, dict):
+            raise ProjectError("[loads] must be a table")
+        _strict("loads", loads_raw, set(LOADS_DEFAULTS))
+        ld = {}
+        for k, default in LOADS_DEFAULTS.items():
+            v = loads_raw.get(k)
+            ld[k] = default if v is None else (str(v) if k in ("category", "gust") else _num("loads", k, v, None))
+        if ld["category"] not in CATEGORY_NMAX:
+            raise ProjectError(f"loads.category must be one of {sorted(CATEGORY_NMAX)}")
+        if ld["gust"] not in ("far", "raymer"):
+            raise ProjectError("loads.gust must be 'far' or 'raymer'")
+        if ld["vc_eas_ms"] is None:
+            raise ProjectError("[structures] use_in_sizing with [loads] needs vc_eas_ms")
+        sz["loads"] = ld
+    return sz
+
+
 def normalise_cost(raw: dict) -> dict:
     """Cost model options (``[mdo.cost]``, Raymer ch. 18 modified DAPCA IV); unset keys take ph.COST_DEFAULTS."""
     from .physics import COST_DEFAULTS
@@ -890,6 +989,8 @@ def with_params(p: dict, values: dict) -> dict:
         q["cost"] = dict(p["cost"])
     if p.get("technology"):
         q["technology"] = dict(p["technology"])
+    if p.get("structures_sizing"):
+        q["structures_sizing"] = p["structures_sizing"]
     if p.get("plugin"):
         q["plugin"] = p["plugin"]
     for path, v in values.items():
