@@ -75,6 +75,8 @@ def rust(example: Path, method: str | None, tmp: Path) -> dict:
         "wing_loading_limits": sol["wing_loading_limits"],
         "curve": [{"ws": c["ws"], "required": c["required"], "per_constraint": c["per_constraint"], "objective": c["objective"]} for c in sol["curve"][::20]],
     }
+    if sol.get("carrier"):  # carrier checks (the W/S-only ones are optimizer constraints, see test_check_constraints)
+        fixture["carrier_checks"] = [{"name": c["name"], "value": c["value"], "hi": c["hi"]} for c in sol["carrier"]["checks"]]
     if sol.get("engine"):  # catalog engine scaling (only for projects with `[propulsion] engine`)
         fixture["engine"] = sol["engine"]
     if unc:

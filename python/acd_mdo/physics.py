@@ -1227,6 +1227,38 @@ def envelope(p: dict, ws: float) -> tuple[float | None, str | None, list]:
     return req, driver, per
 
 
+def carrier_ws_limits(c: dict, cl_max_takeoff, cl_max_landing) -> list[tuple[str, object]]:
+    """Carrier checks that depend only on W/S, as ``(name, largest W/S in N/m2)``.
+
+    Mirrors ``acd_core::carrier::ws_limits``. ``c`` holds the carrier inputs in SI (see
+    ``project.normalise_check_constraints``). The values are the exact inverses of the report
+    checks of the same names (Raymer Eq. 5.10 and Sec. 5.3 / 11.4), so they stay complex-step safe.
+    """
+    rho, wod = c["air_density_kg_m3"], c["wod"]
+    out = []
+    if c["catapult_end_speed"] is not None:
+        va = c["catapult_end_speed"] + wod + c["thrust_speed_gain"]
+        out.append(("Wing loading over Eq. 5.10 limit", 0.5 * rho * va * va * cl_max_takeoff / c["launch_speed_margin"] ** 2))
+
+    def at_approach(v):  # W/S whose approach speed (margin x landing stall speed) equals v
+        return 0.5 * rho * cl_max_landing / c["landing_mass_fraction"] * (v / c["approach_margin"]) ** 2
+
+    sin_g = float(np.sin(np.radians(c["glideslope_deg"])))
+    if sin_g > 0.0:
+        out.append(("Approach sink rate", at_approach(c["sink_rate_capability"] / sin_g)))
+    if c["arresting_limit_mass"] and c["arresting_limit_speed"] is not None and c["arresting_limit_speed"] + wod > 0.0:
+        out.append(("Engaging speed over arresting gear limit", at_approach(c["arresting_limit_speed"] + wod)))
+    return out
+
+
+def check_ws_limits(p: dict, aero: dict) -> list[tuple[str, object]]:
+    """Selected design checks (``[mdo.check_constraints]``) as W/S ceilings at the lift coefficients of ``aero``."""
+    cc = p.get("check_constraints")
+    if not cc:
+        return []
+    return [(n, w) for n, w in carrier_ws_limits(cc["carrier"], aero["cl_max_takeoff"], aero["cl_max_landing"]) if n in cc["checks"]]
+
+
 def wing_loading_cap(p: dict) -> tuple[float, str | None]:
     aero = effective_aero(p)
     best = (float("inf"), None)

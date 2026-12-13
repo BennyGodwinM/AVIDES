@@ -395,6 +395,7 @@ Decision log, report only (`acd decisions`, CLI run output, HTML report, JSON, `
 | `[[stores]]` and `[store_options]` | Weapons and external stores (`name`, `count`, `mass`, `length`, `diameter`, `carriage` internal or external). Gives internal bay length, width, height and volume, external drag area and the CD0 increment (printed, not applied), and total store mass. Built-in public dimensions for AIM-9X, AIM-120C, Mk-82, GBU-12 and JDAM. See `examples/military_extras_fighter.toml` |
 | `[technology]` | Component mass multipliers (`structure_factor`, `propulsion_factor`, `systems_factor`) and `growth_margin` (fraction of empty weight), applied inside sizing and shown in the weight buildup. See [Technology factors](../workflow/technology-factors.md) and `examples/technology_trainer.toml` |
 | `[mdo.cost]` | Inputs of the cost objective: quantity, flight-test aircraft, wrap rates, engine and avionics cost, material factor. Edit them in the Editor's "Program cost" section |
+| `[mdo.check_constraints]` | Opt-in: use the carrier design checks that are closed-form in the wing loading as optimizer constraints (`enabled`, `sections`, `checks`). Off by default. See [Design checks](../workflow/design-checks.md) |
 
 ## `[tools]` (optional)
 

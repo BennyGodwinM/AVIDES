@@ -14,6 +14,7 @@ Margins are written so that ``g <= 0`` is feasible:
 * ``g_loading[i] = (required_i(ws) - loading) / loading_ref``  (thrust or power constraints;
   linear in ``loading``, which keeps trust-region and interior-point methods well behaved)
 * ``g_wing_loading[j] = ws / ws_max_j - 1``         (stall, landing)
+* ``g_check[k] = ws / ws_max_k - 1``         (selected design checks, ``[mdo.check_constraints]``; only when on)
 * ``g_aux[k]``: smooth physical-reachability conditions (CL below CLmax, rotation distance
   shorter than the field, positive thrust lapse). The Rust engine reports these as
   "impossible"; the optimizer needs them as constraints instead.
@@ -44,6 +45,11 @@ def thrust_constraints(p: dict) -> list[int]:
 
 def wing_loading_constraints(p: dict) -> list[int]:
     return [i for i, c in enumerate(p["constraints"]) if c["type"] in ph.WS_TYPES]
+
+
+def check_labels(p: dict) -> list[str]:
+    """Row labels of the selected design checks (the same labels the native engine reports)."""
+    return [f"carrier: {n}" for n, _ in ph.check_ws_limits(p, ph.effective_aero(p))]
 
 
 def aux_labels(p: dict) -> list[tuple[int, str]]:
@@ -98,6 +104,7 @@ class ConstraintComp(_ParamComp):
         self._thrust = thrust_constraints(p)
         self._ws = wing_loading_constraints(p)
         self._aux = aux_labels(p)
+        self._checks = [n for n, _ in ph.check_ws_limits(p, ph.effective_aero(p))]
         self.add_input("ws", val=3000.0, units="N/m**2")
         self.add_input("loading", val=0.5)
         self._declare_params()
@@ -107,6 +114,9 @@ class ConstraintComp(_ParamComp):
         self.add_output("ws_max", val=np.ones(max(nw, 1)))
         self.add_output("g_wing_loading", val=np.zeros(max(nw, 1)))
         self.add_output("g_aux", val=np.zeros(max(na, 1)))
+        if self._checks:
+            self.add_output("ws_max_check", val=np.ones(len(self._checks)))
+            self.add_output("g_check", val=np.zeros(len(self._checks)))
         self.declare_partials("*", "*", method="cs")
         # Most constraints depend on a handful of parameters: let OpenMDAO detect the sparsity
         # and colour the complex-step evaluations.
@@ -140,6 +150,10 @@ class ConstraintComp(_ParamComp):
             outputs["g_wing_loading"] = gw
         if self._aux:
             outputs["g_aux"] = [aux[key] for key in self._aux]
+        if self._checks:
+            lim = ph.check_ws_limits(p, aero)
+            outputs["ws_max_check"] = [w for _, w in lim]
+            outputs["g_check"] = [ws / w - 1.0 for _, w in lim]
 
 
 class MissionComp(_ParamComp):

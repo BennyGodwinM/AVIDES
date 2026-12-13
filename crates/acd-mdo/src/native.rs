@@ -106,6 +106,113 @@ const GEOMETRY_KEYS: [&str; 12] = [
 /// `project` with `opts.geometry` stored as `mdo.geometry` (validated and defaulted exactly as
 /// `normalise_geometry` in the Python engine). Errors say why the run needs OpenMDAO.
 fn with_geometry(p: &Project, opts: &Value) -> Result<Project, String> {
+    let pg = with_geometry_only(p, opts)?;
+    with_checks(&pg, opts)
+}
+
+/// Design checks the optimizer treats as constraints (`[mdo.check_constraints]`, off by default):
+/// `project` with the selected check names stored as `mdo.check_constraints.checks`, so every
+/// rebuilt [`Sizing`] (design variables change the lift coefficients) sees the same selection.
+/// Mirrors `normalise_check_constraints` in the Python engine.
+fn with_checks(p: &Project, opts: &Value) -> Result<Project, String> {
+    let Some(raw) = opts.get("check_constraints").filter(|v| !v.is_null()) else {
+        return Ok(p.clone());
+    };
+    let Some(raw) = raw.as_object() else {
+        return Err("[mdo.check_constraints] must be a table".into());
+    };
+    if let Some(k) = raw
+        .keys()
+        .find(|k| !["enabled", "sections", "checks"].contains(&k.as_str()))
+    {
+        return Err(format!(
+            "unsupported field '{k}' in [mdo.check_constraints]"
+        ));
+    }
+    let enabled = match raw.get("enabled") {
+        None => false,
+        Some(v) => v
+            .as_bool()
+            .ok_or("[mdo.check_constraints] enabled must be true or false")?,
+    };
+    if !enabled {
+        return Ok(p.clone());
+    }
+    let strings = |k: &str| -> Result<Option<Vec<String>>, String> {
+        match raw.get(k) {
+            None => Ok(None),
+            Some(Value::Array(a)) => a
+                .iter()
+                .map(|v| {
+                    v.as_str().map(str::to_string).ok_or(format!(
+                        "[mdo.check_constraints] {k} must be a list of strings"
+                    ))
+                })
+                .collect::<Result<Vec<_>, _>>()
+                .map(Some),
+            Some(_) => Err(format!(
+                "[mdo.check_constraints] {k} must be a list of strings"
+            )),
+        }
+    };
+    let sections = strings("sections")?.unwrap_or_else(|| vec!["carrier".into()]);
+    if let Some(s) = sections.iter().find(|s| s.as_str() != "carrier") {
+        return Err(format!(
+            "[mdo.check_constraints] section '{s}' cannot be a constraint (constrainable: carrier)"
+        ));
+    }
+    let Some(c) = &p.carrier else {
+        return Err("[mdo.check_constraints] selects section 'carrier' but the project has no [carrier] table".into());
+    };
+    let available: Vec<&str> = acd_core::carrier::ws_limits(c, 1.0, 1.0)
+        .into_iter()
+        .map(|(n, _)| n)
+        .collect();
+    let chosen = match strings("checks")? {
+        Some(list) => {
+            for n in &list {
+                if !acd_core::carrier::WS_CHECK_NAMES.contains(&n.as_str()) {
+                    return Err(format!(
+                        "[mdo.check_constraints] unknown check '{n}' (choose from: {})",
+                        acd_core::carrier::WS_CHECK_NAMES.join(", ")
+                    ));
+                }
+                if !available.contains(&n.as_str()) {
+                    return Err(format!("[mdo.check_constraints] check '{n}' has no limit with this [carrier] table (a needed input is missing)"));
+                }
+            }
+            list
+        }
+        None => available.iter().map(|n| n.to_string()).collect(),
+    };
+    let mut j = serde_json::to_value(p).map_err(|e| e.to_string())?;
+    if !j["mdo"].is_object() {
+        j["mdo"] = json!({});
+    }
+    j["mdo"]["check_constraints"] = json!({ "checks": chosen });
+    serde_json::from_value(j).map_err(|e| e.to_string())
+}
+
+/// `(check name, largest W/S)` of the selected checks at the lift coefficients of `aero`.
+fn check_limits(p: &Project, aero: &acd_core::constraints::Aero) -> Vec<(String, f64)> {
+    let Some(sel) = p
+        .mdo
+        .as_ref()
+        .and_then(|m| m.get("check_constraints"))
+        .and_then(|c| c.get("checks"))
+        .and_then(|c| c.as_array())
+    else {
+        return vec![];
+    };
+    let Some(c) = &p.carrier else { return vec![] };
+    acd_core::carrier::ws_limits(c, aero.cl_max_takeoff, aero.cl_max_landing)
+        .into_iter()
+        .filter(|(n, _)| sel.iter().any(|v| v.as_str() == Some(n)))
+        .map(|(n, w)| (n.to_string(), w))
+        .collect()
+}
+
+fn with_geometry_only(p: &Project, opts: &Value) -> Result<Project, String> {
     let Some(raw) = opts.get("geometry").filter(|v| !v.is_null()) else {
         return Ok(p.clone());
     };
@@ -377,6 +484,8 @@ struct Sizing<'a> {
     /// Largest W/S at which every constraint still has a solution (infinite if none stops).
     ws_clamp: f64,
     n_g: usize,
+    /// Selected design checks as W/S ceilings (`[mdo.check_constraints]`); their margins come last.
+    checks: Vec<(String, f64)>,
     dvs: Vec<Dv>,
     /// Epsilon constraint for Pareto fronts: objective `.0` (scaled by its reference) must stay below `.1`.
     cap: Option<(usize, f64)>,
@@ -446,6 +555,7 @@ impl<'a> Sizing<'a> {
             }
             ws_clamp = ws_clamp.min(a);
         }
+        let checks = check_limits(p, &res.aero);
         Ok(Sizing {
             p,
             res,
@@ -458,6 +568,7 @@ impl<'a> Sizing<'a> {
             cap_name,
             ws_clamp,
             n_g: 0,
+            checks,
             dvs: vec![],
             cap: None,
             cost_in: p
@@ -541,6 +652,11 @@ impl Sizing<'_> {
             } else {
                 1.0
             });
+        }
+        // Selected design checks, last so the indices above are unchanged: `W/S / ws_max - 1`,
+        // the form of the wing-loading cap.
+        for (_, ws_max) in &self.checks {
+            margins.push(ws / ws_max - 1.0);
         }
         Point {
             values,
@@ -911,6 +1027,12 @@ pub fn run_native(
     if out.g[k] > -1e-6 {
         active.push(json!({"name": cap_driver.clone().unwrap_or_else(|| "wing loading".into()), "kind": "max_wing_loading", "multiplier": out.lambda_g[k]}));
     }
+    let first_check = solved.n_g - solved.checks.len();
+    for (c, (name, _)) in solved.checks.iter().enumerate() {
+        if out.g[first_check + c] > -1e-6 {
+            active.push(json!({"name": format!("carrier: {name}"), "kind": "check", "multiplier": out.lambda_g[first_check + c]}));
+        }
+    }
     let feasible = out.violation < 1e-6;
     let status = if feasible && out.status == Status::Converged && ana.kkt_satisfied {
         "optimal"
@@ -1256,5 +1378,79 @@ mod tests {
             n += 1;
         }
         assert!(n >= 3, "only {n} examples compared");
+    }
+    fn carrier_example() -> (Project, Value) {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/carrier_trainer_checks.toml");
+        let text = std::fs::read_to_string(path).unwrap();
+        (
+            Project::from_toml(&text).unwrap(),
+            crate::options_from_toml(&text).unwrap(),
+        )
+    }
+
+    #[test]
+    fn check_constraints_hold_the_design_on_the_sink_rate_ceiling() {
+        let (p, opts) = carrier_example();
+        assert!(unsupported(&p, &opts).is_none());
+        let off = run_native(&p, &json!({}), None).unwrap();
+        let on = run_native(&p, &opts, None).unwrap();
+        assert_eq!(on["status"], "optimal");
+        let rows: Vec<&Value> = on["constraints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|c| c["kind"] == "check")
+            .collect();
+        assert_eq!(rows.len(), 3);
+        let sink = rows
+            .iter()
+            .find(|c| c["name"] == "carrier: Approach sink rate")
+            .unwrap();
+        assert_eq!(sink["active"], true);
+        let ws = on["design"]["ws"].as_f64().unwrap();
+        assert!((ws / sink["ws_max"].as_f64().unwrap() - 1.0).abs() < 1e-8);
+        // The ceiling is the exact inverse of the report check.
+        let c = p.carrier.as_ref().unwrap();
+        let aero = p.resolve().aero;
+        let lim = acd_core::carrier::ws_limits(c, aero.cl_max_takeoff, aero.cl_max_landing);
+        assert_eq!(lim.len(), 3);
+        // Default behaviour is untouched: no check rows and a lighter wing loading limit.
+        assert!(off["constraints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|c| c["kind"] != "check"));
+        assert!(ws < off["design"]["ws"].as_f64().unwrap());
+        assert!(on["design"]["w0"].as_f64().unwrap() > off["design"]["w0"].as_f64().unwrap());
+        let off_explicit =
+            run_native(&p, &json!({"check_constraints": {"enabled": false}}), None).unwrap();
+        assert_eq!(off_explicit["design"]["ws"], off["design"]["ws"]);
+    }
+
+    #[test]
+    fn check_constraints_are_validated() {
+        let (mut p, _) = carrier_example();
+        let bad = |p: &Project, v: Value| with_checks(p, &json!({"check_constraints": v})).err();
+        assert!(bad(&p, json!({"enabled": true, "sections": ["stability"]}))
+            .unwrap()
+            .contains("cannot be a constraint"));
+        assert!(bad(&p, json!({"enabled": true, "checks": ["Gear stroke"]}))
+            .unwrap()
+            .contains("unknown check"));
+        assert!(bad(&p, json!({"enabled": true, "bogus": 1}))
+            .unwrap()
+            .contains("unsupported"));
+        p.carrier.as_mut().unwrap().catapult_end_speed = None;
+        assert!(bad(
+            &p,
+            json!({"enabled": true, "checks": ["Wing loading over Eq. 5.10 limit"]})
+        )
+        .unwrap()
+        .contains("no limit"));
+        p.carrier = None;
+        assert!(bad(&p, json!({"enabled": true}))
+            .unwrap()
+            .contains("no [carrier] table"));
     }
 }

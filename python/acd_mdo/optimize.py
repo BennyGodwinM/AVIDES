@@ -42,6 +42,7 @@ from .model import (
     OBJ_SOURCE,
     SizingGroup,
     aux_labels,
+    check_labels,
     objective_weights,
     thrust_constraints,
     wing_loading_constraints,
@@ -49,6 +50,7 @@ from .model import (
 from .project import (
     ProjectError,
     input_name,
+    normalise_check_constraints,
     normalise_cost,
     normalise_geometry,
     param_dim,
@@ -120,12 +122,13 @@ class MdoError(RuntimeError):
 
 def resolve_options(p: dict, raw: dict) -> dict:
     o = dict(DEFAULTS)
-    unknown = set(raw) - set(DEFAULTS) - {"objective", "ws_bounds", "loading_bounds", "geometry", "cost"}
+    unknown = set(raw) - set(DEFAULTS) - {"objective", "ws_bounds", "loading_bounds", "geometry", "cost", "check_constraints"}
     if unknown:
         raise ProjectError(f"unknown [mdo] option(s): {', '.join(sorted(unknown))}")
     o.update(raw)
     o.pop("geometry", None)
     o.pop("cost", None)
+    o.pop("check_constraints", None)
     o["objective"] = objective_weights(raw.get("objective", p["objective"]))
     opt = str(o["optimizer"])
     if opt not in SCIPY_OPTIMIZERS + PYOPTSPARSE_OPTIMIZERS:
@@ -274,7 +277,12 @@ def build(p: dict, o: dict, start: dict, extra_constraints: dict | None = None) 
         ref = max(abs(d["lower"]), abs(d["upper"]))
         m.add_design_var(input_name(d["param"]), lower=d["lower"], upper=d["upper"], ref=ref)
     m.add_objective("objective")
-    for name, n in (("g_loading", len(thrust_constraints(p))), ("g_wing_loading", len(wing_loading_constraints(p))), ("g_aux", len(aux_labels(p)))):
+    for name, n in (
+        ("g_loading", len(thrust_constraints(p))),
+        ("g_wing_loading", len(wing_loading_constraints(p))),
+        ("g_aux", len(aux_labels(p))),
+        ("g_check", len(check_labels(p))),
+    ):
         if n:
             m.add_constraint(name, upper=0.0)
     m.add_constraint("denominator", lower=ph.DENOM_MIN * 1.001)
@@ -419,6 +427,8 @@ def max_violation(prob: om.Problem, p: dict) -> float:
         v = max(v, float(np.max(_vec(prob, "g_wing_loading"))))
     if aux_labels(p):
         v = max(v, float(np.max(_vec(prob, "g_aux"))))
+    if check_labels(p):
+        v = max(v, float(np.max(_vec(prob, "g_check"))))
     v = max(v, ph.DENOM_MIN * 1.001 - _val(prob, "denominator"))
     return max(v, 0.0)
 
@@ -436,6 +446,8 @@ def _constraint_rows(p: dict, prob: om.Problem):
         rows.append((p["constraints"][j]["name"], "wing_loading", "g_wing_loading", k, 1.0, _vec(prob, "g_wing_loading")[k]))
     for k, (i, lab) in enumerate(aux_labels(p)):
         rows.append((f"{p['constraints'][i]['name']} [{lab.replace('_', ' ')}]", "reachability", "g_aux", k, 1.0, _vec(prob, "g_aux")[k]))
+    for k, lab in enumerate(check_labels(p)):
+        rows.append((lab, "check", "g_check", k, 1.0, _vec(prob, "g_check")[k]))
     d = _val(prob, "denominator")
     rows.append(("weight closure", "closure", "denominator", 0, -1.0, (ph.DENOM_MIN * 1.001 - d)))
     return rows
@@ -529,6 +541,12 @@ def analyse(p: dict, o: dict, prob: om.Problem, start: dict) -> dict:
                 e["ws_max"] = float(_vec(prob, "ws_max")[k])
                 e["margin_percent"] = -100.0 * e["g"] / (1.0 + e["g"])
 
+    for k, lab in enumerate(check_labels(p)):
+        for e in table:
+            if e["name"] == lab and e["kind"] == "check":
+                e["ws_max"] = float(_vec(prob, "ws_max_check")[k])
+                e["margin_percent"] = -100.0 * e["g"] / (1.0 + e["g"])
+
     feas = max_violation(prob, p)
     comp = float(max((abs(lam[i] * rows_g) for i, rows_g in enumerate([r[5] for r in active])), default=0.0))
     kkt = {
@@ -582,6 +600,8 @@ def derivative_check(prob: om.Problem, p: dict) -> dict:
         of.append("g_loading")
     if wing_loading_constraints(p):
         of.append("g_wing_loading")
+    if check_labels(p):
+        of.append("g_check")
     with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
         warnings.simplefilter("ignore")
         data = prob.check_totals(of=of, method="fd", form="central", step=1e-6, step_calc="rel_avg", out_stream=None, compact_print=True)
@@ -876,6 +896,10 @@ def run(p: dict, raw_options: dict | None = None, reference: dict | None = None)
         p = {**p, "geometry": normalise_geometry(raw_options["geometry"])}
     if raw_options and raw_options.get("cost") is not None:
         p = {**p, "cost": normalise_cost(raw_options["cost"])}
+    if raw_options and raw_options.get("check_constraints") is not None:
+        cc = normalise_check_constraints(raw_options["check_constraints"], p.get("carrier"))
+        if cc:
+            p = {**p, "check_constraints": cc}
     o = resolve_options(p, raw_options or {})
     progress.set_total(2 + bool(o["multistart"] > 0) + bool(o["check_totals"]) + bool(o["parametric"]) + bool(o["pareto"]))
     progress.stage("optimize")

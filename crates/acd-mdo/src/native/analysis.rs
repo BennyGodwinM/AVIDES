@@ -44,7 +44,14 @@ pub(super) fn analyse(i: &Inputs) -> Analysis {
     let scale_row = |r: &Vec<f64>| -> Vec<f64> { r.iter().zip(&sc).map(|(v, s)| v * s).collect() };
     let gf = scale_row(&j[0]);
     let m = i.names.len() + 1; // loading constraints plus the wing-loading cap
-    let active: Vec<usize> = (0..m).filter(|&k| i.g[k] > -ACTIVE_TOL).collect();
+                               // Selected design checks (`[mdo.check_constraints]`) are the last constraints.
+    let first_check = prob.n_g - prob.checks.len();
+    let rows: Vec<usize> = (0..m).chain(first_check..prob.n_g).collect();
+    let active: Vec<usize> = rows
+        .iter()
+        .copied()
+        .filter(|&k| i.g[k] > -ACTIVE_TOL)
+        .collect();
     let mut cols: Vec<Vec<f64>> = active.iter().map(|&k| scale_row(&j[1 + k])).collect();
     let (lo, hi) = prob.bounds();
     let mut bounds = Vec::new();
@@ -82,7 +89,7 @@ pub(super) fn analyse(i: &Inputs) -> Analysis {
     let gnorm = norm(&gf).max(f64::MIN_POSITIVE);
     let gnorm = if norm(&gf) == 0.0 { 1.0 } else { gnorm };
     let stationarity = norm(&resid) / gnorm;
-    let max_violation = i.g.iter().take(m).fold(0.0f64, |a, v| a.max(*v));
+    let max_violation = rows.iter().fold(0.0f64, |a, &k| a.max(i.g[k]));
     let complementarity = active
         .iter()
         .enumerate()
@@ -96,17 +103,21 @@ pub(super) fn analyse(i: &Inputs) -> Analysis {
         1.0
     };
     let mut table = Vec::new();
-    for k in 0..m {
+    for &k in &rows {
         let pos = active.iter().position(|&a| a == k);
         let mult = pos.map_or(0.0, |p| lam[p]) * phys;
+        let is_check = k >= first_check;
         let mut e = json!({
-            "name": if k < i.names.len() { i.names[k].clone() } else { i.cap_driver.clone().unwrap_or_else(|| "wing loading".into()) },
-            "kind": if k < i.names.len() { "loading" } else { "wing_loading" },
+            "name": if is_check { format!("carrier: {}", prob.checks[k - first_check].0) } else if k < i.names.len() { i.names[k].clone() } else { i.cap_driver.clone().unwrap_or_else(|| "wing loading".into()) },
+            "kind": if is_check { "check" } else if k < i.names.len() { "loading" } else { "wing_loading" },
             "g": i.g[k],
             "active": pos.is_some(),
             "multiplier": mult,
         });
-        if k < i.names.len() {
+        if is_check {
+            e["ws_max"] = json!(prob.checks[k - first_check].1);
+            e["margin_percent"] = json!(-100.0 * i.g[k] / (1.0 + i.g[k]));
+        } else if k < i.names.len() {
             if let Some(req) = i.required.get(k).copied().flatten() {
                 e["required"] = json!(req);
                 if req > 0.0 {
