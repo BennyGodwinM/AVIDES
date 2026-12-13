@@ -163,6 +163,21 @@ fn balance_example_writes_csv_and_html_plot() {
 }
 
 #[test]
+fn landing_gear_example_writes_csv_and_html() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/landing_gear_light.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    let csv = acd_report::landing_gear_csv(&r).expect("landing_gear.csv");
+    assert!(csv.contains("wheel_load,\"main wheel static\"") && csv.contains("check,"));
+    assert!(html(&r).contains("Landing gear"));
+}
+
+#[test]
 fn multimission_example_writes_csv_and_html_table() {
     let text = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),

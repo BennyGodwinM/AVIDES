@@ -598,6 +598,31 @@ fn balance_html(b: &crate::balance::BalanceReport, u: UnitSystem) -> String {
     h
 }
 
+/// "Landing gear" section: layout rows and checks.
+fn landing_gear_html(g: &crate::landing_gear::LandingGearReport) -> String {
+    let mut h = String::from("<h2>Landing gear</h2><table>");
+    for (k, v) in g.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+    for c in &g.checks {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+            esc(&c.note),
+            esc(&c.name),
+            c.value,
+            c.range_text(),
+            c.status_text()
+        );
+    }
+    h.push_str("</table>");
+    for n in &g.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
 /// Weight-c.g. excursion diagram (Roskam Part II Fig. 10.2, Raymer Fig. 15.1): CG as a fraction
 /// of the MAC on the horizontal axis, mass on the vertical, the loading sequence as a line, the
 /// envelope of every loading state shaded and the forward and aft limits dashed.
@@ -739,6 +764,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             if let Some(b) = &s.balance {
                 h.push_str(&balance_html(b, u));
+            }
+            if let Some(g) = &s.landing_gear {
+                h.push_str(&landing_gear_html(g));
             }
             if let Some(e) = &s.engine {
                 h.push_str(&engine_html(e));

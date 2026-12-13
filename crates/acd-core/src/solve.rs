@@ -66,6 +66,9 @@ pub struct Solution {
     /// Per-mission sizing table and envelope when the project has `[[alt_mission]]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub multimission: Option<crate::multimission::MultiMissionReport>,
+    /// Landing gear layout checks when the project has `[landing_gear]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landing_gear: Option<crate::landing_gear::LandingGearReport>,
     /// Catalog engine scaled to the sized rating when `[propulsion] engine` is set (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub engine: Option<crate::engine_catalog::EngineReport>,
@@ -361,6 +364,31 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             d.loading,
         )
     });
+    let landing_gear = p.landing_gear.as_ref().and_then(|g| match &design {
+        Some(d) => {
+            let ctx = crate::landing_gear::LandingGearContext {
+                weight_kg: d.sized.w0,
+                balance_cg: balance
+                    .as_ref()
+                    .map(|b| (b.forward_most.station, b.aft_most.station)),
+                span: stability.as_ref().map(|s| s.span),
+            };
+            match crate::landing_gear::analyse(g, &ctx) {
+                Ok(r) => Some(r),
+                Err(e) => {
+                    notes.push(format!("Landing gear check failed: {e}"));
+                    None
+                }
+            }
+        }
+        None => {
+            notes.push(
+                "Landing gear check skipped: no feasible design point to take the mass from."
+                    .to_string(),
+            );
+            None
+        }
+    });
     let engine = crate::engine_catalog::report(p, design.as_ref()).and_then(|r| match r {
         Ok(r) => Some(r),
         Err(e) => {
@@ -386,6 +414,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         stability,
         balance,
         multimission,
+        landing_gear,
         engine,
         axis_label: p.propulsion.axis_label().to_string(),
         objective_label: p.objective.label().to_string(),
