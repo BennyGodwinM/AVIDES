@@ -215,6 +215,13 @@ Set `engine = "native"` in `[mdo]` to use the built-in Rust optimizer instead: i
 (tab-requirements)=
 ## Tab: Requirements
 
+:::{figure} /_static/screenshots/ui-requirements.png
+:alt: The Requirements tab listing fighter requirements with sources
+:class: screenshot
+
+The **Requirements** tab for the fighter class: each card shows the wording, values, basis, mapped constraint and source.
+:::
+
 Browse the bundled requirements library by aircraft class. Each requirement shows its wording, values, basis
 (specification, book, derived or program-defined), the source paragraph and page with the quoted text, the definitions it
 follows, and the sizing constraint it maps to, marked when the open project already has one. Further views list the

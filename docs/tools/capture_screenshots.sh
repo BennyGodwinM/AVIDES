@@ -65,7 +65,7 @@ load_project() { # load_project <path>: type the path into the Load box and pres
 }
 
 echo "Desktop app:"
-for t in overview editor diagram surface buildup pareto mdo tools report; do
+for t in overview editor diagram surface buildup pareto mdo requirements tools report; do
   start_ui $t; shot "ui-$t"; stop_ui
 done
 
