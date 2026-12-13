@@ -1,0 +1,13 @@
+{
+  "gmsh": {
+    "version": "4.15.2",
+    "url": "https://gmsh.info/bin/Windows/gmsh-4.15.2-Windows64.zip",
+    "sha256": "a8208b56aedee3434907a893e303422acacd9003140766e09f2abbc664ba7157"
+  },
+  "su2": {
+    "repo": "su2code/SU2",
+    "tag": "latest",
+    "asset_suffix": "win64-omp.zip",
+    "sha256": null
+  }
+}

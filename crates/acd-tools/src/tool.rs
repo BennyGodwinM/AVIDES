@@ -186,10 +186,28 @@ pub fn find_executable(
     (DetectSource::NotFound, None)
 }
 
+/// Folders searched for the external programs: PATH first, then the copies shipped next to the
+/// app (`tools\su2`, `tools\gmsh` in the installer and the zip). A program on PATH or one
+/// configured by path therefore always wins over the bundled one.
 pub fn path_dirs() -> Vec<PathBuf> {
-    std::env::var_os("PATH")
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|v: OsString| std::env::split_paths(&v).collect())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    if let Some(exe_dir) = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(Path::to_path_buf))
+    {
+        dirs.extend(bundled_dirs(&exe_dir));
+    }
+    dirs
+}
+
+/// The folders under `<app folder>\tools` that hold bundled programs.
+pub fn bundled_dirs(app_dir: &Path) -> Vec<PathBuf> {
+    ["su2", "gmsh"]
+        .iter()
+        .map(|n| app_dir.join("tools").join(n))
+        .collect()
 }
 
 /// Detect an installation. `probe_version` runs the tool's version flag (3 s timeout).
@@ -226,5 +244,30 @@ pub fn detect(
         path,
         version,
         verification: tool.verification(),
+    }
+}
+
+#[cfg(test)]
+mod bundled_tests {
+    use super::*;
+
+    #[test]
+    fn bundled_dirs_are_searched_after_path() {
+        let d = bundled_dirs(Path::new("/app"));
+        assert_eq!(d[0], Path::new("/app/tools/su2"));
+        assert_eq!(d[1], Path::new("/app/tools/gmsh"));
+        // a bundled program is found when its folder is in the search list
+        let dir = std::env::temp_dir().join(format!("acd-bundled-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("tools/su2")).unwrap();
+        let exe = dir.join("tools/su2/SU2_CFD");
+        std::fs::write(&exe, "x").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let (src, found) = find_executable(&["SU2_CFD"], None, &bundled_dirs(&dir));
+        assert_eq!(src, DetectSource::Path);
+        assert_eq!(found.unwrap(), exe);
     }
 }
