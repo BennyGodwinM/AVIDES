@@ -56,10 +56,7 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
             return Some(format!("optimizer {opt} needs the Python engine"));
         }
     }
-    match weights(p, opts) {
-        Ok(_) => None,
-        Err(e) => Some(e),
-    }
+    weights(p, opts).err()
 }
 
 fn weights(p: &Project, opts: &Value) -> Result<Vec<(&'static str, f64)>, String> {
