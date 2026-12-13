@@ -106,7 +106,9 @@ pub fn weight_items(d: &DesignPoint) -> [f64; 5] {
         d.sized.fuel,
         d.sized.wing,
         d.sized.engine,
-        d.sized.fixed,
+        // The PDF and Excel tables have no separate growth row: the margin is shown inside
+        // "other empty" so the items still sum to the takeoff weight (the note names it).
+        d.sized.fixed + d.sized.growth,
     ]
 }
 
