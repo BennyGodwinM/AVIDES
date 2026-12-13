@@ -809,6 +809,13 @@ def lift_system_fraction(layout: dict):
 # Mission and sizing
 
 
+def _raymer_climb(m):
+    """Raymer Eqs. 6.9 (subsonic) and 6.10 (supersonic) climb/accelerate weight fraction."""
+    if np.real(m) < 1.0:
+        return 1.0065 - 0.0325 * m
+    return 0.991 - 0.007 * m - 0.01 * m * m
+
+
 def fuel_fraction(p: dict, ws) -> dict:
     aero = effective_aero(p)
     beta = 1.0
@@ -830,6 +837,10 @@ def fuel_fraction(p: dict, ws) -> dict:
                 cd = cd + wave_drag(aero, v / a.sound_speed, cl)
             ld = cl / cd
             frac = np.exp(-s["range"] * s["sfc"] / (v * ld))
+        elif s["type"] == "climb":
+            frac = _raymer_climb(s["mach"])
+        elif s["type"] in ("combat", "hover"):
+            frac = np.exp(-s["sfc"] * s["thrust_ratio"] * s["duration"])
         else:
             ld = 0.5 / np.sqrt(aero["cd0"] * aero["k1"])
             frac = np.exp(-s["endurance"] * s["sfc"] / ld)

@@ -10,6 +10,7 @@ optimizing
 trades
 reports
 calibration
+stability
 ../requirements-library
 presets
 ```
