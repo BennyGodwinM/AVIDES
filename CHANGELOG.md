@@ -10,6 +10,9 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- Vertical-lift examples: `examples-vtol/multicopter.toml` (battery quadcopter) and `compound_helicopter.toml` (main rotor, pusher and a wing carrying 40% of the weight), with Python golden fixtures.
+
+### Added
 - `CONTRACTS.md` and `contracts.yaml` at the repo root: interface contracts for the other tools ALDER and ORION (what AVIDES provides and expects, stability guarantees, requirements with the reason each was added or removed, change log), regenerated nightly by `tools/contracts/gen.py`.
 
 ### Changed

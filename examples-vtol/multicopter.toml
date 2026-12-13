@@ -1,0 +1,30 @@
+# Battery quadcopter delivery drone (no wing). Edgewise cruise: the rotor disc is tilted, so cruise power
+# comes from the edgewise induced + profile + parasite model. Placeholder-grade inputs.
+name = "Quadcopter delivery drone"
+kind = "multicopter"
+disk_loading = 100.0
+
+[[rotors]]
+name = "rotors"
+count = 4
+role = "lift"
+figure_of_merit = 0.60
+solidity = 0.08
+tip_speed = 150.0
+
+[requirements]
+engines = 4
+oei_hover_fraction = 0.0
+vertical_climb_rate = 3.0
+cruise_speed = 18.0
+parasite_coefficient = 0.02
+
+[masses]
+payload = 3.0
+empty_fraction = 0.45
+powerplant_specific = 250.0
+energy_density = 200.0
+drive_efficiency = 0.85
+hover_time = 60.0
+cruise_range = 15000.0
+reserve_factor = 1.3
