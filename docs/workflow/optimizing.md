@@ -175,8 +175,10 @@ to ask whether the bound is physically right.
 
 SLSQP {cite:p}`kraft1988` (via SciPy {cite:p}`virtanen2020`) is the default and is the right choice for these small, smooth problems.
 COBYLA is derivative-free and a useful cross-check; trust-constr is available too.
-pyOptSparse optimizers (IPOPT, SNOPT, PSQP, NSGA2, ALPSO) are wired up if you install
-pyOptSparse yourself. Use `--set optimizer=COBYLA` for a quick cross-check:
+pyOptSparse optimizers (IPOPT, SNOPT, PSQP, NSGA2, ALPSO) run only if you install
+pyOptSparse yourself (it has no PyPI wheel and no Windows build, so the app does not ship it; SNOPT also needs a
+licence). Otherwise the engine stops with an error saying what to install, and `python -m acd_mdo --version`
+lists the usable optimizers under `capabilities`. Use `--set optimizer=COBYLA` for a quick cross-check:
 
 ```{literalinclude} /_generated/short/cobyla.txt
 :language: text

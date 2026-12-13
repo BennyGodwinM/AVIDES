@@ -76,3 +76,23 @@ def test_tool_leaves_no_output_folder_in_cwd(wing_project, tmp_path, monkeypatch
     wing_project["tools"]["oas"]["optimize"] = False
     analysis.run_tool("oas", wing_project)
     assert not [p for p in tmp_path.iterdir() if p.name.endswith("_out")]
+
+
+def test_unknown_structure_is_an_error(wing_project):
+    wing_project["tools"]["oas"] = {"structure": "honeycomb"}
+    with pytest.raises(ToolError, match="structure"):
+        oas.options(wing_project)
+
+
+def test_wingbox_reports_thickness_distributions(wing_project):
+    wing_project["tools"]["oas"] = {"structure": "wingbox", "num_y": 9, "max_iter": 80}
+    r = analysis.run_tool("oas", wing_project)
+    w = r["wing"]
+    assert r["converged"]
+    assert r["options"]["structure"] == "wingbox"
+    assert w["structural_mass_kg"] > 0 and w["ratio_to_sized"] > 0.05
+    assert w["mass_per_area"] == pytest.approx(r["suggest"]["masses.wing_mass_per_area"])
+    for k in ("spar_thickness_cp_m", "skin_thickness_cp_m", "spar_thickness_m", "skin_thickness_m"):
+        assert all(x >= 0.002 - 1e-9 for x in w[k])
+    assert "thickness_cp_m" not in w
+    assert "wing-box" in oas.summary(r)
