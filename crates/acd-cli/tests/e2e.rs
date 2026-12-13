@@ -422,3 +422,42 @@ fn engines_lists_the_catalog_and_examples_show_the_scale_factor() {
     assert!(!c.status.success());
     assert!(String::from_utf8_lossy(&c.stderr).contains("turbojet"));
 }
+
+#[test]
+fn oml_propeller_override_meshes_blades_relative_to_project() {
+    let d = tmp("oml-prop");
+    let proj = std::fs::read_to_string(root().join("examples/layout_vtol_tiltrotor.toml")).unwrap();
+    std::fs::write(
+        d.join("p.toml"),
+        format!("{proj}\n[oml]\npropeller = \"sub/prop.toml\"\n"),
+    )
+    .unwrap();
+    std::fs::create_dir_all(d.join("sub")).unwrap();
+    std::fs::copy(
+        root().join("examples/propeller/light_single.toml"),
+        d.join("sub/prop.toml"),
+    )
+    .unwrap();
+    let o = d.join("o");
+    let r = acd(&[
+        "oml",
+        d.join("p.toml").to_str().unwrap(),
+        "--out",
+        o.to_str().unwrap(),
+        "--formats",
+        "stl",
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let md = std::fs::read_to_string(o.join("oml-report.md")).unwrap();
+    assert!(md.contains("lofted blades"), "{md}");
+    // A missing propeller file is a clear error.
+    std::fs::remove_file(d.join("sub/prop.toml")).unwrap();
+    let r = acd(&[
+        "oml",
+        d.join("p.toml").to_str().unwrap(),
+        "--out",
+        o.to_str().unwrap(),
+    ]);
+    assert!(!r.status.success());
+    assert!(String::from_utf8_lossy(&r.stderr).contains("[oml] propeller"));
+}

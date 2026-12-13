@@ -527,6 +527,97 @@ fn stability_html(s: &crate::stability::StabilityReport) -> String {
     h
 }
 
+/// V-n diagram as an SVG: maneuver envelope, gust lines and the characteristic speeds.
+pub fn vn_svg(v: &crate::loads::VnDiagram) -> String {
+    let (w, hgt, ml, mr, mt, mb) = (640.0, 360.0, 52.0, 14.0, 12.0, 44.0);
+    let x1 = v.vd * 1.08;
+    let y1 = (v.n_max.max(v.n_limit_pos) * 1.12).max(1.5);
+    let y0 = (v.n_min.min(v.n_limit_neg) * 1.12).min(-0.5);
+    let sx = |x: f64| ml + x / x1 * (w - ml - mr);
+    let sy = |y: f64| hgt - mb - (y - y0) / (y1 - y0) * (hgt - mt - mb);
+    let mut svg = format!("<svg viewBox='0 0 {w} {hgt}' xmlns='http://www.w3.org/2000/svg' font-family='sans-serif' font-size='11' role='img' aria-label='V-n diagram'><rect x='{ml}' y='{mt}' width='{}' height='{}' fill='#fafafa' stroke='#999'/>", w - ml - mr, hgt - mt - mb);
+    let pts = |l: &[crate::loads::VnPoint]| -> String {
+        l.iter()
+            .map(|p| format!("{:.1},{:.1} ", sx(p.v), sy(p.n)))
+            .collect()
+    };
+    let (zx, zy) = (w - mr, sy(0.0));
+    let _ = write!(
+        svg,
+        "<line x1='{ml}' x2='{zx}' y1='{zy:.1}' y2='{zy:.1}' stroke='#bbb'/>"
+    );
+    let _ = write!(
+        svg,
+        "<polygon points='{}' fill='#4e79a7' fill-opacity='.15' stroke='#4e79a7' stroke-width='2'><title>maneuver envelope</title></polygon>",
+        pts(&v.maneuver)
+    );
+    for (l, name) in [
+        (&v.gust_up, "positive gust"),
+        (&v.gust_down, "negative gust"),
+    ] {
+        let _ = write!(svg, "<polyline points='{}' fill='none' stroke='#e15759' stroke-width='1.5' stroke-dasharray='6 4'><title>{name}</title></polyline>", pts(l));
+    }
+    for (x, name) in [
+        (v.vs1, "Vs"),
+        (v.va, "VA"),
+        (v.vb, "VB"),
+        (v.vc, "VC"),
+        (v.vd, "VD"),
+    ] {
+        let _ = write!(svg, "<line x1='{0:.1}' x2='{0:.1}' y1='{mt}' y2='{1}' stroke='#999' stroke-dasharray='2 4'/><text x='{0:.1}' y='{2}' text-anchor='middle'>{name} {3:.0}</text>", sx(x), hgt - mb, hgt - mb + 14.0, x);
+    }
+    for k in 0..=4 {
+        let n = y0 + (y1 - y0) * k as f64 / 4.0;
+        let _ = write!(
+            svg,
+            "<text x='{}' y='{:.1}' text-anchor='end'>{:.1}</text>",
+            ml - 5.0,
+            sy(n) + 4.0,
+            n
+        );
+    }
+    let _ = write!(svg, "<text x='{:.1}' y='{}' text-anchor='middle'>Equivalent airspeed (m/s)</text><text transform='rotate(-90)' x='{:.1}' y='14' text-anchor='middle'>Load factor n</text></svg>", (ml + w - mr) / 2.0, hgt - 6.0, -(mt + hgt - mb) / 2.0);
+    svg
+}
+
+/// Loads, structures, subsystems, installation, environment and aeroelastics sections.
+fn depth_html(d: &crate::depth::Depth) -> String {
+    let mut h = String::new();
+    for (title, _, tables) in d.groups() {
+        let _ = write!(h, "<h2>{}</h2>", esc(title));
+        if title.starts_with("Flight loads") {
+            if let Some(v) = &d.loads {
+                h.push_str(&vn_svg(v));
+            }
+        }
+        for t in &tables {
+            let _ = write!(h, "<h3>{}</h3><table>", esc(&t.title));
+            if !t.header.is_empty() {
+                h.push_str("<tr>");
+                for c in &t.header {
+                    let _ = write!(h, "<th>{}</th>", esc(c));
+                }
+                h.push_str("</tr>");
+            }
+            for row in &t.rows {
+                h.push_str("<tr>");
+                for c in row {
+                    let _ = write!(h, "<td>{}</td>", esc(c));
+                }
+                h.push_str("</tr>");
+            }
+            h.push_str("</table>");
+            for n in &t.notes {
+                let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+            }
+        }
+    }
+    for e in &d.errors {
+        let _ = write!(h, "<p><b>Not evaluated:</b> {}</p>", esc(e));
+    }
+    h
+}
+
 /// "Weight and balance" section: loading table, CG envelope plot, limits and checks.
 fn balance_html(b: &crate::balance::BalanceReport, u: UnitSystem) -> String {
     let mut h = String::from("<h2>Weight and balance</h2><table>");
@@ -560,6 +651,31 @@ fn balance_html(b: &crate::balance::BalanceReport, u: UnitSystem) -> String {
     }
     h.push_str("</table>");
     for n in &b.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
+/// "Landing gear" section: layout rows and checks.
+fn landing_gear_html(g: &crate::landing_gear::LandingGearReport) -> String {
+    let mut h = String::from("<h2>Landing gear</h2><table>");
+    for (k, v) in g.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+    for c in &g.checks {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+            esc(&c.note),
+            esc(&c.name),
+            c.value,
+            c.range_text(),
+            c.status_text()
+        );
+    }
+    h.push_str("</table>");
+    for n in &g.notes {
         let _ = write!(h, "<p><i>{}</i></p>", esc(n));
     }
     h
@@ -698,11 +814,17 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             if let Some(st) = &s.stability {
                 h.push_str(&stability_html(st));
             }
+            if let Some(dp) = &s.depth {
+                h.push_str(&depth_html(dp));
+            }
             if let Some(perf) = &s.performance {
                 h.push_str(&performance_html(perf));
             }
             if let Some(b) = &s.balance {
                 h.push_str(&balance_html(b, u));
+            }
+            if let Some(g) = &s.landing_gear {
+                h.push_str(&landing_gear_html(g));
             }
             if let Some(e) = &s.engine {
                 h.push_str(&engine_html(e));

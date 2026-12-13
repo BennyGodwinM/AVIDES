@@ -1,1 +1,0 @@
-Added a fragment-based changelog: PRs add one file in `changelog.d/` instead of editing `CHANGELOG.md`, and `tools/changelog/collect.py` folds them in at release time. Internal tooling change; no effect on the app.

@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// Apple's minimum comfortable hit target, in points.
 pub const MIN_TARGET: f32 = 44.0;
 /// Below this width the sidebar becomes a drawer.
-pub const COMPACT_W: f32 = 820.0;
+pub const COMPACT_W: f32 = 900.0;
 
 static FORCED: AtomicBool = AtomicBool::new(false);
 static SEEN_TOUCH: AtomicBool = AtomicBool::new(false);
