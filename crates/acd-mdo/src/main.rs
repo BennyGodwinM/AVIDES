@@ -6,7 +6,7 @@ use std::process::ExitCode;
 #[command(
     name = "acd-mdo",
     version,
-    about = "OpenMDAO optimization and constraint analysis for acd projects"
+    about = "AVIDES OpenMDAO optimization and constraint analysis"
 )]
 struct Cli {
     #[command(subcommand)]

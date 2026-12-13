@@ -89,14 +89,14 @@ jobs:
           $msi = (Resolve-Path "acd-${{ steps.ver.outputs.label }}-windows-x64.msi").Path
           $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 60; throw "install failed: $($p.ExitCode)" }
-          $dir = "$env:ProgramFiles\Aircraft Constraint Designer"
+          $dir = "$env:ProgramFiles\AVIDES"
           foreach ($f in "acd.exe", "acd-ui.exe", "acd-mdo.exe", "runtime\python.exe", "engine\acd_mdo\__init__.py", "examples", "tools\gmsh\gmsh.exe", "tools\su2\SU2_CFD.exe", "tools\THIRD-PARTY-NOTICES.txt", "tools\avl\avl.exe", "tools\avl\gpl.txt", "tools\xfoil\xfoil.exe", "tools\xfoil\gpl.txt", "tools\THIRD-PARTY-AVL-XFOIL.txt") {
             if (-not (Test-Path "$dir\$f")) { Get-ChildItem $dir | Out-String | Write-Host; throw "missing after install: $f" }
           }
-          if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Aircraft Constraint Designer\Aircraft Constraint Designer.lnk")) { throw "missing Start menu shortcut" }
+          if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\AVIDES\AVIDES.lnk")) { throw "missing Start menu shortcut" }
           # PATH was written to the machine environment; read it back as a fresh terminal would.
           $machine = [Environment]::GetEnvironmentVariable("PATH", "Machine")
-          if ($machine -notlike "*Aircraft Constraint Designer*") { throw "PATH entry missing" }
+          if ($machine -notlike "*AVIDES*") { throw "PATH entry missing" }
           $env:PATH = $machine
           acd --version
           acd-mdo engine
@@ -113,7 +113,7 @@ jobs:
           $p = Start-Process msiexec -ArgumentList "/x `"$msi`" /qn /l*v uninstall.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "uninstall failed: $($p.ExitCode)" }
           if (Test-Path $dir) { throw "install folder left behind" }
-          if ([Environment]::GetEnvironmentVariable("PATH", "Machine") -like "*Aircraft Constraint Designer*") { throw "PATH entry left behind" }
+          if ([Environment]::GetEnvironmentVariable("PATH", "Machine") -like "*AVIDES*") { throw "PATH entry left behind" }
       - name: Checksums
         shell: pwsh
         run: |

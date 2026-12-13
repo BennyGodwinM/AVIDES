@@ -912,11 +912,11 @@ fn configuration(c: &Cx) -> Section {
 
 fn prop_label(p: &Propulsion) -> String {
     match p {
-        Propulsion::HighBypass { throttle_ratio } => format!("high-bypass turbofan, throttle ratio {throttle_ratio} (Mattingly Eq. 2.52)"),
-        Propulsion::LowBypassDry { throttle_ratio } => format!("low-bypass mixed-flow turbofan, dry, throttle ratio {throttle_ratio} (Mattingly Eq. 2.53)"),
-        Propulsion::LowBypassMax { throttle_ratio } => format!("low-bypass mixed-flow turbofan, maximum power, throttle ratio {throttle_ratio}"),
-        Propulsion::Turbojet { throttle_ratio, military } => format!("turbojet ({}), throttle ratio {throttle_ratio} (Mattingly Eq. 2.54)", if *military { "military" } else { "maximum" }),
-        Propulsion::Propeller { eta, lapse } => format!("propeller, efficiency {eta}, lapse {lapse:?}"),
+        Propulsion::HighBypass { throttle_ratio, .. } => format!("high-bypass turbofan, throttle ratio {throttle_ratio} (Mattingly Eq. 2.52)"),
+        Propulsion::LowBypassDry { throttle_ratio, .. } => format!("low-bypass mixed-flow turbofan, dry, throttle ratio {throttle_ratio} (Mattingly Eq. 2.53)"),
+        Propulsion::LowBypassMax { throttle_ratio, .. } => format!("low-bypass mixed-flow turbofan, maximum power, throttle ratio {throttle_ratio}"),
+        Propulsion::Turbojet { throttle_ratio, military, .. } => format!("turbojet ({}), throttle ratio {throttle_ratio} (Mattingly Eq. 2.54)", if *military { "military" } else { "maximum" }),
+        Propulsion::Propeller { eta, lapse, .. } => format!("propeller, efficiency {eta}, lapse {lapse:?}"),
     }
 }
 
