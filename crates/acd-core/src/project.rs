@@ -109,6 +109,10 @@ pub struct Project {
     /// (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub balance: Option<crate::balance::BalanceInputs>,
+    /// Optional landing gear layout checks: load split, tip-over, clearance, tire sizing and
+    /// flotation first look (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landing_gear: Option<crate::landing_gear::LandingGearInputs>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -238,6 +242,7 @@ impl Project {
                 "store_options",
                 "technology",
                 "balance",
+                "landing_gear",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -265,6 +270,9 @@ impl Project {
         }
         if let Some(b) = &p.balance {
             b.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(g) = &p.landing_gear {
+            g.check().map_err(ProjectError::Invalid)?;
         }
         Ok(p)
     }

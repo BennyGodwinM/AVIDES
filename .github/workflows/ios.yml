@@ -26,8 +26,14 @@ jobs:
           UDID=$(xcrun simctl list devices available | grep -m1 "iPad Pro" | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
           xcrun simctl boot "$UDID"
           xcrun simctl install "$UDID" ios/build/Build/Products/Release-iphonesimulator/AircraftDesigner.app
-          xcrun simctl launch "$UDID" io.github.bennygodwinm.aircraftdesigner
-          sleep 15
-          mkdir -p shots && xcrun simctl io "$UDID" screenshot shots/ipad-launch.png
+          mkdir -p shots
+          xcrun simctl launch --console-pty "$UDID" io.github.bennygodwinm.aircraftdesigner > shots/console.txt 2>&1 &
+          sleep 20
+          xcrun simctl io "$UDID" screenshot shots/ipad-launch.png
+          xcrun simctl spawn "$UDID" log show --last 2m --style compact \
+            --predicate 'process == "AircraftDesigner" OR eventMessage CONTAINS "AircraftDesigner"' > shots/syslog.txt 2>&1 || true
+          cp ~/Library/Logs/DiagnosticReports/AircraftDesigner* shots/ 2>/dev/null || true
+          cp "$HOME"/Library/Logs/DiagnosticReports/*.ips shots/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
+        if: always()
         with: { name: ipad-simulator-screenshots, path: shots }

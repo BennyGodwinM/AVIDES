@@ -202,6 +202,22 @@ Weight and balance, report only (CLI, HTML report with the CG envelope plot, JSO
 | `[[balance.crew]]`, `[[balance.payload]]` | `fraction` of `masses.payload` or absolute `mass`, plus a station |
 | `[[balance.fuel_tank]]` | Tanks in burn order: `fraction` of the sized fuel, plus a station |
 
+## `[landing_gear]` (optional)
+
+Landing gear layout checks, report only (CLI, HTML report, JSON, `landing_gear.csv`). See [Landing gear checks](../workflow/landing-gear.md) and `examples/landing_gear_light.toml`.
+
+| Key | Meaning |
+|---|---|
+| `config` | `tricycle` (default) or `taildragger` |
+| `main_station`, `nose_station` or `tail_station`, `track`, `cg_height` | Required geometry: stations from the `[balance]` datum, main wheel track, static CG height above the ground |
+| `cg_forward_station`, `cg_aft_station` | CG range; omitted: the most forward and aft CG of `[balance]` |
+| `main_wheels_per_strut`, `nose_wheels` | Wheel counts (defaults 1) |
+| `tire_class`, `rough_field` | Raymer Table 11.1 class (`general_aviation`, `business_twin`, `transport`, `fighter`); rough field: tires +30 % and 50 deg overturn limit |
+| `far25_margin`, `growth_margin` | 7 % FAR 25 wheel-load margin; growth margin (0.25 is common) |
+| `rotation_angle_deg`, `tail_strike_station`, `tail_strike_height`, `strut_stroke` | Tail clearance (tricycle): attitude to clear and the lowest tail point |
+| `wingtip_height`, `wing_span` | Lateral clearance; the span defaults to `[stability]` |
+| `main_tire_diameter`, `main_tire_width`, `main_tire_rated_load_kg`, `main_tire_pressure_kpa`, `surface` | Optional selected tire and surface for the rating and flotation first look |
+
 ## Optional tables for higher fidelity
 
 | Table | Purpose |
