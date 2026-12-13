@@ -57,3 +57,4 @@ unknown class, tail or mount name is) stops the command with `[oml]: ...` and th
 * [Command line](cli.md): `acd oml`, `--out`, `--class`, `--formats`, `--guided`, and the
   [workflow page](../workflow/layout-and-oml.md).
 * [The project file](project-file.md).
+* [Import an existing model](../workflow/import.md): `acd import` writes an `[oml]` table from an AVL, OpenVSP, XFLR5 or CPACS model.
