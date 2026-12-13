@@ -135,3 +135,14 @@ aspect_ratio = 3.5
 sweep = 35.0       # degrees
 thickness = 0.06   # t/c
 ar_exponent = 0.785
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "jet_fighter"
+aspect_ratio = 3.2
+taper = 0.25
+sweep_quarter_deg = 40
+dihedral_deg = 3
+mach = 0.85
+cg_mac = 0.29

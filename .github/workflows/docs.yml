@@ -12,7 +12,6 @@ on:
     paths: ["docs/**", "tools/roadmap/**", ".github/workflows/docs.yml"]
   push:
     branches: [main]
-    paths: ["docs/**", "tools/roadmap/**", ".github/workflows/docs.yml"]
     tags: ["v*"]
   schedule:
     - cron: "23 * * * *"   # hourly roadmap refresh

@@ -57,6 +57,9 @@ pub struct Solution {
     /// Tier 2 component weight buildup when the project has `[component_weights]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component_weights: Option<crate::component_weights::Buildup>,
+    /// Static stability and tail sizing when the project has `[stability]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stability: Option<crate::stability::StabilityReport>,
 }
 
 fn linspace(a: f64, b: f64, n: usize) -> Vec<f64> {
@@ -271,10 +274,27 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             }
         }
     });
+    let stability = p.stability.as_ref().and_then(|st| match &design {
+        Some(d) => match crate::stability::analyse(st, d.wing_area) {
+            Ok(r) => Some(r),
+            Err(e) => {
+                notes.push(format!("Stability check failed: {e}"));
+                None
+            }
+        },
+        None => {
+            notes.push(
+                "Stability check skipped: no feasible design point to take the wing area from."
+                    .to_string(),
+            );
+            None
+        }
+    });
     Solution {
         name: p.name.clone(),
         notes,
         component_weights,
+        stability,
         axis_label: p.propulsion.axis_label().to_string(),
         objective_label: p.objective.label().to_string(),
         constraint_names: names,

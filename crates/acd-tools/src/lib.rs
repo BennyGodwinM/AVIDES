@@ -6,6 +6,7 @@
 
 pub mod doe;
 pub mod error;
+pub mod import;
 pub mod jobs;
 pub mod model;
 pub mod parse;
@@ -40,10 +41,11 @@ pub enum ToolId {
     Su2,
     Avl,
     Xfoil,
+    Openvsp,
 }
 
 impl ToolId {
-    pub const ALL: [ToolId; 8] = [
+    pub const ALL: [ToolId; 9] = [
         ToolId::Aswing,
         ToolId::Dust,
         ToolId::Mbdyn,
@@ -52,6 +54,7 @@ impl ToolId {
         ToolId::Su2,
         ToolId::Avl,
         ToolId::Xfoil,
+        ToolId::Openvsp,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -63,6 +66,7 @@ impl ToolId {
             ToolId::Su2 => "su2",
             ToolId::Avl => "avl",
             ToolId::Xfoil => "xfoil",
+            ToolId::Openvsp => "openvsp",
         }
     }
 }
@@ -85,8 +89,9 @@ impl FromStr for ToolId {
             "su2" | "su2_cfd" => Ok(ToolId::Su2),
             "avl" => Ok(ToolId::Avl),
             "xfoil" => Ok(ToolId::Xfoil),
+            "openvsp" | "vsp" | "vspscript" => Ok(ToolId::Openvsp),
             _ => Err(format!(
-                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil)"
+                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp)"
             )),
         }
     }
@@ -103,6 +108,7 @@ pub fn tool_for(id: ToolId) -> Box<dyn Tool> {
         ToolId::Su2 => Box::new(tools::su2::Su2),
         ToolId::Avl => Box::new(tools::avl::Avl),
         ToolId::Xfoil => Box::new(tools::xfoil::Xfoil),
+        ToolId::Openvsp => Box::new(tools::openvsp::OpenVsp),
     }
 }
 

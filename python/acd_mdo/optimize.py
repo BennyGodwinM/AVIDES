@@ -617,7 +617,7 @@ def design_point(prob: om.Problem, p: dict, o: dict) -> dict:
     fr = _vec(prob, "segment_fraction")
     ld = _vec(prob, "segment_l_over_d")
     for k, s in enumerate(p["mission"]):
-        segs.append({"name": s["name"], "fraction": float(fr[k]), "l_over_d": float(ld[k]) if s["type"] != "fixed" else None})
+        segs.append({"name": s["name"], "fraction": float(fr[k]), "l_over_d": float(ld[k]) if s["type"] in ("cruise", "loiter") else None})
     d["mission"] = segs
     return d
 
@@ -837,6 +837,9 @@ def compare_reference(p: dict, design: dict, reference: dict | None) -> dict | N
 
 def run(p: dict, raw_options: dict | None = None, reference: dict | None = None) -> dict:
     t0 = time.perf_counter()
+    from . import plugins
+
+    p, raw_options = plugins.apply(p, raw_options)
     if raw_options and raw_options.get("geometry") is not None:
         p = {**p, "geometry": normalise_geometry(raw_options["geometry"])}
     if raw_options and raw_options.get("cost") is not None:
