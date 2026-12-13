@@ -24,6 +24,7 @@ version = "0.2.4"
 dependencies = [
  "acd-core",
  "acd-mdo",
+ "acd-prop",
  "acd-report",
  "acd-tools",
  "acd-update",
@@ -76,6 +77,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "acd-prop"
+version = "0.2.4"
+dependencies = [
+ "acd-core",
+ "rayon",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
+ "toml",
+]
+
+[[package]]
 name = "acd-report"
 version = "0.2.4"
 dependencies = [
@@ -115,6 +128,7 @@ version = "0.2.4"
 dependencies = [
  "acd-core",
  "acd-mdo",
+ "acd-prop",
  "acd-report",
  "acd-requirements",
  "acd-tools",
