@@ -123,6 +123,22 @@ See [Layouts and lift systems](../theory/layouts.md) and `examples/layout_*.toml
 
 See [Weight models](../theory/weights.md) and `examples/weights_*.toml`. The custom kinds take your own regression constants.
 
+## `[loads]` (optional)
+
+Flight loads: the V-n (maneuver and gust) envelope at the sized design point, from `acd loads project.toml [--json f]`. Never changes the sizing.
+
+| Key | Meaning |
+|---|---|
+| `vc_eas_ms` | Design cruise speed VC, equivalent airspeed in m/s (required) |
+| `category` | `ga_normal`, `ga_utility`, `ga_aerobatic`, `transport` (default), `strategic_bomber`, `tactical_bomber`, `fighter`: default limit load factors (Raymer Table 14.2) |
+| `n_max`, `n_min` | Limit load factors, overriding the category (n_min is negative) |
+| `vd_eas_ms` | Dive speed VD (default 1.4 VC) |
+| `cl_alpha_per_rad`, `aspect_ratio` | Lift-curve slope (default 5.0) and aspect ratio (default 8), for the gust alleviation factor Kg |
+| `gust`, `gust_altitude_m` | `far` (66/50/25 ft/s at VB/VC/VD, FAR 23.333(c), reduced above 20,000 ft) or `raymer` (30 ft/s falling to 15 at VD); gust altitude |
+| `negative_clmax_ratio` | Negative CLmax over positive (default 0.8) |
+
+Outputs: VS, VA, VB, VC, VD, Kg, gust load factor increments, limit and ultimate (1.5 x limit) load factors and which case drives. Rigid, quasi-steady, one lift-curve slope: a first look, not a certification loads analysis. See `examples/loads_light.toml`.
+
 ## `[stability]` (optional)
 
 Design-level static stability and tail sizing, reported with the design point (CLI, report, PDF, XLSX, `stability.csv`, Diagram tab). Never changes the sizing.
