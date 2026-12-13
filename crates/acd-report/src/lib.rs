@@ -514,6 +514,112 @@ pub fn landing_gear_csv(r: &ReportInput) -> Option<String> {
     Some(s)
 }
 
+/// Electric and hybrid powertrain cases, segment power and checks as CSV, or `None` without
+/// `[powertrain]`.
+pub fn powertrain_csv(r: &ReportInput) -> Option<String> {
+    let b = r.solution.powertrain.as_ref()?;
+    let q = |t: &str| format!("\"{}\"", t.replace('"', "\"\""));
+    let mut s = String::from("section,item,value,unit,note\n");
+    let mut row = |sec: &str, item: &str, v: f64, unit: &str, note: &str| {
+        s += &format!("{sec},{},{:.4},{},{}\n", q(item), v, unit, q(note));
+    };
+    row("baseline", "takeoff mass", b.baseline_w0_kg, "kg", "");
+    row("baseline", "fuel mass", b.baseline_fuel_kg, "kg", "");
+    row("baseline", "engine mass", b.baseline_engine_kg, "kg", "");
+    row(
+        "baseline",
+        "installed power",
+        b.baseline_installed_kw,
+        "kW",
+        "",
+    );
+    for c in &b.cases {
+        let n = if c.converged { "" } else { "not converged" };
+        row(&c.name, "takeoff mass", c.w0_kg, "kg", n);
+        row(&c.name, "takeoff mass change", c.delta_w0_kg, "kg", "");
+        row(&c.name, "takeoff mass change", c.delta_w0_pct, "%", "");
+        row(
+            &c.name,
+            "battery mass",
+            c.battery_kg,
+            "kg",
+            "larger of energy and power sizing",
+        );
+        row(
+            &c.name,
+            "battery mass, energy sized",
+            c.battery_energy_kg,
+            "kg",
+            "Raymer Eq. 20.1",
+        );
+        row(
+            &c.name,
+            "battery mass, power sized",
+            c.battery_power_kg,
+            "kg",
+            "",
+        );
+        row(
+            &c.name,
+            "battery energy carried",
+            c.battery_kwh,
+            "kWh",
+            "with reserve",
+        );
+        row(
+            &c.name,
+            "battery mass fraction",
+            c.battery_fraction,
+            "",
+            "Raymer EMF",
+        );
+        row(&c.name, "motor mass", c.motor_kg, "kg", "");
+        row(&c.name, "inverter mass", c.inverter_kg, "kg", "");
+        row(&c.name, "cooling mass", c.cooling_kg, "kg", "");
+        row(&c.name, "engine mass", c.engine_kg, "kg", "");
+        row(&c.name, "generator mass", c.generator_kg, "kg", "");
+        row(&c.name, "fuel mass", c.fuel_kg, "kg", "with reserve");
+        row(&c.name, "peak shaft power", c.peak_shaft_kw, "kW", "");
+        row(&c.name, "motor rating", c.motor_kw, "kW", "");
+        row(&c.name, "engine rating", c.engine_kw, "kW", "");
+    }
+    for g in &b.segments {
+        let kw = |v: Option<f64>| v.map_or(String::new(), |v| format!("{v:.3}"));
+        let note = format!(
+            "time {} s, L/D {}, shaft {} kW, battery {} kW",
+            g.duration_s.map_or(String::new(), |t| format!("{t:.0}")),
+            kw(g.l_over_d),
+            kw(g.shaft_kw),
+            kw(g.battery_kw)
+        );
+        row("segment", &g.name, g.battery_wh, "Wh", &note);
+    }
+    if let Some(d) = &b.drop_in {
+        row(
+            "swap",
+            "battery mass",
+            d.battery_kg,
+            "kg",
+            "baseline takeoff mass",
+        );
+        row("swap", "range", d.range_km, "km", "Raymer Eq. 20.4");
+        row("swap", "cruise endurance", d.cruise_endurance_h, "h", "");
+        row(
+            "swap",
+            "maximum endurance",
+            d.max_endurance_h,
+            "h",
+            "minimum power, sea level",
+        );
+        row("swap", "mission cruise range", d.mission_range_km, "km", "");
+    }
+    for c in &b.checks {
+        let note = format!("{}: {}", c.status_text(), c.note);
+        row("check", &c.name, c.value, "", &note);
+    }
+    Some(s)
+}
+
 /// Component weight buildup as CSV, or `None` when the project has no `[component_weights]`.
 pub fn component_weights_csv(r: &ReportInput) -> Option<String> {
     let b = r.solution.component_weights.as_ref()?;
@@ -613,6 +719,9 @@ pub fn write_all(
                 }
                 if let Some(c) = solar_csv(r) {
                     put("solar.csv", c.as_bytes())?;
+                }
+                if let Some(c) = powertrain_csv(r) {
+                    put("powertrain.csv", c.as_bytes())?;
                 }
             }
         }

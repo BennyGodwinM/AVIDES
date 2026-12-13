@@ -880,6 +880,60 @@ fn balance_html(b: &crate::balance::BalanceReport, u: UnitSystem) -> String {
     h
 }
 
+/// "Electric and hybrid powertrain" section: architecture comparison, segment power and checks.
+fn powertrain_html(r: &crate::powertrain::PowertrainReport) -> String {
+    let mut h = String::from("<h2>Electric and hybrid powertrain</h2><table>");
+    for (k, v) in r.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Architecture</th><th>Takeoff mass</th><th>Change</th><th>Battery</th><th>Motor</th><th>Inverter</th><th>Engine</th><th>Fuel</th></tr>");
+    for c in &r.cases {
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{:.0} kg</td><td>{:+.1} %</td><td>{:.0} kg</td><td>{:.0} kg</td><td>{:.0} kg</td><td>{:.0} kg</td><td>{:.0} kg</td></tr>",
+            esc(&c.name),
+            c.w0_kg,
+            c.delta_w0_pct,
+            c.battery_kg,
+            c.motor_kg,
+            c.inverter_kg,
+            c.engine_kg + c.generator_kg,
+            c.fuel_kg
+        );
+    }
+    h.push_str("</table><table><tr><th>Segment</th><th>Time</th><th>L/D</th><th>Shaft power</th><th>Battery power</th><th>Battery energy</th></tr>");
+    for s in &r.segments {
+        let opt = |v: Option<f64>, f: &dyn Fn(f64) -> String| v.map_or("-".to_string(), f);
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{:.0} Wh</td></tr>",
+            esc(&s.name),
+            opt(s.duration_s, &|t| format!("{:.2} h", t / 3600.0)),
+            opt(s.l_over_d, &|v| format!("{v:.1}")),
+            opt(s.shaft_kw, &|v| format!("{v:.1} kW")),
+            opt(s.battery_kw, &|v| format!("{v:.1} kW")),
+            s.battery_wh
+        );
+    }
+    h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+    for c in &r.checks {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+            esc(&c.note),
+            esc(&c.name),
+            c.value,
+            c.range_text(),
+            c.status_text()
+        );
+    }
+    h.push_str("</table>");
+    for n in &r.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
 /// "Solar energy balance" section: closure table, seasonal table and checks.
 fn solar_html(r: &crate::solar::SolarReport) -> String {
     let mut h = String::from("<h2>Solar energy balance</h2><table>");
@@ -1148,6 +1202,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             if let Some(sr) = &s.solar {
                 h.push_str(&solar_html(sr));
+            }
+            if let Some(pt) = &s.powertrain {
+                h.push_str(&powertrain_html(pt));
             }
             if let Some(e) = &s.engine {
                 h.push_str(&engine_html(e));

@@ -7,6 +7,7 @@ The iPad build runs the same Rust app as the desktop version, drawn with Metal, 
 - Sizing, constraint diagrams, requirements, buildups, trade studies and reports use the pure-Rust core and run on the device.
 - Optimization uses the built-in native Rust optimizer (SLSQP with multistart and KKT analysis), which has an OpenMDAO tab with the engine fixed to "Native Rust". iOS forbids the child processes the Python engine needs, so full OpenMDAO runs on a Mac or PC.
 - Projects are the same TOML files as the desktop app. They live in the app's Documents folder, which appears in the Files app (iCloud Drive, AirDrop and desktop transfer all work).
+- In the Editor, the Presets, import/export panel has **Open from Files…** and **Save to Files…**, which use the system Files picker, so a project can be opened from or saved to iCloud Drive, On My iPad or any other location.
 - Desktop-only features (auto-update, opening folders in an explorer, external tools that need processes) are hidden, with a note that they run on a Mac or PC companion.
 
 ## Touch behaviour
