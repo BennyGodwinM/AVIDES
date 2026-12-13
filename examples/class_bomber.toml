@@ -137,3 +137,14 @@ ws_min = "40 psf"
 ws_max = "160 psf"
 n_ws = 400
 n_loading = 100
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "military_cargo"
+aspect_ratio = 8.0
+taper = 0.3
+sweep_quarter_deg = 30
+dihedral_deg = 3
+mach = 0.8
+cg_mac = 0.5

@@ -9,16 +9,27 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
+### Changed
+- Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
+
 ### Added
+- Docs: new pages for the FAR/CS climb gradient and balanced field theory, requirement sets and the Requirements tab, and the program cost model; live optimizer, auto-update (`acd update`), `acd new --requirements` and the `cost` objective added to the workflow, install, CLI and `[mdo]` references; help map rows for the new controls; MSRV 1.89 and the lint gates in the contributing page.
 - Docs: status page rows for stability, mission segments, vertical lift, survivability, review packages, traceability, import, scripting, AVL/XFOIL/OpenVSP; mission limits and Import button corrected.
 - Vertical-lift sizing core (`acd_core::rotorcraft`) and `acd vtol project.toml [--sweep MIN,MAX] [--json]`: one airframe model with any mix of lifting, tilting and cruise-only rotor groups plus an optional wing, covering helicopters, compound, tiltrotors, tiltwings, lift+cruise eVTOL and multicopters. Hover and climb by momentum theory with figure of merit, edgewise forward flight (Glauert induced, profile, parasite), wing-borne cruise, OEI hover, gross-weight closure with fuel or battery energy, and a disk-loading sweep for the vertical-lift constraint diagram. Examples `examples-vtol/*.toml`.
+- Tilt-conversion corridor, NDARC-style `[[mission]]` segments and rotor sanity checks (`acd_core::rotorcraft_ext`): feasible nacelle-tilt range per airspeed from wing-lift plus rotor-thrust force balance (optional `[wing] cl_max`), power vs speed, stall-limited minimum speed, mission fuel/energy closure, and `C_T/sigma` and tip-Mach warnings; `acd vtol project.toml --corridor` prints the corridor table.
 ### Fixed
 - Added the missing parity fixture for `examples/stability_light.toml`, which kept the engine CI job red.
 ### Changed
+- Examples: every conventional-layout example project now carries a `[stability]` table (class, wing geometry, CG set for about 10 percent static margin; 15 percent for UAS), so its reports include the static stability section. Geometry is placeholder.
 - CI: heavy jobs (tests, lint, engine, perf, packaging) skip draft pull requests and run when a PR is marked ready; engine and perf runs cancel when superseded. Drafts no longer send failure emails.
 
 ### Added
 - iOS CFD feasibility spike: build scripts and a macOS-runner workflow (`ios-cfd`) that cross-compile SU2 and Gmsh as static libraries for iOS device and simulator and run a NACA0012 Euler smoke case, with `docs/ios-cfd.md` covering the Rust FFI design, licence consequences for the App Store, and a LAN/shared-folder companion fallback. Not wired into the app.
+- Compliance matrix: every requirement traced to its source and checked against the solved design point, with required and provided loading, margin and pass / sizing / FAIL status. Replaces the traceability table in the PDF buildup and HTML reports and the Excel "Requirements" sheet (now "Compliance").
+- Requirements traceability in the reports (PDF buildup, HTML and Excel "Requirements" sheet): each constraint with the requirement it traces to, the source document, paragraph and PDF page, and whether the value is spec, derived, program-defined or a regulation named in the constraint.
+- Design-level static stability (`[stability]` project table, `examples/stability_light.toml`): tail areas from volume coefficients (Raymer Table 6.4), neutral point (Raymer Eq. 16.9 with a Munk fuselage term), static margin, aft CG limit, Cm-alpha, Cn-beta and Cl-beta, checked against Raymer, Nicolai and MIL-HDBK-1797 ranges. Shown in the CLI, the Diagram tab, HTML, PDF, XLSX and `stability.csv`; report only. Cross-checked against AVL (neutral point 0.568 vs 0.571 MAC). New guide page and help topic.
+- Docs: audit against v0.2.4 (status page, project-file reference for climb gradient, balanced field, `thrust_factor`, `engines_total`, `[aero_buildup]`, `[aero_cfd]`, `[component_weights]`, `[mdo.cost]`, FAR/CS section in the constraints theory, Requirements tab in the tour).
+- AVL vortex-lattice and XFOIL airfoil tools (`acd tools run avl|xfoil`, Tools tab): AVL gives the neutral point, static margin, CL-alpha, Cm-alpha, Cn-beta, Cl-beta and damping derivatives of the sized wing with tails sized from volume coefficients; XFOIL gives CL-max, lift slope, zero-lift angle, minimum drag and moment of the wing section at the cruise Reynolds number. New `[tools.inputs]` keys (tail volumes, tail arm, cg_frac_mac, dihedral, airfoil_naca) and `[tools.airfoil]`. Verified against AVL 3.40 and XFOIL 6.99 runs; neither is bundled yet.
 - Native Rust optimizer (new `acd-opt` crate, no Python): an SLSQP-class SQP solver (damped BFGS, elastic active-set QP, L1 merit line search), written from scratch, plus `acd_mdo::native`, which solves the sizing problem (W/S and loading, any blend of takeoff/empty/fuel weight, wing area and installed thrust, all methods and layouts, weight closure) with fourth-order central-difference gradients. Select it with `engine = "native"` in `[mdo]` (or `--set engine=native`); runs it cannot do yet (extra design variables, geometry, Pareto, parametric, multistart, cost objective, other optimizers) fall back to Python and the result carries `native_fallback` with the reason. Reaches the same optimum as OpenMDAO on every example, and works without Python, which is what iOS needs.
 - Flight loads, first piece: `[loads]` project table and `acd loads project.toml [--json f]` give the V-n diagram at the sized design point: maneuver envelope with limit and ultimate load factors by category (Raymer Table 14.2), discrete-gust lines with the gust alleviation factor Kg (Raymer Eqs. 14.4 to 14.8, Nicolai Eqs. 19.1 and 19.2; checked against Nicolai's Ch. 19 worked example), VA, VB, VC and VD, and which case drives. Example `examples/loads_light.toml`.
 - CI: Docs gate check (code changes need a `docs/` change or the `docs-none` label); the guide site now redeploys on every merge to main.
@@ -37,6 +48,10 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 - macOS: tool discovery finds SU2 and Gmsh bundled in the app (`Contents/Resources/tools`) and in `/opt/homebrew/bin` and `/usr/local/bin`; `packaging/macos/bundle-tools.sh` downloads the official SU2 (x86_64, runs under Rosetta) and native Gmsh builds for the app bundle.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 
+### Fixed
+- `acd run` now names the constraint(s) no swept wing loading can satisfy when a project is infeasible, instead of a generic message.
+- Non-finite inputs (`inf`, `NaN`, `1e999` as a number or a quantity string such as `"inf kg"`) are rejected with a clear error instead of solving to `inf`.
+- Editor "Requirements sets" menu: the FAR 25 engine-count buttons now sit under the FAR 25 label rather than under the FAR 23 row.
 ### Changed
 - `acd new --class fighter|uas-tactical --requirements mil3013` now lengthens the preset's takeoff distance to the first value that solves (fighter 1500 to 1800 ft, UAS tactical 492 to 700 ft) and says so, instead of writing a project that cannot be solved.
 
