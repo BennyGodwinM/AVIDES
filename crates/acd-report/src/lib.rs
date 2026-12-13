@@ -364,6 +364,9 @@ pub fn write_all(
                         put("ps_map.csv", m.csv().as_bytes())?;
                     }
                 }
+                if let Some(m) = &r.solution.multimission {
+                    put("multimission.csv", m.csv().as_bytes())?;
+                }
                 if let Some(c) = balance_csv(r) {
                     put("balance.csv", c.as_bytes())?;
                 }

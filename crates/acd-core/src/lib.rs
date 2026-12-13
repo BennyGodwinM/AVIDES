@@ -18,6 +18,7 @@ pub mod library;
 pub mod loads;
 pub mod methods;
 pub mod mission;
+pub mod multimission;
 pub mod pareto;
 pub mod performance;
 pub mod project;

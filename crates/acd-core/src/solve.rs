@@ -63,6 +63,9 @@ pub struct Solution {
     /// Weight and balance envelope when the project has `[balance]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub balance: Option<crate::balance::BalanceReport>,
+    /// Per-mission sizing table and envelope when the project has `[[alt_mission]]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multimission: Option<crate::multimission::MultiMissionReport>,
     /// Landing gear layout checks when the project has `[landing_gear]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landing_gear: Option<crate::landing_gear::LandingGearReport>,
@@ -372,6 +375,18 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             None
         }
     });
+    let multimission = design.as_ref().and_then(|d| {
+        crate::multimission::analyse(
+            &p.mission,
+            &p.alt_mission,
+            &p.masses,
+            &p.weight_model,
+            lay,
+            aero,
+            d.ws,
+            d.loading,
+        )
+    });
     let landing_gear = p.landing_gear.as_ref().and_then(|g| match &design {
         Some(d) => {
             let ctx = crate::landing_gear::LandingGearContext {
@@ -422,6 +437,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         component_weights,
         stability,
         balance,
+        multimission,
         landing_gear,
         engine,
         axis_label: p.propulsion.axis_label().to_string(),
