@@ -1,5 +1,6 @@
 mod files;
 mod help;
+mod macmenu;
 mod plat;
 mod surface3d;
 mod tab_analysis;
@@ -63,7 +64,7 @@ pub struct Ctx<'a> {
     pub solving: bool,
 }
 
-#[derive(PartialEq, Clone, Copy)]
+#[derive(PartialEq, Clone, Copy, Debug)]
 enum Tab {
     Overview,
     Editor,
@@ -161,6 +162,10 @@ struct App {
     editor: tab_editor::State,
     help: help::State,
     dark: bool,
+    /// No saved or forced theme: track the system light/dark appearance.
+    follow_system: bool,
+    #[cfg(target_os = "macos")]
+    menu: Option<macmenu::Menu>,
     sidebar_open: bool,
     /// Last frame's compact-layout state, to close the drawer when the window narrows.
     was_compact: Option<bool>,
@@ -186,34 +191,46 @@ impl App {
                 Err(e) => eprintln!("ACD_UI_PROJECT: {e}"),
             }
         }
-        let tab = match std::env::args().nth(1).as_deref() {
-            Some("surface") => Tab::Surface,
-            Some("buildup") => Tab::Buildup,
-            Some("loads") => Tab::Loads,
-            Some("pareto") => Tab::Pareto,
-            Some("mdo") => Tab::Optimizer,
-            Some("tools") => Tab::Tools,
-            Some("propeller") => Tab::Propeller,
-            Some("vtol") => Tab::Vtol,
-            Some("report") => Tab::Report,
-            Some("editor") => Tab::Editor,
-            Some("requirements") => Tab::Requirements,
-            Some("diagram") => Tab::Diagram,
-            _ => Tab::Overview,
-        };
+        let mut tab = Tab::Overview;
+        let mut path_text = String::new();
+        let mut status = "Example project loaded.".to_string();
+        match startup_arg(std::env::args().nth(1).as_deref()) {
+            StartArg::Tab(t) => tab = t,
+            StartArg::Project(path) => match read_project(&path) {
+                Ok(p) => {
+                    project = p;
+                    path_text = path.display().to_string();
+                    status = format!("Loaded {}", path.display());
+                }
+                Err(e) => status = format!("Could not load project: {e}"),
+            },
+            StartArg::None => {}
+        }
         touch::init();
+        let env_theme = std::env::var("ACD_THEME").ok();
+        let saved = theme::load_pref();
+        let follow_system =
+            saved.is_none() && !matches!(env_theme.as_deref(), Some("light" | "dark"));
+        let system = cc.egui_ctx.system_theme().map(|t| t == egui::Theme::Dark);
+        let dark = theme::resolve_dark(env_theme.as_deref(), saved, system);
         let tab = if Tab::shown().iter().any(|(t, _)| *t == tab) {
             tab
         } else {
             Tab::Overview
         };
-        let dark = match std::env::var("ACD_THEME").as_deref() {
-            Ok("light") => false,
-            Ok("dark") => true,
-            _ => theme::load_pref().unwrap_or(true),
-        };
-        touch::init();
         theme::apply(&cc.egui_ctx, dark);
+        // Retina / HiDPI: egui scales by the window's backing factor; log it so CI output shows it.
+        if std::env::var_os("ACD_UI_SELFTEST").is_some() {
+            eprintln!(
+                "ACD_UI_SELFTEST: pixels_per_point = {}",
+                cc.egui_ctx.pixels_per_point()
+            );
+        }
+        #[cfg(target_os = "macos")]
+        let menu = {
+            let names: Vec<&str> = Tab::ALL.iter().map(|t| t.1).collect();
+            macmenu::Menu::install(&names, &cc.egui_ctx)
+        };
         App {
             units: project.units,
             project,
@@ -225,7 +242,7 @@ impl App {
             dirty: true,
             solving: false,
             last_solve_ms: 0.0,
-            path_text: String::new(),
+            path_text,
             browser: files::docs_dir().map(|d| {
                 files::seed(&d, EXAMPLE);
                 let mut b = files::Browser::new(d);
@@ -233,7 +250,7 @@ impl App {
                 b.open = std::env::var_os("ACD_UI_PROJECTS").is_some();
                 b
             }),
-            status: "Example project loaded.".into(),
+            status,
             view: surface3d::View::default(),
             surface_pick: None,
             pareto: Default::default(),
@@ -251,6 +268,9 @@ impl App {
             editor: Default::default(),
             help: Default::default(),
             dark,
+            follow_system,
+            #[cfg(target_os = "macos")]
+            menu,
             sidebar_open: std::env::var_os("ACD_NO_SIDEBAR").is_none(),
             was_compact: None,
             tab_since: f64::NEG_INFINITY,
@@ -301,6 +321,11 @@ impl App {
     /// Standard desktop shortcuts: Cmd on macOS, Ctrl elsewhere. O opens a project, S saves it, 1..9 and 0 pick a tab,
     /// B shows or hides the sidebar.
     fn shortcuts(&mut self, ctx: &egui::Context) {
+        // With the native menu installed its key equivalents own these shortcuts.
+        #[cfg(target_os = "macos")]
+        if self.menu.is_some() {
+            return;
+        }
         use egui::{Key, Modifiers};
         let cmd = Modifiers::COMMAND;
         let (open, save, side, tab) = ctx.input_mut(|i| {
@@ -330,39 +355,95 @@ impl App {
         if side {
             self.sidebar_open = !self.sidebar_open;
         }
-        #[cfg(any(windows, target_os = "macos"))]
-        {
-            if open {
-                if let Some(p) = rfd::FileDialog::new()
-                    .add_filter("Project", &["toml"])
-                    .pick_file()
-                {
-                    self.load(p);
-                }
-            }
-            if save {
-                if !self.path_text.is_empty() {
-                    self.save(PathBuf::from(self.path_text.clone()));
-                } else if let Some(p) = rfd::FileDialog::new()
-                    .add_filter("Project", &["toml"])
-                    .set_file_name("project.toml")
-                    .save_file()
-                {
-                    self.save(p);
-                }
-            }
+        if open {
+            self.open_dialog(ctx);
         }
+        if save {
+            self.save_dialog(false);
+        }
+    }
+
+    /// Choose a project file and load it (Windows and macOS only; elsewhere the path box is used).
+    fn open_dialog(&mut self, ctx: &egui::Context) {
+        #[cfg(target_arch = "wasm32")]
+        plat::web::pick(self.inbox.clone(), ctx.clone(), &["acdx", "toml"]);
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = ctx;
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some(p) = rfd::FileDialog::new()
+            .add_filter("Project", &["toml"])
+            .pick_file()
+        {
+            self.load(p);
+        }
+    }
+
+    /// Save to the current path, or ask for one (always asks when `as_new`).
+    fn save_dialog(&mut self, as_new: bool) {
         #[cfg(target_arch = "wasm32")]
         {
-            if open {
-                plat::web::pick(self.inbox.clone(), ctx.clone(), &["acdx", "toml"]);
-            }
-            if save {
-                self.download_project();
-            }
+            let _ = as_new;
+            self.download_project();
         }
-        #[cfg(not(any(windows, target_os = "macos", target_arch = "wasm32")))]
-        let _ = (open, save);
+        #[cfg(any(windows, target_os = "macos"))]
+        if !as_new && !self.path_text.is_empty() {
+            self.save(PathBuf::from(self.path_text.clone()));
+        } else if let Some(p) = rfd::FileDialog::new()
+            .add_filter("Project", &["toml"])
+            .set_file_name("project.toml")
+            .save_file()
+        {
+            self.path_text = p.display().to_string();
+            self.save(p);
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        let _ = as_new;
+    }
+
+    /// Carry out a native-menu choice.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    fn menu_action(&mut self, ctx: &egui::Context, a: macmenu::Action) {
+        use macmenu::Action as A;
+        let now = ctx.input(|i| i.time);
+        match a {
+            A::CheckForUpdates => ctx.open_url(egui::OpenUrl::new_tab(
+                "https://github.com/BennyGodwinM/Constraint-Optimization/releases/latest",
+            )),
+            A::Open => self.open_dialog(ctx),
+            A::Save => self.save_dialog(false),
+            A::SaveAs => self.save_dialog(true),
+            A::ExportReport => self.goto(Tab::Report, now),
+            A::Undo | A::Redo | A::SelectAll => {
+                let key = if a == A::SelectAll {
+                    egui::Key::A
+                } else if a == A::Undo {
+                    egui::Key::Z
+                } else {
+                    egui::Key::Y
+                };
+                ctx.input_mut(|i| {
+                    i.events.push(egui::Event::Key {
+                        key,
+                        physical_key: Some(key),
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::COMMAND,
+                    })
+                });
+            }
+            A::Cut => ctx.input_mut(|i| i.events.push(egui::Event::Cut)),
+            A::Copy => ctx.input_mut(|i| i.events.push(egui::Event::Copy)),
+            // eframe exposes no clipboard read, so the menu item cannot paste on its own.
+            A::Paste => self.status = "Press Cmd+V to paste into a text field.".into(),
+            A::ToggleSidebar => self.sidebar_open = !self.sidebar_open,
+            A::ToggleTheme => self.set_dark(ctx, !self.dark),
+            A::Tab(i) => {
+                if let Some(t) = Tab::ALL.get(i) {
+                    self.goto(t.0, now);
+                }
+            }
+            A::OpenGuide => help::open(&mut self.help, "guide.quick_tour"),
+        }
     }
 
     /// Browser: hand the project to the browser as a `.acdx` download.
@@ -380,10 +461,7 @@ impl App {
     }
 
     fn load(&mut self, path: PathBuf) {
-        match std::fs::read_to_string(&path)
-            .map_err(|e| e.to_string())
-            .and_then(|t| Project::from_toml(&t).map_err(|e| e.to_string()))
-        {
+        match read_project(&path) {
             Ok(p) => {
                 self.path_text = path.display().to_string();
                 self.set_project(p, format!("Loaded {}", path.display()));
@@ -727,8 +805,35 @@ impl App {
         }
     }
 
+    /// Dropped project files and, without a saved choice, live changes of the system appearance.
+    fn system_events(&mut self, ctx: &egui::Context) {
+        if let Some(p) = ctx
+            .input(|i| {
+                i.raw
+                    .dropped_files
+                    .iter()
+                    .filter_map(|f| f.path.clone())
+                    .collect::<Vec<_>>()
+            })
+            .into_iter()
+            .find(|p| is_project_path(p))
+        {
+            self.load(p);
+        }
+        if self.follow_system {
+            if let Some(t) = ctx.system_theme() {
+                let dark = t == egui::Theme::Dark;
+                if dark != self.dark {
+                    self.dark = dark;
+                    theme::apply(ctx, dark);
+                }
+            }
+        }
+    }
+
     fn set_dark(&mut self, ctx: &egui::Context, dark: bool) {
         self.dark = dark;
+        self.follow_system = false;
         theme::apply(ctx, dark);
         theme::save_pref(dark);
     }
@@ -1115,6 +1220,13 @@ impl eframe::App for App {
             ctx.request_repaint_after(std::time::Duration::from_secs(1));
         }
         save_screenshots(ctx);
+        #[cfg(target_os = "macos")]
+        if let Some(menu) = &self.menu {
+            for a in menu.poll() {
+                self.menu_action(ctx, a);
+            }
+        }
+        self.system_events(ctx);
         self.shortcuts(ctx);
         let now = ctx.input(|i| i.time);
         self.poll_worker();
@@ -1344,6 +1456,48 @@ fn save_screenshots(ctx: &egui::Context) {
     }
 }
 
+/// What the first command-line argument asks for.
+#[derive(Debug, PartialEq)]
+enum StartArg {
+    None,
+    Tab(Tab),
+    Project(PathBuf),
+}
+
+/// A tab name (used by the docs screenshots) or the path of a project file.
+fn startup_arg(arg: Option<&str>) -> StartArg {
+    let Some(a) = arg.filter(|a| !a.is_empty()) else {
+        return StartArg::None;
+    };
+    match a {
+        "overview" => StartArg::Tab(Tab::Overview),
+        "surface" => StartArg::Tab(Tab::Surface),
+        "buildup" => StartArg::Tab(Tab::Buildup),
+        "loads" => StartArg::Tab(Tab::Loads),
+        "pareto" => StartArg::Tab(Tab::Pareto),
+        "mdo" => StartArg::Tab(Tab::Optimizer),
+        "tools" => StartArg::Tab(Tab::Tools),
+        "propeller" => StartArg::Tab(Tab::Propeller),
+        "vtol" => StartArg::Tab(Tab::Vtol),
+        "report" => StartArg::Tab(Tab::Report),
+        "editor" => StartArg::Tab(Tab::Editor),
+        "requirements" => StartArg::Tab(Tab::Requirements),
+        "diagram" => StartArg::Tab(Tab::Diagram),
+        p => StartArg::Project(PathBuf::from(p)),
+    }
+}
+
+fn is_project_path(p: &std::path::Path) -> bool {
+    p.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("toml"))
+}
+
+fn read_project(path: &std::path::Path) -> Result<Project, String> {
+    std::fs::read_to_string(path)
+        .map_err(|e| e.to_string())
+        .and_then(|t| Project::from_toml(&t).map_err(|e| e.to_string()))
+}
+
 /// Desktop entry point (Windows, Linux, macOS).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run_native() -> eframe::Result {
@@ -1432,5 +1586,36 @@ fn app_icon() -> egui::IconData {
         rgba: include_bytes!("../../../assets/icons/icon-256.rgba").to_vec(),
         width: 256,
         height: 256,
+    }
+}
+
+#[cfg(test)]
+mod start_tests {
+    use super::*;
+
+    #[test]
+    fn argv_is_tab_or_path() {
+        assert_eq!(startup_arg(None), StartArg::None);
+        assert_eq!(startup_arg(Some("")), StartArg::None);
+        assert_eq!(startup_arg(Some("surface")), StartArg::Tab(Tab::Surface));
+        assert_eq!(
+            startup_arg(Some("/tmp/a.toml")),
+            StartArg::Project(PathBuf::from("/tmp/a.toml"))
+        );
+    }
+
+    #[test]
+    fn only_toml_files_are_projects() {
+        assert!(is_project_path(std::path::Path::new("x/Fighter.TOML")));
+        assert!(!is_project_path(std::path::Path::new("x/notes.txt")));
+        assert!(!is_project_path(std::path::Path::new("x/toml")));
+    }
+
+    #[test]
+    fn bundled_example_reads() {
+        let d = std::env::temp_dir().join("acd_start_test.toml");
+        std::fs::write(&d, EXAMPLE).unwrap();
+        assert!(read_project(&d).is_ok());
+        assert!(read_project(std::path::Path::new("/no/such.toml")).is_err());
     }
 }

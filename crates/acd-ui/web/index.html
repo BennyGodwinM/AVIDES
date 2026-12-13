@@ -8,6 +8,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-title" content="AVIDES">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; touch-action: none; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; }
@@ -17,7 +22,7 @@
 </head>
 <body>
 <canvas id="acd_canvas"></canvas>
-<div id="acd_loading">Loading AVIDES…</div>
+<div id="acd_loading"><img src="avides-stacked-dark.png" alt="AVIDES" style="max-width:min(60vw,320px);height:auto;opacity:.9"></div>
 <script type="module">
   import init from "./acd-ui.js";
   // Keep the canvas bitmap at device resolution (crisp on retina and iPad screens).
