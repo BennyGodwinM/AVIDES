@@ -243,6 +243,8 @@ enum Cmd {
     Tools(tools_cmd::ToolsArgs),
     /// Propeller design (Adkins-Liebeck), BEMT analysis, efficiency map and noise from a prop.toml.
     Prop(prop_cmd::PropArgs),
+    /// Run XFOIL at several Reynolds numbers and write the polar files a prop.toml `[airfoil] polar_files` reads.
+    PropPolars(prop_cmd::PolarsArgs),
     /// Gradient-based optimization with the OpenMDAO engine (needs Python; see `acd engine`).
     Mdo(acd_mdo::cli::MdoArgs),
     /// Run an OpenMDAO analysis tool (OpenAeroStruct, ...) on a project; `acd analyze --list` shows them.
@@ -708,6 +710,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Snapshot(a) => versions_cmd::run_snapshot(a),
         Cmd::Diff(a) => versions_cmd::run_diff(a),
         Cmd::Prop(a) => prop_cmd::run(a),
+        Cmd::PropPolars(a) => prop_cmd::run_polars(a),
         Cmd::Import { file, out, scale } => import_cmd(&file, out, scale),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Analyze(a) => acd_mdo::cli::run_analyze(a),
