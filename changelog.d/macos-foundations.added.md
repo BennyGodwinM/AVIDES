@@ -1,1 +1,0 @@
-macOS foundations: Open/Save/Browse file dialogs on macOS, per-user settings in ~/Library/Application Support/acd, Cmd shortcuts (O open, S save, B sidebar, 1-0 tabs; Ctrl on Windows and Linux), and a macOS CI job that drives the real UI through every tab and saves a screenshot of each (ACD_UI_SHOT_DIR).

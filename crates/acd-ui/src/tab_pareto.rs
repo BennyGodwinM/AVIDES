@@ -11,7 +11,8 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use web_time::Instant;
 
 static LAST: Mutex<Option<Arc<ParetoResult>>> = Mutex::new(None);
 
@@ -158,38 +159,35 @@ fn spawn_run(state: &mut State, ctx: &Ctx, sol: &Solution) {
     let divisions = state.divisions;
     let sig = signature(&project, &objs, &weights, divisions);
     let (tx, latest, egui) = (state.tx.clone(), state.latest.clone(), ctx.egui.clone());
-    std::thread::Builder::new()
-        .name("pareto".into())
-        .spawn(move || {
-            let t0 = Instant::now();
-            let superseded = || latest.load(Ordering::SeqCst) != generation;
-            let cands = pareto::candidates(&project, &sol);
-            if superseded() {
-                return;
-            }
-            let sweep = pareto::sweep_of(&cands, &objs, divisions);
-            if superseded() {
-                return;
-            }
-            let result = pareto::front_of(cands, &objs, Some(&weights));
-            let optima = (0..objs.len())
-                .map(|j| best_for(&result.front, j))
-                .collect();
-            let computed = Computed {
-                result: Arc::new(result),
-                sweep,
-                propeller: project.propulsion.is_propeller(),
-                optima,
-                elapsed: t0.elapsed(),
-                sig,
-            };
-            let _ = tx.send(Msg {
-                generation,
-                computed,
-            });
-            egui.request_repaint();
-        })
-        .expect("spawn pareto thread");
+    crate::plat::spawn("pareto", move || {
+        let t0 = Instant::now();
+        let superseded = || latest.load(Ordering::SeqCst) != generation;
+        let cands = pareto::candidates(&project, &sol);
+        if superseded() {
+            return;
+        }
+        let sweep = pareto::sweep_of(&cands, &objs, divisions);
+        if superseded() {
+            return;
+        }
+        let result = pareto::front_of(cands, &objs, Some(&weights));
+        let optima = (0..objs.len())
+            .map(|j| best_for(&result.front, j))
+            .collect();
+        let computed = Computed {
+            result: Arc::new(result),
+            sweep,
+            propeller: project.propulsion.is_propeller(),
+            optima,
+            elapsed: t0.elapsed(),
+            sig,
+        };
+        let _ = tx.send(Msg {
+            generation,
+            computed,
+        });
+        egui.request_repaint();
+    });
 }
 
 fn poll(state: &mut State) {

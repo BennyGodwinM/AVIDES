@@ -3,6 +3,7 @@ use acd_core::report::{curve_csv, html, surface_csv};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::{solve, Project};
 mod fleet_cmd;
+mod oml_cmd;
 mod pareto_cmd;
 mod prop_cmd;
 mod tools_cmd;
@@ -201,6 +202,8 @@ enum Cmd {
         #[arg(long, default_value_t = 1.0)]
         scale: f64,
     },
+    /// Design an airframe (outer mold line) from the solved project and write model files and a report.
+    Oml(oml_cmd::OmlArgs),
     /// Detect and run external analysis tools (ASWING, DUST, MBDyn, MYSTRAN, CalculiX).
     Tools(tools_cmd::ToolsArgs),
     /// Propeller design (Adkins-Liebeck), BEMT analysis, efficiency map and noise from a prop.toml.
@@ -462,6 +465,7 @@ fn run(cli: Cli) -> Result<(), String> {
             }
             Ok(())
         }
+        Cmd::Oml(a) => oml_cmd::run(a),
         Cmd::Structures { project, json } => {
             let p = load(&project)?;
             let spec = p
@@ -915,6 +919,21 @@ fn run(cli: Cli) -> Result<(), String> {
                     }
                 }
             }
+            if let Some(perf) = &s.performance {
+                if let Some(pr) = &perf.payload_range {
+                    println!(
+                        "\nPayload-range (Breguet cruise at {:.1} km, {:.0} m/s; tank capacity is a placeholder)",
+                        pr.altitude_m / 1000.0,
+                        pr.speed_ms
+                    );
+                    for l in pr.lines() {
+                        println!("  {l}");
+                    }
+                }
+                if let Some(m) = &perf.ps_map {
+                    println!("\n{}", m.summary());
+                }
+            }
             if let Some(st) = &s.stability {
                 println!("\nStatic stability (design level)");
                 for (k, v) in st.rows() {
@@ -985,8 +1004,16 @@ fn run(cli: Cli) -> Result<(), String> {
                 )?;
                 w("curve.csv", curve_csv(&s))?;
                 w("surface.csv", surface_csv(&s))?;
+                if let Some(perf) = &s.performance {
+                    if let Some(pr) = &perf.payload_range {
+                        w("payload_range.csv", pr.csv())?;
+                    }
+                    if let Some(m) = &perf.ps_map {
+                        w("ps_map.csv", m.csv())?;
+                    }
+                }
                 println!(
-                    "wrote report.html, solution.json, curve.csv, surface.csv to {}",
+                    "wrote report.html, solution.json, curve.csv, surface.csv (and payload_range.csv, ps_map.csv when charts exist) to {}",
                     dir.display()
                 );
             }
