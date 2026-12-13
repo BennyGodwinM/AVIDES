@@ -354,6 +354,21 @@ Aircraft family: stretch and shared-wing variants evaluated against the sized ba
 | `payload_per_seat` | Placeholder payload per added seat (100 kg) |
 | `[[family.variant]]` | `name`, `stretch`, `payload_delta`, `seats_delta`, `thrust_scale`, `shared_wing` |
 
+## `[ir_signature]` (optional)
+
+Infrared signature first look, report only (CLI, HTML report, JSON, `ir_signature.csv`). See [IR signature first look](../workflow/ir-signature.md) and `examples/ir_signature_fighter.toml`.
+
+| Key | Meaning |
+|---|---|
+| `exhaust_temperature_k`, `nozzle_area`, `engines` | Required exhaust gas temperature and nozzle exit area per engine; engines default to `[installation] engines` or 1 |
+| `tailpipe_temperature_fraction`, `tailpipe_emissivity` | Tailpipe wall temperature as a fraction of the exhaust temperature, and its emissivity |
+| `plume_temperature_fraction`, `plume_emissivity`, `plume_length_diameters` | Mean plume temperature fraction, effective grey emissivity and plume length in nozzle diameters |
+| `aspect_deg` | Viewing angle from the tail, 0 to 90 deg |
+| `skin_area`, `skin_emissivity`, `recovery_factor` | Heated skin seen by the sensor and its aerodynamic heating (omit `skin_area` for none) |
+| `altitude`, `mach`, `background_temperature_k` | Flight condition (default: first cruise segment) and background temperature (default: ambient) |
+| `max_detection_range_km` | Optional goal: warn when a band is detected from farther |
+| `[[ir_signature.band]]` | `name`, `lambda_min_um`, `lambda_max_um`, `nei_w_m2`, `snr`, `extinction_per_km` for each band, e.g. 3 to 5 and 8 to 12 um |
+
 ## Optional tables for higher fidelity
 
 | Table | Purpose |

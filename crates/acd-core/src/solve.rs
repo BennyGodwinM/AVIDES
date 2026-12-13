@@ -90,6 +90,9 @@ pub struct Solution {
     /// `[supersonic]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub supersonic: Option<crate::supersonic::SupersonicReport>,
+    /// Infrared signature first look when the project has `[ir_signature]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ir_signature: Option<crate::ir_signature::IrSignatureReport>,
     /// Metal-against-composite structural mass, takeoff mass and cost trade when the project
     /// has `[materials]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -561,6 +564,42 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             }
         }
     });
+    let ir_signature = p.ir_signature.as_ref().and_then(|s| {
+        let cruise = p.mission.iter().find_map(|seg| match seg {
+            crate::mission::Segment::Cruise {
+                altitude,
+                mach,
+                speed,
+                ..
+            } => {
+                let m = mach.or_else(|| {
+                    speed.map(|v| v.0 / crate::atmosphere::isa(altitude.0).sound_speed)
+                })?;
+                Some((altitude.0, m))
+            }
+            _ => None,
+        });
+        let (sls_thrust_n, weight_kg) = match &design {
+            Some(d) => (
+                (!p.propulsion.is_propeller()).then_some(d.installed),
+                d.sized.w0,
+            ),
+            None => (None, 0.0),
+        };
+        let ctx = crate::ir_signature::IrSignatureContext {
+            cruise,
+            engines: p.installation.as_ref().map(|i| i.engines),
+            sls_thrust_n,
+            weight_kg,
+        };
+        match crate::ir_signature::analyse(s, &ctx) {
+            Ok(r) => Some(r),
+            Err(e) => {
+                notes.push(format!("IR signature check failed: {e}"));
+                None
+            }
+        }
+    });
     let powertrain = p.powertrain.as_ref().and_then(|t| match &design {
         Some(d) => {
             let ctx = crate::powertrain::PowertrainContext {
@@ -627,6 +666,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         concepts,
         qfd,
         supersonic,
+        ir_signature,
         materials: None,
         engine,
         axis_label: p.propulsion.axis_label().to_string(),

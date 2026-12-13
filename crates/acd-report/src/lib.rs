@@ -265,6 +265,112 @@ pub fn solar_csv(r: &ReportInput) -> Option<String> {
     Some(s)
 }
 
+/// IR signature temperatures, band intensities, detection ranges and checks as CSV, or `None`
+/// without `[ir_signature]`.
+pub fn ir_signature_csv(r: &ReportInput) -> Option<String> {
+    let g = r.solution.ir_signature.as_ref()?;
+    let q = |t: &str| format!("\"{}\"", t.replace('"', "\"\"\""));
+    let mut s = String::from("section,item,value,unit,note\n");
+    let mut row = |sec: &str, item: &str, v: f64, unit: &str, note: &str| {
+        s += &format!("{sec},{},{v:.6},{unit},{}\n", q(item), q(note));
+    };
+    row("flight", "altitude", g.altitude_m, "m", &g.flight_source);
+    row("flight", "mach", g.mach, "", "");
+    row("temperature", "ambient", g.ambient_k, "K", "");
+    row(
+        "temperature",
+        "stagnation",
+        g.stagnation_k,
+        "K",
+        "Mattingly Eq. 1.1",
+    );
+    row(
+        "temperature",
+        "skin adiabatic wall",
+        g.skin_recovery_k,
+        "K",
+        "recovery factor",
+    );
+    row("temperature", "tailpipe", g.tailpipe_k, "K", "");
+    row("temperature", "plume mean", g.plume_k, "K", "");
+    row("geometry", "nozzle diameter", g.nozzle_diameter_m, "m", "");
+    row(
+        "geometry",
+        "plume projected area",
+        g.plume_area_m2,
+        "m2",
+        "all engines",
+    );
+    row(
+        "geometry",
+        "tailpipe projected area",
+        g.tailpipe_area_m2,
+        "m2",
+        "all engines",
+    );
+    for b in &g.bands {
+        let band = format!(
+            "{} {:.1}-{:.1} um",
+            b.name, b.lambda_min_um, b.lambda_max_um
+        );
+        row(
+            "intensity",
+            &format!("{band} plume"),
+            b.plume_w_sr,
+            "W/sr",
+            "",
+        );
+        row(
+            "intensity",
+            &format!("{band} tailpipe"),
+            b.tailpipe_w_sr,
+            "W/sr",
+            "",
+        );
+        row(
+            "intensity",
+            &format!("{band} skin"),
+            b.skin_w_sr,
+            "W/sr",
+            "",
+        );
+        row(
+            "intensity",
+            &format!("{band} total"),
+            b.total_w_sr,
+            "W/sr",
+            "",
+        );
+        row(
+            "detection",
+            &format!("{band} range"),
+            b.detection_range_km,
+            "km",
+            &format!(
+                "NEI {:.3e} W/m2, SNR {}, extinction {}/km",
+                b.nei_w_m2, b.snr, b.extinction_per_km
+            ),
+        );
+        row(
+            "detection",
+            &format!("{band} range, no atmosphere"),
+            b.detection_range_vacuum_km,
+            "km",
+            "",
+        );
+    }
+    for c in &g.checks {
+        row(
+            "check",
+            &c.name,
+            c.value,
+            "",
+            &format!("{}: {}", c.status_text(), c.note),
+        );
+    }
+    Some(s)
+}
+
 /// Supersonic area-rule table, Sears-Haack comparison, Mach drag table and checks as CSV, or
 /// `None` without `[supersonic]`.
 pub fn supersonic_csv(r: &ReportInput) -> Option<String> {
@@ -870,6 +976,9 @@ pub fn write_all(
                 }
                 if let Some(c) = supersonic_csv(r) {
                     put("supersonic.csv", c.as_bytes())?;
+                }
+                if let Some(c) = ir_signature_csv(r) {
+                    put("ir_signature.csv", c.as_bytes())?;
                 }
                 if let Some(c) = materials_csv(r) {
                     put("materials.csv", c.as_bytes())?;

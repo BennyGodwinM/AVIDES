@@ -463,3 +463,18 @@ fn uncertainty_sheet_appears_only_with_a_study() {
         .rows()
         .any(|row| matches!(&row[0], Data::String(t) if t.starts_with("Takeoff weight"))));
 }
+
+#[test]
+fn ir_signature_example_writes_csv_and_html() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/ir_signature_fighter.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    let csv = acd_report::ir_signature_csv(&r).expect("ir_signature.csv");
+    assert!(csv.contains("intensity,\"MWIR 3.0-5.0 um total\"") && csv.contains("detection,"));
+    assert!(html(&r).contains("IR signature"));
+}
