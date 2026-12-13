@@ -47,7 +47,7 @@ an error rather than panic; every example runs through the CLI to every report f
 
 ## Known gaps
 
-- No comparison yet against a published real-aircraft dataset with a residual table. This is the main open item.
+- Real-aircraft comparison covers statistical empty weight only (below). Mission range and takeoff comparisons against published aircraft are still to add.
 - Component weights for unconventional layouts are placeholders.
 - External-tool results are verified for AVL and XFOIL only; see [tools status](tools-status.md).
 
@@ -56,3 +56,20 @@ an error rather than panic; every example runs through the CLI to every report f
 When no design point exists, the result notes start with "No feasible design" and name the unreachable
 constraint, a wing-loading ceiling that lies below the feasible range, or a weight closure that cannot carry the
 mission, each with a suggested relaxation (`acd_core::infeasible`).
+
+## Real aircraft: empty weight
+
+`crates/acd-validation/tests/real_aircraft.rs` compares the statistical empty-weight models with rounded published
+figures (maximum takeoff weight and typical empty or operating empty weight). The figures are approximate, and the
+regressions are fits over many historical aircraft, so the residuals are the expected scatter of the method, not
+code errors. The test pins a band for each so a code change that moves a prediction is caught.
+
+| Aircraft | MTOW (kg) | Empty (kg) | Raymer (kg) | Residual | Roskam (kg) | Residual |
+|---|---|---|---|---|---|---|
+| Cessna 172S (GA single piston) | 1157 | 757 | 666 | -12.0% | 800 | +5.6% |
+| Boeing 737-800 (jet transport) | 79016 | 41413 | 38960 | -5.9% | 42088 | +1.6% |
+| Northrop T-38A (jet trainer) | 5485 | 3270 | 3409 | +4.2% | 3612 | +10.5% |
+| General Dynamics F-16C (jet fighter) | 19187 | 8573 | 11233 | +31.0% | 9735 | +13.6% |
+
+Reading: the transport and trainer fall within about 10 percent; the Raymer fighter row overpredicts a modern
+lightweight fighter by about 30 percent, which is why the app lets you calibrate the weight model to your class.
