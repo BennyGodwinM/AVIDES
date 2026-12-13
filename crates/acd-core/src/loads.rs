@@ -16,7 +16,7 @@
 use crate::atmosphere::{isa, G0};
 use serde::{Deserialize, Serialize};
 
-const RHO0: f64 = 1.225;
+pub(crate) const RHO0: f64 = 1.225;
 const FT: f64 = 0.3048;
 
 /// Airplane category for default limit load factors (Raymer Table 14.2, upper-middle values).
@@ -134,7 +134,7 @@ pub struct VnDiagram {
     pub notes: Vec<String>,
 }
 
-fn ude_ms(profile: GustProfile, alt_m: f64, v: f64, vb: f64, vc: f64, vd: f64) -> f64 {
+pub(crate) fn ude_ms(profile: GustProfile, alt_m: f64, v: f64, vb: f64, vc: f64, vd: f64) -> f64 {
     match profile {
         GustProfile::Far => {
             // Altitude factor: 1 at or below 20,000 ft, falling to 38/66 at 50,000 ft.

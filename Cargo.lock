@@ -167,6 +167,7 @@ dependencies = [
  "acd-tools",
  "acd-uncertainty",
  "acd-update",
+ "acd-versions",
  "eframe",
  "egui_plot",
  "muda",
