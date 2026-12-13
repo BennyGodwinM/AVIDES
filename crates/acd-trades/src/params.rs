@@ -367,9 +367,9 @@ fn slots(p: &mut Project) -> Vec<Slot<'_>> {
     );
 
     match &mut p.propulsion {
-        Propulsion::HighBypass { throttle_ratio }
-        | Propulsion::LowBypassDry { throttle_ratio }
-        | Propulsion::LowBypassMax { throttle_ratio }
+        Propulsion::HighBypass { throttle_ratio, .. }
+        | Propulsion::LowBypassDry { throttle_ratio, .. }
+        | Propulsion::LowBypassMax { throttle_ratio, .. }
         | Propulsion::Turbojet { throttle_ratio, .. } => push(
             &mut out,
             "propulsion.throttle_ratio".into(),
