@@ -78,6 +78,9 @@ pub fn parse_quantity(s: &str, dim: Dim) -> Result<f64, UnitError> {
     let mut it = s.splitn(2, char::is_whitespace);
     let num = it.next().unwrap_or("");
     let value: f64 = num.parse().map_err(|_| UnitError::Parse(s.to_string()))?;
+    if !value.is_finite() {
+        return Err(UnitError::Parse(s.to_string()));
+    }
     match it.next().map(str::trim).filter(|u| !u.is_empty()) {
         None => Ok(value),
         Some(unit) => {
@@ -208,6 +211,9 @@ mod tests {
         assert!((parse_quantity("100 psf", Dim::WingLoading).unwrap() - 4788.0258).abs() < 1e-2);
         assert!(parse_quantity("5 kg", Dim::Length).is_err());
         assert!(parse_quantity("5 furlong", Dim::Length).is_err());
+        for bad in ["inf kg", "NaN kg", "-inf kg", "1e999 kg"] {
+            assert!(parse_quantity(bad, Dim::Mass).is_err(), "{bad}");
+        }
     }
     #[test]
     fn display_roundtrip() {
