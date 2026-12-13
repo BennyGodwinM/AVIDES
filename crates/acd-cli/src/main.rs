@@ -2,6 +2,7 @@ use acd_core::library::{self, AircraftClass, Basis, Params};
 use acd_core::report::{curve_csv, html, surface_csv};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::{solve, Project};
+mod fleet_cmd;
 mod pareto_cmd;
 mod prop_cmd;
 mod tools_cmd;
@@ -90,7 +91,7 @@ enum Cmd {
     },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
-    /// Report-only subsystems first look from the `[subsystems]` table: fuel tanks and fuel CG travel.
+    /// Report-only subsystems first look from the `[subsystems]` table: fuel, electrical and hydraulic budgets, thermal.
     Subsystems {
         project: PathBuf,
         /// Print the report as JSON instead of text.
@@ -169,6 +170,8 @@ enum Cmd {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Historical aircraft database: list, stats, regress, and check a design against it.
+    Fleet(fleet_cmd::FleetArgs),
     /// Import an AVL (.avl), OpenVSP (.vsp3) or XFLR5 plane (.xml) model as a starter project.
     Import {
         /// Model file: .avl, .vsp3 or XFLR5 plane .xml.
@@ -385,6 +388,7 @@ fn run(cli: Cli) -> Result<(), String> {
             Ok(())
         }
         Cmd::Pareto(a) => pareto_cmd::run(a),
+        Cmd::Fleet(a) => fleet_cmd::run(a),
         Cmd::Loads { project, json } => {
             let p = load(&project)?;
             let spec = p
