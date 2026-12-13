@@ -8,7 +8,7 @@ It is the same interface as the desktop app, compiled to WebAssembly, and everyt
 
 - Sizing, the constraint diagram, the 3D surface, the weight buildup, requirements, the editor, trade studies and the compliance views.
 - **Optimize**: the built-in Rust optimizer (SLSQP-class) that needs no Python. It reaches the same optimum as the OpenMDAO engine on the bundled examples. Runs it cannot do yet (extra design variables, geometry, Pareto, parametric, multistart, cost objective) report that they need the desktop app.
-- **Open… and Save as…**: Open picks a `.acdx` (or `.toml`) project from your device; Save as downloads one. On an iPad the file goes to Files through the share sheet.
+- **Open… and Save as…**: Open picks an `.avides` (or older `.acdx` or `.toml`) project from your device; Save as downloads one. On an iPad the file goes to Files through the share sheet.
 - **Reports**: PDF (summary and full buildup), Excel, HTML, JSON and CSV are built in the browser and downloaded.
 
 ## What needs the desktop app
@@ -20,6 +20,10 @@ It is the same interface as the desktop app, compiled to WebAssembly, and everyt
 ## Add it to the iPad home screen
 
 In Safari tap Share, then **Add to Home Screen**. AVIDES then opens full screen like an app, with its own icon.
+
+## Offline and remembered projects
+
+After the first visit the app is cached by the browser and opens without a connection (a new version appears on the next visit). Your current project and the light or dark choice are kept in the browser's local storage, so closing the tab or the iPad app and coming back restores where you were. Local storage belongs to one browser on one device, so use **Save as…** to keep a project permanently or move it elsewhere.
 
 ## Screen sizes
 
