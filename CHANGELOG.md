@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- Dymos analysis tool (`dymos`): fuel-optimal point-mass mission (dynamic climb, cruise, loiter, descent with collocation) on the sized design, using the project's polar, installed thrust lapse and segment sfc. Reports fuel per phase, total fuel against the sizing engine's fixed-fraction fuel, time, the optimal altitude/Mach profile and the implied fuel fraction. Performance only. See docs/analysis-tools.md.
 - OpenMDAO analysis tools framework (`python -m acd_mdo --tools`, `--tool NAME project.toml`, stdin requests with a `tool` key) and the first tool, OpenAeroStruct: coupled aero-structural wing analysis and twist/thickness optimization on the sized design, reporting k1, span efficiency, cruise L/D, deflection and a wing mass per area to compare with the sizing assumption. The Python loader now accepts the `[tools]` table. See docs/analysis-tools.md.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
 

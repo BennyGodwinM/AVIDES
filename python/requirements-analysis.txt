@@ -1,2 +1,3 @@
 # Optional analysis tools (acd_mdo.analysis). Installed by the Windows bundle; the optimizer itself needs only requirements.txt.
 openaerostruct>=2.10
+dymos>=1.10

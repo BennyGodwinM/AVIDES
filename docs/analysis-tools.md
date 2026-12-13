@@ -41,3 +41,45 @@ Limits to know: the tube beam is a lower bound on wing mass (no ribs, spars or b
 usually well below a statistical estimate. Span efficiency above 1 on a coarse mesh is a vortex-lattice
 discretisation effect; raise `num_y` to see it approach 1. The viscous drag is OAS's own flat-plate
 estimate, and the rest of the aircraft's drag defaults to 70 % of the sizing CD0 (`cd0_other`).
+
+
+## Dymos (`dymos`)
+
+A fuel-optimal mission on the sized design, solved with Dymos collocation (Radau or Gauss-Lobatto, SLSQP).
+It is a performance tool only: no flight dynamics, stability or control. The aircraft is a quasi-steady point
+mass (lift equals weight, thrust minus drag sets the flight-path angle, kinetic-energy changes are neglected);
+the controls in every phase are Mach and throttle, and altitude, range and mass are states.
+
+Phases follow the project's mission: a dynamic climb from sea level, each cruise (its range is met exactly)
+and loiter (its endurance) in order, and a descent to sea level. Fixed-fraction segments named climb or
+descent are replaced by those phases; other fixed segments (start, taxi, takeoff) stay as a fixed fuel
+allowance at the start (a replaced segment that also names takeoff or taxi keeps `ground_fraction`).
+Inputs come from the sizing engine: wing area, takeoff mass and installed thrust (power for a propeller) from the
+sized design, the polar from `physics.effective_aero` (including wave drag when the project has geometry), the
+lapse from `physics.alpha_atm`, and the sfc of each segment (climb and descent use the first and last cruise sfc).
+Fuel flow is `sfc x thrust`, the convention of the sizing engine's Breguet segments. For a propeller the
+project's sfc is the thrust-equivalent `c = cbhp V / eta` at the design speed, so the tool burns power-based
+(`c V / V_design`); that is what lets a slower loiter use less fuel than the sizing fraction assumes.
+
+The report gives fuel per phase, total mission fuel against `design.fuel / reserve_factor` (the
+fixed-fraction answer), time, range, the altitude and Mach of each phase (full profiles with `--json`), and a
+`suggest` block with the implied fuel fraction (reserve factor applied, like `sizing`) and the climb and
+descent fractions.
+
+```toml
+[tools.dymos]
+cruise = "optimize"       # or "fixed": hold each cruise at the project's altitude and Mach
+mach_window = [0.7, 1.1]  # cruise Mach window as multipliers of the project value
+segments = 3              # collocation segments per phase (order 3); ~5 to 20 s
+objective = "fuel"        # or fuel_and_time with time_weight (kg of fuel per flight hour)
+```
+
+Other keys: `altitude_max_factor` (1.3), `altitude_max`, `transcription`, `order`, `cl_fraction` (CL limit as a
+fraction of `cl_max_clean`, 0.8), `idle_throttle`, `max_gamma_deg`, `cruise_gamma_deg` (3, limits altitude
+trading inside cruise and loiter), `ground_fraction`, `max_iter`, `tol`. Unknown keys are errors.
+
+Limits to know: with `cruise = "fixed"` the fuel is a check on the Breguet fractions (examples: fighter within
+1 %, trainer 11 % lower because the loiter flies slower than the equivalent-sfc speed). With `cruise =
+"optimize"` the answer often sits on a window edge (altitude cap, lowest Mach) because speed is not valued; the
+tool warns when it does, and `fuel_and_time` gives speed a price. Climb fuel for an afterburning engine uses
+maximum thrust at the cruise sfc and is approximate. SLSQP is a local optimizer; check `converged`.
