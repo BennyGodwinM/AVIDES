@@ -12,7 +12,9 @@ nodes, 3), ``material`` (``aluminum`` | ``steel`` | ``titanium`` | ``cfrp`` or `
 ``density`` in Pa and kg/m3), ``safety_factor`` (1.5), ``max_load_factor`` (2.5), ``optimize`` (true),
 ``objective`` (``fuel_burn`` | ``structural_mass``), ``design_twist`` and ``design_thickness`` (true),
 ``cd0_other`` (drag of everything except the wing skin friction, default 70 % of the sizing CD0),
-``wing_weight_ratio`` (2.0: secondary structure on top of the beam), ``ct`` (specific fuel consumption, 1/s).
+``wing_weight_ratio`` (2.0: secondary structure on top of the beam), ``ct`` (specific fuel consumption, 1/s),
+``min_thickness`` (wingbox minimum gauge, m, 0.002), ``structure`` (``tube`` default | ``wingbox``: a thin-walled box between 10 % and 60 % chord with spar and skin
+thickness variables, on an analytic NACA 4-digit-style section of the project's thickness ratio).
 """
 
 from __future__ import annotations
@@ -48,6 +50,8 @@ KEYS = {
     "wing_weight_ratio",
     "ct",
     "max_iter",
+    "structure",
+    "min_thickness",
 }
 
 
@@ -63,6 +67,9 @@ def options(p: dict) -> dict:
     for k in ("E", "G", "yield_stress", "density"):
         o[k] = number("tools.oas", t, k, o[k], 1e3)
     o["material"] = mat
+    o["structure"] = str(t.get("structure", "tube")).lower()
+    if o["structure"] not in ("tube", "wingbox"):
+        raise ToolError("[tools.oas] structure must be 'tube' or 'wingbox'")
     o["num_y"] = int(number("tools.oas", t, "num_y", 15, 5, 41))
     if o["num_y"] % 2 == 0:
         raise ToolError("[tools.oas] num_y must be odd")
@@ -70,6 +77,9 @@ def options(p: dict) -> dict:
     o["safety_factor"] = number("tools.oas", t, "safety_factor", 1.5, 1.0, 5.0)
     o["max_load_factor"] = number("tools.oas", t, "max_load_factor", 2.5, 1.0, 12.0)
     o["wing_weight_ratio"] = number("tools.oas", t, "wing_weight_ratio", 2.0, 1.0, 5.0)
+    if o["structure"] == "wingbox" and "wing_weight_ratio" not in t:
+        o["wing_weight_ratio"] = 1.25
+    o["min_thickness"] = number("tools.oas", t, "min_thickness", 0.002, 1e-4, 0.05)
     o["max_iter"] = int(number("tools.oas", t, "max_iter", 200, 5, 5000))
     for k in ("optimize", "design_twist", "design_thickness"):
         o[k] = bool(t.get(k, True))
@@ -94,6 +104,14 @@ def _mesh(pf: dict, num_x: int, num_y: int) -> np.ndarray:
     return mesh
 
 
+def _naca_box(t_over_c: float, n: int = 31) -> dict:
+    """Upper/lower surface of a symmetric NACA 4-digit-style section between 10 % and 60 % chord (unit chord)."""
+    x = np.linspace(0.1, 0.6, n)
+    yt = 5.0 * t_over_c * (0.2969 * np.sqrt(x) - 0.1260 * x - 0.3516 * x**2 + 0.2843 * x**3 - 0.1015 * x**4)
+    c = np.complex128
+    return {"data_x_upper": x.astype(c), "data_x_lower": x.astype(c), "data_y_upper": yt.astype(c), "data_y_lower": (-yt).astype(c)}
+
+
 def build(p: dict, design: dict, o: dict):
     om = need("openmdao.api", "openmdao")
     geom = need("openaerostruct.integration.aerostruct_groups", "openaerostruct")
@@ -109,13 +127,13 @@ def build(p: dict, design: dict, o: dict):
     if ct <= 0:
         raise ToolError("the cruise segment has no sfc; set [tools.oas] ct (specific fuel consumption, 1/s)")
     mesh = _mesh(pf, o["num_x"], o["num_y"])
+    wingbox = o["structure"] == "wingbox"
     surf = {
         "name": "wing",
         "symmetry": True,
         "S_ref_type": "projected",
         "mesh": mesh,
-        "fem_model_type": "tube",
-        "thickness_cp": np.array([0.03, 0.03, 0.03]),
+        "fem_model_type": "wingbox" if wingbox else "tube",
         "twist_cp": np.zeros(3),
         "CL0": 0.0,
         "CD0": cd0_other,
@@ -134,6 +152,19 @@ def build(p: dict, design: dict, o: dict):
         "distributed_fuel_weight": False,
         "exact_failure_constraint": False,
     }
+    if wingbox:
+        surf.update(_naca_box(pf["thickness_ratio"]))
+        surf.update(
+            {
+                "spar_thickness_cp": np.full(3, 0.01),
+                "skin_thickness_cp": np.full(3, 0.01),
+                "original_wingbox_airfoil_t_over_c": pf["thickness_ratio"],
+                "strength_factor_for_upper_skin": 1.0,
+                "fem_origin": 0.35,
+            }
+        )
+    else:
+        surf["thickness_cp"] = np.array([0.03, 0.03, 0.03])
     prob = om.Problem(reports=False)
     iv = om.IndepVarComp()
     iv.add_output("Mach_number", val=cond["mach"])
@@ -174,20 +205,31 @@ def build(p: dict, design: dict, o: dict):
         prob.model.connect("wing.nodes", f"{c}.nodes")
         prob.model.connect("wing.mesh", f"{c}.mesh")
         prob.model.connect("wing.nodes", f"{pt}.wing_perf.nodes")
-        prob.model.connect("wing.radius", f"{pt}.wing_perf.radius")
-        prob.model.connect("wing.thickness", f"{pt}.wing_perf.thickness")
+        if wingbox:
+            prob.model.connect("wing.element_mass", f"{c}.element_mass")
+            for v in ("Qz", "J", "A_enc", "htop", "hbottom", "hfront", "hrear"):
+                prob.model.connect(f"wing.{v}", f"{pt}.wing_perf.{v}")
+            prob.model.connect("wing.spar_thickness", f"{pt}.wing_perf.spar_thickness")
+        else:
+            prob.model.connect("wing.radius", f"{pt}.wing_perf.radius")
+            prob.model.connect("wing.thickness", f"{pt}.wing_perf.thickness")
         prob.model.connect("wing.t_over_c", f"{pt}.wing_perf.t_over_c")
         prob.model.connect("wing.cg_location", f"{pt}.total_perf.wing_cg_location")
         prob.model.connect("wing.structural_mass", f"{pt}.total_perf.wing_structural_mass")
         prob.model.add_constraint(f"{pt}.L_equals_W", equals=0.0)
         prob.model.add_design_var(f"alpha_{i}", lower=-10.0, upper=15.0)
     prob.model.add_constraint("AS_point_1.wing_perf.failure", upper=0.0)
-    prob.model.add_constraint("AS_point_0.wing_perf.thickness_intersects", upper=0.0)
+    if not wingbox:
+        prob.model.add_constraint("AS_point_0.wing_perf.thickness_intersects", upper=0.0)
     if o["optimize"]:
         if o["design_twist"]:
             prob.model.add_design_var("wing.twist_cp", lower=-15.0, upper=15.0)
         if o["design_thickness"]:
-            prob.model.add_design_var("wing.thickness_cp", lower=0.003, upper=0.1, scaler=1e2)
+            if wingbox:
+                prob.model.add_design_var("wing.spar_thickness_cp", lower=o["min_thickness"], upper=0.1, scaler=1e2)
+                prob.model.add_design_var("wing.skin_thickness_cp", lower=o["min_thickness"], upper=0.1, scaler=1e2)
+            else:
+                prob.model.add_design_var("wing.thickness_cp", lower=0.003, upper=0.1, scaler=1e2)
         obj = "AS_point_0.fuelburn" if o["objective"] == "fuel_burn" else "wing.structural_mass"
         prob.model.add_objective(obj, scaler=1e-3 if o["objective"] == "structural_mass" else 1e-4)
     else:
@@ -223,7 +265,9 @@ def run(p: dict, design: dict | None = None) -> dict:
     res = {
         "tool": "oas",
         "package": {"openaerostruct": _version("openaerostruct")},
-        "options": {k: o[k] for k in ("material", "num_y", "num_x", "safety_factor", "max_load_factor", "optimize", "objective", "wing_weight_ratio")},
+        "options": {
+            k: o[k] for k in ("material", "num_y", "num_x", "safety_factor", "max_load_factor", "optimize", "objective", "wing_weight_ratio", "structure")
+        },
         "planform": pf,
         "condition": cond,
         "masses": {"cruise_kg": aux["w_cruise"], "manoeuvre_kg": aux["w_max"], "sized_wing_kg": aux["sized_wing"]},
@@ -253,12 +297,19 @@ def run(p: dict, design: dict | None = None) -> dict:
             "sized_mass_kg": aux["sized_wing"],
             "ratio_to_sized": wing_total / aux["sized_wing"] if aux["sized_wing"] else None,
             "mass_per_area": wing_total / pf["wing_area"],
-            "thickness_cp_m": [float(x) for x in _g(prob, "wing.thickness_cp")],
+            "structure": o["structure"],
             "twist_cp_deg": [float(x) for x in _g(prob, "wing.twist_cp")],
         },
         "suggest": {"aero.k1": k1, "masses.wing_mass_per_area": wing_total / pf["wing_area"]},
         "converged": bool(abs(float(_g(prob, "AS_point_0.L_equals_W")[0])) < 1e-4 and fail <= 1e-4),
     }
+    if o["structure"] == "wingbox":
+        res["wing"]["spar_thickness_cp_m"] = [float(x) for x in _g(prob, "wing.spar_thickness_cp")]
+        res["wing"]["skin_thickness_cp_m"] = [float(x) for x in _g(prob, "wing.skin_thickness_cp")]
+        res["wing"]["spar_thickness_m"] = [float(x) for x in _g(prob, "wing.spar_thickness").ravel()]
+        res["wing"]["skin_thickness_m"] = [float(x) for x in _g(prob, "wing.skin_thickness").ravel()]
+    else:
+        res["wing"]["thickness_cp_m"] = [float(x) for x in _g(prob, "wing.thickness_cp")]
     return res
 
 
@@ -274,7 +325,7 @@ def _version(mod: str) -> str:
 def summary(r: dict) -> str:
     c, m, w, pf = r["cruise"], r["manoeuvre"], r["wing"], r["planform"]
     lines = [
-        f"OpenAeroStruct {r['package']['openaerostruct']}: {r['options']['material']} tube-beam wing, {r['options']['num_y']} spanwise panels",
+        f"OpenAeroStruct {r['package']['openaerostruct']}: {r['options']['material']} {'wing-box' if r['options']['structure'] == 'wingbox' else 'tube-beam'} wing, {r['options']['num_y']} spanwise panels",
         f"  planform   S {pf['wing_area']:.2f} m2, AR {pf['aspect_ratio']:.2f}, taper {pf['taper']:.2f}, LE sweep {pf['sweep_le_deg']:.1f} deg, span {pf['span']:.2f} m",
         f"  cruise     M {r['condition']['mach']:.2f} at {r['condition']['altitude']:.0f} m, CL {c['CL']:.3f}, CD {c['CD']:.4f}, L/D {c['L_over_D']:.2f}, alpha {c['alpha_deg']:.2f} deg",
         f"  induced    e {c['span_efficiency']:.3f}, k1 {c['k1']:.4f} (sizing polar k1 is an input; compare)",

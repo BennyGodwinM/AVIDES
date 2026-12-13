@@ -71,7 +71,9 @@ for `sweep.csv`) or press **Sweep diameter, rpm, blades** in the Propeller tab.
 Edit the file on the left, press **Design and analyse**, and read the design card, operating-point
 table, noise and certification card, then the blade planform, twist and chord, efficiency map,
 `CT`/`CP`, directivity and spectrum plots. **Use eta in the sizing** copies the design-point
-efficiency into the open project when it is a propeller aircraft.
+efficiency into the open project when it is a propeller aircraft, and **Use eta curve** writes the
+efficiency of every operating point with a speed into the project's `propulsion.eta_curve`, so
+take-off and climb are sized with their own (lower) efficiency instead of the cruise value.
 
 ## Limits
 

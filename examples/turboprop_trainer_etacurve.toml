@@ -1,0 +1,129 @@
+# Two-seat turboprop trainer. Propeller aircraft are sized on power loading P/W (W/N).
+# The [mdo] table configures `acd mdo` (the OpenMDAO engine); `acd run` ignores it.
+name = "Turboprop trainer with a speed-dependent propeller efficiency (example)"
+units = "imperial"
+objective = "takeoff_weight"
+
+[aero]
+cd0 = 0.024
+k1 = 0.055
+cl_max_clean = 1.5
+cl_max_takeoff = 1.9
+cl_max_landing = 2.2
+delta_cd0_takeoff = 0.015
+
+[propulsion]
+kind = "propeller"
+eta = 0.82
+lapse = "pressure_ratio"
+# Efficiency versus true airspeed [m/s, eta], e.g. from `acd prop`: takeoff is far below cruise.
+eta_curve = [[0.0, 0.45], [35.0, 0.62], [60.0, 0.78], [100.0, 0.86], [140.0, 0.85]]
+
+[masses]
+payload = "450 kg"           # two crew with equipment
+fixed_fraction = 0.30
+wing_mass_per_area = 22.0    # kg/m2
+engine_specific = 450.0      # installed W per N of engine weight (about 4.4 kW/kg)
+fuel_reserve_factor = 1.08
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff, climb"
+fraction = 0.975
+
+[[mission]]
+type = "cruise"
+name = "Transit"
+range = "300 nmi"
+altitude = "15000 ft"
+speed = "260 kt"
+sfc = "0.55 1/h"
+
+[[mission]]
+type = "loiter"
+name = "Training area"
+endurance = "1 h"
+sfc = "0.5 1/h"
+
+[[mission]]
+type = "cruise"
+name = "Return"
+range = "300 nmi"
+altitude = "15000 ft"
+speed = "260 kt"
+sfc = "0.55 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing"
+fraction = 0.993
+
+[[constraints]]
+name = "Takeoff 1800 ft"
+type = "takeoff_roll"
+altitude = "0 ft"
+distance = "1800 ft"
+mu = 0.04
+
+[[constraints]]
+name = "Landing 1800 ft"
+type = "landing_roll"
+altitude = "0 ft"
+distance = "1800 ft"
+beta = 0.85
+
+[[constraints]]
+name = "Stall 75 kt"
+type = "stall"
+altitude = "0 ft"
+speed = "75 kt"
+beta = 1.0
+
+[[constraints]]
+name = "Cruise 280 kt at 15k"
+type = "cruise"
+altitude = "15000 ft"
+speed = "280 kt"
+beta = 0.9
+
+[[constraints]]
+name = "Climb 3000 ft/min at SL"
+type = "climb"
+altitude = "0 ft"
+speed = "150 kt"
+rate = "3000 ft/min"
+beta = 1.0
+
+[[constraints]]
+name = "Sustained 3g turn at 10k"
+type = "turn"
+altitude = "10000 ft"
+speed = "200 kt"
+n = 3.0
+beta = 0.9
+
+[sweep]
+ws_min = "20 psf"
+ws_max = "70 psf"
+
+[mdo]
+optimizer = "SLSQP"
+multistart = 6
+# Trade takeoff weight against installed power.
+pareto = { objectives = ["takeoff_weight", "installed"], points = 9 }
+# How does the design respond to the stall-speed and cruise-speed requirements?
+parametric = [
+  { param = "constraints.2.speed", values = ["65 kt", "70 kt", "75 kt", "80 kt", "85 kt", "90 kt"] },
+  { param = "constraints.3.speed", lower = "240 kt", upper = "300 kt", points = 7 },
+]
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "homebuilt"
+aspect_ratio = 7.0
+taper = 0.5
+sweep_quarter_deg = 0
+dihedral_deg = 3
+mach = 0.3
+cg_mac = 0.3
