@@ -77,7 +77,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | HTML, JSON, CSV, PDF and Excel reports | {bdg-success}`available` |
 | LaTeX and Markdown reports of a project | {bdg-warning}`planned` |
 | External tools: CalculiX, MYSTRAN | {bdg-info}`partial` partly verified formats |
-| External tools: ASWING, DUST, MBDyn | {bdg-info}`partial` template decks only |
+| External tools: ASWING, DUST, MBDyn | {bdg-info}`partial` ASWING deck partly verified (no eigenvalue parser); DUST and MBDyn template decks only |
 | External tools: AVL and XFOIL (bundled in the Windows installer), OpenVSP | {bdg-info}`partial` OpenVSP script not yet run against the program |
 | External tool: SU2 with Gmsh (CFD polar and surrogate) | {bdg-info}`partial` mesh half verified |
 | Auto-update from GitHub Releases (`acd update`, UI check at startup) | {bdg-success}`available` |
