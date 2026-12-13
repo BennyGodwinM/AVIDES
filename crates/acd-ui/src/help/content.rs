@@ -44,6 +44,7 @@ pub const AREAS: &[(&str, &str)] = &[
     ("Reading the views", "buildup"),
     ("Reading the views", "surface"),
     ("Reading the views", "overview"),
+    ("Vertical lift", "vtol"),
     ("Constraints", "constraint"),
     ("Aerodynamics", "aero"),
     ("Propulsion", "propulsion"),
@@ -66,6 +67,7 @@ pub const AREAS: &[(&str, &str)] = &[
 pub const GROUPS: &[&str] = &[
     "Getting started",
     "Reading the views",
+    "Vertical lift",
     "Constraints",
     "Aerodynamics",
     "Propulsion",
@@ -136,6 +138,25 @@ pub const TOPICS: &[Topic] = &[
         source: "Structure follows Mattingly, Heiser and Pratt, Aircraft Engine Design 2e, Ch. 2 (see the research brief).",
         related: &["diagram.reading", "surface.reading", "buildup.reading", "constraint.master_equation"],
         doc: RB,
+        ..E
+    },
+    // ---- Vertical lift ---------------------------------------------------------------
+    Topic {
+        key: "vtol.reading",
+        title: "Reading the vertical-lift diagram",
+        summary: "Power per unit weight each flight case needs versus disk loading; the lightest aircraft sits at the minimum of the gross-mass curve.",
+        equation: "Hover: P = T sqrt(T / (2 rho A)) / FM\nClimb: P = T Vc + T vi / FM,  vi = -Vc/2 + sqrt((Vc/2)^2 + vh^2)\nDisk loading: DL = W / A",
+        symbols: &[
+            ("T", "rotor thrust (N), hover margin times weight"),
+            ("A", "total lifting disk area (m2)"),
+            ("FM", "figure of merit, ideal over actual hover power"),
+            ("vh", "ideal hover induced velocity sqrt(T / (2 rho A))"),
+        ],
+        typical: "Helicopters 150 to 500 N/m2, tiltrotors 500 to 1000, lift+cruise eVTOL 100 to 250, multicopters 100 to 300.",
+        effect: "Lower disk loading means a bigger rotor and less hover power, but more rotor and drag in cruise. The thick envelope is the installed power per weight the powerplant needs at each disk loading (the highest of the hover, climb, OEI and cruise curves). The lower plot re-sizes the whole aircraft at every disk loading, so the minimum of the gross-mass curve is the lightest aircraft. Drag the orange design point along the top plot, or use the Disk loading slider, and everything on the tab re-sizes live.",
+        pitfalls: "The curves are momentum-theory estimates with a constant figure of merit; they are for trade studies, not for detailed rotor design. Where a case is missing from the plot the project does not define it (for example no OEI case with one engine).",
+        source: "Johnson, Helicopter Theory, ch. 2 to 5; Leishman, Principles of Helicopter Aerodynamics, ch. 2 to 5; sizing loop after NASA NDARC (TP-2015-218751). See the acd-core rotorcraft.rs header.",
+        related: &["diagram.reading", "buildup.reading"],
         ..E
     },
     // ---- Reading the views -----------------------------------------------------------

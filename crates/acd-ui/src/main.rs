@@ -9,6 +9,7 @@ mod tab_overview;
 mod tab_pareto;
 mod tab_report;
 mod tab_tools;
+mod tab_vtol;
 mod theme;
 mod updater;
 mod worker;
@@ -56,10 +57,11 @@ enum Tab {
     Optimizer,
     Tools,
     Report,
+    Vtol,
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 9] = [
+    const ALL: [(Tab, &'static str); 10] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Diagram, "Diagram"),
@@ -69,6 +71,7 @@ impl Tab {
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
         (Tab::Report, "Reports"),
+        (Tab::Vtol, "Vertical lift"),
     ];
 }
 
@@ -118,6 +121,7 @@ struct App {
     report: tab_report::State,
     overview: tab_overview::State,
     editor: tab_editor::State,
+    vtol: tab_vtol::State,
     help: help::State,
     dark: bool,
     sidebar_open: bool,
@@ -140,6 +144,7 @@ impl App {
             Some("report") => Tab::Report,
             Some("editor") => Tab::Editor,
             Some("diagram") => Tab::Diagram,
+            Some("vtol") => Tab::Vtol,
             _ => Tab::Overview,
         };
         let dark = match std::env::var("ACD_THEME").as_deref() {
@@ -170,6 +175,7 @@ impl App {
             report: Default::default(),
             overview: Default::default(),
             editor: Default::default(),
+            vtol: Default::default(),
             help: Default::default(),
             dark,
             sidebar_open: std::env::var_os("ACD_NO_SIDEBAR").is_none(),
@@ -810,6 +816,10 @@ impl eframe::App for App {
             if k < 1.0 {
                 ui.set_opacity((0.25 + 0.75 * theme::ease_out_cubic(k)) as f32);
                 ctx.request_repaint();
+            }
+            if self.tab == Tab::Vtol {
+                tab_vtol::show(&mut self.vtol, ui);
+                return;
             }
             if self.results.is_empty() && self.tab != Tab::Overview {
                 let w = ui.available_width();

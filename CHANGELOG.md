@@ -10,6 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+- "Vertical lift" tab in the desktop app: pick a helicopter, tiltrotor or lift+cruise eVTOL preset (or load a `.toml`), edit disk loading, figure of merit, tip speed, payload, powerplant and mission with sliders, and the design re-sizes live. Plots the disk-loading constraint diagram (hover, climb, OEI, cruise and the installed-power envelope) with a draggable design point, the gross-mass curve with its minimum, and a buildup of masses, power cases, rotor radius and wing area. New help topic "Reading the vertical-lift diagram".
 - Vertical-lift sizing core (`acd_core::rotorcraft`) and `acd vtol project.toml [--sweep MIN,MAX] [--json]`: one airframe model with any mix of lifting, tilting and cruise-only rotor groups plus an optional wing, covering helicopters, compound, tiltrotors, tiltwings, lift+cruise eVTOL and multicopters. Hover and climb by momentum theory with figure of merit, edgewise forward flight (Glauert induced, profile, parasite), wing-borne cruise, OEI hover, gross-weight closure with fuel or battery energy, and a disk-loading sweep for the vertical-lift constraint diagram. Examples `examples-vtol/*.toml`.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
