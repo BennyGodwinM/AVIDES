@@ -56,6 +56,10 @@ GMSH_LIB=$(find "$OUT/gmsh-build" -name 'libgmsh.a' | head -1)
 GMSH_INC=$(dirname "$(find "$GMSH_SRC" "$OUT/gmsh-build" -name gmsh.h -path '*api*' -o -name gmsh.h | head -1)")
 
 # ---- SU2: Meson, MPI off, static libs only (LGPL-2.1) ----
+# SU2 8.6.0 has a header whose relative include only resolves by accident of -I order (one level short
+# from its own directory); make it explicit. Harmless if already correct.
+sed -i.bak 's#"\.\./\.\./\.\./Common/include/containers/C2DContainer.hpp"#"../../../../Common/include/containers/C2DContainer.hpp"#' \
+  "$SU2_SRC/SU2_CFD/include/interfaces/cfd/CMixingPlaneInterface.hpp"
 if [ ! -f "$SU2_SRC/su2preconfig.timestamp" ]; then
   # Fetches the bundled externals (Eigen, CLI11, CoDiPack, ...). Needs network.
   (cd "$SU2_SRC" && python3 preconfigure.py)
