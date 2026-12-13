@@ -26,7 +26,10 @@
         <Directory Id="ExamplesDir" Name="examples" />
         <Directory Id="RuntimeDir" Name="runtime" />
         <Directory Id="EngineDir" Name="engine" />
-        <Directory Id="ToolsDir" Name="tools" />
+        <Directory Id="ToolsDir" Name="tools">
+          <Directory Id="AvlDir" Name="avl" />
+          <Directory Id="XfoilDir" Name="xfoil" />
+        </Directory>
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder">
@@ -59,9 +62,13 @@
     </ComponentGroup>
 
     <!-- AVL and XFOIL (GPL) as separate programs, in tools\avl and tools\xfoil: same ToolsDir, own feature. -->
-    <ComponentGroup Id="AvlXfoilFiles" Directory="ToolsDir">
+    <ComponentGroup Id="AvlFiles" Directory="AvlDir">
       <Files Include="$(var.Source)\tools\avl\**" />
+    </ComponentGroup>
+    <ComponentGroup Id="XfoilFiles" Directory="XfoilDir">
       <Files Include="$(var.Source)\tools\xfoil\**" />
+    </ComponentGroup>
+    <ComponentGroup Id="AvlXfoilNotice" Directory="ToolsDir">
       <Files Include="$(var.Source)\tools\THIRD-PARTY-AVL-XFOIL.txt" />
     </ComponentGroup>
 
@@ -103,7 +110,9 @@
       </Feature>
       <Feature Id="AvlXfoil" Title="AVL and XFOIL" Level="1" AllowAbsent="yes"
                Description="AVL (vortex lattice) and XFOIL (airfoil analysis), GPL, as separate programs. About 5 MB.">
-        <ComponentGroupRef Id="AvlXfoilFiles" />
+        <ComponentGroupRef Id="AvlFiles" />
+        <ComponentGroupRef Id="XfoilFiles" />
+        <ComponentGroupRef Id="AvlXfoilNotice" />
       </Feature>
       <Feature Id="StartMenu" Title="Start menu shortcuts" Level="1" AllowAbsent="yes">
         <ComponentGroupRef Id="Shortcuts" />
