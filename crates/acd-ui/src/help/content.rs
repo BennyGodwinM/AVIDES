@@ -551,6 +551,23 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "propulsion.engine",
+        title: "Catalog engine and rubber scaling",
+        summary: "Pick a real engine from the bundled catalog; the report shows the scale factor that stretches it to the sized thrust or power.",
+        equation: "SF = T_required / T_catalog\nL = L_cat SF^0.4,  D = D_cat SF^0.5,  W = W_cat SF^1.1  (jets)\nW = W_cat SF^n, n = 0.8 to 1.3  (Nicolai range);  SFC unchanged",
+        symbols: &[
+            ("SF", "scale factor, required rating over catalog rating (Mattingly's TSF)"),
+            ("L, D, W", "engine length, maximum diameter and mass"),
+            ("n", "weight exponent of the mass-flow ratio (usually about 1.0)"),
+        ],
+        typical: "A scale factor between 0.7 and 1.4 is a reasonable stretch; the report flags anything outside. Shaft engines scale mass linearly with power.",
+        effect: "Report only: the sizing is unchanged. The report (and `acd run`) shows the engine, scale factor, scaled mass and envelope. With several engines, set `[installation] engines`.",
+        pitfalls: "Catalog numbers are rounded public figures, each with a source and a list of approximate fields; check the manufacturer data. The engine must suit the engine type (a turbojet cannot be chosen for a high-bypass project). Afterburning engines are scaled on the dry or maximum rating that the engine type selects.",
+        source: "Raymer, Aircraft Design 6th ed., Sec. 10.3, Eqs. (10.1) to (10.3); Nicolai and Carichner, Fundamentals of Aircraft and Airship Design Vol. 1, Sec. 18.2, Eqs. (18.1) to (18.4); Mattingly, Heiser and Pratt, Aircraft Engine Design 2e, Sec. 5.2 (thrust scale factor).",
+        related: &["propulsion.lapse", "propulsion.throttle_ratio"],
+        doc: "workflow/engine-catalog.md",
+    },
+    Topic {
         key: "propulsion.throttle_ratio",
         title: "Throttle ratio TR",
         summary: "How far into the hot day or high speed the engine holds full corrected thrust before it starts to lose it.",

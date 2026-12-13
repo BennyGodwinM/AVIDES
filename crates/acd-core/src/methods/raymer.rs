@@ -164,6 +164,7 @@ mod tests {
     fn takeoff_top_roundtrip_jet() {
         let prop = Propulsion::HighBypass {
             throttle_ratio: 1.07,
+            engine: None,
         };
         // 2000 ft over 50 ft: TOP = (2000+1117)/24.5 = 127.2; W/S 80 psf, CL 1.8/1.21, sigma 1.
         let ws = 80.0 * 47.880_258;
