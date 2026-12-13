@@ -13,7 +13,6 @@
    "01-29"
   ]
  },
- "milestone": 9,
  "items": {
   "172": {
    "theme": "Analysis",
@@ -260,5 +259,11 @@
    "desc": "Redesign 5 to 10 real aircraft from requirements; errors become regression tests",
    "dep": "#37 validation, #122"
   }
+ },
+ "milestones": {
+  "10": 1,
+  "11": 2,
+  "12": 3,
+  "9": 3
  }
 }

@@ -93,11 +93,13 @@ planned = [("v0.3.0", "12-15"), ("v0.4.0", "12-17"), ("v0.6.0", "12-19"), ("v0.7
 done = {r[0].lstrip("v") for r in releases}
 rel = [(r[0], r[1], True) for r in releases if r[0] >= "v0.2.4"] + [(n, d, False) for n, d in planned if n.lstrip("v") not in done]
 qc = json.load(open(os.path.join(here, "queue.json")))
-issues = [i for i in gh(f"repos/{repo}/issues?milestone={qc['milestone']}&state=all&per_page=100") if "pull_request" not in i]
+# Queue = issues in the wave milestones (10 = wave 1, 11 = wave 2, 12 = wave 3) plus anything left in milestone 9.
 queue = []
-for i in issues:
-    m = qc["items"].get(str(i["number"]), dict(theme="Unsorted", prio=3, wave=3, dep="", desc=i["title"]))
-    queue.append(dict(m, n=i["number"], title=i["title"], closed=i["state"] == "closed"))
+for mnum, wave in qc["milestones"].items():
+    for i in gh(f"repos/{repo}/issues?milestone={mnum}&state=all&per_page=100"):
+        if "pull_request" in i: continue
+        m = qc["items"].get(str(i["number"]), dict(theme="Unsorted", prio=3, wave=wave, dep="", desc=i["title"]))
+        queue.append(dict(m, wave=wave, n=i["number"], title=i["title"], closed=i["state"] == "closed"))
 # ---- timeline data for every PR, grouped by track (listed first, then keywords, else Other)
 def track_of(n, info):
     for t in out:
@@ -135,7 +137,7 @@ def prev_data():
     import re, urllib.request
     try:
         h = open(sys.argv[2]).read() if len(sys.argv) > 2 else urllib.request.urlopen(f"https://{repo.split('/')[0].lower()}.github.io/{repo.split('/')[1]}/roadmap/", timeout=20).read().decode()
-        return json.loads(re.search(r"const D=(\{.*?\});\nconst base", h, re.S).group(1))
+        return json.loads(re.search(r"const D=(\{.*?\});\n", h).group(1))
     except Exception:
         return None
 prev = prev_data()
@@ -150,8 +152,7 @@ if prev and prev.get("snap"):
         if o is None: ch.append(f"#{n} opened ({prs[int(n)]['title'][:60]})")
         elif o != s_:
             if s_.startswith("merged"): ch.append(f"#{n} merged ({prs[int(n)]['title'][:60]})")
-            elif s_.endswith("!"): ch.append(f"#{n} CI started failing")
-            elif o.endswith("!"): ch.append(f"#{n} CI recovered")
+            elif s_.rstrip("!") == o.rstrip("!"): continue  # CI-only flips are too noisy to log
             elif o == "draft" and s_ == "open": ch.append(f"#{n} marked ready for review")
             else: ch.append(f"#{n}: {o} to {s_}")
     for k, v in snap["pct"].items():
