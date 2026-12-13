@@ -82,9 +82,15 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="with --stdin: first line is the request, then stream ACD-PROGRESS events on stderr; 'cancel' on stdin stops the run",
     )
-    ap.add_argument("--vtol", action="store_true", help="treat PROJECT as a vertical-lift project (examples-vtol/*.toml): size it, or with --optimize minimise gross mass")
+    ap.add_argument(
+        "--vtol", action="store_true", help="treat PROJECT as a vertical-lift project (examples-vtol/*.toml): size it, or with --optimize minimise gross mass"
+    )
     ap.add_argument("--sweep", metavar="MIN,MAX", help="with --vtol: disk-loading sweep (N/m2)")
-    ap.add_argument("--optimize", action="store_true", help="with --vtol: OpenMDAO minimisation of gross mass over disk loading, wing loading, figure of merit and tip speed")
+    ap.add_argument(
+        "--optimize",
+        action="store_true",
+        help="with --vtol: OpenMDAO minimisation of gross mass over disk loading, wing loading, figure of merit and tip speed",
+    )
     ap.add_argument("--version", action="store_true", help="print engine and library versions as JSON")
     a = ap.parse_args(argv)
     warnings.simplefilter("ignore")
