@@ -174,9 +174,7 @@ fn units_switch_changes_labels_not_physics() {
     assert!((ratio - 2.2046).abs() < 0.005, "kg/lb ratio {ratio}");
 }
 
-/// Known bug: infeasible projects exit 0. Remove `#[ignore]` when fixed.
 #[test]
-#[ignore = "known bug: 'No feasible design point' exits 0"]
 fn infeasible_project_exits_nonzero() {
     let d = tmp("infeasible");
     let t = std::fs::read_to_string(root().join("examples/fighter.toml"))
@@ -185,4 +183,102 @@ fn infeasible_project_exits_nonzero() {
     let f = d.join("x.toml");
     std::fs::write(&f, t).unwrap();
     assert!(!acd(&["run", f.to_str().unwrap()]).status.success());
+}
+
+/// An infeasible constraint is named in the error, not just "relax a constraint".
+#[test]
+fn infeasible_error_names_the_unreachable_constraint() {
+    let d = tmp("infeasible-named");
+    let f = d.join("x.toml");
+    let out = acd(&[
+        "new",
+        "--class",
+        "fighter",
+        "--requirements",
+        "mil3013",
+        "--out",
+        f.to_str().unwrap(),
+    ]);
+    assert!(out.status.success());
+    // The preset solves; shorten its 50 ft obstacle takeoff to a distance nothing can meet.
+    let text = std::fs::read_to_string(&f).unwrap();
+    let text = text.replace("distance = 548.64", "distance = 243.84");
+    assert!(text.contains("distance = 243.84"), "takeoff row not found");
+    std::fs::write(&f, text).unwrap();
+    let r = acd(&["run", f.to_str().unwrap()]);
+    assert_eq!(r.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&r.stderr);
+    assert!(err.contains("Takeoff 1800 ft over 50 ft"), "{err}");
+}
+
+/// Non-finite numbers in a project file are rejected with a message, never solved into `inf`.
+#[test]
+fn infinite_inputs_are_rejected() {
+    let d = tmp("nonfinite");
+    let base = std::fs::read_to_string(root().join("examples/fighter.toml")).unwrap();
+    for repl in [
+        "payload = inf",
+        "payload = \"inf kg\"",
+        "payload = \"1e999 kg\"",
+    ] {
+        let t = base.replace("payload = \"1800 kg\"", repl);
+        let f = d.join("x.toml");
+        std::fs::write(&f, t).unwrap();
+        let r = acd(&["run", f.to_str().unwrap()]);
+        assert_eq!(r.status.code(), Some(1), "{repl}");
+        let err = String::from_utf8_lossy(&r.stderr);
+        assert!(
+            err.contains("error:") && !err.contains("panicked"),
+            "{repl}: {err}"
+        );
+    }
+}
+
+#[test]
+fn compliance_prints_text_csv_and_json() {
+    let ex = root().join("examples/fighter.toml");
+    let path = ex.to_str().unwrap();
+    let text = String::from_utf8(acd(&["compliance", path]).stdout).unwrap();
+    assert!(text.contains(" of ") && text.contains("met"), "{text}");
+    let csv = String::from_utf8(acd(&["compliance", path, "--format", "csv"]).stdout).unwrap();
+    assert!(csv.starts_with(
+        "constraint,requirement,source,basis,quantity,required,provided,margin,status"
+    ));
+    assert!(csv.lines().count() > 2, "{csv}");
+    let out = acd(&["compliance", path, "--format", "json"]);
+    assert!(out.status.success());
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["met"], v["total"]);
+    assert!(v["rows"].as_array().unwrap().len() > 1);
+    assert!(!acd(&["compliance", path, "--format", "xml"])
+        .status
+        .success());
+}
+
+#[test]
+fn review_pdr_and_cdr_packages() {
+    let ex = root().join("examples/fighter.toml");
+    for kind in ["--pdr", "--cdr"] {
+        let out = tmp(&format!("review{kind}"));
+        let r = acd(&[
+            "review",
+            ex.to_str().unwrap(),
+            kind,
+            "--class",
+            "fighter",
+            "--out",
+            out.to_str().unwrap(),
+        ]);
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        for f in [
+            "review.md",
+            "review.html",
+            "review.pdf",
+            "requirements_trace.csv",
+        ] {
+            assert!(out.join(f).exists(), "{kind}: missing {f}");
+        }
+    }
+    let r = acd(&["review", ex.to_str().unwrap(), "--out", "x"]);
+    assert!(!r.status.success());
 }

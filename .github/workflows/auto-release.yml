@@ -40,7 +40,7 @@ jobs:
           v="${{ steps.v.outputs.version }}"
           awk -v h="## [$v]" 'index($0,h)==1{f=1;next} f&&/^## \[/{exit} f' CHANGELOG.md > notes.md
           if ! grep -q '[^[:space:]]' notes.md; then echo "No CHANGELOG section for $v; add one before bumping the version." >&2; exit 1; fi
-          printf '\nWindows x64 build: acd-v%s-windows-x64.zip is attached by the Release workflow.\n' "$v" >> notes.md
+          printf '\nWindows x64 downloads: acd-v%s-windows-x64.msi (installer) and acd-v%s-windows-x64.zip (portable), with SHA256SUMS.txt, are attached by the Release workflow. Installed copies of the app offer this update automatically.\n' "$v" "$v" >> notes.md
       - name: Create tag and release
         if: steps.v.outputs.exists == 'false'
         env:
