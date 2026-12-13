@@ -13,6 +13,7 @@ use std::path::PathBuf;
 pub enum Goto {
     Overview,
     Editor,
+    Requirements,
     Diagram,
     Optimizer,
     Report,
@@ -31,7 +32,14 @@ pub struct TutorialStep {
     pub hint: &'static str,
 }
 
-pub const STEPS: &[TutorialStep] = &[
+/// A guided tutorial: a title, a one-line summary and its steps.
+pub struct Tutorial {
+    pub title: &'static str,
+    pub blurb: &'static str,
+    pub steps: &'static [TutorialStep],
+}
+
+const FIRST_STEPS: &[TutorialStep] = &[
     TutorialStep {
         title: "1  Your first constraint diagram",
         text: "The Diagram tab plots, for every requirement, the smallest thrust-to-weight it allows at each wing loading. Each curve is one requirement; vertical lines are wing-loading limits such as stall.",
@@ -70,11 +78,117 @@ pub const STEPS: &[TutorialStep] = &[
     },
 ];
 
+const COMPLIANCE_STEPS: &[TutorialStep] = &[
+    TutorialStep {
+        title: "1  Open an example",
+        text: "Press Open in app on any worked example in the Learn tab (for example the Roskam jet maximum speed one) so there are several requirements to read. Then open the Requirements tab; its Compliance view is the matrix of every requirement at the solved design point.",
+        target: Goto::Requirements,
+        hint: "Done when the Compliance view lists the example's requirements and the heading reads \"N of M met\".",
+    },
+    TutorialStep {
+        title: "2  Find a FAIL and a sizing row",
+        text: "Each row gives the required value, what the design provides, the margin and a status. A row marked Sizing (active) is a requirement that pins the design point; a row marked FAIL is not met. If everything passes, tighten a requirement in the Editor until one fails.",
+        target: Goto::Requirements,
+        hint: "Done when you can point to one Sizing row and, if the design has one, a FAIL row.",
+    },
+    TutorialStep {
+        title: "3  Use the filter chips",
+        text: "The chips above the table narrow it: All, Sizing, Fail, and one chip per source or basis with its count. Tick \"Tightest margin first\" to sort the smallest margin to the top.",
+        target: Goto::Requirements,
+        hint: "Done when only Sizing or only Fail rows are listed.",
+    },
+    TutorialStep {
+        title: "4  Click to scroll to the constraint",
+        text: "Click a requirement name or its source. The app jumps to the Editor, scrolls to that constraint under Constraints and flashes its row, so you can change the number and watch the matrix update.",
+        target: Goto::Editor,
+        hint: "Done when the constraint row flashes in the Editor.",
+    },
+];
+
+const ASSISTANT_STEPS: &[TutorialStep] = &[
+    TutorialStep {
+        title: "1  Open Explain this design",
+        text: "On the Diagram tab, below the plot, open the collapsible \"Explain this design\" panel. It ranks the requirements by how much they shape the sized aircraft and says in words what the diagram shows.",
+        target: Goto::Diagram,
+        hint: "Done when the ranked cards are showing under the plot.",
+    },
+    TutorialStep {
+        title: "2  Read the cost of each requirement",
+        text: "Each card shows an ACTIVE tag or its slack, and a cost in weight per one percent tighter. The costs are finite differences on the real solver: the requirement is tightened and relaxed and the design re-sized. Click a card to highlight its curve on the diagram.",
+        target: Goto::Diagram,
+        hint: "Done when you know which requirement costs the most weight per percent.",
+    },
+    TutorialStep {
+        title: "3  See what moves the design point",
+        text: "Below the cards, \"What pins wing loading\" names the limit on the vertical axis, and \"What would move the design point\" lists the levers (relax a requirement, change CLmax, change the lapse) with the weight each would save.",
+        target: Goto::Diagram,
+        hint: "Done when you can name the first lever and what it would save.",
+    },
+    TutorialStep {
+        title: "4  Try the best lever",
+        text: "Open the Editor, change the requirement or input behind the first lever by about ten percent, and return to the Diagram. The design point and the explanation recompute.",
+        target: Goto::Editor,
+        hint: "Done when the design point has moved and the cards re-ranked.",
+    },
+];
+
+const METHODS_STEPS: &[TutorialStep] = &[
+    TutorialStep {
+        title: "1  Pick the main method",
+        text: "The left panel has a Method list: the textbook whose constraint equations draw the main curves. Start with Raymer on the Diagram tab and note the design point.",
+        target: Goto::Diagram,
+        hint: "Done when the Diagram shows the design point for Raymer.",
+    },
+    TutorialStep {
+        title: "2  Overlay Nicolai and Torenbeek",
+        text: "Under \"Overlay methods on the diagram\" tick Nicolai and Torenbeek. Their curves are drawn on the same axes as the main method, so the spread between textbooks is visible directly.",
+        target: Goto::Diagram,
+        hint: "Done when three sets of curves are drawn.",
+    },
+    TutorialStep {
+        title: "3  Find where they disagree",
+        text: "Look at which constraint curves separate most and where each method puts the lowest allowed thrust loading. A wide gap on one requirement is where the textbooks model the physics differently (for example the drag polar or the energy-height term).",
+        target: Goto::Diagram,
+        hint: "Done when you can name the requirement with the widest spread.",
+    },
+    TutorialStep {
+        title: "4  Check the design point per method",
+        text: "Switch the main method between Raymer, Nicolai and Torenbeek and read the Overview each time: wing loading, thrust loading and takeoff weight change by the method, not by the aircraft.",
+        target: Goto::Overview,
+        hint: "Done when you have noted the design point under each of the three methods.",
+    },
+];
+
+/// All guided tutorials, in display order. The first is the original six-step walkthrough.
+pub const TUTORIALS: &[Tutorial] = &[
+    Tutorial {
+        title: "Your first design",
+        blurb: "Six short steps from your first diagram to an exported report.",
+        steps: FIRST_STEPS,
+    },
+    Tutorial {
+        title: "Reading the compliance matrix",
+        blurb: "Open an example, find a FAIL and a sizing row, filter, and click through to the Editor.",
+        steps: COMPLIANCE_STEPS,
+    },
+    Tutorial {
+        title: "Using the design assistant",
+        blurb: "Explain this design: the cost of each requirement and what moves the design point.",
+        steps: ASSISTANT_STEPS,
+    },
+    Tutorial {
+        title: "Compare textbook methods",
+        blurb: "Overlay Raymer, Nicolai and Torenbeek on one diagram and see where they disagree.",
+        steps: METHODS_STEPS,
+    },
+];
+
 #[derive(Default)]
 pub struct State {
-    /// Active tutorial step, `None` when the tutorial window is closed.
-    pub active: Option<usize>,
-    done: Vec<bool>,
+    /// Active tutorial and step, `None` when the tutorial window is closed.
+    pub active: Option<(usize, usize)>,
+    /// Completed steps per tutorial.
+    done: Vec<Vec<bool>>,
     loaded: bool,
     checks: HashMap<String, Result<Vec<CheckResult>, String>>,
     examples: Vec<Example>,
@@ -84,7 +198,7 @@ fn progress_path() -> Option<PathBuf> {
     crate::help::config_dir().map(|d| d.join("learn_progress"))
 }
 
-fn parse_progress(text: &str, n: usize) -> Vec<bool> {
+fn parse_line(text: &str, n: usize) -> Vec<bool> {
     let mut v = vec![false; n];
     for i in text
         .split(',')
@@ -97,13 +211,28 @@ fn parse_progress(text: &str, n: usize) -> Vec<bool> {
     v
 }
 
-fn format_progress(done: &[bool]) -> String {
+/// One line per tutorial, each a comma-separated list of finished step numbers. The first line is
+/// the original single-tutorial format, so old progress files still load.
+fn parse_progress(text: &str) -> Vec<Vec<bool>> {
+    let mut lines = text.lines();
+    TUTORIALS
+        .iter()
+        .map(|t| parse_line(lines.next().unwrap_or(""), t.steps.len()))
+        .collect()
+}
+
+fn format_progress(done: &[Vec<bool>]) -> String {
     done.iter()
-        .enumerate()
-        .filter(|(_, d)| **d)
-        .map(|(i, _)| i.to_string())
+        .map(|d| {
+            d.iter()
+                .enumerate()
+                .filter(|(_, d)| **d)
+                .map(|(i, _)| i.to_string())
+                .collect::<Vec<_>>()
+                .join(",")
+        })
         .collect::<Vec<_>>()
-        .join(",")
+        .join("\n")
 }
 
 impl State {
@@ -116,7 +245,7 @@ impl State {
         let text = progress_path()
             .and_then(|p| std::fs::read_to_string(p).ok())
             .unwrap_or_default();
-        self.done = parse_progress(&text, STEPS.len());
+        self.done = parse_progress(&text);
         for e in &self.examples {
             self.checks.insert(e.id.clone(), e.compare());
         }
@@ -131,12 +260,12 @@ impl State {
         }
     }
 
-    fn first_open(&self) -> usize {
-        self.done.iter().position(|d| !d).unwrap_or(0)
+    fn first_open(&self, t: usize) -> usize {
+        self.done[t].iter().position(|d| !d).unwrap_or(0)
     }
 
-    pub fn completed(&self) -> usize {
-        self.done.iter().filter(|d| **d).count()
+    pub fn completed(&self, t: usize) -> usize {
+        self.done[t].iter().filter(|d| **d).count()
     }
 }
 
@@ -146,28 +275,37 @@ pub fn show(state: &mut State, ui: &mut egui::Ui) -> Option<Action> {
     let mut action = None;
     let p = theme::pal(ui.ctx());
     egui::ScrollArea::vertical().show(ui, |ui| {
-        theme::card_frame(ui.ctx()).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            theme::card_title(ui, "Guided tutorial");
-            ui.label(format!(
-                "Six short steps from your first diagram to an exported report. {} of {} done.",
-                state.completed(),
-                STEPS.len()
-            ));
-            ui.add(egui::ProgressBar::new(state.completed() as f32 / STEPS.len() as f32).desired_width(260.0));
-            ui.horizontal(|ui| {
-                let label = if state.completed() == 0 { "Start tutorial" } else { "Continue" };
-                if ui.button(label).clicked() {
-                    let s = state.first_open();
-                    state.active = Some(s);
-                    action = Some(Action::Goto(STEPS[s].target));
-                }
-                if state.completed() > 0 && ui.button("Reset progress").clicked() {
-                    state.done = vec![false; STEPS.len()];
-                    state.save();
-                }
+        ui.label(RichText::new("Guided tutorials").heading());
+        ui.add_space(4.0);
+        for (ti, t) in TUTORIALS.iter().enumerate() {
+            theme::card_frame(ui.ctx()).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                theme::card_title(ui, t.title);
+                ui.label(format!(
+                    "{} {} of {} done.",
+                    t.blurb,
+                    state.completed(ti),
+                    t.steps.len()
+                ));
+                ui.add(
+                    egui::ProgressBar::new(state.completed(ti) as f32 / t.steps.len() as f32)
+                        .desired_width(260.0),
+                );
+                ui.horizontal(|ui| {
+                    let label = if state.completed(ti) == 0 { "Start tutorial" } else { "Continue" };
+                    if ui.button(label).clicked() {
+                        let s = state.first_open(ti);
+                        state.active = Some((ti, s));
+                        action = Some(Action::Goto(t.steps[s].target));
+                    }
+                    if state.completed(ti) > 0 && ui.button("Reset progress").clicked() {
+                        state.done[ti] = vec![false; t.steps.len()];
+                        state.save();
+                    }
+                });
             });
-        });
+            ui.add_space(6.0);
+        }
         ui.add_space(10.0);
         ui.label(RichText::new("Worked textbook examples").heading());
         ui.label(
@@ -233,9 +371,11 @@ pub fn show(state: &mut State, ui: &mut egui::Ui) -> Option<Action> {
 /// `here` is the tab the user is on now (`None` for tabs a step cannot target).
 pub fn show_tutorial(ctx: &egui::Context, state: &mut State, here: Option<Goto>) -> Option<Action> {
     state.ensure();
-    let step = state.active?;
-    let n = STEPS.len();
-    let s = &STEPS[step.min(n - 1)];
+    let (ti, step) = state.active?;
+    let steps = TUTORIALS[ti].steps;
+    let n = steps.len();
+    let step = step.min(n - 1);
+    let s = &steps[step];
     let mut action = None;
     let mut close = false;
     let mut finish = false;
@@ -246,6 +386,7 @@ pub fn show_tutorial(ctx: &egui::Context, state: &mut State, here: Option<Goto>)
         .resizable(false)
         .fixed_size([340.0, 0.0])
         .show(ctx, |ui| {
+            ui.label(RichText::new(TUTORIALS[ti].title).small().weak());
             ui.label(RichText::new(s.title).heading());
             ui.label(
                 RichText::new(format!("Step {} of {n}", step + 1))
@@ -276,8 +417,8 @@ pub fn show_tutorial(ctx: &egui::Context, state: &mut State, here: Option<Goto>)
                     .add_enabled(step > 0, egui::Button::new("Back"))
                     .clicked()
                 {
-                    state.active = Some(step - 1);
-                    action = Some(Action::Goto(STEPS[step - 1].target));
+                    state.active = Some((ti, step - 1));
+                    action = Some(Action::Goto(steps[step - 1].target));
                 }
                 if ui.button("Close").clicked() {
                     close = true;
@@ -285,13 +426,13 @@ pub fn show_tutorial(ctx: &egui::Context, state: &mut State, here: Option<Goto>)
             });
         });
     if finish {
-        state.done[step] = true;
+        state.done[ti][step] = true;
         state.save();
         if step + 1 >= n {
             state.active = None;
         } else {
-            state.active = Some(step + 1);
-            action = Some(Action::Goto(STEPS[step + 1].target));
+            state.active = Some((ti, step + 1));
+            action = Some(Action::Goto(steps[step + 1].target));
         }
     }
     if close {
@@ -306,16 +447,41 @@ mod tests {
 
     #[test]
     fn progress_round_trips_and_ignores_junk() {
-        let d = parse_progress("0, 2,9,x", 6);
-        assert_eq!(d, vec![true, false, true, false, false, false]);
-        assert_eq!(format_progress(&d), "0,2");
+        let d = parse_progress("0, 2,9,x\n1\n\n3,0");
+        assert_eq!(d[0], vec![true, false, true, false, false, false]);
+        assert_eq!(d[1], vec![false, true, false, false]);
+        assert_eq!(d[2], vec![false; 4]);
+        assert_eq!(d[3], vec![true, false, false, true]);
+        assert_eq!(format_progress(&d), "0,2\n1\n\n0,3");
+        // An old single-line file still loads into the first tutorial.
+        assert_eq!(parse_progress("1,2")[0][1], true);
     }
 
     #[test]
     fn every_step_has_text_and_hint() {
-        for s in STEPS {
-            assert!(!s.text.is_empty() && !s.hint.is_empty());
+        assert_eq!(TUTORIALS.len(), 4);
+        assert_eq!(TUTORIALS[0].steps.len(), 6);
+        for t in TUTORIALS {
+            assert!(!t.title.is_empty() && !t.blurb.is_empty() && !t.steps.is_empty());
+            for s in t.steps {
+                assert!(!s.title.is_empty() && !s.text.is_empty() && !s.hint.is_empty());
+            }
         }
-        assert_eq!(STEPS.len(), 6);
+    }
+
+    #[test]
+    fn every_step_target_is_a_real_tab() {
+        for t in TUTORIALS {
+            for s in t.steps {
+                assert!(
+                    crate::Tab::ALL
+                        .iter()
+                        .any(|(t, _)| *t == crate::goto_tab(s.target)),
+                    "{}: {} targets a tab that does not exist",
+                    t.title,
+                    s.title
+                );
+            }
+        }
     }
 }

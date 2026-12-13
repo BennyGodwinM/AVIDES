@@ -94,6 +94,19 @@ enum Tab {
     Versions,
 }
 
+/// The app tab a tutorial step points at.
+fn goto_tab(g: tab_learn::Goto) -> Tab {
+    use tab_learn::Goto;
+    match g {
+        Goto::Overview => Tab::Overview,
+        Goto::Editor => Tab::Editor,
+        Goto::Requirements => Tab::Requirements,
+        Goto::Diagram => Tab::Diagram,
+        Goto::Optimizer => Tab::Optimizer,
+        Goto::Report => Tab::Report,
+    }
+}
+
 impl Tab {
     const ALL: [(Tab, &'static str); 17] = [
         (Tab::Overview, "Overview"),
@@ -901,16 +914,10 @@ impl App {
 
 impl App {
     fn learn_action(&mut self, a: tab_learn::Action, now: f64) {
-        use tab_learn::{Action, Goto};
+        use tab_learn::Action;
         match a {
             Action::Goto(g) => {
-                let t = match g {
-                    Goto::Overview => Tab::Overview,
-                    Goto::Editor => Tab::Editor,
-                    Goto::Diagram => Tab::Diagram,
-                    Goto::Optimizer => Tab::Optimizer,
-                    Goto::Report => Tab::Report,
-                };
+                let t = goto_tab(g);
                 self.goto(t, now);
             }
             Action::Open(id) => match acd_core::learn::find(&id).map(|e| (e.load_project(), e)) {
@@ -1410,6 +1417,7 @@ impl eframe::App for App {
         let here = match self.tab {
             Tab::Overview => Some(tab_learn::Goto::Overview),
             Tab::Editor => Some(tab_learn::Goto::Editor),
+            Tab::Requirements => Some(tab_learn::Goto::Requirements),
             Tab::Diagram => Some(tab_learn::Goto::Diagram),
             Tab::Optimizer => Some(tab_learn::Goto::Optimizer),
             Tab::Report => Some(tab_learn::Goto::Report),
