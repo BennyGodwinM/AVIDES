@@ -18,6 +18,8 @@ use acd_opt::slsqp::{minimize_with, Eval, Grad, Options, Problem, Status};
 use serde_json::{json, Value};
 use web_time::Instant;
 
+mod analysis;
+
 const KNOWN: [&str; 7] = [
     "takeoff_weight",
     "empty_weight",
@@ -169,6 +171,10 @@ struct Sizing<'a> {
     ws_ref: f64,
     ws_hi: f64,
     ws_cap: f64,
+    /// Constraint that sets `ws_cap` (a lift-coefficient or max-loading limit).
+    cap_name: Option<String>,
+    /// Largest W/S at which every constraint still has a solution (infinite if none stops).
+    ws_clamp: f64,
     n_g: usize,
     dvs: Vec<Dv>,
     /// Epsilon constraint for Pareto fronts: objective `.0` (scaled by its reference) must stay below `.1`.
@@ -182,7 +188,38 @@ struct Sizing<'a> {
 impl<'a> Sizing<'a> {
     fn build(p: &'a Project, w: Vec<(&'static str, f64)>) -> Result<Sizing<'a>, MdoError> {
         let res = p.resolve();
-        let (ws_cap, _) = max_wing_loading(p.method, &res.constraints, &res.aero, &p.propulsion);
+        let (mut ws_cap, mut cap_name) =
+            max_wing_loading(p.method, &res.constraints, &res.aero, &p.propulsion);
+        // Constraints with no solution above some W/S (a lift-coefficient limit such as the turn)
+        // are wing-loading limits too: find where they stop and cap W/S there, as OpenMDAO does.
+        let mut ws_clamp = f64::INFINITY;
+        let top = p.sweep.ws_max.0.min(ws_cap);
+        let lo0 = p.sweep.ws_min.0;
+        for c in &res.constraints {
+            let ok = |w: f64| {
+                !matches!(
+                    acd_core::methods::evaluate(p.method, c, &res.aero, &p.propulsion, w),
+                    acd_core::constraints::Limit::Impossible
+                )
+            };
+            if !ok(lo0) || ok(top) {
+                continue;
+            }
+            let (mut a, mut b) = (lo0, top);
+            for _ in 0..200 {
+                let m = 0.5 * (a + b);
+                if ok(m) {
+                    a = m;
+                } else {
+                    b = m;
+                }
+            }
+            if a < ws_cap {
+                ws_cap = a;
+                cap_name = Some(c.name.clone());
+            }
+            ws_clamp = ws_clamp.min(a);
+        }
         Ok(Sizing {
             p,
             res,
@@ -192,6 +229,8 @@ impl<'a> Sizing<'a> {
             ws_ref: 1.0,
             ws_hi: p.sweep.ws_max.0.min(ws_cap).max(p.sweep.ws_min.0 * 1.0001),
             ws_cap,
+            cap_name,
+            ws_clamp,
             n_g: 0,
             dvs: vec![],
             cap: None,
@@ -243,7 +282,7 @@ impl Sizing<'_> {
             &r.constraints,
             &r.aero,
             &p.propulsion,
-            ws,
+            ws.min(self.ws_clamp),
         ));
         for (_, v) in &b.per_constraint {
             margins.push(match v {
@@ -374,7 +413,7 @@ impl Problem for Sizing<'_> {
     }
     fn grad(&mut self, x: &[f64]) -> Grad {
         let this: &Sizing = self;
-        let j = acd_opt::fd::jacobian(|x: &[f64]| this.eval_all(x), x, 1e-4);
+        let j = acd_opt::fd::jacobian(|x: &[f64]| this.eval_all(x), x, 2e-5);
         Grad {
             df: j[0].clone(),
             dg: j[1..].to_vec(),
@@ -597,14 +636,9 @@ pub fn run_native(
     fin.refs = prob.refs.clone();
     fin.loading_ref = prob.loading_ref;
     fin.ws_ref = prob.ws_ref;
-    let prob = fin;
-    let cap_driver = max_wing_loading(
-        p.method,
-        &prob.res.constraints,
-        &prob.res.aero,
-        &p.propulsion,
-    )
-    .1;
+    let solved = std::mem::replace(&mut prob, fin);
+    let prob = &prob;
+    let cap_driver = solved.cap_name.clone();
     let dv_out: Vec<Value> = dvs
         .iter()
         .zip(&out.x[2..])
@@ -616,7 +650,7 @@ pub fn run_native(
         .ok_or_else(|| MdoError::Engine("weight closure diverged at the optimum".into()))?;
     let vals = prob.objective_values(&s, ws, loading);
     let objective = prob.blend(&vals);
-    let names: Vec<String> = {
+    let (names, required): (Vec<String>, Vec<Option<f64>>) = {
         let r = &prob.res;
         let b = r.layout.apply_floor(boundary(
             p.method,
@@ -625,8 +659,20 @@ pub fn run_native(
             &p.propulsion,
             ws,
         ));
-        b.per_constraint.into_iter().map(|(n, _)| n).collect()
+        b.per_constraint.into_iter().unzip()
     };
+    let want = |k: &str| opts.get(k).and_then(Value::as_bool).unwrap_or(true);
+    let ana = analysis::analyse(&analysis::Inputs {
+        prob: &solved,
+        x: &out.x,
+        g: &out.g,
+        names: &names,
+        ws_cap: solved.ws_cap,
+        cap_driver: cap_driver.clone(),
+        required: &required,
+        sensitivities: want("sensitivities"),
+        check: want("check_totals"),
+    });
     let mut active = Vec::new();
     for (i, n) in names.iter().enumerate() {
         if out.g[i] > -1e-6 {
@@ -638,7 +684,7 @@ pub fn run_native(
         active.push(json!({"name": cap_driver.clone().unwrap_or_else(|| "wing loading".into()), "kind": "max_wing_loading", "multiplier": out.lambda_g[k]}));
     }
     let feasible = out.violation < 1e-6;
-    let status = if feasible && out.status == Status::Converged {
+    let status = if feasible && out.status == Status::Converged && ana.kkt_satisfied {
         "optimal"
     } else if feasible {
         "feasible"
@@ -652,13 +698,18 @@ pub fn run_native(
         "wing_area": s.w0 * G0 / ws, "installed": loading * s.w0 * G0, "objective": objective * 1.0,
     });
     let secs = t0.elapsed().as_secs_f64();
-    Ok(json!({
+    let mut result = json!({
         "engine": "native",
         "status": status,
         "optimizer": "SLSQP (native Rust)",
         "design": design,
         "objective": {"blend": objective, "values": prob.w.iter().zip(&vals).map(|((k, w), v)| json!({"name": k, "weight": w, "value": v})).collect::<Vec<_>>()},
         "active": active,
+        "constraints": ana.constraints,
+        "kkt": ana.kkt,
+        "objective_scale": ana.objective_scale,
+        "loading_ref": prob.loading_ref,
+        "sensitivities": ana.sensitivities.unwrap_or(json!([])),
         "parametric": study_out,
         "pareto": front.map(|((a, b, _), pts)| json!({"objectives": [a, b], "points": pts})),
         "design_variables": dv_out,
@@ -671,7 +722,11 @@ pub fn run_native(
             "native SLSQP: {status} after {} iterations ({:.0} ms)\n  W/S = {ws:.2} N/m2, loading = {loading:.4}, W0 = {:.1} kg, wing area = {:.2} m2",
             out.iterations, secs * 1e3, s.w0, s.w0 * G0 / ws
         ),
-    }))
+    });
+    if let Some(d) = ana.derivative_check {
+        result["derivative_check"] = d;
+    }
+    Ok(result)
 }
 
 fn parse_pareto(opts: &Value) -> Result<Option<(&'static str, &'static str, usize)>, String> {
