@@ -45,7 +45,33 @@ def _leave(code: int, live: bool) -> int:
     return code
 
 
+def _robust_main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="acd_mdo robust", description="Robust design from the project's [uncertainty] table")
+    ap.add_argument("project")
+    ap.add_argument("--samples", type=int)
+    ap.add_argument("--seed", type=int)
+    ap.add_argument("--reliability", type=float)
+    ap.add_argument("--no-polish", action="store_true", help="skip the OpenMDAO SLSQP polish of the sample-average answer")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    warnings.simplefilter("ignore")
+    from . import robust
+    from .project import ProjectError, load
+
+    try:
+        p, _ = load(a.project)
+        r = robust.find(p, a.samples, a.seed, a.reliability, polish=not a.no_polish)
+    except (ProjectError, OSError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(r, indent=2) if a.json else robust.summary(r))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if args and args[0] == "robust":
+        return _robust_main(args[1:])
     ap = argparse.ArgumentParser(prog="acd_mdo", description="OpenMDAO optimization for acd project files")
     ap.add_argument("project", nargs="?", help="project .toml (or a bridge request .json)")
     ap.add_argument("--stdin", action="store_true", help="read a JSON request from stdin, write JSON to stdout")
@@ -59,7 +85,7 @@ def main(argv: list[str] | None = None) -> int:
         help="with --stdin: first line is the request, then stream ACD-PROGRESS events on stderr; 'cancel' on stdin stops the run",
     )
     ap.add_argument("--version", action="store_true", help="print engine and library versions as JSON")
-    a = ap.parse_args(argv)
+    a = ap.parse_args(args)
     warnings.simplefilter("ignore")
     # Windows consoles default to a legacy code page (cp1252) that cannot print λ, ² or ≤.
     for stream in (sys.stdout, sys.stderr):

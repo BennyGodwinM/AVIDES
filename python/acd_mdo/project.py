@@ -576,6 +576,8 @@ def normalise(raw: dict) -> dict:
     sweep["n_loading"] = int(sw.get("n_loading", 120))
     sweep["loading_max"] = None if sw.get("loading_max") is None else float(sw["loading_max"])
     p["sweep"] = sweep
+    if raw.get("uncertainty") is not None:
+        p["uncertainty"] = raw["uncertainty"]  # raw table; typed and validated by acd_mdo.robust
     return p
 
 
