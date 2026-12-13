@@ -66,6 +66,9 @@ pub struct Project {
     /// Optional Tier 2 component weight buildup, reported next to the sized result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component_weights: Option<crate::component_weights::ComponentWeights>,
+    /// Optional propulsion integration first look (report-only; `acd install`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub installation: Option<crate::propulsion_install::Installation>,
     /// Optional flight-loads inputs (V-n diagram); report-only, never affects sizing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loads: Option<crate::loads::LoadsSpec>,
@@ -197,6 +200,7 @@ impl Project {
                 "stability",
                 "aero_buildup",
                 "aero_cfd",
+                "installation",
                 "loads",
                 "survivability",
                 "stores",
@@ -211,6 +215,9 @@ impl Project {
         }
         let p: Project = toml::from_str(text)?;
         p.validate()?;
+        if let Some(i) = &p.installation {
+            i.check().map_err(ProjectError::Invalid)?;
+        }
         if let Some(cw) = &p.component_weights {
             cw.check().map_err(ProjectError::Invalid)?;
         }
@@ -240,6 +247,9 @@ impl Project {
         if !self.constraints.iter().any(|c| c.enabled) {
             return bad("at least one enabled constraint is required");
         }
+        if !(self.sweep.ws_min.0.is_finite() && self.sweep.ws_max.0.is_finite()) {
+            return bad("sweep.ws_min and ws_max must be finite numbers");
+        }
         if self.sweep.ws_min.0 <= 0.0 || self.sweep.ws_max.0 <= self.sweep.ws_min.0 {
             return bad("sweep needs 0 < ws_min < ws_max");
         }
@@ -248,6 +258,17 @@ impl Project {
         }
         if self.aero.k1 <= 0.0 || self.aero.cd0 <= 0.0 {
             return bad("aero.cd0 and aero.k1 must be positive");
+        }
+        if !(self.aero.cd0.is_finite() && self.aero.k1.is_finite()) {
+            return bad("aero.cd0 and aero.k1 must be finite numbers");
+        }
+        if !(self.masses.payload.0.is_finite()
+            && self.masses.engine_specific.is_finite()
+            && self.masses.wing_mass_per_area.is_finite())
+        {
+            return bad(
+                "masses.payload, engine_specific and wing_mass_per_area must be finite numbers",
+            );
         }
         if !(self.masses.payload.0 > 0.0) {
             return bad("masses.payload must be positive");

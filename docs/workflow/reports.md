@@ -107,3 +107,17 @@ d = s["design"]
 plt.plot([d["ws"]], [d["loading"]], "o")
 plt.show()
 ```
+
+## Compliance matrix
+
+The PDF buildup, the HTML report and the Excel workbook (sheet "Compliance") carry a
+compliance matrix. Each enabled requirement is listed with its source (for example
+"MIL-STD-3013 3.2.8 (PDF p. 28)" or "FAR 25.121") and its basis (spec, derived, book,
+program, regulation or user). It is checked against the solved design point:
+
+- **Required** is the thrust or power loading the requirement demands at the design wing
+  loading, or the wing-loading ceiling in N/m² for stall and landing limits.
+- **Provided** is the installed loading, or the design W/S.
+- **Margin** is provided over required, minus one. A requirement within 0.5 % of zero margin
+  is marked "pass (sizing)": it is one of the requirements that sizes the design.
+- **FAIL** appears when a requirement cannot be met at the design point.
