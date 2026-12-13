@@ -45,21 +45,27 @@ Sliders never clamp: a typed value outside the travel is kept.
 |---|---|
 | Ctrl+Z, Ctrl+Y | Undo, redo an edit |
 
-## Keyboard (everywhere)
+## Application shortcuts
 
-On macOS use Cmd in place of Ctrl.
+Cmd on macOS, Ctrl on Windows and Linux. On macOS every item is also in the native menu bar.
 
 | Keys | Effect |
 |---|---|
-| Ctrl+O, Ctrl+S | Open a project, save the project |
-| Ctrl+B | Show or hide the sidebar |
-| Ctrl+1 to Ctrl+9, Ctrl+0 | Jump to the first to tenth tab |
+| Cmd+O | Open a project |
+| Cmd+S, Cmd+Shift+S (macOS menu) | Save, Save As |
+| Cmd+E (macOS menu) | Export report (opens the Reports tab) |
+| Cmd+B | Show or hide the sidebar |
+| Cmd+Shift+L (macOS menu) | Switch dark and light theme |
+| Cmd+1 ... Cmd+9, Cmd+0 | Open tab 1 to 10 |
+| Cmd+Q, Cmd+W (macOS) | Quit, close the window |
+
+Dropping a `.toml` project file on the window opens it. Without a saved choice the theme follows the system appearance.
 
 Settings and presets live in `~/Library/Application Support/acd` on macOS. Set `ACD_UI_SHOT_DIR` together with `ACD_UI_SELFTEST=1` to save a PNG of every tab.
 
 ## Startup
 
-The first argument selects the opening tab: `acd-ui overview|editor|diagram|surface|buildup|pareto|mdo|requirements|tools|report`.
+The first argument is either a project file (`acd-ui path/to/project.toml`) or selects the opening tab: `acd-ui overview|editor|diagram|surface|buildup|pareto|mdo|requirements|tools|report`.
 
 | Environment variable | Effect |
 |---|---|
