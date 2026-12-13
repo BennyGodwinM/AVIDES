@@ -45,7 +45,6 @@ def _leave(code: int, live: bool) -> int:
     return code
 
 
-<<<<<<< HEAD
 def _vtol(a) -> int:
     from dataclasses import asdict
 
@@ -68,7 +67,8 @@ def _vtol(a) -> int:
         return 2
     print(json.dumps(out, indent=2))
     return 0
-=======
+
+
 _STDIN_CACHE: list = []
 
 
@@ -118,7 +118,6 @@ def _run_tool(a) -> int:
         else:
             print(f"error: {e}", file=sys.stderr)
         return 2
->>>>>>> origin/main
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -137,7 +136,6 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="with --stdin: first line is the request, then stream ACD-PROGRESS events on stderr; 'cancel' on stdin stops the run",
     )
-<<<<<<< HEAD
     ap.add_argument(
         "--vtol", action="store_true", help="treat PROJECT as a vertical-lift project (examples-vtol/*.toml): size it, or with --optimize minimise gross mass"
     )
@@ -147,10 +145,9 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="with --vtol: OpenMDAO minimisation of gross mass over disk loading, wing loading, figure of merit and tip speed",
     )
-=======
+
     ap.add_argument("--tool", metavar="NAME", help="run an analysis tool (oas) on the sized project instead of the optimizer")
     ap.add_argument("--tools", action="store_true", help="list the analysis tools and whether their Python packages are installed (JSON)")
->>>>>>> origin/main
     ap.add_argument("--version", action="store_true", help="print engine and library versions as JSON")
     a = ap.parse_args(argv)
     warnings.simplefilter("ignore")
@@ -179,16 +176,14 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
-<<<<<<< HEAD
     if a.vtol:
         return _vtol(a)
-=======
+
     if a.tools:
         from . import analysis
 
         print(json.dumps(analysis.available()))
         return 0
->>>>>>> origin/main
 
     from .optimize import MdoError, run
     from .project import ProjectError, load, request
