@@ -38,7 +38,10 @@ aft from the nose, $y$ to starboard and $z$ up) and a **report**:
 * notes: every rule that fired and every check that failed.
 
 Read the notes first. A design with a failed gear check or an unreachable static margin still produces
-geometry, but the note tells you it is not a design to trust.
+geometry, but the note tells you it is not a design to trust. Before it gives up on the static margin the design pass
+reduces the front surface of a canard or tandem, or stretches the fuselage, and says so in a note. A gear row that no
+tricycle placement can pass (a CG range too wide for the fuselage, or a tall gear under a large propeller) is marked
+*infeasible* with the numbers behind it, not just failed.
 
 ## The stages
 

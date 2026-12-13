@@ -389,7 +389,7 @@ The rows and limits (the printed rules are Raymer's; the others are **rules of t
 * Propeller and rotor tips: 0.18 m (7 in) static, with the nose strut bottomed and at rotation (Raymer ch. 11 p. 343:
   "tricycle landing gear aircraft require 7 in. of propeller ground clearance ... determined with the nose gear strut
   compressed and the main gear struts fully extended"), 0.23 m (9 in) for a taildragger (Raymer ch. 11 p. 340) and for
-  a pusher at every attitude (Raymer ch. 10 p. 312). A flat tire or bottomed struts need 0.05 m (2 in); that value is a
+  a pusher at every attitude (Raymer ch. 10 p. 314). A flat tire or bottomed struts need 0.05 m (2 in); that value is a
   rule of thumb in the spirit of FAR 23.925 and 25.925 (not checked against the regulation text here). A tilting rotor
   is checked in the landing (hover) position.
 * Wingtips and lifting surfaces: no strike in a roll at the class bank angle, with the nose up at rotation (Raymer ch. 11
@@ -414,8 +414,31 @@ the nose load at the forward CG; widen the track (up to 60 %, and not past half 
 lateral rows and for the roll clearances once the struts are at their limit. What changed is listed under `fixes` and in the
 notes. The passes of the wing position and the gear iterate together, so the static margin keeps its target with the fixed
 gear. What cannot be fixed within the bounds stays a failed row. Textbook limits can conflict: with a wide CG range or a
-tall gear (a large propeller) the 20 % nose load and the 15 deg tipback angle cannot both hold, and the table shows which one
-fails. Flaps, control surfaces, stores and external tanks are not modelled, and the tire contact point is not moved when the
+tall gear (a large propeller) the 20 % nose load and the 15 deg tipback angle cannot both hold. Then the nose gear goes
+as far forward as the fuselage allows (0.5 m behind the nose tip, an engineering choice) and the main gear as far forward
+as the 5 % nose load at the aft CG (the fix aims at 6 %) and the tipback angle allow, which gives the smallest forward nose
+load. If that still is over 20 %, the row stays a failure, is marked **infeasible** (`infeasible` in the JSON, "infeasible"
+in the markdown and the Layout tab) and a note gives the numbers: the 20 % limit needs a wheelbase of at least the CG range
+divided by 0.15 ($20\,\% - 5\,\%$ of the weight), or main gear that the tipback angle does not allow. The remedy is a
+narrower CG range (payload and fuel placement) or another gear arrangement, not a looser limit. Of the library examples,
+the bomber (`class_bomber`), the blended wing body (`layout_blended_wing_body`) and the two examples with a large
+propeller on a low hub (`class_uas_male`, `turboprop_trainer`) end this way.
+
+The tipback row uses the larger of 15 deg and the takeoff rotation angle (12 or 14 deg, a rule of thumb) as its limit.
+Raymer (ch. 11 p. 343) compares the angle from the main wheel to the CG with the "tipback angle or 15 deg, whichever is
+larger", where his tipback angle is the nose-up attitude at which the tail touches the ground with the strut extended
+(the tail strike angle of the table); the rotation angle used here is a looser stand-in for it, and the tail strike
+row separately requires the tail to clear the ground at the rotation angle.
+
+### Static margin and the gear
+
+The wing position is found by bisection so that the aft-CG static margin reaches its target. If it cannot (the CG is too
+far aft for the neutral point at the wing's limit) the design pass changes one more free parameter and says so in the
+notes: for a canard or tandem layout it reduces the front surface's share of the wing area (class-table 20 % canard, 50 %
+tandem; lower limit 10 %, an engineering choice) to the largest value that reaches the margin and also passes the gear
+table; then, for every layout with an aft tail, it stretches the fuselage (the tail arm) up to three times the class-table
+length (the airplane of `solar_hale_uav` has a wing chord of 3.5 m on a 5.5 m statistical fuselage, which leaves no tail
+arm). If nothing reaches the target the class-table design is kept with a note. Flaps, control surfaces, stores and external tanks are not modelled, and the tire contact point is not moved when the
 airframe pitches or rolls.
 
 ## Assumptions and known limits

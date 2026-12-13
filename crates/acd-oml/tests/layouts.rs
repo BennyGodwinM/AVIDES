@@ -82,8 +82,10 @@ fn blended_wing_body() {
     assert!(fus.volume() > 230.0, "{}", fus.volume());
     let g = &d.report.gear;
     assert!(g.overturn_deg <= 63.0 && g.tipback_deg >= 15.0, "{g:?}");
+    // Raymer's window is 5 % to 20 %. The CG range is too wide for it, so the gear is placed for the
+    // smallest forward load (the aft-CG load sits near its 5 % limit) and the forward row is infeasible.
     assert!(
-        g.nose_load_aft_cg > 0.08 && g.nose_load_aft_cg < 0.20,
+        g.nose_load_aft_cg > 0.05 && g.nose_load_aft_cg < 0.20,
         "{g:?}"
     );
     // Fins at the tips.
