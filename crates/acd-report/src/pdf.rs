@@ -602,7 +602,7 @@ fn title_band(pg: &mut Page, r: &ReportInput, kind: &str) {
         8.5,
         Rgb::hex(0xc8d4e6),
     );
-    pg.text_right(pg.w - MX, 28.0, "acd", Font::Bold, 11.0, WHITE);
+    pg.text_right(pg.w - MX, 28.0, "AVIDES", Font::Bold, 11.0, WHITE);
     pg.text_right(
         pg.w - MX,
         45.0,
@@ -633,7 +633,7 @@ pub(crate) fn footer(doc: &mut Doc, label: &str) {
         p.text(
             MX,
             y,
-            &format!("acd {}  |  {label}", env!("CARGO_PKG_VERSION")),
+            &format!("AVIDES {}  |  {label}", env!("CARGO_PKG_VERSION")),
             Font::Regular,
             7.0,
             MUTED,
