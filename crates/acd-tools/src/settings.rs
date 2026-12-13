@@ -44,6 +44,9 @@ pub struct ToolConfig {
     pub extra_args: Vec<String>,
     /// Extra log-scanning rules.
     pub scan: Vec<ScanRule>,
+    /// Second program a tool needs besides its solver (SU2: the Gmsh mesher). A file or a
+    /// directory; empty means search PATH.
+    pub helper_path: Option<PathBuf>,
 }
 
 impl Default for ToolConfig {
@@ -56,6 +59,39 @@ impl Default for ToolConfig {
             commands: vec![],
             extra_args: vec![],
             scan: vec![],
+            helper_path: None,
+        }
+    }
+}
+
+/// CFD run options (used by the SU2 hook).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct CfdOptions {
+    /// Freestream Mach number. Zero: derive from the model's speed and altitude.
+    pub mach: f64,
+    /// Angles of attack (deg) of the polar sweep; one SU2 run each (3 or more fit a polar).
+    pub alphas_deg: Vec<f64>,
+    /// Maximum solver iterations per angle of attack.
+    pub iterations: u32,
+    /// Surface elements along the mean chord (mesh fineness).
+    pub chord_elements: u32,
+    /// Farfield distance in mean chords.
+    pub farfield_chords: f64,
+    /// Add an estimated skin-friction drag (flat plate with form factor) to the inviscid
+    /// pressure drag, because the Euler solution has no boundary layer.
+    pub add_friction: bool,
+}
+
+impl Default for CfdOptions {
+    fn default() -> Self {
+        CfdOptions {
+            mach: 0.0,
+            alphas_deg: vec![0.0, 2.0, 4.0],
+            iterations: 400,
+            chord_elements: 24,
+            farfield_chords: 15.0,
+            add_friction: true,
         }
     }
 }
@@ -115,6 +151,8 @@ pub struct ToolSettings {
     pub mbdyn: ToolConfig,
     pub mystran: ToolConfig,
     pub calculix: ToolConfig,
+    pub su2: ToolConfig,
+    pub cfd: CfdOptions,
     pub inputs: ModelInputs,
     /// Parent of the per-run work directories (default: the system temp directory).
     pub work_root: Option<PathBuf>,
@@ -131,6 +169,7 @@ impl ToolSettings {
             ToolId::Mbdyn => &self.mbdyn,
             ToolId::Mystran => &self.mystran,
             ToolId::Calculix => &self.calculix,
+            ToolId::Su2 => &self.su2,
         }
     }
     pub fn config_mut(&mut self, id: ToolId) -> &mut ToolConfig {
@@ -140,6 +179,7 @@ impl ToolSettings {
             ToolId::Mbdyn => &mut self.mbdyn,
             ToolId::Mystran => &mut self.mystran,
             ToolId::Calculix => &mut self.calculix,
+            ToolId::Su2 => &mut self.su2,
         }
     }
 

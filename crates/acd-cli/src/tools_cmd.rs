@@ -23,7 +23,7 @@ enum ToolsCmd {
     },
     /// Size the project, build the tool's input deck and run it.
     Run {
-        /// aswing, dust, mbdyn, mystran or calculix
+        /// aswing, dust, mbdyn, mystran, calculix or su2
         tool: String,
         project: PathBuf,
         /// Write the deck(s) into this directory and exit without running anything.

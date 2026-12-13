@@ -1,0 +1,662 @@
+//! SU2 (Stanford University Unstructured, LGPL): open-source CFD suite, run as an external
+//! program only (no SU2 code is copied or linked).
+//!
+//! Pipeline: the sizing result becomes a half-wing (tapered, swept, NACA 00xx section, symmetry
+//! plane at y = 0) built and meshed by **Gmsh** (`wing.geo`, tetrahedra, `wing.su2`); one
+//! `SU2_CFD` Euler run per angle of attack of the polar sweep (`wing_aXX.cfg`); the last row of
+//! each `history_aXX.csv` gives CL, CD and CMy; a polar CD = CD0 + k CL^2 is fitted, optionally
+//! with an estimated skin-friction drag added (Euler has no boundary layer).
+//!
+//! Verification level: Partial. The configuration options follow the SU2 v8 option names and
+//! the history columns follow its CSV output, but this build could not run a real `SU2_CFD`
+//! (not installable in the build container); the Gmsh half was run for real. Tests use a fake
+//! solver that writes a history file in SU2's format.
+
+use crate::error::ToolError;
+use crate::model::isa_density;
+use crate::result::ToolResult;
+use crate::settings::CfdOptions;
+use crate::tool::{Deck, Program, Step, Tool, Verification};
+use crate::{AircraftModel, ToolConfig, ToolId};
+use std::fmt::Write;
+use std::path::Path;
+
+pub struct Su2;
+pub const GEO: &str = "wing.geo";
+pub const MESH: &str = "wing.su2";
+
+/// Gas constant of air (J/kg/K) and ratio of specific heats.
+const R_AIR: f64 = 287.052_87;
+const GAMMA: f64 = 1.4;
+
+impl Tool for Su2 {
+    fn id(&self) -> ToolId {
+        ToolId::Su2
+    }
+    fn executable_names(&self) -> &'static [&'static str] {
+        &["SU2_CFD", "su2_cfd"]
+    }
+    fn verification(&self) -> Verification {
+        Verification::Partial
+    }
+
+    fn build_deck(&self, m: &AircraftModel, cfg: &ToolConfig) -> Result<Deck, ToolError> {
+        // The shared build_deck signature carries only the per-tool config; the polar options
+        // come from `CfdOptions` through `build_deck_with`.
+        self.build_deck_with(m, cfg, &CfdOptions::default())
+    }
+
+    fn parse_results(
+        &self,
+        dir: &Path,
+        _log: &[String],
+        m: &AircraftModel,
+    ) -> Result<ToolResult, ToolError> {
+        parse_polar(dir, m, &CfdOptions::default())
+    }
+
+    fn build_deck_with(
+        &self,
+        m: &AircraftModel,
+        cfg: &ToolConfig,
+        cfd: &CfdOptions,
+    ) -> Result<Deck, ToolError> {
+        if cfd.alphas_deg.is_empty() {
+            return Err(ToolError::Settings(
+                "[tools.cfd] alphas_deg must hold at least one angle".into(),
+            ));
+        }
+        if cfd.chord_elements < 6 || cfd.chord_elements > 400 {
+            return Err(ToolError::Settings(
+                "[tools.cfd] chord_elements must be within 6..=400".into(),
+            ));
+        }
+        let mut files = vec![(GEO.to_string(), geo_script(m, cfd))];
+        let mut steps = vec![Step {
+            label: "gmsh (mesh)".into(),
+            program: Program::Named("gmsh".into()),
+            args: vec![
+                "-3".into(),
+                GEO.into(),
+                "-o".into(),
+                MESH.into(),
+                "-format".into(),
+                "su2".into(),
+                "-v".into(),
+                "2".into(),
+            ],
+            stdin: None,
+        }];
+        let _ = cfg;
+        for &a in &cfd.alphas_deg {
+            let tag = alpha_tag(a);
+            let name = format!("wing_{tag}.cfg");
+            files.push((name.clone(), su2_config(m, cfd, a, &tag)));
+            steps.push(Step {
+                label: format!("SU2_CFD (alpha {a} deg)"),
+                program: Program::Main,
+                args: vec![name],
+                stdin: None,
+            });
+        }
+        Ok(Deck { files, steps })
+    }
+
+    fn parse_results_with(
+        &self,
+        dir: &Path,
+        _log: &[String],
+        m: &AircraftModel,
+        cfd: &CfdOptions,
+    ) -> Result<ToolResult, ToolError> {
+        parse_polar(dir, m, cfd)
+    }
+}
+
+/// File-name-safe angle label: 2.5 -> "a2p5", -1 -> "am1p0".
+pub fn alpha_tag(a: f64) -> String {
+    let s = format!("{:.2}", a.abs()).replace('.', "p");
+    if a < 0.0 {
+        format!("am{s}")
+    } else {
+        format!("a{s}")
+    }
+}
+
+/// ISA temperature (K) up to 20 km.
+pub fn isa_temperature(h: f64) -> f64 {
+    let h = h.clamp(0.0, 20_000.0);
+    if h <= 11_000.0 {
+        288.15 - 0.0065 * h
+    } else {
+        216.65
+    }
+}
+
+/// Freestream Mach number: the option, or speed over the ISA speed of sound.
+pub fn mach(m: &AircraftModel, cfd: &CfdOptions) -> f64 {
+    if cfd.mach > 0.0 {
+        cfd.mach
+    } else {
+        m.speed_ms / (GAMMA * R_AIR * isa_temperature(m.altitude_m)).sqrt()
+    }
+}
+
+/// NACA 00tt half thickness at chord fraction x, closed trailing edge.
+fn naca_half_thickness(t: f64, x: f64) -> f64 {
+    5.0 * t
+        * (0.2969 * x.sqrt() - 0.1260 * x - 0.3516 * x * x + 0.2843 * x.powi(3)
+            - 0.1036 * x.powi(4))
+}
+
+/// Gmsh (OpenCASCADE) script: half wing lofted between root and tip sections inside a box,
+/// with the symmetry plane at y = 0, and three physical surfaces: wing, symmetry, farfield.
+pub fn geo_script(m: &AircraftModel, cfd: &CfdOptions) -> String {
+    const NP: usize = 28;
+    let mut s = String::new();
+    let _ = writeln!(
+        s,
+        "// {} - half wing for SU2, generated by acd-tools",
+        m.name
+    );
+    let _ = writeln!(s, "SetFactory(\"OpenCASCADE\");");
+    let half = m.span / 2.0;
+    let tan_le = m.sweep_le_deg.to_radians().tan();
+    let mut tag = 1usize;
+    for (w, (y, chord)) in [(0.0, m.root_chord), (half, m.tip_chord)]
+        .into_iter()
+        .enumerate()
+    {
+        let xle = y * tan_le;
+        let xs: Vec<f64> = (0..=NP)
+            .map(|i| 0.5 * (1.0 - (std::f64::consts::PI * i as f64 / NP as f64).cos()))
+            .collect();
+        let mut upper = vec![];
+        let mut lower = vec![];
+        // upper from trailing edge to leading edge, lower from leading edge to trailing edge
+        for &x in xs.iter().rev() {
+            let z = chord * naca_half_thickness(m.thickness_ratio, x);
+            let _ = writeln!(
+                s,
+                "Point({tag}) = {{{:.6}, {y:.6}, {z:.6}, 1}};",
+                xle + chord * x
+            );
+            upper.push(tag);
+            tag += 1;
+        }
+        let le = *upper.last().unwrap_or(&1);
+        let mut lower_pts = vec![le];
+        for &x in xs.iter().skip(1) {
+            let z = -chord * naca_half_thickness(m.thickness_ratio, x);
+            let _ = writeln!(
+                s,
+                "Point({tag}) = {{{:.6}, {y:.6}, {z:.6}, 1}};",
+                xle + chord * x
+            );
+            lower.push(tag);
+            tag += 1;
+        }
+        lower_pts.extend(lower);
+        // The closed trailing edge: share the first upper point as the last lower point.
+        if let Some(l) = lower_pts.last_mut() {
+            *l = upper[0];
+        }
+        let list = |v: &[usize]| {
+            v.iter()
+                .map(|p| p.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let _ = writeln!(s, "Spline({tag}) = {{{}}};", list(&upper));
+        let _ = writeln!(s, "Spline({}) = {{{}}};", tag + 1, list(&lower_pts));
+        let _ = writeln!(s, "Wire({}) = {{{tag}, {}}};", w + 1, tag + 1);
+        tag += 2;
+    }
+    let _ = writeln!(s, "ThruSections(1) = {{1, 2}};");
+    let mac = m.mac;
+    let far = cfd.farfield_chords * mac;
+    let x0 = -far;
+    let x1 = m.root_chord + half * tan_le.abs() + far;
+    let y1 = half + far;
+    let _ = writeln!(
+        s,
+        "Box(2) = {{{x0:.4}, 0, {:.4}, {:.4}, {y1:.4}, {:.4}}};",
+        -far,
+        x1 - x0,
+        2.0 * far
+    );
+    let _ = writeln!(
+        s,
+        "BooleanDifference(3) = {{ Volume{{2}}; Delete; }}{{ Volume{{1}}; Delete; }};"
+    );
+    let _ = writeln!(s, "e = 0.01;");
+    // Entities fully inside a bounding box are selected: wing first, then the five far faces,
+    // then the symmetry plane (the only remaining face lying in y = 0).
+    let wx1 = m.root_chord + half * tan_le.abs();
+    let wz = m.thickness_ratio * m.root_chord;
+    let _ = writeln!(
+        s,
+        "wing[] = Surface In BoundingBox{{-e, -e, {:.4}, {:.4}, {:.4}, {:.4}}};",
+        -wz,
+        wx1 + e_pad(),
+        half + e_pad(),
+        wz
+    );
+    let _ = writeln!(
+        s,
+        "xlo[] = Surface In BoundingBox{{{:.4}, -e, {:.4}, {:.4}, {y1:.4}+e, {far:.4}+e}};",
+        x0 - 0.01,
+        -far - 0.01,
+        x0 + 0.01
+    );
+    let _ = writeln!(
+        s,
+        "xhi[] = Surface In BoundingBox{{{:.4}, -e, {:.4}, {:.4}, {y1:.4}+e, {far:.4}+e}};",
+        x1 - 0.01,
+        -far - 0.01,
+        x1 + 0.01
+    );
+    let _ = writeln!(
+        s,
+        "yhi[] = Surface In BoundingBox{{{:.4}, {:.4}, {:.4}, {:.4}, {:.4}, {far:.4}+e}};",
+        x0 - 0.01,
+        y1 - 0.01,
+        -far - 0.01,
+        x1 + 0.01,
+        y1 + 0.01
+    );
+    let _ = writeln!(
+        s,
+        "zlo[] = Surface In BoundingBox{{{:.4}, -e, {:.4}, {:.4}, {y1:.4}+e, {:.4}}};",
+        x0 - 0.01,
+        -far - 0.01,
+        x1 + 0.01,
+        -far + 0.01
+    );
+    let _ = writeln!(
+        s,
+        "zhi[] = Surface In BoundingBox{{{:.4}, -e, {:.4}, {:.4}, {y1:.4}+e, {:.4}}};",
+        x0 - 0.01,
+        far - 0.01,
+        x1 + 0.01,
+        far + 0.01
+    );
+    let _ = writeln!(
+        s,
+        "sym[] = Surface In BoundingBox{{{:.4}, -e, {:.4}, {:.4}, e, {far:.4}+e}};",
+        x0 - 0.01,
+        -far - 0.01,
+        x1 + 0.01
+    );
+    let _ = writeln!(s, "far[] = {{xlo[], xhi[], yhi[], zlo[], zhi[]}};");
+    let _ = writeln!(s, "Physical Surface(\"wing\") = {{wing[]}};");
+    let _ = writeln!(s, "Physical Surface(\"symmetry\") = {{sym[]}};");
+    let _ = writeln!(s, "Physical Surface(\"farfield\") = {{far[]}};");
+    let _ = writeln!(s, "Physical Volume(\"fluid\") = {{3}};");
+    let h_wing = mac / cfd.chord_elements as f64;
+    let _ = writeln!(s, "Field[1] = Distance;");
+    let _ = writeln!(s, "Field[1].SurfacesList = {{wing[]}};");
+    let _ = writeln!(s, "Field[1].Sampling = 100;");
+    let _ = writeln!(s, "Field[2] = Threshold;");
+    let _ = writeln!(s, "Field[2].InField = 1;");
+    let _ = writeln!(s, "Field[2].SizeMin = {h_wing:.6};");
+    let _ = writeln!(s, "Field[2].SizeMax = {:.6};", far / 3.0);
+    let _ = writeln!(s, "Field[2].DistMin = {:.6};", 0.25 * mac);
+    let _ = writeln!(s, "Field[2].DistMax = {:.6};", far);
+    let _ = writeln!(s, "Background Field = 2;");
+    let _ = writeln!(s, "Mesh.MeshSizeFromPoints = 0;");
+    let _ = writeln!(s, "Mesh.MeshSizeFromCurvature = 0;");
+    let _ = writeln!(s, "Mesh.MeshSizeExtendFromBoundary = 0;");
+    let _ = writeln!(s, "Mesh.Algorithm3D = 10;");
+    let _ = writeln!(s, "Mesh.Optimize = 1;");
+    s
+}
+
+fn e_pad() -> f64 {
+    0.01
+}
+
+/// One SU2 configuration file (Euler, half model with symmetry plane).
+pub fn su2_config(m: &AircraftModel, cfd: &CfdOptions, alpha_deg: f64, tag: &str) -> String {
+    let t = isa_temperature(m.altitude_m);
+    let p = isa_density(m.altitude_m) * R_AIR * t;
+    let mut s = String::new();
+    let _ = writeln!(
+        s,
+        "% {} - SU2 Euler run at alpha = {alpha_deg} deg (acd-tools)",
+        m.name
+    );
+    let _ = writeln!(s, "SOLVER= EULER");
+    let _ = writeln!(s, "MATH_PROBLEM= DIRECT");
+    let _ = writeln!(s, "MACH_NUMBER= {:.6}", mach(m, cfd));
+    let _ = writeln!(s, "AOA= {alpha_deg}");
+    let _ = writeln!(s, "SIDESLIP_ANGLE= 0.0");
+    let _ = writeln!(s, "FREESTREAM_OPTION= TEMPERATURE_FS");
+    let _ = writeln!(s, "FREESTREAM_TEMPERATURE= {t:.4}");
+    let _ = writeln!(s, "FREESTREAM_PRESSURE= {p:.4}");
+    let _ = writeln!(s, "REF_ORIGIN_MOMENT_X= {:.6}", m.cg_x);
+    let _ = writeln!(s, "REF_ORIGIN_MOMENT_Y= 0.0");
+    let _ = writeln!(s, "REF_ORIGIN_MOMENT_Z= 0.0");
+    let _ = writeln!(s, "REF_LENGTH= {:.6}", m.mac);
+    // The model is a half wing on a symmetry plane: coefficients use half the wing area.
+    let _ = writeln!(s, "REF_AREA= {:.6}", m.area / 2.0);
+    let _ = writeln!(s, "MESH_FILENAME= {MESH}");
+    let _ = writeln!(s, "MESH_FORMAT= SU2");
+    let _ = writeln!(s, "MARKER_EULER= ( wing )");
+    let _ = writeln!(s, "MARKER_SYM= ( symmetry )");
+    let _ = writeln!(s, "MARKER_FAR= ( farfield )");
+    let _ = writeln!(s, "MARKER_PLOTTING= ( wing )");
+    let _ = writeln!(s, "MARKER_MONITORING= ( wing )");
+    let _ = writeln!(s, "NUM_METHOD_GRAD= WEIGHTED_LEAST_SQUARES");
+    let _ = writeln!(s, "CFL_NUMBER= 5.0");
+    let _ = writeln!(s, "CFL_ADAPT= YES");
+    let _ = writeln!(s, "CFL_ADAPT_PARAM= ( 0.5, 1.2, 1.0, 100.0 )");
+    let _ = writeln!(s, "LINEAR_SOLVER= FGMRES");
+    let _ = writeln!(s, "LINEAR_SOLVER_PREC= ILU");
+    let _ = writeln!(s, "LINEAR_SOLVER_ERROR= 1E-6");
+    let _ = writeln!(s, "LINEAR_SOLVER_ITER= 10");
+    let _ = writeln!(s, "CONV_NUM_METHOD_FLOW= ROE");
+    let _ = writeln!(s, "MUSCL_FLOW= YES");
+    let _ = writeln!(s, "SLOPE_LIMITER_FLOW= VENKATAKRISHNAN");
+    let _ = writeln!(s, "TIME_DISCRE_FLOW= EULER_IMPLICIT");
+    let _ = writeln!(s, "ITER= {}", cfd.iterations);
+    let _ = writeln!(s, "CONV_FIELD= RMS_DENSITY");
+    let _ = writeln!(s, "CONV_RESIDUAL_MINVAL= -7");
+    let _ = writeln!(s, "CONV_STARTITER= 10");
+    let _ = writeln!(s, "SCREEN_OUTPUT= (INNER_ITER, RMS_DENSITY, LIFT, DRAG)");
+    let _ = writeln!(s, "HISTORY_OUTPUT= (ITER, RMS_RES, AERO_COEFF)");
+    let _ = writeln!(s, "OUTPUT_FILES= (RESTART, SURFACE_CSV)");
+    let _ = writeln!(s, "TABULAR_FORMAT= CSV");
+    let _ = writeln!(s, "CONV_FILENAME= history_{tag}");
+    let _ = writeln!(s, "SOLUTION_FILENAME= solution_{tag}");
+    let _ = writeln!(s, "RESTART_FILENAME= restart_{tag}");
+    let _ = writeln!(s, "SURFACE_FILENAME= surface_{tag}");
+    let _ = writeln!(s, "OUTPUT_WRT_FREQ= 1000");
+    s
+}
+
+/// Last data row of an SU2 history CSV as (header name -> value). Header names have their
+/// quotes and surrounding spaces removed.
+pub fn read_history_last(text: &str) -> Option<std::collections::BTreeMap<String, f64>> {
+    let mut lines = text.lines().filter(|l| !l.trim().is_empty());
+    let header: Vec<String> = lines
+        .next()?
+        .split(',')
+        .map(|h| h.trim().trim_matches('"').trim().to_string())
+        .collect();
+    let mut last = None;
+    for l in lines {
+        let vals: Vec<Option<f64>> = l
+            .split(',')
+            .map(|v| v.trim().trim_matches('"').trim().parse::<f64>().ok())
+            .collect();
+        if vals.len() == header.len() {
+            last = Some(vals);
+        }
+    }
+    let vals = last?;
+    Some(
+        header
+            .into_iter()
+            .zip(vals)
+            .filter_map(|(h, v)| v.map(|v| (h, v)))
+            .collect(),
+    )
+}
+
+/// One converged polar point.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PolarPoint {
+    pub alpha_deg: f64,
+    pub cl: f64,
+    pub cd: f64,
+    pub cmy: Option<f64>,
+}
+
+/// Fit CD = cd0 + k (CL - cl0)^2 and CL = cl0 + a (alpha - alpha0): returns
+/// (cd0, k, cl_alpha_per_deg, cl_at_alpha0). With two points the polar is taken symmetric
+/// about CL = 0; one point gives only the lift and drag values.
+pub fn fit_polar(pts: &[PolarPoint]) -> Option<(f64, f64, f64, f64)> {
+    match pts.len() {
+        0 | 1 => None,
+        2 => {
+            let (a, b) = (pts[0], pts[1]);
+            let dcl = b.cl - a.cl;
+            let dc2 = b.cl * b.cl - a.cl * a.cl;
+            if dcl.abs() < 1e-9 || dc2.abs() < 1e-12 {
+                return None;
+            }
+            let k = (b.cd - a.cd) / dc2;
+            let cla = dcl / (b.alpha_deg - a.alpha_deg);
+            Some((a.cd - k * a.cl * a.cl, k, cla, a.cl - cla * a.alpha_deg))
+        }
+        n => {
+            // CL linear in alpha
+            let nf = n as f64;
+            let (sa, sl): (f64, f64) = pts
+                .iter()
+                .fold((0.0, 0.0), |s, p| (s.0 + p.alpha_deg, s.1 + p.cl));
+            let saa: f64 = pts.iter().map(|p| p.alpha_deg * p.alpha_deg).sum();
+            let sal: f64 = pts.iter().map(|p| p.alpha_deg * p.cl).sum();
+            let den = nf * saa - sa * sa;
+            if den.abs() < 1e-12 {
+                return None;
+            }
+            let cla = (nf * sal - sa * sl) / den;
+            let cl0 = (sl - cla * sa) / nf;
+            // CD quadratic in CL by normal equations (3x3)
+            let m = |f: &dyn Fn(&PolarPoint) -> f64| pts.iter().map(f).sum::<f64>();
+            let s0 = nf;
+            let s1 = m(&|p| p.cl);
+            let s2 = m(&|p| p.cl.powi(2));
+            let s3 = m(&|p| p.cl.powi(3));
+            let s4 = m(&|p| p.cl.powi(4));
+            let t0 = m(&|p| p.cd);
+            let t1 = m(&|p| p.cd * p.cl);
+            let t2 = m(&|p| p.cd * p.cl * p.cl);
+            let sol = solve3([[s0, s1, s2], [s1, s2, s3], [s2, s3, s4]], [t0, t1, t2])?;
+            let (a0, a1, a2) = (sol[0], sol[1], sol[2]);
+            if a2 <= 0.0 {
+                return None;
+            }
+            let cd0 = a0 - a1 * a1 / (4.0 * a2);
+            Some((cd0, a2, cla, cl0))
+        }
+    }
+}
+
+fn solve3(mut a: [[f64; 3]; 3], mut b: [f64; 3]) -> Option<[f64; 3]> {
+    for c in 0..3 {
+        let piv = (c..3).max_by(|&i, &j| a[i][c].abs().total_cmp(&a[j][c].abs()))?;
+        if a[piv][c].abs() < 1e-14 {
+            return None;
+        }
+        a.swap(c, piv);
+        b.swap(c, piv);
+        for r in c + 1..3 {
+            let f = a[r][c] / a[c][c];
+            for k in c..3 {
+                a[r][k] -= f * a[c][k];
+            }
+            b[r] -= f * b[c];
+        }
+    }
+    let mut x = [0.0; 3];
+    for r in (0..3).rev() {
+        let mut v = b[r];
+        for k in r + 1..3 {
+            v -= a[r][k] * x[k];
+        }
+        x[r] = v / a[r][r];
+    }
+    Some(x)
+}
+
+/// Flat-plate skin friction with Raymer's wing form factor, as a CD0 contribution (wing only).
+pub fn friction_cd0(m: &AircraftModel, mach: f64) -> f64 {
+    let t = isa_temperature(m.altitude_m);
+    let rho = isa_density(m.altitude_m);
+    let v = mach * (GAMMA * R_AIR * t).sqrt();
+    // Sutherland viscosity
+    let mu = 1.458e-6 * t.powf(1.5) / (t + 110.4);
+    let re = (rho * v * m.mac / mu).max(1.0e4);
+    let cf = 0.455 / (re.log10().powf(2.58) * (1.0 + 0.144 * mach * mach).powf(0.65));
+    let tc = m.thickness_ratio;
+    let cos_m = m.sweep_le_deg.to_radians().cos();
+    let ff = (1.0 + 0.6 / 0.3 * tc + 100.0 * tc.powi(4))
+        * (1.34 * mach.max(0.05).powf(0.18) * cos_m.powf(0.28));
+    let swet_ratio = 2.0 * (1.0 + 0.2 * tc);
+    cf * ff * swet_ratio
+}
+
+fn parse_polar(dir: &Path, m: &AircraftModel, cfd: &CfdOptions) -> Result<ToolResult, ToolError> {
+    let mut r = ToolResult::new(ToolId::Su2);
+    let mut pts = vec![];
+    for &a in &cfd.alphas_deg {
+        let tag = alpha_tag(a);
+        let path = dir.join(format!("history_{tag}.csv"));
+        let text = std::fs::read_to_string(&path).map_err(|_| ToolError::Parse {
+            tool: ToolId::Su2,
+            msg: format!("missing {}; the solver wrote no history", path.display()),
+        })?;
+        let row = read_history_last(&text).ok_or_else(|| ToolError::Parse {
+            tool: ToolId::Su2,
+            msg: format!("no data rows in {}", path.display()),
+        })?;
+        let get = |k: &str| {
+            row.iter()
+                .find(|(n, _)| n.eq_ignore_ascii_case(k))
+                .map(|(_, v)| *v)
+        };
+        let (Some(cl), Some(cd)) = (get("CL"), get("CD")) else {
+            return Err(ToolError::Parse {
+                tool: ToolId::Su2,
+                msg: format!("{} has no CL/CD columns", path.display()),
+            });
+        };
+        if let Some(rms) = get("rms[Rho]") {
+            r.extra.insert(format!("rms_rho_{tag}"), rms);
+            if rms > -4.0 {
+                r.notes.push(format!(
+                    "alpha {a} deg: density residual only reached 10^{rms:.1}; the solution may be unconverged (raise iterations or refine the mesh)"
+                ));
+            }
+        }
+        pts.push(PolarPoint {
+            alpha_deg: a,
+            cl,
+            cd,
+            cmy: get("CMy"),
+        });
+    }
+    for (i, p) in pts.iter().enumerate() {
+        r.extra
+            .insert(format!("cl_{}", alpha_tag(cfd.alphas_deg[i])), p.cl);
+        r.extra
+            .insert(format!("cd_{}", alpha_tag(cfd.alphas_deg[i])), p.cd);
+    }
+    // Headline CL/CD: the point with the largest alpha (the design lift is usually the top end).
+    if let Some(last) = pts.last() {
+        r.cl = Some(last.cl);
+        r.cd = Some(last.cd);
+        r.trim_alpha_deg = None;
+    }
+    let mach_n = mach(m, cfd);
+    match fit_polar(&pts) {
+        Some((cd0_p, k, cla, cl0)) => {
+            r.extra.insert("cd0_pressure".into(), cd0_p);
+            r.extra.insert("k1".into(), k);
+            r.extra.insert("cl_alpha_per_deg".into(), cla);
+            r.extra.insert("cl_at_alpha0".into(), cl0);
+            if cd0_p.is_finite() && k > 0.0 && m.aspect_ratio > 0.0 {
+                r.extra.insert(
+                    "oswald_e".into(),
+                    1.0 / (std::f64::consts::PI * m.aspect_ratio * k),
+                );
+            }
+            let fr = if cfd.add_friction {
+                friction_cd0(m, mach_n)
+            } else {
+                0.0
+            };
+            r.extra.insert("cd0_friction_estimate".into(), fr);
+            r.extra.insert("cd0".into(), cd0_p + fr);
+            r.notes.push(
+                "CD0 = Euler pressure drag at zero lift (includes numerical dissipation) plus an estimated wing skin friction; k1 is the fitted induced-drag factor of the CFD polar".into(),
+            );
+        }
+        None => r.notes.push(
+            "fewer than 2 usable angles of attack, so no polar was fitted; CL and CD are the last point".into(),
+        ),
+    }
+    r.notes.push(format!(
+        "Euler solution, half wing with symmetry plane, Mach {mach_n:.3}; no fuselage, tail or nacelles, and no boundary layer"
+    ));
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let p = e.path();
+        if p.extension().is_some_and(|x| x == "csv" || x == "su2") {
+            r.artifacts.push(p);
+        }
+    }
+    r.artifacts.sort();
+    Ok(r)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn alpha_tags() {
+        assert_eq!(alpha_tag(2.0), "a2p00");
+        assert_eq!(alpha_tag(-1.5), "am1p50");
+    }
+
+    #[test]
+    fn history_last_row() {
+        let t = "\"Inner_Iter\",  \"rms[Rho]\",  \"CL\",  \"CD\"\n0, -1.0, 0.1, 0.05\n1, -6.5, 0.31, 0.012\n";
+        let r = read_history_last(t).unwrap();
+        assert_eq!(r["CL"], 0.31);
+        assert_eq!(r["rms[Rho]"], -6.5);
+    }
+
+    #[test]
+    fn polar_fit_recovers_parabola() {
+        let pts: Vec<PolarPoint> = [-2.0, 0.0, 2.0, 4.0, 6.0]
+            .iter()
+            .map(|&a| {
+                let cl = 0.1 * a + 0.05;
+                PolarPoint {
+                    alpha_deg: a,
+                    cl,
+                    cd: 0.008 + 0.045 * cl * cl,
+                    cmy: None,
+                }
+            })
+            .collect();
+        let (cd0, k, cla, cl0) = fit_polar(&pts).unwrap();
+        assert!((cd0 - 0.008).abs() < 1e-9 && (k - 0.045).abs() < 1e-9);
+        assert!((cla - 0.1).abs() < 1e-9 && (cl0 - 0.05).abs() < 1e-9);
+    }
+
+    #[test]
+    fn deck_has_mesh_then_one_run_per_angle() {
+        let m = crate::model::tests::sample();
+        let d = Su2.build_deck(&m, &ToolConfig::default()).unwrap();
+        assert_eq!(d.steps.len(), 1 + 3);
+        assert!(!d.first_incomplete());
+        assert!(d
+            .files
+            .iter()
+            .any(|(n, t)| n == GEO && t.contains("ThruSections")));
+        let cfg = &d.files.iter().find(|(n, _)| n.ends_with(".cfg")).unwrap().1;
+        assert!(cfg.contains("MARKER_EULER= ( wing )") && cfg.contains("REF_AREA= 8.0"));
+    }
+
+    #[test]
+    fn friction_is_plausible() {
+        let m = crate::model::tests::sample();
+        let cf = friction_cd0(&m, 0.2);
+        assert!(cf > 0.005 && cf < 0.02, "{cf}");
+    }
+}
