@@ -73,6 +73,29 @@ pub fn pick_radius() -> f32 {
     }
 }
 
+/// Plot navigation for touch: pinch zoom is egui_plot's own (egui feeds multi-touch into
+/// `zoom_delta`). Double-tap resets the view. Boxed zoom is a right-button gesture and is
+/// switched off. While two fingers are down the single-finger drag is suspended so the
+/// two-finger pan below is not applied twice. `inline` plots sit inside scrolling pages, so a
+/// one-finger drag must scroll the page instead of panning the plot.
+pub fn plot_nav<'a>(plot: egui_plot::Plot<'a>, ctx: &Context, inline: bool) -> egui_plot::Plot<'a> {
+    if !is_touch() {
+        return plot;
+    }
+    let two = ctx.input(|i| i.multi_touch().is_some());
+    plot.allow_boxed_zoom(false).allow_drag(!inline && !two)
+}
+
+/// Two-finger pan for plots (call inside the plot closure).
+pub fn plot_pan(pu: &mut egui_plot::PlotUi<'_>) {
+    if !is_touch() {
+        return;
+    }
+    if let Some(mt) = pu.ctx().input(|i| i.multi_touch()) {
+        pu.translate_bounds(-mt.translation_delta);
+    }
+}
+
 /// Scale a desktop height up to at least the touch target when in touch mode.
 pub fn target_h(desktop: f32) -> f32 {
     if is_touch() {
