@@ -60,6 +60,9 @@ pub struct Solution {
     /// Static stability and tail sizing when the project has `[stability]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stability: Option<crate::stability::StabilityReport>,
+    /// Catalog engine scaled to the sized rating when `[propulsion] engine` is set (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine: Option<crate::engine_catalog::EngineReport>,
 }
 
 fn linspace(a: f64, b: f64, n: usize) -> Vec<f64> {
@@ -290,11 +293,19 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             None
         }
     });
+    let engine = crate::engine_catalog::report(p, design.as_ref()).and_then(|r| match r {
+        Ok(r) => Some(r),
+        Err(e) => {
+            notes.push(format!("Engine selection: {e}"));
+            None
+        }
+    });
     Solution {
         name: p.name.clone(),
         notes,
         component_weights,
         stability,
+        engine,
         axis_label: p.propulsion.axis_label().to_string(),
         objective_label: p.objective.label().to_string(),
         constraint_names: names,

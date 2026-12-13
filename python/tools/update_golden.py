@@ -41,7 +41,7 @@ def rust(example: Path, method: str | None, tmp: Path) -> dict:
     sol = json.loads((out / "solution.json").read_text())
     req = json.loads(subprocess.run([str(mdo), "run", str(src), "--dump-request"], check=True, capture_output=True, text=True).stdout)
     d = sol["design"]
-    return {
+    fixture = {
         "source": f"{example.name}" + (f" with method = {method}" if method else ""),
         "project": req["project"],
         "design": None
@@ -59,6 +59,22 @@ def rust(example: Path, method: str | None, tmp: Path) -> dict:
         "wing_loading_limits": sol["wing_loading_limits"],
         "curve": [{"ws": c["ws"], "required": c["required"], "per_constraint": c["per_constraint"], "objective": c["objective"]} for c in sol["curve"][::20]],
     }
+    if sol.get("engine"):  # catalog engine scaling (only for projects with `[propulsion] engine`)
+        fixture["engine"] = sol["engine"]
+    return fixture
+
+
+def vtol_fixture(example: Path) -> dict:
+    """Rust `acd vtol --json` solution and `--sweep` table for one examples-vtol project, with the parsed project."""
+    try:
+        import tomllib
+    except ModuleNotFoundError:
+        import tomli as tomllib  # type: ignore
+    acd = str(ROOT / "target" / "release" / f"acd{EXE}")
+    sol = json.loads(subprocess.run([acd, "vtol", str(example), "--json"], check=True, capture_output=True, text=True).stdout)
+    table = subprocess.run([acd, "vtol", str(example), "--sweep", "100,1200"], check=True, capture_output=True, text=True).stdout.strip().splitlines()[1:]
+    rows = [[None if x.strip() == "-" else float(x) for x in line.split(",")] for line in table]
+    return {"source": example.name, "project": tomllib.loads(example.read_text(encoding="utf-8")), "solution": sol, "sweep_100_1200": rows}
 
 
 def main() -> int:
@@ -80,6 +96,14 @@ def main() -> int:
         name = example.stem + (f"__{method}" if method else "")
         (out / f"{name}.json").write_text(json.dumps(g, indent=1) + "\n", encoding="utf-8", newline="\n")
         print(f"wrote {name}")
+    # Vertical-lift fixtures live in a vtol/ subfolder so the fixed-wing parity glob above is untouched.
+    vout = out / "vtol"
+    vout.mkdir(parents=True, exist_ok=True)
+    for old in vout.glob("*.json"):
+        old.unlink()
+    for example in sorted((ROOT / "examples-vtol").glob("*.toml")):
+        (vout / f"{example.stem}.json").write_text(json.dumps(vtol_fixture(example), indent=1) + "\n", encoding="utf-8", newline="\n")
+        print(f"wrote vtol/{example.stem}")
     return 0
 
 

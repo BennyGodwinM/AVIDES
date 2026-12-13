@@ -1,0 +1,259 @@
+# Hand-written part of CONTRACTS.md / contracts.yaml. gen.py merges this with live GitHub state.
+# Always give a `why` for every addition and every removal.
+source_defaults:
+  - [3, 54, "Benny's requirements interview and roadmap, 2026-12-10/11"]
+  - [70, 99, "QA audit finding, 2026-12-11"]
+  - [100, 132, "Benny 2026-12-12 9:20-9:35 PM PT scope and tool approvals"]
+  - [133, 171, "Derived need from approved scope (Benny 2026-12-12 evening)"]
+  - [172, 215, "Benny's queued asks 2026-12-12 9:43-9:51 PM PT"]
+  - [216, 9999, "Derived need"]
+
+consumers:
+  - name: ALDER
+    role: "Unknown as of 2026-12-13 (Benny's other tool). Role to be filled in when Benny answers."
+    status: requirements not yet defined
+  - name: ORION
+    role: "Unknown as of 2026-12-13 (Benny's other tool). Role to be filled in when Benny answers."
+    status: requirements not yet defined
+consumers_note: >
+    Benny (2026-12-13 ~00:02 PT): this file is for his other tools ALDER and ORION. Until he says what they do,
+    the interfaces below describe everything AVIDES emits and accepts. When a tool states a need, add it under
+    `contracts` with consumer: ALDER or ORION and a why.
+
+# Interfaces AVIDES offers (provides) and accepts (expects). stability: stable | evolving | experimental.
+interfaces:
+  - id: IF-001
+    name: Project file
+    direction: accepts
+    format: "TOML, extension .avides (.toml and legacy .acdx still open)"
+    location: "docs/reference/project-file.md; examples/*.toml"
+    stability: evolving
+    guarantee: "Unknown keys are ignored (typos silently default). Quantities accept SI numbers or unit strings. No schema version key yet; pin to the AVIDES release version."
+    why: "Single input for the CLI, UI and Python engine so any tool can drive a design by writing one file."
+  - id: IF-002
+    name: Rust solver result (solution.json)
+    direction: provides
+    format: "JSON via `acd run project.toml --out DIR` (curve.csv, surface.csv, report.html alongside)"
+    location: "docs/reference/outputs.md"
+    stability: evolving
+    guarantee: "Keys listed in outputs.md are kept within a minor version; additions allowed; null marks infeasible points. Units SI."
+    why: "Machine-readable sizing result (design point, weights, constraint curves) for downstream tools."
+  - id: IF-003
+    name: OpenMDAO optimizer result (mdo.json)
+    direction: provides
+    format: "JSON via `acd mdo` / `acd-mdo run --out DIR` (plus mdo_*.csv)"
+    location: "docs/reference/outputs.md; python/acd_mdo"
+    stability: evolving
+    guarantee: "Parity with the Rust engine is tested against golden fixtures (python/tests/data/golden)."
+    why: "Gradient-based optimum with multipliers, KKT, sensitivities, Pareto and multistart results."
+  - id: IF-004
+    name: CLI
+    direction: provides
+    format: "`acd` subcommands: run, check, example, classes, new, import, review, compliance, pareto, loads, vtol, tools, prop, mdo, engine, update, install; JSON via --format json where offered"
+    location: "docs/reference/cli.md; `acd --help`"
+    stability: evolving
+    guarantee: "Exit code 0 on success, non-zero on invalid input. Subcommand names stable within a minor version."
+    why: "Scriptable entry point for other programs."
+  - id: IF-005
+    name: Python scripting API and plugin SDK
+    direction: provides
+    format: "acd_mdo.api (load_project, size, analyze_constraints, optimize, sweep, run_cli, to_json/to_csv) and acd_mdo.plugins"
+    location: "docs/reference/scripting.md"
+    stability: evolving
+    guarantee: "Function names above kept within a minor version; plugins cannot run on the Rust-only path."
+    why: "In-process access for Python tools without parsing CLI output."
+  - id: IF-006
+    name: Reports
+    direction: provides
+    format: "HTML, PDF, LaTeX, Excel (.xlsx), JSON, CSV, Markdown"
+    location: "docs/workflow/reports.md; /mnt/project-files/aircraft-app/examples"
+    stability: evolving
+    guarantee: "Excel data workbook and JSON carry the numbers; HTML/PDF layout may change between releases."
+    why: "Benny asked for reports in all formats; use JSON/xlsx for machines, never scrape HTML/PDF."
+  - id: IF-007
+    name: Propeller blade geometry
+    direction: provides
+    format: "`acd prop --out` writes blade.json, schema `acd-prop-blade/1` (3D sections, leading/trailing edges)"
+    location: "crates/acd-cli/src/prop_cmd.rs"
+    stability: stable
+    guarantee: "Schema string versioned; breaking changes bump the number."
+    why: "Hand-off of blade geometry to the OML and rotor tools; the only output with an explicit schema version today."
+  - id: IF-008
+    name: OML geometry export
+    direction: provides
+    format: "STEP, IGES, STL, OpenVSP .vsp3 script, SVG three-view (acd-oml, `acd oml`)"
+    location: "docs (layout and OML guide); status: acd-oml core in PR #249 and related"
+    stability: experimental
+    guarantee: "Formats follow the standards; AVIDES layout parameters in the [oml] project table may change."
+    why: "Benny scoped design through to the OML (2026-12-12 9:25 PM PT)."
+  - id: IF-009
+    name: Requirement sets and aircraft database
+    direction: provides
+    format: "TOML data: data/requirements (MIL-STD-3013, JSSG-2001), data/rotorcraft/requirement_sets.toml, fleet database (acd fleet)"
+    location: "data/"
+    stability: evolving
+    guarantee: "Each rule carries a source citation with page; program-defined values are marked."
+    why: "Traceable requirements and historical-aircraft data other tools can reuse."
+  - id: IF-010
+    name: Release artifacts and versioning
+    direction: provides
+    format: "GitHub Releases: Windows zip, MSI, SHA256SUMS (macOS dmg when built); semantic versions"
+    location: "RELEASING.md; CHANGELOG.md"
+    stability: stable
+    guarantee: "Version in Cargo.toml bumps publish a release automatically. Pre-1.0: minor versions may break interfaces; every break is listed in CHANGELOG.md. Milestones: v0.6.0 Dec 27, v0.7.0 Jan 3, v0.8.0 Jan 17, v0.9.0 Jan 29, v1.0.0 Jan 31 (2027)."
+    why: "Consumers need to pin a version. Interfaces freeze at v1.0.0."
+  - id: IF-011
+    name: Units
+    direction: provides
+    format: "Machine outputs in SI; display units (SI/imperial) affect UI and text reports only"
+    location: "docs/reference/units.md"
+    stability: stable
+    guarantee: "JSON and CSV numbers are SI regardless of display units unless a column name says otherwise."
+    why: "Avoid unit ambiguity between tools."
+  - id: IF-012
+    name: External tool hooks (AVIDES calls out)
+    direction: expects
+    format: "Optional installed tools: ASWING, DUST, MBDyn, MYSTRAN, CalculiX, AVL, XFOIL, OpenVSP, SU2, Gmsh; OpenMDAO add-ons (pyCycle, Dymos, OpenConcept)"
+    location: "docs/external-tools.md; `acd tools`"
+    stability: evolving
+    guarantee: "Missing tools degrade to built-in models; SU2 and Gmsh ship in the installer."
+    why: "Higher-fidelity tiers use external codes when present."
+
+contracts:
+  - id: CON-001
+    title: Fixed-wing constraint diagram first, then full MDO
+    area: scope
+    source: "Benny, 2026-12-10"
+    status: complete
+    priority: done
+    milestone: "v0.1.0 Constraint diagram MVP"
+    issues: [3, 6]
+    why: "The constraint diagram is the cheapest useful first result; MDO builds on the same physics so both stay in parity."
+  - id: CON-002
+    title: Flight dynamics and trim simulation
+    area: scope
+    source: "Benny, 2026-12-10 22:50 PT"
+    status: dropped
+    priority: done
+    milestone: none
+    issues: []
+    why: "Originally planned as a fidelity tier after sizing (trim, MIL-STD-1797)."
+    why_removed: "Benny said to forget flight dynamics and keep the app to design only (sizing, constraint analysis, MDO)."
+  - id: CON-003
+    title: Design-level static stability (neutral point, static margin, tail volumes, derivatives via AVL/VSPAERO)
+    area: stability
+    source: "Benny, 2026-12-12 9:20 PM PT ('more info for stability')"
+    status: in progress
+    priority: P1
+    milestone: "v0.6.0 External tools, CFD and rotorcraft"
+    issues: [127, 120]
+    why: "Partly re-opens the cancelled CON-002: only design-level static stability, not simulation or dynamics."
+  - id: CON-004
+    title: "Scope boundary: airplanes and rotorcraft design through the OML"
+    area: scope
+    source: "Benny, 2026-12-12 9:25 PM PT"
+    status: complete
+    priority: done
+    milestone: none
+    issues: [122, 124]
+    why: "Keeps the product bounded for the Jan 31 deadline."
+    why_removed: "Out of scope by Benny's choice: airships, AR, Excel add-in, Linux. Not chosen: materials/manufacturing, reliability/sustainment."
+  - id: CON-005
+    title: Always free and open source (MIT)
+    area: licensing
+    source: "Benny, 2026-12-10"
+    status: complete
+    priority: done
+    milestone: none
+    why: "Benny's standing decision; also means only permissively licensed (MIT/BSD/Apache) code may be ported."
+  - id: CON-006
+    title: "Platforms: Windows first, macOS native added, browser (WASM) and iPad later"
+    area: platforms
+    source: "Benny 2026-12-10 (Windows only), 2026-12-12 9:33 PM PT (Mac), 2026-12-12 evening (browser, iPad)"
+    status: in progress
+    priority: P2
+    milestone: "v0.8.0"
+    issues: []
+    prs: [131, 133, 140, 143, 156, 252]
+    why: "Windows only was the first decision; Benny later asked for Mac native and an iPad option. Mac signing, TestFlight and hands-on tests wait until Benny has a Mac in January; the iPad needs an Apple Developer account (not bought)."
+  - id: CON-007
+    title: Military specs first, FAR/CS 23/25 later
+    area: specs
+    source: "Benny, 2026-12-10"
+    status: in progress
+    priority: P1
+    milestone: "v0.2.0 Methods and mil-spec library"
+    issues: [15, 39, 40, 125]
+    why: "Military requirements (MIL-STD-3013, JSSG-2001) are the primary set; commercial parts follow once the framework is proven. Rotorcraft adds FAR 27/29."
+  - id: CON-008
+    title: "Project file extension: .avides"
+    area: file-format
+    source: "Benny, 2026-12-10 to 2026-12-13"
+    status: complete
+    priority: done
+    milestone: none
+    prs: [247]
+    why: ".acdx replaced the earlier TOML-only naming; .acd was rejected (clashes with Rockwell/ACID). Renamed to .avides with the app name. .toml still opens."
+  - id: CON-009
+    title: App name AVIDES (Air Vehicle Integrated DEsign Synthesis)
+    area: branding
+    source: "Benny, 2026-12-12 11:13 PM PT"
+    status: complete
+    priority: done
+    milestone: none
+    prs: [254, 145]
+    why: "SYNAPSE was rejected because of name clashes; Benny wants no conflicts. Logo: Pareto front (option 10)."
+  - id: CON-010
+    title: "Release policy: semver tied to milestones, auto-release on version bump"
+    area: release
+    source: "Benny, 2026-12-10/11"
+    status: complete
+    priority: done
+    milestone: none
+    issues: [8, 9]
+    why: "Sessions cannot push tags and Benny does not want to tag by hand; Benny wants early and frequent releases."
+  - id: CON-011
+    title: "Deadline: finish by end of January 2027 (v1.0.0 Jan 31)"
+    area: schedule
+    source: "Benny, 2026-12-12 11:25 PM PT"
+    status: complete
+    priority: P0
+    milestone: "v1.0.0 Release and docs"
+    why: "Original target was Dec 19-20; extended by Benny, who has no Mac until January."
+  - id: CON-012
+    title: Docs, README and in-app help always current
+    area: docs
+    source: "Benny, 2026-12-12 (standing)"
+    status: in progress
+    priority: P0
+    milestone: "v1.0.0 Release and docs"
+    issues: [132]
+    why: "Standing rule: every feature ships with its docs; a CI docs gate enforces it."
+  - id: CON-013
+    title: "Merge discipline: merge main, fmt, clippy -D warnings, goldens; never merge red"
+    area: process
+    source: "Benny, 2026-12-12 10:57 PM PT (branch protection)"
+    status: complete
+    priority: done
+    milestone: none
+    why: "Benny enabled required checks on main."
+  - id: CON-014
+    title: Interface contracts file for ALDER and ORION
+    area: interfaces
+    source: "Benny, 2026-12-13"
+    status: in progress
+    priority: P0
+    milestone: none
+    consumer: [ALDER, ORION]
+    why: "Benny's other tools ALDER and ORION must read what AVIDES provides and expects. This file, regenerated nightly at midnight PT, is that contract; a separate contracts/requirements session reads it."
+
+changelog:
+  - {date: "2026-12-10", id: CON-001, change: "Added", why: "Benny's initial requirements."}
+  - {date: "2026-12-10", id: CON-002, change: "Added as planned tier (flight dynamics), then dropped 22:50 PT", why: "Benny: keep the app to design only."}
+  - {date: "2026-12-11", id: CON-002, change: "Scope rule: no flight dynamics or stability issues", why: "Reinforced in repo management notes."}
+  - {date: "2026-12-12", id: CON-003, change: "Design-level static stability reinstated (9:20 PM PT)", why: "Benny asked for more stability info; limited to design-level static stability, not dynamics."}
+  - {date: "2026-12-12", id: CON-004, change: "Scope set to airplane and rotorcraft design through OML; airships, AR, Excel add-in, Linux excluded", why: "Benny's scope reminder."}
+  - {date: "2026-12-12", id: CON-011, change: "Deadline Dec 19-20 -> Jan 31 2027", why: "Benny extended it (11:25 PM PT)."}
+  - {date: "2026-12-12", id: CON-008, change: ".acd rejected; .acdx adopted 10:49 PM; .avides 11:13 PM", why: ".acd clashes with Rockwell/ACID; app renamed to AVIDES."}
+  - {date: "2026-12-12", id: CON-009, change: "SYNAPSE rejected, AVIDES chosen", why: "Name clashes."}
+  - {date: "2026-12-13", id: CON-014, change: "Added; first as a requirements tracker, then redefined as interface contracts for ALDER and ORION", why: "Benny's correction at 00:02 PT."}
