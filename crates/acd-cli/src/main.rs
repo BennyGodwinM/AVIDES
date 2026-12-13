@@ -61,6 +61,9 @@ enum Cmd {
         /// Print the solution as JSON.
         #[arg(long)]
         json: bool,
+        /// Apply a rotorcraft requirement set before sizing: SET or SET:CLASS (far27, far29, ads33, sc-vtol; `list` prints them).
+        #[arg(long, value_name = "SET[:CLASS]")]
+        requirements: Option<String>,
     },
     /// Build a PDR or CDR review package (Markdown, HTML, PDF, SVG, traceability CSV).
     Review {
@@ -498,12 +501,38 @@ fn run(cli: Cli) -> Result<(), String> {
             sweep,
             corridor,
             json,
+            requirements,
         } => {
             let text = fs::read_to_string(&project)
                 .map_err(|e| format!("cannot read {}: {e}", project.display()))?;
-            let ext = acd_core::rotorcraft_ext::VtolExtProject::from_toml(&text)
+            let mut ext = acd_core::rotorcraft_ext::VtolExtProject::from_toml(&text)
                 .map_err(|e| e.to_string())?;
-            let p = ext.project.clone();
+            let mut p = ext.project.clone();
+            if let Some(spec) = requirements {
+                if spec == "list" {
+                    for s in acd_core::rotor_requirements::sets().map_err(|e| e.to_string())? {
+                        for c in &s.classes {
+                            println!("{}:{}  [{}]  {}", s.id, c.id, c.basis, c.description);
+                        }
+                    }
+                    return Ok(());
+                }
+                let a = acd_core::rotor_requirements::apply_set(&mut p, &spec)
+                    .map_err(|e| e.to_string())?;
+                eprintln!(
+                    "requirements {}:{} ({}): {}\n  source: {}",
+                    a.set,
+                    a.class,
+                    if a.placeholder {
+                        "PLACEHOLDER values"
+                    } else {
+                        "verified"
+                    },
+                    a.changes.join(", "),
+                    a.source
+                );
+                ext.project = p.clone();
+            }
             if corridor {
                 let s = acd_core::rotorcraft::size(&p).map_err(|e| e.to_string())?;
                 let c = acd_core::rotorcraft_ext::tilt_corridor(&p, s.gross_weight_n, 26)
