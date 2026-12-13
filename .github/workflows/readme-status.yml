@@ -1,0 +1,42 @@
+name: README status
+# Regenerates the "Project status and schedule" block in README.md from the GitHub milestones and releases.
+# Runs hourly and when the generator or its data change. Commits straight to main when branch protection
+# allows it, and falls back to a pull request otherwise.
+on:
+  schedule:
+    - cron: "37 * * * *"
+  push:
+    branches: [main]
+    paths: ["tools/readme/**", ".github/workflows/readme-status.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: readme-status
+  cancel-in-progress: false
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Regenerate the block
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/readme/status.py README.md
+      - name: Commit the change
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet README.md; then echo "no change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "README: refresh project status [skip ci]"
+          if git push origin HEAD:main; then exit 0; fi
+          echo "direct push refused; opening a pull request"
+          br="bot/readme-status-$(date +%s)"
+          git push origin "HEAD:refs/heads/$br"
+          gh pr create --base main --head "$br" --title "README: refresh project status" --body "Automated refresh of the status block (tools/readme/status.py)."
