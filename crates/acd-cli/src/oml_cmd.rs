@@ -27,9 +27,26 @@ type Writer = fn(&Design) -> Result<Vec<u8>, String>;
 
 /// Format table: (name, file name, writer). Add one line per new format; `report` files
 /// (`json`, `md`) are written separately below.
-const FORMATS: &[(&str, &str, Writer)] = &[("stl", "airframe.stl", |d| {
-    Ok(acd_oml::export::stl::binary(&d.airframe, true, true))
-})];
+const FORMATS: &[(&str, &str, Writer)] = &[
+    ("stl", "airframe.stl", |d| {
+        Ok(acd_oml::export::stl::binary(&d.airframe, true, true))
+    }),
+    ("step", "airframe.step", |d| {
+        Ok(acd_oml::export::step::step(&d.airframe, true, true).into_bytes())
+    }),
+    ("iges", "airframe.igs", |d| {
+        Ok(acd_oml::export::iges::iges(&d.airframe, true, true).into_bytes())
+    }),
+    ("svg", "three-view.svg", |d| {
+        Ok(
+            acd_oml::export::svg::drawing(d, &acd_oml::export::svg::Options::default())
+                .into_bytes(),
+        )
+    }),
+    ("vspscript", "airframe.vspscript", |d| {
+        Ok(acd_oml::export::vsp::script(&d.airframe).into_bytes())
+    }),
+];
 
 /// Report-only formats, always handled by this module.
 const REPORT_FORMATS: &[&str] = &["json", "md"];
@@ -176,7 +193,7 @@ fn report_md(d: &Design) -> String {
         "\n## Landing gear\n\nWheelbase {:.2} m, track {:.2} m, height {:.2} m. Tip-back {:.1} deg (needs {:.1}), \
          overturn {:.1} deg, tail strike {:.1} deg, rotation {:.1} deg. Nose load {:.1} % (aft CG) to {:.1} % (fwd CG). {}",
         g.wheelbase, g.track, g.height, g.tipback_deg, g.tipback_required_deg, g.overturn_deg,
-        g.tail_strike_deg, g.rotation_deg, g.nose_load_aft_cg, g.nose_load_fwd_cg,
+        g.tail_strike_deg, g.rotation_deg, 100.0 * g.nose_load_aft_cg, 100.0 * g.nose_load_fwd_cg,
         if g.ok { "Checks pass." } else { "Checks FAILED." }
     );
     for n in &g.notes {
