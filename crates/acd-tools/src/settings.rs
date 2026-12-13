@@ -213,6 +213,7 @@ pub struct ToolSettings {
     pub su2: ToolConfig,
     pub avl: ToolConfig,
     pub xfoil: ToolConfig,
+    pub openvsp: ToolConfig,
     pub airfoil: AirfoilOptions,
     pub cfd: CfdOptions,
     pub inputs: ModelInputs,
@@ -234,6 +235,7 @@ impl ToolSettings {
             ToolId::Su2 => &self.su2,
             ToolId::Avl => &self.avl,
             ToolId::Xfoil => &self.xfoil,
+            ToolId::Openvsp => &self.openvsp,
         }
     }
     pub fn config_mut(&mut self, id: ToolId) -> &mut ToolConfig {
@@ -246,6 +248,7 @@ impl ToolSettings {
             ToolId::Su2 => &mut self.su2,
             ToolId::Avl => &mut self.avl,
             ToolId::Xfoil => &mut self.xfoil,
+            ToolId::Openvsp => &mut self.openvsp,
         }
     }
 

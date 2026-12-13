@@ -173,6 +173,19 @@ fn seg_nums(s: &Segment) -> (usize, String, Vec<u64>) {
             endurance,
             sfc,
         } => (2, name.clone(), bits(&[endurance.0, sfc.0])),
+        Segment::Climb { name, mach } => (3, name.clone(), bits(&[*mach])),
+        Segment::Combat {
+            name,
+            duration,
+            thrust_ratio,
+            sfc,
+        } => (4, name.clone(), bits(&[duration.0, *thrust_ratio, sfc.0])),
+        Segment::Hover {
+            name,
+            duration,
+            thrust_ratio,
+            sfc,
+        } => (5, name.clone(), bits(&[duration.0, *thrust_ratio, sfc.0])),
     }
 }
 
