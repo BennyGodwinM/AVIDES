@@ -1,4 +1,4 @@
-# Light single-engine utility helicopter. Placeholder-grade inputs: edit for your rotor and engine.
+# Generic, not a real aircraft. Light single-engine utility helicopter. Placeholder-grade inputs: edit for your rotor and engine.
 name = "Light utility helicopter"
 kind = "helicopter"
 disk_loading = 300.0            # N/m2 (about 6 lb/ft2)
