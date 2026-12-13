@@ -506,3 +506,28 @@ fn oml_propeller_override_meshes_blades_relative_to_project() {
     assert!(!r.status.success());
     assert!(String::from_utf8_lossy(&r.stderr).contains("[oml] propeller"));
 }
+
+#[test]
+fn oml_smooth_step_and_vsp3_are_written_and_vsp3_imports() {
+    let p = root().join("examples/fighter.toml");
+    let out = tmp("oml-smooth");
+    let r = acd(&[
+        "oml",
+        p.to_str().unwrap(),
+        "--out",
+        out.to_str().unwrap(),
+        "--formats",
+        "step-smooth,vsp3",
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    assert!(!out.join("airframe.step").exists());
+    let step = std::fs::read_to_string(out.join("airframe_smooth.step")).unwrap();
+    assert!(step.contains("B_SPLINE_SURFACE_WITH_KNOTS") && step.contains("MANIFOLD_SOLID_BREP"));
+    assert!(!step.contains("FACETED_BREP") && !step.contains("POLY_LOOP"));
+    let vsp3 = std::fs::read_to_string(out.join("airframe.vsp3")).unwrap();
+    assert!(vsp3.starts_with("<?xml"));
+    // the acd importer reads the wing back (planform sections, symmetric)
+    let m = acd_tools::import::parse_vsp3(&vsp3, "fighter").expect("vsp3 imports");
+    assert!(m.wing_sections.len() >= 2);
+    assert!(m.ref_span > 5.0);
+}
