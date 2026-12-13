@@ -15,7 +15,7 @@ use egui_plot::{Line, Plot, PlotPoints, Points};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::mpsc;
-use std::time::Instant;
+use web_time::Instant;
 
 const OPTIMIZERS: [&str; 3] = ["SLSQP", "COBYLA", "trust-constr"];
 const OBJECTIVES: [(&str, &str); 5] = [
@@ -71,6 +71,8 @@ pub struct State {
     doctor_busy: bool,
     // options
     optimizer: usize,
+    /// 0 = OpenMDAO (Python), 1 = native Rust optimizer (falls back to Python when it cannot run the problem).
+    engine_mode: usize,
     objective: usize,
     multistart: u32,
     tol_exp: f64,
@@ -131,6 +133,7 @@ impl Default for State {
             doctor: None,
             doctor_busy: false,
             optimizer: 0,
+            engine_mode: 0,
             objective: 0,
             multistart: 0,
             tol_exp: -10.0,
@@ -181,6 +184,7 @@ impl State {
     /// The `[mdo]` options object sent to the engine (only keys the engine knows).
     fn options_json(&self) -> Value {
         let mut o = json!({
+            "engine": if self.engine_mode == 1 { "native" } else { "python" },
             "optimizer": OPTIMIZERS[self.optimizer],
             "objective": OBJECTIVES[self.objective].0,
             "tol": 10f64.powf(self.tol_exp),
@@ -191,6 +195,9 @@ impl State {
             "check_totals": self.check_totals,
             "sensitivities": self.sensitivities,
         });
+        if crate::plat::WEB {
+            o["engine"] = json!("native");
+        }
         if self.pareto && self.pareto_a != self.pareto_b {
             o["pareto"] = json!({
                 "objectives": [OBJECTIVES[self.pareto_a].0, OBJECTIVES[self.pareto_b].0],
@@ -275,16 +282,18 @@ impl State {
     }
 
     fn start_doctor(&mut self, ctx: &egui::Context) {
+        if crate::plat::WEB {
+            // Browser build: no Python; the built-in Rust optimizer is always available.
+            self.doctor = Some(Ok(json!({ "web": true })));
+            return;
+        }
         self.doctor_busy = true;
         let (tx, cfg, ctx) = (self.tx.clone(), self.engine_config(), ctx.clone());
-        std::thread::Builder::new()
-            .name("mdo-doctor".into())
-            .spawn(move || {
-                let r = acd_mdo::doctor(&cfg).map_err(|e| e.to_string());
-                let _ = tx.send(Msg::Doctor(r));
-                ctx.request_repaint();
-            })
-            .expect("spawn doctor thread");
+        crate::plat::spawn("mdo-doctor", move || {
+            let r = acd_mdo::doctor(&cfg).map_err(|e| e.to_string());
+            let _ = tx.send(Msg::Doctor(r));
+            ctx.request_repaint();
+        });
     }
 
     fn start_run(
@@ -314,34 +323,31 @@ impl State {
         } else {
             "imperial"
         };
-        std::thread::Builder::new()
-            .name(format!("mdo-run-{generation}"))
-            .spawn(move || {
-                let t0 = Instant::now();
-                let (ptx, pctx) = (tx.clone(), ctx.clone());
-                let mut on_event = move |event: acd_mdo::Progress| {
-                    let _ = ptx.send(Msg::Progress { generation, event });
-                    pctx.request_repaint();
-                };
-                let result = acd_mdo::run_live(
-                    &project,
-                    options,
-                    solution.as_ref(),
-                    out.as_deref(),
-                    Some(unit_name),
-                    &cfg,
-                    &cancel,
-                    &mut on_event,
-                )
-                .map_err(|e| e.to_string());
-                let _ = tx.send(Msg::Run {
-                    generation,
-                    result,
-                    seconds: t0.elapsed().as_secs_f64(),
-                });
-                ctx.request_repaint();
-            })
-            .expect("spawn optimizer thread");
+        crate::plat::spawn(&format!("mdo-run-{generation}"), move || {
+            let t0 = Instant::now();
+            let (ptx, pctx) = (tx.clone(), ctx.clone());
+            let mut on_event = move |event: acd_mdo::Progress| {
+                let _ = ptx.send(Msg::Progress { generation, event });
+                pctx.request_repaint();
+            };
+            let result = acd_mdo::run_live(
+                &project,
+                options,
+                solution.as_ref(),
+                out.as_deref(),
+                Some(unit_name),
+                &cfg,
+                &cancel,
+                &mut on_event,
+            )
+            .map_err(|e| e.to_string());
+            let _ = tx.send(Msg::Run {
+                generation,
+                result,
+                seconds: t0.elapsed().as_secs_f64(),
+            });
+            ctx.request_repaint();
+        });
     }
 
     fn cancel(&mut self) {
@@ -486,6 +492,12 @@ fn engine_status(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                 ui.spinner();
                 ui.label("checking Python and OpenMDAO...");
             }
+            Some(Ok(v)) if crate::plat::WEB && v.get("web").is_some() => {
+                ui.colored_label(
+                    GREEN,
+                    "ready: built-in Rust optimizer (runs in your browser)",
+                );
+            }
             Some(Ok(v)) => {
                 let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("?").to_string();
                 ui.colored_label(
@@ -504,7 +516,7 @@ fn engine_status(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             }
             None => {}
         }
-        if ui.small_button("Re-check").clicked() && !state.doctor_busy {
+        if !crate::plat::WEB && ui.small_button("Re-check").clicked() && !state.doctor_busy {
             state.start_doctor(ctx.egui);
         }
     });
@@ -517,28 +529,28 @@ fn options_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     ui.heading("OpenMDAO optimizer");
     engine_status(state, ui, ctx);
     ui.separator();
-    egui::CollapsingHeader::new("Engine location")
-        .default_open(false)
-        .show(ui, |ui| {
-            ui.label("Python interpreter (blank: ACD_PYTHON, bundled, PATH)");
-            crate::controls::underlined(ui, |ui| {
-                ui.add(
-                    egui::TextEdit::singleline(&mut state.python)
-                        .desired_width(f32::INFINITY)
-                        .frame(false),
-                )
+    if !crate::plat::WEB {
+        egui::CollapsingHeader::new("Engine location")
+            .default_open(false)
+            .show(ui, |ui| {
+                ui.label("Python interpreter (blank: ACD_PYTHON, bundled, PATH)");
+                ui.add(egui::TextEdit::singleline(&mut state.python).desired_width(f32::INFINITY));
+                ui.label("Folder containing acd_mdo/ (blank: automatic)");
+                ui.add(egui::TextEdit::singleline(&mut state.engine).desired_width(f32::INFINITY));
             });
-            ui.label("Folder containing acd_mdo/ (blank: automatic)");
-            crate::controls::underlined(ui, |ui| {
-                ui.add(
-                    egui::TextEdit::singleline(&mut state.engine)
-                        .desired_width(f32::INFINITY)
-                        .frame(false),
-                )
-            });
-        });
+    }
     ui.add_space(4.0);
     egui::Grid::new("mdo_opts").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
+        ui.label("Engine");
+        egui::ComboBox::from_id_salt("mdo_engine")
+            .selected_text(if state.engine_mode == 1 { "Native Rust (no Python)" } else { "OpenMDAO (Python)" })
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut state.engine_mode, 0, "OpenMDAO (Python)");
+                ui.selectable_value(&mut state.engine_mode, 1, "Native Rust (no Python)");
+            })
+            .response
+            .on_hover_text("Native: built-in SLSQP, starts instantly and needs no Python. Handles W/S, loading, weight/area/thrust/cost objectives, multistart and numeric design variables; anything else (Pareto, parametric, wing geometry, other optimizers) automatically runs on OpenMDAO.");
+        ui.end_row();
         ui.label("Optimizer");
         egui::ComboBox::from_id_salt("mdo_opt").selected_text(OPTIMIZERS[state.optimizer]).show_ui(ui, |ui| {
             for (i, o) in OPTIMIZERS.iter().enumerate() {
@@ -554,19 +566,19 @@ fn options_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         });
         ui.end_row();
         ui.label("Multistart");
-        crate::controls::underlined(ui, |ui| ui.add(egui::DragValue::new(&mut state.multistart).range(0..=256).suffix(" starts"))).on_hover_text("Latin-hypercube starting points; 0 = single start. Runs in a process pool.");
+        ui.add(egui::DragValue::new(&mut state.multistart).range(0..=256).suffix(" starts")).on_hover_text("Latin-hypercube starting points; 0 = single start. Runs in a process pool.");
         ui.end_row();
         ui.label("Tolerance");
         ui.add(egui::Slider::new(&mut state.tol_exp, -14.0..=-4.0).custom_formatter(|v, _| format!("1e{v:.0}")).step_by(1.0));
         ui.end_row();
         ui.label("Max iterations");
-        crate::controls::underlined(ui, |ui| ui.add(egui::DragValue::new(&mut state.maxiter).range(10..=5000)));
+        ui.add(egui::DragValue::new(&mut state.maxiter).range(10..=5000));
         ui.end_row();
         ui.label("Random seed");
-        crate::controls::underlined(ui, |ui| ui.add(egui::DragValue::new(&mut state.seed).range(0..=u32::MAX)));
+        ui.add(egui::DragValue::new(&mut state.seed).range(0..=u32::MAX));
         ui.end_row();
         ui.label("Worker processes");
-        crate::controls::underlined(ui, |ui| ui.add(egui::DragValue::new(&mut state.workers).range(0..=64).custom_formatter(|v, _| if v == 0.0 { "auto".into() } else { format!("{v:.0}") })))
+        ui.add(egui::DragValue::new(&mut state.workers).range(0..=64).custom_formatter(|v, _| if v == 0.0 { "auto".into() } else { format!("{v:.0}") }))
             .on_hover_text("For multistart, Pareto and parametric studies. Auto uses all cores once a batch has 48+ runs.");
         ui.end_row();
     });
@@ -618,32 +630,23 @@ fn options_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             state.study_upper = PARAM_PRESETS[state.study_preset].3;
         }
         ui.horizontal(|ui| {
-            crate::controls::underlined(ui, |ui| {
-                ui.add(egui::DragValue::new(&mut state.study_lower).speed(0.001))
-            });
+            ui.add(egui::DragValue::new(&mut state.study_lower).speed(0.001));
             ui.label("to");
-            crate::controls::underlined(ui, |ui| {
-                ui.add(egui::DragValue::new(&mut state.study_upper).speed(0.001))
-            });
-            crate::controls::underlined(ui, |ui| {
-                ui.add(
-                    egui::DragValue::new(&mut state.study_points)
-                        .range(2..=40)
-                        .suffix(" pts"),
-                )
-            });
+            ui.add(egui::DragValue::new(&mut state.study_upper).speed(0.001));
+            ui.add(
+                egui::DragValue::new(&mut state.study_points)
+                    .range(2..=40)
+                    .suffix(" pts"),
+            );
         });
     }
     ui.separator();
     ui.label("Write mdo.json, HTML report and CSVs to (optional)");
-    crate::controls::underlined(ui, |ui| {
-        ui.add(
-            egui::TextEdit::singleline(&mut state.out_dir)
-                .hint_text("folder path")
-                .desired_width(f32::INFINITY)
-                .frame(false),
-        )
-    });
+    ui.add(
+        egui::TextEdit::singleline(&mut state.out_dir)
+            .hint_text("folder path")
+            .desired_width(f32::INFINITY),
+    );
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         let ready = matches!(state.doctor, Some(Ok(_)));
@@ -687,14 +690,11 @@ fn results_panel(state: &State, ui: &mut egui::Ui, ctx: &Ctx) {
         }
         Some(Err(e)) => {
             ui.colored_label(RED, RichText::new("The optimizer run failed").strong());
-            crate::controls::underlined(ui, |ui| {
-                ui.add(
-                    egui::TextEdit::multiline(&mut e.as_str())
-                        .desired_width(f32::INFINITY)
-                        .font(egui::TextStyle::Monospace)
-                        .frame(false),
-                )
-            });
+            ui.add(
+                egui::TextEdit::multiline(&mut e.as_str())
+                    .desired_width(f32::INFINITY)
+                    .font(egui::TextStyle::Monospace),
+            );
         }
         Some(Ok(r)) => {
             if state.running {
@@ -809,6 +809,16 @@ fn result_view(r: &Value, state: &State, ui: &mut egui::Ui, u: UnitSystem) {
         }
         ui.label(format!("{:.1} s wall", state.result_seconds));
     });
+    if r.get("engine").and_then(Value::as_str) == Some("native") {
+        ui.label(RichText::new("Solved by the native Rust optimizer (no Python).").weak());
+    } else if let Some(why) = r.get("native_fallback").and_then(Value::as_str) {
+        ui.label(
+            RichText::new(format!(
+                "Ran on OpenMDAO: the native optimizer cannot do this yet ({why})."
+            ))
+            .weak(),
+        );
+    }
     if let Some(t) = r.get("summary_text").and_then(Value::as_str) {
         egui::CollapsingHeader::new("Engine summary")
             .default_open(true)
@@ -819,6 +829,7 @@ fn result_view(r: &Value, state: &State, ui: &mut egui::Ui, u: UnitSystem) {
                 );
             });
     }
+    explain_section(r, ui);
     design_parity(r, ui, u, &axis);
     checks(r, ui);
     constraints_table(r, ui, u, &axis);
@@ -826,6 +837,20 @@ fn result_view(r: &Value, state: &State, ui: &mut egui::Ui, u: UnitSystem) {
     multistart_view(r, ui);
     pareto_view(r, ui, u, &axis);
     parametric_view(r, ui, u, &axis);
+}
+
+/// Collapsible plain-words explanation of the result (deterministic, no external AI).
+fn explain_section(r: &Value, ui: &mut egui::Ui) {
+    egui::CollapsingHeader::new(RichText::new("Explain this result").strong())
+        .id_salt("mdo_explain")
+        .default_open(false)
+        .show(ui, |ui| {
+            let e = acd_core::explain_mdo::explain_mdo(r, None);
+            ui.add(
+                egui::Label::new(RichText::new(acd_core::explain_mdo::to_text(&e)).size(12.5))
+                    .wrap_mode(egui::TextWrapMode::Wrap),
+            );
+        });
 }
 
 fn design_parity(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
@@ -1109,11 +1134,12 @@ fn pareto_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
                 ])
             })
             .collect();
-        Plot::new("mdo_pareto_plot")
+        crate::touch::plot_nav(Plot::new("mdo_pareto_plot"), ui.ctx(), true)
             .height(220.0)
             .x_axis_label(objective_label(&keys[0]).to_string())
             .y_axis_label(objective_label(&keys[1]).to_string())
             .show(ui, |pu| {
+                crate::touch::plot_pan(pu);
                 pu.line(Line::new("front", PlotPoints::from(pts.clone())).color(BLUE));
                 pu.points(
                     Points::new("points", PlotPoints::from(pts))
@@ -1216,6 +1242,10 @@ mod tests {
         let mut s = State::default();
         let o = s.options_json();
         assert_eq!(o["optimizer"], "SLSQP");
+        assert_eq!(o["engine"], "python");
+        s.engine_mode = 1;
+        assert_eq!(s.options_json()["engine"], "native");
+        s.engine_mode = 0;
         assert_eq!(o["multistart"], 0);
         assert!(o.get("pareto").is_none() && o.get("parametric").is_none());
         s.pareto = true;

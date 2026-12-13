@@ -277,11 +277,41 @@ const PROP_KINDS: [&str; 5] = [
 
 fn tr_of(p: &Propulsion) -> f64 {
     match p {
-        Propulsion::HighBypass { throttle_ratio }
-        | Propulsion::LowBypassDry { throttle_ratio }
-        | Propulsion::LowBypassMax { throttle_ratio }
+        Propulsion::HighBypass { throttle_ratio, .. }
+        | Propulsion::LowBypassDry { throttle_ratio, .. }
+        | Propulsion::LowBypassMax { throttle_ratio, .. }
         | Propulsion::Turbojet { throttle_ratio, .. } => *throttle_ratio,
         Propulsion::Propeller { .. } => 1.0,
+    }
+}
+
+/// Catalog engine picker: report-only, shows the engines that suit the chosen engine type.
+fn catalog_engine_picker(ui: &mut Ui, p: &mut Project) -> bool {
+    let options = acd_core::engine_catalog::compatible(&p.propulsion);
+    let current = p.propulsion.engine_id().map(str::to_string);
+    let text = match &current {
+        None => "None (rubber engine, no catalog match)".to_string(),
+        Some(id) => acd_core::engine_catalog::find(id).map_or(id.clone(), |e| e.name.clone()),
+    };
+    let mut pick = current.clone();
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 3.0;
+        crate::help::labelled(ui, "Catalog engine", "propulsion.engine");
+        egui::ComboBox::from_id_salt("catalog_engine")
+            .width(260.0)
+            .selected_text(text)
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut pick, None, "None (rubber engine, no catalog match)");
+                for e in &options {
+                    ui.selectable_value(&mut pick, Some(e.id.clone()), &e.name);
+                }
+            });
+    });
+    if pick != current {
+        *p.propulsion.engine_mut() = pick;
+        true
+    } else {
+        false
     }
 }
 
@@ -310,27 +340,33 @@ pub fn propulsion(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     p.propulsion = match k {
                         0 => Propulsion::HighBypass {
                             throttle_ratio: if before < 4 { tr } else { 1.07 },
+                            engine: None,
                         },
                         1 => Propulsion::LowBypassDry {
                             throttle_ratio: if before < 4 { tr } else { 1.0 },
+                            engine: None,
                         },
                         2 => Propulsion::LowBypassMax {
                             throttle_ratio: if before < 4 { tr } else { 1.0 },
+                            engine: None,
                         },
                         3 => Propulsion::Turbojet {
                             throttle_ratio: if before < 4 { tr } else { 1.0 },
                             military: false,
+                            engine: None,
                         },
                         _ => Propulsion::Propeller {
                             eta: 0.8,
                             lapse: PropLapse::Piston,
+                            eta_curve: vec![],
+                            engine: None,
                         },
                     };
                 }
                 k != before
             });
             match &mut p.propulsion {
-                Propulsion::Propeller { eta, lapse } => {
+                Propulsion::Propeller { eta, lapse, .. } => {
                     ch |= row(ui, "Propeller efficiency η", "prop.eta", |ui| {
                         num(
                             ui,
@@ -356,6 +392,7 @@ pub fn propulsion(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 Propulsion::Turbojet {
                     throttle_ratio,
                     military,
+                    ..
                 } => {
                     ch |= row(ui, "Throttle ratio", "prop.throttle_ratio", |ui| {
                         num(
@@ -371,9 +408,9 @@ pub fn propulsion(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                             .changed()
                     });
                 }
-                Propulsion::HighBypass { throttle_ratio }
-                | Propulsion::LowBypassDry { throttle_ratio }
-                | Propulsion::LowBypassMax { throttle_ratio } => {
+                Propulsion::HighBypass { throttle_ratio, .. }
+                | Propulsion::LowBypassDry { throttle_ratio, .. }
+                | Propulsion::LowBypassMax { throttle_ratio, .. } => {
                     ch |= row(ui, "Throttle ratio", "prop.throttle_ratio", |ui| {
                         num(
                             ui,
@@ -386,6 +423,7 @@ pub fn propulsion(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 }
             }
         });
+        ch |= catalog_engine_picker(ui, p);
         hint(
             ui,
             format!("Lapse α (installed / sea-level static): {:.2} at SL static · {:.2} at 36 000 ft, M 0.8", p.propulsion.alpha(0.0, 0.0), p.propulsion.alpha(10_972.0, 0.8)),
@@ -1457,6 +1495,35 @@ fn constraint_form(ui: &mut Ui, cx: &Cx, pfx: &str, c: &mut Constraint) -> bool 
     ch
 }
 
+/// How long (seconds) a constraint row stays highlighted after the Compliance view jumps to it.
+const FOCUS_SECS: f64 = 2.0;
+
+fn focus_id() -> egui::Id {
+    egui::Id::new("editor_focus_constraint")
+}
+
+/// Ask the Editor to scroll to the named constraint, expand it and flash its row.
+pub fn focus_constraint(ctx: &egui::Context, name: &str) {
+    let now = ctx.input(|i| i.time);
+    ctx.data_mut(|d| d.insert_temp(focus_id(), (name.to_string(), now)));
+    ctx.request_repaint();
+}
+
+/// Highlight strength (0 to 1) of the pending focus request for `name`, if it is for this row.
+fn focus_strength(ctx: &egui::Context, name: &str) -> Option<(f32, bool)> {
+    let (target, t0) = ctx.data(|d| d.get_temp::<(String, f64)>(focus_id()))?;
+    if target != name {
+        return None;
+    }
+    let age = ctx.input(|i| i.time) - t0;
+    if age > FOCUS_SECS {
+        ctx.data_mut(|d| d.remove::<(String, f64)>(focus_id()));
+        return None;
+    }
+    ctx.request_repaint();
+    Some((((1.0 - age / FOCUS_SECS) as f32).clamp(0.0, 1.0), age < 0.5))
+}
+
 pub fn constraints(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     let on = p.constraints.iter().filter(|c| c.enabled).count();
     let sum = format!("{on} of {} enabled", p.constraints.len());
@@ -1477,11 +1544,16 @@ pub fn constraints(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 .unwrap_or(usize::MAX);
             let pfx = format!("/constraints/{bi}");
             let id = ui.make_persistent_id(("con", i));
-            let state = egui::collapsing_header::CollapsingState::load_with_default_open(
+            let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(
                 ui.ctx(),
                 id,
                 false,
             );
+            let focus = focus_strength(ui.ctx(), &c.name);
+            if matches!(focus, Some((_, true))) {
+                state.set_open(true);
+            }
+            let row_top = ui.cursor().min.y;
             let kidx = kind_index(&c.kind);
             let sm = summary(c, cx);
             state
@@ -1523,6 +1595,19 @@ pub fn constraints(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 .body(|ui| {
                     ch |= constraint_form(ui, cx, &pfx, c);
                 });
+            if let Some((k, first)) = focus {
+                let area = ui.max_rect();
+                let rect = egui::Rect::from_min_max(
+                    egui::pos2(area.left(), row_top),
+                    egui::pos2(area.right(), ui.min_rect().bottom()),
+                );
+                if first {
+                    ui.scroll_to_rect(rect, Some(egui::Align::Center));
+                }
+                let col = ui.visuals().selection.bg_fill;
+                ui.painter()
+                    .rect_filled(rect, 4.0, col.gamma_multiply(0.6 * k));
+            }
             ui.add_space(2.0);
         }
         if let Some(a) = act {
@@ -1759,6 +1844,220 @@ pub fn aero_cfd(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     })
 }
 
+// -------------------------------------------------------------------- high lift
+
+/// `[high_lift]`: flap and slat CLmax buildup and flap drag (Raymer Ch. 12); with `from_high_lift` it feeds the constraints.
+pub fn high_lift(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    use acd_core::high_lift::{FlapType, LeDevice};
+    let sum = match &p.high_lift {
+        Some(h) => {
+            let b = h.buildup(p.aero.cl_max_clean);
+            format!(
+                "CLmax TO {:.2} · L {:.2} · flap dCD0 {:.4}{}",
+                b.cl_max_takeoff,
+                b.cl_max_landing,
+                b.flap_cd0_takeoff,
+                if h.from_high_lift { "" } else { " (not used)" }
+            )
+        }
+        None => "off".to_string(),
+    };
+    card(ui, "sec_high_lift", "High-lift system", &sum, false, |ui| {
+        let mut ch = false;
+        if p.high_lift.is_none() {
+            hint(
+                ui,
+                "Estimate the flap and slat CLmax increments and flap drag (Raymer Ch. 12) instead of typing CLmax.",
+            );
+            if ui.button("Add high-lift buildup").clicked() {
+                p.high_lift = Some(Default::default());
+                ch = true;
+            }
+            return ch;
+        }
+        let mut remove = false;
+        if let Some(h) = p.high_lift.as_mut() {
+            grid(ui, "g_high_lift", |ui| {
+                ch |= row(ui, "Use in sizing", "aero.high_lift", |ui| {
+                    ui.checkbox(
+                        &mut h.from_high_lift,
+                        "replace CLmax takeoff and landing, add flap drag",
+                    )
+                    .changed()
+                });
+                ch |= row(ui, "Flap type", "aero.flap_type", |ui| {
+                    pick(
+                        ui,
+                        "hl_flap",
+                        &mut h.flap_type,
+                        &[
+                            (FlapType::None, "none"),
+                            (FlapType::Plain, "plain"),
+                            (FlapType::Split, "split"),
+                            (FlapType::Slotted, "slotted"),
+                            (FlapType::Fowler, "Fowler"),
+                            (FlapType::DoubleSlotted, "double slotted"),
+                            (FlapType::TripleSlotted, "triple slotted"),
+                        ],
+                        150.0,
+                    )
+                });
+                ch |= row(ui, "Flap chord ratio cf/c", "aero.flap_geometry", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/high_lift/flap_chord_ratio",
+                        &mut h.flap_chord_ratio,
+                        spec(U::None, Rule::Frac).typ(0.15, 0.35),
+                    )
+                });
+                ch |= row(ui, "Flap span fraction", "aero.flap_geometry", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/high_lift/flap_span_fraction",
+                        &mut h.flap_span_fraction,
+                        spec(U::None, Rule::Frac).typ(0.4, 0.8),
+                    )
+                });
+                ch |= row(ui, "Flapped area fraction", "aero.flap_geometry", |ui| {
+                    let d = h.flap_span_fraction;
+                    opt_num_note(
+                        ui,
+                        cx,
+                        "/high_lift/flapped_area_fraction",
+                        &mut h.flapped_area_fraction,
+                        d,
+                        spec(U::None, Rule::Frac),
+                        Some("= span fraction"),
+                    )
+                });
+                ch |= row(
+                    ui,
+                    "Deflection, takeoff (deg)",
+                    "aero.flap_geometry",
+                    |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/high_lift/deflection_takeoff_deg",
+                            &mut h.deflection_takeoff_deg,
+                            spec(U::Label("deg"), Rule::NonNeg).typ(10.0, 30.0),
+                        )
+                    },
+                );
+                ch |= row(
+                    ui,
+                    "Deflection, landing (deg)",
+                    "aero.flap_geometry",
+                    |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/high_lift/deflection_landing_deg",
+                            &mut h.deflection_landing_deg,
+                            spec(U::Label("deg"), Rule::NonNeg).typ(30.0, 60.0),
+                        )
+                    },
+                );
+                ch |= row(ui, "Extended chord c'/c", "aero.flap_geometry", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/high_lift/extended_chord_ratio",
+                        &mut h.extended_chord_ratio,
+                        spec(U::None, Rule::Min(1.0)).typ(1.1, 1.4),
+                    )
+                });
+                ch |= row(ui, "Leading-edge device", "aero.le_device", |ui| {
+                    pick(
+                        ui,
+                        "hl_le",
+                        &mut h.le_device,
+                        &[
+                            (LeDevice::None, "none"),
+                            (LeDevice::FixedSlot, "fixed slot"),
+                            (LeDevice::LeFlap, "LE flap"),
+                            (LeDevice::Kruger, "Kruger flap"),
+                            (LeDevice::Slat, "slat"),
+                        ],
+                        150.0,
+                    )
+                });
+                ch |= row(ui, "LE span fraction", "aero.le_device", |ui| {
+                    let d = h.area_fraction();
+                    opt_num_note(
+                        ui,
+                        cx,
+                        "/high_lift/le_span_fraction",
+                        &mut h.le_span_fraction,
+                        d,
+                        spec(U::None, Rule::Frac),
+                        Some("= flapped area"),
+                    )
+                });
+                ch |= row(ui, "Quarter-chord sweep (deg)", "aero.flap_sweep", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/high_lift/sweep_deg",
+                        &mut h.sweep_deg,
+                        spec(U::Label("deg"), Rule::Any).typ(0.0, 45.0),
+                    )
+                });
+                ch |= row(ui, "Hinge-line sweep (deg)", "aero.flap_sweep", |ui| {
+                    let d = h.sweep_deg;
+                    opt_num_note(
+                        ui,
+                        cx,
+                        "/high_lift/hinge_sweep_deg",
+                        &mut h.hinge_sweep_deg,
+                        d,
+                        spec(U::Label("deg"), Rule::Any),
+                        Some("= quarter-chord sweep"),
+                    )
+                });
+                ch |= row(ui, "Section CLmax", "aero.flap_sweep", |ui| {
+                    opt_num_note(
+                        ui,
+                        cx,
+                        "/high_lift/cl_max_section",
+                        &mut h.cl_max_section,
+                        1.6,
+                        spec(U::None, Rule::Pos).typ(1.2, 2.0),
+                        Some("use CLmax clean from Aerodynamics"),
+                    )
+                });
+            });
+            let b = h.buildup(p.aero.cl_max_clean);
+            hint(
+                ui,
+                format!(
+                    "Buildup: clean {:.2} + flap {:.2} / {:.2} + LE {:.2} gives CLmax takeoff {:.2}, landing {:.2}. Flap drag dCD0 {:.4} (takeoff), {:.4} (landing).",
+                    b.cl_max_clean,
+                    b.flap_dcl_max_takeoff,
+                    b.flap_dcl_max_landing,
+                    b.le_dcl_max,
+                    b.cl_max_takeoff,
+                    b.cl_max_landing,
+                    b.flap_cd0_takeoff,
+                    b.flap_cd0_landing
+                ),
+            );
+            remove = ui.button("Remove high-lift buildup").clicked();
+        }
+        if remove {
+            p.high_lift = None;
+            ch = true;
+        }
+        hint(
+            ui,
+            "With 'Use in sizing' on, Aerodynamics delta CD0 takeoff should hold gear and other drag only: the flap drag is added.",
+        );
+        ch
+    })
+}
+
 // -------------------------------------------------------------------- cost
 
 /// `[mdo.cost]`: inputs of the Raymer DAPCA IV program-cost estimate (Ch. 18).
@@ -1927,6 +2226,82 @@ pub fn cost(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     });
     if c != before {
         let _ = p.set_cost_inputs(&c);
+        return true;
+    }
+    false
+}
+
+// ------------------------------------------------------------- technology
+
+/// `[technology]`: component mass multipliers and the weight-growth margin (Raymer sec. 15.3).
+pub fn technology(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    let mut t = p.technology.unwrap_or_default();
+    let before = t;
+    let sum = if t.is_identity() {
+        "none".to_string()
+    } else {
+        format!(
+            "structure x{:.2} · growth {:.1} %",
+            t.structure_factor,
+            100.0 * t.growth_margin
+        )
+    };
+    card(
+        ui,
+        "sec_technology",
+        "Technology and weight margin",
+        &sum,
+        false,
+        |ui| {
+            let ch = &mut false;
+            let none = U::None;
+            grid(ui, "g_technology", |ui| {
+                *ch |= row(ui, "Structure factor", "weights.technology", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/technology/structure_factor",
+                        &mut t.structure_factor,
+                        spec(none, Rule::Pos).typ(0.8, 1.2),
+                    )
+                });
+                *ch |= row(ui, "Propulsion factor", "weights.technology", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/technology/propulsion_factor",
+                        &mut t.propulsion_factor,
+                        spec(none, Rule::Pos).typ(0.8, 1.2),
+                    )
+                });
+                *ch |= row(ui, "Systems factor", "weights.technology", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/technology/systems_factor",
+                        &mut t.systems_factor,
+                        spec(none, Rule::Pos).typ(0.8, 1.2),
+                    )
+                });
+                *ch |= row(ui, "Growth margin", "weights.technology", |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/technology/growth_margin",
+                        &mut t.growth_margin,
+                        spec(none, Rule::NonNeg).typ(0.03, 0.15),
+                    )
+                });
+            });
+            hint(
+            ui,
+            "Factors scale the wing, engine and fixed-fraction masses of the simple weight model; the margin is a fraction of empty weight added in every model. Raymer sec. 15.3 and Table 15.4. Stored as [technology].",
+        );
+            *ch
+        },
+    );
+    if t != before {
+        p.technology = if t.is_identity() { None } else { Some(t) };
         return true;
     }
     false

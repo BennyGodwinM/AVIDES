@@ -163,7 +163,7 @@ fn weight_bar(d: &crate::solve::DesignPoint, u: UnitSystem) -> String {
         ("fuel", d.sized.fuel),
         ("wing", d.sized.wing),
         ("engine", d.sized.engine),
-        ("other empty", d.sized.fixed),
+        ("other empty", d.sized.fixed + d.sized.growth),
     ];
     let w = 640.0;
     let mut x = 0.0;
@@ -308,6 +308,200 @@ fn military_html(p: &Project, s: &Solution) -> String {
     h
 }
 
+/// "Engine" section: the selected catalog engine and its scale factor.
+fn engine_html(e: &crate::engine_catalog::EngineReport) -> String {
+    let mut h = String::from("<h2>Engine (catalog, rubber-scaled)</h2><table>");
+    let mut row = |k: &str, v: String| {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(k), esc(&v));
+    };
+    row("Engine", format!("{} ({})", e.name, e.manufacturer));
+    row("Scale factor", format!("{:.3}", e.scale_factor));
+    row(
+        "Required per engine",
+        format!("{:.1} {} x {}", e.required_rating, e.rating_unit, e.engines),
+    );
+    row(
+        "Catalog rating",
+        format!(
+            "{:.1} {} ({})",
+            e.reference_rating, e.rating_unit, e.rating_basis
+        ),
+    );
+    row(
+        "Scaled mass",
+        format!(
+            "{:.0} kg (catalog {:.0} kg)",
+            e.mass_kg, e.reference_mass_kg
+        ),
+    );
+    if let (Some(l), Some(d)) = (e.length_m, e.diameter_m) {
+        row("Scaled length x diameter", format!("{l:.2} m x {d:.2} m"));
+    }
+    row("SFC", format!("{:.2} {}", e.sfc, e.sfc_unit));
+    row("Source", e.source.clone());
+    h.push_str("</table>");
+    for n in &e.notes {
+        let _ = write!(h, "<p>{}</p>", esc(n));
+    }
+    h
+}
+
+/// Payload-range diagram: payload (kg) against range (km) through the corner points.
+fn payload_range_svg(pr: &crate::performance::PayloadRange) -> String {
+    let (w, h, ml, mr, mt, mb) = (640.0, 340.0, 60.0, 30.0, 20.0, 50.0);
+    let rmax = pr.points.iter().map(|p| p.range_m).fold(1.0, f64::max) / 1000.0;
+    let pmax = pr.points.iter().map(|p| p.payload_kg).fold(1.0, f64::max);
+    let x = |r_km: f64| ml + r_km / (rmax * 1.1) * (w - ml - mr);
+    let y = |pl: f64| h - mb - pl / (pmax * 1.15) * (h - mt - mb);
+    let mut svg = format!("<svg viewBox='0 0 {w} {h}' xmlns='http://www.w3.org/2000/svg' font-family='sans-serif' font-size='11'>");
+    let _ = write!(
+        svg,
+        "<rect x='{ml}' y='{mt}' width='{}' height='{}' fill='#fafafa' stroke='#999'/>",
+        w - ml - mr,
+        h - mt - mb
+    );
+    let mut pts: Vec<String> = pr
+        .points
+        .iter()
+        .map(|p| format!("{:.1},{:.1}", x(p.range_m / 1000.0), y(p.payload_kg)))
+        .collect();
+    if let Some(last) = pr.points.last() {
+        pts.push(format!("{:.1},{:.1}", x(last.range_m / 1000.0), y(0.0)));
+    }
+    let _ = write!(svg, "<polyline points='{}' fill='#4e79a7' fill-opacity='.15' stroke='#4e79a7' stroke-width='2'/>", pts.join(" "));
+    for p in pr.points.iter().skip(1) {
+        let _ = write!(svg, "<circle cx='{:.1}' cy='{:.1}' r='4' fill='#000'/><text x='{:.1}' y='{:.1}' text-anchor='middle'>{}</text>", x(p.range_m / 1000.0), y(p.payload_kg), x(p.range_m / 1000.0), y(p.payload_kg) - 8.0, esc(p.label.split(':').next().unwrap_or("")));
+    }
+    for i in 0..=5 {
+        let r = rmax * 1.1 * i as f64 / 5.0;
+        let _ = write!(
+            svg,
+            "<text x='{:.1}' y='{}' text-anchor='middle'>{:.0}</text>",
+            x(r),
+            h - mb + 15.0,
+            r
+        );
+        let pl = pmax * 1.15 * i as f64 / 5.0;
+        let _ = write!(
+            svg,
+            "<text x='{}' y='{:.1}' text-anchor='end'>{:.0}</text>",
+            ml - 5.0,
+            y(pl) + 4.0,
+            pl
+        );
+    }
+    let _ = write!(svg, "<text x='{}' y='{}' text-anchor='middle'>range (km)</text><text transform='translate(14 {}) rotate(-90)' text-anchor='middle'>payload (kg)</text></svg>", ml + (w - ml - mr) / 2.0, h - 10.0, mt + (h - mt - mb) / 2.0);
+    svg
+}
+
+/// Ps map: filled cells over Mach (x) and altitude (y), blue where Ps >= 0 (darker is more),
+/// red where negative, blank above the lift limit.
+fn ps_map_svg(m: &crate::performance::PsMap) -> String {
+    let (w, h, ml, mr, mt, mb) = (640.0, 380.0, 60.0, 70.0, 20.0, 50.0);
+    let (nx, ny) = (m.machs.len(), m.altitudes_m.len());
+    let (pw, ph) = (w - ml - mr, h - mt - mb);
+    let (cw, ch) = (pw / nx as f64, ph / ny as f64);
+    let vmax = m.ps.iter().flatten().copied().fold(1.0, f64::max);
+    let vmin = m.ps.iter().flatten().copied().fold(-1.0, f64::min);
+    let color = |v: f64| {
+        let (c, t) = if v >= 0.0 {
+            ((255.0, 255.0, 255.0), (31.0, 78.0, 121.0))
+        } else {
+            ((255.0, 255.0, 255.0), (200.0, 60.0, 60.0))
+        };
+        let f = if v >= 0.0 { v / vmax } else { v / vmin }.clamp(0.0, 1.0);
+        format!(
+            "rgb({:.0},{:.0},{:.0})",
+            c.0 + (t.0 - c.0) * f,
+            c.1 + (t.1 - c.1) * f,
+            c.2 + (t.2 - c.2) * f
+        )
+    };
+    let mut svg = format!("<svg viewBox='0 0 {w} {h}' xmlns='http://www.w3.org/2000/svg' font-family='sans-serif' font-size='11'>");
+    for i in 0..ny {
+        for j in 0..nx {
+            if let Some(v) = m.ps[i * nx + j] {
+                let _ = write!(svg, "<rect x='{:.1}' y='{:.1}' width='{:.1}' height='{:.1}' fill='{}'><title>M {:.2}, {:.1} km: Ps {:.0} m/s</title></rect>", ml + j as f64 * cw, h - mb - (i + 1) as f64 * ch, cw + 0.3, ch + 0.3, color(v), m.machs[j], m.altitudes_m[i] / 1000.0, v);
+            }
+        }
+    }
+    let _ = write!(
+        svg,
+        "<rect x='{ml}' y='{mt}' width='{pw}' height='{ph}' fill='none' stroke='#999'/>"
+    );
+    for k in 0..=5 {
+        let f = k as f64 / 5.0;
+        let mach = m.machs[0] + (m.machs[nx - 1] - m.machs[0]) * f;
+        let _ = write!(
+            svg,
+            "<text x='{:.1}' y='{}' text-anchor='middle'>{:.2}</text>",
+            ml + f * pw,
+            h - mb + 15.0,
+            mach
+        );
+        let alt = m.altitudes_m[ny - 1] * f;
+        let _ = write!(
+            svg,
+            "<text x='{}' y='{:.1}' text-anchor='end'>{:.1}</text>",
+            ml - 5.0,
+            h - mb - f * ph + 4.0,
+            alt / 1000.0
+        );
+    }
+    let _ = write!(svg, "<text x='{}' y='{}' text-anchor='middle'>Mach</text><text transform='translate(14 {}) rotate(-90)' text-anchor='middle'>altitude (km)</text>", ml + pw / 2.0, h - 10.0, mt + ph / 2.0);
+    // Colour key.
+    let kx = w - mr + 15.0;
+    for k in 0..20 {
+        let v = vmax - (vmax - vmin) * k as f64 / 19.0;
+        let _ = write!(
+            svg,
+            "<rect x='{kx}' y='{:.1}' width='14' height='{:.1}' fill='{}'/>",
+            mt + k as f64 * ph / 20.0,
+            ph / 20.0 + 0.3,
+            color(v)
+        );
+    }
+    let _ = write!(
+        svg,
+        "<text x='{}' y='{}'>{:.0}</text><text x='{}' y='{}'>{:.0} m/s</text></svg>",
+        kx + 18.0,
+        mt + 8.0,
+        vmax,
+        kx + 18.0,
+        mt + ph,
+        vmin
+    );
+    svg
+}
+
+/// "Performance charts" section: payload-range and the Ps map.
+fn performance_html(perf: &crate::performance::Performance) -> String {
+    let mut h = String::new();
+    if let Some(pr) = &perf.payload_range {
+        h.push_str("<h2>Payload-range</h2>");
+        h.push_str(&payload_range_svg(pr));
+        h.push_str("<table><tr><th>Point</th><th>Range (km)</th><th>Payload (kg)</th><th>Fuel (kg)</th><th>Takeoff (kg)</th></tr>");
+        for p in &pr.points {
+            let _ = write!(
+                h,
+                "<tr><td>{}</td><td>{:.0}</td><td>{:.0}</td><td>{:.0}</td><td>{:.0}</td></tr>",
+                esc(&p.label),
+                p.range_m / 1000.0,
+                p.payload_kg,
+                p.fuel_kg,
+                p.takeoff_kg
+            );
+        }
+        let _ = write!(h, "</table><p><i>Breguet cruise at {:.1} km and {:.0} m/s (first cruise segment, Raymer Eq. 17.23). Fixed and climb segments burn {:.1}% of takeoff weight. Max-fuel and ferry points assume a placeholder tank capacity of {} times the sized fuel.</i></p>", pr.altitude_m / 1000.0, pr.speed_ms, 100.0 * pr.overhead_fraction, crate::performance::TANK_CAPACITY_FACTOR);
+    }
+    if let Some(m) = &perf.ps_map {
+        h.push_str("<h2>Specific excess power</h2>");
+        h.push_str(&ps_map_svg(m));
+        let _ = write!(h, "<p><i>{}. Ps = V (T - D) / W at takeoff weight and sea-level static installed thrust or power with the project's lapse and drag polar (Raymer Eqs. 17.87 to 17.89). Blank cells are above the clean lift limit.</i></p>", esc(&m.summary()));
+    }
+    h
+}
+
 /// "Static stability" section: tail sizing, neutral point, static margin, derivatives, checks.
 fn stability_html(s: &crate::stability::StabilityReport) -> String {
     let mut h = String::from("<h2>Static stability (design level)</h2><table>");
@@ -333,12 +527,523 @@ fn stability_html(s: &crate::stability::StabilityReport) -> String {
     h
 }
 
+/// "Multi-mission envelope" section: one row per mission, the driving one marked.
+fn multimission_html(m: &crate::multimission::MultiMissionReport) -> String {
+    let mut h = String::from("<h2>Multi-mission envelope</h2><table><tr><th>Mission</th><th>W0 (kg)</th><th>Fuel (kg)</th><th>Payload (kg)</th><th>W0 / envelope</th><th>Status</th></tr>");
+    for r in &m.rows {
+        let f = |x: Option<f64>| x.map_or("-".into(), |x| format!("{x:.0}"));
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{:.0}</td><td>{}</td><td>{}</td></tr>",
+            esc(&r.name),
+            f(r.w0),
+            f(r.fuel),
+            r.payload,
+            r.w0_ratio
+                .map_or("-".into(), |x| format!("{:.1} %", 100.0 * x)),
+            if r.drives {
+                "drives the design"
+            } else if r.w0.is_none() {
+                "no closure"
+            } else {
+                "slack"
+            }
+        );
+    }
+    let _ = write!(
+        h,
+        "</table><p>Envelope: W0 {:.0} kg, wing area {:.2} m2, driven by {}. The design point (W/S, loading) is that of the primary solve.</p>",
+        m.w0,
+        m.wing_area,
+        esc(&m.driver)
+    );
+    h
+}
+
+/// V-n diagram as an SVG: maneuver envelope, gust lines and the characteristic speeds.
+pub fn vn_svg(v: &crate::loads::VnDiagram) -> String {
+    let (w, hgt, ml, mr, mt, mb) = (640.0, 360.0, 52.0, 14.0, 12.0, 44.0);
+    let x1 = v.vd * 1.08;
+    let y1 = (v.n_max.max(v.n_limit_pos) * 1.12).max(1.5);
+    let y0 = (v.n_min.min(v.n_limit_neg) * 1.12).min(-0.5);
+    let sx = |x: f64| ml + x / x1 * (w - ml - mr);
+    let sy = |y: f64| hgt - mb - (y - y0) / (y1 - y0) * (hgt - mt - mb);
+    let mut svg = format!("<svg viewBox='0 0 {w} {hgt}' xmlns='http://www.w3.org/2000/svg' font-family='sans-serif' font-size='11' role='img' aria-label='V-n diagram'><rect x='{ml}' y='{mt}' width='{}' height='{}' fill='#fafafa' stroke='#999'/>", w - ml - mr, hgt - mt - mb);
+    let pts = |l: &[crate::loads::VnPoint]| -> String {
+        l.iter()
+            .map(|p| format!("{:.1},{:.1} ", sx(p.v), sy(p.n)))
+            .collect()
+    };
+    let (zx, zy) = (w - mr, sy(0.0));
+    let _ = write!(
+        svg,
+        "<line x1='{ml}' x2='{zx}' y1='{zy:.1}' y2='{zy:.1}' stroke='#bbb'/>"
+    );
+    let _ = write!(
+        svg,
+        "<polygon points='{}' fill='#4e79a7' fill-opacity='.15' stroke='#4e79a7' stroke-width='2'><title>maneuver envelope</title></polygon>",
+        pts(&v.maneuver)
+    );
+    for (l, name) in [
+        (&v.gust_up, "positive gust"),
+        (&v.gust_down, "negative gust"),
+    ] {
+        let _ = write!(svg, "<polyline points='{}' fill='none' stroke='#e15759' stroke-width='1.5' stroke-dasharray='6 4'><title>{name}</title></polyline>", pts(l));
+    }
+    for (x, name) in [
+        (v.vs1, "Vs"),
+        (v.va, "VA"),
+        (v.vb, "VB"),
+        (v.vc, "VC"),
+        (v.vd, "VD"),
+    ] {
+        let _ = write!(svg, "<line x1='{0:.1}' x2='{0:.1}' y1='{mt}' y2='{1}' stroke='#999' stroke-dasharray='2 4'/><text x='{0:.1}' y='{2}' text-anchor='middle'>{name} {3:.0}</text>", sx(x), hgt - mb, hgt - mb + 14.0, x);
+    }
+    for k in 0..=4 {
+        let n = y0 + (y1 - y0) * k as f64 / 4.0;
+        let _ = write!(
+            svg,
+            "<text x='{}' y='{:.1}' text-anchor='end'>{:.1}</text>",
+            ml - 5.0,
+            sy(n) + 4.0,
+            n
+        );
+    }
+    let _ = write!(svg, "<text x='{:.1}' y='{}' text-anchor='middle'>Equivalent airspeed (m/s)</text><text transform='rotate(-90)' x='{:.1}' y='14' text-anchor='middle'>Load factor n</text></svg>", (ml + w - mr) / 2.0, hgt - 6.0, -(mt + hgt - mb) / 2.0);
+    svg
+}
+
+/// Loads, structures, subsystems, installation, environment and aeroelastics sections.
+fn depth_html(d: &crate::depth::Depth) -> String {
+    let mut h = String::new();
+    for (title, _, tables) in d.groups() {
+        let _ = write!(h, "<h2>{}</h2>", esc(title));
+        if title.starts_with("Flight loads") {
+            if let Some(v) = &d.loads {
+                h.push_str(&vn_svg(v));
+            }
+        }
+        for t in &tables {
+            let _ = write!(h, "<h3>{}</h3><table>", esc(&t.title));
+            if !t.header.is_empty() {
+                h.push_str("<tr>");
+                for c in &t.header {
+                    let _ = write!(h, "<th>{}</th>", esc(c));
+                }
+                h.push_str("</tr>");
+            }
+            for row in &t.rows {
+                h.push_str("<tr>");
+                for c in row {
+                    let _ = write!(h, "<td>{}</td>", esc(c));
+                }
+                h.push_str("</tr>");
+            }
+            h.push_str("</table>");
+            for n in &t.notes {
+                let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+            }
+        }
+    }
+    for e in &d.errors {
+        let _ = write!(h, "<p><b>Not evaluated:</b> {}</p>", esc(e));
+    }
+    h
+}
+
+/// "Supersonic first look" section: buildup rows, area-rule table, Mach table and checks.
+fn supersonic_html(g: &crate::supersonic::SupersonicReport) -> String {
+    let mut h = String::from("<h2>Supersonic first look</h2><table>");
+    for (k, v) in g.rows().into_iter().take(8) {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><h3>Drag against Mach</h3><table><tr><th>Mach</th><th>Regime</th><th>CD wave</th><th>CD0</th><th>CD wave, ideal Sears-Haack</th></tr>");
+    for m in &g.mach_table {
+        let _ = write!(
+            h,
+            "<tr><td>{:.2}</td><td>{}</td><td>{:.4}</td><td>{:.4}</td><td>{:.4}</td></tr>",
+            m.mach, m.regime, m.cd_wave, m.cd0, m.cd_wave_ideal
+        );
+    }
+    h.push_str("</table><h3>Area-rule check</h3><table><tr><th>Station (m)</th><th>Area (m2)</th><th>Sears-Haack (m2)</th><th>Deviation</th></tr>");
+    for s in &g.stations {
+        let _ = write!(
+            h,
+            "<tr><td>{:.2}</td><td>{:.3}</td><td>{:.3}</td><td>{:.1} %</td></tr>",
+            s.station,
+            s.area,
+            s.ideal_area,
+            100.0 * s.deviation
+        );
+    }
+    h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+    for c in &g.checks {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+            esc(&c.note),
+            esc(&c.name),
+            c.value,
+            c.range_text(),
+            c.status_text()
+        );
+    }
+    h.push_str("</table>");
+    for n in &g.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
+/// "Concept down-select" section: weights, AHP consistency and the ranked concepts.
+fn concepts_html(c: &crate::concepts::ConceptsReport) -> String {
+    let mut h = String::from("<h2>Concept down-select</h2><table>");
+    for (k, v) in c.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Rank</th><th>Concept</th>");
+    for f in &c.functions {
+        let _ = write!(h, "<th>{}</th>", esc(f));
+    }
+    h.push_str("<th>+</th><th>-</th><th>S</th><th>Weighted</th></tr>");
+    for r in c.concepts.iter().take(25) {
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{}{}</td>",
+            r.rank,
+            esc(&r.id),
+            if r.is_datum { " (datum)" } else { "" }
+        );
+        for o in &r.options {
+            let _ = write!(h, "<td>{}</td>", esc(o));
+        }
+        let _ = write!(
+            h,
+            "<td>{}</td><td>{}</td><td>{}</td><td>{:+.3}</td></tr>",
+            r.plus, r.minus, r.same, r.weighted_total
+        );
+    }
+    h.push_str("</table>");
+    if c.concepts.len() > 25 {
+        let _ = write!(
+            h,
+            "<p><i>Top 25 of {} shown; all are in concepts.csv.</i></p>",
+            c.concepts.len()
+        );
+    }
+    for n in &c.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
+/// "Requirements derivation (QFD)" section: need weights, ranked characteristics, roof conflicts.
+fn qfd_html(q: &crate::qfd::QfdReport) -> String {
+    let mut h = String::from("<h2>Requirements derivation (QFD)</h2><table>");
+    for (k, v) in q.rows().into_iter().take(1) {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Customer need</th><th>Weight</th><th>Share</th></tr>");
+    for n in &q.needs {
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{}</td><td>{:.1} %</td></tr>",
+            esc(&n.name),
+            n.weight,
+            100.0 * n.relative
+        );
+    }
+    h.push_str(
+        "</table><table><tr><th>Rank</th><th>Characteristic</th><th>Direction</th><th>Unit</th>\
+         <th>Target</th><th>Maps to</th><th>Absolute</th><th>Relative</th>",
+    );
+    for n in &q.needs {
+        let _ = write!(h, "<th>{}</th>", esc(&n.name));
+    }
+    h.push_str("</tr>");
+    for &j in &q.ranked {
+        let c = &q.characteristics[j];
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{:.1}</td><td>{:.1} %</td>",
+            c.rank,
+            esc(&c.name),
+            c.direction.text(),
+            esc(&c.unit),
+            esc(&c.target),
+            esc(&c.maps_to),
+            c.absolute,
+            100.0 * c.relative
+        );
+        for row in &q.matrix {
+            let _ = write!(h, "<td>{}</td>", row[j]);
+        }
+        h.push_str("</tr>");
+    }
+    h.push_str("</table>");
+    if !q.correlations.is_empty() {
+        h.push_str(
+            "<table><tr><th>Roof: characteristic</th><th>with</th><th>Correlation</th></tr>",
+        );
+        for c in &q.correlations {
+            let _ = write!(
+                h,
+                "<tr><td>{}</td><td>{}</td><td>{}{}</td></tr>",
+                esc(&c.a),
+                esc(&c.b),
+                c.label,
+                if c.conflict { " (trade-off)" } else { "" }
+            );
+        }
+        h.push_str("</table>");
+    }
+    for n in &q.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h.push_str("<p><i>Weights and matrix cells are judgement (Ullman Ch. 6); treat the ranking as guidance.</i></p>");
+    h
+}
+
+/// "Weight and balance" section: loading table, CG envelope plot, limits and checks.
+fn balance_html(b: &crate::balance::BalanceReport, u: UnitSystem) -> String {
+    let mut h = String::from("<h2>Weight and balance</h2><table>");
+    for (k, v) in b.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table>");
+    h.push_str(&balance_svg(b, u));
+    h.push_str("<table><tr><th>Loading</th><th>Mass</th><th>CG station</th><th>CG</th></tr>");
+    for st in &b.sequence {
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{:.1} % MAC</td></tr>",
+            esc(&st.name),
+            u.fmt(Dim::Mass, st.mass),
+            u.fmt(Dim::Length, st.station),
+            100.0 * st.cg_mac
+        );
+    }
+    h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+    for c in &b.checks {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+            esc(&c.note),
+            esc(&c.name),
+            c.value,
+            c.range_text(),
+            c.status_text()
+        );
+    }
+    h.push_str("</table>");
+    for n in &b.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
+/// "Solar energy balance" section: closure table, seasonal table and checks.
+fn solar_html(r: &crate::solar::SolarReport) -> String {
+    let mut h = String::from("<h2>Solar energy balance</h2><table>");
+    for (k, v) in r.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Day</th><th>Day length</th><th>Solar energy</th><th>Margin</th><th>Cell coverage to close</th></tr>");
+    for s in &r.seasonal {
+        let _ = write!(
+            h,
+            "<tr><td>{}</td><td>{:.1} h</td><td>{:.0} Wh</td><td>{}</td><td>{}</td></tr>",
+            s.day_of_year,
+            s.day_length_h,
+            s.solar_wh,
+            if s.margin > 1.0e5 {
+                "no battery use".to_string()
+            } else {
+                format!("{:.2}", s.margin)
+            },
+            s.required_coverage
+                .map_or("not possible".to_string(), |c| format!(
+                    "{:.0} %",
+                    100.0 * c
+                ))
+        );
+    }
+    h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+    for c in &r.checks {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+            esc(&c.note),
+            esc(&c.name),
+            c.value,
+            c.range_text(),
+            c.status_text()
+        );
+    }
+    h.push_str("</table>");
+    for n in &r.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
+/// "Landing gear" section: layout rows and checks.
+fn landing_gear_html(g: &crate::landing_gear::LandingGearReport) -> String {
+    let mut h = String::from("<h2>Landing gear</h2><table>");
+    for (k, v) in g.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+    for c in &g.checks {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+            esc(&c.note),
+            esc(&c.name),
+            c.value,
+            c.range_text(),
+            c.status_text()
+        );
+    }
+    h.push_str("</table>");
+    for n in &g.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
+/// "Materials trade" section: baseline rows, one line per material and notes.
+fn materials_html(m: &crate::materials::MaterialsReport) -> String {
+    let mut h = String::from("<h2>Materials trade</h2><table>");
+    for (k, v) in m.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Material</th><th>Density (kg/m3)</th><th>Ftu (MPa)</th><th>E (GPa)</th><th>Wing box (kg)</th><th>Fuselage (kg)</th><th>Structure (kg)</th><th>% of W0</th><th>Structure change (kg)</th><th>Takeoff mass change (kg)</th><th>Takeoff mass change</th><th>Relative cost index</th></tr>");
+    for r in &m.rows {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.0}</td><td>{:.0}</td><td>{:.1}</td><td>{:.1}</td><td>{:.1}</td><td>{:.1}</td><td>{:.1}</td><td>{:+.1}</td><td>{:+.1}</td><td>{:+.1} %</td><td>{:.2}</td></tr>",
+            esc(&r.source),
+            esc(&r.label),
+            r.density_kg_m3,
+            r.ftu_mpa,
+            r.modulus_mpa / 1000.0,
+            r.wing_box_kg,
+            r.fuselage_kg,
+            r.structure_kg,
+            100.0 * r.structure_fraction,
+            r.delta_structure_kg,
+            r.delta_w0_kg,
+            r.delta_w0_pct,
+            r.cost_index
+        );
+    }
+    h.push_str("</table>");
+    for n in &m.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
+/// Weight-c.g. excursion diagram (Roskam Part II Fig. 10.2, Raymer Fig. 15.1): CG as a fraction
+/// of the MAC on the horizontal axis, mass on the vertical, the loading sequence as a line, the
+/// envelope of every loading state shaded and the forward and aft limits dashed.
+fn balance_svg(b: &crate::balance::BalanceReport, u: UnitSystem) -> String {
+    let (w, hgt, ml, mr, mt, mb) = (640.0, 360.0, 62.0, 14.0, 12.0, 44.0);
+    let mut xs: Vec<f64> = b.envelope.iter().map(|p| p.0).collect();
+    xs.extend(b.sequence.iter().map(|s| s.cg_mac));
+    xs.extend(
+        b.forward_limit
+            .iter()
+            .chain(b.aft_limit.iter())
+            .map(|l| l.cg_mac),
+    );
+    let ms: Vec<f64> = b
+        .envelope
+        .iter()
+        .map(|p| p.1)
+        .chain(b.sequence.iter().map(|s| s.mass))
+        .collect();
+    let (x0, x1) = xs
+        .iter()
+        .fold((f64::MAX, f64::MIN), |(a, c), v| (a.min(*v), c.max(*v)));
+    let (m0, m1) = ms
+        .iter()
+        .fold((f64::MAX, f64::MIN), |(a, c), v| (a.min(*v), c.max(*v)));
+    let pad = ((x1 - x0) * 0.1).max(0.02);
+    let (x0, x1) = (x0 - pad, x1 + pad);
+    let (m0, m1) = ((m0 * 0.9).max(0.0), m1 * 1.05);
+    let sx = |v: f64| ml + (v - x0) / (x1 - x0) * (w - ml - mr);
+    let sy = |v: f64| hgt - mb - (v - m0) / (m1 - m0).max(1e-9) * (hgt - mt - mb);
+    let mut svg = format!("<svg viewBox='0 0 {w} {hgt}' xmlns='http://www.w3.org/2000/svg' font-family='sans-serif' font-size='11'><rect x='{ml}' y='{mt}' width='{}' height='{}' fill='#fafafa' stroke='#999'/>", w - ml - mr, hgt - mt - mb);
+    let poly: String = b
+        .envelope
+        .iter()
+        .map(|p| format!("{:.1},{:.1} ", sx(p.0), sy(p.1)))
+        .collect();
+    let _ = write!(
+        svg,
+        "<polygon points='{poly}' fill='#4e79a7' fill-opacity='.18' stroke='#4e79a7'/>"
+    );
+    for (l, col, name) in [
+        (&b.forward_limit, "#e15759", "forward limit"),
+        (&b.aft_limit, "#e15759", "aft limit"),
+    ] {
+        if let Some(l) = l {
+            let _ = write!(svg, "<line x1='{0:.1}' x2='{0:.1}' y1='{mt}' y2='{1}' stroke='{col}' stroke-width='2' stroke-dasharray='6 4'/><text x='{0:.1}' y='{2}' fill='{col}' text-anchor='middle'>{name} {3:.0}%</text>", sx(l.cg_mac), hgt - mb, hgt - mb + 28.0, 100.0 * l.cg_mac);
+        }
+    }
+    let line: String = b
+        .sequence
+        .iter()
+        .map(|s| format!("{:.1},{:.1} ", sx(s.cg_mac), sy(s.mass)))
+        .collect();
+    let _ = write!(
+        svg,
+        "<polyline points='{line}' fill='none' stroke='#f28e2b' stroke-width='2'/>"
+    );
+    for s in &b.sequence {
+        let _ = write!(
+            svg,
+            "<circle cx='{:.1}' cy='{:.1}' r='3' fill='#f28e2b'><title>{}</title></circle>",
+            sx(s.cg_mac),
+            sy(s.mass),
+            esc(&format!(
+                "{}: {:.1} % MAC, {}",
+                s.name,
+                100.0 * s.cg_mac,
+                u.fmt(Dim::Mass, s.mass)
+            ))
+        );
+    }
+    for k in 0..=4 {
+        let v = x0 + (x1 - x0) * k as f64 / 4.0;
+        let _ = write!(
+            svg,
+            "<text x='{:.1}' y='{}' text-anchor='middle'>{:.0}%</text>",
+            sx(v),
+            hgt - mb + 14.0,
+            100.0 * v
+        );
+        let m = m0 + (m1 - m0) * k as f64 / 4.0;
+        let _ = write!(
+            svg,
+            "<text x='{}' y='{:.1}' text-anchor='end'>{}</text>",
+            ml - 4.0,
+            sy(m) + 4.0,
+            esc(&u.fmt(Dim::Mass, m))
+        );
+    }
+    let _ = write!(svg, "<text x='{}' y='{}' text-anchor='middle'>CG, % MAC from the MAC leading edge (orange: loading sequence, blue: every loading state)</text></svg>", (ml + w - mr) / 2.0, hgt - 4.0);
+    svg
+}
+
 pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
     let mut h = String::new();
     let _ = write!(h, "<!doctype html><meta charset='utf-8'><title>{0}</title><style>body{{font:14px/1.4 sans-serif;max-width:900px;margin:24px auto;padding:0 12px}}table{{border-collapse:collapse;margin:8px 0}}td,th{{border:1px solid #ccc;padding:3px 8px;text-align:right}}th:first-child,td:first-child{{text-align:left}}h2{{margin-top:22px;border-bottom:1px solid #ddd}}</style><h1>{0}</h1>", esc(&s.name));
     let _ = write!(
         h,
-        "<p>Objective: minimum {}. Units: {:?}. Generated by acd {}.</p>",
+        "<p>Objective: minimum {}. Units: {:?}. Generated by AVIDES {}.</p>",
         s.objective_label,
         u,
         env!("CARGO_PKG_VERSION")
@@ -363,7 +1068,7 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             h.push_str("<h2>Weight buildup</h2>");
             h.push_str(&weight_bar(d, u));
             h.push_str("<table><tr><th>Item</th><th>Mass</th><th>Fraction</th></tr>");
-            for (n, v) in [("Payload + crew", d.sized.payload), ("Fuel (incl. reserve)", d.sized.fuel), ("Wing", d.sized.wing), ("Engines", d.sized.engine), ("Fuselage, systems, other", d.sized.fixed), ("Takeoff total", d.sized.w0)] {
+            for (n, v) in [("Payload + crew", d.sized.payload), ("Fuel (incl. reserve)", d.sized.fuel), ("Wing", d.sized.wing), ("Engines", d.sized.engine), ("Fuselage, systems, other", d.sized.fixed), ("Weight growth margin", d.sized.growth), ("Takeoff total", d.sized.w0)].into_iter().filter(|(n, v)| *n != "Weight growth margin" || *v > 0.0) {
                 let _ = write!(h, "<tr><td>{n}</td><td>{}</td><td>{:.1}%</td></tr>", u.fmt(Dim::Mass, v), 100.0 * v / d.sized.w0);
             }
             h.push_str("</table>");
@@ -372,6 +1077,39 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             if let Some(st) = &s.stability {
                 h.push_str(&stability_html(st));
+            }
+            if let Some(dp) = &s.depth {
+                h.push_str(&depth_html(dp));
+            }
+            if let Some(perf) = &s.performance {
+                h.push_str(&performance_html(perf));
+            }
+            if let Some(m) = &s.multimission {
+                h.push_str(&multimission_html(m));
+            }
+            if let Some(g) = &s.supersonic {
+                h.push_str(&supersonic_html(g));
+            }
+            if let Some(m) = &s.materials {
+                h.push_str(&materials_html(m));
+            }
+            if let Some(c) = &s.concepts {
+                h.push_str(&concepts_html(c));
+            }
+            if let Some(q) = &s.qfd {
+                h.push_str(&qfd_html(q));
+            }
+            if let Some(b) = &s.balance {
+                h.push_str(&balance_html(b, u));
+            }
+            if let Some(g) = &s.landing_gear {
+                h.push_str(&landing_gear_html(g));
+            }
+            if let Some(sr) = &s.solar {
+                h.push_str(&solar_html(sr));
+            }
+            if let Some(e) = &s.engine {
+                h.push_str(&engine_html(e));
             }
             h.push_str("<h2>Mission</h2><table><tr><th>Segment</th><th>Wf/Wi</th><th>L/D</th></tr>");
             for sg in &d.sized.mission.segments {

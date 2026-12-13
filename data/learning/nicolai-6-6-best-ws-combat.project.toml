@@ -1,0 +1,60 @@
+name = "Nicolai Example 6.6 best wing loading"
+units = "imperial"
+objective = "takeoff_weight"
+method = "mattingly"
+
+[aero]
+cd0 = 0.022
+k1 = 0.169
+cl_max_clean = 1.6
+cl_max_takeoff = 1.6
+cl_max_landing = 1.6
+
+[propulsion]
+kind = "high_bypass"
+throttle_ratio = 1.07
+
+[masses]
+payload = "2000 kg"
+fixed_fraction = 0.22
+wing_mass_per_area = 32.0
+engine_specific = 8.0
+fuel_reserve_factor = 1.06
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.97
+
+[[mission]]
+type = "cruise"
+name = "Cruise"
+range = "250 nmi"
+altitude = "10000 ft"
+mach = 0.6
+sfc = "0.5 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing"
+fraction = 0.995
+
+[[constraints]]
+name = "Ps = 0 M 0.8 25 kft"
+type = "specific_excess_power"
+altitude = "25000 ft"
+mach = 0.8
+n = 5
+ps = "0 ft/s"
+
+[[constraints]]
+name = "Stall 120 kt"
+type = "stall"
+altitude = "0 m"
+speed = "120 kt"
+
+[sweep]
+ws_min = "10 psf"
+ws_max = "150 psf"
+n_ws = 200
+n_loading = 80

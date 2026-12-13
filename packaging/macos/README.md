@@ -1,7 +1,7 @@
 # macOS packaging: external tools
 
 `bundle-tools.sh <dest> <arch>` downloads SU2 and Gmsh into `<dest>/tools/`, checks their SHA-256 and runs
-`SU2_CFD --help` and `gmsh --version`. Use `<dest>` = `Aircraft Constraint Designer.app/Contents/Resources`;
+`SU2_CFD --help` and `gmsh --version`. Use `<dest>` = `AVIDES.app/Contents/Resources`;
 the app finds `Resources/tools/{su2,gmsh}/bin` relative to its executable (`acd-tools` `tool::path_dirs`).
 
 Sources (asset names checked against the release downloads):
@@ -20,3 +20,6 @@ Release job step (macOS runner, after the app bundle exists; `$APP` is the `.app
 Run it before code signing/notarisation so the binaries are signed with the rest. Verification needs Rosetta on arm64
 runners (`softwareupdate --install-rosetta --agree-to-license`) for the SU2 check. SU2 and Gmsh binaries are not Developer-ID
 signed upstream; sign them (`codesign --force --options runtime`) in the signing step.
+
+## Project file type (.avides)
+`Info.plist.documents.xml` holds the UTI and document-type keys for `.avides` (and the earlier `.acdx`) (TOML inside). Merge them into the app's `Info.plist` (and the iPad app's) and add `acd.icns` to `Contents/Resources`. The icon needs the Pareto logo rendered as a document icon; the Windows installer registers the type with `acd.ico` for now.

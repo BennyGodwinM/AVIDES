@@ -28,7 +28,8 @@ def _load(path):
 def _rel(p):
     # Statistical weight models: the Rust fixed-point iteration stops at 1e-9; Python solves the
     # closure to machine precision. Everything else is the same arithmetic.
-    return 1e-12 if p["weight_model"]["kind"] == "simple" else 1e-8
+    # The structures weight model closes the weight iteratively too.
+    return 1e-12 if p["weight_model"]["kind"] == "simple" and not p.get("structures_sizing") else 1e-8
 
 
 def test_fixtures_cover_every_example_method_layout_and_weight_model():
@@ -107,3 +108,20 @@ def test_geometry_run_reports_baseline_not_rust_delta():
     r = run(p, o, {"ws": 100.0, "loading": 0.5, "objective": 1000.0})
     assert r["reference"]["comparable"] is False and r["reference"]["objective_rel_improvement"] is None
     assert r["baseline"]["improvement"] > 0
+
+
+@pytest.mark.parametrize("path", GOLDEN, ids=IDS)
+def test_catalog_engine_scaling_matches_rust(path):
+    from acd_mdo import engines
+
+    g, p = _load(path)
+    rust = g.get("engine")
+    assert bool(rust) == bool(p["propulsion"].get("engine")), "engine selection and Rust report disagree"
+    if not rust:
+        return
+    py = engines.scale(p["propulsion"], rust["required_rating"], rust["engines"])
+    assert py["id"] == rust["id"]
+    for k in ("reference_rating", "scale_factor", "mass_kg", "length_m", "diameter_m", "sfc"):
+        assert py[k] == pytest.approx(rust[k], rel=1e-12), k
+    if rust["mass_kg_nicolai"]:
+        assert py["mass_kg_nicolai"] == pytest.approx(tuple(rust["mass_kg_nicolai"]), rel=1e-12)

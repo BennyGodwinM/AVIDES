@@ -1,0 +1,16 @@
+[package]
+name = "acd-ios"
+description = "iPad entry point: static library linked by the Xcode project in ios/"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+acd-ui = { path = "../acd-ui", features = ["touch"] }
+
+# eframe's `wgpu` feature enables no backend by itself; without this the app panics at launch.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+wgpu = { version = "27", default-features = false, features = ["metal", "wgsl"] }

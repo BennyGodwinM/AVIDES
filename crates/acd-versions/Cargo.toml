@@ -1,0 +1,16 @@
+[package]
+name = "acd-versions"
+description = "Design versioning: snapshots, structured diffs, result deltas and change attribution"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acd-core = { path = "../acd-core" }
+serde.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+toml.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest = "1"

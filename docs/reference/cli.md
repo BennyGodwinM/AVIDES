@@ -43,7 +43,7 @@ writes a PDR or CDR document package. See [Reports](../workflow/reports.md).
 Solves the project and prints the summary. The solve time and thread count are printed on the
 first line; the solver uses every logical core. With `--out DIR` it creates `DIR` if needed and
 writes the four [output files](outputs.md). `--units` changes only the display, never the files.
-`--format` writes reports in the formats you list (`pdf`, `xlsx`, `html`, `json`, `csv`, or `all`) into `--out` (default `./report`), and `--pareto w0,thrust` adds a trade study to the PDF and Excel reports. See [Reports](../workflow/reports.md).
+`--format` writes reports in the formats you list (`pdf`, `xlsx`, `html`, `json`, `csv`, `full`, or `all`) into `--out` (default `./report`), and `--pareto w0,thrust` adds a trade study to the PDF and Excel reports. See [Reports](../workflow/reports.md). `--full` adds the full engineering design report (HTML, PDF, LaTeX source and an Excel data workbook), and `acd report` is an alias of `acd run`.
 
 **Example.**
 
@@ -69,6 +69,21 @@ positive `cd0` and `k1`, `beta` in (0, 1.2]).
 ```{literalinclude} /_generated/fighter/check.txt
 :language: text
 ```
+
+(cli-acd-explain)=
+### `acd explain`
+
+```text
+acd explain project.toml [--units si|imperial] [--json]
+```
+
+The deterministic design assistant, no external AI. Solves the project and prints, in plain
+words: which requirements are active and why (the physics of each kind), the cost of each
+requirement (change in the objective per 1 percent tighter, from finite differences on the
+solver), what pins the wing loading, and a ranked list of levers (relax a requirement 10
+percent, or improve a vehicle assumption such as CLmax, CD0 or wing mass 10 percent). `--json`
+prints the same structure for scripts. Exits with an error when there is no feasible design.
+The Diagram tab shows the same content under "Explain this design".
 
 (cli-acd-example)=
 ### `acd example`
@@ -102,6 +117,53 @@ $ acd pareto examples/fighter.toml --objectives w0,thrust --sweep 0
 :lines: 1-8
 ```
 
+(cli-acd-trades)=
+### `acd trades`
+
+Sensitivity tornado, growth factors, carpet plots and DOE sweeps; see [Sensitivity, carpet plots
+and growth factors](../workflow/trades.md).
+
+```console
+$ acd trades params   project.toml                 # the input ids
+$ acd trades tornado  project.toml --percent 10    # -X/+X percent on every input
+$ acd trades growth   project.toml                 # growth factors and ranking
+$ acd trades carpet   project.toml --a ID:LO:HI:N --b ID:LO:HI:N --x fuel --y w0
+$ acd trades doe      project.toml --var ID:LO:HI:LEVELS ... --sampling grid|lhs|random
+```
+
+All subcommands take `--format table|csv|json`, `--out FILE` and `--si`.
+
+(cli-acd-trade)=
+### `acd trade`
+
+```{literalinclude} /_generated/cli/acd-trade-help.txt
+:language: text
+```
+
+Requirements trades: re-solves the project with one requirement changed at a time and reports the cost in takeoff weight, fuel, wing area, thrust and cost. With no `--vary` it ranks every requirement the project has by its effect on takeoff weight. See [Requirements trades](../workflow/requirements-trades.md).
+
+```console
+$ acd trade examples/fighter.toml --vary range=300:900:5 --out trade
+```
+
+(cli-acd-uncertainty)=
+### `acd uncertainty`
+
+```{literalinclude} /_generated/cli/acd-uncertainty-help.txt
+:language: text
+```
+
+Samples the project's `[uncertainty]` inputs (see [The `[uncertainty]` table](uncertainty-table.md)), solves every sample and reports
+the distribution of the minimum-mass design, the probability that each constraint drives it, the probability that a fixed design
+point stays feasible, rank-correlation and variance-share sensitivities, and a convergence check. `--robust` also finds the
+(W/S, T/W) point that meets `--reliability` at the lowest expected mass. The run is seeded: the same seed gives the same numbers on any
+number of threads. For example:
+
+```console
+$ acd uncertainty examples/uncertainty_fighter.toml --robust
+$ acd uncertainty examples/fighter.toml --presets --samples 5000 --json
+```
+
 (cli-acd-loads)=
 ### `acd loads`
 
@@ -120,6 +182,51 @@ $ acd install crates/acd-core/tests/data/installation_fighter.toml [--json]
 
 Report only (jets). Solves the project, then prints installed thrust losses at the flight conditions of the `[installation]` table (inlet ram recovery, bleed and power extraction, nozzle losses and drag), the installed SFC, inlet capture and nozzle exit area, and the rubber-engine scaling of a reference engine. See [`[installation]`](project-file.md).
 
+(cli-acd-engines)=
+### `acd engines`
+
+```console
+$ acd engines [--json]
+```
+
+Lists the bundled engine catalog: id, name, kind, rated thrust or power, dry thrust, mass and SFC. Use an id in `[propulsion] engine = "<id>"`. See [Engine catalog](../workflow/engine-catalog.md).
+
+(cli-acd-subsystems)=
+### `acd subsystems`
+
+```console
+$ acd subsystems examples/subsystems_light_twin.toml [--json]
+```
+
+Report only. With `--aswing` it also runs the ASWING hook (when `aswing` is on `PATH` or in `[tools.aswing] path`; needs `[tools.aswing] commands` and scan rules `flutter_speed_ms` / `divergence_speed_ms`, in m/s EAS, because the eigenvalue output format is not documented) and compares those speeds with the same requirement; if ASWING is missing or yields no number, a note says so and the closed-form result stands. Solves the project, then reports the `[subsystems]` fuel tanks: usable volume against the volume the fuel needs, tank capacity, fuel CG travel as fuel burns, and the book fuel-system weight, and the electrical and hydraulic power budgets (peak and essential load, generators, battery, system weight), and thermal management (waste heat, ram-air heat exchanger, cooling drag, battery pack temperature rise). See [`[subsystems]`](project-file.md).
+
+(cli-acd-structures)=
+### `acd structures`
+
+```console
+$ acd structures examples/structures_light.toml [--json out.json]
+```
+
+Report only. Solves the project, then sizes the wing box bending material and the fuselage shell at the sized design point from the `[structures]` table, using the limit load factor from `[loads]` when the table gives none. See [`[structures]`](project-file.md).
+
+(cli-acd-aeroelastics)=
+### `acd aeroelastics`
+
+```console
+$ acd aeroelastics examples/aeroelastics_light.toml [--json out.json] [--aswing]
+```
+
+Report only. Solves the project, then reports the wing divergence speed (typical section, from the torsion frequency, mass and elastic-axis offset) and the flutter speed margin (AGARD 445.6 flutter speed index) against the required 1.15 x VD (14 CFR 25.629(b)(1)); VD comes from `[loads]` or `vd_eas_ms`. Preliminary and unswept; see [`[aeroelastics]`](project-file.md).
+
+(cli-acd-concepts)=
+### `acd concepts`
+
+```console
+$ acd concepts examples/concepts_light.toml [--top 10] [--json out.json]
+```
+
+Report only. Enumerates the morphological matrix of the `[concepts]` table, scores every candidate against the datum with a Pugh matrix, derives the criterion weights by AHP when pairwise comparisons are given (with the consistency ratio), and prints the ranking. It does not need a feasible design point. See [`[concepts]`](project-file.md) and [Concept generation and down-select](../workflow/concepts.md).
+
 (cli-acd-classes)=
 ### `acd classes` and `acd new`
 
@@ -137,6 +244,20 @@ Report only (jets). Solves the project, then prints installed thrust losses at t
 placeholders). `acd new --class trainer --payload "400 kg" --range "500 nmi" --out my.toml` writes a complete project
 scaled to your numbers. See [Start from an aircraft class](../examples/short/start-from-a-class.md).
 
+(cli-acd-fleet)=
+### `acd fleet`
+
+```console
+$ acd fleet list [--class C] [--propulsion P] [--year-min Y] [--year-max Y] [--search TEXT] [--sort METRIC] [--sources]
+$ acd fleet stats [--class C]
+$ acd fleet regress [--class C ...] --x METRIC --y METRIC [--linear] [--at X]
+$ acd fleet check project.toml [--class C ...]
+```
+
+Lists the historical aircraft database, prints per-class loading statistics, fits regressions (log-log unless `--linear`)
+with R2, residual sigma and a 95 percent prediction band, and shows where the sized design of a project sits (percentile,
+z-score, nearest peer). Metric ids: `w0 we s b ws tw pw wefrac dl ar vmax vcruise range year`. The data are approximate
+public figures; see [Historical aircraft database](../workflow/aircraft-database.md).
 (cli-acd-update)=
 ### `acd update`
 
@@ -152,13 +273,21 @@ desktop app's check at startup on or off and exits. See [Install](../getting-sta
 ```
 
 `acd tools detect` looks for the external programs (configured path first, then `PATH`) and probes their versions;
-`acd tools run <tool> <project>` sizes the project, writes the tool's input deck and runs the program. See
+`acd tools run <tool> <project>` sizes the project, writes the tool's input deck and runs the program (`--deck-only DIR` writes the deck and stops; for `aswing` this gives `wing.asw`, see [ASWING deck](../external-tools/index.md)). See
 [External tools](../external-tools/index.md) and [Using the tools](../external-tools.md).
 
 ```{literalinclude} /_generated/short/tools-detect.txt
 :language: text
 ```
 
+(cli-acd-environment)=
+### `acd environment`
+
+```text
+acd environment <project.toml>
+```
+
+Sizes the project and prints a report-only screening of mission fuel and CO2 (also per tonne-km), ICAO reference-cycle LTO NOx and a subsonic jet noise estimate at an observer distance. Settings come from the optional `[environment]` table ([project file reference](project-file.md)). LTO NOx needs `lto_fuel_flow_kg_s` and `nox_ei` from the ICAO Aircraft Engine Emissions Databank, and jet noise needs `jet_velocity_ms`; when an input is missing that part is skipped with a note. It exits with an error when there is no feasible design point. EPNL and propeller noise are not computed.
 (cli-acd-import)=
 ### `acd import`
 
@@ -170,6 +299,33 @@ Reads an AVL (`.avl`), OpenVSP (`.vsp3`) or XFLR5 plane (`.xml`) model and write
 sizing, `[tools.inputs]` and `[stability]` filled from the geometry); without `--out` it prints the project. Notes on
 what was ignored go to stderr. The OpenVSP and XFLR5 importers are experimental. See
 [Import an existing model](../workflow/import.md).
+
+(cli-acd-oml)=
+### `acd oml`
+
+```text
+acd oml <project.toml> --out DIR [--class C] [--formats stl,step,step-smooth,step-united,iges,svg,vsp3,vspscript,json,md] [--guided]
+```
+
+```{literalinclude} /_generated/cli/acd-oml-help.txt
+:language: text
+```
+
+Solves the project, lays out an airframe from the result (wing, tails, fuselage, engines, gear, balance, area rule) and
+writes the model files into `DIR`. `--formats` picks from the available model formats (`stl`, `step`, `step-smooth`, `iges`, `svg`, `vsp3`, `vspscript`, plus the report
+formats `json` and `md`); the default is all of them. `oml-report.json` and `oml-report.md` are always written and hold
+every parameter with its source, the notes, the centre-of-gravity cases, static margin, gear, fuel volume and area-rule
+check. `--class` takes a snake_case class id (for example `jet_fighter`, `ga_twin`, `uav_male`) and wins over `[oml] class`.
+`step-united` is opt-in (not in the default set): it fuses the `step-smooth` solids into `airframe_united.step` with OpenCASCADE through
+`tools/occ/unite.py`, which needs Python with `pip install cadquery-ocp` (`ACD_PYTHON` selects the interpreter, `ACD_OCC_TOOLS` the `tools/occ` folder); without them
+it prints a message and is skipped. `--guided` also prints the parameter walkthrough. Layout overrides go in the project's [`[oml]` table](oml-table.md).
+`step-smooth` writes `airframe_smooth.step` (B-spline and analytic surfaces instead of triangles) and `vsp3` writes
+`airframe.vsp3` for OpenVSP; what was and was not checked for each is in
+[Layout and OML](../workflow/layout-and-oml.md#exports).
+
+:::{admonition} Versioning
+`acd snapshot` (save, list, show, restore, delete, rename, tag, resolve) and `acd diff` are described on [Versions and comparison](../workflow/versions.md).
+:::
 
 (cli-acd-mdo)=
 ## `acd-mdo`
@@ -207,6 +363,20 @@ and NumPy, as JSON. Use it first when `acd-mdo` cannot start:
 ```{literalinclude} /_generated/engine.txt
 :language: json
 ```
+
+## `acd snapshot` and `acd diff`
+
+Design versioning from the command line. Snapshots live in `<project>.acd-snapshots/` next to the project file.
+
+```text
+acd snapshot save project.toml --name baseline --note "first sizing"
+acd snapshot list project.toml
+acd snapshot restore project.toml baseline      # keeps unsaved work as an automatic snapshot first
+acd diff project.toml@baseline project.toml     # inputs, results and what caused the change
+acd diff a.toml b.toml --markdown --why
+```
+
+`acd diff` compares parsed values, so formatting, comments and the units written in the file never show up as changes. `--why` attributes the result change to each changed input and reports the interaction residual.
 
 ## Environment variables
 

@@ -6,6 +6,7 @@ use crate::{theme, Ctx};
 use acd_core::propulsion::Propulsion;
 use acd_prop::analysis::{analyze, Analysis};
 use acd_prop::config::PropFile;
+use acd_prop::sweep::SweepRow;
 use eframe::egui::{self, Color32, RichText};
 use egui_plot::{Legend, Line, Plot, PlotPoints, Points, Polygon};
 use std::sync::mpsc;
@@ -21,14 +22,23 @@ pub struct State {
     tx: mpsc::Sender<Result<Box<Analysis>, String>>,
     rx: mpsc::Receiver<Result<Box<Analysis>, String>>,
     first: bool,
-    pending_eta: Option<f64>,
+    sweep: Option<Result<Vec<SweepRow>, String>>,
+    sweep_running: bool,
+    stx: mpsc::Sender<Result<Vec<SweepRow>, String>>,
+    srx: mpsc::Receiver<Result<Vec<SweepRow>, String>>,
+    pending_eta: Option<(f64, Vec<[f64; 2]>)>,
     status: String,
 }
 
 impl Default for State {
     fn default() -> Self {
         let (tx, rx) = mpsc::channel();
+        let (stx, srx) = mpsc::channel();
         State {
+            sweep: None,
+            sweep_running: false,
+            stx,
+            srx,
             text: EXAMPLE.to_string(),
             result: None,
             running: false,
@@ -44,7 +54,7 @@ impl Default for State {
 
 impl State {
     /// Efficiency the user asked to put into the project, once.
-    pub fn take_eta(&mut self) -> Option<f64> {
+    pub fn take_eta(&mut self) -> Option<(f64, Vec<[f64; 2]>)> {
         self.pending_eta.take()
     }
 }
@@ -91,6 +101,24 @@ fn two(ui: &mut egui::Ui, left: impl FnOnce(&mut egui::Ui), right: impl FnOnce(&
     });
 }
 
+fn run_sweep(state: &mut State, ctx: &egui::Context) {
+    let text = state.text.clone();
+    let tx = state.stx.clone();
+    let c = ctx.clone();
+    state.sweep_running = true;
+    std::thread::spawn(move || {
+        let r = (|| {
+            let f = PropFile::from_toml(&text).map_err(|e| e.to_string())?;
+            let polar = f
+                .polar(|p| std::fs::read_to_string(p))
+                .map_err(|e| e.to_string())?;
+            acd_prop::sweep::sweep(&f, polar).map_err(|e| e.to_string())
+        })();
+        let _ = tx.send(r);
+        c.request_repaint();
+    });
+}
+
 fn card(ui: &mut egui::Ui, title: &str, f: impl FnOnce(&mut egui::Ui)) {
     theme::card_frame(ui.ctx()).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -112,14 +140,28 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, c: &Ctx) {
         state.result = Some(r);
         state.running = false;
     }
+    while let Ok(r) = state.srx.try_recv() {
+        state.sweep = Some(r);
+        state.sweep_running = false;
+    }
     if state.first {
         state.first = false;
         run(state, c.egui);
+        if std::env::var_os("ACD_UI_PROP_SWEEP").is_some() {
+            run_sweep(state, c.egui);
+        }
     }
     let p = theme::pal(c.egui);
     ui.horizontal(|ui| {
         if ui.add_enabled(!state.running, egui::Button::new("Design and analyse")).clicked() {
             run(state, c.egui);
+        }
+        if ui.add_enabled(!state.sweep_running, egui::Button::new("Sweep diameter, rpm, blades")).on_hover_text("Designs one propeller per [sweep] combination and plots efficiency against flyover noise").clicked() {
+            run_sweep(state, c.egui);
+        }
+        if state.sweep_running {
+            ui.spinner();
+            c.egui.request_repaint();
         }
         if ui.button("Reset to example").clicked() {
             state.text = EXAMPLE.to_string();
@@ -166,6 +208,16 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, c: &Ctx) {
             ui.add_space(8.0);
             plots(ui, a, c);
         }
+        match &state.sweep {
+            Some(Ok(rows)) => {
+                ui.add_space(6.0);
+                sweep_plot(ui, rows);
+            }
+            Some(Err(e)) => {
+                ui.colored_label(p.bad, e.as_str());
+            }
+            None => {}
+        }
     });
 }
 
@@ -173,7 +225,7 @@ fn summary(
     ui: &mut egui::Ui,
     a: &Analysis,
     c: &Ctx,
-    pending: &mut Option<f64>,
+    pending: &mut Option<(f64, Vec<[f64; 2]>)>,
     status: &mut String,
 ) {
     let bl = &a.design.propeller.blade;
@@ -194,8 +246,35 @@ fn summary(
         let can = matches!(c.project.propulsion, Propulsion::Propeller { .. });
         ui.horizontal(|ui| {
             if ui.add_enabled(can, egui::Button::new(format!("Use eta = {:.3} in the sizing", d.eta))).on_hover_text("Replaces the constant propeller efficiency of the open project with this design-point value").clicked() {
-                *pending = Some(d.eta);
+                *pending = Some((d.eta, Vec::new()));
                 *status = format!("Project propeller efficiency set to {:.3}", d.eta);
+            }
+            let curve: Vec<[f64; 2]> = {
+                let mut v: Vec<[f64; 2]> = a.points.iter().filter(|p| p.speed > 0.0 && p.perf.eta > 0.0).map(|p| [p.speed, (p.perf.eta * 1000.0).round() / 1000.0]).collect();
+                v.sort_by(|x, y| x[0].partial_cmp(&y[0]).unwrap());
+                v.dedup_by(|x, y| x[0] == y[0]);
+                v
+            };
+            if ui
+                .add_enabled(can && curve.len() >= 2, egui::Button::new(format!("Use eta curve ({} points)", curve.len())))
+                .on_hover_text("Sets the efficiency-versus-airspeed table of the open project from the operating points, so take-off and climb are sized with their own efficiency")
+                .clicked()
+            {
+                *status = format!("Project eta_curve set from {} operating points", curve.len());
+                *pending = Some((d.eta, curve));
+            }
+            for (label, curve, tip) in [
+                ("Fixed-pitch curve", &a.eta_fixed, "Efficiency versus airspeed of this blade at the design rpm and altitude, pitch fixed"),
+                ("Constant-speed curve", &a.eta_constant_speed, "Efficiency versus airspeed when the pitch is varied to absorb the design power at every speed (variable-pitch or constant-speed propeller)"),
+            ] {
+                if ui
+                    .add_enabled(can && curve.len() >= 2, egui::Button::new(format!("Use {label}")))
+                    .on_hover_text(tip)
+                    .clicked()
+                {
+                    *status = format!("Project eta_curve set to the {} ({} points)", label.to_lowercase(), curve.len());
+                    *pending = Some((d.eta, curve.clone()));
+                }
             }
             if !can {
                 ui.label(RichText::new("(open project is not a propeller aircraft)").small().weak());
@@ -512,6 +591,54 @@ fn plots(ui: &mut egui::Ui, a: &Analysis, c: &Ctx) {
                     );
                 },
             );
+        },
+    );
+}
+
+fn sweep_plot(ui: &mut egui::Ui, rows: &[SweepRow]) {
+    plot_card(
+        ui,
+        "prop_sweep",
+        "Design space: efficiency against noise (line = Pareto front; grey = tip Mach too high)",
+        "A-weighted level (dB(A))",
+        "efficiency",
+        280.0,
+        |pu| {
+            let bl: Vec<usize> = {
+                let mut b: Vec<usize> = rows.iter().map(|r| r.n_blades).collect();
+                b.sort();
+                b.dedup();
+                b
+            };
+            for (i, b) in bl.iter().enumerate() {
+                let pts: Vec<[f64; 2]> = rows
+                    .iter()
+                    .filter(|r| r.n_blades == *b && r.feasible && r.eta > 0.0)
+                    .map(|r| [r.level_dba, r.eta])
+                    .collect();
+                pu.points(
+                    Points::new(format!("{b} blades"), PlotPoints::from(pts))
+                        .radius(4.5_f32)
+                        .color(theme::series_color(i)),
+                );
+            }
+            let bad: Vec<[f64; 2]> = rows
+                .iter()
+                .filter(|r| !r.feasible && r.eta > 0.0)
+                .map(|r| [r.level_dba, r.eta])
+                .collect();
+            pu.points(
+                Points::new("infeasible", PlotPoints::from(bad))
+                    .radius(3.0_f32)
+                    .color(Color32::from_gray(110)),
+            );
+            let mut front: Vec<[f64; 2]> = rows
+                .iter()
+                .filter(|r| r.pareto)
+                .map(|r| [r.level_dba, r.eta])
+                .collect();
+            front.sort_by(|a, b| a[0].partial_cmp(&b[0]).unwrap());
+            pu.line(Line::new("Pareto front", PlotPoints::from(front)).color(Color32::WHITE));
         },
     );
 }

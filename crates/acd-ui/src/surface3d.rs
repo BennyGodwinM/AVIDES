@@ -9,6 +9,8 @@ pub struct View {
     yaw: f32,
     pitch: f32,
     zoom: f32,
+    /// Two-finger pan offset in screen points.
+    pan: Vec2,
 }
 
 impl Default for View {
@@ -17,6 +19,7 @@ impl Default for View {
             yaw: -0.9,
             pitch: 0.55,
             zoom: 1.1,
+            pan: Vec2::ZERO,
         }
     }
 }
@@ -37,10 +40,18 @@ pub fn show(
 ) {
     let size = ui.available_size();
     let (resp, painter) = ui.allocate_painter(size, Sense::click_and_drag());
-    if resp.dragged() {
+    // Two fingers: pinch zooms, drag pans. One finger (or the mouse) rotates.
+    let multi = ui.input(|i| i.multi_touch());
+    if let Some(mt) = multi {
+        view.zoom = (view.zoom * mt.zoom_delta).clamp(0.3, 4.0);
+        view.pan += mt.translation_delta;
+    } else if resp.dragged() {
         let d = resp.drag_delta();
         view.yaw += d.x * 0.01;
         view.pitch = (view.pitch + d.y * 0.01).clamp(-1.5, 1.5);
+    }
+    if resp.double_clicked() && crate::touch::is_touch() {
+        *view = View::default();
     }
     if resp.hovered() {
         let sc = ui.input(|i| i.smooth_scroll_delta.y);
@@ -78,7 +89,7 @@ pub fn show(
     let (sy, cy) = view.yaw.sin_cos();
     let (sp, cp) = view.pitch.sin_cos();
     let scale = resp.rect.height().min(resp.rect.width()) * 0.55 * view.zoom;
-    let center = resp.rect.center();
+    let center = resp.rect.center() + view.pan;
     // Returns (screen position, depth).
     let proj = |p: [f32; 3]| -> (Pos2, f32) {
         let x1 = p[0] * cy - p[1] * sy;
@@ -174,9 +185,27 @@ pub fn show(
     }
 
     // Click to pick the nearest surface vertex and read its design variables.
+    // Touch and Pencil pick against every grid vertex (not just the decimated mesh) for precision.
     if resp.clicked() {
         if let Some(pos) = resp.interact_pointer_pos() {
-            if let Some(v) = verts
+            if crate::touch::is_touch() {
+                let mut best: Option<(f32, f64, f64)> = None;
+                for i in 0..ny {
+                    for j in 0..nx {
+                        if let Some(z) = at(i, j) {
+                            let d = proj(norm(s.surface.ws[j], s.surface.loading[i], z))
+                                .0
+                                .distance(pos);
+                            if best.is_none_or(|b| d < b.0) {
+                                best = Some((d, s.surface.ws[j], s.surface.loading[i]));
+                            }
+                        }
+                    }
+                }
+                if let Some(b) = best {
+                    *pick = Some((b.1, b.2));
+                }
+            } else if let Some(v) = verts
                 .iter()
                 .min_by(|a, b| a.0.distance(pos).total_cmp(&b.0.distance(pos)))
             {
@@ -266,10 +295,15 @@ pub fn show(
         resp.rect.left_top() + Vec2::new(8.0, 8.0),
         Align2::LEFT_TOP,
         format!(
-            "height: {} (low {} to high {}); drag to rotate, scroll to zoom",
+            "height: {} (low {} to high {}); {}",
             s.objective_label,
             units.fmt(Dim::Mass, zmin),
-            units.fmt(Dim::Mass, zcap.min(zmax))
+            units.fmt(Dim::Mass, zcap.min(zmax)),
+            if crate::touch::is_touch() {
+                "drag to rotate, pinch to zoom, two fingers to pan, tap to pick"
+            } else {
+                "drag to rotate, scroll to zoom"
+            }
         ),
         FontId::proportional(12.0),
         crate::theme::pal(ui.ctx()).dim,

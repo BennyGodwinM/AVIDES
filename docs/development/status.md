@@ -35,6 +35,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Military requirements library (MIL-STD-3013, JSSG-2001B) with sources, and the Requirements tab | {bdg-success}`available` |
 | FAR/CS 23 and 25 requirement presets | {bdg-success}`available` engine-out rules for 23.67 and 25 climb only |
 | Layouts: canard, tandem wing, flying wing, blended wing body, twin boom | {bdg-info}`partial` coefficients are mostly placeholders |
+| Layout and outer mold line (`acd oml`, crate `acd-oml`): wing, tails, fuselage, engines, gear, balance, area rule; STL and report from the command; SVG, STEP (faceted), IGES (faceted) and OpenVSP script from the library | {bdg-info}`partial` many sizes are rules of thumb; OpenVSP script not yet run against the program; SVG, STEP, IGES and OpenVSP not yet options of `acd oml` |
 | Lift systems: STOL, lift plus cruise, tiltrotor, vectored thrust | {bdg-info}`partial` placeholders |
 
 ## Optimization
@@ -42,7 +43,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Feature | Status |
 |---|---|
 | OpenMDAO optimizer with exact derivatives, KKT, multipliers | {bdg-success}`available` |
-| Native pure-Rust optimizer (`engine = "native"`, no Python): W/S and loading, weight/area/thrust objectives | {bdg-info}`partial` finite-difference gradients; other runs fall back to Python |
+| Native pure-Rust optimizer (`engine = "native"`, no Python): W/S and loading, weight/area/thrust/cost objectives, multistart, Pareto, parametric | {bdg-info}`partial` finite-difference gradients; other runs fall back to Python |
 | Sensitivities, multistart, parametric, Pareto, extra design variables | {bdg-success}`available` |
 | Wing geometry design variables (aspect ratio, sweep, thickness) with Korn wave drag | {bdg-info}`partial` weight scalings flagged for verification |
 | Optimizer in the desktop app | {bdg-success}`available` |
@@ -56,6 +57,23 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Mission segments: climb, combat, hover, with a preset palette and profile sketch in the editor | {bdg-success}`available` |
 | Vertical-lift sizing (`acd vtol`: helicopters, compound, tiltrotor, tiltwing, lift+cruise, multicopter) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
 | Survivability first look (`[survivability]` RCS and IR) and weapons stores (`[[stores]]`) | {bdg-info}`partial` public sources, report only |
+| Outer mold line: 3-view SVG, OpenVSP script, BWB, joined and box wing layouts (`acd oml`) | {bdg-info}`partial` see the [CLI reference](../reference/cli.md) |
+| Flight and structures first look (V-n, wing box) | {bdg-info}`partial` see the [CLI reference](../reference/cli.md) |
+| Noise and emissions first look | {bdg-info}`partial` see the [CLI reference](../reference/cli.md) |
+| Technology factors (what-if scaling of weights, drag and SFC) | {bdg-success}`available` see [Technology factors](../workflow/technology-factors.md) |
+| Control-surface sizing | {bdg-info}`partial` see [Stability](../workflow/stability.md) |
+| Performance charts (payload-range and more) | {bdg-success}`available` see [Performance charts](../workflow/performance-charts.md) |
+| Native Rust parametric and Pareto studies | {bdg-success}`available` |
+| iPad app | {bdg-info}`partial` see [iPad](../ipad.md) |
+| Engine catalog with rubber-engine scaling | {bdg-success}`available` see [Engine catalog](../workflow/engine-catalog.md) |
+| Historical aircraft database and fleet comparison (`acd fleet`) | {bdg-info}`partial` see [Aircraft database](../workflow/aircraft-database.md) |
+| Subsystems first look (thermal management and others) | {bdg-info}`partial` see the [CLI reference](../reference/cli.md) |
+| Full engineering design report (HTML, PDF, LaTeX, Excel) | {bdg-success}`available` see [Reports](../workflow/reports.md) |
+| Optimizer tab engine selector (OpenMDAO or native Rust) | {bdg-success}`available` |
+| Compliance matrix (`acd compliance`, Reports tab) | {bdg-success}`available` |
+| Rotorcraft requirement sets (`acd vtol --requirements`) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
+| Propeller design module with acoustics | {bdg-info}`partial` see [Propeller design](../propeller.md) |
+| OpenMDAO analysis tools (OpenAeroStruct, pyCycle, Dymos, OpenConcept) | {bdg-info}`partial` see [Analysis tools](../analysis-tools.md) |
 | PDR and CDR review packages (`acd review`) | {bdg-success}`available` |
 | Requirements traceability sheet in PDF, HTML and Excel reports | {bdg-success}`available` |
 | Model import from AVL, OpenVSP and XFLR5 (`acd import`, app Import button) | {bdg-info}`partial` AVL verified; OpenVSP and XFLR5 experimental |
@@ -72,12 +90,12 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | HTML, JSON, CSV, PDF and Excel reports | {bdg-success}`available` |
 | LaTeX and Markdown reports of a project | {bdg-warning}`planned` |
 | External tools: CalculiX, MYSTRAN | {bdg-info}`partial` partly verified formats |
-| External tools: ASWING, DUST, MBDyn | {bdg-info}`partial` template decks only |
+| External tools: ASWING, DUST, MBDyn | {bdg-info}`partial` ASWING deck partly verified (no eigenvalue parser); DUST and MBDyn template decks only |
 | External tools: AVL and XFOIL (bundled in the Windows installer), OpenVSP | {bdg-info}`partial` OpenVSP script not yet run against the program |
 | External tool: SU2 with Gmsh (CFD polar and surrogate) | {bdg-info}`partial` mesh half verified |
 | Auto-update from GitHub Releases (`acd update`, UI check at startup) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |
-| macOS | {bdg-warning}`planned` in progress |
+| macOS | {bdg-info}`partial` native build and updater in progress; see [Downloads](../downloads.md) |
 
 ## Known issues
 

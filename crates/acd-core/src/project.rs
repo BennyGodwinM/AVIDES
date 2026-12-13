@@ -48,6 +48,12 @@ pub struct Project {
     /// Optional CFD polar (SU2 tool output); its CD0 and K1 win over `aero` and `aero_buildup`.
     #[serde(default)]
     pub aero_cfd: Option<crate::aero_cfd::AeroCfd>,
+    /// Optional high-lift buildup (flap and slat CLmax, flap drag); with `from_high_lift = true` it replaces `aero.cl_max_takeoff/landing` and adds the flap drag to `delta_cd0_takeoff`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub high_lift: Option<crate::high_lift::HighLift>,
+    /// Report-only community noise and emissions inputs (`acd environment`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<crate::environment::EnvironmentInputs>,
     pub propulsion: Propulsion,
     pub masses: Masses,
     /// Weight model; default `simple` keeps the original closure.
@@ -56,6 +62,12 @@ pub struct Project {
     /// The `[mdo]` section as written (read by the Python engine); kept so it survives a round trip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mdo: Option<toml::Value>,
+    /// The `[tools]` section as written (analysis-tool settings read by the Python engine); kept so it survives a round trip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tools: Option<toml::Value>,
+    /// The optional `[oml]` table: designer overrides for the automatic layout (read by `acd-oml`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oml: Option<toml::Value>,
     /// Configuration layout (airframe arrangement and lift system); default conventional.
     #[serde(default)]
     pub layout: Layout,
@@ -66,12 +78,24 @@ pub struct Project {
     /// Optional Tier 2 component weight buildup, reported next to the sized result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component_weights: Option<crate::component_weights::ComponentWeights>,
+    /// The `[uncertainty]` table as written (typed in the `acd-uncertainty` crate); kept so it survives a round trip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertainty: Option<toml::Value>,
+    /// Optional report-only subsystems first look (`acd subsystems`): fuel, power, thermal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subsystems: Option<crate::subsystems::Subsystems>,
     /// Optional propulsion integration first look (report-only; `acd install`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub installation: Option<crate::propulsion_install::Installation>,
     /// Optional flight-loads inputs (V-n diagram); report-only, never affects sizing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loads: Option<crate::loads::LoadsSpec>,
+    /// Optional first-pass structural sizing (wing box bending material, fuselage shell); report-only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structures: Option<crate::structures::StructuresSpec>,
+    /// Optional aeroelastics first look (divergence and flutter margin against VD); report-only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aeroelastics: Option<crate::aeroelastics::AeroelasticsSpec>,
     /// Optional first-look radar and IR survivability estimate (report only, never feeds sizing).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub survivability: Option<crate::survivability::Survivability>,
@@ -81,9 +105,43 @@ pub struct Project {
     /// Layout and drag assumptions for the stores.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub store_options: Option<crate::stores::StoreOptions>,
+    /// Technology factors and weight-growth margin applied inside sizing (`[technology]`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub technology: Option<crate::technology::Technology>,
     /// Optional design-level stability and tail sizing check, reported next to the sized result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stability: Option<crate::stability::StabilityInputs>,
+    /// Optional weight and balance: component stations, loading cases, CG envelope and limits
+    /// (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub balance: Option<crate::balance::BalanceInputs>,
+    /// Optional solar / HALE energy balance at cruise power: day and night closure (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solar: Option<crate::solar::SolarInputs>,
+    /// Alternate missions (ferry, strike, training ...): the aircraft is sized to the heaviest of
+    /// these and the primary `[[mission]]` at the same design point (see `multimission.rs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alt_mission: Vec<crate::multimission::AltMission>,
+    /// Optional landing gear layout checks: load split, tip-over, clearance, tire sizing and
+    /// flotation first look (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landing_gear: Option<crate::landing_gear::LandingGearInputs>,
+    /// Optional concept generation and down-select: morphological matrix, Pugh matrix and AHP
+    /// weights (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub concepts: Option<crate::concepts::ConceptsInputs>,
+    /// Optional requirements derivation (QFD house of quality): needs, characteristics,
+    /// relationship matrix and ranked importances (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub qfd: Option<crate::qfd::QfdInputs>,
+    /// Optional supersonic first look: Sears-Haack wave drag, area-rule check, Mach drag-rise
+    /// table and CD0 buildup (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub supersonic: Option<crate::supersonic::SupersonicInputs>,
+    /// Optional materials trade (metal against composite) of the wing box and fuselage shell
+    /// (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub materials: Option<crate::materials::MaterialsInputs>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -119,6 +177,13 @@ impl Project {
             a.cd0 = c.cd0;
             a.k1 = c.k1;
         }
+        if let Some(h) = self.high_lift.as_ref().filter(|h| h.from_high_lift) {
+            let b = h.buildup(a.cl_max_clean);
+            a.cl_max_clean = b.cl_max_clean;
+            a.cl_max_takeoff = b.cl_max_takeoff;
+            a.cl_max_landing = b.cl_max_landing;
+            a.delta_cd0_takeoff += b.flap_cd0_takeoff;
+        }
         a
     }
 
@@ -136,7 +201,9 @@ impl Project {
 
     /// Apply the layout to the aero model and constraint list.
     pub fn resolve(&self) -> Resolved {
-        let layout = self.layout.resolve(&self.propulsion);
+        let mut layout = self.layout.resolve(&self.propulsion);
+        layout.tech = self.technology.unwrap_or_default();
+        layout.structures = crate::structures_weight::StructuresSizing::from_project(self);
         let mut constraints: Vec<Constraint> = self
             .constraints
             .iter()
@@ -195,16 +262,32 @@ impl Project {
                 "constraints",
                 "sweep",
                 "mdo",
+                "oml",
                 "tools",
                 "component_weights",
                 "stability",
                 "aero_buildup",
                 "aero_cfd",
+                "high_lift",
+                "uncertainty",
+                "environment",
+                "subsystems",
                 "installation",
                 "loads",
+                "structures",
+                "aeroelastics",
                 "survivability",
                 "stores",
                 "store_options",
+                "technology",
+                "balance",
+                "solar",
+                "alt_mission",
+                "landing_gear",
+                "concepts",
+                "qfd",
+                "supersonic",
+                "materials",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -221,15 +304,60 @@ impl Project {
         if let Some(cw) = &p.component_weights {
             cw.check().map_err(ProjectError::Invalid)?;
         }
+        if let Some(t) = &p.technology {
+            t.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(ss) = &p.subsystems {
+            ss.check().map_err(ProjectError::Invalid)?;
+        }
         if let Some(st) = &p.stability {
             st.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(b) = &p.balance {
+            b.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(s) = &p.solar {
+            s.check().map_err(ProjectError::Invalid)?;
+        }
+        crate::multimission::check(&p.alt_mission).map_err(ProjectError::Invalid)?;
+        if let Some(g) = &p.landing_gear {
+            g.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(c) = &p.concepts {
+            c.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(q) = &p.qfd {
+            q.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(s) = &p.supersonic {
+            s.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(m) = &p.materials {
+            m.check().map_err(ProjectError::Invalid)?;
         }
         Ok(p)
     }
 
     pub fn validate(&self) -> Result<(), ProjectError> {
         self.cost_inputs()?;
+        if let Some(e) = &self.environment {
+            e.validate().map_err(ProjectError::Invalid)?;
+        }
+        crate::engine_catalog::check_selection(&self.propulsion).map_err(ProjectError::Invalid)?;
         if let Some(l) = &self.loads {
+            l.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(h) = &self.high_lift {
+            h.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(l) = &self.structures {
+            l.check().map_err(ProjectError::Invalid)?;
+            if l.use_in_sizing {
+                crate::structures_weight::check_sizing(l, self.loads.as_ref())
+                    .map_err(ProjectError::Invalid)?;
+            }
+        }
+        if let Some(l) = &self.aeroelastics {
             l.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(c) = &self.aero_cfd {
@@ -300,9 +428,18 @@ impl Project {
                 return bad(&format!("aero.{k} = {v} is not physical (more than {MAX_PLAUSIBLE_CL_MAX}); powered lift is modelled through the layout lift system"));
             }
         }
-        if let crate::propulsion::Propulsion::Propeller { eta, .. } = &self.propulsion {
+        if let crate::propulsion::Propulsion::Propeller { eta, eta_curve, .. } = &self.propulsion {
             if !(*eta > 0.0 && *eta <= 1.0) {
                 return bad("propulsion.eta must be in (0, 1]");
+            }
+            if eta_curve
+                .iter()
+                .any(|p| !(p[0] >= 0.0 && p[1] > 0.0 && p[1] <= 1.0))
+            {
+                return bad("propulsion.eta_curve points must be [speed >= 0 m/s, eta in (0, 1]]");
+            }
+            if eta_curve.windows(2).any(|w| w[1][0] <= w[0][0]) {
+                return bad("propulsion.eta_curve speeds must increase");
             }
         }
         for sg in &self.mission {

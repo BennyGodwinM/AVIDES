@@ -11,6 +11,9 @@ pub struct PropArgs {
     /// Print the full analysis as JSON instead of the summary.
     #[arg(long)]
     pub json: bool,
+    /// Sweep diameter, rpm and blade count (the `[sweep]` table) and print efficiency, tip Mach and noise.
+    #[arg(long)]
+    pub sweep: bool,
     /// Write blade.csv (chord, twist), blade.json (3D sections for the OML, schema acd-prop-blade/1) and map.csv (efficiency map) into this directory.
     #[arg(long)]
     pub out: Option<PathBuf>,
@@ -24,6 +27,51 @@ pub fn run(a: PropArgs) -> Result<(), String> {
     let polar = f
         .polar(|p| std::fs::read_to_string(dir.join(p)))
         .map_err(|e| e.to_string())?;
+    if a.sweep {
+        let rows = acd_prop::sweep::sweep(&f, polar).map_err(|e| e.to_string())?;
+        println!(
+            "{:>3} {:>7} {:>6} {:>6} {:>7} {:>8} {:>7} note",
+            "B", "D m", "rpm", "eta", "tip M", "dB(A)", "Pareto"
+        );
+        let mut sorted = rows.clone();
+        sorted.sort_by(|x, y| y.eta.partial_cmp(&x.eta).unwrap());
+        for r in &sorted {
+            println!(
+                "{:>3} {:>7.2} {:>6.0} {:>6.3} {:>7.2} {:>8.1} {:>7} {}",
+                r.n_blades,
+                r.diameter_m,
+                r.rpm,
+                r.eta,
+                r.tip_mach,
+                r.level_dba,
+                if r.pareto { "*" } else { "" },
+                r.note
+            );
+        }
+        if let Some(out) = &a.out {
+            std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
+            let mut c = String::from(
+                "blades,diameter_m,rpm,eta,thrust_n,power_w,tip_mach,level_dba,feasible,pareto\n",
+            );
+            for r in &rows {
+                c += &format!(
+                    "{},{},{},{:.4},{:.1},{:.1},{:.3},{:.2},{},{}\n",
+                    r.n_blades,
+                    r.diameter_m,
+                    r.rpm,
+                    r.eta,
+                    r.thrust,
+                    r.power,
+                    r.tip_mach,
+                    r.level_dba,
+                    r.feasible,
+                    r.pareto
+                );
+            }
+            std::fs::write(out.join("sweep.csv"), c).map_err(|e| e.to_string())?;
+        }
+        return Ok(());
+    }
     let r = analyze(&f, polar).map_err(|e| e.to_string())?;
     if let Some(out) = &a.out {
         std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
@@ -46,6 +94,21 @@ pub fn run(a: PropArgs) -> Result<(), String> {
             );
         }
         std::fs::write(out.join("map.csv"), m).map_err(|e| e.to_string())?;
+        let fmt = |c: &[[f64; 2]]| {
+            c.iter()
+                .map(|p| format!("[{}, {}]", p[0], p[1]))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        std::fs::write(
+            out.join("eta_curve.toml"),
+            format!(
+                "# Paste one line under [propulsion] of a propeller project.\n# Fixed pitch:\neta_curve = [{}]\n# Constant speed (variable pitch):\n# eta_curve = [{}]\n",
+                fmt(&r.eta_fixed),
+                fmt(&r.eta_constant_speed)
+            ),
+        )
+        .map_err(|e| e.to_string())?;
     }
     if a.json {
         println!(
@@ -100,5 +163,108 @@ pub fn run(a: PropArgs) -> Result<(), String> {
             if c.pass { "pass" } else { "FAIL" }
         );
     }
+    Ok(())
+}
+
+#[derive(Args)]
+pub struct PolarsArgs {
+    /// NACA 4- or 5-digit section, for example 4412.
+    #[arg(long, default_value = "4412")]
+    pub naca: String,
+    /// Reynolds numbers to run, comma separated (blade sections run 5e4 to 1e6).
+    #[arg(long, value_delimiter = ',', default_value = "6e4,1.5e5,3e5,6e5,1.2e6")]
+    pub re: Vec<f64>,
+    /// Mach number held in every run (XFOIL is subsonic; the BEMT applies compressibility itself).
+    #[arg(long, default_value_t = 0.0)]
+    pub mach: f64,
+    /// Transition amplification exponent (9 clean, 5 to 7 for a rough or noisy environment).
+    #[arg(long, default_value_t = 9.0)]
+    pub ncrit: f64,
+    /// Angle-of-attack sweep in degrees: start, end, step.
+    #[arg(long, value_delimiter = ',', default_values_t = [-6.0, 16.0, 0.5])]
+    pub alpha: Vec<f64>,
+    /// XFOIL executable (default: `xfoil` on the PATH).
+    #[arg(long, default_value = "xfoil")]
+    pub xfoil: String,
+    /// Directory for the polar_re*.txt files and the [airfoil] snippet.
+    #[arg(long, default_value = "polars")]
+    pub out: PathBuf,
+}
+
+/// `acd prop-polars`: run XFOIL at several Reynolds numbers and write the files `[airfoil]
+/// polar_files` reads.
+pub fn run_polars(a: PolarsArgs) -> Result<(), String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    if a.alpha.len() != 3 || a.alpha[1] <= a.alpha[0] || a.alpha[2] <= 0.0 {
+        return Err("--alpha needs start,end,step with end > start and step > 0".into());
+    }
+    if a.re.is_empty() || a.re.iter().any(|r| !(1.0e4..=1.0e8).contains(r)) {
+        return Err("--re needs Reynolds numbers between 1e4 and 1e8".into());
+    }
+    std::fs::create_dir_all(&a.out).map_err(|e| e.to_string())?;
+    let mut files = vec![];
+    for re in &a.re {
+        let name = format!("polar_re{:.0}.txt", re);
+        let path = a.out.join(&name);
+        let _ = std::fs::remove_file(&path);
+        let mut s = String::from("PLOP\nG F\n\n");
+        s += &format!("NACA {}\nPANE\nOPER\nVISC {:.0}\n", a.naca, re);
+        if a.mach > 0.0 {
+            s += &format!("MACH {:.4}\n", a.mach.min(0.7));
+        }
+        s += &format!("VPAR\nN {}\n\nITER 200\nPACC\n{}\n\n", a.ncrit, name);
+        // Start at alpha = 0 and march outward so the boundary layer solution converges.
+        s += &format!("ASEQ 0 {} {}\n", a.alpha[1], a.alpha[2]);
+        s += "INIT\n";
+        s += &format!("ASEQ 0 {} {}\n", a.alpha[0], -a.alpha[2]);
+        s += "PACC\n\nQUIT\n";
+        let mut c = Command::new(&a.xfoil)
+            .current_dir(&a.out)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| {
+                format!(
+                    "cannot run {}: {e} (install XFOIL or pass --xfoil)",
+                    a.xfoil
+                )
+            })?;
+        c.stdin
+            .take()
+            .ok_or("no stdin")?
+            .write_all(s.as_bytes())
+            .map_err(|e| e.to_string())?;
+        c.wait().map_err(|e| e.to_string())?;
+        let text = std::fs::read_to_string(&path).map_err(|_| {
+            format!("XFOIL wrote no polar at Re {re:.3e}; try --ncrit or a smaller --alpha range")
+        })?;
+        let p = acd_prop::polar::Polar::from_xfoil_text(&text)
+            .map_err(|e| format!("Re {re:.3e}: {e}"))?;
+        if let acd_prop::polar::Polar::Table(t) = &p {
+            let cl_max = t.cl.iter().cloned().fold(f64::MIN, f64::max);
+            let cd_min = t.cd.iter().cloned().fold(f64::MAX, f64::min);
+            println!(
+                "Re {re:>9.3e}: {} converged points, CLmax {cl_max:.2}, CDmin {cd_min:.4}",
+                t.cl.len()
+            );
+        }
+        files.push(name);
+    }
+    let snippet = format!(
+        "[airfoil]\npolar_files = [{}]\n",
+        files
+            .iter()
+            .map(|f| format!("\"{f}\""))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    std::fs::write(a.out.join("airfoil.toml"), &snippet).map_err(|e| e.to_string())?;
+    println!(
+        "\nWrote {} polars to {}. Add to your prop file:\n{snippet}",
+        files.len(),
+        a.out.display()
+    );
     Ok(())
 }

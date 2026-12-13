@@ -8,7 +8,7 @@
 //! Help topic keys used (for the help developer):
 //! project.name project.objective project.method
 //! aero.cd0 aero.k1 aero.k2 aero.cl_max_clean aero.cl_max_takeoff aero.cl_max_landing aero.delta_cd0_takeoff
-//! prop.kind prop.throttle_ratio prop.military prop.eta prop.lapse
+//! propulsion.engine prop.kind prop.throttle_ratio prop.military prop.eta prop.lapse
 //! mass.payload mass.fixed_fraction mass.wing_mass_per_area mass.engine_specific mass.fuel_reserve_factor
 //! mission.segments mission.fixed_fraction mission.range mission.altitude mission.sfc mission.endurance
 //! constraint.add constraint.cruise constraint.turn constraint.climb constraint.ps constraint.takeoff_roll
@@ -20,6 +20,7 @@
 //! layout.figure_of_merit layout.lift_power_specific layout.cd0_factor layout.k1_factor layout.cl_max_factor
 //! layout.delta_cd0 layout.mass_factor layout.lift_system_fraction
 //! weights.model weights.class weights.options weights.raymer_custom weights.roskam_custom
+//! weights.technology
 //! weights.reference_loading weights.reference_wing_loading
 //! presets.picker presets.user presets.diff presets.import_export
 
@@ -158,6 +159,11 @@ impl State {
             .unwrap_or_default();
         self.confirm_delete = false;
     }
+}
+
+/// Scroll the Editor to the named constraint and flash its row (used by the Compliance view).
+pub fn focus_constraint(ctx: &egui::Context, name: &str) {
+    editor::sections::focus_constraint(ctx, name);
 }
 
 pub fn show(
@@ -315,6 +321,7 @@ pub fn show(
             edited |= sections::project_card(ui, project);
             edited |= sections::aero(ui, &cx, project);
             edited |= sections::aero_cfd(ui, &cx, project);
+            edited |= sections::high_lift(ui, &cx, project);
             edited |= sections::propulsion(ui, &cx, project);
             edited |= sections::masses(ui, &cx, project);
             edited |= sections::mission(ui, &cx, project);
@@ -322,6 +329,7 @@ pub fn show(
             edited |= sections::sweep(ui, &cx, project);
             edited |= sections::layout(ui, &cx, project);
             edited |= sections::weights(ui, &cx, project);
+            edited |= sections::technology(ui, &cx, project);
             edited |= sections::cost(ui, &cx, project);
             edited |= sections::survivability(ui, &cx, project);
             edited |= sections::stores(ui, &cx, project);
@@ -555,13 +563,9 @@ fn side_panel(state: &mut State, ui: &mut egui::Ui, _units: UnitSystem) -> SideA
                 });
                 if let Some(Sel::User(_)) = state.sel {
                     ui.horizontal(|ui| {
-                        crate::controls::underlined(ui, |ui| {
-                            ui.add(
-                                egui::TextEdit::singleline(&mut state.rename_to)
-                                    .desired_width(150.0)
-                                    .frame(false),
-                            )
-                        });
+                        ui.add(
+                            egui::TextEdit::singleline(&mut state.rename_to).desired_width(150.0),
+                        );
                         if ui.button("Rename").clicked() {
                             act = SideAction::Rename;
                         }
@@ -599,23 +603,17 @@ fn side_panel(state: &mut State, ui: &mut egui::Ui, _units: UnitSystem) -> SideA
                 ui.label(RichText::new("Save current project as a preset").strong());
                 help::tip(ui, "presets.user");
             });
-            crate::controls::underlined(ui, |ui| {
-                ui.add(
-                    egui::TextEdit::singleline(&mut state.new_name)
-                        .hint_text("Preset name")
-                        .desired_width(ui.available_width() - 8.0)
-                        .frame(false),
-                )
-            });
-            crate::controls::underlined(ui, |ui| {
-                ui.add(
-                    egui::TextEdit::multiline(&mut state.new_desc)
-                        .hint_text("Description (optional)")
-                        .desired_rows(2)
-                        .desired_width(ui.available_width() - 8.0)
-                        .frame(false),
-                )
-            });
+            ui.add(
+                egui::TextEdit::singleline(&mut state.new_name)
+                    .hint_text("Preset name")
+                    .desired_width(ui.available_width() - 8.0),
+            );
+            ui.add(
+                egui::TextEdit::multiline(&mut state.new_desc)
+                    .hint_text("Description (optional)")
+                    .desired_rows(2)
+                    .desired_width(ui.available_width() - 8.0),
+            );
             if ui.button("Save to my presets").clicked() {
                 act = SideAction::SaveCurrent { replace: None };
             }
@@ -636,14 +634,11 @@ fn side_panel(state: &mut State, ui: &mut egui::Ui, _units: UnitSystem) -> SideA
                 ui.label(RichText::new("Import / export a project file").strong());
                 help::tip(ui, "presets.import_export");
             });
-            crate::controls::underlined(ui, |ui| {
-                ui.add(
-                    egui::TextEdit::singleline(&mut state.path_text)
-                        .hint_text("path/to/project.toml")
-                        .desired_width(ui.available_width() - 8.0)
-                        .frame(false),
-                )
-            });
+            ui.add(
+                egui::TextEdit::singleline(&mut state.path_text)
+                    .hint_text("path/to/project.avides")
+                    .desired_width(ui.available_width() - 8.0),
+            );
             ui.horizontal(|ui| {
                 let path = PathBuf::from(state.path_text.trim());
                 let has = !state.path_text.trim().is_empty();
@@ -653,11 +648,11 @@ fn side_panel(state: &mut State, ui: &mut egui::Ui, _units: UnitSystem) -> SideA
                 if ui.add_enabled(has, egui::Button::new("Export")).clicked() {
                     act = SideAction::Export(path);
                 }
-                #[cfg(windows)]
+                #[cfg(any(windows, target_os = "macos"))]
                 {
                     if ui.button("Browse…").clicked() {
                         if let Some(p) = rfd::FileDialog::new()
-                            .add_filter("Project", &["toml"])
+                            .add_filter("Project", &["avides", "acdx", "toml"])
                             .pick_file()
                         {
                             state.path_text = p.display().to_string();

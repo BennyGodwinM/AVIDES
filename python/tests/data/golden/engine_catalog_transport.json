@@ -1,0 +1,471 @@
+{
+ "source": "engine_catalog_transport.toml",
+ "project": {
+  "aero": {
+   "cd0": 0.022,
+   "cl_max_clean": 1.5,
+   "cl_max_landing": 2.8,
+   "cl_max_takeoff": 2.2,
+   "delta_cd0_takeoff": 0.02,
+   "k1": 0.045,
+   "k2": 0.0
+  },
+  "aero_buildup": null,
+  "aero_cfd": null,
+  "constraints": [
+   {
+    "altitude": 0.0,
+    "beta": 1.0,
+    "cdr": 0.0,
+    "distance": 2133.6,
+    "liftoff_speed_factor": 1.2,
+    "mu": 0.04,
+    "name": "Takeoff 7000 ft (PLACEHOLDER)",
+    "rotation_time": 3.0,
+    "type": "takeoff_roll"
+   },
+   {
+    "altitude": 0.0,
+    "beta": 0.8,
+    "cdr": 0.0,
+    "decel_g": 0.25,
+    "distance": 1371.6000000000001,
+    "name": "Landing 4500 ft (PLACEHOLDER)",
+    "touchdown_speed_factor": 1.15,
+    "type": "landing_roll"
+   },
+   {
+    "altitude": 0.0,
+    "beta": 0.8,
+    "cdr": 0.0,
+    "name": "Stall 120 kt landing config (PLACEHOLDER)",
+    "speed": 61.733333333333334,
+    "type": "stall"
+   },
+   {
+    "altitude": 10668.0,
+    "beta": 0.9,
+    "cdr": 0.0,
+    "mach": 0.78,
+    "name": "Cruise M0.78 at 35 kft (PLACEHOLDER)",
+    "speed": null,
+    "type": "cruise"
+   },
+   {
+    "altitude": 10668.0,
+    "beta": 0.9,
+    "cdr": 0.0,
+    "mach": 0.78,
+    "name": "Top of climb 300 ft/min at 35 kft (PLACEHOLDER)",
+    "rate": 1.524,
+    "speed": null,
+    "type": "climb"
+   },
+   {
+    "altitude": 0.0,
+    "beta": 1.0,
+    "cdr": 0.02,
+    "mach": 0.3,
+    "name": "Initial climb 2500 ft/min (PLACEHOLDER)",
+    "rate": 12.700000000000001,
+    "speed": null,
+    "type": "climb"
+   }
+  ],
+  "installation": {
+   "bleed_fraction": 0.0,
+   "c_bleed": 2.0,
+   "conditions": [],
+   "engine": null,
+   "engines": 2.0,
+   "inlet": {
+    "bleed_area_fraction": 0.0,
+    "design_altitude_m": 11000.0,
+    "design_mach": 0.85,
+    "duct_recovery": 0.98,
+    "face_mach": 0.4,
+    "mass_flow_kg_s": null,
+    "mass_flow_margin": 0.03,
+    "secondary_flow_fraction": 0.03,
+    "shock_recovery": null
+   },
+   "nozzle": {
+    "area_ratio": null,
+    "drag_cd": 0.0,
+    "drag_ref_area_m2": 0.0,
+    "thrust_loss_fraction": 0.0
+   },
+   "power_extraction_fraction": 0.0
+  },
+  "layout": {
+   "kind": "conventional",
+   "lift_system": "none"
+  },
+  "masses": {
+   "engine_specific": 5.5,
+   "fixed_fraction": 0.3,
+   "fuel_reserve_factor": 1.1,
+   "payload": 20000.0,
+   "wing_mass_per_area": 40.0
+  },
+  "method": "mattingly",
+  "mission": [
+   {
+    "fraction": 0.9752,
+    "name": "Start, taxi, takeoff",
+    "type": "fixed"
+   },
+   {
+    "fraction": 0.98,
+    "name": "Climb",
+    "type": "fixed"
+   },
+   {
+    "altitude": 10668.0,
+    "mach": 0.78,
+    "name": "Cruise",
+    "range": 4630000.0,
+    "sfc": 0.0001388888888888889,
+    "speed": null,
+    "type": "cruise"
+   },
+   {
+    "endurance": 1800.0,
+    "name": "Reserve loiter",
+    "sfc": 0.00011111111111111112,
+    "type": "loiter"
+   },
+   {
+    "fraction": 0.9821,
+    "name": "Descent, landing, shutdown",
+    "type": "fixed"
+   }
+  ],
+  "name": "Transport / tanker / cargo class preset (generic placeholders)",
+  "objective": "takeoff_weight",
+  "propulsion": {
+   "engine": "cfm56-7b27",
+   "kind": "high_bypass",
+   "throttle_ratio": 1.07
+  },
+  "stability": {
+   "aileron_chord_ratio": 0.0,
+   "aileron_deflection_deg": 20.0,
+   "aileron_span_inner": 0.5,
+   "aileron_span_outer": 0.9,
+   "aspect_ratio": 9.0,
+   "cg_mac": 0.5,
+   "class": "jet_transport",
+   "dihedral_deg": 5.0,
+   "elevator_chord_ratio": 0.0,
+   "fuselage_diameter_m": 0.0,
+   "fuselage_length_m": 0.0,
+   "htail_aspect_ratio": 4.0,
+   "htail_volume": 0.0,
+   "mach": 0.78,
+   "rudder_chord_ratio": 0.0,
+   "sweep_quarter_deg": 30.0,
+   "tail_arm_fuselage_frac": 0.6,
+   "tail_control_span": 0.9,
+   "tail_efficiency": 0.9,
+   "tail_sweep_quarter_deg": 10.0,
+   "tail_taper": 0.5,
+   "taper": 0.28,
+   "vtail_aspect_ratio": 1.5,
+   "vtail_volume": 0.0,
+   "wing_ac_mac": 0.25
+  },
+  "sweep": {
+   "loading_max": null,
+   "n_loading": 100,
+   "n_ws": 400,
+   "ws_max": 7660.841436853734,
+   "ws_min": 1915.2103592134335
+  },
+  "units": "imperial",
+  "weight_model": {
+   "kind": "simple"
+  }
+ },
+ "design": {
+  "ws": 4376.700481421424,
+  "loading": 0.3643175990580412,
+  "objective": 71724.47690613432,
+  "w0": 71724.47690613432,
+  "empty": 32696.716500469374,
+  "fuel": 19027.760405664943,
+  "active": [
+   "Top of climb 300 ft/min at 35 kft (PLACEHOLDER)"
+  ]
+ },
+ "constraint_names": [
+  "Takeoff 7000 ft (PLACEHOLDER)",
+  "Cruise M0.78 at 35 kft (PLACEHOLDER)",
+  "Top of climb 300 ft/min at 35 kft (PLACEHOLDER)",
+  "Initial climb 2500 ft/min (PLACEHOLDER)"
+ ],
+ "wing_loading_limits": [
+  [
+   "Landing 4500 ft (PLACEHOLDER)",
+   10901.760064461565
+  ],
+  [
+   "Stall 120 kt landing config (PLACEHOLDER)",
+   4376.700481421424
+  ]
+ ],
+ "curve": [
+  {
+   "ws": 1915.2103592134335,
+   "required": 0.6488402196725761,
+   "per_constraint": [
+    0.14643573111549657,
+    0.6191157471384527,
+    0.6488402196725761,
+    0.35684065659172515
+   ],
+   "objective": null
+  },
+  {
+   "ws": 2038.5933227326311,
+   "required": 0.6156749817112479,
+   "per_constraint": [
+    0.15051630354335188,
+    0.5859505091771245,
+    0.6156749817112479,
+    0.3470779145219017
+   ],
+   "objective": null
+  },
+  {
+   "ws": 2161.9762862518287,
+   "required": 0.5865485945644258,
+   "per_constraint": [
+    0.15464927310255616,
+    0.5568241220303023,
+    0.5865485945644258,
+    0.33855696328885765
+   ],
+   "objective": 418480.8821476438
+  },
+  {
+   "ws": 2285.359249771026,
+   "required": 0.5608069045587794,
+   "per_constraint": [
+    0.15882918986161082,
+    0.531082432024656,
+    0.5608069045587794,
+    0.3310766758704041
+   ],
+   "objective": 273145.0407314958
+  },
+  {
+   "ws": 2408.742213290224,
+   "required": 0.5379297888331874,
+   "per_constraint": [
+    0.16305158881078277,
+    0.508205316299064,
+    0.5379297888331874,
+    0.3244771345491994
+   ],
+   "objective": 208268.04981776446
+  },
+  {
+   "ws": 2532.125176809421,
+   "required": 0.5174985007153322,
+   "per_constraint": [
+    0.16731277335759837,
+    0.48777402818120874,
+    0.5174985007153322,
+    0.3186295908756227
+   ],
+   "objective": 171555.86069076628
+  },
+  {
+   "ws": 2655.5081403286185,
+   "required": 0.49917211849544696,
+   "per_constraint": [
+    0.1716096529171615,
+    0.46944764596132355,
+    0.49917211849544696,
+    0.31342922457413286
+   ],
+   "objective": 147962.8950130153
+  },
+  {
+   "ws": 2778.8911038478163,
+   "required": 0.4826702682568347,
+   "per_constraint": [
+    0.1759396197292907,
+    0.4529457957227112,
+    0.4826702682568347,
+    0.30878983148007566
+   ],
+   "objective": 131540.4530928651
+  },
+  {
+   "ws": 2902.2740673670137,
+   "required": 0.4677602536817185,
+   "per_constraint": [
+    0.1803004544314684,
+    0.438035781147595,
+    0.4677602536817185,
+    0.3046398664514198
+   ],
+   "objective": 119464.26304276902
+  },
+  {
+   "ws": 3025.657030886211,
+   "required": 0.45424733485120516,
+   "per_constraint": [
+    0.1846902529388983,
+    0.42452286231708175,
+    0.45424733485120516,
+    0.30091945447471635
+   ],
+   "objective": 110221.26515872302
+  },
+  {
+   "ws": 3149.039994405409,
+   "required": 0.4419672923711982,
+   "per_constraint": [
+    0.18910736927768532,
+    0.4122428198370748,
+    0.4419672923711982,
+    0.2975781044206376
+   ],
+   "objective": 102927.80579296919
+  },
+  {
+   "ws": 3272.4229579246066,
+   "required": 0.4307806736650588,
+   "per_constraint": [
+    0.19355037048266216,
+    0.4010562011309353,
+    0.4307806736650588,
+    0.2945729400009053
+   ],
+   "objective": 97033.18822095722
+  },
+  {
+   "ws": 3395.8059214438035,
+   "required": 0.4205682935949524,
+   "per_constraint": [
+    0.19801800070688855,
+    0.39084382106082893,
+    0.4205682935949524,
+    0.29186731638290736
+   ],
+   "objective": 92176.351779477
+  },
+  {
+   "ws": 3519.1888849630013,
+   "required": 0.4112276815740325,
+   "per_constraint": [
+    0.20250915242886153,
+    0.38150320903990903,
+    0.4112276815740325,
+    0.28942972781373777
+   ],
+   "objective": 88110.71391379325
+  },
+  {
+   "ws": 3642.571848482199,
+   "required": 0.4026702507494784,
+   "per_constraint": [
+    0.20702284317611921,
+    0.3729457782153549,
+    0.4026702507494784,
+    0.28723293725317306
+   ],
+   "objective": 84662.13177108284
+  },
+  {
+   "ws": 3765.9548120013965,
+   "required": 0.3948190236572971,
+   "per_constraint": [
+    0.21155819657158334,
+    0.3650945511231736,
+    0.3948190236572971,
+    0.2852532771002506
+   ],
+   "objective": 81704.12118991815
+  },
+  {
+   "ws": 3889.337775520594,
+   "required": 0.3876067907767084,
+   "per_constraint": [
+    0.21611442679375237,
+    0.35788231824258493,
+    0.3876067907767084,
+    0.2834700830197716
+   ],
+   "objective": 79142.59718840806
+  },
+  {
+   "ws": 4012.7207390397916,
+   "required": 0.38097460880867007,
+   "per_constraint": [
+    0.2206908257529415,
+    0.35125013627454665,
+    0.38097460880867007,
+    0.28186523222087245
+   ],
+   "objective": 76906.12467014494
+  },
+  {
+   "ws": 4136.1037025589885,
+   "required": 0.37487056773902694,
+   "per_constraint": [
+    0.22528675244360438,
+    0.34514609520490347,
+    0.37487056773902694,
+    0.2804227643765009
+   ],
+   "objective": 74939.48974841236
+  },
+  {
+   "ws": 4259.486666078186,
+   "required": 0.36924877218579405,
+   "per_constraint": [
+    0.22990162405175124,
+    0.3395242996516706,
+    0.36924877218579405,
+    0.27912856842699746
+   ],
+   "objective": 73199.34305576755
+  }
+ ],
+ "engine": {
+  "id": "cfm56-7b27",
+  "name": "CFM56-7B27",
+  "manufacturer": "CFM International",
+  "kind": "high_bypass_turbofan",
+  "source": "Manufacturer data sheet; Wikipedia article 'CFM International CFM56' (CC BY-SA 4.0), rounded",
+  "approximate": [
+   "sfc_mg_per_ns",
+   "mass_kg",
+   "length_m",
+   "diameter_m"
+  ],
+  "engines": 2.0,
+  "rating_basis": "rated thrust",
+  "rating_unit": "kN",
+  "reference_rating": 121.4,
+  "required_rating": 128.12628105532715,
+  "scale_factor": 1.0554059395002235,
+  "mass_kg": 2510.5925029124696,
+  "mass_kg_nicolai": [
+   2537.8160191080115,
+   2470.3038056485666
+  ],
+  "length_m": 2.554511265279401,
+  "diameter_m": 1.5923607536137303,
+  "sfc": 10.6,
+  "sfc_unit": "mg/(N s)",
+  "reference_mass_kg": 2366.0,
+  "notes": [
+   "Catalog values for CFM56-7B27 are approximate: sfc_mg_per_ns, mass_kg, length_m, diameter_m."
+  ]
+ }
+}

@@ -115,3 +115,43 @@ low-J (J <= 0.35) thrust errors with the default tuning: no correction 57 percen
 percent (10x6); Snel 39 and 13; Du-Selig 36 and 12. The remaining low-J gap of the high-pitch
 14x13 is dominated by the post-stall section data (the flat-plate model after stall), not by
 rotation, so measured or XFOIL-extended polars are the next lever.
+
+## Update: Viterna post-stall extension
+
+The flat-plate model after stall was replaced by the Viterna-Corrigan extension anchored at the
+section's maximum-lift point (aspect ratio 6, cd_max = 1.22), and XFOIL or CSV table polars use
+the same extension beyond their maximum- and minimum-lift points instead of their own post-stall
+data. Max low-J (J <= 0.35) thrust errors with the default tuning: 14x13 36 to 15 percent (power 41
+to 30), 10x6 12 to 12 percent (power 20 to 17); high-J thrust errors 5 percent (14x13) and 4
+percent (10x6). The residual low-J power under-prediction (about 15 to 30 percent) is the
+low-Reynolds-number section drag, which a measured or XFOIL polar for the actual section would
+replace. Rerun with `cargo test -p acd-prop --release --test validation -- --nocapture`.
+
+## XFOIL polar set (untuned)
+
+Running the same APC Sport 10x6 and 14x13 cases with XFOIL NACA 4412 polars at Re 6e4 to 1.2e6
+(`polar_files`, Ncrit 9; no fitting) gives, for max |error| against the UIUC data: J <= 0.35
+thrust 13% / 13% and power 11% / 7% (10x6 / 14x13), J 0.4 to 0.7 thrust 13% / 3% and power 14% / 5%.
+The 14x13 low-J power error falls from 30% with the parametric section to 7%, which confirms that
+the earlier gap was low-Reynolds section drag. The APC sections are thinner than a 4412, so treat
+this as a check of the method, not of a particular airfoil. Test: `xfoil_polar_set_on_apc_sport`.
+## Full-scale GA propeller (NACA Report 640)
+
+The 10 ft, 2-blade Clark Y propeller 5868-9 of NACA Report 640 (Hartman and Biermann, 1938),
+tested in the NACA 20 ft tunnel at blade angles of 15 to 45 degrees at 0.75R. The geometry and the
+faired CT, CP and efficiency curves were digitised from the report figures (about 1% of reading,
+see `crates/acd-prop/data/validation/`). Test `naca640_full_scale_clark_y`, default parametric
+section, no tuning:
+
+| Blade angle at 0.75R | 15 | 20 | 25 | 30 | 35 | 40 | 45 |
+|---|---|---|---|---|---|---|---|
+| Peak efficiency, measured | 0.819 | 0.848 | 0.863 | 0.863 | 0.860 | 0.844 | 0.836 |
+| Peak efficiency, BEMT | 0.825 | 0.853 | 0.862 | 0.870 | 0.878 | 0.883 | 0.889 |
+
+Peak efficiency agrees within 1% up to 30 degrees and is 2 to 6% optimistic at 35 to 45 degrees (the
+tests include the nacelle; the BEMT is an isolated blade). In the efficient part of every curve
+(efficiency of at least 0.75, thrust above a quarter of its maximum) efficiency is within about
+13%. The thrust and power coefficients show the known limits: at high blade angles and low J
+(stalled blade) power is under-predicted by 40 to 55%, and the J of zero thrust is 5 to 10% low,
+so the steep drop-off is not predicted well. Use the module for design-point and cruise efficiency,
+not for the stalled corner.

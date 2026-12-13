@@ -1,0 +1,17 @@
+Design snapshots (`<project>.acd-snapshots/`): save, list, show, restore, delete
+
+Usage: acd snapshot <COMMAND>
+
+Commands:
+  save     Save the project file as a named snapshot in `<project>.acd-snapshots/`
+  list     List the snapshots, newest first, with their lineage and headline result
+  show     Show one snapshot (id, name, tag or `latest`/`head`): note, lineage and result
+  restore  Write a snapshot back over the project file. Unsaved work in the file is kept as an automatic snapshot first, so nothing is lost
+  delete   Delete a snapshot; its children are re-attached to its parent
+  rename   Rename a snapshot
+  tag      Tag a snapshot, or remove the tag with --remove
+  resolve  Re-solve a snapshot and refresh its stored result (after an engine or method change)
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help

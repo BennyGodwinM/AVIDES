@@ -21,7 +21,20 @@ enum View {
     Sources,
 }
 
+/// Which rows of the compliance table are listed.
+#[derive(Clone, PartialEq, Eq)]
+enum Chip {
+    All,
+    Sizing,
+    Fail,
+    /// One basis: spec, regulation, program or user.
+    Basis(&'static str),
+}
+
 pub struct State {
+    chip: Chip,
+    /// List the tightest margin first.
+    sort_margin: bool,
     lib: Option<Library>,
     load_error: Option<String>,
     class: String,
@@ -36,6 +49,8 @@ impl Default for State {
             Err(e) => (None, Some(e.to_string())),
         };
         State {
+            chip: Chip::All,
+            sort_margin: false,
             lib,
             load_error,
             class: "fighter".into(),
@@ -336,7 +351,9 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Option<String> {
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| match state.view {
-            View::Compliance => jump = compliance_panel(ui, ctx, &state.filter),
+            View::Compliance => {
+                jump = compliance_panel(ui, ctx, &state.filter, &mut state.chip, &mut state.sort_margin)
+            }
             View::Requirements => {
                 let Some(class) = lib.class(&state.class) else {
                     ui.label("No requirement set for this class.");
@@ -524,13 +541,22 @@ fn quantity_text(ctx: &Ctx, q: Quantity, v: Option<f64>) -> String {
 }
 
 /// The live compliance matrix of the open project. Returns the constraint whose row was clicked.
-fn compliance_panel(ui: &mut egui::Ui, ctx: &Ctx, filter: &str) -> Option<String> {
+fn compliance_panel(
+    ui: &mut egui::Ui,
+    ctx: &Ctx,
+    filter: &str,
+    chip: &mut Chip,
+    sort_margin: &mut bool,
+) -> Option<String> {
     let Some(sol) = ctx.solution else {
         ui.label("Solving...");
         return None;
     };
-    let rows = compliance::matrix(ctx.project, sol);
+    let mut rows = compliance::matrix(ctx.project, sol);
     let (met, total) = compliance::tally(&rows);
+    if *sort_margin {
+        compliance::sort_by_margin(&mut rows);
+    }
     let pal = crate::theme::pal(ctx.egui);
     ui.horizontal(|ui| {
         let all = total > 0 && met == total;
@@ -559,6 +585,24 @@ fn compliance_panel(ui: &mut egui::Ui, ctx: &Ctx, filter: &str) -> Option<String
         ui.label("The project has no enabled constraints.");
         return None;
     }
+    ui.horizontal_wrapped(|ui| {
+        let mut chips = vec![
+            (Chip::All, "All".to_string()),
+            (Chip::Sizing, "Sizing".to_string()),
+            (Chip::Fail, "Fail".to_string()),
+        ];
+        for b in compliance::BASES {
+            let n = rows.iter().filter(|r| r.basis == b).count();
+            chips.push((Chip::Basis(b), format!("{b} ({n})")));
+        }
+        for (c, label) in chips {
+            ui.selectable_value(chip, c, label);
+        }
+        ui.separator();
+        ui.checkbox(sort_margin, "Tightest margin first")
+            .on_hover_text("Sort by margin, lowest (failing or sizing) at the top.");
+    });
+    ui.add_space(4.0);
     let mut jump = None;
     egui::Grid::new("compliance_grid")
         .striped(true)
@@ -583,10 +627,18 @@ fn compliance_panel(ui: &mut egui::Ui, ctx: &Ctx, filter: &str) -> Option<String
                 } else {
                     r.requirement.as_str()
                 };
-                if !matches_filter(
-                    filter,
-                    &[title, &r.constraint, &r.source, &r.basis, r.status.label()],
-                ) {
+                let keep = match chip {
+                    Chip::All => true,
+                    Chip::Sizing => r.status == Status::Active,
+                    Chip::Fail => r.status == Status::Fail,
+                    Chip::Basis(b) => r.basis == *b,
+                };
+                if !keep
+                    || !matches_filter(
+                        filter,
+                        &[title, &r.constraint, &r.source, &r.basis, r.status.label()],
+                    )
+                {
                     continue;
                 }
                 let col = status_color(&pal, r.status);

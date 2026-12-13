@@ -12,7 +12,9 @@ fn max_ws(c: &str, cl: f64) -> f64 {
     let a = aero(0.03, 0.05, cl);
     let p = Propulsion::Propeller {
         eta: 0.8,
+        eta_curve: vec![],
         lapse: PropLapse::Piston,
+        engine: None,
     };
     match methods::evaluate(Method::Mattingly, &constraint(c), &a, &p, 1.0) {
         Limit::MaxWingLoading(w) => w / PSF,
@@ -89,9 +91,11 @@ fn jet_maximum_speed_example_3_6_5() {
         cl_max_takeoff: 1.6,
         cl_max_landing: 1.6,
         delta_cd0_takeoff: 0.0,
+        wave: None,
     };
     let p = Propulsion::LowBypassMax {
         throttle_ratio: 1.0,
+        engine: None,
     };
     let c = constraint("name='vmax'\ntype='cruise'\naltitude='0 m'\nmach=0.9\nbeta=1.0");
     let alpha = p.alpha(0.0, 0.9);

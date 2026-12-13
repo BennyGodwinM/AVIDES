@@ -26,10 +26,25 @@ The [Buildup tab](../getting-started/tour.md) and the HTML report list the **mar
 constraint at the design point. A constraint with a small margin is nearly active: a modest
 change in any input will make it the driver.
 
+### Let the assistant read it for you
+
+The Diagram tab has a collapsible **Explain this design** panel, and `acd explain project.toml`
+prints the same thing. It lists every requirement as a ranked card: whether it is active, the
+physics of why, and its **cost**, the change in the objective per 1 percent tighter requirement
+(found by tightening and relaxing the requirement 5 percent and re-sizing the aircraft, so it
+works like a Lagrange multiplier). It also says what pins wing loading and ranks the levers that
+would move the design point, for example "relax the takeoff distance 10 percent saves 340 lb".
+Click a card to thicken its curve on the diagram. Nothing is sent anywhere: the text is computed
+from the solver, so the same project always gives the same explanation. Costs are local, so a
+large relaxation can hand the design to another requirement.
+
 The **Compliance** view of the Requirements tab (and `acd compliance project.toml`) lists every
 requirement with its source, the loading it demands, the loading the design provides, and the
 margin, with an "N of M met" count. A requirement within half a percent of its limit is marked
-*sizing*: it is the one driving the design. Click a row to open the constraint in the Editor.
+*sizing*: it is the one driving the design. Click a row to open the constraint in the Editor, which scrolls to it and
+briefly highlights it. Chips above the table limit the list to All, Sizing, Fail or one source (spec,
+regulation, program, user), and "Tightest margin first" puts the lowest margins at the top;
+`acd compliance project.toml --sort margin` does the same in the text output.
 
 ## Minimum on the envelope versus the edge of the feasible region
 

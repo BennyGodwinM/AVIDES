@@ -81,6 +81,8 @@ pub struct Sized {
     pub fixed: f64,
     /// Lift-system mass (VTOL / STOL hardware) from the layout, kg; part of `empty`.
     pub lift_system: f64,
+    /// Weight-growth margin (`[technology] growth_margin`) in kg; part of `empty`.
+    pub growth: f64,
     pub empty: f64,
     pub mission: MissionResult,
 }
@@ -144,6 +146,7 @@ pub fn size_with(
         engine: c.engine,
         fixed: c.fixed,
         lift_system: c.lift_system,
+        growth: c.growth,
         empty: c.empty,
         mission,
     })
@@ -160,6 +163,7 @@ pub struct Core {
     pub engine: f64,
     pub fixed: f64,
     pub lift_system: f64,
+    pub growth: f64,
     pub empty: f64,
 }
 
@@ -183,21 +187,43 @@ pub fn size_core(
     ws: f64,
     loading: f64,
 ) -> Option<Core> {
-    let _ = aero;
     struct M {
         fuel_fraction: f64,
     }
     let mission = M { fuel_fraction };
     let d = &layout.deltas;
-    let wing_frac = masses.wing_mass_per_area * d.wing_mass_factor * G0 / ws;
-    let engine_frac = loading / masses.engine_specific;
+    // Technology factors (Raymer Table 15.4 style) scale the wing, engine and fixed fractions;
+    // the growth margin g multiplies every empty-weight term by (1 + g) (Raymer sec. 15.3).
+    let tech = &layout.tech;
+    let gm = 1.0 + tech.growth_margin;
+    let wing_frac =
+        masses.wing_mass_per_area * d.wing_mass_factor * tech.structure_factor * G0 / ws;
+    let engine_frac = loading / masses.engine_specific * tech.propulsion_factor;
     let lift_frac = layout.lift_system_fraction;
     let payload = masses.payload.0;
 
+    // Optional structures weight model (`[structures] use_in_sizing`): the wing box and fuselage
+    // shell replace the statistical wing and fuselage mass; see `structures_weight`.
+    let st = layout.structures.as_ref();
+    // Empty-mass change `(box, shell, delta)` in kg at takeoff mass `w`, technology factor applied.
+    let st_terms = |w: f64| -> Option<(f64, f64, f64)> {
+        let s = st?;
+        let (bx, sh) = s.masses(w, ws, aero.cl_max_clean)?;
+        let (bx, sh) = (tech.structure_factor * bx, tech.structure_factor * sh);
+        let fr = if s.has_fuselage() {
+            s.spec.fuselage_statistical_fraction
+        } else {
+            0.0
+        };
+        let delta = bx + sh - w * (wing_frac + fr);
+        delta.is_finite().then_some((bx, sh, delta))
+    };
+
     // Component fractions of W0 as functions of W0: (wing, engine, fixed).
-    let (wing_frac, engine_frac, fixed_frac, w0) = if model.is_simple() {
-        let fixed = masses.fixed_fraction * d.fixed_fraction_factor;
-        let denom = 1.0 - mission.fuel_fraction - fixed - wing_frac - engine_frac - lift_frac;
+    let (wing_frac, engine_frac, fixed_frac, w0) = if model.is_simple() && st.is_none() {
+        let fixed = masses.fixed_fraction * d.fixed_fraction_factor * tech.systems_factor;
+        let denom =
+            1.0 - mission.fuel_fraction - gm * (fixed + wing_frac + engine_frac + lift_frac);
         if !(denom > 0.02) {
             return None;
         }
@@ -206,15 +232,39 @@ pub fn size_core(
         // Statistical regression plus optional wing/engine corrections: a fixed-point iteration
         // W0 = W_payload / (1 - f_fuel - f_lift - f_adj - We/W0(W0)) that converges to the
         // smallest root (the map is monotone for Roskam B < 1, contracting for Raymer C < 0).
+        // With the structures weight model the box and shell enter as one more empty fraction
+        // `gm delta(W0) / W0` (for the simple model the statistical part is the fixed terms).
+        let simple = model.is_simple();
+        let simple_fixed = masses.fixed_fraction * d.fixed_fraction_factor * tech.systems_factor;
         let adj = model.adjust();
         let wing_adj = adj.reference_wing_loading.map_or(0.0, |r| {
-            masses.wing_mass_per_area * d.wing_mass_factor * G0 * (1.0 / ws - 1.0 / r)
+            masses.wing_mass_per_area
+                * d.wing_mass_factor
+                * tech.structure_factor
+                * G0
+                * (1.0 / ws - 1.0 / r)
         });
-        let eng_adj = adj
-            .reference_loading
-            .map_or(0.0, |r| (loading - r) / masses.engine_specific);
-        let base = 1.0 - mission.fuel_fraction - lift_frac - wing_adj - eng_adj;
-        let frac = |w0: f64| model.empty_fraction(w0).map(|f| f * d.empty_weight_factor);
+        let eng_adj = adj.reference_loading.map_or(0.0, |r| {
+            (loading - r) / masses.engine_specific * tech.propulsion_factor
+        });
+        let base = if simple {
+            1.0 - mission.fuel_fraction - gm * (simple_fixed + wing_frac + engine_frac + lift_frac)
+        } else {
+            1.0 - mission.fuel_fraction - gm * (lift_frac + wing_adj + eng_adj)
+        };
+        let frac = |w0: f64| {
+            let stat = if simple {
+                Some(0.0)
+            } else {
+                model
+                    .empty_fraction(w0)
+                    .map(|f| f * d.empty_weight_factor * gm)
+            };
+            match st {
+                None => stat,
+                Some(_) => Some(stat? + gm * st_terms(w0)?.2 / w0),
+            }
+        };
         if !(base > 0.02) {
             return None;
         }
@@ -241,20 +291,38 @@ pub fn size_core(
             return None;
         }
         let w0 = payload / denom;
-        // The regression gives only the total empty weight (net of the optional corrections).
-        // Split it for reporting using the plain wing and engine estimates (never negative);
-        // the remainder is "other empty". If the plain estimates exceed 90 percent of the total
-        // they are scaled down so every item stays positive. The total is unchanged.
-        let total = frac(w0)? + wing_adj + eng_adj;
-        let (mut wf, mut ef) = (wing_frac.max(0.0), engine_frac.max(0.0));
-        if wf + ef > 0.9 * total {
-            let k = 0.9 * total / (wf + ef);
-            wf *= k;
-            ef *= k;
+        if simple {
+            // Structures weight model on the simple closure: box as the wing, shell added to the fixed mass.
+            let (bx, sh, _) = st_terms(w0)?;
+            let fr = st.map_or(0.0, |s| {
+                if s.has_fuselage() {
+                    s.spec.fuselage_statistical_fraction
+                } else {
+                    0.0
+                }
+            });
+            (bx / w0, engine_frac, simple_fixed + sh / w0 - fr, w0)
+        } else {
+            // The regression gives only the total empty weight (net of the optional corrections).
+            // Split it for reporting using the plain wing and engine estimates (never negative);
+            // the remainder is "other empty". If the plain estimates exceed 90 percent of the total
+            // they are scaled down so every item stays positive. The total is unchanged.
+            let total = frac(w0)? / gm + wing_adj + eng_adj;
+            let wing_rep = match st_terms(w0) {
+                Some((bx, _, _)) => bx / w0,
+                None => wing_frac.max(0.0),
+            };
+            let (mut wf, mut ef) = (wing_rep, engine_frac.max(0.0));
+            if wf + ef > 0.9 * total {
+                let k = 0.9 * total / (wf + ef);
+                wf *= k;
+                ef *= k;
+            }
+            (wf, ef, total - wf - ef, w0)
         }
-        (wf, ef, total - wf - ef, w0)
     };
     let fuel = w0 * mission.fuel_fraction;
+    let growth = w0 * tech.growth_margin * (fixed_frac + wing_frac + engine_frac + lift_frac);
     let wing = w0 * wing_frac;
     let engine = w0 * engine_frac;
     let fixed = w0 * fixed_frac;
@@ -267,7 +335,8 @@ pub fn size_core(
         engine,
         fixed,
         lift_system,
-        empty: wing + engine + fixed + lift_system,
+        growth,
+        empty: wing + engine + fixed + lift_system + growth,
     })
 }
 
@@ -293,6 +362,7 @@ mod tests {
             cl_max_takeoff: 1.8,
             cl_max_landing: 2.2,
             delta_cd0_takeoff: 0.0,
+            wave: None,
         };
         let seg = vec![Segment::Fixed {
             name: "f".into(),
@@ -300,6 +370,64 @@ mod tests {
         }];
         let s = size(&m, &seg, &aero, 3500.0, 0.8).unwrap();
         assert!((s.payload + s.fuel + s.empty - s.w0).abs() < 1e-6);
+    }
+
+    fn tech_case(t: crate::technology::Technology) -> Sized {
+        let m = Masses {
+            payload: Qty(1500.0),
+            fixed_fraction: 0.25,
+            wing_mass_per_area: 35.0,
+            engine_specific: 7.0,
+            fuel_reserve_factor: 1.06,
+        };
+        let aero = Aero {
+            cd0: 0.02,
+            k1: 0.1,
+            k2: 0.0,
+            cl_max_clean: 1.4,
+            cl_max_takeoff: 1.8,
+            cl_max_landing: 2.2,
+            delta_cd0_takeoff: 0.0,
+            wave: None,
+        };
+        let seg = vec![Segment::Fixed {
+            name: "f".into(),
+            fraction: 0.95,
+        }];
+        let lay = ResolvedLayout {
+            tech: t,
+            ..Default::default()
+        };
+        size_with(&m, &WeightModel::Simple, &lay, &seg, &aero, 3500.0, 0.8).unwrap()
+    }
+
+    #[test]
+    fn growth_margin_is_a_fraction_of_empty_and_closes() {
+        let base = tech_case(Default::default());
+        let g = tech_case(crate::technology::Technology {
+            growth_margin: 0.05,
+            ..Default::default()
+        });
+        assert!((g.growth - 0.05 * (g.wing + g.engine + g.fixed + g.lift_system)).abs() < 1e-9);
+        assert!((g.payload + g.fuel + g.empty - g.w0).abs() < 1e-6);
+        assert!(g.w0 > base.w0 && base.growth == 0.0);
+    }
+
+    #[test]
+    fn component_factors_scale_their_masses() {
+        let t = crate::technology::Technology {
+            structure_factor: 0.9,
+            propulsion_factor: 0.8,
+            systems_factor: 0.95,
+            growth_margin: 0.0,
+        };
+        let s = tech_case(t);
+        // Fractions of W0 scale exactly; the closure then changes W0, so compare fractions.
+        let b = tech_case(Default::default());
+        assert!(((s.wing / s.w0) / (b.wing / b.w0) - 0.9).abs() < 1e-12);
+        assert!(((s.engine / s.w0) / (b.engine / b.w0) - 0.8).abs() < 1e-12);
+        assert!(((s.fixed / s.w0) / (b.fixed / b.w0) - 0.95).abs() < 1e-12);
+        assert!(s.w0 < b.w0);
     }
 
     #[test]
@@ -319,7 +447,93 @@ mod tests {
             cl_max_takeoff: 1.8,
             cl_max_landing: 2.2,
             delta_cd0_takeoff: 0.0,
+            wave: None,
         };
         assert!(size(&m, &[], &aero, 3500.0, 10.0).is_none());
+    }
+
+    fn st_case(
+        model: &WeightModel,
+        spec: crate::structures::StructuresSpec,
+        tech: crate::technology::Technology,
+        loads: Option<crate::loads::LoadsSpec>,
+    ) -> (Sized, f64) {
+        let m = Masses {
+            payload: Qty(400.0),
+            fixed_fraction: 0.30,
+            wing_mass_per_area: 12.0,
+            engine_specific: 75.0,
+            fuel_reserve_factor: 1.1,
+        };
+        let aero = Aero {
+            cd0: 0.025,
+            k1: 0.075,
+            k2: 0.0,
+            cl_max_clean: 1.4,
+            cl_max_takeoff: 1.7,
+            cl_max_landing: 2.0,
+            delta_cd0_takeoff: 0.012,
+            wave: None,
+        };
+        let seg = vec![Segment::Fixed {
+            name: "f".into(),
+            fraction: 0.85,
+        }];
+        let lay = ResolvedLayout {
+            tech,
+            structures: Some(crate::structures_weight::StructuresSizing { spec, loads }),
+            ..Default::default()
+        };
+        let ws = 1200.0;
+        (
+            size_with(&m, model, &lay, &seg, &aero, ws, 0.1).unwrap(),
+            ws,
+        )
+    }
+
+    /// The closure closes on the structures result at the converged weight, for the simple model
+    /// and for a regression, with a fuselage, a technology factor and a gust-driven load factor.
+    #[test]
+    fn structures_weight_model_closes_on_the_structures_result() {
+        let spec = crate::structures::StructuresSpec {
+            use_in_sizing: true,
+            aspect_ratio: 7.5,
+            wing_non_optimum_factor: 2.2,
+            fuselage_length_m: Some(8.0),
+            fuselage_diameter_m: Some(1.3),
+            fuselage_statistical_fraction: 0.05,
+            ..Default::default()
+        };
+        let loads: crate::loads::LoadsSpec =
+            toml::from_str("category = \"ga_normal\"\nvc_eas_ms = 60.0\naspect_ratio = 7.5\n")
+                .unwrap();
+        let tech = crate::technology::Technology {
+            structure_factor: 0.9,
+            growth_margin: 0.05,
+            ..Default::default()
+        };
+        let reg = WeightModel::Raymer {
+            class: crate::weights::RaymerClass::GaSingleEngine,
+            composite: false,
+            variable_sweep: false,
+            adjust: Default::default(),
+        };
+        for model in [WeightModel::Simple, reg] {
+            let (s, ws) = st_case(&model, spec.clone(), tech, Some(loads.clone()));
+            assert!((s.payload + s.fuel + s.empty - s.w0).abs() < 1e-6 * s.w0);
+            let n = crate::structures_weight::gust_limit(&loads, s.w0, ws, 1.4).unwrap();
+            let r = spec.size(s.w0, s.w0 * G0 / ws, Some(n)).unwrap();
+            let wing = tech.structure_factor * r.wing.box_kg;
+            assert!((s.wing - wing).abs() < 1e-6 * wing, "{} vs {wing}", s.wing);
+            if model.is_simple() {
+                let shell = tech.structure_factor * r.fuselage.unwrap().shell_kg;
+                let fixed = (0.30 - 0.05) * s.w0 + shell;
+                assert!(
+                    (s.fixed - fixed).abs() < 1e-6 * fixed,
+                    "{} vs {fixed}",
+                    s.fixed
+                );
+            }
+        }
     }
 }

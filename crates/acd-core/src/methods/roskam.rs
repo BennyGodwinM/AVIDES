@@ -139,7 +139,9 @@ mod tests {
         // Book table: W/S CL = 30 x 1.2 psf gives (W/P) = 5.0 lb/hp (sigma 0.8616, TOP 145.6): W/P = 125.4 CL / (W/S).
         let prop = Propulsion::Propeller {
             eta: 0.8,
+            eta_curve: vec![],
             lapse: Default::default(),
+            engine: None,
         };
         let ws = 30.0 * 47.880_258;
         let p_over_w = takeoff_loading(&prop, ws, 0.8616, 1.2, 1500.0 / FT, true).unwrap();
@@ -152,6 +154,7 @@ mod tests {
         // s_TOFL = 5000 ft at 8000 ft (sigma 0.786): (W/S)/(sigma CL T/W) = 133.3, so W/S = 40, CL = 1.2 gives T/W = 0.32.
         let prop = Propulsion::HighBypass {
             throttle_ratio: 1.07,
+            engine: None,
         };
         let tw = takeoff_loading(&prop, 40.0 * 47.880_258, 0.786, 1.2, 5000.0 / FT, false).unwrap();
         assert!((tw - 0.32).abs() < 0.005, "{tw}");

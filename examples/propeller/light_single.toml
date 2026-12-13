@@ -35,3 +35,9 @@ distance_m = 30.0
 point = "takeoff"
 mtow_kg = 1100.0
 flyover_height_m = 300.0
+
+[sweep]                  # acd prop FILE --sweep: efficiency, tip Mach and noise per combination
+diameters_m = [1.7, 1.8, 1.93, 2.05]
+rpms = [2000.0, 2200.0, 2400.0, 2600.0]
+blades = [2, 3]
+max_tip_mach = 0.85

@@ -16,6 +16,9 @@ airframe model for every type: groups of rotors with a role, plus an optional wi
 `kind` is one of `helicopter`, `compound`, `tiltrotor`, `tiltwing`, `lift_cruise`, `multicopter`. The
 wing (`[wing]`) carries the fraction `cruise_lift_fraction` of the weight in cruise.
 
+The bundled examples in `examples-vtol/` are a light helicopter, a compound helicopter, a medium tiltrotor, a lift+cruise
+eVTOL and a battery quadcopter. They are placeholder-grade: edit the rotor, mass and requirement values for your aircraft.
+
 ## Equations
 
 - **Hover** (actuator-disk momentum theory, Johnson, *Helicopter Theory*, ch. 2; Leishman ch. 2):
@@ -43,11 +46,29 @@ the aircraft at each loading, so the gross-mass curve shows the weight-optimal l
 thrust equal to weight, rotor forward thrust equal to drag) and reports the feasible tilt range and stall-limited
 minimum speed. A `[[mission]]` list adds hover, climb, cruise, loiter, descent, reserve and landing segments.
 
+## Checking the figure of merit with a blade design
+
+`acd vtol file --bemt` designs a minimum-induced-loss blade (Adkins and Liebeck, from the propeller module) at the
+sized rotor radius, tip speed and solidity, trims the collective so static thrust equals the thrust the sizing asks of
+one rotor, and prints the figure of merit the blade-element analysis gives against the one you assumed. Treat it as an
+upper bound: the analysis has no root cutout drag, installation loss or wing download, so real rotors land lower (0.7 to
+0.8).
+## The Vertical lift tab
+
+The **Vertical lift** tab holds its own project, separate from the fixed-wing one. Pick a preset (helicopter,
+tiltrotor or lift+cruise eVTOL) or load a `.toml`, then move the sliders: the aircraft re-sizes on every edit.
+The constraint diagram shows hover, climb, one-engine-inoperative and cruise power per weight against disk loading
+with the installed-power envelope; drag the orange dot to change the disk loading. The gross-mass plot below it
+marks the lightest design. Tables give the mass buildup, the power cases and the rotor and wing geometry. Points above
+twice the design value are clipped so the useful region stays visible. The tab uses SI units.
+
 ## Requirements
 
 `acd vtol file --requirements SET[:CLASS]` applies a rotorcraft requirement set (FAR 27, FAR 29 Category A,
 military and powered-lift placeholders). Each class reports whether its values were verified from the primary
-text or are placeholders.
+text or are placeholders. The 14 CFR 27.49 hover ceiling and the 29.67 Category A one-engine-out climb are verified. The ADS-33E and
+SC-VTOL classes stay placeholders: ADS-33E-PRF gives handling-quality criteria rather than sizing values, and SC-VTOL-01
+gives no numeric one-engine-out power margin.
 
 ## Python engine and optimization
 

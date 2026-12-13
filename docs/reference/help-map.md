@@ -3,7 +3,7 @@
 This page is the contract between the desktop app and this guide: for each control in the window, the
 page and anchor that explains it. Page paths and the `help-` anchors on the
 [Parameter glossary](parameters.md) are **stable**: they will not be renamed, so the app can link to
-them. The site lives at <https://bennygodwinm.github.io/Constraint-Optimization/>.
+them. The site lives at <https://bennygodwinm.github.io/AVIDES/>.
 
 ## Windows and tabs
 
@@ -15,6 +15,7 @@ them. The site lives at <https://bennygodwinm.github.io/Constraint-Optimization/
 | Constraint diagram (Diagram) tab | `getting-started/tour.html#tab-constraint-diagram` and `workflow/reading-results.html` |
 | 3D weight surface tab | `getting-started/tour.html#tab-3d-weight-surface` and `theory/sizing.html` |
 | Buildup tab | `getting-started/tour.html#tab-buildup` and `workflow/reading-results.html#the-buildup` |
+| Loads and structures tab | `reference/ui.html#loads-and-structures-tab` |
 | Units drop-down | `reference/parameters.html#help-units` |
 | Minimize drop-down | `reference/parameters.html#help-objective` |
 | Trade study tab | `getting-started/tour.html#tab-trade-study` and `workflow/optimizing.html` |
@@ -23,7 +24,9 @@ them. The site lives at <https://bennygodwinm.github.io/Constraint-Optimization/
 | Optimize button (top bar), Cancel | `workflow/optimizing.html#running-it-from-the-app` |
 | Requirements sets (Editor) | `workflow/requirements-presets.html` |
 | Program cost (Editor) | `workflow/program-cost.html` |
+| Technology and weight margin (Editor) | `workflow/technology-factors.html` |
 | Climb gradient, Balanced field constraints | `theory/far-constraints.html` |
+| Aircraft database tab, Historical aircraft overlay, Design vs historical aircraft card | `workflow/aircraft-database.html` |
 | Tools tab | `getting-started/tour.html#tab-tools` and `external-tools/index.html` |
 | Reports tab | `getting-started/tour.html#tab-reports` and `workflow/reports.html` |
 | Guide window | `getting-started/tour.html#in-app-help` |
@@ -64,5 +67,5 @@ them. The site lives at <https://bennygodwinm.github.io/Constraint-Optimization/
   the old path.
 * Other heading anchors are generated from heading text and may change; link to the `help-` and
   `constraint-` anchors, or to the page.
-* The site is versioned by release: `.../Constraint-Optimization/` is the latest; a release's
+* The site is versioned by release: `.../AVIDES/` is the latest; a release's
   guide is also attached to the release as a PDF.

@@ -1,13 +1,20 @@
 //! Constraint diagram and weight-buildup tabs. Owned by the overview/theme developer.
 
-use crate::theme;
+use crate::{tab_fleet, theme};
 use acd_core::methods::Method;
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::Solution;
 use eframe::egui::{self, Color32};
 use egui_plot::{Line, LineStyle, Plot, PlotPoints, Points, VLine};
 
-pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem) {
+pub fn diagram(
+    ui: &mut egui::Ui,
+    results: &[(Method, Solution)],
+    u: UnitSystem,
+    fleet: &mut tab_fleet::State,
+    highlight: Option<&str>,
+    height: Option<f32>,
+) {
     let Some((_, s0)) = results.first() else {
         return;
     };
@@ -19,6 +26,46 @@ pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
     );
     let k = u.show(Dim::WingLoading, 1.0).0;
     let (_, unit) = u.show(Dim::WingLoading, 1.0);
+    let power_axis = s0.axis_label.starts_with("P/W");
+    tab_fleet::overlay_bar(fleet, ui, power_axis);
+    // Keep the history inside the window the curves already fill, so it never rescales the plot.
+    let x_max = s0.curve.last().map_or(f64::MAX, |c| c.ws * k);
+    let y_max = s0
+        .curve
+        .iter()
+        .flat_map(|c| c.per_constraint.iter().flatten().copied().chain(c.required))
+        .fold(0.0_f64, f64::max);
+    let hist = tab_fleet::overlay_points(fleet, power_axis, k, x_max, y_max.max(1e-9));
+    let hist_class = tab_fleet::overlay_class_of(fleet, power_axis);
+    let hist_total = tab_fleet::overlay_total(fleet, power_axis);
+    let mut hovered: Option<&acd_fleet::Aircraft> = None;
+    // Uncertainty overlay: 5 to 95 % band of the envelope and the tested design's feasibility.
+    let unc = crate::tab_uncertainty::last_study();
+    let unc_id = egui::Id::new("diagram_uncertainty_band");
+    let mut unc_on = ui
+        .ctx()
+        .data_mut(|d| d.get_persisted::<bool>(unc_id))
+        .unwrap_or(false);
+    ui.horizontal(|ui| {
+        ui.add_enabled(unc.is_some(), egui::Checkbox::new(&mut unc_on, "Uncertainty band"))
+            .on_hover_text(match &unc {
+                Some(st) => format!("5 to 95 % envelope of the last uncertainty study ({} samples) and the feasibility of its tested design", st.samples),
+                None => "Run a study on the Uncertainty tab first".to_string(),
+            });
+        crate::help::tip(ui, "uncertainty.overview");
+    });
+    ui.ctx().data_mut(|d| d.insert_persisted(unc_id, unc_on));
+    // Touch: no hover tooltips, so a tap picks the nearest curve point and shows it in a readout.
+    let touch = crate::touch::is_touch();
+    let pick_id = egui::Id::new("diagram-pick");
+    let picked: Option<Pick> = ui.data(|d| d.get_temp(pick_id));
+    if touch {
+        let text = match &picked {
+            Some(p) => p.text.clone(),
+            None => "Tap the plot to read a value. Pinch to zoom, drag or two-finger drag to pan, double-tap to reset.".into(),
+        };
+        ui.label(egui::RichText::new(text).strong());
+    }
     let mut chips: Vec<(String, Color32)> = s0
         .constraint_names
         .iter()
@@ -29,13 +76,40 @@ pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
     chips.push(("design point".into(), p.warn));
     theme::legend_row(ui, &chips);
     ui.add_space(4.0);
-    theme::plot_scope(ui, |ui| {
-        Plot::new("diagram")
-            .grid_spacing(36.0..=360.0)
+    let plot_resp = theme::plot_scope(ui, |ui| {
+        let mut plot = crate::touch::plot_nav(Plot::new("diagram"), ui.ctx(), false);
+        if let Some(h) = height {
+            plot = plot.height(h);
+        }
+        plot.grid_spacing(36.0..=360.0)
             .x_axis_label(crate::notation::widget_text(ui, &format!("W/S ({unit})")))
             .y_axis_label(crate::notation::widget_text(ui, &s0.axis_label))
             .include_y(0.0)
             .show(ui, |pu| {
+                crate::touch::plot_pan(pu);
+                if let Some(p) = &picked {
+                    pu.points(
+                        Points::new("", vec![[p.x, p.y]])
+                            .radius(10.0_f32)
+                            .filled(false)
+                            .color(Color32::from_rgb(255, 220, 0)),
+                    );
+                }
+                if let (true, Some(st)) = (unc_on, &unc) {
+                    crate::tab_uncertainty::draw_band(pu, st, k, p.accent);
+                    pu.points(
+                        Points::new(
+                            format!(
+                                "tested design: {:.0} % feasible",
+                                st.fixed.p_feasible * 100.0
+                            ),
+                            vec![[st.fixed.ws * k, st.fixed.loading]],
+                        )
+                        .shape(egui_plot::MarkerShape::Diamond)
+                        .radius(8.0_f32)
+                        .color(Color32::WHITE),
+                    );
+                }
                 for (mi, (m, s)) in results.iter().enumerate() {
                     let tag = if mi == 0 {
                         String::new()
@@ -57,8 +131,8 @@ pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
                         let mut l = Line::new(format!("{name}{tag}"), PlotPoints::from(pts))
                             .color(theme::series_color(i))
                             .style(theme::series_style(i))
-                            .width(if theme::access().patterns {
-                                2.2_f32
+                            .width(if mi == 0 && highlight == Some(name.as_str()) {
+                                4.5_f32
                             } else {
                                 1.6_f32
                             });
@@ -93,6 +167,9 @@ pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
                             );
                         }
                     }
+                    if mi == 0 {
+                        hovered = tab_fleet::draw_overlay(pu, &hist, hist_class, hist_total);
+                    }
                     if let Some(d) = &s.design {
                         pu.points(
                             Points::new(format!("design point{tag}"), vec![[d.ws * k, d.loading]])
@@ -101,11 +178,102 @@ pub fn diagram(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
                         );
                     }
                 }
-            });
+            })
     });
+    if let Some(a) = hovered {
+        plot_resp
+            .response
+            .clone()
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_ui_at_pointer(|ui| tab_fleet::overlay_tip(ui, a, u));
+    }
+    if touch && plot_resp.response.clicked() {
+        if let Some(pos) = plot_resp.response.interact_pointer_pos() {
+            let mut best: Option<(f32, Pick)> = None;
+            let mut consider = |x: f64, y: f64, text: String| {
+                let d = plot_resp
+                    .transform
+                    .position_from_point(&egui_plot::PlotPoint::new(x, y))
+                    .distance(pos);
+                if d <= crate::touch::pick_radius() * 2.5 && best.as_ref().is_none_or(|b| d < b.0) {
+                    best = Some((d, Pick { x, y, text }));
+                }
+            };
+            for (mi, (m, s)) in results.iter().enumerate() {
+                let tag = if mi == 0 {
+                    String::new()
+                } else {
+                    format!(" [{}]", m.label())
+                };
+                for (i, name) in s.constraint_names.iter().enumerate() {
+                    for c in &s.curve {
+                        if let Some(v) = c.per_constraint.get(i).copied().flatten() {
+                            consider(
+                                c.ws * k,
+                                v,
+                                format!(
+                                    "{name}{tag}: W/S {:.1} {unit}, {} {:.3}",
+                                    c.ws * k,
+                                    s.axis_label,
+                                    v
+                                ),
+                            );
+                        }
+                    }
+                }
+                for c in &s.curve {
+                    if let Some(v) = c.required {
+                        consider(
+                            c.ws * k,
+                            v,
+                            format!(
+                                "Feasible above{tag}: W/S {:.1} {unit}, {} {:.3}",
+                                c.ws * k,
+                                s.axis_label,
+                                v
+                            ),
+                        );
+                    }
+                }
+                if let Some(d) = &s.design {
+                    consider(
+                        d.ws * k,
+                        d.loading,
+                        format!(
+                            "Design point{tag}: W/S {:.1} {unit}, {} {:.3}, min {} {}",
+                            d.ws * k,
+                            s.axis_label,
+                            d.loading,
+                            s.objective_label,
+                            u.fmt(Dim::Mass, d.objective)
+                        ),
+                    );
+                }
+            }
+            let new_pick = best.map(|b| b.1);
+            ui.data_mut(|d| match &new_pick {
+                Some(p) => d.insert_temp(pick_id, p.clone()),
+                None => {
+                    d.remove::<Pick>(pick_id);
+                }
+            });
+        }
+    }
 }
 
-pub fn buildup(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem) {
+#[derive(Clone)]
+struct Pick {
+    x: f64,
+    y: f64,
+    text: String,
+}
+
+pub fn buildup(
+    ui: &mut egui::Ui,
+    results: &[(Method, Solution)],
+    u: UnitSystem,
+    fleet: &mut tab_fleet::State,
+) {
     let Some((_, s)) = results.first() else {
         return;
     };
@@ -169,6 +337,8 @@ pub fn buildup(ui: &mut egui::Ui, results: &[(Method, Solution)], u: UnitSystem)
             ui.add_space(8.0);
             stability_card(ui, st, &p);
         }
+        ui.add_space(8.0);
+        tab_fleet::buildup_card(fleet, ui, s, u);
         ui.add_space(8.0);
         theme::card_frame(ui.ctx()).show(ui, |ui| {
             ui.set_width(ui.available_width());

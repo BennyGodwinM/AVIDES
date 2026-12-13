@@ -1,8 +1,8 @@
 ---
-title: Aircraft Constraint Designer user guide
+title: AVIDES user guide
 ---
 
-# Aircraft Constraint Designer
+# AVIDES
 
 ```{raw} html
 <div class="acd-hero">
@@ -11,7 +11,7 @@ Free, open source, and built for Windows in Rust with a bundled OpenMDAO engine.
 </div>
 ```
 
-This is the user guide for **Aircraft Constraint Designer** (ACD), version {{ version }}. It explains
+This is the user guide for **AVIDES** (Air Vehicle Integrated DEsign Synthesis), version {{ version }}. It explains
 how to use the app, and it explains the engineering behind every number the app prints, with
 page references into the textbooks the methods come from. It is written for aircraft designers
 and students who know what a constraint diagram is, and also for people meeting one for the
@@ -57,8 +57,8 @@ landing, propulsion lapse, the mission, weights and optimization.
 :link: examples/index
 :link-type: doc
 
-Ten short recipes and four long worked projects: a fighter, a turboprop trainer, a tactical
-airlifter and a long-endurance UAV.
+Ten short recipes and five long worked projects: a fighter, a turboprop trainer, a tactical
+airlifter, a long-endurance UAV and the layout of the fighter and the airlifter.
 :::
 
 :::{grid-item-card} Reference
@@ -95,6 +95,9 @@ and verification of the layout and external-tool hooks.
    traces Pareto fronts and parametric studies.
 5. You get a **buildup report** as PDF, Excel and HTML plus JSON and CSV tables for
    your own tooling.
+6. The `acd-oml` layout step turns the sized aircraft into wing, tails, fuselage, engines, gear and a
+   balance check, and exports the outer mold line ({bdg-info}`partial`, see
+   [Layout and OML](workflow/layout-and-oml.md)).
 
 :::{note}
 ACD is early software. The core constraint, mission and sizing models are complete and checked
@@ -132,8 +135,10 @@ examples/index
 
 reference/index
 external-tools/index
+ios-cfd
 analysis-tools
 military-requirements
+ios-python
 propeller
 propeller-validation
 ```
@@ -143,6 +148,7 @@ propeller-validation
 :caption: Project
 
 development/status
+ipad
 research-brief
 development/building-the-docs
 design-system

@@ -1,0 +1,130 @@
+# High-lift buildup on a jet transport: double-slotted Fowler-style flaps plus slats.
+# `from_high_lift = true` replaces aero.cl_max_takeoff / cl_max_landing with the buildup and adds the
+# flap profile drag to aero.delta_cd0_takeoff (so that value must hold gear and other drag only).
+# Method: Raymer ch. 12 Eqs. 12.15, 12.21, 12.22, 12.61 and Table 12.2. All inputs are PLACEHOLDERS.
+name = "Transport with a high-lift buildup (example)"
+units = "imperial"
+objective = "takeoff_weight"
+
+[aero]
+cd0 = 0.022                 # PLACEHOLDER
+k1 = 0.045                  # PLACEHOLDER (AR about 8-9, e = 0.8)
+cl_max_clean = 1.5          # PLACEHOLDER
+cl_max_takeoff = 2.2        # replaced by [high_lift] (from_high_lift = true)
+cl_max_landing = 2.8        # replaced by [high_lift]
+delta_cd0_takeoff = 0.012   # gear and other takeoff drag only; the flap drag is added from [high_lift]
+
+[propulsion]
+kind = "high_bypass"        # Mattingly Eq. (2.52)
+throttle_ratio = 1.07
+
+[masses]
+payload = "20000 kg"        # PLACEHOLDER cargo or transferable fuel plus crew
+fixed_fraction = 0.30       # PLACEHOLDER
+wing_mass_per_area = 40.0   # PLACEHOLDER kg/m2
+engine_specific = 5.5       # PLACEHOLDER installed engine T/W
+fuel_reserve_factor = 1.10  # PLACEHOLDER
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.9752           # Roskam Table 2.1 transport jets: 0.990 x 0.990 x 0.995
+
+[[mission]]
+type = "fixed"
+name = "Climb"
+fraction = 0.980            # Roskam Table 2.1
+
+[[mission]]
+type = "cruise"
+name = "Cruise"
+range = "2500 nmi"          # PLACEHOLDER design range
+altitude = "35000 ft"
+mach = 0.78                 # PLACEHOLDER
+sfc = "0.5 1/h"            # Raymer Table 3.3 high-bypass turbofan, cruise
+
+[[mission]]
+type = "loiter"
+name = "Reserve loiter"
+endurance = "30 min"        # PLACEHOLDER
+sfc = "0.4 1/h"            # Raymer Table 3.3 high-bypass turbofan, loiter
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing, shutdown"
+fraction = 0.9821           # Roskam Table 2.1 transport jets: 0.990 x 0.992
+
+[[constraints]]
+name = "Takeoff 7000 ft (PLACEHOLDER)"
+type = "takeoff_roll"
+altitude = "0 ft"
+distance = "7000 ft"
+beta = 1.0
+
+[[constraints]]
+name = "Landing 4500 ft (PLACEHOLDER)"
+type = "landing_roll"
+altitude = "0 ft"
+distance = "4500 ft"
+decel_g = 0.25
+beta = 0.8
+
+[[constraints]]
+name = "Stall 120 kt landing config (PLACEHOLDER)"
+type = "stall"
+altitude = "0 ft"
+speed = "120 kt"
+beta = 0.8
+
+[[constraints]]
+name = "Cruise M0.78 at 35 kft (PLACEHOLDER)"
+type = "cruise"
+altitude = "35000 ft"
+mach = 0.78
+beta = 0.9
+
+[[constraints]]
+name = "Top of climb 300 ft/min at 35 kft (PLACEHOLDER)"
+type = "climb"
+altitude = "35000 ft"
+mach = 0.78
+rate = "300 ft/min"
+beta = 0.9
+
+[[constraints]]
+name = "Initial climb 2500 ft/min (PLACEHOLDER)"
+type = "climb"
+altitude = "0 ft"
+mach = 0.3
+rate = "2500 ft/min"
+beta = 1.0
+cdr = 0.02                  # PLACEHOLDER takeoff flaps and gear
+
+[sweep]
+ws_min = "40 psf"
+ws_max = "160 psf"
+n_ws = 400
+n_loading = 100
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "jet_transport"
+aspect_ratio = 9.0
+taper = 0.28
+sweep_quarter_deg = 30
+dihedral_deg = 5
+mach = 0.78
+cg_mac = 0.5
+
+[high_lift]
+from_high_lift = true
+flap_type = "double_slotted"
+flap_chord_ratio = 0.30          # PLACEHOLDER cf/c
+flap_span_fraction = 0.65        # PLACEHOLDER; Sflapped/Sref defaults to this
+extended_chord_ratio = 1.25      # PLACEHOLDER c'/c
+deflection_takeoff_deg = 20.0
+deflection_landing_deg = 45.0
+le_device = "slat"
+sweep_deg = 25.0                 # quarter-chord sweep
+cl_max_section = 1.7             # PLACEHOLDER airfoil clmax; clean CLmax = 0.9 clmax cos(sweep)

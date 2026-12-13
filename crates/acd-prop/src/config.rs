@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Point {
+    #[serde(default)]
     pub name: String,
     #[serde(default)]
     pub altitude_m: f64,
@@ -61,6 +62,9 @@ fn mc() -> f64 {
 pub struct AirfoilInput {
     #[serde(default)]
     pub polar_file: Option<String>,
+    /// Several XFOIL save files at different Reynolds numbers (each needs its `Re =` header).
+    #[serde(default)]
+    pub polar_files: Vec<String>,
     #[serde(default)]
     pub re_ref: f64,
     #[serde(default)]
@@ -81,6 +85,21 @@ pub struct PropFile {
     pub constant_speed: bool,
     #[serde(default)]
     pub noise: NoiseInput,
+    /// Optional design-space sweep (`acd prop --sweep`, Sweep button in the UI).
+    #[serde(default)]
+    pub sweep: Option<SweepInput>,
+}
+
+/// `[sweep]`: designs one propeller per combination at the design point and compares efficiency,
+/// tip Mach number and noise. Missing lists fall back to the design values.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct SweepInput {
+    pub diameters_m: Vec<f64>,
+    pub rpms: Vec<f64>,
+    pub blades: Vec<usize>,
+    /// Combinations above this helical tip Mach number are marked infeasible (default 0.85).
+    pub max_tip_mach: Option<f64>,
 }
 
 /// `[noise]`: observer arc for tonal and broadband noise, and the certification check.
@@ -117,6 +136,19 @@ impl PropFile {
 
     /// Resolve the polar; `read` loads a file by path (so the UI and CLI can differ).
     pub fn polar(&self, read: impl Fn(&str) -> std::io::Result<String>) -> Result<Polar> {
+        if !self.airfoil.polar_files.is_empty() {
+            let mut v = vec![];
+            for f in &self.airfoil.polar_files {
+                let text = read(f).map_err(|e| PropError::Parse(format!("{f}: {e}")))?;
+                match Polar::from_xfoil_text(&text)? {
+                    Polar::Table(t) => v.push(t),
+                    _ => unreachable!(),
+                }
+            }
+            let p = Polar::TableSet(v);
+            p.validate()?;
+            return Ok(p);
+        }
         if let Some(f) = &self.airfoil.polar_file {
             let text = read(f).map_err(|e| PropError::Parse(format!("{f}: {e}")))?;
             let p = if f.to_ascii_lowercase().ends_with(".csv") {

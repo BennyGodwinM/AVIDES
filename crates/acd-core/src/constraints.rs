@@ -29,6 +29,34 @@ pub struct Aero {
     /// Extra zero-lift drag in the takeoff configuration (flaps, gear).
     #[serde(default)]
     pub delta_cd0_takeoff: f64,
+    /// Transonic wave-drag model of the wing-geometry design space (set by the native optimizer only).
+    #[serde(skip)]
+    pub wave: Option<Wave>,
+}
+
+/// Korn-equation wave drag of a swept wing: `Mdd = kappa/cos - t_c/cos^2 - CL/(10 cos^3)`,
+/// `CDw = 20 (M - Mcrit)^4` above `Mcrit = Mdd - (0.1/80)^(1/3)` (Torenbeek 2013, Eqs. 10.46-10.48;
+/// Malone and Mason 1995). Mirrors `wave_drag` in `python/acd_mdo/physics.py`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Wave {
+    pub kappa: f64,
+    pub tc: f64,
+    pub cos_sweep: f64,
+}
+
+impl Aero {
+    /// Wave-drag coefficient at Mach `m` and lift coefficient `cl` (zero without a wave model).
+    pub fn wave_drag(&self, m: f64, cl: f64) -> f64 {
+        let Some(w) = self.wave else { return 0.0 };
+        let cs = w.cos_sweep;
+        let mdd = w.kappa / cs - w.tc / (cs * cs) - cl / (10.0 * cs * cs * cs);
+        let x = m - (mdd - (0.1f64 / 80.0).powf(1.0 / 3.0));
+        if x > 0.0 {
+            20.0 * x.powi(4)
+        } else {
+            0.0
+        }
+    }
 }
 
 /// Landing-distance model for [`ConstraintKind::LandingRoll`].
@@ -289,8 +317,24 @@ pub fn thrust_to_weight_inst(
     ps: f64,
     cd_extra: f64,
 ) -> f64 {
+    thrust_to_weight_inst_at(aero, q, v, w, n, ps, cd_extra, None)
+}
+
+/// [`thrust_to_weight_inst`] with the wave-drag model evaluated at Mach `m` when given.
+#[allow(clippy::too_many_arguments)]
+pub fn thrust_to_weight_inst_at(
+    aero: &Aero,
+    q: f64,
+    v: f64,
+    w: f64,
+    n: f64,
+    ps: f64,
+    cd_extra: f64,
+    m: Option<f64>,
+) -> f64 {
     let cl = n * w / q;
-    q / w * (aero.k1 * cl * cl + aero.k2 * cl + aero.cd0 + cd_extra) + ps / v
+    let wave = m.map_or(0.0, |m| aero.wave_drag(m, cl));
+    q / w * (aero.k1 * cl * cl + aero.k2 * cl + aero.cd0 + cd_extra + wave) + ps / v
 }
 
 impl Constraint {
@@ -527,7 +571,7 @@ impl Constraint {
         if n * w / q > cl_cap {
             return Limit::Impossible;
         }
-        let t_w = thrust_to_weight_inst(aero, q, v, w, n, ps, self.cdr);
+        let t_w = thrust_to_weight_inst_at(aero, q, v, w, n, ps, self.cdr, Some(m));
         finish(prop, self.beta, &a, m, v, t_w)
     }
 }
@@ -588,7 +632,7 @@ pub(crate) fn finish(
 /// Sea-level static thrust loading to the loading the solver compares (power loading for propellers).
 fn loading_from_tsl(prop: &Propulsion, t_sl: f64, v: f64) -> Limit {
     match prop {
-        Propulsion::Propeller { eta, .. } => Limit::Loading(t_sl * v / eta),
+        Propulsion::Propeller { .. } => Limit::Loading(t_sl * v / prop.eta_at(v)),
         _ => Limit::Loading(t_sl),
     }
 }
@@ -803,6 +847,7 @@ mod tests {
             cl_max_takeoff: 1.8,
             cl_max_landing: 2.2,
             delta_cd0_takeoff: 0.01,
+            wave: None,
         }
     }
     fn cruise() -> Constraint {
@@ -829,6 +874,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::HighBypass {
             throttle_ratio: 1.07,
+            engine: None,
         };
         let alt = isa(10_000.0);
         let v = 0.8 * alt.sound_speed;
@@ -876,6 +922,8 @@ mod tests {
         let prop = Propulsion::Propeller {
             eta: 0.8,
             lapse: crate::propulsion::PropLapse::Piston,
+            eta_curve: vec![],
+            engine: None,
         };
         let mk = |coef: Option<f64>, gradient: f64| Constraint {
             name: "oei".into(),
@@ -911,6 +959,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::HighBypass {
             throttle_ratio: 1.07,
+            engine: None,
         };
         let c = Constraint {
             name: "second segment".into(),
@@ -950,6 +999,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::HighBypass {
             throttle_ratio: 1.07,
+            engine: None,
         };
         let mk = |v: f64| Constraint {
             name: "s".into(),
@@ -980,6 +1030,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::LowBypassMax {
             throttle_ratio: 1.0,
+            engine: None,
         };
         let mk = |d: f64| Constraint {
             name: "to".into(),
@@ -1014,6 +1065,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::LowBypassMax {
             throttle_ratio: 1.0,
+            engine: None,
         };
         let (ws, dist, mu, k, t_r) = (3500.0, 450.0, 0.05, 1.2, 3.0);
         let c = Constraint {
@@ -1063,6 +1115,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::HighBypass {
             throttle_ratio: 1.07,
+            engine: None,
         };
         let mk = |cfg| Constraint {
             name: "s".into(),
@@ -1107,6 +1160,7 @@ mod tests {
             cl_max_takeoff: 2.0,
             cl_max_landing: 2.0,
             delta_cd0_takeoff: 0.0,
+            wave: None,
         }
     }
     /// Hot day offset for 2000 ft PA and 100 F.
@@ -1141,6 +1195,7 @@ mod tests {
     fn aaf_takeoff_matches_book_table() {
         let p = Propulsion::LowBypassMax {
             throttle_ratio: 1.07,
+            engine: None,
         };
         let a = aaf_aero();
         let c = aaf_takeoff(1500.0, None);
@@ -1177,6 +1232,7 @@ mod tests {
     fn aaf_landing_matches_book() {
         let p = Propulsion::LowBypassMax {
             throttle_ratio: 1.07,
+            engine: None,
         };
         let a = aaf_aero();
         let mk = |chute: f64| Constraint {
@@ -1245,6 +1301,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::HighBypass {
             throttle_ratio: 1.07,
+            engine: None,
         };
         let w = |c: Constraint| match c.evaluate(&a, &p, 1.0) {
             Limit::MaxWingLoading(w) => w,
@@ -1318,6 +1375,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::LowBypassMax {
             throttle_ratio: 1.0,
+            engine: None,
         };
         let t = |d: f64| match mk_takeoff(d, 900.0, None).evaluate(&a, &p, 4000.0) {
             Limit::Loading(t) => t,
@@ -1332,6 +1390,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::LowBypassMax {
             throttle_ratio: 1.0,
+            engine: None,
         };
         let (ws, dist, h_obs) = (3500.0, 900.0, 15.24);
         let c = mk_takeoff(0.0, dist, Some(h_obs));
@@ -1423,6 +1482,7 @@ mod tests {
         let a = aero();
         let p = Propulsion::LowBypassMax {
             throttle_ratio: 1.0,
+            engine: None,
         };
         let t = |ws: f64, d: f64, h: Option<f64>| match mk_takeoff(0.0, d, h).evaluate(&a, &p, ws) {
             Limit::Loading(t) => t,

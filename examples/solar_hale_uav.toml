@@ -1,0 +1,81 @@
+# CLASS: solar-electric HALE UAV (Zephyr-like scale, propeller, battery by night).
+#
+# SOURCES (read): Raymer 6th ed. Sec. 20.8 (solar cells: about 0.21 kW/m2 at 2018 efficiencies,
+# 0.3 kg/m2 cell mass with installation almost doubling it, sinusoidal output over the day, latitude
+# and season, altitude favours output, Solar Impulse and Zephyr style day/night cycle), Sec. 20.5
+# and Table 20.1 (battery specific energy 100 to 265 Wh/kg, Eq. 20.1 run time), Reg Austin
+# "Unmanned Aircraft Systems" (Zephyr stores the day's surplus in silicon-sulphur cells for the
+# night). Sun geometry follows Duffie and Beckman, Solar Engineering of Thermal Processes, Ch. 1
+# (not in the project library).
+# NOT read: any HALE requirement document. All numbers are PLACEHOLDERS: edit them.
+# The sizing models a propeller aircraft with a single 'energy system allowance' segment: the fuel
+# mass the sizing returns is the mass budget for the solar array plus battery, which [solar] checks.
+name = "Solar HALE UAV (generic placeholders)"
+units = "si"
+objective = "takeoff_weight"
+
+[aero]
+cd0 = 0.012                 # PLACEHOLDER
+k1 = 0.018                  # PLACEHOLDER (AR about 25)
+cl_max_clean = 1.4          # PLACEHOLDER
+cl_max_takeoff = 1.6        # PLACEHOLDER
+cl_max_landing = 1.6        # PLACEHOLDER
+delta_cd0_takeoff = 0.004   # PLACEHOLDER
+
+[propulsion]
+kind = "propeller"
+eta = 0.85
+lapse = "pressure_ratio"
+
+[masses]
+payload = "10 kg"           # PLACEHOLDER sensors and datalink
+fixed_fraction = 0.12       # PLACEHOLDER structure, avionics, tails
+wing_mass_per_area = 0.5    # PLACEHOLDER kg/m2 (ultralight wing)
+engine_specific = 150.0     # PLACEHOLDER installed electric P/W, W/N
+fuel_reserve_factor = 1.0
+
+[[mission]]
+type = "fixed"
+name = "Energy system allowance (array plus battery stand-in)"
+fraction = 0.46             # PLACEHOLDER: 54 percent of takeoff mass reserved for array and battery
+
+[[constraints]]
+name = "Stall 5.5 m/s (PLACEHOLDER)"
+type = "stall"
+altitude = "0 m"
+speed = "5.5 m/s"
+beta = 1.0
+
+[[constraints]]
+name = "Cruise 24 m/s at 20 km (PLACEHOLDER)"
+type = "cruise"
+altitude = "20000 m"
+speed = "24 m/s"
+beta = 1.0
+
+[sweep]
+ws_min = "15 N/m2"
+ws_max = "120 N/m2"
+n_ws = 300
+n_loading = 100
+
+# Report-only day and night energy balance at cruise power (never feeds the sizing).
+# Sun and atmosphere: Duffie and Beckman Ch. 1; array and battery numbers: Raymer Sec. 20.8 and
+# Table 20.1. Every number here is a PLACEHOLDER: edit it.
+[solar]
+latitude_deg = 35.0
+day_of_year = 172           # June solstice
+altitude = "20000 m"
+speed = "24 m/s"
+cell_coverage = 0.40
+cell_efficiency = 0.22
+array_efficiency = 0.92
+clear_sky_transmittance = 0.76
+array_mass_per_area = 0.6
+battery_specific_energy = 300.0  # PLACEHOLDER: Li-S class, above Raymer Table 20.1 Li-ion
+battery_round_trip = 0.92
+battery_usable_fraction = 0.90
+drive_efficiency = 0.72
+payload_power_w = 40.0
+avionics_power_w = 30.0
+required_margin = 1.05

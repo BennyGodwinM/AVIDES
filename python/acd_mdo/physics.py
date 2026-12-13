@@ -121,6 +121,23 @@ def is_propeller(prop: dict) -> bool:
     return prop["kind"] == "propeller"
 
 
+def eta_at(prop: dict, v):
+    """Propeller efficiency at airspeed ``v`` (mirrors Propulsion::eta_at): piecewise-linear
+    ``eta_curve`` (constant outside), else the constant ``eta``. Complex-step safe (the segment is
+    chosen on the real part)."""
+    curve = prop.get("eta_curve") or []
+    if not curve:
+        return prop["eta"]
+    vr = _re(v)
+    if vr <= curve[0][0]:
+        return curve[0][1] + 0.0 * v
+    if vr >= curve[-1][0]:
+        return curve[-1][1] + 0.0 * v
+    i = next(k for k in range(1, len(curve)) if curve[k][0] > vr)
+    (x0, y0), (x1, y1) = curve[i - 1], curve[i]
+    return y0 + (v - x0) / (x1 - x0) * (y1 - y0)
+
+
 def axis_label(prop: dict) -> str:
     return "P/W (W/N)" if is_propeller(prop) else "T/W"
 
@@ -198,7 +215,7 @@ def _finish(prop, beta, a, m, v, t_w, ev: ConstraintEval, track_lapse: bool = Fa
         ev.impossible = True
         al = ALPHA_FLOOR + 0.0 * al
     t_sl = beta / al * t_w
-    ev.required = t_sl * v / prop["eta"] if is_propeller(prop) else t_sl
+    ev.required = t_sl * v / eta_at(prop, v) if is_propeller(prop) else t_sl
     return ev
 
 
@@ -482,7 +499,7 @@ def _takeoff_obstacle(c: dict, aero: dict, prop: dict, a, ws, ev: ConstraintEval
     if tw is None:
         ev.impossible = True
         tw = 20.0 + 0.0 * ws
-    ev.required = tw * 0.7 * v_to / prop["eta"] if is_propeller(prop) else tw
+    ev.required = tw * 0.7 * v_to / eta_at(prop, 0.7 * v_to) if is_propeller(prop) else tw
     return ev
 
 
@@ -680,6 +697,45 @@ def surrogate_polar(sg: dict, g: dict):
     return sum(c * x for c, x in zip(sg["cd0_coeffs"], t)), sum(c * x for c, x in zip(sg["k1_coeffs"], t))
 
 
+_FLAP_DELTA_OPT = {"none": 1.0, "plain": 60.0, "split": 60.0, "slotted": 40.0, "fowler": 40.0, "double_slotted": 50.0, "triple_slotted": 50.0}
+_FLAP_F = {"plain": 0.0144, "split": 0.0144}
+
+
+def high_lift_buildup(h: dict, cl_max_clean_aero: float) -> dict:
+    """``acd_core::high_lift::HighLift::buildup`` (Raymer Eqs. 12.15, 12.21, 12.61 with Table 12.2)."""
+    ce = h["extended_chord_ratio"]
+    cos_c4 = np.cos(h["sweep_deg"] * (np.pi / 180.0))
+    hinge = h["hinge_sweep_deg"] if h["hinge_sweep_deg"] is not None else h["sweep_deg"]
+    cos_hl = np.cos(hinge * (np.pi / 180.0))
+    clean = cl_max_clean_aero if h["cl_max_section"] is None else 0.9 * h["cl_max_section"] * cos_c4
+    sf = h["flapped_area_fraction"] if h["flapped_area_fraction"] is not None else h["flap_span_fraction"]
+    ft = h["flap_type"]
+    dcl = {"none": 0.0, "plain": 0.9, "split": 0.9, "slotted": 1.3, "fowler": 1.3 * ce, "double_slotted": 1.6 * ce, "triple_slotted": 1.9 * ce}[ft]
+    full = 0.9 * dcl * sf * cos_hl
+
+    def at(delta):
+        if delta <= 0.0:
+            return 0.0
+        return full * min(max(delta / _FLAP_DELTA_OPT[ft], 0.0), 1.0) ** 0.5
+
+    def cd0(delta):
+        if ft == "none":
+            return 0.0
+        return _FLAP_F.get(ft, 0.0074) * h["flap_chord_ratio"] * sf * max(delta - 10.0, 0.0)
+
+    sle = h["le_span_fraction"] if h["le_span_fraction"] is not None else sf
+    le_dcl = {"none": 0.0, "fixed_slot": 0.2, "le_flap": 0.3, "kruger": 0.3, "slat": 0.4 * ce}[h["le_device"]]
+    le = 0.9 * le_dcl * sle * cos_hl
+    dt, dl = at(h["deflection_takeoff_deg"]), at(h["deflection_landing_deg"])
+    return {
+        "cl_max_clean": clean,
+        "cl_max_takeoff": clean + dt + le,
+        "cl_max_landing": clean + dl + le,
+        "flap_cd0_takeoff": cd0(h["deflection_takeoff_deg"]),
+        "flap_cd0_landing": cd0(h["deflection_landing_deg"]),
+    }
+
+
 def effective_aero(p: dict) -> dict:
     """``ResolvedLayout::apply_aero``: the user's polar with the layout deltas applied."""
     a, d = p["aero"], p["layout"]
@@ -698,6 +754,12 @@ def effective_aero(p: dict) -> dict:
     cfd_sg = cfd["surrogate"] if cfd and cfd.get("surrogate") and p.get("geometry") else None
     if cfd_sg:  # geometry moves: the CFD response surface gives cd0 and k1 directly
         cd0, k1 = surrogate_polar(cfd_sg, p["geometry"])
+    a = dict(a)
+    hl = p.get("high_lift")
+    if hl and hl["from_high_lift"]:  # [high_lift] replaces the typed-in CLmax values and adds the flap drag
+        b = high_lift_buildup(hl, a["cl_max_clean"])
+        a["cl_max_clean"], a["cl_max_takeoff"], a["cl_max_landing"] = b["cl_max_clean"], b["cl_max_takeoff"], b["cl_max_landing"]
+        a["delta_cd0_takeoff"] = a["delta_cd0_takeoff"] + b["flap_cd0_takeoff"]
     out = {
         "cd0": cd0 * d["cd0_factor"] + d["delta_cd0"],
         "k1": k1 * d["k1_factor"],
@@ -899,33 +961,70 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
         fuel_frac = fuel_fraction(p, ws)["fuel_fraction"]
     lift_frac = lift_system_fraction(lay)
     payload = m["payload"]
+    # Technology factors scale wing, engine and fixed fractions; the growth margin g multiplies every
+    # empty-weight term by (1 + g), as in acd_core::sizing::size_core.
+    tech = p.get("technology") or {"structure_factor": 1.0, "propulsion_factor": 1.0, "systems_factor": 1.0, "growth_margin": 0.0}
+    gm = 1.0 + tech["growth_margin"]
     ok = True
-    if model["kind"] == "simple":
-        wing_frac = m["wing_mass_per_area"] * wing_mass_factor(p) * G0 / ws
-        engine_frac = loading / m["engine_specific"]
-        fixed_frac = m["fixed_fraction"] * lay["fixed_fraction_factor"]
-        denom = 1.0 - fuel_frac - fixed_frac - wing_frac - engine_frac - lift_frac
+    sz = p.get("structures_sizing")
+    if sz is not None:  # the design vector's wing geometry drives the box (no-op without [mdo.geometry])
+        from . import structures as _st
+
+        sz = _st.with_geometry(sz, p.get("geometry"))
+    if model["kind"] == "simple" and sz is None:
+        wing_frac = m["wing_mass_per_area"] * wing_mass_factor(p) * tech["structure_factor"] * G0 / ws
+        engine_frac = loading / m["engine_specific"] * tech["propulsion_factor"]
+        fixed_frac = m["fixed_fraction"] * lay["fixed_fraction_factor"] * tech["systems_factor"]
+        denom = 1.0 - fuel_frac - gm * (fixed_frac + wing_frac + engine_frac + lift_frac)
         ok = _re(denom) > DENOM_MIN
         w0 = payload / denom
     else:
-        r_ws, r_l = model.get("reference_wing_loading"), model.get("reference_loading")
-        wing_frac = 0.0 * ws if r_ws is None else m["wing_mass_per_area"] * wing_mass_factor(p) * G0 * (1.0 / ws - 1.0 / r_ws)
-        engine_frac = 0.0 * loading if r_l is None else (loading - r_l) / m["engine_specific"]
-        base = 1.0 - fuel_frac - lift_frac - wing_frac - engine_frac
-        ewf = lay["empty_weight_factor"]
+        simple = model["kind"] == "simple"
+        plain_wing = m["wing_mass_per_area"] * wing_mass_factor(p) * tech["structure_factor"] * G0 / ws
+        simple_fixed = m["fixed_fraction"] * lay["fixed_fraction_factor"] * tech["systems_factor"]
+        if simple:
+            wing_frac = plain_wing
+            engine_frac = loading / m["engine_specific"] * tech["propulsion_factor"]
+            base = 1.0 - fuel_frac - gm * (simple_fixed + wing_frac + engine_frac + lift_frac)
+        else:
+            r_ws, r_l = model.get("reference_wing_loading"), model.get("reference_loading")
+            wing_frac = 0.0 * ws if r_ws is None else m["wing_mass_per_area"] * wing_mass_factor(p) * tech["structure_factor"] * G0 * (1.0 / ws - 1.0 / r_ws)
+            engine_frac = 0.0 * loading if r_l is None else (loading - r_l) / m["engine_specific"] * tech["propulsion_factor"]
+            base = 1.0 - fuel_frac - gm * (lift_frac + wing_frac + engine_frac)
+        ewf = lay["empty_weight_factor"] * gm
+        aero_s = effective_aero(p) if sz is not None else None
+        cl_max = None if sz is None else aero_s["cl_max_clean"]
 
-        def frac(w):
+        def st_delta(w, ws_, cl_, pw, sf):
+            """Structures empty-mass change at takeoff mass ``w`` (kg), see ``structures.delta_mass``."""
+            from . import structures as st
+
+            return st.delta_mass(sz, w, ws_, cl_, pw, sf)
+
+        def stat(w):
+            if simple:
+                return 0.0 * w, 0.0 * w
             f, df = empty_fraction(model, w, p)
             return f * ewf, df * ewf
+
+        def frac(w):
+            f, df = stat(w)
+            if sz is not None:
+                f = f + gm * st_delta(w, ws, cl_max, plain_wing, tech["structure_factor"])[2] / w
+            return f, df
 
         # Rust iteration, real arithmetic.
         b_r = _re(base)
         pay_r = _re(payload)
         model_r = {k: (_re(v) if isinstance(v, (complex, np.complexfloating)) else v) for k, v in model.items()}
         ewf_r = _re(ewf)
+        ws_r, cl_r, pw_r, gm_r = _re(ws), None if sz is None else _re(cl_max), _re(plain_wing), _re(gm)
 
         def frac_r(w):
-            return empty_fraction(model_r, w, p)[0] * ewf_r
+            f = 0.0 if simple else empty_fraction(model_r, w, p)[0] * ewf_r
+            if sz is not None:
+                f = f + gm_r * st_delta(w, ws_r, cl_r, pw_r, tech["structure_factor"])[2] / w
+            return f
 
         if not b_r > DENOM_MIN:
             ok = False
@@ -949,15 +1048,44 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
             if ok:
                 dn = b_r - frac_r(w)
                 ok = dn > DENOM_MIN
-        # Newton on R(W) = W (base - f(W)) - payload, in the input's number type.
+        # Newton on R(W) = W (base - f(W)) - payload, in the input's number type. The structures
+        # term has no analytic derivative; its slope (real part, central difference) only sets the
+        # step, so the complex perturbation still converges to the exact root.
         w0 = w + 0.0 * base
+        h = 1.0e-6
         for _ in range(4):
             f, df = frac(w0)
             r = w0 * (base - f) - payload
             dr = base - f - w0 * df
+            if sz is not None and ok:
+                wr = _re(w0)
+                sf = tech["structure_factor"]
+                g_hi = gm_r * st_delta(wr * (1 + h), ws_r, cl_r, pw_r, sf)[2]
+                g_lo = gm_r * st_delta(wr * (1 - h), ws_r, cl_r, pw_r, sf)[2]
+                g_mid = gm_r * st_delta(wr, ws_r, cl_r, pw_r, sf)[2]
+                # frac() carries G/W (G = gm delta) without its slope: add d(G/W)/dW * W = G' - G/W.
+                dr = dr - ((g_hi - g_lo) / (2.0 * h * wr) - g_mid / wr)
             w0 = w0 - r / dr
-        fixed_frac, _ = frac(w0)
-        denom = base - fixed_frac
+        if sz is None:
+            fixed_frac, _ = frac(w0)
+            denom = base - fixed_frac
+            fixed_frac = fixed_frac / gm
+        else:
+            f, _ = frac(w0)
+            denom = base - f
+            bx, sh, _d = st_delta(w0, ws, cl_max, plain_wing, tech["structure_factor"])
+            fr = sz["fuselage_statistical_fraction"] if sz["fuselage_length_m"] is not None else 0.0
+            if simple:
+                wing_frac = bx / w0
+                fixed_frac = simple_fixed + sh / w0 - fr
+            else:
+                total = f / gm + wing_frac + engine_frac
+                wf, ef = bx / w0, loading / m["engine_specific"] * tech["propulsion_factor"]
+                if _re(wf + ef) > 0.9 * _re(total):
+                    k = 0.9 * total / (wf + ef)
+                    wf, ef = wf * k, ef * k
+                wing_frac, engine_frac = wf, ef
+                fixed_frac = total - wf - ef
     out = {
         "ok": bool(ok),
         "denominator": denom,
@@ -969,7 +1097,8 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
         "fixed": w0 * fixed_frac,
         "lift_system": w0 * lift_frac,
     }
-    out["empty"] = out["wing"] + out["engine"] + out["fixed"] + out["lift_system"]
+    out["growth"] = tech["growth_margin"] * (out["wing"] + out["engine"] + out["fixed"] + out["lift_system"])
+    out["empty"] = out["wing"] + out["engine"] + out["fixed"] + out["lift_system"] + out["growth"]
     out["wing_area"] = w0 * G0 / ws
     out["installed"] = loading * w0 * G0
     out["cost"] = program_cost(p, w0, out["empty"], out["installed"], _max_mach(p))["unit"] if "propulsion" in p else 0.0 * w0

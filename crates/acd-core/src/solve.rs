@@ -60,6 +60,41 @@ pub struct Solution {
     /// Static stability and tail sizing when the project has `[stability]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stability: Option<crate::stability::StabilityReport>,
+    /// Weight and balance envelope when the project has `[balance]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub balance: Option<crate::balance::BalanceReport>,
+    /// Solar day and night energy balance when the project has `[solar]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solar: Option<crate::solar::SolarReport>,
+    /// Per-mission sizing table and envelope when the project has `[[alt_mission]]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multimission: Option<crate::multimission::MultiMissionReport>,
+    /// Landing gear layout checks when the project has `[landing_gear]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landing_gear: Option<crate::landing_gear::LandingGearReport>,
+    /// Concept down-select (morphological matrix, Pugh, AHP) when the project has `[concepts]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub concepts: Option<crate::concepts::ConceptsReport>,
+    /// Requirements derivation (QFD) when the project has `[qfd]`.
+    pub qfd: Option<crate::qfd::QfdReport>,
+    /// Supersonic wave drag, area-rule check and Mach drag table when the project has
+    /// `[supersonic]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub supersonic: Option<crate::supersonic::SupersonicReport>,
+    /// Metal-against-composite structural mass, takeoff mass and cost trade when the project
+    /// has `[materials]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub materials: Option<crate::materials::MaterialsReport>,
+    /// Catalog engine scaled to the sized rating when `[propulsion] engine` is set (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine: Option<crate::engine_catalog::EngineReport>,
+    /// Payload-range and Ps charts of the sized design (see `performance.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub performance: Option<crate::performance::Performance>,
+    /// Loads, structures, subsystems, installation, environment and aeroelastics first looks
+    /// (report only) for the tables the project has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depth: Option<crate::depth::Depth>,
 }
 
 fn linspace(a: f64, b: f64, n: usize) -> Vec<f64> {
@@ -257,6 +292,20 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
     {
         notes.push("Takeoff power uses the cruise propeller efficiency at 0.7 V_TO. Static and low-speed efficiency is lower, so the takeoff power loading is optimistic.".to_string());
     }
+    if let Some(t) = &p.technology {
+        if t.has_component_factors() && !p.weight_model.is_simple() {
+            notes.push("Technology component factors apply to the simple weight model and to the reference-loading corrections only; the statistical regression already carries its own technology level. The growth margin applies to every model.".to_string());
+        }
+    }
+    if let (Some(t), Some(d)) = (&p.technology, &design) {
+        if t.growth_margin > 0.0 {
+            notes.push(format!(
+                "Empty weight includes a {:.1} percent weight-growth margin ({:.0} kg), Raymer sec. 15.3; PDF and Excel weight tables show it inside \"other empty\".",
+                100.0 * t.growth_margin,
+                d.sized.growth
+            ));
+        }
+    }
     let component_weights = p.component_weights.as_ref().and_then(|cw| {
         let cw = match (&design, cw.from_sizing) {
             (Some(d), _) => cw.with_sizing(d.sized.w0, d.wing_area, d.installed, p.propulsion.is_propeller()),
@@ -266,8 +315,30 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             }
             (None, false) => cw.clone(),
         };
+        let mut cw = cw;
+        if cw.method == crate::component_weights::CwMethod::Structures {
+            // The structures entry reads the project's [structures] and [loads] tables unless the
+            // method inputs carry their own, and the design's clean CLmax for the gust line.
+            if let (Some(s), false) = (&p.structures, cw.inputs.contains_key("structures")) {
+                if let Ok(v) = toml::Value::try_from(s) {
+                    cw.inputs.insert("structures".into(), v);
+                }
+            }
+            if let (Some(l), false) = (&p.loads, cw.inputs.contains_key("loads")) {
+                if let Ok(v) = toml::Value::try_from(l) {
+                    cw.inputs.insert("loads".into(), v);
+                }
+            }
+            if cw.from_sizing {
+                cw.inputs
+                    .insert("cl_max".into(), toml::Value::Float(aero.cl_max_clean));
+            }
+        }
         match cw.estimate() {
-            Ok(b) => Some(b),
+            Ok(mut b) => {
+                b.apply_technology(&p.technology.unwrap_or_default());
+                Some(b)
+            }
             Err(e) => {
                 notes.push(format!("Component weight buildup failed: {e}"));
                 None
@@ -290,11 +361,170 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             None
         }
     });
-    Solution {
+    let balance = p.balance.as_ref().and_then(|b| match &design {
+        Some(d) => {
+            let ctx = crate::balance::BalanceContext {
+                empty_kg: d.sized.empty,
+                payload_kg: d.sized.payload,
+                fuel_kg: d.sized.fuel,
+                fuel_reserve_factor: p.masses.fuel_reserve_factor,
+                cl_max_landing: aero.cl_max_landing,
+                wing_area: d.wing_area,
+                stability: match (&p.stability, &stability) {
+                    (Some(si), Some(sr)) => Some((si, sr)),
+                    _ => None,
+                },
+            };
+            match crate::balance::analyse(b, &ctx) {
+                Ok(r) => Some(r),
+                Err(e) => {
+                    notes.push(format!("Weight and balance failed: {e}"));
+                    None
+                }
+            }
+        }
+        None => {
+            notes.push(
+                "Weight and balance skipped: no feasible design point to take the masses from."
+                    .to_string(),
+            );
+            None
+        }
+    });
+    let solar = p.solar.as_ref().and_then(|s| match &design {
+        Some(d) => {
+            let ctx = crate::solar::SolarContext {
+                w0_kg: d.sized.w0,
+                fuel_kg: d.sized.fuel,
+                wing_area: d.wing_area,
+                cd0: aero.cd0,
+                k1: aero.k1,
+                k2: aero.k2,
+                cl_max_clean: aero.cl_max_clean,
+            };
+            match crate::solar::analyse(s, &ctx) {
+                Ok(r) => Some(r),
+                Err(e) => {
+                    notes.push(format!("Solar energy balance failed: {e}"));
+                    None
+                }
+            }
+        }
+        None => {
+            notes.push(
+                "Solar energy balance skipped: no feasible design point to take the mass and wing area from."
+                    .to_string(),
+            );
+            None
+        }
+    });
+    let multimission = design.as_ref().and_then(|d| {
+        crate::multimission::analyse(
+            &p.mission,
+            &p.alt_mission,
+            &p.masses,
+            &p.weight_model,
+            lay,
+            aero,
+            d.ws,
+            d.loading,
+        )
+    });
+    let landing_gear = p.landing_gear.as_ref().and_then(|g| match &design {
+        Some(d) => {
+            let ctx = crate::landing_gear::LandingGearContext {
+                weight_kg: d.sized.w0,
+                balance_cg: balance
+                    .as_ref()
+                    .map(|b| (b.forward_most.station, b.aft_most.station)),
+                span: stability.as_ref().map(|s| s.span),
+            };
+            match crate::landing_gear::analyse(g, &ctx) {
+                Ok(r) => Some(r),
+                Err(e) => {
+                    notes.push(format!("Landing gear check failed: {e}"));
+                    None
+                }
+            }
+        }
+        None => {
+            notes.push(
+                "Landing gear check skipped: no feasible design point to take the mass from."
+                    .to_string(),
+            );
+            None
+        }
+    });
+    let concepts = p
+        .concepts
+        .as_ref()
+        .and_then(|c| match crate::concepts::analyse(c) {
+            Ok(r) => Some(r),
+            Err(e) => {
+                notes.push(format!("Concept down-select failed: {e}"));
+                None
+            }
+        });
+    let qfd = p.qfd.as_ref().and_then(|q| match crate::qfd::analyse(q) {
+        Ok(r) => Some(r),
+        Err(e) => {
+            notes.push(format!("QFD derivation failed: {e}"));
+            None
+        }
+    });
+    let supersonic = p.supersonic.as_ref().and_then(|s| {
+        let wing_area = match (&design, s.ref_area) {
+            (Some(d), _) => d.wing_area,
+            (None, Some(a)) => a.0,
+            (None, None) => {
+                notes.push(
+                    "Supersonic check skipped: no feasible design point to take the wing area from."
+                        .to_string(),
+                );
+                return None;
+            }
+        };
+        match crate::supersonic::analyse(s, &crate::supersonic::SupersonicContext { wing_area }) {
+            Ok(r) => Some(r),
+            Err(e) => {
+                notes.push(format!("Supersonic check failed: {e}"));
+                None
+            }
+        }
+    });
+    let engine = crate::engine_catalog::report(p, design.as_ref()).and_then(|r| match r {
+        Ok(r) => Some(r),
+        Err(e) => {
+            notes.push(format!("Engine selection: {e}"));
+            None
+        }
+    });
+    let performance = design.as_ref().map(|d| {
+        crate::performance::analyse(
+            &p.mission,
+            p.masses.fuel_reserve_factor,
+            aero,
+            &p.propulsion,
+            d,
+            &mut notes,
+        )
+    });
+    let mut sol = Solution {
         name: p.name.clone(),
+        performance,
+        depth: None,
         notes,
         component_weights,
         stability,
+        balance,
+        solar,
+        multimission,
+        landing_gear,
+        concepts,
+        qfd,
+        supersonic,
+        materials: None,
+        engine,
         axis_label: p.propulsion.axis_label().to_string(),
         objective_label: p.objective.label().to_string(),
         constraint_names: names,
@@ -312,5 +542,54 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
         curve,
         surface,
         design,
+    };
+    sol.depth = crate::depth::analyse(p, &sol);
+    match materials_report(p, &sol) {
+        Some(Ok(r)) => sol.materials = Some(r),
+        Some(Err(e)) => sol.notes.push(format!("Materials trade failed: {e}")),
+        None => {}
     }
+    sol
+}
+
+/// Materials trade for the sized design; needs the V-n limit load factor from `[loads]` when
+/// `[structures]` does not give `n_limit`.
+fn materials_report(
+    p: &Project,
+    sol: &Solution,
+) -> Option<Result<crate::materials::MaterialsReport, String>> {
+    let inp = p.materials.as_ref()?;
+    let Some(d) = sol.design.as_ref() else {
+        return Some(Err("no feasible design point to take the mass from".into()));
+    };
+    let default_spec;
+    let spec = match &p.structures {
+        Some(s) => s,
+        None => {
+            default_spec = crate::structures::StructuresSpec::default();
+            &default_spec
+        }
+    };
+    let n_limit = p
+        .loads
+        .as_ref()
+        .and_then(|l| {
+            l.vn(
+                d.sized.w0 * crate::atmosphere::G0,
+                d.wing_area,
+                p.aero.cl_max_clean,
+                0.8,
+            )
+            .ok()
+        })
+        .map(|v| v.n_limit_pos);
+    let ctx = crate::materials::MaterialsContext {
+        w0_kg: d.sized.w0,
+        payload_kg: d.sized.payload,
+        wing_area_m2: d.wing_area,
+        n_limit,
+        structures: spec,
+        structures_given: p.structures.is_some(),
+    };
+    Some(crate::materials::analyse(inp, &ctx))
 }
