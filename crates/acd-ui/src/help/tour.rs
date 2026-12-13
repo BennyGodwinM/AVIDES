@@ -41,7 +41,12 @@ pub const STEPS: &[Step] = &[
         topic: "mdo.openmdao",
     },
     Step {
-        title: "7  Export a report",
+        title: "7  Compare with history",
+        text: "The Aircraft database tab plots about 450 historical aircraft. Pick a class, choose the axes, and your design shows up as a star with its percentile among its peers. Treat the numbers as approximate.",
+        topic: "fleet.database",
+    },
+    Step {
+        title: "8  Export a report",
         text: "The Reports tab writes the solved design to HTML, CSV or JSON. Press the ? icons beside controls, or open the Guide, whenever you want the equations behind a number.",
         topic: "report.export",
     },

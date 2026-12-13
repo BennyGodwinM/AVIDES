@@ -4,6 +4,7 @@ mod help;
 mod surface3d;
 mod tab_diagram;
 mod tab_editor;
+mod tab_fleet;
 mod tab_mdo;
 mod tab_overview;
 mod tab_pareto;
@@ -51,6 +52,7 @@ enum Tab {
     Overview,
     Editor,
     Requirements,
+    Fleet,
     Diagram,
     Surface,
     Buildup,
@@ -61,10 +63,11 @@ enum Tab {
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 10] = [
+    const ALL: [(Tab, &'static str); 11] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
+        (Tab::Fleet, "Aircraft database"),
         (Tab::Diagram, "Diagram"),
         (Tab::Surface, "3D surface"),
         (Tab::Buildup, "Buildup"),
@@ -120,6 +123,7 @@ struct App {
     tools: tab_tools::State,
     report: tab_report::State,
     requirements: tab_requirements::State,
+    fleet: tab_fleet::State,
     overview: tab_overview::State,
     editor: tab_editor::State,
     help: help::State,
@@ -144,6 +148,7 @@ impl App {
             Some("report") => Tab::Report,
             Some("editor") => Tab::Editor,
             Some("requirements") => Tab::Requirements,
+            Some("fleet") => Tab::Fleet,
             Some("diagram") => Tab::Diagram,
             _ => Tab::Overview,
         };
@@ -174,6 +179,7 @@ impl App {
             tools: Default::default(),
             report: Default::default(),
             requirements: Default::default(),
+            fleet: Default::default(),
             overview: Default::default(),
             editor: Default::default(),
             help: Default::default(),
@@ -873,6 +879,7 @@ impl eframe::App for App {
                         }
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
                         Tab::Requirements => tab_requirements::show(&mut self.requirements, ui, &c),
+                        Tab::Fleet => tab_fleet::show(&mut self.fleet, ui, &c),
                         _ => {}
                     }
                 }
