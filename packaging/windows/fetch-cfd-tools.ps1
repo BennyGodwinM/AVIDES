@@ -3,8 +3,8 @@
 #
 #   pwsh packaging/windows/fetch-cfd-tools.ps1 -Dest dist/acd
 #
-# Versions come from cfd-tools.json. Gmsh is pinned by SHA-256. SU2 resolves its GitHub release
-# at build time (the pin is null until a hash is recorded) and its hash is printed and written to
+# Versions come from cfd-tools.json; both programs are pinned by version and SHA-256 (use tag
+# "latest" and sha256 null to try a newer SU2). The hashes are written to
 # tools\THIRD-PARTY-NOTICES.txt so a release records exactly what it shipped.
 param([Parameter(Mandatory = $true)][string]$Dest)
 $ErrorActionPreference = "Stop"
