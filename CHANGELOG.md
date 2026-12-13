@@ -9,6 +9,9 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
+### Changed
+- CI: heavy jobs (tests, lint, engine, perf, packaging) skip draft pull requests and run when a PR is marked ready; engine and perf runs cancel when superseded. Drafts no longer send failure emails.
+
 ### Added
 - Mission editor: new climb (Raymer Eqs. 6.9/6.10), combat and hover segments in Rust and Python, a one-click preset palette, drag-to-reorder rows and a mission profile sketch. New example `mission_segments.toml`.
 - OpenVSP tool hook (`acd tools run openvsp`): writes an OpenVSP script for the wing, tails and a simple fuselage, runs it with `vspscript`, and reports wetted area per component, `wetted_area_ratio` (S_wet / S_ref, for `[aero_buildup]`) and STEP, STL and `.vsp3` exports. Partly verified: the script follows the OpenVSP API documentation but was not run against OpenVSP.
