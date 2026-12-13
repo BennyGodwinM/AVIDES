@@ -5,9 +5,17 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[lib]
+name = "acd_ui"
+path = "src/lib.rs"
+
 [[bin]]
 name = "acd-ui"
 path = "src/main.rs"
+
+[features]
+# Metal/Vulkan renderer for touch platforms (iPad).
+touch = ["eframe/wgpu"]
 
 [dependencies]
 acd-core = { path = "../acd-core" }
@@ -18,10 +26,16 @@ acd-prop = { path = "../acd-prop" }
 acd-requirements = { path = "../acd-requirements" }
 serde.workspace = true
 serde_json.workspace = true
-eframe = { version = "0.33", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+eframe = { version = "0.33", default-features = false, features = ["default_fonts"] }
 egui_plot = "0.34"
 toml.workspace = true
 acd-update = { path = "../acd-update" }
 
-[target.'cfg(windows)'.dependencies]
+png = "0.17"
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 rfd = "0.15"
+
+# Desktop renderer (OpenGL). iOS has no glutin backend, so it uses wgpu via the `touch` feature.
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+eframe = { version = "0.33", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }

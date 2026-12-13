@@ -36,6 +36,7 @@ const E: Topic = Topic {
 pub const RB: &str = "research-brief.md";
 pub const RL: &str = "requirements-library.md";
 pub const ET: &str = "external-tools.md";
+pub const AT: &str = "analysis-tools.md";
 
 /// Group names in display order, with the key prefix that selects them.
 pub const AREAS: &[(&str, &str)] = &[
@@ -550,6 +551,23 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "propulsion.engine",
+        title: "Catalog engine and rubber scaling",
+        summary: "Pick a real engine from the bundled catalog; the report shows the scale factor that stretches it to the sized thrust or power.",
+        equation: "SF = T_required / T_catalog\nL = L_cat SF^0.4,  D = D_cat SF^0.5,  W = W_cat SF^1.1  (jets)\nW = W_cat SF^n, n = 0.8 to 1.3  (Nicolai range);  SFC unchanged",
+        symbols: &[
+            ("SF", "scale factor, required rating over catalog rating (Mattingly's TSF)"),
+            ("L, D, W", "engine length, maximum diameter and mass"),
+            ("n", "weight exponent of the mass-flow ratio (usually about 1.0)"),
+        ],
+        typical: "A scale factor between 0.7 and 1.4 is a reasonable stretch; the report flags anything outside. Shaft engines scale mass linearly with power.",
+        effect: "Report only: the sizing is unchanged. The report (and `acd run`) shows the engine, scale factor, scaled mass and envelope. With several engines, set `[installation] engines`.",
+        pitfalls: "Catalog numbers are rounded public figures, each with a source and a list of approximate fields; check the manufacturer data. The engine must suit the engine type (a turbojet cannot be chosen for a high-bypass project). Afterburning engines are scaled on the dry or maximum rating that the engine type selects.",
+        source: "Raymer, Aircraft Design 6th ed., Sec. 10.3, Eqs. (10.1) to (10.3); Nicolai and Carichner, Fundamentals of Aircraft and Airship Design Vol. 1, Sec. 18.2, Eqs. (18.1) to (18.4); Mattingly, Heiser and Pratt, Aircraft Engine Design 2e, Sec. 5.2 (thrust scale factor).",
+        related: &["propulsion.lapse", "propulsion.throttle_ratio"],
+        doc: "workflow/engine-catalog.md",
+    },
+    Topic {
         key: "propulsion.throttle_ratio",
         title: "Throttle ratio TR",
         summary: "How far into the hot day or high speed the engine holds full corrected thrust before it starts to lose it.",
@@ -1005,6 +1023,24 @@ pub const TOPICS: &[Topic] = &[
         doc: "workflow/stability.md",
     },
     Topic {
+        key: "buildup.balance",
+        title: "Weight and balance (CG envelope)",
+        summary: "Component stations, loading cases and the CG envelope of the sized aircraft, with forward and aft CG limits from trim and the minimum static margin.",
+        equation: "x_cg = sum(W_i x_i) / sum(W_i);  aft limit = x_np - SM_min;  forward limit from Raymer Eq. 16.7 trim",
+        symbols: &[
+            ("mac_le_station", "station of the MAC leading edge, same datum as every item"),
+            ("[[balance.empty]]", "empty-weight groups: fraction of the sized empty weight, station or mac_frac"),
+            ("[[balance.crew]] / [[balance.payload]] / [[balance.fuel_tank]]", "crew and payload as fraction of masses.payload or absolute mass; tanks burn in the listed order"),
+            ("cm_wing, tail_cl_min", "PLACEHOLDER trim inputs for the forward limit"),
+        ],
+        typical: "Add a [balance] section next to [stability]. See examples/balance_light.toml. Roskam Part II Table 10.3: CG travel 0.06 to 0.27 MAC for single-engine aircraft.",
+        effect: "Reports the loading sequence, the most forward and most aft CG over every crew, payload and fuel state, and the envelope plot. A CG outside a limit is a failure. It does not change the sizing.",
+        pitfalls: "Stations are inputs, not computed from a layout. The forward limit is a trim estimate (power, fuselage and ground effect dropped) with placeholder Cm_w and tail CL; nosewheel, pull-up and slapdown limits are not checked. Pitch plane only.",
+        source: "Roskam Part II Ch. 10 (Table 10.1b, Fig. 10.2, Table 10.3); Raymer Sec. 15.3 and Fig. 15.1; Raymer Eqs. 16.7 and 16.9 to 16.11; docs/workflow/balance.md.",
+        related: &["buildup.stability", "buildup.components"],
+        doc: "workflow/balance.md",
+    },
+    Topic {
         key: "weights.simple",
         title: "Simple weight model",
         summary: "Placeholder closure from a fixed fraction, wing mass per area and engine specific loading.",
@@ -1132,6 +1168,72 @@ pub const TOPICS: &[Topic] = &[
         source: "docs/external-tools.md.",
         related: &["tools.verified", "report.export"],
         doc: ET,
+        ..E
+    },
+    Topic {
+        key: "tools.openmdao",
+        title: "OpenMDAO analysis tools",
+        summary: "Python analysis packages (OpenAeroStruct, pyCycle, Dymos, OpenConcept) run on the sized design through the OpenMDAO engine.",
+        effect: "The list comes from the engine, so a tool appears here when it is registered in acd_mdo.analysis. Each tool reads the sized design point and the planform in [tools.inputs], plus its own [tools.NAME] table in the project file. Results are shown as key numbers (in your unit system), tables and warnings. Unknown keys in [tools.NAME] are errors, not silently ignored.",
+        pitfalls: "Needs Python with the tool's package installed (shown as not installed otherwise; pip install it into the interpreter named in the Python field). Runs can take from seconds to minutes and use their own thread, so the app stays responsive. A tool result is a higher-fidelity check of one design point, not a replacement for the sizing result.",
+        source: "docs/analysis-tools.md; python/acd_mdo/analysis.",
+        related: &["tools.suggest", "tools.oas", "mdo.openmdao", "tools.analysis"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.suggest",
+        title: "Copy suggested values into the project",
+        summary: "Writes the tool's suggested inputs (such as aero.k1 and masses.wing_mass_per_area) into the project so every tab uses them.",
+        effect: "Only keys that exist in the project are written, and the changed project must still validate; anything else is listed as skipped. The project is marked modified and re-solved, and you can undo by editing the field or reloading the file.",
+        pitfalls: "Suggested values come from one analysed design point. After a large change of wing area or planform, run the tool again before trusting them.",
+        source: "docs/analysis-tools.md.",
+        related: &["tools.openmdao", "tools.oas"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.oas",
+        title: "OpenAeroStruct (oas)",
+        summary: "Coupled vortex-lattice aerodynamics and wing-box structure of the sized wing at cruise and at a manoeuvre.",
+        effect: "Reports the induced-drag factor k1 and span efficiency, cruise L/D, aeroelastic deflection, yield margin at the manoeuvre and a wing mass to compare with masses.wing_mass_per_area. Options (material, panels, load factor, objective) are in [tools.oas]; the planform is in [tools.inputs].",
+        pitfalls: "Beam-tube structure and vortex lattice: k1 is a lower bound of real induced drag (no fuselage or tail), the wing mass is a primary-structure estimate scaled by wing_weight_ratio. Check the converged flag.",
+        source: "Jasa, Hwang and Martins, OpenAeroStruct, 2018; docs/analysis-tools.md.",
+        related: &["tools.openmdao", "tools.suggest"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.pycycle",
+        title: "pyCycle (pycycle)",
+        summary: "A thermodynamic engine cycle model that gives thrust, fuel flow and a thrust lapse table for the sized engine.",
+        effect: "Replaces the lapse and TSFC assumptions of the sizing with a cycle calculation: thrust and SFC over Mach and altitude, shown as a table. Settings are in [tools.pycycle].",
+        pitfalls: "Needs the om-pycycle package (the PyPI name pycycle is a different project). Component efficiencies are assumptions; treat the lapse as a model, not engine data.",
+        source: "NASA pyCycle; docs/analysis-tools.md.",
+        related: &["tools.openmdao", "tools.suggest"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.dymos",
+        title: "Dymos (dymos)",
+        summary: "Trajectory optimization: the mission flown as an optimal-control problem on the sized aircraft.",
+        effect: "Gives the optimal climb, cruise and descent profile, time and fuel, shown as key numbers and a trajectory table, to compare with the closed-form mission segments. Settings are in [tools.dymos].",
+        pitfalls: "Needs an optimizer that handles the collocation problem; results depend on the grid and bounds. A non-converged run is flagged in the warnings.",
+        source: "Dymos documentation; docs/analysis-tools.md.",
+        related: &["tools.openmdao"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.openconcept",
+        title: "OpenConcept (openconcept)",
+        summary: "Conceptual-design mission analysis with electric and hybrid propulsion models.",
+        effect: "Flies the sized aircraft over a mission with OpenConcept's propulsion and weight components, giving fuel or energy burn, battery mass and mission time. Settings are in [tools.openconcept].",
+        pitfalls: "Component models are simplified; check the mission definition and the propulsion architecture against your concept.",
+        source: "Brelje and Martins, OpenConcept; docs/analysis-tools.md.",
+        related: &["tools.openmdao"],
+        doc: AT,
         ..E
     },
     Topic {

@@ -33,6 +33,8 @@ pub enum Font {
     Regular,
     Bold,
     Italic,
+    /// Standard Symbol font (Greek letters); text must use the Symbol-font letters.
+    Symbol,
 }
 
 impl Font {
@@ -41,6 +43,7 @@ impl Font {
             Font::Regular => "F1",
             Font::Bold => "F2",
             Font::Italic => "F3",
+            Font::Symbol => "F4",
         }
     }
 }
@@ -344,7 +347,7 @@ impl Doc {
         let np = self.pages.len();
         // 1 catalog, 2 pages, 3..5 fonts, 6 ExtGState dict, 7 info; then page/content pairs.
         objs.push("<< /Type /Catalog /Pages 2 0 R >>".into());
-        let kids: Vec<String> = (0..np).map(|i| format!("{} 0 R", 8 + 2 * i)).collect();
+        let kids: Vec<String> = (0..np).map(|i| format!("{} 0 R", 9 + 2 * i)).collect();
         objs.push(format!(
             "<< /Type /Pages /Count {np} /Kids [{}] >>",
             kids.join(" ")
@@ -354,6 +357,7 @@ impl Doc {
                 "<< /Type /Font /Subtype /Type1 /BaseFont /{f} /Encoding /WinAnsiEncoding >>"
             ));
         }
+        objs.push("<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>".into());
         objs.push("<< /GS0 << /ca 1 /CA 1 >> /GS1 << /ca 0.5 >> /GS2 << /ca 0.25 >> /GS3 << /ca 0.12 >> >>".into());
         objs.push(format!(
             "<< /Title {} /Producer (acd-report) /Creator (acd-report) >>",
@@ -361,10 +365,10 @@ impl Doc {
         ));
         for (i, p) in self.pages.iter().enumerate() {
             objs.push(format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Contents {} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> /ExtGState 6 0 R >> >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Contents {} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> /ExtGState 7 0 R >> >>",
                 n(p.w),
                 n(p.h),
-                9 + 2 * i
+                10 + 2 * i
             ));
             objs.push(format!(
                 "<< /Length {} >>\nstream\n{}endstream",
@@ -387,7 +391,7 @@ impl Doc {
         }
         out.extend_from_slice(
             format!(
-                "trailer\n<< /Size {} /Root 1 0 R /Info 7 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+                "trailer\n<< /Size {} /Root 1 0 R /Info 8 0 R >>\nstartxref\n{xref}\n%%EOF\n",
                 objs.len() + 1
             )
             .as_bytes(),

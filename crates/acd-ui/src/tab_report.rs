@@ -17,6 +17,8 @@ pub struct Selection {
     pub html: bool,
     pub json: bool,
     pub csv: bool,
+    /// Full engineering design report (HTML, PDF, LaTeX source, Excel data appendices).
+    pub full: bool,
 }
 
 impl Default for Selection {
@@ -28,13 +30,20 @@ impl Default for Selection {
             html: true,
             json: false,
             csv: false,
+            full: true,
         }
     }
 }
 
 impl Selection {
     pub fn any(&self) -> bool {
-        self.pdf_summary || self.pdf_full || self.xlsx || self.html || self.json || self.csv
+        self.pdf_summary
+            || self.pdf_full
+            || self.xlsx
+            || self.html
+            || self.json
+            || self.csv
+            || self.full
     }
 
     /// Formats to hand to `write_all`. PDF is only included when both PDFs are wanted;
@@ -55,6 +64,9 @@ impl Selection {
         }
         if self.csv {
             v.push(Format::Csv);
+        }
+        if self.full {
+            v.push(Format::Full);
         }
         v
     }
@@ -80,6 +92,15 @@ pub struct State {
 
 impl Default for State {
     fn default() -> Self {
+        if let Some(d) = crate::files::docs_dir() {
+            // iPad: reports sit next to the projects, so the Files app shows both.
+            return State {
+                sel: Selection::default(),
+                dir: d.join("Reports").display().to_string(),
+                rx: None,
+                outcome: None,
+            };
+        }
         let base = std::env::var_os("USERPROFILE")
             .or_else(|| std::env::var_os("HOME"))
             .map(PathBuf::from)
@@ -180,12 +201,14 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         ui.checkbox(&mut state.sel.html, "HTML");
         ui.checkbox(&mut state.sel.json, "JSON");
         ui.checkbox(&mut state.sel.csv, "CSV (curve and surface)");
+        ui.checkbox(&mut state.sel.full, "Full engineering design report (HTML, PDF, LaTeX, Excel data)")
+            .on_hover_text("NASA-style conceptual design report: requirements, mission, constraint derivations, sizing, aero, propulsion, weights, stability, performance, loads, geometry, cost, MDO, trades, risk, references and appendices.");
         ui.add_space(6.0);
         ui.label(RichText::new("Output folder").strong());
         ui.add(
             egui::TextEdit::singleline(&mut state.dir).desired_width(ui.available_width() - 90.0),
         );
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         if ui.button("Browse…").clicked() {
             if let Some(p) = rfd::FileDialog::new().pick_folder() {
                 state.dir = p.display().to_string();
@@ -262,7 +285,9 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                 for f in files {
                     ui.monospace(f.display().to_string());
                 }
-                if ui.button("Open folder").clicked() {
+                if crate::touch::forced() {
+                    ui.weak("Find the files in the Files app under On My iPad > Aircraft Designer > Reports.");
+                } else if ui.button("Open folder").clicked() {
                     open_folder(Path::new(state.dir.trim()));
                 }
             }
@@ -272,6 +297,8 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             }
             None => {}
         }
+
+        crate::touch::companion_note(ui);
 
         // Live preview.
         let ui = &mut cols[1];
@@ -338,7 +365,10 @@ mod tests {
     #[test]
     fn selection_maps_to_formats() {
         let mut s = Selection::default();
-        assert_eq!(s.formats(), vec![Format::Pdf, Format::Xlsx, Format::Html]);
+        assert_eq!(
+            s.formats(),
+            vec![Format::Pdf, Format::Xlsx, Format::Html, Format::Full]
+        );
         assert_eq!(s.single_pdf(), None);
         s.pdf_full = false;
         assert!(!s.formats().contains(&Format::Pdf));
@@ -350,6 +380,7 @@ mod tests {
             html: false,
             json: false,
             csv: false,
+            full: false,
         };
         assert!(!s.any());
         assert!(s.formats().is_empty());
@@ -368,6 +399,7 @@ mod tests {
             html: false,
             json: true,
             csv: false,
+            full: false,
         };
         let files = write(p.clone(), sol, p.units, sel, dir.clone()).unwrap();
         let names: Vec<String> = files
