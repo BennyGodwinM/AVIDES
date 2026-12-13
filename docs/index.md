@@ -138,6 +138,7 @@ external-tools/index
 ios-cfd
 analysis-tools
 military-requirements
+ios-python
 propeller
 propeller-validation
 ```
