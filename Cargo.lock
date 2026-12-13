@@ -69,6 +69,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acd-oml"
+version = "0.2.4"
+dependencies = [
+ "acd-core",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
+]
+
+[[package]]
 name = "acd-opt"
 version = "0.6.0"
 dependencies = [
