@@ -34,6 +34,9 @@ const FORMATS: &[(&str, &str, Writer)] = &[
     ("step", "airframe.step", |d| {
         Ok(acd_oml::export::step::step(&d.airframe, true, true).into_bytes())
     }),
+    ("step-smooth", "airframe_smooth.step", |d| {
+        Ok(acd_oml::export::step_smooth::step_smooth(&d.airframe, true, true).into_bytes())
+    }),
     ("iges", "airframe.igs", |d| {
         Ok(acd_oml::export::iges::iges(&d.airframe, true, true).into_bytes())
     }),
@@ -42,6 +45,9 @@ const FORMATS: &[(&str, &str, Writer)] = &[
             acd_oml::export::svg::drawing(d, &acd_oml::export::svg::Options::default())
                 .into_bytes(),
         )
+    }),
+    ("vsp3", "airframe.vsp3", |d| {
+        Ok(acd_oml::export::vsp3::vsp3(&d.airframe).into_bytes())
     }),
     ("vspscript", "airframe.vspscript", |d| {
         Ok(acd_oml::export::vsp::script(&d.airframe).into_bytes())
