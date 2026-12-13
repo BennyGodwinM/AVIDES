@@ -32,7 +32,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace --locked
-      - run: cargo build --release --workspace --locked
+      # Not --workspace: that would unify in acd-ios's `touch` feature (wgpu), which is not the desktop renderer.
+      - run: cargo build --release --locked -p acd -p acd-ui -p acd-mdo
       - name: Visit every tab in the real macOS window and save screenshots
         env:
           ACD_UI_SELFTEST: "1"
