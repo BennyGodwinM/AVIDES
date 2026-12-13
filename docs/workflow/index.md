@@ -8,8 +8,10 @@ choosing-inputs
 reading-results
 optimizing
 reports
+versions
 layout-and-oml
 calibration
+uncertainty
 stability
 performance-charts
 balance
@@ -48,6 +50,9 @@ studies. [Optimizing](optimizing.md).
 :::{grid-item-card} 5. Calibrate
 Match the placeholder weight model to a reference aircraft so that the absolute numbers mean
 something. [Calibration](calibration.md).
+:::
+:::{grid-item-card} Keep and compare versions
+Snapshot a design, compare any two versions side by side, see which change caused what. [Versions](versions.md).
 :::
 :::{grid-item-card} 6. Save a preset
 Project files are presets: copy, edit, share. [Presets](presets.md).

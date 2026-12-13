@@ -9,7 +9,7 @@ The [tour](../getting-started/tour.md) explains the window; this page is the com
 | Menu button (top left) | Show or hide the sidebar |
 | **? Guide** (top right) | Open the in-app guide (search, topics, equations, **Quick tour**) |
 | Moon / sun icon | Switch dark and light theme (remembered) |
-| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Trade study, OpenMDAO, Requirements, Tools, Reports |
+| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Trade study, Uncertainty, OpenMDAO, Requirements, Tools, Versions, Reports |
 | Status bar | Messages and the solve time ("solved in 1.2 ms on 4 threads") |
 
 ## Sidebar controls
@@ -71,7 +71,7 @@ The first argument is either a project file (`acd-ui path/to/project.toml`) or s
 |---|---|
 | `ACD_THEME` | `dark` or `light` for this run, overriding the saved choice |
 | `ACD_UI_SIZE` | Window size, for example `1360x820` |
-| `ACD_UI_PROJECT` | Start with this project file instead of the bundled fighter (screenshots, demos) |
+| `ACD_UI_PROJECT` | Start with this project file instead of the bundled fighter (screenshots, demos). The file must be a complete project (it needs `[aero]`, `[propulsion]`, `[masses]`, missions, constraints and `[sweep]`, not just the table you want to show). If it cannot be loaded, the bundled example stays and the status bar and stderr say why |
 | `ACD_UI_GUIDE` | Open the guide on a topic key, or `tour` for the Quick tour |
 | `ACD_NO_SIDEBAR` | Start with the sidebar hidden |
 | `RAYON_NUM_THREADS` | Limit the number of solver threads |

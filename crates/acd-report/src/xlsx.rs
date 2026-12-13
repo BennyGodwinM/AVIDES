@@ -468,6 +468,93 @@ pub fn workbook(r: &ReportInput) -> Result<Vec<u8>, ReportError> {
             .set_column_width(3, 24.0)?;
     }
 
+    // ---- Loads, structures, subsystems, installation, environment, aeroelastics
+    if let Some(dp) = &s.depth {
+        for (title, sheet, tables) in dp.groups() {
+            let sh = wb.add_worksheet();
+            sh.set_name(sheet)?;
+            sh.write_with_format(
+                0,
+                0,
+                format!("{} - {}", s.name, title.to_lowercase()),
+                &f.title,
+            )?;
+            let mut row = 2u32;
+            let mut ncols = 2usize;
+            for t in &tables {
+                sh.write_with_format(row, 0, t.title.as_str(), &f.bold)?;
+                row += 1;
+                if !t.header.is_empty() {
+                    headers(sh, row, &t.header, &f)?;
+                    row += 1;
+                }
+                for r_ in &t.rows {
+                    for (c, v) in r_.iter().enumerate() {
+                        let txt = v.trim();
+                        let numeric = !txt.is_empty()
+                            && txt
+                                .chars()
+                                .all(|ch| ch.is_ascii_digit() || ".-+".contains(ch));
+                        match txt.parse::<f64>() {
+                            Ok(x) if numeric => sh.write(row, c as u16, x)?,
+                            _ => sh.write(row, c as u16, v.as_str())?,
+                        };
+                    }
+                    ncols = ncols.max(r_.len());
+                    row += 1;
+                }
+                for n in &t.notes {
+                    sh.write(row, 0, n.as_str())?;
+                    row += 1;
+                }
+                row += 1;
+            }
+            sh.set_column_width(0, 44.0)?;
+            for c in 1..ncols as u16 {
+                sh.set_column_width(c, 22.0)?;
+            }
+            if let (Some(v), "Loads") = (&dp.loads, sheet) {
+                let c0 = ncols as u16 + 1;
+                let heads = [
+                    "V maneuver (m/s)",
+                    "n maneuver",
+                    "V gust+ (m/s)",
+                    "n gust+",
+                    "V gust- (m/s)",
+                    "n gust-",
+                ];
+                for (k, h) in heads.iter().enumerate() {
+                    sh.write_with_format(2, c0 + k as u16, *h, &f.head)?;
+                    sh.set_column_width(c0 + k as u16, 16.0)?;
+                }
+                let lists = [&v.maneuver, &v.gust_up, &v.gust_down];
+                for (k, l) in lists.iter().enumerate() {
+                    for (i, p) in l.iter().enumerate() {
+                        let rr = 3 + i as u32;
+                        let cc = c0 + 2 * k as u16;
+                        sh.write_with_format(rr, cc, p.v, &f.dec1)?;
+                        sh.write_with_format(rr, cc + 1, p.n, &f.dec3)?;
+                    }
+                }
+                let mut chart = Chart::new(ChartType::ScatterStraight);
+                for (k, l) in lists.iter().enumerate() {
+                    let cc = c0 + 2 * k as u16;
+                    let last = 2 + l.len() as u32;
+                    chart
+                        .add_series()
+                        .set_categories((sheet, 3, cc, last, cc))
+                        .set_values((sheet, 3, cc + 1, last, cc + 1))
+                        .set_name(["Maneuver envelope", "Positive gust", "Negative gust"][k]);
+                }
+                chart.title().set_name(&format!("V-n diagram - {}", s.name));
+                chart.x_axis().set_name("Equivalent airspeed (m/s)");
+                chart.y_axis().set_name("Load factor n");
+                chart.set_width(760).set_height(440);
+                sh.insert_chart(3, c0 + 7, &chart)?;
+            }
+        }
+    }
+
     // ---- Mission
     if let Some(d) = &s.design {
         let sh = wb.add_worksheet();
