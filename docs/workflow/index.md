@@ -22,6 +22,8 @@ powertrain
 multi-mission
 aircraft-family
 landing-gear
+ir-signature
+carrier
 concepts
 qfd
 supersonic

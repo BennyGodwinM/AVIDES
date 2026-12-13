@@ -1379,6 +1379,28 @@ fn run(cli: Cli) -> Result<(), String> {
                     );
                 }
             }
+            if let Some(b) = &s.ir_signature {
+                println!("\nIR signature");
+                for (k, v) in b.rows() {
+                    println!("  {k:<44} {v}");
+                }
+                for c in b
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
+                }
+                for n in &b.notes {
+                    println!("  ! {n}");
+                }
+            }
             if let Some(c) = &s.concepts {
                 println!("\nConcept down-select");
                 for (k, v) in c.rows() {
@@ -1448,6 +1470,28 @@ fn run(cli: Cli) -> Result<(), String> {
                         c.status_text(),
                         c.range_text()
                     );
+                }
+            }
+            if let Some(b) = &s.carrier {
+                println!("\nCarrier and austere-field operations");
+                for (k, v) in b.rows() {
+                    println!("  {k:<46} {v}");
+                }
+                for c in b
+                    .checks
+                    .iter()
+                    .filter(|c| c.status != acd_core::stability::Status::Ok)
+                {
+                    println!(
+                        "  ! {}: {:.3} ({}), expected {}",
+                        c.name,
+                        c.value,
+                        c.status_text(),
+                        c.range_text()
+                    );
+                }
+                if let Some(n) = b.notes.first() {
+                    println!("  ! {n}");
                 }
             }
             if let Some(sr) = &s.solar {

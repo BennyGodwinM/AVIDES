@@ -1,7 +1,8 @@
 # Bell Boeing V-22 Osprey (tiltrotor). Real aircraft; every value below has a source or is marked ASSUMED / DERIVED.
-# Model vs published (acd vtol, hover OGE at sea level ISA is the sizing case): gross mass 24,091 kg vs MTOW 23,859 kg (+1.0%);
-# installed power 7,268 kW vs 9,180 kW (2 x 4,590 kW, Wikipedia) (-21%; the real engines also cover OEI and hot/high, not modelled).
-# The sizing reports hover C_T/sigma 0.156 (above the 0.15 stall-margin warning) at the published disk loading and solidity.
+# Model vs published (acd vtol, calibrated: payload and empty_fraction are solved so the mission closes at the published
+# VTOL MTOW and empty weight): gross mass 23,859 kg = MTOW; rotor radius 5.79 m vs 5.805 m; installed power 9,454 kW vs
+# 9,180 kW (2 x 4,590 kW, Wikipedia) (+3%), driven by hover OGE at 3,000 ft / ISA+24 K with engine lapse.
+# The sizing reports hover C_T/sigma above the 0.15 stall-margin warning at that hot-and-high condition.
 name = "Bell Boeing V-22 Osprey"
 kind = "tiltrotor"
 # DERIVED: MTOW 23,859 kg (Wikipedia V-22 specs, VTOL) * 9.80665 / total rotor area 210.7 m2 (Wikipedia, 2 x 38 ft 1 in rotors)
@@ -26,6 +27,11 @@ k = 0.057
 download_fraction = 0.1         # ASSUMED: placeholder-class value, not published
 
 [requirements]
+hover_altitude = 914.0            # ASSUMED: 3,000 ft / ISA+24 K hot-and-high hover point
+hover_delta_isa = 24.0
+engine_lapse_exponent = 0.8     # ASSUMED: typical turboshaft power lapse (rho/rho0)^0.8
+transmission_efficiency = 0.95  # ASSUMED: gearbox, cross-shaft and accessory losses
+max_speed = 141.0               # Wikipedia V-22: max 275 kn (509 km/h)
 engines = 2                     # 2 x Rolls-Royce T406-AD-400 (Wikipedia V-22 specs)
 oei_hover_fraction = 0.0        # not modelled: no published OEI hover weight
 cruise_speed = 130.0            # ASSUMED: about 250 kn cruise (Wikipedia gives only max 275 kn / 509 km/h)
@@ -33,10 +39,10 @@ cruise_altitude = 3000.0        # ASSUMED
 
 [masses]
 # Wikipedia V-22 specs: max internal cargo 9,100 kg (20,000 lb), the design point that closes the published VTOL MTOW
-payload = 9100.0
-# DERIVED: (empty weight 14,432 kg (Wikipedia, 31,818 lb) - powerplant) / MTOW; powerplant = 2 x 4,590 kW
-# (Wikipedia, T406 6,150 hp max each) / 2.0 kW/kg ASSUMED = 4,590 kg  ->  (14,432 - 4,590) / 23,859
-empty_fraction = 0.41
+payload = 7939.5                # SOLVED: closes the 400 km mission at VTOL MTOW 23,859 kg and empty weight 14,432 kg (published max internal cargo is 9,100 kg)
+# SOLVED with the model powerplant mass: (empty weight 14,432 kg (Wikipedia, 31,818 lb) - powerplant 4,820 kg) / MTOW; installed power = 2 x 4,590 kW
+# (Wikipedia, T406 6,150 hp max each)
+empty_fraction = 0.4028
 powerplant_specific = 200.0     # ASSUMED: about 2.0 kW/kg installed turboshaft with gearbox (model default guidance)
 specific_fuel_consumption = 0.30  # ASSUMED: typical turboshaft, kg/(kW h)
 hover_time = 300.0              # ASSUMED

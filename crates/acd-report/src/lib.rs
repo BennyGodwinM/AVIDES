@@ -265,6 +265,112 @@ pub fn solar_csv(r: &ReportInput) -> Option<String> {
     Some(s)
 }
 
+/// IR signature temperatures, band intensities, detection ranges and checks as CSV, or `None`
+/// without `[ir_signature]`.
+pub fn ir_signature_csv(r: &ReportInput) -> Option<String> {
+    let g = r.solution.ir_signature.as_ref()?;
+    let q = |t: &str| format!("\"{}\"", t.replace('"', "\"\"\""));
+    let mut s = String::from("section,item,value,unit,note\n");
+    let mut row = |sec: &str, item: &str, v: f64, unit: &str, note: &str| {
+        s += &format!("{sec},{},{v:.6},{unit},{}\n", q(item), q(note));
+    };
+    row("flight", "altitude", g.altitude_m, "m", &g.flight_source);
+    row("flight", "mach", g.mach, "", "");
+    row("temperature", "ambient", g.ambient_k, "K", "");
+    row(
+        "temperature",
+        "stagnation",
+        g.stagnation_k,
+        "K",
+        "Mattingly Eq. 1.1",
+    );
+    row(
+        "temperature",
+        "skin adiabatic wall",
+        g.skin_recovery_k,
+        "K",
+        "recovery factor",
+    );
+    row("temperature", "tailpipe", g.tailpipe_k, "K", "");
+    row("temperature", "plume mean", g.plume_k, "K", "");
+    row("geometry", "nozzle diameter", g.nozzle_diameter_m, "m", "");
+    row(
+        "geometry",
+        "plume projected area",
+        g.plume_area_m2,
+        "m2",
+        "all engines",
+    );
+    row(
+        "geometry",
+        "tailpipe projected area",
+        g.tailpipe_area_m2,
+        "m2",
+        "all engines",
+    );
+    for b in &g.bands {
+        let band = format!(
+            "{} {:.1}-{:.1} um",
+            b.name, b.lambda_min_um, b.lambda_max_um
+        );
+        row(
+            "intensity",
+            &format!("{band} plume"),
+            b.plume_w_sr,
+            "W/sr",
+            "",
+        );
+        row(
+            "intensity",
+            &format!("{band} tailpipe"),
+            b.tailpipe_w_sr,
+            "W/sr",
+            "",
+        );
+        row(
+            "intensity",
+            &format!("{band} skin"),
+            b.skin_w_sr,
+            "W/sr",
+            "",
+        );
+        row(
+            "intensity",
+            &format!("{band} total"),
+            b.total_w_sr,
+            "W/sr",
+            "",
+        );
+        row(
+            "detection",
+            &format!("{band} range"),
+            b.detection_range_km,
+            "km",
+            &format!(
+                "NEI {:.3e} W/m2, SNR {}, extinction {}/km",
+                b.nei_w_m2, b.snr, b.extinction_per_km
+            ),
+        );
+        row(
+            "detection",
+            &format!("{band} range, no atmosphere"),
+            b.detection_range_vacuum_km,
+            "km",
+            "",
+        );
+    }
+    for c in &g.checks {
+        row(
+            "check",
+            &c.name,
+            c.value,
+            "",
+            &format!("{}: {}", c.status_text(), c.note),
+        );
+    }
+    Some(s)
+}
+
 /// Supersonic area-rule table, Sears-Haack comparison, Mach drag table and checks as CSV, or
 /// `None` without `[supersonic]`.
 pub fn supersonic_csv(r: &ReportInput) -> Option<String> {
@@ -514,6 +620,166 @@ pub fn landing_gear_csv(r: &ReportInput) -> Option<String> {
     Some(s)
 }
 
+/// Catapult, arrested landing, deck-run, austere-field and flotation numbers and checks as CSV,
+/// or `None` without `[carrier]`.
+pub fn carrier_csv(r: &ReportInput) -> Option<String> {
+    let g = r.solution.carrier.as_ref()?;
+    let q = |t: &str| format!("\"{}\"", t.replace('"', "\"\""));
+    let mut s = String::from("section,item,value,unit,note\n");
+    let mut row = |sec: &str, item: &str, v: f64, unit: &str, note: &str| {
+        s += &format!("{sec},{},{v:.4},{unit},{}\n", q(item), q(note));
+    };
+    let kt = 1.0 / 0.514_444;
+    row("general", "takeoff mass", g.weight_kg, "kg", "");
+    row("general", "wing loading", g.wing_loading_pa, "Pa", "");
+    row(
+        "general",
+        "wind over deck",
+        g.wind_over_deck_ms * kt,
+        "kt",
+        "ship speed plus headwind",
+    );
+    row(
+        "takeoff",
+        "stall speed",
+        g.takeoff_stall_ms * kt,
+        "kt",
+        "CLmax takeoff",
+    );
+    row(
+        "takeoff",
+        "required launch airspeed",
+        g.required_launch_ms * kt,
+        "kt",
+        "stall speed times the margin",
+    );
+    row(
+        "takeoff",
+        "liftoff speed",
+        g.liftoff_ms * kt,
+        "kt",
+        "1.1 times stall, Raymer Sec. 17.8",
+    );
+    row(
+        "catapult",
+        "end speed needed",
+        g.required_end_speed_ms * kt,
+        "kt",
+        "at this wind over deck",
+    );
+    if let Some(v) = g.launch_airspeed_ms {
+        row(
+            "catapult",
+            "launch airspeed",
+            v * kt,
+            "kt",
+            "Raymer Sec. 5.3 (Catapult Takeoff)",
+        );
+    }
+    if let Some(v) = g.launch_margin {
+        row("catapult", "launch airspeed over stall", v, "", "");
+    }
+    if let Some(v) = g.min_wind_over_deck_ms {
+        row(
+            "catapult",
+            "minimum wind over deck",
+            v * kt,
+            "kt",
+            "negative: not needed",
+        );
+    }
+    if let Some(v) = g.max_wing_loading_pa {
+        row(
+            "catapult",
+            "maximum wing loading",
+            v,
+            "Pa",
+            "Raymer Eq. 5.10",
+        );
+    }
+    row("landing", "landing mass", g.landing_mass_kg, "kg", "");
+    row(
+        "landing",
+        "stall speed",
+        g.landing_stall_ms * kt,
+        "kt",
+        "CLmax landing",
+    );
+    row(
+        "landing",
+        "approach speed",
+        g.approach_ms * kt,
+        "kt",
+        "Raymer Sec. 5.3 (Arrested Landing, p. 134)",
+    );
+    row(
+        "landing",
+        "engaging speed",
+        g.engaging_ms * kt,
+        "kt",
+        "approach minus wind over deck",
+    );
+    row("landing", "approach sink rate", g.sink_rate_ms, "m/s", "");
+    row(
+        "landing",
+        "vertical energy",
+        g.vertical_energy_kj,
+        "kJ",
+        "Raymer Eq. 11.8",
+    );
+    row(
+        "landing",
+        "stroke by rule of thumb",
+        g.required_stroke_m,
+        "m",
+        "Raymer Sec. 11.4 (Shock Absorbers)",
+    );
+    for (n, v) in [
+        ("deck run", g.deck_run_m),
+        ("ground roll, unprepared surface", g.field_roll_m),
+        ("ground roll, hard runway", g.hard_roll_m),
+    ] {
+        if let Some(v) = v {
+            row(
+                "ground_roll",
+                n,
+                v,
+                "m",
+                "Raymer Eqs. 17.100 to 17.104, with rotation",
+            );
+        }
+    }
+    for (n, v) in [
+        ("tire contact pressure", g.contact_pressure_psi),
+        ("allowable pressure at CBR", g.allowable_pressure_psi),
+        ("CBR required", g.required_cbr),
+    ] {
+        if let Some(v) = v {
+            row(
+                "flotation",
+                n,
+                v,
+                if n.starts_with("CBR") {
+                    "percent"
+                } else {
+                    "psi"
+                },
+                "PLACEHOLDER factor",
+            );
+        }
+    }
+    for c in &g.checks {
+        row(
+            "check",
+            &c.name,
+            c.value,
+            "",
+            &format!("{}: {}", c.status_text(), c.note),
+        );
+    }
+    Some(s)
+}
+
 /// Electric and hybrid powertrain cases, segment power and checks as CSV, or `None` without
 /// `[powertrain]`.
 pub fn powertrain_csv(r: &ReportInput) -> Option<String> {
@@ -711,11 +977,17 @@ pub fn write_all(
                 if let Some(c) = supersonic_csv(r) {
                     put("supersonic.csv", c.as_bytes())?;
                 }
+                if let Some(c) = ir_signature_csv(r) {
+                    put("ir_signature.csv", c.as_bytes())?;
+                }
                 if let Some(c) = materials_csv(r) {
                     put("materials.csv", c.as_bytes())?;
                 }
                 if let Some(c) = landing_gear_csv(r) {
                     put("landing_gear.csv", c.as_bytes())?;
+                }
+                if let Some(c) = carrier_csv(r) {
+                    put("carrier.csv", c.as_bytes())?;
                 }
                 if let Some(c) = solar_csv(r) {
                     put("solar.csv", c.as_bytes())?;

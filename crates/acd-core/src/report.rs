@@ -979,9 +979,62 @@ fn solar_html(r: &crate::solar::SolarReport) -> String {
     h
 }
 
+/// "IR signature" section: flight condition, band intensities, detection ranges and checks.
+fn ir_signature_html(g: &crate::ir_signature::IrSignatureReport) -> String {
+    let mut h = String::from("<h2>IR signature</h2><table>");
+    for (k, v) in g.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table>");
+    if !g.checks.is_empty() {
+        h.push_str("<table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+        for c in &g.checks {
+            let _ = write!(
+                h,
+                "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+                esc(&c.note),
+                esc(&c.name),
+                c.value,
+                c.range_text(),
+                c.status_text()
+            );
+        }
+        h.push_str("</table>");
+    }
+    for n in &g.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
 /// "Landing gear" section: layout rows and checks.
 fn landing_gear_html(g: &crate::landing_gear::LandingGearReport) -> String {
     let mut h = String::from("<h2>Landing gear</h2><table>");
+    for (k, v) in g.rows() {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
+    }
+    h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
+    for c in &g.checks {
+        let _ = write!(
+            h,
+            "<tr title=\"{}\"><td>{}</td><td>{:.3}</td><td>{}</td><td>{}</td></tr>",
+            esc(&c.note),
+            esc(&c.name),
+            c.value,
+            c.range_text(),
+            c.status_text()
+        );
+    }
+    h.push_str("</table>");
+    for n in &g.notes {
+        let _ = write!(h, "<p><i>{}</i></p>", esc(n));
+    }
+    h
+}
+
+/// "Carrier and austere-field operations" section: rows, checks and notes.
+fn carrier_html(g: &crate::carrier::CarrierReport) -> String {
+    let mut h = String::from("<h2>Carrier and austere-field operations</h2><table>");
     for (k, v) in g.rows() {
         let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(&k), esc(&v));
     }
@@ -1199,6 +1252,12 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             if let Some(g) = &s.landing_gear {
                 h.push_str(&landing_gear_html(g));
+            }
+            if let Some(g) = &s.ir_signature {
+                h.push_str(&ir_signature_html(g));
+            }
+            if let Some(c) = &s.carrier {
+                h.push_str(&carrier_html(c));
             }
             if let Some(sr) = &s.solar {
                 h.push_str(&solar_html(sr));

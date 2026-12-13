@@ -121,3 +121,21 @@ def test_group_fields_are_optional_strict_and_size_the_groups():
         bad["rotors"][0][key] = val
         with pytest.raises(rc.VtolError):
             rc.normalise(bad)
+
+
+def test_new_power_cases_lapse_and_drivetrain():
+    p = rc.load(EXAMPLES / "tiltrotor.toml")
+    w = 50_000.0
+    base = rc.power_cases(p, w)[0]
+    q = copy.deepcopy(p)
+    q["requirements"].update(max_speed=1.2 * p["requirements"]["cruise_speed"], oei_flight_speed=0.7 * p["requirements"]["cruise_speed"])
+    q["requirements"]["transmission_efficiency"] = 0.95
+    cases = rc.power_cases(q, w)[0]
+    assert len(cases) == len(base) + 2
+    assert cases[0].installed_power == pytest.approx(base[0].installed_power / 0.95)
+    oei = next(c for c in cases if c.name.startswith("OEI flight"))
+    assert oei.installed_power == pytest.approx(oei.power / (0.5 * q["requirements"]["oei_rating"] * 0.95))
+    r = copy.deepcopy(p)
+    r["requirements"]["engine_lapse_exponent"] = 0.8
+    r["requirements"]["hover_altitude"] = 1500.0
+    assert rc.power_cases(r, w)[0][0].installed_power > base[0].installed_power
