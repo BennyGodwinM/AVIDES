@@ -239,6 +239,7 @@ impl Project {
 
     pub fn validate(&self) -> Result<(), ProjectError> {
         self.cost_inputs()?;
+        crate::engine_catalog::check_selection(&self.propulsion).map_err(ProjectError::Invalid)?;
         if let Some(l) = &self.loads {
             l.check().map_err(ProjectError::Invalid)?;
         }
