@@ -74,6 +74,12 @@ table, noise and certification card, then the blade planform, twist and chord, e
 efficiency into the open project when it is a propeller aircraft, and **Use eta curve** writes the
 efficiency of every operating point with a speed into the project's `propulsion.eta_curve`, so
 take-off and climb are sized with their own (lower) efficiency instead of the cruise value.
+**Use Fixed-pitch curve** and **Use Constant-speed curve** write a dense curve (12 speeds from 30% to
+140% of the design speed) instead: the first keeps the blade pitch fixed, the second varies pitch to
+absorb the design power at every speed, which is what a constant-speed propeller does. Where no
+pitch can absorb that power (low speed, blade stalled) the best pitch that absorbs at most the
+design power is used. `acd prop FILE --out DIR` writes both as `eta_curve.toml`. Typical result for
+the example: at half the design speed a fixed-pitch blade gives about 0.5 and a constant-speed one 0.75.
 
 ## Limits
 
