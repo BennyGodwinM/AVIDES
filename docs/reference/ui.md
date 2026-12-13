@@ -16,7 +16,7 @@ The [tour](../getting-started/tour.md) explains the window; this page is the com
 
 | Control | Effect |
 |---|---|
-| Path box, **Load**, **Save** | Load the project at the typed path; save the project as currently set |
+| Path box, **Load**, **Save**, **Import model…** | Load the project at the typed path; save the project as currently set; import an AVL, OpenVSP or XFLR5 model as a starter project |
 | **Reset** | Reload the bundled fighter |
 | **New from class** | Replace the project by an aircraft-class preset |
 | **Units** | SI or Imperial display |
@@ -60,6 +60,8 @@ Cmd on macOS, Ctrl on Windows and Linux. On macOS every item is also in the nati
 | Cmd+Q, Cmd+W (macOS) | Quit, close the window |
 
 Dropping a `.toml` project file on the window opens it. Without a saved choice the theme follows the system appearance.
+
+Settings and presets live in `~/Library/Application Support/acd` on macOS. Set `ACD_UI_SHOT_DIR` together with `ACD_UI_SELFTEST=1` to save a PNG of every tab.
 
 ## Startup
 

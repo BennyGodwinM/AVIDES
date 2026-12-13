@@ -8,7 +8,7 @@
 //! Help topic keys used (for the help developer):
 //! project.name project.objective project.method
 //! aero.cd0 aero.k1 aero.k2 aero.cl_max_clean aero.cl_max_takeoff aero.cl_max_landing aero.delta_cd0_takeoff
-//! prop.kind prop.throttle_ratio prop.military prop.eta prop.lapse
+//! propulsion.engine prop.kind prop.throttle_ratio prop.military prop.eta prop.lapse
 //! mass.payload mass.fixed_fraction mass.wing_mass_per_area mass.engine_specific mass.fuel_reserve_factor
 //! mission.segments mission.fixed_fraction mission.range mission.altitude mission.sfc mission.endurance
 //! constraint.add constraint.cruise constraint.turn constraint.climb constraint.ps constraint.takeoff_roll
@@ -323,6 +323,8 @@ pub fn show(
             edited |= sections::layout(ui, &cx, project);
             edited |= sections::weights(ui, &cx, project);
             edited |= sections::cost(ui, &cx, project);
+            edited |= sections::survivability(ui, &cx, project);
+            edited |= sections::stores(ui, &cx, project);
             ui.add_space(20.0);
         });
         if let Some(e) = cx.parse_err.borrow_mut().take() {
