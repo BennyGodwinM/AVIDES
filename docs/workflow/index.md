@@ -10,6 +10,7 @@ optimizing
 reports
 calibration
 stability
+performance-charts
 aircraft-database
 import
 ../requirements-library

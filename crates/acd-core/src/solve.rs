@@ -63,6 +63,9 @@ pub struct Solution {
     /// Catalog engine scaled to the sized rating when `[propulsion] engine` is set (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub engine: Option<crate::engine_catalog::EngineReport>,
+    /// Payload-range and Ps charts of the sized design (see `performance.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub performance: Option<crate::performance::Performance>,
 }
 
 fn linspace(a: f64, b: f64, n: usize) -> Vec<f64> {
@@ -300,8 +303,19 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             None
         }
     });
+    let performance = design.as_ref().map(|d| {
+        crate::performance::analyse(
+            &p.mission,
+            p.masses.fuel_reserve_factor,
+            aero,
+            &p.propulsion,
+            d,
+            &mut notes,
+        )
+    });
     Solution {
         name: p.name.clone(),
+        performance,
         notes,
         component_weights,
         stability,

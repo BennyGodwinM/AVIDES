@@ -204,6 +204,14 @@ pub fn write_all(
                 if let Some(c) = stability_csv(r) {
                     put("stability.csv", c.as_bytes())?;
                 }
+                if let Some(perf) = &r.solution.performance {
+                    if let Some(pr) = &perf.payload_range {
+                        put("payload_range.csv", pr.csv().as_bytes())?;
+                    }
+                    if let Some(m) = &perf.ps_map {
+                        put("ps_map.csv", m.csv().as_bytes())?;
+                    }
+                }
             }
         }
     }

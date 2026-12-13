@@ -346,6 +346,162 @@ fn engine_html(e: &crate::engine_catalog::EngineReport) -> String {
     h
 }
 
+/// Payload-range diagram: payload (kg) against range (km) through the corner points.
+fn payload_range_svg(pr: &crate::performance::PayloadRange) -> String {
+    let (w, h, ml, mr, mt, mb) = (640.0, 340.0, 60.0, 30.0, 20.0, 50.0);
+    let rmax = pr.points.iter().map(|p| p.range_m).fold(1.0, f64::max) / 1000.0;
+    let pmax = pr.points.iter().map(|p| p.payload_kg).fold(1.0, f64::max);
+    let x = |r_km: f64| ml + r_km / (rmax * 1.1) * (w - ml - mr);
+    let y = |pl: f64| h - mb - pl / (pmax * 1.15) * (h - mt - mb);
+    let mut svg = format!("<svg viewBox='0 0 {w} {h}' xmlns='http://www.w3.org/2000/svg' font-family='sans-serif' font-size='11'>");
+    let _ = write!(
+        svg,
+        "<rect x='{ml}' y='{mt}' width='{}' height='{}' fill='#fafafa' stroke='#999'/>",
+        w - ml - mr,
+        h - mt - mb
+    );
+    let mut pts: Vec<String> = pr
+        .points
+        .iter()
+        .map(|p| format!("{:.1},{:.1}", x(p.range_m / 1000.0), y(p.payload_kg)))
+        .collect();
+    if let Some(last) = pr.points.last() {
+        pts.push(format!("{:.1},{:.1}", x(last.range_m / 1000.0), y(0.0)));
+    }
+    let _ = write!(svg, "<polyline points='{}' fill='#4e79a7' fill-opacity='.15' stroke='#4e79a7' stroke-width='2'/>", pts.join(" "));
+    for p in pr.points.iter().skip(1) {
+        let _ = write!(svg, "<circle cx='{:.1}' cy='{:.1}' r='4' fill='#000'/><text x='{:.1}' y='{:.1}' text-anchor='middle'>{}</text>", x(p.range_m / 1000.0), y(p.payload_kg), x(p.range_m / 1000.0), y(p.payload_kg) - 8.0, esc(p.label.split(':').next().unwrap_or("")));
+    }
+    for i in 0..=5 {
+        let r = rmax * 1.1 * i as f64 / 5.0;
+        let _ = write!(
+            svg,
+            "<text x='{:.1}' y='{}' text-anchor='middle'>{:.0}</text>",
+            x(r),
+            h - mb + 15.0,
+            r
+        );
+        let pl = pmax * 1.15 * i as f64 / 5.0;
+        let _ = write!(
+            svg,
+            "<text x='{}' y='{:.1}' text-anchor='end'>{:.0}</text>",
+            ml - 5.0,
+            y(pl) + 4.0,
+            pl
+        );
+    }
+    let _ = write!(svg, "<text x='{}' y='{}' text-anchor='middle'>range (km)</text><text transform='translate(14 {}) rotate(-90)' text-anchor='middle'>payload (kg)</text></svg>", ml + (w - ml - mr) / 2.0, h - 10.0, mt + (h - mt - mb) / 2.0);
+    svg
+}
+
+/// Ps map: filled cells over Mach (x) and altitude (y), blue where Ps >= 0 (darker is more),
+/// red where negative, blank above the lift limit.
+fn ps_map_svg(m: &crate::performance::PsMap) -> String {
+    let (w, h, ml, mr, mt, mb) = (640.0, 380.0, 60.0, 70.0, 20.0, 50.0);
+    let (nx, ny) = (m.machs.len(), m.altitudes_m.len());
+    let (pw, ph) = (w - ml - mr, h - mt - mb);
+    let (cw, ch) = (pw / nx as f64, ph / ny as f64);
+    let vmax = m.ps.iter().flatten().copied().fold(1.0, f64::max);
+    let vmin = m.ps.iter().flatten().copied().fold(-1.0, f64::min);
+    let color = |v: f64| {
+        let (c, t) = if v >= 0.0 {
+            ((255.0, 255.0, 255.0), (31.0, 78.0, 121.0))
+        } else {
+            ((255.0, 255.0, 255.0), (200.0, 60.0, 60.0))
+        };
+        let f = if v >= 0.0 { v / vmax } else { v / vmin }.clamp(0.0, 1.0);
+        format!(
+            "rgb({:.0},{:.0},{:.0})",
+            c.0 + (t.0 - c.0) * f,
+            c.1 + (t.1 - c.1) * f,
+            c.2 + (t.2 - c.2) * f
+        )
+    };
+    let mut svg = format!("<svg viewBox='0 0 {w} {h}' xmlns='http://www.w3.org/2000/svg' font-family='sans-serif' font-size='11'>");
+    for i in 0..ny {
+        for j in 0..nx {
+            if let Some(v) = m.ps[i * nx + j] {
+                let _ = write!(svg, "<rect x='{:.1}' y='{:.1}' width='{:.1}' height='{:.1}' fill='{}'><title>M {:.2}, {:.1} km: Ps {:.0} m/s</title></rect>", ml + j as f64 * cw, h - mb - (i + 1) as f64 * ch, cw + 0.3, ch + 0.3, color(v), m.machs[j], m.altitudes_m[i] / 1000.0, v);
+            }
+        }
+    }
+    let _ = write!(
+        svg,
+        "<rect x='{ml}' y='{mt}' width='{pw}' height='{ph}' fill='none' stroke='#999'/>"
+    );
+    for k in 0..=5 {
+        let f = k as f64 / 5.0;
+        let mach = m.machs[0] + (m.machs[nx - 1] - m.machs[0]) * f;
+        let _ = write!(
+            svg,
+            "<text x='{:.1}' y='{}' text-anchor='middle'>{:.2}</text>",
+            ml + f * pw,
+            h - mb + 15.0,
+            mach
+        );
+        let alt = m.altitudes_m[ny - 1] * f;
+        let _ = write!(
+            svg,
+            "<text x='{}' y='{:.1}' text-anchor='end'>{:.1}</text>",
+            ml - 5.0,
+            h - mb - f * ph + 4.0,
+            alt / 1000.0
+        );
+    }
+    let _ = write!(svg, "<text x='{}' y='{}' text-anchor='middle'>Mach</text><text transform='translate(14 {}) rotate(-90)' text-anchor='middle'>altitude (km)</text>", ml + pw / 2.0, h - 10.0, mt + ph / 2.0);
+    // Colour key.
+    let kx = w - mr + 15.0;
+    for k in 0..20 {
+        let v = vmax - (vmax - vmin) * k as f64 / 19.0;
+        let _ = write!(
+            svg,
+            "<rect x='{kx}' y='{:.1}' width='14' height='{:.1}' fill='{}'/>",
+            mt + k as f64 * ph / 20.0,
+            ph / 20.0 + 0.3,
+            color(v)
+        );
+    }
+    let _ = write!(
+        svg,
+        "<text x='{}' y='{}'>{:.0}</text><text x='{}' y='{}'>{:.0} m/s</text></svg>",
+        kx + 18.0,
+        mt + 8.0,
+        vmax,
+        kx + 18.0,
+        mt + ph,
+        vmin
+    );
+    svg
+}
+
+/// "Performance charts" section: payload-range and the Ps map.
+fn performance_html(perf: &crate::performance::Performance) -> String {
+    let mut h = String::new();
+    if let Some(pr) = &perf.payload_range {
+        h.push_str("<h2>Payload-range</h2>");
+        h.push_str(&payload_range_svg(pr));
+        h.push_str("<table><tr><th>Point</th><th>Range (km)</th><th>Payload (kg)</th><th>Fuel (kg)</th><th>Takeoff (kg)</th></tr>");
+        for p in &pr.points {
+            let _ = write!(
+                h,
+                "<tr><td>{}</td><td>{:.0}</td><td>{:.0}</td><td>{:.0}</td><td>{:.0}</td></tr>",
+                esc(&p.label),
+                p.range_m / 1000.0,
+                p.payload_kg,
+                p.fuel_kg,
+                p.takeoff_kg
+            );
+        }
+        let _ = write!(h, "</table><p><i>Breguet cruise at {:.1} km and {:.0} m/s (first cruise segment, Raymer Eq. 17.23). Fixed and climb segments burn {:.1}% of takeoff weight. Max-fuel and ferry points assume a placeholder tank capacity of {} times the sized fuel.</i></p>", pr.altitude_m / 1000.0, pr.speed_ms, 100.0 * pr.overhead_fraction, crate::performance::TANK_CAPACITY_FACTOR);
+    }
+    if let Some(m) = &perf.ps_map {
+        h.push_str("<h2>Specific excess power</h2>");
+        h.push_str(&ps_map_svg(m));
+        let _ = write!(h, "<p><i>{}. Ps = V (T - D) / W at takeoff weight and sea-level static installed thrust or power with the project's lapse and drag polar (Raymer Eqs. 17.87 to 17.89). Blank cells are above the clean lift limit.</i></p>", esc(&m.summary()));
+    }
+    h
+}
+
 /// "Static stability" section: tail sizing, neutral point, static margin, derivatives, checks.
 fn stability_html(s: &crate::stability::StabilityReport) -> String {
     let mut h = String::from("<h2>Static stability (design level)</h2><table>");
@@ -410,6 +566,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             }
             if let Some(st) = &s.stability {
                 h.push_str(&stability_html(st));
+            }
+            if let Some(perf) = &s.performance {
+                h.push_str(&performance_html(perf));
             }
             if let Some(e) = &s.engine {
                 h.push_str(&engine_html(e));
