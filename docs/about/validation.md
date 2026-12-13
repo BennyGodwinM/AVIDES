@@ -59,17 +59,24 @@ mission, each with a suggested relaxation (`acd_core::infeasible`).
 
 ## Real aircraft: empty weight
 
-`crates/acd-validation/tests/real_aircraft.rs` compares the statistical empty-weight models with rounded published
-figures (maximum takeoff weight and typical empty or operating empty weight). The figures are approximate, and the
-regressions are fits over many historical aircraft, so the residuals are the expected scatter of the method, not
-code errors. The test pins a band for each so a code change that moves a prediction is caught.
+`crates/acd-validation/tests/real_aircraft.rs` compares the statistical empty-weight models with the published
+weight data in Roskam, *Airplane Design Part I*, Chapter 2 (Tables 2.4, 2.9, 2.10 and 2.11; transports use typical
+airline operating weight empty). The test pins a band for each residual so a code change that moves a prediction is
+caught.
 
-| Aircraft | MTOW (kg) | Empty (kg) | Raymer (kg) | Residual | Roskam (kg) | Residual |
-|---|---|---|---|---|---|---|
-| Cessna 172S (GA single piston) | 1157 | 757 | 666 | -12.0% | 800 | +5.6% |
-| Boeing 737-800 (jet transport) | 79016 | 41413 | 38960 | -5.9% | 42088 | +1.6% |
-| Northrop T-38A (jet trainer) | 5485 | 3270 | 3409 | +4.2% | 3612 | +10.5% |
-| General Dynamics F-16C (jet fighter) | 19187 | 8573 | 11233 | +31.0% | 9735 | +13.6% |
+Independence: Roskam's regression (Table 2.15) was fitted to these same tables, so its residuals show how well
+the regression follows its own data. Raymer's Table 3.1 comes from a different data set, so the Raymer column is
+the external check. Types with no matching Roskam class in the app are compared with Raymer only.
 
-Reading: the transport and trainer fall within about 10 percent; the Raymer fighter row overpredicts a modern
-lightweight fighter by about 30 percent, which is why the app lets you calibrate the weight model to your class.
+| Aircraft | Source | MTOW (lb) | Empty (lb) | Raymer (lb) | Residual | Roskam (lb) | Residual |
+|---|---|---|---|---|---|---|---|
+| Cessna Skyhawk II | Roskam Part I Table 2.4 | 2400 | 1427 | 1397 | -2.1% | n/a | n/a |
+| Cessna Skylane RG | Roskam Part I Table 2.4 | 3100 | 1757 | 1724 | -1.9% | n/a | n/a |
+| Boeing 737-300 | Roskam Part I Table 2.9 | 124500 | 69930 | 62637 | -10.4% | 67142 | -4.0% |
+| BAe Hawk Mk 1 | Roskam Part I Table 2.10 | 11100 | 8040 | 6957 | -13.5% | n/a | n/a |
+| General Dynamics F-16A (clean) | Roskam Part I Table 2.11 | 23810 | 15586 | 15021 | -3.6% | 15557 | -0.2% |
+| General Dynamics F-16A (external load) | Roskam Part I Table 2.11 | 35400 | 15586 | 21210 | +36.1% | 17795 | +14.2% |
+
+Reading: general aviation, the clean fighter and the transport land within about 10 percent. The external-load
+fighter row overpredicts because the statistical fraction assumes empty weight grows with takeoff weight, while
+external stores add weight without adding structure; size fighters on the clean takeoff weight or calibrate the model.
