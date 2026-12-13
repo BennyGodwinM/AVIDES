@@ -1,0 +1,13 @@
+Design an airframe (outer mold line) from the solved project and write model files and a report
+
+Usage: acd oml [OPTIONS] --out <OUT> <PROJECT>
+
+Arguments:
+  <PROJECT>  Project file (`.toml`); an optional `[oml]` table holds layout overrides
+
+Options:
+      --out <OUT>          Output directory (created if missing)
+      --class <CLASS>      Aircraft class (e.g. jet_fighter, ga_twin, uav_male); overrides `[oml] class`
+      --formats <FORMATS>  Comma-separated model formats to write (default: all available): see FORMATS
+      --guided             Also print a step-by-step walkthrough of every chosen parameter and its source
+  -h, --help               Print help
