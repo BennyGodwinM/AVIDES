@@ -750,9 +750,13 @@ impl App {
                         ui.label(RichText::new("AVIDES").strong().size(15.0));
                         ui.add_space(6.0);
                     }
-                    ui.add(
-                        egui::Label::new(RichText::new(&self.project.name).color(p.dim)).truncate(),
-                    );
+                    // Leave room for the buttons on the right; drop the name on very narrow screens.
+                    if ui.available_width() > 420.0 {
+                        ui.add(
+                            egui::Label::new(RichText::new(&self.project.name).color(p.dim))
+                                .truncate(),
+                        );
+                    }
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         // The optimizer needs Python, so it is a Mac/PC companion feature.
                         if !touch::forced() {
