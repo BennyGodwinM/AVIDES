@@ -1,0 +1,40 @@
+# Battery lift+cruise eVTOL: 8 lift rotors plus a pusher propeller, fixed wing carries all cruise lift.
+name = "Lift+cruise eVTOL"
+kind = "lift_cruise"
+disk_loading = 150.0
+
+[[rotors]]
+name = "lift rotors"
+count = 8
+role = "lift"
+figure_of_merit = 0.68
+solidity = 0.12
+tip_speed = 180.0
+
+[[rotors]]
+name = "pusher"
+count = 1
+role = "cruise"
+prop_efficiency = 0.80
+
+[wing]
+wing_loading = 1100.0
+cd0 = 0.028
+k = 0.05
+
+[requirements]
+engines = 8
+oei_hover_fraction = 1.0
+oei_rating = 1.0
+cruise_speed = 60.0
+cruise_altitude = 600.0
+
+[masses]
+payload = 400.0
+empty_fraction = 0.38
+powerplant_specific = 450.0    # about 4.5 kW/kg electric drive installed
+energy_density = 230.0
+drive_efficiency = 0.90
+hover_time = 120.0
+cruise_range = 80000.0
+reserve_factor = 1.3
