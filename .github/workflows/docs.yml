@@ -51,7 +51,7 @@ jobs:
         run: |
           rustup target add wasm32-unknown-unknown
           WB=$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | grep version | cut -d'"' -f2)
-          cargo install wasm-bindgen-cli --version "$WB" --locked
+          wasm-bindgen --version 2>/dev/null | grep -q "$WB" || cargo install wasm-bindgen-cli --version "$WB" --locked --force
           bash tools/build-web.sh docs/_build/html/app
       - uses: actions/upload-artifact@v4
         if: failure()
