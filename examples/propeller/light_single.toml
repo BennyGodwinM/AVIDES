@@ -1,0 +1,43 @@
+# Fixed-pitch propeller for a light single (2-blade, 1.93 m, 2400 rpm, 120 kW at 60 m/s).
+# Run: acd prop examples/propeller/light_single.toml
+constant_speed = false
+
+[design]
+n_blades = 2
+diameter = 1.93
+hub_ratio = 0.15
+power = 120000.0          # W absorbed at the design point
+cl_design = 0.6
+[design.point]
+name = "design"
+altitude_m = 2000.0
+speed = 60.0
+rpm = 2400.0
+
+[[points]]
+name = "static"
+speed = 0.0
+rpm = 2400.0
+
+[[points]]
+name = "takeoff"
+speed = 35.0
+rpm = 2400.0
+
+[[points]]
+name = "climb"
+speed = 48.0
+altitude_m = 1000.0
+rpm = 2400.0
+
+[noise]
+distance_m = 30.0
+point = "takeoff"
+mtow_kg = 1100.0
+flyover_height_m = 300.0
+
+[sweep]                  # acd prop FILE --sweep: efficiency, tip Mach and noise per combination
+diameters_m = [1.7, 1.8, 1.93, 2.05]
+rpms = [2000.0, 2200.0, 2400.0, 2600.0]
+blades = [2, 3]
+max_tip_mach = 0.85

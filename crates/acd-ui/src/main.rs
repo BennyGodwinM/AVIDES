@@ -2,11 +2,13 @@
 
 mod help;
 mod surface3d;
+mod tab_analysis;
 mod tab_diagram;
 mod tab_editor;
 mod tab_mdo;
 mod tab_overview;
 mod tab_pareto;
+mod tab_prop;
 mod tab_report;
 mod tab_requirements;
 mod tab_tools;
@@ -57,11 +59,12 @@ enum Tab {
     Pareto,
     Optimizer,
     Tools,
+    Propeller,
     Report,
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 10] = [
+    const ALL: [(Tab, &'static str); 11] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
@@ -71,6 +74,7 @@ impl Tab {
         (Tab::Pareto, "Trade study"),
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
+        (Tab::Propeller, "Propeller"),
         (Tab::Report, "Reports"),
     ];
 }
@@ -118,6 +122,7 @@ struct App {
     mdo: tab_mdo::State,
     updater: updater::Updater,
     tools: tab_tools::State,
+    prop: tab_prop::State,
     report: tab_report::State,
     requirements: tab_requirements::State,
     overview: tab_overview::State,
@@ -141,6 +146,7 @@ impl App {
             Some("pareto") => Tab::Pareto,
             Some("mdo") => Tab::Optimizer,
             Some("tools") => Tab::Tools,
+            Some("propeller") => Tab::Propeller,
             Some("report") => Tab::Report,
             Some("editor") => Tab::Editor,
             Some("requirements") => Tab::Requirements,
@@ -172,6 +178,7 @@ impl App {
             mdo: Default::default(),
             updater: updater::Updater::start(std::env::var_os("ACD_UI_SELFTEST").is_some()),
             tools: Default::default(),
+            prop: Default::default(),
             report: Default::default(),
             requirements: Default::default(),
             overview: Default::default(),
@@ -220,6 +227,64 @@ impl App {
         self.project = p;
         self.status = msg;
         self.dirty = true;
+    }
+
+    /// Standard desktop shortcuts: Cmd on macOS, Ctrl elsewhere. O opens a project, S saves it, 1..9 and 0 pick a tab,
+    /// B shows or hides the sidebar.
+    fn shortcuts(&mut self, ctx: &egui::Context) {
+        use egui::{Key, Modifiers};
+        let cmd = Modifiers::COMMAND;
+        let (open, save, side, tab) = ctx.input_mut(|i| {
+            let digits = [
+                Key::Num1,
+                Key::Num2,
+                Key::Num3,
+                Key::Num4,
+                Key::Num5,
+                Key::Num6,
+                Key::Num7,
+                Key::Num8,
+                Key::Num9,
+                Key::Num0,
+            ];
+            let tab = digits.iter().position(|k| i.consume_key(cmd, *k));
+            (
+                i.consume_key(cmd, Key::O),
+                i.consume_key(cmd, Key::S),
+                i.consume_key(cmd, Key::B),
+                tab,
+            )
+        });
+        if let Some(t) = tab.and_then(|k| Tab::ALL.get(k)) {
+            self.tab = t.0;
+        }
+        if side {
+            self.sidebar_open = !self.sidebar_open;
+        }
+        #[cfg(any(windows, target_os = "macos"))]
+        {
+            if open {
+                if let Some(p) = rfd::FileDialog::new()
+                    .add_filter("Project", &["toml"])
+                    .pick_file()
+                {
+                    self.load(p);
+                }
+            }
+            if save {
+                if !self.path_text.is_empty() {
+                    self.save(PathBuf::from(self.path_text.clone()));
+                } else if let Some(p) = rfd::FileDialog::new()
+                    .add_filter("Project", &["toml"])
+                    .set_file_name("project.toml")
+                    .save_file()
+                {
+                    self.save(p);
+                }
+            }
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        let _ = (open, save);
     }
 
     fn load(&mut self, path: PathBuf) {
@@ -276,7 +341,7 @@ impl App {
         egui::CollapsingHeader::new("Project").default_open(true).show(ui, |ui| {
             ui.label(egui::RichText::new(&self.project.name).strong());
             ui.horizontal(|ui| {
-                #[cfg(windows)]
+                #[cfg(any(windows, target_os = "macos"))]
                 {
                     if ui.button("Open…").clicked() {
                         if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["toml"]).pick_file() {
@@ -816,14 +881,22 @@ impl eframe::App for App {
             }
             ctx.request_repaint_after(std::time::Duration::from_secs(1));
         }
+        save_screenshots(ctx);
+        self.shortcuts(ctx);
         let now = ctx.input(|i| i.time);
         self.poll_worker();
         if let Some(n) = &mut self.selftest {
             if !self.results.is_empty() {
                 *n += 1;
                 let step = (*n / 8) as usize;
-                if let Some((t, _)) = Tab::ALL.get(step) {
+                if let Some((t, label)) = Tab::ALL.get(step) {
                     self.tab = *t;
+                    // ACD_UI_SHOT_DIR=<dir>: save a PNG of every tab (CI screenshots, docs).
+                    if *n % 8 == 6 && std::env::var_os("ACD_UI_SHOT_DIR").is_some() {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(
+                            egui::UserData::new(label.to_lowercase().replace(' ', "-")),
+                        ));
+                    }
                     ctx.request_repaint();
                 } else {
                     eprintln!(
@@ -859,6 +932,8 @@ impl eframe::App for App {
         let p = theme::pal(ctx);
         let mut jump = None;
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
+        let mut suggested: Option<(Project, String)> = None;
+        let mut eta_apply: Option<f64> = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
             let k = ((now - self.tab_since) / TAB_FADE_S).clamp(0.0, 1.0);
@@ -919,9 +994,23 @@ impl eframe::App for App {
                             if let Some(polar) = self.tools.take_cfd_polar() {
                                 cfd_apply = Some(polar);
                             }
+                            if let Some(a) = self.tools.take_suggested_project() {
+                                suggested = Some(a);
+                            }
+                        }
+                        Tab::Propeller => {
+                            tab_prop::show(&mut self.prop, ui, &c);
+                            if let Some(e) = self.prop.take_eta() {
+                                eta_apply = Some(e);
+                            }
                         }
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
-                        Tab::Requirements => tab_requirements::show(&mut self.requirements, ui, &c),
+                        Tab::Requirements => {
+                            if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
+                                self.status = format!("Constraint '{name}' is in the Editor under Constraints.");
+                                jump = Some(Tab::Editor);
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -930,6 +1019,23 @@ impl eframe::App for App {
         if let Some(t) = jump {
             self.goto(t, now);
         }
+        if let Some((p, msg)) = suggested {
+            self.project = p;
+            self.status = msg;
+            self.dirty = true;
+        }
+        if let Some(e) = eta_apply {
+            if let acd_core::propulsion::Propulsion::Propeller { eta, .. } =
+                &mut self.project.propulsion
+            {
+                *eta = (e * 1000.0).round() / 1000.0;
+                self.status = format!(
+                    "Propeller efficiency set to {:.3} from the propeller design",
+                    *eta
+                );
+                self.dirty = true;
+            }
+        }
         if let Some(polar) = cfd_apply {
             self.status = format!(
                 "CFD polar applied: CD0 {:.4}, K1 {:.3}",
@@ -937,6 +1043,48 @@ impl eframe::App for App {
             );
             self.project.aero_cfd = Some(polar);
             self.dirty = true;
+        }
+    }
+}
+
+/// Write screenshots requested with `ViewportCommand::Screenshot` to `$ACD_UI_SHOT_DIR/<name>.png`.
+fn save_screenshots(ctx: &egui::Context) {
+    let Some(dir) = std::env::var_os("ACD_UI_SHOT_DIR") else {
+        return;
+    };
+    let shots: Vec<(String, std::sync::Arc<egui::ColorImage>)> = ctx.input(|i| {
+        i.events
+            .iter()
+            .filter_map(|e| match e {
+                egui::Event::Screenshot {
+                    image, user_data, ..
+                } => {
+                    let name = user_data
+                        .data
+                        .as_ref()
+                        .and_then(|d| d.downcast_ref::<String>().cloned())
+                        .unwrap_or_else(|| "shot".into());
+                    Some((name, image.clone()))
+                }
+                _ => None,
+            })
+            .collect()
+    });
+    for (name, img) in shots {
+        let dir = PathBuf::from(&dir);
+        let _ = std::fs::create_dir_all(&dir);
+        let rgba: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
+        if let Ok(f) = std::fs::File::create(dir.join(format!("{name}.png"))) {
+            let mut enc = png::Encoder::new(
+                std::io::BufWriter::new(f),
+                img.width() as u32,
+                img.height() as u32,
+            );
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            if let Ok(mut w) = enc.write_header() {
+                let _ = w.write_image_data(&rgba);
+            }
         }
     }
 }

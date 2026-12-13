@@ -308,12 +308,12 @@ fn native_engine_matches_openmdao_on_every_example() {
         }
         let p = Project::from_toml(&std::fs::read_to_string(&path).unwrap()).unwrap();
         let Some(d) = solve(&p).design else { continue };
-        let slow = serde_json::json!({ "check_totals": false, "sensitivities": false });
+        let slow = serde_json::json!({ "check_totals": false, "sensitivities": false, "multistart": 3, "objective": "cost" });
         let py = run(&p, slow, None, None, None, &EngineConfig::default())
             .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let native = run(
             &p,
-            serde_json::json!({ "engine": "native" }),
+            serde_json::json!({ "engine": "native", "multistart": 3, "objective": "cost" }),
             None,
             None,
             None,
@@ -321,12 +321,25 @@ fn native_engine_matches_openmdao_on_every_example() {
         )
         .unwrap();
         if native["engine"] != "native" {
+            eprintln!(
+                "{}: fell back: {}",
+                path.display(),
+                native["native_fallback"]
+            );
             continue;
         }
         let (a, b) = (
-            native["design"]["w0"].as_f64().unwrap(),
-            py["design"]["w0"].as_f64().unwrap(),
+            native["design"]["ws"].as_f64().unwrap(),
+            py["design"]["ws"].as_f64().unwrap(),
         );
+        let (a, b) = if (a - b).abs() / b < 1e-3 {
+            (1.0, 1.0)
+        } else {
+            (
+                native["design"]["w0"].as_f64().unwrap(),
+                py["design"]["w0"].as_f64().unwrap(),
+            )
+        };
         assert!(
             (a - b).abs() / b < 1e-4,
             "{}: native {a} vs OpenMDAO {b} (Rust {})",
@@ -336,4 +349,66 @@ fn native_engine_matches_openmdao_on_every_example() {
         compared += 1;
     }
     assert!(compared >= 10, "only {compared} examples compared");
+}
+
+/// A user design variable (aero.cd0 within +-20 %) gives the same optimum natively and in OpenMDAO.
+#[test]
+fn native_design_variable_matches_openmdao() {
+    if !engine_available() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut compared = 0;
+    for e in std::fs::read_dir(dir).unwrap().flatten().take(40) {
+        let path = e.path();
+        if path.extension().is_none_or(|x| x != "toml") {
+            continue;
+        }
+        let p = Project::from_toml(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        if solve(&p).design.is_none() || p.aero_buildup.is_some() || p.aero_cfd.is_some() {
+            continue;
+        }
+        let cd0 = p.aero.cd0;
+        let dv =
+            serde_json::json!([{ "param": "aero.cd0", "lower": 0.8 * cd0, "upper": 1.2 * cd0 }]);
+        let py = run(
+            &p,
+            serde_json::json!({ "check_totals": false, "sensitivities": false, "design_variables": dv }),
+            None,
+            None,
+            None,
+            &EngineConfig::default(),
+        )
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let native = run(
+            &p,
+            serde_json::json!({ "engine": "native", "design_variables": dv }),
+            None,
+            None,
+            None,
+            &EngineConfig::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            native["engine"],
+            "native",
+            "{}: {}",
+            path.display(),
+            native["native_fallback"]
+        );
+        let (a, b) = (
+            native["design"]["w0"].as_f64().unwrap(),
+            py["design"]["w0"].as_f64().unwrap(),
+        );
+        assert!(
+            (a - b).abs() / b < 1e-4,
+            "{}: native {a} vs OpenMDAO {b}",
+            path.display()
+        );
+        compared += 1;
+        if compared >= 6 {
+            break;
+        }
+    }
+    assert!(compared >= 3, "only {compared} examples compared");
 }

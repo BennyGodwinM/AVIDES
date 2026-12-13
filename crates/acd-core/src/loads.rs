@@ -11,6 +11,8 @@
 //! This is a preliminary envelope, not a certification loads analysis: the airplane is a rigid
 //! quasi-steady body with a single lift-curve slope.
 
+#![allow(clippy::neg_cmp_op_on_partial_ord)]
+
 use crate::atmosphere::{isa, G0};
 use serde::{Deserialize, Serialize};
 
@@ -168,7 +170,7 @@ fn ude_ms(profile: GustProfile, alt_m: f64, v: f64, vb: f64, vc: f64, vd: f64) -
 impl LoadsSpec {
     pub fn check(&self) -> Result<(), String> {
         let pos = |name: &str, v: Option<f64>| match v {
-            Some(x) if !(x > 0.0) => Err(format!("[loads] {name} must be positive")),
+            Some(x) if x.is_nan() || x <= 0.0 => Err(format!("[loads] {name} must be positive")),
             _ => Ok(()),
         };
         pos("vc_eas_ms", self.vc_eas_ms)?;
@@ -177,12 +179,12 @@ impl LoadsSpec {
         pos("aspect_ratio", self.aspect_ratio)?;
         pos("negative_clmax_ratio", self.negative_clmax_ratio)?;
         if let Some(n) = self.n_max {
-            if !(n > 1.0) {
+            if n.is_nan() || n <= 1.0 {
                 return Err("[loads] n_max must exceed 1".into());
             }
         }
         if let Some(n) = self.n_min {
-            if !(n < 0.0) {
+            if n.is_nan() || n >= 0.0 {
                 return Err("[loads] n_min must be negative".into());
             }
         }

@@ -10,3 +10,6 @@ docs/_build/
 docs/_generated/*/acd/
 docs/_generated/*/mdo/
 docs/_generated/short/*-out/
+
+# OpenMDAO output folders written next to the running script
+*_out/

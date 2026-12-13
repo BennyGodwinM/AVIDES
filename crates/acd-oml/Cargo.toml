@@ -1,0 +1,12 @@
+[package]
+name = "acd-oml"
+description = "Aircraft layout and outer mold line (OML): from sizing to wing, tail, fuselage, propulsion, gear, balance, 3-view and CAD exports"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acd-core = { path = "../acd-core" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

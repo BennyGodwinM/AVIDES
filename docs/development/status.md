@@ -42,11 +42,28 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Feature | Status |
 |---|---|
 | OpenMDAO optimizer with exact derivatives, KKT, multipliers | {bdg-success}`available` |
-| Native pure-Rust optimizer (`engine = "native"`, no Python): W/S and loading, weight/area/thrust objectives | {bdg-info}`partial` finite-difference gradients; other runs fall back to Python |
+| Native pure-Rust optimizer (`engine = "native"`, no Python): W/S and loading, weight/area/thrust/cost objectives, multistart | {bdg-info}`partial` finite-difference gradients; other runs fall back to Python |
 | Sensitivities, multistart, parametric, Pareto, extra design variables | {bdg-success}`available` |
 | Wing geometry design variables (aspect ratio, sweep, thickness) with Korn wave drag | {bdg-info}`partial` weight scalings flagged for verification |
 | Optimizer in the desktop app | {bdg-success}`available` |
 | Multi-objective trade study (Rust solver) in the app and CLI | {bdg-success}`available` |
+
+## Design analysis beyond sizing
+
+| Feature | Status |
+|---|---|
+| Design-level static stability (`[stability]`: tail volumes, neutral point, static margin, derivatives) | {bdg-success}`available` report only; see [Stability](../workflow/stability.md) |
+| Mission segments: climb, combat, hover, with a preset palette and profile sketch in the editor | {bdg-success}`available` |
+| Vertical-lift sizing (`acd vtol`: helicopters, compound, tiltrotor, tiltwing, lift+cruise, multicopter) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
+| Survivability first look (`[survivability]` RCS and IR) and weapons stores (`[[stores]]`) | {bdg-info}`partial` public sources, report only |
+| Compliance matrix (`acd compliance`, Reports tab) | {bdg-success}`available` |
+| Rotorcraft requirement sets (`acd vtol --requirements`) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
+| Propeller design module with acoustics | {bdg-info}`partial` see [Propeller design](../propeller.md) |
+| OpenMDAO analysis tools (OpenAeroStruct and others) | {bdg-info}`partial` see [Analysis tools](../analysis-tools.md) |
+| PDR and CDR review packages (`acd review`) | {bdg-success}`available` |
+| Requirements traceability sheet in PDF, HTML and Excel reports | {bdg-success}`available` |
+| Model import from AVL, OpenVSP and XFLR5 (`acd import`, app Import button) | {bdg-info}`partial` AVL verified; OpenVSP and XFLR5 experimental |
+| Python scripting API and plugin SDK (`acd_mdo.api`, `acd_mdo.plugins`) | {bdg-success}`available` Python engine only; see [Scripting](../reference/scripting.md) |
 
 ## Interfaces and output
 
@@ -60,6 +77,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | LaTeX and Markdown reports of a project | {bdg-warning}`planned` |
 | External tools: CalculiX, MYSTRAN | {bdg-info}`partial` partly verified formats |
 | External tools: ASWING, DUST, MBDyn | {bdg-info}`partial` template decks only |
+| External tools: AVL and XFOIL (bundled in the Windows installer), OpenVSP | {bdg-info}`partial` OpenVSP script not yet run against the program |
 | External tool: SU2 with Gmsh (CFD polar and surrogate) | {bdg-info}`partial` mesh half verified |
 | Auto-update from GitHub Releases (`acd update`, UI check at startup) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |

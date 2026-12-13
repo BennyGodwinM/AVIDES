@@ -308,6 +308,44 @@ fn military_html(p: &Project, s: &Solution) -> String {
     h
 }
 
+/// "Engine" section: the selected catalog engine and its scale factor.
+fn engine_html(e: &crate::engine_catalog::EngineReport) -> String {
+    let mut h = String::from("<h2>Engine (catalog, rubber-scaled)</h2><table>");
+    let mut row = |k: &str, v: String| {
+        let _ = write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(k), esc(&v));
+    };
+    row("Engine", format!("{} ({})", e.name, e.manufacturer));
+    row("Scale factor", format!("{:.3}", e.scale_factor));
+    row(
+        "Required per engine",
+        format!("{:.1} {} x {}", e.required_rating, e.rating_unit, e.engines),
+    );
+    row(
+        "Catalog rating",
+        format!(
+            "{:.1} {} ({})",
+            e.reference_rating, e.rating_unit, e.rating_basis
+        ),
+    );
+    row(
+        "Scaled mass",
+        format!(
+            "{:.0} kg (catalog {:.0} kg)",
+            e.mass_kg, e.reference_mass_kg
+        ),
+    );
+    if let (Some(l), Some(d)) = (e.length_m, e.diameter_m) {
+        row("Scaled length x diameter", format!("{l:.2} m x {d:.2} m"));
+    }
+    row("SFC", format!("{:.2} {}", e.sfc, e.sfc_unit));
+    row("Source", e.source.clone());
+    h.push_str("</table>");
+    for n in &e.notes {
+        let _ = write!(h, "<p>{}</p>", esc(n));
+    }
+    h
+}
+
 /// "Static stability" section: tail sizing, neutral point, static margin, derivatives, checks.
 fn stability_html(s: &crate::stability::StabilityReport) -> String {
     let mut h = String::from("<h2>Static stability (design level)</h2><table>");
@@ -373,6 +411,9 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
             if let Some(st) = &s.stability {
                 h.push_str(&stability_html(st));
             }
+            if let Some(e) = &s.engine {
+                h.push_str(&engine_html(e));
+            }
             h.push_str("<h2>Mission</h2><table><tr><th>Segment</th><th>Wf/Wi</th><th>L/D</th></tr>");
             for sg in &d.sized.mission.segments {
                 let _ = write!(h, "<tr><td>{}</td><td>{:.4}</td><td>{}</td></tr>", esc(&sg.name), sg.fraction, sg.l_over_d.map_or("-".into(), |v| format!("{v:.1}")));
@@ -392,18 +433,20 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
         }
     }
     h.push_str(&military_html(p, s));
-    let trace = crate::requirements::trace(p);
-    if !trace.is_empty() {
-        h.push_str("<h2>Requirements traceability</h2><table><tr><th>Constraint</th><th>Requirement</th><th>Source</th><th>Basis</th></tr>");
-        for t in &trace {
-            let req = if t.requirement.is_empty() {
-                t.kind.replace('_', " ")
+    let rows = crate::compliance::matrix(p, s);
+    if !rows.is_empty() {
+        let (met, total) = crate::compliance::tally(&rows);
+        let _ = write!(h, "<h2>Compliance matrix</h2><p>{met} of {total} requirements met at the design point.</p><table><tr><th>Requirement</th><th>Source</th><th>Basis</th><th>Required</th><th>Provided</th><th>Margin</th><th>Status</th></tr>");
+        for r in &rows {
+            let name = if r.requirement.is_empty() {
+                r.constraint.clone()
             } else {
-                t.requirement.clone()
+                format!("{} ({})", r.constraint, r.requirement)
             };
-            let _ = write!(h, "<tr><td>{}</td><td style='text-align:left'>{}</td><td style='text-align:left'>{}</td><td style='text-align:left'>{}</td></tr>", esc(&t.constraint), esc(&req), esc(&t.source), t.basis);
+            let fmt = |v: Option<f64>| v.map(|v| format!("{v:.3}")).unwrap_or_else(|| "-".into());
+            let _ = write!(h, "<tr><td style='text-align:left'>{}</td><td style='text-align:left'>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>", esc(&name), esc(&r.source), r.basis, fmt(r.required), fmt(r.provided), crate::compliance::margin_text(r.margin), r.status.label());
         }
-        h.push_str("</table><p><i>Basis: spec = value printed in the cited specification; derived = restated from spec values; program = defined by the program; regulation = named in the constraint; user = no citation.</i></p>");
+        h.push_str("</table><p><i>Required and provided are thrust or power loading (or W/S in N/m2 for wing-loading limits). Margin is provided over required. Basis: spec = value printed in the cited specification; derived = restated from spec values; program = defined by the program; regulation = named in the constraint; user = no citation.</i></p>");
     }
     h
 }

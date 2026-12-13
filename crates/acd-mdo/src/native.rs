@@ -7,7 +7,7 @@
 //! about 1e-10); the optimizer is `acd_opt::slsqp`.
 //!
 //! [`unsupported`] says why a run needs the Python engine instead (extra design variables,
-//! Pareto and parametric studies, multistart, cost objective, other optimizers).
+//! Pareto and parametric studies, other optimizers).
 
 use crate::MdoError;
 use acd_core::atmosphere::G0;
@@ -39,10 +39,9 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
         _ => true,
     };
     for (k, why) in [
-        ("design_variables", "extra design variables"),
         ("pareto", "Pareto studies"),
         ("parametric", "parametric studies"),
-        ("multistart", "multistart"),
+        ("cost", "cost options passed outside the project"),
         ("geometry", "geometry variables"),
         ("ws_bounds", "custom wing-loading bounds"),
         ("loading_bounds", "custom loading bounds"),
@@ -51,18 +50,15 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
             return Some(format!("{why} still need the Python engine"));
         }
     }
+    if let Err(why) = parse_dvs(p, opts) {
+        return Some(why);
+    }
     if let Some(opt) = o.get("optimizer").and_then(Value::as_str) {
         if opt != "SLSQP" {
             return Some(format!("optimizer {opt} needs the Python engine"));
         }
     }
-    match weights(p, opts) {
-        Ok(w) if w.iter().any(|(k, _)| *k == "cost") => {
-            Some("the cost objective needs the Python engine".into())
-        }
-        Ok(_) => None,
-        Err(e) => Some(e),
-    }
+    weights(p, opts).err()
 }
 
 fn weights(p: &Project, opts: &Value) -> Result<Vec<(&'static str, f64)>, String> {
@@ -95,6 +91,70 @@ fn weights(p: &Project, opts: &Value) -> Result<Vec<(&'static str, f64)>, String
     Ok(out)
 }
 
+/// A user design variable: a numeric project parameter (SI) between `lo` and `hi`.
+#[derive(Clone, Debug)]
+struct Dv {
+    path: String,
+    lo: f64,
+    hi: f64,
+    start: f64,
+}
+
+fn json_slot<'a>(v: &'a mut Value, path: &str) -> Option<&'a mut Value> {
+    let mut cur = v;
+    for t in path.split('.') {
+        cur = match t.parse::<usize>() {
+            Ok(i) if cur.is_array() => cur.get_mut(i)?,
+            _ => cur.get_mut(t)?,
+        };
+    }
+    Some(cur)
+}
+
+fn parse_dvs(p: &Project, opts: &Value) -> Result<Vec<Dv>, String> {
+    let Some(list) = opts.get("design_variables").and_then(Value::as_array) else {
+        return Ok(vec![]);
+    };
+    let mut base = serde_json::to_value(p).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for d in list {
+        let path = d
+            .get("param")
+            .and_then(Value::as_str)
+            .ok_or("design variable without a param")?;
+        let (lo, hi) = (
+            d.get("lower").and_then(Value::as_f64),
+            d.get("upper").and_then(Value::as_f64),
+        );
+        let (Some(lo), Some(hi)) = (lo, hi) else {
+            return Err(format!(
+                "design variable '{path}': bounds with units need the Python engine"
+            ));
+        };
+        if lo >= hi {
+            return Err(format!("design variable '{path}' needs lower < upper"));
+        }
+        let start = json_slot(&mut base, path)
+            .and_then(|v| v.as_f64())
+            .ok_or_else(|| format!("design variable '{path}' is not a numeric Rust project field (geometry and derived parameters need the Python engine)"))?;
+        out.push(Dv {
+            path: path.to_string(),
+            lo,
+            hi,
+            start: start.clamp(lo, hi),
+        });
+    }
+    Ok(out)
+}
+
+fn apply_dvs(p: &Project, dvs: &[Dv], z: &[f64]) -> Option<Project> {
+    let mut v = serde_json::to_value(p).ok()?;
+    for (d, t) in dvs.iter().zip(z) {
+        *json_slot(&mut v, &d.path)? = serde_json::json!(d.lo + t * (d.hi - d.lo));
+    }
+    serde_json::from_value(v).ok()
+}
+
 struct Sizing<'a> {
     p: &'a Project,
     res: acd_core::project::Resolved,
@@ -104,6 +164,35 @@ struct Sizing<'a> {
     ws_hi: f64,
     ws_cap: f64,
     n_g: usize,
+    dvs: Vec<Dv>,
+    cost_in: acd_core::cost::CostInputs,
+    vmax: f64,
+    mmax: f64,
+    propeller: bool,
+}
+
+impl<'a> Sizing<'a> {
+    fn build(p: &'a Project, w: Vec<(&'static str, f64)>) -> Result<Sizing<'a>, MdoError> {
+        let res = p.resolve();
+        let (ws_cap, _) = max_wing_loading(p.method, &res.constraints, &res.aero, &p.propulsion);
+        Ok(Sizing {
+            p,
+            res,
+            w,
+            refs: vec![],
+            loading_ref: 1.0,
+            ws_hi: p.sweep.ws_max.0.min(ws_cap).max(p.sweep.ws_min.0 * 1.0001),
+            ws_cap,
+            n_g: 0,
+            dvs: vec![],
+            cost_in: p
+                .cost_inputs()
+                .map_err(|e| MdoError::Options(e.to_string()))?,
+            vmax: acd_core::cost::max_speed_kmh(&p.constraints),
+            mmax: acd_core::cost::max_mach(&p.constraints),
+            propeller: p.propulsion.is_propeller(),
+        })
+    }
 }
 
 struct Point {
@@ -186,6 +275,17 @@ impl Sizing<'_> {
                 "empty_weight" => s.empty,
                 "fuel_weight" => s.fuel,
                 "wing_area" => s.w0 * G0 / ws,
+                "cost" => {
+                    acd_core::cost::estimate(
+                        &self.cost_in,
+                        s.empty,
+                        self.vmax,
+                        self.mmax,
+                        loading * s.w0 * G0,
+                        self.propeller,
+                    )
+                    .per_aircraft
+                }
                 _ => loading * s.w0 * G0,
             })
             .collect()
@@ -201,7 +301,28 @@ impl Sizing<'_> {
     }
 
     fn eval_all(&self, x: &[f64]) -> Vec<f64> {
-        let pt = self.point(x[0], x[1]);
+        if self.dvs.is_empty() {
+            return self.eval_xy(x[0], x[1]);
+        }
+        let bad = || {
+            let mut v = vec![10.0];
+            v.extend(vec![1.0; self.n_g]);
+            v
+        };
+        let Some(p2) = apply_dvs(self.p, &self.dvs, &x[2..]) else {
+            return bad();
+        };
+        let Ok(mut inner) = Sizing::build(&p2, self.w.clone()) else {
+            return bad();
+        };
+        inner.refs = self.refs.clone();
+        inner.loading_ref = self.loading_ref;
+        inner.n_g = self.n_g;
+        inner.eval_xy(x[0], x[1])
+    }
+
+    fn eval_xy(&self, ws: f64, loading: f64) -> Vec<f64> {
+        let pt = self.point(ws, loading);
         let f = if pt.ok { self.blend(&pt.values) } else { 10.0 };
         let mut v = vec![f];
         v.extend(pt.margins);
@@ -211,16 +332,18 @@ impl Sizing<'_> {
 
 impl Problem for Sizing<'_> {
     fn n(&self) -> usize {
-        2
+        2 + self.dvs.len()
     }
     fn n_ineq(&self) -> usize {
         self.n_g
     }
     fn bounds(&self) -> (Vec<f64>, Vec<f64>) {
-        (
-            vec![self.p.sweep.ws_min.0, 0.01 * self.loading_ref],
-            vec![self.ws_hi, 20.0 * self.loading_ref],
-        )
+        let k = self.dvs.len();
+        let mut lo = vec![self.p.sweep.ws_min.0, 0.01 * self.loading_ref];
+        let mut hi = vec![self.ws_hi, 20.0 * self.loading_ref];
+        lo.extend(vec![0.0; k]);
+        hi.extend(vec![1.0; k]);
+        (lo, hi)
     }
     fn eval(&mut self, x: &[f64]) -> Eval {
         let v = self.eval_all(x);
@@ -253,25 +376,21 @@ pub fn run_native(
     }
     let t0 = Instant::now();
     let w = weights(p, opts).map_err(MdoError::Options)?;
-    let res = p.resolve();
-    let (ws_cap, cap_driver) =
-        max_wing_loading(p.method, &res.constraints, &res.aero, &p.propulsion);
-    let (lo, hi) = (
-        p.sweep.ws_min.0,
-        p.sweep.ws_max.0.min(ws_cap).max(p.sweep.ws_min.0 * 1.0001),
-    );
-    let mut prob = Sizing {
-        p,
-        res,
-        w,
-        refs: vec![],
-        loading_ref: 1.0,
-        ws_hi: hi,
-        ws_cap,
-        n_g: 0,
-    };
+    let dvs = parse_dvs(p, opts).map_err(MdoError::Options)?;
+    let t_start: Vec<f64> = dvs
+        .iter()
+        .map(|d| (d.start - d.lo) / (d.hi - d.lo))
+        .collect();
+    let p0 = apply_dvs(p, &dvs, &t_start).ok_or_else(|| {
+        MdoError::Options("could not apply the design variables to the project".into())
+    })?;
+    let p = &p0;
+    let mut prob = Sizing::build(p, w)?;
+    prob.dvs = dvs.clone();
+    let (lo, hi) = (p.sweep.ws_min.0, prob.ws_hi);
     // Starting point: best sized design on the constraint envelope (200-point scan).
     let mut best: Option<(f64, f64, f64)> = None;
+    let mut scan: Vec<(f64, f64)> = Vec::new();
     let mut first: Option<Vec<f64>> = None;
     let blend_raw = |pr: &Sizing, vals: &[f64], refs: &[f64]| -> f64 {
         pr.w.iter()
@@ -307,6 +426,7 @@ pub fn run_native(
             .get_or_insert_with(|| vals.iter().map(|v| v.abs().max(1e-12)).collect())
             .clone();
         let f = blend_raw(&prob, &vals, &refs);
+        scan.push((ws, req));
         if best.is_none_or(|(_, _, bf)| f < bf) {
             best = Some((ws, req, f));
         }
@@ -334,15 +454,56 @@ pub fn run_native(
         verbose: false,
     };
     let mut cancelled = false;
-    let out = minimize_with(&mut prob, &[ws0, l0], &options, &mut |it, x, f, v| {
-        let keep = progress.as_mut().is_none_or(|cb| cb(it, f, x[0], x[1]));
-        let _ = v;
-        cancelled |= !keep;
-        keep
-    });
-    if cancelled {
-        return Err(MdoError::Cancelled);
+    // The main start, then `multistart` more spread along the feasible envelope.
+    let extra = opts.get("multistart").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let mut starts = vec![(ws0, l0)];
+    for k in 0..extra.min(scan.len().saturating_sub(1)) {
+        let i = (k * 2 + 1) * scan.len() / (2 * extra.min(scan.len()));
+        starts.push(scan[i.min(scan.len() - 1)]);
     }
+    let mut best_out: Option<acd_opt::Outcome> = None;
+    let mut starts_run = 0;
+    for (w, l) in starts {
+        let mut x0 = vec![w, l];
+        x0.extend(&t_start);
+        let o = minimize_with(&mut prob, &x0, &options, &mut |it, x, f, _| {
+            let keep = progress.as_mut().is_none_or(|cb| cb(it, f, x[0], x[1]));
+            cancelled |= !keep;
+            keep
+        });
+        if cancelled {
+            return Err(MdoError::Cancelled);
+        }
+        starts_run += 1;
+        let better = match &best_out {
+            None => true,
+            Some(b) => (o.violation < 1e-6) && (b.violation >= 1e-6 || o.f < b.f),
+        };
+        if better {
+            best_out = Some(o);
+        }
+    }
+    let out = best_out.expect("at least one start");
+    // Report on the project with the optimal design variables applied.
+    let p_final = apply_dvs(p, &dvs, &out.x[2..])
+        .ok_or_else(|| MdoError::Engine("could not apply the optimal design variables".into()))?;
+    let p = &p_final;
+    let mut fin = Sizing::build(p, prob.w.clone())?;
+    fin.refs = prob.refs.clone();
+    fin.loading_ref = prob.loading_ref;
+    let prob = fin;
+    let cap_driver = max_wing_loading(
+        p.method,
+        &prob.res.constraints,
+        &prob.res.aero,
+        &p.propulsion,
+    )
+    .1;
+    let dv_out: Vec<Value> = dvs
+        .iter()
+        .zip(&out.x[2..])
+        .map(|(d, t)| json!({"param": d.path, "value": d.lo + t * (d.hi - d.lo), "lower": d.lo, "upper": d.hi, "at_bound": *t < 1e-6 || *t > 1.0 - 1e-6}))
+        .collect();
     let (ws, loading) = (out.x[0], out.x[1]);
     let (s, per) = prob
         .raw(ws, loading)
@@ -392,7 +553,9 @@ pub fn run_native(
         "design": design,
         "objective": {"blend": objective, "values": prob.w.iter().zip(&vals).map(|((k, w), v)| json!({"name": k, "weight": w, "value": v})).collect::<Vec<_>>()},
         "active": active,
+        "design_variables": dv_out,
         "iterations": out.iterations,
+        "starts": starts_run,
         "evaluations": out.n_eval,
         "history": out.history,
         "seconds": secs,
