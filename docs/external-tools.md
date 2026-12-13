@@ -1,5 +1,7 @@
 # External analysis tools
 
+macOS: tools are looked up in the app bundle (`Contents/Resources/tools`), then PATH, `/opt/homebrew/bin` and `/usr/local/bin`.
+
 The `acd-tools` crate lets the app drive higher-fidelity programs that you install yourself.
 Nothing is bundled and nothing runs automatically: every run is an explicit call
 (`acd tools run ...`, or `JobManager::submit` from the UI). Each run gets its own work
