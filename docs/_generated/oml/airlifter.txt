@@ -1,0 +1,57 @@
+Wing
+  Area                                    88.608  m2
+  Span                                    28.240  m
+  Aspect ratio                             9.000  -
+  Taper ratio                              0.307  -
+  Quarter-chord sweep                     26.500  deg
+  Leading-edge sweep                      29.137  deg
+  Mean t/c                                 0.110  -
+  Root chord                               4.800  m
+  Tip chord                                1.476  m
+  MAC                                      3.430  m
+  Twist (tip)                             -3.000  deg
+  Dihedral                                 5.000  deg
+  Drag-divergence Mach (Korn)              0.741  -
+  Root LE position                        19.473  m
+Tail
+  Horizontal tail area                    14.387  m2
+  Vertical tail area                      10.660  m2
+  Horizontal volume coefficient            1.000  -
+  Vertical volume coefficient              0.089  -
+  Tail moment arm                         21.127  m
+Fuselage
+  Length                                  46.668  m
+  Max width                                4.765  m
+  Max height                               5.060  m
+  Volume                                 669.548  m3
+Balance
+  Neutral point                           22.495  m
+  Forward CG                              19.786  m
+  Aft CG                                  22.152  m
+  Static margin (aft CG)                  10.005  % MAC
+  Static margin (forward CG)              78.979  % MAC
+Fuel
+  Required volume                         13.509  m3
+  Wing tank capacity                       9.575  m3
+  In fuselage                              3.934  m3
+Gear
+  Wheelbase                               21.510  m
+  Track                                    4.739  m
+  Strut height                             4.040  m
+  Nose load (aft CG)                       8.000  %
+  Tipback margin                          24.872  deg
+  Overturn angle                          59.728  deg
+
+Centre-of-gravity cases (static margin and CG as % of wing MAC)
+  case                mass kg   x_cg m      SM    %MAC
+  Operating empty       25842    20.18   0.675   -73.9
+  Empty + crew          26032    20.06   0.710   -77.5
+  Empty + payload       45842    19.79   0.790   -85.4
+  Empty + fuel          36524    22.15   0.100   -16.4
+  Takeoff (full)        56334    21.19   0.379   -44.3
+
+Notes
+  - High-bypass fan 1.59 m (0.0048 sqrt(T), CFM56/CF6/GE90 data).
+  - Overall: length 47.30 m, span 28.24 m, height 9.55 m.
+  - Subsonic sweep 26.5 deg: smallest value that puts the Korn drag-divergence Mach (kappa 0.87, t/c 0.110, CL 0.67) at 0.74.
+  - Section: NACA 6411 mean (root 0.127, tip 0.093), design section cl 0.84.

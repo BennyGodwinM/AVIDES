@@ -13,6 +13,7 @@ sizing
 weights
 layouts
 vertical-lift
+oml
 optimization
 methods
 verification
@@ -35,6 +36,7 @@ assumptions, the page says which one ACD implements today and which are
 | [Sizing](sizing.md) | The weight closure and the design-point search |
 | [Weight models](weights.md) | Simple, Raymer and Roskam empty weight |
 | [Layouts and lift systems](layouts.md) | Canard, tandem, flying wing, BWB, twin boom, STOL and VTOL |
+| [Layout and outer mold line](oml.md) | From the sizing result to wing, tails, fuselage, engines, gear, balance and area rule |
 | [Optimization](optimization.md) | OpenMDAO, exact derivatives, KKT, multipliers, sensitivities, Pareto |
 | [Methods and perspectives](methods.md) | Mattingly, Torenbeek and Loftin / Scholz overlays; what the other books add |
 | [Verification](verification.md) | How each model is tested and against what |
