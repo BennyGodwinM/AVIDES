@@ -8,6 +8,7 @@ mod tab_diagram;
 mod tab_editor;
 mod tab_explain;
 mod tab_fleet;
+mod tab_learn;
 mod tab_loads;
 mod tab_mdo;
 mod tab_oml;
@@ -75,6 +76,7 @@ enum Tab {
     Overview,
     Editor,
     Requirements,
+    Learn,
     Diagram,
     Surface,
     Buildup,
@@ -96,6 +98,7 @@ impl Tab {
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
+        (Tab::Learn, "Learn"),
         (Tab::Diagram, "Diagram"),
         (Tab::Surface, "3D surface"),
         (Tab::Buildup, "Buildup"),
@@ -183,6 +186,7 @@ struct App {
     overview: tab_overview::State,
     editor: tab_editor::State,
     help: help::State,
+    learn: tab_learn::State,
     dark: bool,
     /// No saved or forced theme: track the system light/dark appearance.
     follow_system: bool,
@@ -307,6 +311,7 @@ impl App {
             overview: Default::default(),
             editor: Default::default(),
             help: Default::default(),
+            learn: Default::default(),
             dark,
             follow_system,
             #[cfg(target_os = "macos")]
@@ -898,6 +903,31 @@ impl App {
 }
 
 impl App {
+    fn learn_action(&mut self, a: tab_learn::Action, now: f64) {
+        use tab_learn::{Action, Goto};
+        match a {
+            Action::Goto(g) => {
+                let t = match g {
+                    Goto::Overview => Tab::Overview,
+                    Goto::Editor => Tab::Editor,
+                    Goto::Diagram => Tab::Diagram,
+                    Goto::Optimizer => Tab::Optimizer,
+                    Goto::Report => Tab::Report,
+                };
+                self.goto(t, now);
+            }
+            Action::Open(id) => match acd_core::learn::find(&id).map(|e| (e.load_project(), e)) {
+                Some((Ok(p), e)) => {
+                    self.path_text.clear();
+                    self.set_project(p, format!("Opened worked example: {}", e.title));
+                    self.goto(Tab::Diagram, now);
+                }
+                Some((Err(m), _)) => self.status = format!("Could not open example: {m}"),
+                None => self.status = format!("Unknown example {id}"),
+            },
+        }
+    }
+
     fn goto(&mut self, t: Tab, now: f64) {
         if t != self.tab {
             self.tab = t;
@@ -1380,6 +1410,17 @@ impl eframe::App for App {
             ctx.request_repaint_after(std::time::Duration::from_millis(130));
         }
         help::show_guide(ctx, &mut self.help);
+        let here = match self.tab {
+            Tab::Overview => Some(tab_learn::Goto::Overview),
+            Tab::Editor => Some(tab_learn::Goto::Editor),
+            Tab::Diagram => Some(tab_learn::Goto::Diagram),
+            Tab::Optimizer => Some(tab_learn::Goto::Optimizer),
+            Tab::Report => Some(tab_learn::Goto::Report),
+            _ => None,
+        };
+        if let Some(a) = tab_learn::show_tutorial(ctx, &mut self.learn, here) {
+            self.learn_action(a, now);
+        }
         self.top_bar(ctx);
         let (clicked, strip) = self.tab_strip(ctx);
         if let Some(t) = clicked {
@@ -1397,6 +1438,7 @@ impl eframe::App for App {
 
         let p = theme::pal(ctx);
         let mut jump = None;
+        let mut learn_req = None;
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
         let mut oml_apply: Option<Option<toml::Value>> = None;
         let mut suggested: Option<(Project, String)> = None;
@@ -1411,7 +1453,7 @@ impl eframe::App for App {
                 ui.set_opacity((0.25 + 0.75 * theme::ease_out_cubic(k)) as f32);
                 ctx.request_repaint();
             }
-            if self.results.is_empty() && self.tab != Tab::Overview {
+            if self.results.is_empty() && self.tab != Tab::Overview && self.tab != Tab::Learn {
                 let w = ui.available_width();
                 theme::skeleton(ui, vec2(w, 40.0));
                 theme::skeleton(ui, vec2(w, (ui.available_height() - 20.0).max(80.0)));
@@ -1438,6 +1480,9 @@ impl eframe::App for App {
                     if tab_editor::show(&mut self.editor, ui, &mut self.project, self.units) {
                         self.dirty = true;
                     }
+                }
+                Tab::Learn => {
+                    learn_req = tab_learn::show(&mut self.learn, ui);
                 }
                 Tab::Diagram => self.diagram_tab(ui),
                 Tab::Surface => {
@@ -1497,6 +1542,9 @@ impl eframe::App for App {
         });
         if let Some(t) = jump {
             self.goto(t, now);
+        }
+        if let Some(a) = learn_req {
+            self.learn_action(a, now);
         }
         if let Some(tab_versions::Action::Restore { project, label }) = versions_action {
             self.set_project(*project, format!("Restored version \"{label}\""));
@@ -1628,6 +1676,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "editor" => StartArg::Tab(Tab::Editor),
         "requirements" => StartArg::Tab(Tab::Requirements),
         "diagram" => StartArg::Tab(Tab::Diagram),
+        "learn" => StartArg::Tab(Tab::Learn),
         p => StartArg::Project(PathBuf::from(p)),
     }
 }

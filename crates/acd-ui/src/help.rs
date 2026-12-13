@@ -14,6 +14,11 @@ use eframe::egui::{self, Color32, RichText};
 const REPO_DOCS: &str = "https://github.com/BennyGodwinM/AVIDES/blob/main/docs/";
 const FADE: f32 = 0.12;
 
+/// Per-user config folder (shared with the tour marker and the Learn tab's progress file).
+pub fn config_dir() -> Option<std::path::PathBuf> {
+    tour::config_dir()
+}
+
 /// Look up a topic by key.
 pub fn topic(key: &str) -> Option<&'static Topic> {
     TOPICS.iter().find(|t| t.key == key)

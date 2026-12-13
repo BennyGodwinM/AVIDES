@@ -1,0 +1,35 @@
+id = "mattingly-aaf-supercruise"
+title = "Air-to-air fighter: supercruise constraint"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed. (AIAA, 2002)"
+chapter = "Chapter 2, Constraint Analysis, Sec. 2.4.1 (AAF example)"
+pages = "pp. 44-51"
+given = [
+  "Mach 1.5 at 30 000 ft, no afterburner, beta = 0.78",
+  "CD0 = 0.028, K1 = 0.27 (supersonic polar), CL max 2.0",
+  "Throttle ratio 1.07, dry low-bypass turbofan lapse (Eq. 2.54b)",
+]
+published = "Required T_SL/W_TO of 2.90, 0.986 and 0.614 at W_TO/S = 20, 60 and 100 lbf/ft2 (table, p. 51)."
+look_at = "Open the Diagram tab: the supercruise curve falls steeply with wing loading because induced drag dominates at low W/S. Change the throttle ratio in the Editor and see how the curve moves; the book's p. 45 matrix does the same."
+project = "mattingly-aaf-supercruise.project.toml"
+
+[[check]]
+label = "T/W at W/S = 20 psf"
+kind = "required_loading"
+constraint = "Supercruise 1.5 M at 30 kft"
+ws_psf = 20.0
+book = 2.90
+tol = 0.01
+[[check]]
+label = "T/W at W/S = 60 psf"
+kind = "required_loading"
+constraint = "Supercruise 1.5 M at 30 kft"
+ws_psf = 60.0
+book = 0.986
+tol = 0.01
+[[check]]
+label = "T/W at W/S = 100 psf"
+kind = "required_loading"
+constraint = "Supercruise 1.5 M at 30 kft"
+ws_psf = 100.0
+book = 0.614
+tol = 0.01
