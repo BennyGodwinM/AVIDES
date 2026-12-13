@@ -1,0 +1,102 @@
+# Propeller BEMT validation
+
+`acd_prop::bemt::solve` was compared with wind-tunnel measurements of two small fixed-pitch
+propellers from the UIUC Propeller Data Site (Brandt, Deters, Ananda, Dantsker and Selig, Vol. 1,
+<https://m-selig.ae.illinois.edu/props/propDB.html>). The comparison lives in
+`crates/acd-prop/tests/validation.rs`; data and sources are in `crates/acd-prop/data/validation/`
+(see its README). Run `cargo test -p acd-prop --release --test validation -- --nocapture` to
+reprint the tables.
+
+## Setup
+
+- Geometry: UIUC `*-geom.txt` (r/R, c/R, beta). Two blades, hub radius 0.15 R, t/c = 0.10 (not
+  given in the files), no pitch offset.
+- Section polar: `ParametricPolar` tuned once, from published low-Reynolds-number thin cambered
+  airfoil behaviour, before looking at the results: a0 = 5.5/rad, alpha0 = -4 deg, cl_max = 1.1,
+  cd0 = 0.020 at Re = 1e5 (exponent -0.3), k = 0.02. Section Re is 3e4 to 1.2e5, far below the
+  default Clark-Y-like polar (Re 5e5, cd0 0.0095). The polar was not adjusted to improve the match.
+- Conditions: ISA sea level (rho 1.225), rpm taken from the file name (nominal; the test rpm
+  varies by about 1 percent along each sweep). 40 elements.
+- Measured data are UIUC's published CT, CP, eta (they already apply
+  their blockage corrections).
+
+## Results
+
+### APC Sport 10x6, 5021 rpm
+
+```
+     J  CT_meas  CT_bemt    err%  CP_meas  CP_bemt    err%   eta_m   eta_b    err%
+ 0.114   0.1087   0.0793   -27.0   0.0516   0.0371   -28.1   0.239   0.244     2.0
+ 0.143   0.1067   0.0799   -25.1   0.0518   0.0382   -26.3   0.294   0.299     1.9
+ 0.172   0.1052   0.0804   -23.5   0.0518   0.0393   -24.2   0.348   0.352     1.2
+ 0.199   0.1028   0.0801   -22.1   0.0520   0.0401   -22.9   0.394   0.398     1.0
+ 0.231   0.0998   0.0794   -20.4   0.0523   0.0409   -21.8   0.441   0.449     1.7
+ 0.262   0.0969   0.0783   -19.2   0.0526   0.0415   -21.0   0.482   0.494     2.4
+ 0.290   0.0939   0.0769   -18.1   0.0527   0.0420   -20.3   0.516   0.531     2.9
+ 0.319   0.0908   0.0747   -17.7   0.0527   0.0421   -20.1   0.549   0.566     3.1
+ 0.345   0.0874   0.0734   -16.0   0.0525   0.0425   -19.1   0.574   0.596     3.8
+ 0.372   0.0836   0.0733   -12.3   0.0521   0.0436   -16.4   0.598   0.626     4.7
+ 0.399   0.0793   0.0697   -12.2   0.0513   0.0429   -16.4   0.616   0.648     5.2
+ 0.437   0.0716   0.0639   -10.7   0.0493   0.0414   -16.1   0.635   0.675     6.4
+ 0.461   0.0664   0.0603    -9.2   0.0475   0.0403   -15.2   0.645   0.690     6.9
+ 0.489   0.0596   0.0559    -6.2   0.0448   0.0388   -13.3   0.651   0.704     8.1
+ 0.515   0.0539   0.0518    -4.0   0.0425   0.0374   -12.1   0.654   0.714     9.1
+ 0.548   0.0464   0.0464     0.1   0.0389   0.0352    -9.4   0.654   0.722    10.4
+ 0.576   0.0402   0.0418     4.1   0.0356   0.0332    -6.6   0.651   0.725    11.4
+```
+
+### APC Sport 14x13, 2998 rpm
+
+```
+     J  CT_meas  CT_bemt    err%  CP_meas  CP_bemt    err%   eta_m   eta_b    err%
+ 0.206   0.1133   0.0487   -57.0   0.0758   0.0375   -50.5   0.308   0.267   -13.2
+ 0.241   0.1139   0.0511   -55.2   0.0749   0.0385   -48.6   0.367   0.320   -12.9
+ 0.277   0.1137   0.0550   -51.6   0.0751   0.0404   -46.2   0.419   0.378    -9.9
+ 0.310   0.1133   0.0598   -47.2   0.0751   0.0430   -42.7   0.468   0.431    -8.0
+ 0.346   0.1118   0.0651   -41.8   0.0754   0.0465   -38.3   0.514   0.484    -5.8
+ 0.381   0.1098   0.0695   -36.7   0.0760   0.0499   -34.4   0.551   0.531    -3.7
+ 0.412   0.1075   0.0729   -32.2   0.0764   0.0528   -30.9   0.580   0.569    -1.9
+ 0.452   0.1051   0.0756   -28.0   0.0767   0.0559   -27.1   0.619   0.612    -1.2
+ 0.485   0.1018   0.0769   -24.5   0.0766   0.0579   -24.4   0.645   0.644    -0.2
+ 0.520   0.0976   0.0777   -20.4   0.0765   0.0599   -21.7   0.663   0.674     1.7
+ 0.553   0.0928   0.0779   -16.1   0.0756   0.0615   -18.6   0.679   0.700     3.1
+ 0.587   0.0878   0.0773   -12.0   0.0744   0.0627   -15.8   0.693   0.724     4.4
+ 0.617   0.0833   0.0767    -7.9   0.0731   0.0637   -12.9   0.703   0.743     5.7
+ 0.650   0.0772   0.0758    -1.8   0.0708   0.0648    -8.5   0.709   0.760     7.3
+ 0.681   0.0713   0.0718     0.7   0.0682   0.0633    -7.1   0.712   0.772     8.4
+```
+
+## Error summary
+
+| Case | Region | max abs CT error | max abs CP error | max abs eta error |
+|---|---|---|---|---|
+| APC Sport 10x6, 5021 rpm | J >= 0.4 | 10.7 % | 16.1 % | 11.4 % (all J) |
+| APC Sport 10x6 | J < 0.3 | up to 27 % low | up to 28 % low | within 3 % |
+| APC Sport 14x13, 2998 rpm | J >= 0.55 | 16.1 % | 18.6 % | 8.4 % (J >= 0.4) |
+| APC Sport 14x13 | J < 0.3 | up to 57 % low | up to 51 % low | up to 13 % low |
+
+The test asserts: 10x6 CT < 15 %, CP < 20 %, eta < 14 %; 14x13 (J >= 0.55) CT and CP < 20 %,
+eta < 10 %; and that the low-J under-prediction is bounded (27 and 57 percent) and has the expected
+sign. Tolerances sit just above the observed errors, they were not tuned.
+
+## Findings and limitations
+
+- Thrust and power are under-predicted at low J (high loading), and the error grows with pitch:
+  10x6 about -25 %, 14x13 about -55 % near J = 0.2. Efficiency is much less affected because CT and
+  CP are low by similar fractions. At high J (towards the thrust-zero point) CT agrees to a few
+  percent and CP is 7 to 12 percent low; predicted peak efficiency is 5 to 10 points high, as
+  expected from missing losses (hub/spinner, tip and body interference, Re effects on the thick
+  inboard sections, which are cambered plates rather than airfoils).
+- A sensitivity sweep printed by the test shows the low-J error is dominated by cl_max: raising it
+  from 1.1 to 1.8 drops low-J CT error to 3 % (10x6) and 2 % (14x13) but pushes high-J error to
+  11 to 14 %. This is consistent with the known absence of rotational stall delay (Du-Selig,
+  Corrigan) in a 2D-polar BEMT: inboard sections on a rotating blade carry lift well beyond the 2D
+  cl_max. A cl_max of 1.1 is an honest 2D value, so the default was left alone.
+- Two APC Sport propellers only. No general-aviation propeller is included: no redistributable
+  GA data set with geometry and a polar was found within this task; NACA TR 640 / TR 530 style
+  Hamilton Standard tables would be the next addition. The 10x6 and 14x13 data are model-scale
+  (Re << 1e6), so Mach and compressibility paths are not exercised at all.
+- Static thrust (J = 0) is not compared (UIUC static files give CT, CP versus rpm only; the 10x6
+  static CT of about 0.11 could be added but the solver is in the same stalled regime).
+- The polar is a generic model, not measured sections. Absolute agreement is therefore a statement
+  about the whole model (polar plus BEMT), not about the BEMT alone.
