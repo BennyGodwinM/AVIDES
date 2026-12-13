@@ -16,9 +16,9 @@ To rebuild the LaTeX source yourself: `sphinx-build -b latex docs docs/_build/la
 ## macOS
 
 Download `acd-<version>-macos-arm64.dmg` (Apple silicon: M1 and later) or `acd-<version>-macos-x64.dmg`
-(Intel) from the [releases page](https://github.com/BennyGodwinM/Constraint-Optimization/releases), open it
+(Intel) from the [releases page](https://github.com/BennyGodwinM/AVIDES/releases), open it
 and drag **AVIDES** onto the Applications shortcut. macOS 11 or later. The app includes
-its own Python and OpenMDAO runtime, so nothing else needs installing.
+its own Python and OpenMDAO runtime, so nothing else needs installing. Double-clicking a `.avides` project file in Finder opens it in AVIDES.
 
 Builds are not notarized unless the project has Apple signing credentials configured. If macOS says the app
 cannot be opened because the developer cannot be verified, right-click (or Control-click) the app in
