@@ -63,6 +63,8 @@ PYTHONPATH="$DEST/engine" "$PY" -m acd_mdo --version
 # and test suites only add size. The interpreter, and the pip module, stay.
 find "$DEST/runtime/bin" -type f ! -name 'python*' ! -name 'pip*' -delete 2>/dev/null || true
 find "$DEST/runtime/bin" -type f -name 'pip*' -delete 2>/dev/null || true
+# Dangling symlinks (to the launchers just removed) would make codesign reject the bundle.
+find "$DEST" -type l ! -exec test -e {} \; -print -delete
 find "$DEST" -type d -name __pycache__ -prune -exec rm -rf {} +
 find "$DEST" -type f -name '*.whl' -delete
 PYTHONPATH="$DEST/engine" "$PY" -m acd_mdo --version >/dev/null
