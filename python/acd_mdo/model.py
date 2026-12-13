@@ -15,6 +15,7 @@ Margins are written so that ``g <= 0`` is feasible:
   linear in ``loading``, which keeps trust-region and interior-point methods well behaved)
 * ``g_wing_loading[j] = ws / ws_max_j - 1``         (stall, landing)
 * ``g_check[k] = ws / ws_max_k - 1``         (selected design checks, ``[mdo.check_constraints]``; only when on)
+* ``g_stab[k]``: selected stability checks (``1 - value / lower`` and ``value / upper - 1``, two rows per check)
 * ``g_aux[k]``: smooth physical-reachability conditions (CL below CLmax, rotation distance
   shorter than the field, positive thrust lapse). The Rust engine reports these as
   "impossible"; the optimizer needs them as constraints instead.
@@ -49,7 +50,12 @@ def wing_loading_constraints(p: dict) -> list[int]:
 
 def check_labels(p: dict) -> list[str]:
     """Row labels of the selected design checks (the same labels the native engine reports)."""
-    return [f"carrier: {n}" for n, _ in ph.check_ws_limits(p, ph.effective_aero(p))]
+    return [n for n, _ in ph.check_ws_limits(p, ph.effective_aero(p))]
+
+
+def stability_labels(p: dict) -> list[str]:
+    """Row labels of the selected stability checks (two rows per check: lower and upper bound)."""
+    return ph.stability_row_labels(p)
 
 
 def aux_labels(p: dict) -> list[tuple[int, str]]:
@@ -154,6 +160,29 @@ class ConstraintComp(_ParamComp):
             lim = ph.check_ws_limits(p, aero)
             outputs["ws_max_check"] = [w for _, w in lim]
             outputs["g_check"] = [ws / w - 1.0 for _, w in lim]
+
+
+class StabilityComp(_ParamComp):
+    """Static margin and tail volume margins of the sized design (``[mdo.check_constraints]``, section stability).
+
+    Inputs are the design wing loading, the sized masses and the wing geometry; the wing area is ``W0 g / (W/S)``.
+    """
+
+    def initialize(self):
+        super().initialize()
+        self.options["prefixes"] = ("masses.", "geometry.")
+
+    def setup(self):
+        self._labels = stability_labels(self.options["project"])
+        for name in ("ws", "w0", "empty", "fuel"):
+            self.add_input(name, val=3000.0 if name == "ws" else 1000.0)
+        self._declare_params()
+        self.add_output("g_stab", val=np.zeros(len(self._labels)))
+        self.declare_partials("*", "*", method="cs")
+
+    def compute(self, inputs, outputs):
+        p = self._project(inputs)
+        outputs["g_stab"] = ph.stability_check_margins(p, inputs["ws"][0], inputs["w0"][0], inputs["empty"][0], inputs["fuel"][0])
 
 
 class MissionComp(_ParamComp):
@@ -267,6 +296,8 @@ class SizingGroup(om.Group):
         self.add_subsystem("constraints", ConstraintComp(project=p, loading_ref=self.options["loading_ref"]), promotes=["*"])
         self.add_subsystem("mission", MissionComp(project=p), promotes=["*"])
         self.add_subsystem("weights", WeightComp(project=p), promotes=["*"])
+        if stability_labels(p):
+            self.add_subsystem("stability", StabilityComp(project=p), promotes=["*"])
         w = self.options["weights"]
         obj = ObjectiveComp(weights=w, refs=self.options["refs"])
         self.add_subsystem("objective_comp", obj, promotes_outputs=["objective"])

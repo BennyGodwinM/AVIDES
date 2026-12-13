@@ -44,6 +44,7 @@ from .model import (
     aux_labels,
     check_labels,
     objective_weights,
+    stability_labels,
     thrust_constraints,
     wing_loading_constraints,
 )
@@ -282,6 +283,7 @@ def build(p: dict, o: dict, start: dict, extra_constraints: dict | None = None) 
         ("g_wing_loading", len(wing_loading_constraints(p))),
         ("g_aux", len(aux_labels(p))),
         ("g_check", len(check_labels(p))),
+        ("g_stab", len(stability_labels(p))),
     ):
         if n:
             m.add_constraint(name, upper=0.0)
@@ -429,6 +431,8 @@ def max_violation(prob: om.Problem, p: dict) -> float:
         v = max(v, float(np.max(_vec(prob, "g_aux"))))
     if check_labels(p):
         v = max(v, float(np.max(_vec(prob, "g_check"))))
+    if stability_labels(p):
+        v = max(v, float(np.max(_vec(prob, "g_stab"))))
     v = max(v, ph.DENOM_MIN * 1.001 - _val(prob, "denominator"))
     return max(v, 0.0)
 
@@ -448,6 +452,8 @@ def _constraint_rows(p: dict, prob: om.Problem):
         rows.append((f"{p['constraints'][i]['name']} [{lab.replace('_', ' ')}]", "reachability", "g_aux", k, 1.0, _vec(prob, "g_aux")[k]))
     for k, lab in enumerate(check_labels(p)):
         rows.append((lab, "check", "g_check", k, 1.0, _vec(prob, "g_check")[k]))
+    for k, lab in enumerate(stability_labels(p)):
+        rows.append((lab, "check", "g_stab", k, 1.0, _vec(prob, "g_stab")[k]))
     d = _val(prob, "denominator")
     rows.append(("weight closure", "closure", "denominator", 0, -1.0, (ph.DENOM_MIN * 1.001 - d)))
     return rows
@@ -546,6 +552,10 @@ def analyse(p: dict, o: dict, prob: om.Problem, start: dict) -> dict:
             if e["name"] == lab and e["kind"] == "check":
                 e["ws_max"] = float(_vec(prob, "ws_max_check")[k])
                 e["margin_percent"] = -100.0 * e["g"] / (1.0 + e["g"])
+    for lab in stability_labels(p):
+        for e in table:
+            if e["name"] == lab and e["kind"] == "check":
+                e["margin_percent"] = -100.0 * e["g"]  # relative margin of `value / bound - 1`, no W/S ceiling
 
     feas = max_violation(prob, p)
     comp = float(max((abs(lam[i] * rows_g) for i, rows_g in enumerate([r[5] for r in active])), default=0.0))
@@ -602,6 +612,8 @@ def derivative_check(prob: om.Problem, p: dict) -> dict:
         of.append("g_wing_loading")
     if check_labels(p):
         of.append("g_check")
+    if stability_labels(p):
+        of.append("g_stab")
     with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
         warnings.simplefilter("ignore")
         data = prob.check_totals(of=of, method="fd", form="central", step=1e-6, step_calc="rel_avg", out_stream=None, compact_print=True)
@@ -897,7 +909,7 @@ def run(p: dict, raw_options: dict | None = None, reference: dict | None = None)
     if raw_options and raw_options.get("cost") is not None:
         p = {**p, "cost": normalise_cost(raw_options["cost"])}
     if raw_options and raw_options.get("check_constraints") is not None:
-        cc = normalise_check_constraints(raw_options["check_constraints"], p.get("carrier"))
+        cc = normalise_check_constraints(raw_options["check_constraints"], p.get("carrier"), p.get("stability"), p.get("balance"), p.get("solar"))
         if cc:
             p = {**p, "check_constraints": cc}
     o = resolve_options(p, raw_options or {})

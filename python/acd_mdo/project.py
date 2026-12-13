@@ -654,6 +654,12 @@ def normalise(raw: dict) -> dict:
         p["uncertainty"] = raw["uncertainty"]  # raw table; typed and validated by acd_mdo.robust
     if raw.get("carrier") is not None:
         p["carrier"] = carrier_inputs(raw["carrier"])  # only the inputs of the W/S-only checks (see [mdo.check_constraints])
+    if raw.get("stability") is not None:
+        p["stability"] = stability_inputs(raw["stability"])  # only what the stability checks of [mdo.check_constraints] read
+    if raw.get("balance") is not None:
+        p["balance"] = balance_inputs(raw["balance"])  # the CG range (most aft load state) of the same checks
+    if raw.get("solar") is not None:
+        p["solar"] = solar_inputs(raw["solar"])  # the cruise point of the solar cruise-CL check
     return p
 
 
@@ -1023,20 +1029,137 @@ def carrier_inputs(raw) -> dict:
     return c
 
 
-CHECK_SECTIONS = ("carrier",)
+STABILITY_CLASSES = (
+    "sailplane",
+    "homebuilt",
+    "ga_single",
+    "ga_twin",
+    "agricultural",
+    "twin_turboprop",
+    "flying_boat",
+    "jet_trainer",
+    "jet_fighter",
+    "military_cargo",
+    "jet_transport",
+)
+
+
+def stability_inputs(raw) -> dict:
+    """The ``[stability]`` inputs the static margin and tail volume checks read, with the Rust defaults.
+
+    Mirrors the fields of ``acd_core::stability::StabilityInputs`` used by ``analyse`` for the neutral
+    point, static margin and tail volumes, and the range check of ``StabilityInputs::check``.
+    """
+    if not isinstance(raw, dict):
+        raise ProjectError("[stability] must be a table")
+    cls = raw.get("class", "ga_single")
+    if cls not in STABILITY_CLASSES:
+        raise ProjectError(f"[stability] class '{cls}' is not one of {', '.join(STABILITY_CLASSES)}")
+    d = {
+        "aspect_ratio": 8.0,
+        "taper": 0.45,
+        "sweep_quarter_deg": 0.0,
+        "mach": 0.2,
+        "htail_volume": 0.0,
+        "vtail_volume": 0.0,
+        "htail_aspect_ratio": 4.0,
+        "tail_sweep_quarter_deg": 10.0,
+        "tail_efficiency": 0.9,
+        "fuselage_length_m": 0.0,
+        "fuselage_diameter_m": 0.0,
+        "tail_arm_fuselage_frac": 0.6,
+        "wing_ac_mac": 0.25,
+        "cg_mac": 0.25,
+    }
+    out = {"class": cls}
+    for k, v in d.items():
+        out[k] = _num("stability", k, raw[k], None) if raw.get(k) is not None else v
+    ok = (
+        out["aspect_ratio"] > 1.0
+        and 0.0 < out["taper"] <= 1.5
+        and out["htail_aspect_ratio"] > 0.5
+        and 0.0 < out["tail_efficiency"] <= 1.2
+        and 0.1 < out["tail_arm_fuselage_frac"] < 1.0
+        and 0.0 <= out["mach"] < 1.0
+        and out["htail_volume"] >= 0.0
+        and out["vtail_volume"] >= 0.0
+        and out["fuselage_length_m"] >= 0.0
+        and out["fuselage_diameter_m"] >= 0.0
+    )
+    if not ok:
+        raise ProjectError("[stability] has a value out of range (aspect ratios, taper, efficiency, arm fraction, Mach, control surface ratios)")
+    return out
+
+
+def balance_inputs(raw) -> dict:
+    """The ``[balance]`` items that place the most aft CG: stations (m), masses (kg) and pool fractions."""
+    if not isinstance(raw, dict):
+        raise ProjectError("[balance] must be a table")
+
+    def items(kind, mass_ok):
+        out = []
+        for it in raw.get(kind) or []:
+            if not isinstance(it, dict):
+                raise ProjectError(f"[[balance.{kind}]] items must be tables")
+            frac, mass = it.get("fraction"), it.get("mass")
+            if (frac is None) == (mass is None) or (mass is not None and not mass_ok):
+                raise ProjectError(f"[[balance.{kind}]] `{it.get('name', '')}`: give a fraction" + (" or a mass" if mass_ok else ""))
+            if (it.get("station") is None) == (it.get("mac_frac") is None):
+                raise ProjectError(f"[[balance.{kind}]] `{it.get('name', '')}`: give a station or a mac_frac")
+            out.append(
+                {
+                    "fraction": None if frac is None else float(frac),
+                    "mass": None if mass is None else _num("balance", "mass", mass, "mass"),
+                    "station": None if it.get("station") is None else _num("balance", "station", it["station"], "length"),
+                    "mac_frac": None if it.get("mac_frac") is None else float(it["mac_frac"]),
+                }
+            )
+        return out
+
+    out = {
+        "mac_le_station": _num("balance", "mac_le_station", raw["mac_le_station"], "length") if raw.get("mac_le_station") is not None else 0.0,
+        "mac": _num("balance", "mac", raw["mac"], "length") if raw.get("mac") is not None else 0.0,
+        "landing_fuel_fraction": float(raw.get("landing_fuel_fraction") or 0.0),
+        "empty": items("empty", False),
+        "crew": items("crew", True),
+        "payload": items("payload", True),
+        "fuel_tank": items("fuel_tank", False),
+    }
+    if not out["empty"]:
+        raise ProjectError("[balance] needs at least one [[balance.empty]] group with a fraction of the empty weight")
+    return out
+
+
+def solar_inputs(raw) -> dict:
+    """The ``[solar]`` inputs of the cruise-CL check: cruise altitude and speed, and whether the mass or area is overridden."""
+    if not isinstance(raw, dict):
+        raise ProjectError("[solar] must be a table")
+    return {
+        "altitude": _num("solar", "altitude", raw["altitude"], "length") if raw.get("altitude") is not None else 0.0,
+        "speed": _num("solar", "speed", raw["speed"], "speed") if raw.get("speed") is not None else 0.0,
+        "mass_given": raw.get("mass") is not None,
+        "area_given": raw.get("wing_area_m2") is not None,
+    }
+
+
+CHECK_SECTIONS = ("carrier", "stability", "solar")
 CARRIER_WS_CHECKS = (
     "Wing loading over Eq. 5.10 limit",
     "Approach sink rate",
     "Engaging speed over arresting gear limit",
 )
+STABILITY_CHECKS = ("Static margin at this CG", "Horizontal tail volume coefficient", "Vertical tail volume coefficient")
+SOLAR_CHECKS = ("Cruise CL over 0.9 CLmax",)
+CHECK_OF_SECTION = {"carrier": CARRIER_WS_CHECKS, "stability": STABILITY_CHECKS, "solar": SOLAR_CHECKS}
 
 
-def normalise_check_constraints(raw, carrier) -> dict | None:
+def normalise_check_constraints(raw, carrier, stability=None, balance=None, solar=None) -> dict | None:
     """Design checks used as optimizer constraints (``[mdo.check_constraints]``), or ``None`` when off.
 
-    Mirrors ``with_checks`` in ``crates/acd-mdo/src/native.rs``. ``carrier`` is the project's normalised
-    ``[carrier]`` inputs (``carrier_inputs``). The result carries the selected check names and those
-    inputs in SI, so the physics needs no unit parsing.
+    Mirrors ``with_checks`` in ``crates/acd-mdo/src/native.rs`` (same errors, same order). ``carrier``,
+    ``stability``, ``balance`` and ``solar`` are the project's normalised tables (``carrier_inputs``,
+    ``stability_inputs``, ``balance_inputs``, ``solar_inputs``), ``None`` when absent. The result carries the
+    selected check names and those inputs in SI, so the physics needs no unit parsing.
     """
     if raw is None:
         return None
@@ -1054,20 +1177,44 @@ def normalise_check_constraints(raw, carrier) -> dict | None:
             raise ProjectError(f"[mdo.check_constraints] {key} must be a list of strings")
         return v
 
-    for sec in names("sections", ["carrier"]):
+    sections = names("sections", ["carrier"])
+    for sec in sections:
         if sec not in CHECK_SECTIONS:
             raise ProjectError(f"[mdo.check_constraints] section '{sec}' cannot be a constraint (constrainable: {', '.join(CHECK_SECTIONS)})")
-    if not isinstance(carrier, dict):
-        raise ProjectError("[mdo.check_constraints] selects section 'carrier' but the project has no [carrier] table")
-    c = carrier
-    available = [n for n, _ in _carrier_limits(c, 1.0, 1.0)]
+    tables = {"carrier": carrier, "stability": stability, "solar": solar}
+    for sec in CHECK_SECTIONS:
+        if sec in sections and not isinstance(tables[sec], dict):
+            raise ProjectError(f"[mdo.check_constraints] selects section '{sec}' but the project has no [{sec}] table")
+    available = []
+    if "carrier" in sections:
+        available += [n for n, _ in _carrier_limits(carrier, 1.0, 1.0)]
+    if "stability" in sections:
+        available += list(STABILITY_CHECKS)
+    if "solar" in sections and not (solar["mass_given"] or solar["area_given"]) and solar["speed"] > 0.0:
+        available += list(SOLAR_CHECKS)
     chosen = names("checks", available)
+    every = [n for sec in CHECK_SECTIONS for n in CHECK_OF_SECTION[sec]]
     for n in chosen:
-        if n not in CARRIER_WS_CHECKS:
-            raise ProjectError(f"[mdo.check_constraints] unknown check '{n}' (choose from: {', '.join(CARRIER_WS_CHECKS)})")
+        sec = next((s for s in CHECK_SECTIONS if n in CHECK_OF_SECTION[s]), None)
+        if sec is None:
+            raise ProjectError(f"[mdo.check_constraints] unknown check '{n}' (choose from: {', '.join(every)})")
+        if sec not in sections:
+            raise ProjectError(f"[mdo.check_constraints] check '{n}' belongs to section '{sec}', which is not in sections")
         if n not in available:
-            raise ProjectError(f"[mdo.check_constraints] check '{n}' has no limit with this [carrier] table (a needed input is missing)")
-    return {"checks": list(chosen), "carrier": dict(c)}
+            if sec == "solar":
+                raise ProjectError(
+                    f"[mdo.check_constraints] check '{n}' has no limit with this [solar] table (mass and wing_area_m2 must be unset: the check follows the sized W/S)"
+                )
+            raise ProjectError(f"[mdo.check_constraints] check '{n}' has no limit with this [{sec}] table (a needed input is missing)")
+    if any(n in STABILITY_CHECKS for n in chosen) and balance is not None and not balance["fuel_tank"]:
+        raise ProjectError("[mdo.check_constraints] [balance] needs at least one [[balance.fuel_tank]] to place the most aft CG")
+    out = {"checks": list(chosen), "carrier": dict(carrier) if carrier else None}
+    if any(n in STABILITY_CHECKS for n in chosen):
+        out["stability"] = dict(stability)
+        out["balance"] = balance
+    if any(n in SOLAR_CHECKS for n in chosen):
+        out["solar"] = dict(solar)
+    return out
 
 
 def _carrier_limits(c: dict, cl_to, cl_land) -> list[tuple[str, object]]:

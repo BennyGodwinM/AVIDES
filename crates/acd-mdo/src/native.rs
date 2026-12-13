@@ -116,7 +116,7 @@ fn with_geometry(p: &Project, opts: &Value) -> Result<Project, String> {
 /// Mirrors `normalise_check_constraints` in the Python engine.
 fn with_checks(p: &Project, opts: &Value) -> Result<Project, String> {
     let Some(raw) = opts.get("check_constraints").filter(|v| !v.is_null()) else {
-        return Ok(p.clone());
+        return without_checks(p);
     };
     let Some(raw) = raw.as_object() else {
         return Err("[mdo.check_constraints] must be a table".into());
@@ -136,7 +136,7 @@ fn with_checks(p: &Project, opts: &Value) -> Result<Project, String> {
             .ok_or("[mdo.check_constraints] enabled must be true or false")?,
     };
     if !enabled {
-        return Ok(p.clone());
+        return without_checks(p);
     }
     let strings = |k: &str| -> Result<Option<Vec<String>>, String> {
         match raw.get(k) {
@@ -156,35 +156,77 @@ fn with_checks(p: &Project, opts: &Value) -> Result<Project, String> {
         }
     };
     let sections = strings("sections")?.unwrap_or_else(|| vec!["carrier".into()]);
-    if let Some(s) = sections.iter().find(|s| s.as_str() != "carrier") {
+    if let Some(s) = sections
+        .iter()
+        .find(|s| !CHECK_SECTIONS.contains(&s.as_str()))
+    {
         return Err(format!(
-            "[mdo.check_constraints] section '{s}' cannot be a constraint (constrainable: carrier)"
+            "[mdo.check_constraints] section '{s}' cannot be a constraint (constrainable: {})",
+            CHECK_SECTIONS.join(", ")
         ));
     }
-    let Some(c) = &p.carrier else {
-        return Err("[mdo.check_constraints] selects section 'carrier' but the project has no [carrier] table".into());
+    let has = |s: &str| sections.iter().any(|x| x == s);
+    let missing = |s: &str, present: bool| {
+        if has(s) && !present {
+            Err(format!(
+                "[mdo.check_constraints] selects section '{s}' but the project has no [{s}] table"
+            ))
+        } else {
+            Ok(())
+        }
     };
-    let available: Vec<&str> = acd_core::carrier::ws_limits(c, 1.0, 1.0)
-        .into_iter()
-        .map(|(n, _)| n)
-        .collect();
+    missing("carrier", p.carrier.is_some())?;
+    missing("stability", p.stability.is_some())?;
+    missing("solar", p.solar.is_some())?;
+    // Checks each selected section offers with this project's tables.
+    let mut available: Vec<&str> = vec![];
+    if let (true, Some(c)) = (has("carrier"), &p.carrier) {
+        available.extend(
+            acd_core::carrier::ws_limits(c, 1.0, 1.0)
+                .into_iter()
+                .map(|(n, _)| n),
+        );
+    }
+    if has("stability") {
+        available.extend(acd_core::stability::CHECK_NAMES);
+    }
+    if let (true, Some(s)) = (has("solar"), &p.solar) {
+        available.extend(
+            acd_core::solar::ws_limits(s, 1.0)
+                .into_iter()
+                .map(|(n, _)| n),
+        );
+    }
     let chosen = match strings("checks")? {
         Some(list) => {
             for n in &list {
-                if !acd_core::carrier::WS_CHECK_NAMES.contains(&n.as_str()) {
+                let Some(sec) = check_section(n) else {
                     return Err(format!(
                         "[mdo.check_constraints] unknown check '{n}' (choose from: {})",
-                        acd_core::carrier::WS_CHECK_NAMES.join(", ")
+                        all_check_names().join(", ")
                     ));
+                };
+                if !has(sec) {
+                    return Err(format!("[mdo.check_constraints] check '{n}' belongs to section '{sec}', which is not in sections"));
                 }
                 if !available.contains(&n.as_str()) {
-                    return Err(format!("[mdo.check_constraints] check '{n}' has no limit with this [carrier] table (a needed input is missing)"));
+                    return Err(match sec {
+                        "solar" => format!("[mdo.check_constraints] check '{n}' has no limit with this [solar] table (mass and wing_area_m2 must be unset: the check follows the sized W/S)"),
+                        _ => format!("[mdo.check_constraints] check '{n}' has no limit with this [{sec}] table (a needed input is missing)"),
+                    });
                 }
             }
             list
         }
         None => available.iter().map(|n| n.to_string()).collect(),
     };
+    if chosen.iter().any(|n| check_section(n) == Some("stability")) {
+        if let Some(b) = &p.balance {
+            if b.fuel_tank.is_empty() {
+                return Err("[mdo.check_constraints] [balance] needs at least one [[balance.fuel_tank]] to place the most aft CG".into());
+            }
+        }
+    }
     let mut j = serde_json::to_value(p).map_err(|e| e.to_string())?;
     if !j["mdo"].is_object() {
         j["mdo"] = json!({});
@@ -193,22 +235,90 @@ fn with_checks(p: &Project, opts: &Value) -> Result<Project, String> {
     serde_json::from_value(j).map_err(|e| e.to_string())
 }
 
-/// `(check name, largest W/S)` of the selected checks at the lift coefficients of `aero`.
-fn check_limits(p: &Project, aero: &acd_core::constraints::Aero) -> Vec<(String, f64)> {
-    let Some(sel) = p
-        .mdo
+/// `p` with no selected checks. The `[mdo.check_constraints]` table of the project file is copied
+/// into `mdo`, where its `checks` list would otherwise read as a selection although the section is off.
+fn without_checks(p: &Project) -> Result<Project, String> {
+    let mut j = serde_json::to_value(p).map_err(|e| e.to_string())?;
+    if let Some(m) = j["mdo"].as_object_mut() {
+        m.remove("check_constraints");
+    }
+    serde_json::from_value(j).map_err(|e| e.to_string())
+}
+
+/// Sections whose checks can be constraints, in the order their rows are listed.
+const CHECK_SECTIONS: [&str; 3] = ["carrier", "stability", "solar"];
+
+/// Section a check name belongs to.
+fn check_section(n: &str) -> Option<&'static str> {
+    if acd_core::carrier::WS_CHECK_NAMES.contains(&n) {
+        Some("carrier")
+    } else if acd_core::stability::CHECK_NAMES.contains(&n) {
+        Some("stability")
+    } else if acd_core::solar::WS_CHECK_NAMES.contains(&n) {
+        Some("solar")
+    } else {
+        None
+    }
+}
+
+fn all_check_names() -> Vec<&'static str> {
+    let mut v: Vec<&'static str> = acd_core::carrier::WS_CHECK_NAMES.to_vec();
+    v.extend(acd_core::stability::CHECK_NAMES);
+    v.extend(acd_core::solar::WS_CHECK_NAMES);
+    v
+}
+
+/// Selected check names stored by [`with_checks`].
+fn selected_checks(p: &Project) -> Vec<String> {
+    p.mdo
         .as_ref()
         .and_then(|m| m.get("check_constraints"))
         .and_then(|c| c.get("checks"))
         .and_then(|c| c.as_array())
-    else {
-        return vec![];
-    };
-    let Some(c) = &p.carrier else { return vec![] };
-    acd_core::carrier::ws_limits(c, aero.cl_max_takeoff, aero.cl_max_landing)
-        .into_iter()
-        .filter(|(n, _)| sel.iter().any(|v| v.as_str() == Some(n)))
-        .map(|(n, w)| (n.to_string(), w))
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// `(row label, largest W/S)` of the selected checks at the lift coefficients of `aero`: the
+/// W/S ceilings first (`ws_max` is `Some`), then one row per bound of each stability check
+/// (`None`: its margin needs the sized design, see [`Sizing::stability_margins`]).
+fn check_limits(p: &Project, aero: &acd_core::constraints::Aero) -> Vec<(String, Option<f64>)> {
+    let sel = selected_checks(p);
+    let mut rows: Vec<(String, Option<f64>)> = vec![];
+    if let Some(c) = &p.carrier {
+        rows.extend(
+            acd_core::carrier::ws_limits(c, aero.cl_max_takeoff, aero.cl_max_landing)
+                .into_iter()
+                .filter(|(n, _)| sel.iter().any(|v| v == n))
+                .map(|(n, w)| (format!("carrier: {n}"), Some(w))),
+        );
+    }
+    if let Some(s) = &p.solar {
+        rows.extend(
+            acd_core::solar::ws_limits(s, aero.cl_max_clean)
+                .into_iter()
+                .filter(|(n, _)| sel.iter().any(|v| v == n))
+                .map(|(n, w)| (format!("solar: {n}"), Some(w))),
+        );
+    }
+    rows.extend(
+        acd_core::stability::check_row_labels(&stability_selection(&sel))
+            .into_iter()
+            .map(|l| (format!("stability: {l}"), None)),
+    );
+    rows
+}
+
+/// Selected stability checks in the order of `acd_core::stability::CHECK_NAMES`.
+fn stability_selection(sel: &[String]) -> Vec<String> {
+    acd_core::stability::CHECK_NAMES
+        .iter()
+        .filter(|n| sel.iter().any(|v| v == *n))
+        .map(|n| n.to_string())
         .collect()
 }
 
@@ -485,7 +595,7 @@ struct Sizing<'a> {
     ws_clamp: f64,
     n_g: usize,
     /// Selected design checks as W/S ceilings (`[mdo.check_constraints]`); their margins come last.
-    checks: Vec<(String, f64)>,
+    checks: Vec<(String, Option<f64>)>,
     dvs: Vec<Dv>,
     /// Epsilon constraint for Pareto fronts: objective `.0` (scaled by its reference) must stay below `.1`.
     cap: Option<(usize, f64)>,
@@ -656,13 +766,45 @@ impl Sizing<'_> {
         // Selected design checks, last so the indices above are unchanged: `W/S / ws_max - 1`,
         // the form of the wing-loading cap.
         for (_, ws_max) in &self.checks {
-            margins.push(ws / ws_max - 1.0);
+            if let Some(ws_max) = ws_max {
+                margins.push(ws / ws_max - 1.0);
+            }
+        }
+        // Stability checks need the sized masses; an analysis failure counts as infeasible.
+        let n_stab = self.checks.iter().filter(|(_, w)| w.is_none()).count();
+        if n_stab > 0 {
+            match sized.as_ref().and_then(|s| self.stability_margins(s, ws)) {
+                Some(m) if m.len() == n_stab => margins.extend(m),
+                _ => margins.extend(std::iter::repeat_n(1.0, n_stab)),
+            }
         }
         Point {
             values,
             margins,
             ok,
         }
+    }
+
+    /// Margins of the selected stability checks at the sized design: the tail and CG layout of
+    /// `[stability]` and `[balance]` with the wing area `W0 g / (W/S)`, and the aspect ratio and
+    /// sweep of the design variables when `[mdo.geometry]` moves them
+    /// (`acd_core::stability::check_margins`).
+    fn stability_margins(&self, s: &acd_core::sizing::Sized, ws: f64) -> Option<Vec<f64>> {
+        let p = self.p;
+        let mut st = p.stability.clone()?;
+        if let Some(g) = geometry_of(p) {
+            st.aspect_ratio = g.ar;
+            st.sweep_quarter_deg = g.sweep;
+        }
+        let sel = stability_selection(&selected_checks(p));
+        let m = acd_core::stability::SizedMasses {
+            empty_kg: s.empty,
+            payload_kg: s.payload,
+            fuel_kg: s.fuel,
+            fuel_reserve_factor: p.masses.fuel_reserve_factor,
+            cl_max_landing: self.res.aero.cl_max_landing,
+        };
+        acd_core::stability::check_margins(&st, p.balance.as_ref(), &m, s.w0 * G0 / ws, &sel).ok()
     }
 
     fn objective_values(&self, s: &acd_core::sizing::Sized, ws: f64, loading: f64) -> Vec<f64> {
@@ -1030,7 +1172,9 @@ pub fn run_native(
     let first_check = solved.n_g - solved.checks.len();
     for (c, (name, _)) in solved.checks.iter().enumerate() {
         if out.g[first_check + c] > -1e-6 {
-            active.push(json!({"name": format!("carrier: {name}"), "kind": "check", "multiplier": out.lambda_g[first_check + c]}));
+            active.push(
+                json!({"name": name, "kind": "check", "multiplier": out.lambda_g[first_check + c]}),
+            );
         }
     }
     let feasible = out.violation < 1e-6;
@@ -1432,9 +1576,18 @@ mod tests {
     fn check_constraints_are_validated() {
         let (mut p, _) = carrier_example();
         let bad = |p: &Project, v: Value| with_checks(p, &json!({"check_constraints": v})).err();
-        assert!(bad(&p, json!({"enabled": true, "sections": ["stability"]}))
+        assert!(bad(&p, json!({"enabled": true, "sections": ["balance"]}))
             .unwrap()
-            .contains("cannot be a constraint"));
+            .contains("cannot be a constraint (constrainable: carrier, stability, solar)"));
+        assert!(bad(&p, json!({"enabled": true, "sections": ["solar"]}))
+            .unwrap()
+            .contains("selects section 'solar' but the project has no [solar] table"));
+        assert!(bad(
+            &p,
+            json!({"enabled": true, "checks": ["Static margin at this CG"]})
+        )
+        .unwrap()
+        .contains("belongs to section 'stability', which is not in sections"));
         assert!(bad(&p, json!({"enabled": true, "checks": ["Gear stroke"]}))
             .unwrap()
             .contains("unknown check"));
@@ -1452,5 +1605,110 @@ mod tests {
         assert!(bad(&p, json!({"enabled": true}))
             .unwrap()
             .contains("no [carrier] table"));
+    }
+
+    fn example(name: &str) -> (Project, Value) {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples")
+            .join(name);
+        let text = std::fs::read_to_string(path).unwrap();
+        (
+            Project::from_toml(&text).unwrap(),
+            crate::options_from_toml(&text).unwrap(),
+        )
+    }
+
+    fn row<'a>(r: &'a Value, name: &str) -> &'a Value {
+        r["constraints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == name)
+            .unwrap_or_else(|| panic!("no constraint row {name}"))
+    }
+
+    #[test]
+    fn stability_checks_bind_the_aspect_ratio() {
+        let (p, opts) = example("stability_checks_light.toml");
+        assert!(unsupported(&p, &opts).is_none());
+        let mut off_opts = opts.clone();
+        off_opts["check_constraints"] = json!({"enabled": false});
+        let off = run_native(&p, &off_opts, None).unwrap();
+        let on = run_native(&p, &opts, None).unwrap();
+        assert_eq!(on["status"], "optimal");
+        let checks = on["constraints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|c| c["kind"] == "check")
+            .count();
+        assert_eq!(checks, 6);
+        let sm = row(&on, "stability: Static margin at this CG (upper bound)");
+        assert_eq!(sm["active"], true);
+        assert!(sm["multiplier"].as_f64().unwrap() > 0.0);
+        assert!(sm.get("ws_max").is_none());
+        // The aft-most CG static margin follows the aspect ratio: the optimizer moves it off the
+        // unconstrained design's bound to meet the class band.
+        let ar = |r: &Value| r["design"]["geometry"]["aspect_ratio"].as_f64().unwrap();
+        assert!((ar(&on) - ar(&off)).abs() > 0.5);
+        assert!(off["constraints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|c| c["kind"] != "check"));
+        // The margin is the report's: at the optimum the static margin of the most aft CG equals
+        // the upper end of the class band.
+        let (class_lo, class_hi) = p.stability.as_ref().unwrap().class.static_margin_limits();
+        assert!(class_lo < class_hi);
+        let mut st = p.stability.clone().unwrap();
+        st.aspect_ratio = ar(&on);
+        let area = on["design"]["wing_area"].as_f64().unwrap();
+        let r = acd_core::stability::analyse(&st, area).unwrap();
+        let sized = &on["design"];
+        let ctx = acd_core::balance::BalanceContext {
+            empty_kg: sized["empty"].as_f64().unwrap(),
+            payload_kg: p.masses.payload.0,
+            fuel_kg: sized["fuel"].as_f64().unwrap(),
+            fuel_reserve_factor: p.masses.fuel_reserve_factor,
+            cl_max_landing: p.resolve().aero.cl_max_landing,
+            wing_area: area,
+            stability: Some((&st, &r)),
+        };
+        let sm_aft = acd_core::balance::analyse(p.balance.as_ref().unwrap(), &ctx)
+            .unwrap()
+            .static_margin_aft
+            .unwrap();
+        assert!((sm_aft - class_hi).abs() < 1e-5, "{sm_aft} vs {class_hi}");
+    }
+
+    #[test]
+    fn solar_cruise_cl_ceiling_binds() {
+        let (p, opts) = example("solar_hale_checks.toml");
+        let on = run_native(&p, &opts, None).unwrap();
+        assert_eq!(on["status"], "optimal");
+        let r = row(&on, "solar: Cruise CL over 0.9 CLmax");
+        assert_eq!(r["active"], true);
+        let ws = on["design"]["ws"].as_f64().unwrap();
+        assert!((ws / r["ws_max"].as_f64().unwrap() - 1.0).abs() < 1e-8);
+        // At that wing loading the report check sits on its limit.
+        let aero = p.resolve().aero;
+        let lim = acd_core::solar::ws_limits(p.solar.as_ref().unwrap(), aero.cl_max_clean);
+        assert!((lim[0].1 - ws).abs() < 1e-6 * ws);
+        // An overridden mass or wing area removes the limit (no W/S dependence left).
+        let mut q = p.clone();
+        q.solar.as_mut().unwrap().mass = Some(acd_core::units::Qty(200.0));
+        assert!(acd_core::solar::ws_limits(q.solar.as_ref().unwrap(), 1.4).is_empty());
+        assert!(
+            with_checks(&q, &opts).err().is_none(),
+            "default selection drops the unavailable check"
+        );
+        let e = with_checks(
+            &q,
+            &json!({"check_constraints": {"enabled": true, "sections": ["solar"],
+                "checks": ["Cruise CL over 0.9 CLmax"]}}),
+        )
+        .err()
+        .unwrap();
+        assert!(e.contains("mass and wing_area_m2 must be unset"), "{e}");
     }
 }

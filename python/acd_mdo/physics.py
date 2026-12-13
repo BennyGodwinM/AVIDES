@@ -1251,12 +1251,172 @@ def carrier_ws_limits(c: dict, cl_max_takeoff, cl_max_landing) -> list[tuple[str
     return out
 
 
+def solar_ws_limits(sol: dict, cl_max_clean) -> list[tuple[str, object]]:
+    """Solar checks that are W/S ceilings: ``(name, largest W/S in N/m2)``. Mirrors ``acd_core::solar::ws_limits``.
+
+    ``CL = (W/S) / q <= 0.9 CLmax_clean`` at the cruise altitude and speed, when the mass and wing area of
+    ``[solar]`` are the sized ones (neither overridden).
+    """
+    if sol["mass_given"] or sol["area_given"] or not sol["speed"] > 0.0:
+        return []
+    q = 0.5 * isa(sol["altitude"]).density * sol["speed"] ** 2
+    return [("Cruise CL over 0.9 CLmax", 0.9 * cl_max_clean * q)]
+
+
 def check_ws_limits(p: dict, aero: dict) -> list[tuple[str, object]]:
-    """Selected design checks (``[mdo.check_constraints]``) as W/S ceilings at the lift coefficients of ``aero``."""
+    """Selected W/S-ceiling design checks (``[mdo.check_constraints]``) as ``(row label, largest W/S)``.
+
+    Carrier checks first, then solar, as the native engine lists them; labels carry the section.
+    """
     cc = p.get("check_constraints")
     if not cc:
         return []
-    return [(n, w) for n, w in carrier_ws_limits(cc["carrier"], aero["cl_max_takeoff"], aero["cl_max_landing"]) if n in cc["checks"]]
+    out = []
+    if cc.get("carrier"):
+        out += [(f"carrier: {n}", w) for n, w in carrier_ws_limits(cc["carrier"], aero["cl_max_takeoff"], aero["cl_max_landing"]) if n in cc["checks"]]
+    if cc.get("solar"):
+        out += [(f"solar: {n}", w) for n, w in solar_ws_limits(cc["solar"], aero["cl_max_clean"]) if n in cc["checks"]]
+    return out
+
+
+# Raymer Table 6.4 (horizontal, vertical) tail volume coefficients and the static margin band, as
+# ``acd_core::stability::TailClass::{typical_volumes, static_margin_band}``.
+_TAIL_VOLUMES = {
+    "sailplane": (0.50, 0.02),
+    "homebuilt": (0.50, 0.04),
+    "ga_single": (0.70, 0.04),
+    "ga_twin": (0.80, 0.07),
+    "agricultural": (0.50, 0.04),
+    "twin_turboprop": (0.90, 0.08),
+    "flying_boat": (0.70, 0.06),
+    "jet_trainer": (0.70, 0.06),
+    "jet_fighter": (0.40, 0.09),
+    "military_cargo": (1.00, 0.08),
+    "jet_transport": (1.00, 0.09),
+}
+STABILITY_CHECK_ORDER = ("Static margin at this CG", "Horizontal tail volume coefficient", "Vertical tail volume coefficient")
+
+
+def static_margin_limits(cls: str) -> tuple[float, float]:
+    """``TailClass::static_margin_limits``: the band of the static margin check, lower end at least 0.05."""
+    if cls == "jet_fighter":
+        lo, hi = -0.15, 0.10
+    elif cls in ("jet_transport", "military_cargo", "twin_turboprop"):
+        lo, hi = 0.05, 0.15
+    else:
+        lo, hi = 0.05, 0.25
+    return min(max(lo, 0.05), hi), hi
+
+
+def lift_slope(ar, sweep_deg, mach):
+    """``stability::lift_slope``: Raymer Eq. 12.6 with section efficiency 0.95 (per rad)."""
+    t = np.tan(sweep_deg * (np.pi / 180.0))
+    return 2.0 * np.pi * ar / (2.0 + np.sqrt(4.0 + ar**2 * (1.0 - mach * mach + t * t) / (0.95 * 0.95)))
+
+
+def _aft_cg_mac(b: dict, empty_kg, payload_kg, fuel_kg, reserve_factor, mac):
+    """CG (fraction of MAC) of the most aft load state, as ``balance::analyse`` finds it (``aft_most``).
+
+    States: the bare empty weight, and every payload subset with crew on, fuel at full, 25/50/75 % of the
+    usable fuel burned, reserve left and dry tanks (tanks burn in the listed order).
+    """
+    le = b["mac_le_station"]
+
+    def x_of(it):
+        return it["station"] if it["station"] is not None else le + it["mac_frac"] * mac
+
+    def kg_of(it, pool):
+        if it["fraction"] is not None:
+            return it["fraction"] * pool
+        return it["mass"] if it["mass"] is not None else 0.0
+
+    empty = [(kg_of(i, empty_kg), x_of(i)) for i in b["empty"]]
+    crew = [(kg_of(i, payload_kg), x_of(i)) for i in b["crew"]]
+    pay = [(kg_of(i, payload_kg), x_of(i)) for i in b["payload"]]
+    tanks = [(kg_of(i, fuel_kg), x_of(i)) for i in b["fuel_tank"]]
+    frac = b["landing_fuel_fraction"] if b["landing_fuel_fraction"] > 0.0 else 1.0 - 1.0 / max(reserve_factor, 1.0)
+    burnable = fuel_kg * (1.0 - frac)
+
+    def after(burned):
+        left, out = burned, []
+        for kg, x in tanks:
+            take = left if _re(left) < _re(kg) else kg  # left.min(kg).max(0)
+            if _re(take) < 0.0:
+                take = 0.0 * take
+            left = left - take
+            out.append((kg - take, x))
+        return out
+
+    def cg(parts):
+        m = sum(k for k, _ in parts)
+        return None if _re(m) <= 0.0 else (sum(k * x for k, x in parts) / m - le) / mac
+
+    states = [cg(empty)]
+    np_ = len(pay)
+    for mask in range(1 << np_):
+        sel = [pay[i] for i in range(np_) if mask >> i & 1]
+        for burned in [burnable * f for f in (0.0, 0.25, 0.5, 0.75, 1.0)] + [fuel_kg]:
+            states.append(cg(empty + crew + sel + after(burned)))
+    states = [v for v in states if v is not None]
+    return max(states, key=_re)
+
+
+def stability_check_margins(p: dict, ws, w0, empty, fuel):
+    """Margins of the selected stability checks: ``acd_core::stability::check_margins``.
+
+    Two rows per check (``1 - value / lower`` then ``value / upper - 1``), ``<= 0`` when the report check
+    passes. The wing area is ``W0 g / (W/S)``; aspect ratio and quarter-chord sweep follow ``[mdo.geometry]``
+    when it moves them. Complex-step safe (the most aft CG is chosen on the real parts).
+    """
+    cc = p["check_constraints"]
+    st, bal = cc["stability"], cc.get("balance")
+    geo = p.get("geometry")
+    ar = geo["aspect_ratio"] if geo else st["aspect_ratio"]
+    sweep = geo["sweep"] if geo else st["sweep_quarter_deg"]
+    s = w0 * G0 / ws
+    b = np.sqrt(ar * s)
+    taper = st["taper"]
+    cr = 2.0 * s / (b * (1.0 + taper))
+    mac = 2.0 / 3.0 * cr * (1.0 + taper + taper * taper) / (1.0 + taper)
+    ch0, cv0 = _TAIL_VOLUMES[st["class"]]
+    ch = st["htail_volume"] if st["htail_volume"] > 0.0 else ch0
+    cv = st["vtail_volume"] if st["vtail_volume"] > 0.0 else cv0
+    lf = st["fuselage_length_m"] if st["fuselage_length_m"] > 0.0 else 0.75 * b
+    df = st["fuselage_diameter_m"] if st["fuselage_diameter_m"] > 0.0 else 0.12 * lf
+    arm = st["tail_arm_fuselage_frac"] * lf
+    sh = ch * s * mac / arm
+    a_w = lift_slope(ar, sweep, st["mach"])
+    a_h = lift_slope(st["htail_aspect_ratio"], st["tail_sweep_quarter_deg"], st["mach"])
+    deps = 2.0 * a_w / (np.pi * ar)
+    tail_term = st["tail_efficiency"] * (sh / s) * a_h * (1.0 - deps)
+    a_total = a_w + tail_term
+    v_fus = 0.6 * np.pi / 4.0 * df * df * lf
+    cm_a_fus = 2.0 * 0.9 * v_fus / (s * mac)
+    x_np = (a_w * st["wing_ac_mac"] + tail_term * (0.25 + arm / mac) - cm_a_fus) / a_total
+    cg = st["cg_mac"]
+    if bal is not None:
+        bmac = bal["mac"] if bal["mac"] > 0.0 else mac
+        cg = _aft_cg_mac(bal, empty, p["masses"]["payload"], fuel, p["masses"]["fuel_reserve_factor"], bmac)
+    sm = x_np - cg
+    rows = {
+        "Static margin at this CG": (sm, static_margin_limits(st["class"])),
+        "Horizontal tail volume coefficient": (ch, (0.7 * ch0, 1.3 * ch0)),
+        "Vertical tail volume coefficient": (cv, (0.7 * cv0, 1.3 * cv0)),
+    }
+    out = []
+    for n in STABILITY_CHECK_ORDER:
+        if n in cc["checks"]:
+            v, (lo, hi) = rows[n]
+            out += [1.0 - v / lo, v / hi - 1.0]
+    return out
+
+
+def stability_row_labels(p: dict) -> list[str]:
+    """Row labels of the selected stability checks, as ``stability::check_row_labels`` (native engine labels)."""
+    cc = p.get("check_constraints")
+    if not cc or not cc.get("stability"):
+        return []
+    return [f"stability: {n} ({b} bound)" for n in STABILITY_CHECK_ORDER if n in cc["checks"] for b in ("lower", "upper")]
 
 
 def wing_loading_cap(p: dict) -> tuple[float, str | None]:
