@@ -1,0 +1,234 @@
+{
+ "deadline": "12-20",
+ "tracks": [
+  {
+   "name": "App: UI, theme, requirements, SU2",
+   "prs": [
+    119,
+    111,
+    112,
+    113,
+    114,
+    115,
+    116,
+    110,
+    108,
+    118,
+    117
+   ],
+   "start": "12-10",
+   "build": "12-15",
+   "verify": "12-17",
+   "docs": "12-18",
+   "dep": [],
+   "note": "Black OLED theme in progress",
+   "cap": 70
+  },
+  {
+   "name": "Native Rust optimizer",
+   "prs": [
+    159
+   ],
+   "start": "12-12",
+   "build": "12-15",
+   "verify": "12-16",
+   "docs": "12-17",
+   "dep": [],
+   "note": "Feeds iPad"
+  },
+  {
+   "name": "Logo and icons",
+   "prs": [
+    145
+   ],
+   "start": "12-12",
+   "build": "12-14",
+   "verify": "12-14",
+   "docs": "12-14",
+   "dep": [],
+   "note": "Feeds Mac and iPad icons"
+  },
+  {
+   "name": "Release, CI and notes",
+   "prs": [
+    144,
+    155
+   ],
+   "start": "12-12",
+   "build": "12-14",
+   "verify": "12-14",
+   "docs": "12-14",
+   "dep": [],
+   "note": ""
+  },
+  {
+   "name": "User guides",
+   "prs": [
+    136,
+    141
+   ],
+   "start": "12-12",
+   "build": "12-19",
+   "verify": "12-19",
+   "docs": "12-19",
+   "dep": [],
+   "note": "Tracks every feature"
+  },
+  {
+   "name": "OpenVSP, AVL, XFOIL tools",
+   "prs": [
+    123,
+    149
+   ],
+   "start": "12-12",
+   "build": "12-16",
+   "verify": "12-17",
+   "docs": "12-18",
+   "dep": [],
+   "note": "Includes static stability"
+  },
+  {
+   "name": "OpenMDAO analysis tools",
+   "prs": [
+    128,
+    146
+   ],
+   "start": "12-12",
+   "build": "12-16",
+   "verify": "12-17",
+   "docs": "12-18",
+   "dep": [],
+   "note": ""
+  },
+  {
+   "name": "Design through to OML",
+   "prs": [
+    138,
+    151
+   ],
+   "start": "12-12",
+   "build": "12-17",
+   "verify": "12-18",
+   "docs": "12-18",
+   "dep": [
+    "OpenVSP, AVL, XFOIL tools"
+   ],
+   "note": "Needs OpenVSP"
+  },
+  {
+   "name": "Rotorcraft and tilt-rotor",
+   "prs": [
+    129
+   ],
+   "start": "12-12",
+   "build": "12-17",
+   "verify": "12-18",
+   "docs": "12-18",
+   "dep": [],
+   "note": ""
+  },
+  {
+   "name": "Mission editor, reviews, scripting",
+   "prs": [
+    134,
+    152,
+    153
+   ],
+   "start": "12-12",
+   "build": "12-16",
+   "verify": "12-17",
+   "docs": "12-18",
+   "dep": [],
+   "note": ""
+  },
+  {
+   "name": "Loads, structures, subsystems",
+   "prs": [
+    135,
+    158,
+    157,
+    150,
+    160
+   ],
+   "start": "12-12",
+   "build": "12-17",
+   "verify": "12-18",
+   "docs": "12-18",
+   "dep": [],
+   "note": ""
+  },
+  {
+   "name": "Compliance matrix and learning",
+   "prs": [
+    137,
+    154,
+    130
+   ],
+   "start": "12-12",
+   "build": "12-16",
+   "verify": "12-17",
+   "docs": "12-18",
+   "dep": [],
+   "note": ""
+  },
+  {
+   "name": "Aircraft database, uncertainty",
+   "prs": [],
+   "start": "12-13",
+   "build": "12-17",
+   "verify": "12-18",
+   "docs": "12-18",
+   "dep": [],
+   "note": "Just started"
+  },
+  {
+   "name": "Mac native",
+   "prs": [
+    131,
+    140,
+    142,
+    143,
+    156
+   ],
+   "start": "12-12",
+   "build": "12-17",
+   "verify": "12-18",
+   "docs": "12-19",
+   "dep": [
+    "Logo and icons"
+   ],
+   "note": "Needs notarised-style packaging, Mac CI"
+  },
+  {
+   "name": "iPad app",
+   "prs": [
+    133,
+    139,
+    147,
+    148
+   ],
+   "start": "12-12",
+   "build": "12-18",
+   "verify": "12-19",
+   "docs": "12-19",
+   "dep": [
+    "Native Rust optimizer",
+    "Logo and icons"
+   ],
+   "note": "Hardest platform: Metal, CPython, SU2"
+  },
+  {
+   "name": "QUEUE: aeroelastics, model import, ML surrogates, cloud sync",
+   "prs": [],
+   "start": "12-17",
+   "build": "12-19",
+   "verify": "12-20",
+   "docs": "12-20",
+   "dep": [
+    "Loads, structures, subsystems",
+    "OpenVSP, AVL, XFOIL tools"
+   ],
+   "note": "Queued after current scope"
+  }
+ ]
+}

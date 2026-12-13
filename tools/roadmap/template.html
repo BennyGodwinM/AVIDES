@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roadmap: project Gantt chart</title>
+<meta name="claude:search" content="A dark Gantt chart of an aircraft design app project: tracks with scope, build, verify, docs and release phases, percent done from pull requests, dependencies, release markers, a today line and at-risk flags, ending at the 20 December deadline. Also called a project timeline or roadmap.">
+<style>
+:root{--bg:#000;--p:#0d0d0d;--l:#222;--t:#e6e6e6;--m:#8a8a8a;--a:#5aa9ff;--g:#4cc38a;--r:#ff6b6b;--y:#e5b84b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:13px/1.4 system-ui,sans-serif;padding:16px}
+h1{font-size:18px;margin:0 0 4px}.sub{color:var(--m);margin-bottom:12px}
+.wrap{overflow-x:auto;border:1px solid var(--l);border-radius:8px;background:var(--p)}
+.grid{position:relative;min-width:980px}
+.row{display:grid;grid-template-columns:250px 1fr;border-bottom:1px solid var(--l);align-items:center;min-height:34px}
+.row.h{position:sticky;top:0;background:#111;font-size:11px;color:var(--m)}
+.nm{padding:6px 10px;display:flex;flex-direction:column}.nm b{font-weight:600}.nm small{color:var(--m);font-size:11px}
+.lane{position:relative;height:34px}
+.days{display:grid;grid-template-columns:repeat(11,1fr)}.days div{text-align:center;padding:6px 0;border-left:1px solid var(--l)}
+.seg{position:absolute;top:9px;height:16px;border-radius:3px;opacity:.9}
+.s0{background:#333}.s1{background:#2b5d96}.s2{background:#8a6d1c}.s3{background:#555}
+.fill{position:absolute;top:9px;height:16px;border-radius:3px;background:var(--g);opacity:.95}
+.vl{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed #2a2a2a;pointer-events:none}
+.today{border-left:2px solid var(--r)}.dead{border-left:2px solid var(--y)}
+.lbl{position:absolute;top:-1px;font-size:10px;padding:1px 4px;white-space:nowrap}
+.risk{color:var(--r);font-weight:700}.q{opacity:.6}
+.pct{position:absolute;top:10px;font-size:11px;color:#fff;padding-left:4px;text-shadow:0 0 3px #000}
+.leg{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;color:var(--m)}.leg i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:4px}
+.tip{color:var(--m);font-size:12px;margin-top:8px}
+</style></head><body>
+<h1>Project Gantt chart</h1>
+<div class="sub" id="sub"></div>
+<div class="leg"><span><i style="background:#333"></i>Scope</span><span><i style="background:#2b5d96"></i>Build</span><span><i style="background:#8a6d1c"></i>Verify</span><span><i style="background:#555"></i>Docs</span><span><i style="background:var(--g)"></i>Done (merged and open PRs, weighted)</span><span style="color:var(--r)">Red line: today</span><span style="color:var(--y)">Yellow line: deadline</span></div>
+<div class="wrap"><div class="grid" id="g"></div></div>
+<div class="tip">Percent is merged PRs plus partial credit for open ones (draft 40%, ready 70%). A track is at risk when it trails its planned pace by 25 points or more. Source: GitHub PRs and milestones, refreshed every few hours.</div>
+<script>
+const D=/*DATA*/;
+const base=new Date('2026-12-10'),N=11;
+const dd=s=>Math.round((new Date('2026-'+s)-base)/864e5);
+const pc=s=>(dd(s)/N*100).toFixed(2)+'%';
+const g=document.getElementById('g');
+let h='<div class="row h"><div class="nm">Track</div><div class="days">';
+for(let i=0;i<N;i++){const d=new Date(base.getTime()+i*864e5);h+='<div>'+d.toLocaleDateString('en',{month:'short',day:'numeric',timeZone:'UTC'})+'</div>'}
+h+='</div></div>';
+// release row
+h+='<div class="row"><div class="nm"><b>Releases</b><small>planned markers</small></div><div class="lane">';
+D.rel.forEach(r=>{h+='<div class="vl" style="left:'+pc(r[1])+';border-left:2px solid '+(r[2]?'var(--g)':'var(--a)')+'"></div><span class="lbl" style="left:calc('+pc(r[1])+' + 2px);top:'+(r[0]=='v1.0.0'?'16px':'6px')+';color:'+(r[2]?'var(--g)':'var(--a)')+'">'+r[0]+(r[2]?' ✓':'')+'</span>'});
+h+='</div></div>';
+const nr=D.tracks.length;
+D.tracks.forEach(t=>{
+ const s=dd(t.start),b=dd(t.build),v=dd(t.verify),d=dd(t.docs);
+ const L=x=>(x/N*100)+'%',W=(x,y)=>((y-x)/N*100)+'%';
+ const sc=Math.min(s+0.8,b);
+ let r='<div class="row'+(t.queue?' q':'')+'"><div class="nm"><b>'+(t.risk?'<span class="risk">⚠ </span>':'')+t.name+'</b><small>'+t.merged+' merged, '+t.open+' open'+(t.dep.length?' · after '+t.dep.join(', '):'')+(t.note?' · '+t.note:'')+'</small></div><div class="lane">';
+ r+='<div class="seg s0" style="left:'+L(s)+';width:'+W(s,sc)+'"></div>';
+ r+='<div class="seg s1" style="left:'+L(sc)+';width:'+W(sc,b)+'"></div>';
+ r+='<div class="seg s2" style="left:'+L(b)+';width:'+W(b,v)+'"></div>';
+ r+='<div class="seg s3" style="left:'+L(v)+';width:'+W(v,d+1)+'"></div>';
+ r+='<div class="fill" style="left:'+L(s)+';width:'+((b-s)/N*100*t.pct/100)+'%;height:5px;top:21px"></div>';
+ r+='<span class="pct" style="left:'+L(s)+'">'+t.pct+'%</span>';
+ r+='</div></div>';h+=r});
+g.innerHTML=h;
+// overlay lines
+const lane=document.createElement('div');lane.style.cssText='position:absolute;left:250px;right:0;top:0;bottom:0;pointer-events:none';
+lane.innerHTML='<div class="vl today" style="left:'+pc(D.today)+'"></div><div class="vl dead" style="left:calc('+pc(D.deadline)+' + '+(100/N)+'%/1 - 0px)"></div>';
+g.appendChild(lane);
+const risky=D.tracks.filter(t=>t.risk).map(t=>t.name);
+document.getElementById('sub').textContent='Deadline: weekend of 19 to 20 Dec 2026 · Today: '+D.today+' · '+D.tracks.length+' tracks · At risk: '+(risky.length?risky.join('; '):'none');
+</script></body></html>
