@@ -258,7 +258,7 @@ def _mission_problem(aero: dict, o: dict):
 
     prob = om.Problem(reports=False)
     prob.model = Analysis()
-    prob.model.nonlinear_solver = om.NewtonSolver(iprint=-1, solve_subsystems=True, maxiter=40, atol=1e-8, rtol=1e-8)
+    prob.model.nonlinear_solver = om.NewtonSolver(iprint=-1, solve_subsystems=True, maxiter=60, atol=1e-8, rtol=1e-14)
     prob.model.linear_solver = om.DirectSolver()
     prob.model.nonlinear_solver.linesearch = om.BoundsEnforceLS(bound_enforcement="scalar")
     prob.setup()

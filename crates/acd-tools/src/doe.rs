@@ -63,6 +63,7 @@ impl AircraftModel {
             speed_ms: self.speed_ms,
             altitude_m: self.altitude_m,
             n_elements: self.n_elements,
+            ..ModelInputs::default()
         };
         let mut m = AircraftModel::new(&self.name, self.area, self.mass_total, &inp)?;
         m.mass_wing = self.mass_wing;
