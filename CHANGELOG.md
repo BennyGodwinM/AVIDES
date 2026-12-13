@@ -11,6 +11,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ### Added
 - New `acd-oml` crate: automatic layout from the sizing result to an outer mold line. Wing and tail planform (Korn sweep, Mach-angle sweep, Raymer tail volumes), NACA sections with thin-airfoil camber, fuselage with compartments (Raymer Table 6.3), engines, inlets and nacelles, rotors (tilt and lift), landing gear (Raymer ch. 11), fuel volume, mass and balance with the wing placed for the static margin, area rule, triangle meshes and STL export.
+- `acd-oml` STEP (AP214 `FACETED_BREP`, one closed solid per part, mm) and IGES (Entity 128 triangle patches, surface set) exports. Both are faceted, not smooth splines. Verified by loading in OpenCASCADE (solid count, volume and area equal the mesh). Fixes mesh winding: tip and body end caps and horizontal surfaces were inside-out and fins had an open root, so the OML meshes are now watertight with outward normals.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
 
