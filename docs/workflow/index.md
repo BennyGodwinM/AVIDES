@@ -22,6 +22,7 @@ import
 presets
 requirements-presets
 program-cost
+requirements-trades
 technology-factors
 engine-catalog
 ```

@@ -37,7 +37,7 @@ The bundled projects (`examples\fighter.toml`, `turboprop_trainer.toml`, `tactic
 | `low_bypass_dry` | `throttle_ratio` (1.0) |
 | `low_bypass_max` | `throttle_ratio` (1.0) |
 | `turbojet` | `throttle_ratio` (1.0), `military` (false) |
-| `propeller` | `eta` (0.8), `lapse` (`"piston"` or `"pressure_ratio"`; default `"piston"`) |
+| `propeller` | `eta` (0.8), `lapse` (`"piston"` or `"pressure_ratio"`; default `"piston"`), `eta_curve` (optional `[[speed m/s, eta], ...]`, increasing speeds; efficiency at each constraint speed is interpolated linearly, constant outside, and replaces `eta`; the Propeller tab fills it from its operating points) |
 
 Every kind also accepts an optional `engine = "<id>"` from the bundled engine catalog (`acd engines`). It must suit the kind (a turbofan for `high_bypass` and the low-bypass kinds, a turbojet for `turbojet`, a turboprop or piston engine for `propeller`). Report only: the report shows the engine and its scale factor and never changes the sizing. The engine count comes from `[installation] engines` (default 1). See [Engine catalog](../workflow/engine-catalog.md).
 

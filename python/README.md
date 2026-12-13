@@ -12,7 +12,7 @@ This engine is what the `acd-mdo` crate runs when you want more than that.
 | Loud about what it does not model | Any project field the engine does not know is an error that names the field (`unsupported field(s) 'x'`), so a Rust feature that Python lacks can never give a silently different answer. |
 | OpenMDAO model | `design` (W/S, T/W or P/W) → `constraints` → `mission` → `weights` → `objective`. Every numeric project input (CD0, CLmax, payload, each constraint's speed/altitude/distance, each mission segment's range/SFC, ...) is an OpenMDAO input. |
 | Exact derivatives | Complex-step partials for the physics (with automatic sparsity colouring), analytic partials for the weight closure. Every run checks the totals against central finite differences. |
-| Optimizers | SciPy SLSQP (default), COBYLA, trust-constr; pyOptSparse IPOPT / SNOPT / PSQP / NSGA2 / ALPSO when pyOptSparse is installed. |
+| Optimizers | SciPy SLSQP (default), COBYLA, trust-constr. pyOptSparse optimizers (IPOPT, SNOPT, PSQP, NSGA2, ALPSO) only if you install pyOptSparse yourself; not available on Windows and not shipped. `--version` lists the optimizers usable now. |
 | Objectives | `takeoff_weight`, `empty_weight`, `fuel_weight`, `wing_area`, `installed` (SL static thrust or power), or a weighted blend `{ takeoff_weight = 1, fuel_weight = 0.5 }` (each term normalised). |
 | Extra design variables | Free any project input between bounds, e.g. `{ param = "aero.cl_max_takeoff", lower = 1.6, upper = 2.4 }`. |
 | Constraint analysis | Active set, Lagrange multipliers (non-negative least squares on the KKT stationarity condition), active bounds, KKT residuals, margins for every constraint, plus smooth "reachability" constraints (CL ≤ CLmax, field long enough to rotate, positive thrust lapse) that the Rust engine reports as "impossible". |
@@ -105,8 +105,9 @@ methods. After changing Rust physics run `python python/tools/update_golden.py` 
 * OpenMDAO's own `trust-constr` wrapper drops all but the last entry of each vector constraint
   (OpenMDAO 3.4x), so `trust-constr` is driven directly through SciPy with the model's
   analytic totals.
-* pyOptSparse optimizers are wired up but not exercised in CI; install pyOptSparse yourself to
-  use them.
+* pyOptSparse optimizers (IPOPT, SNOPT, PSQP, NSGA2, ALPSO) are untested here: pyOptSparse has no PyPI wheel
+  and no Windows build, and cyipopt has no win_amd64 wheel either. Without pyOptSparse the engine stops with an
+  error naming what to install; `python -m acd_mdo --version` lists the usable optimizers under `capabilities`.
 
 ## Wing geometry design variables
 

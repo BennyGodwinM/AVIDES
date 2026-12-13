@@ -604,11 +604,29 @@ mod tests {
     }
 
     #[test]
+    fn fighter_empty_fraction_exponent_matches_raymer_table_3_1() {
+        // Raymer Table 3.1: jet fighter We/W0 = 2.11 W0^-0.13 (W0 in kg); jet trainer -0.10.
+        let db = Database::builtin();
+        let fit = db
+            .empty_fraction_fit(&Filter::class(Class::Fighter))
+            .unwrap();
+        let (a, c) = fit.power_law().unwrap();
+        assert!((c + 0.13).abs() < 0.04, "exponent {c}");
+        assert!(a > 1.5 && a < 2.6, "A {a}");
+        assert!(
+            fit.n > 80 && fit.r2 > 0.2 && fit.r2 < 0.8,
+            "n {} r2 {}",
+            fit.n,
+            fit.r2
+        );
+    }
+
+    #[test]
     fn filters() {
         let db = Database::builtin();
         let f = Filter {
             classes: vec![Class::Fighter],
-            year_min: Some(1980),
+            year_min: Some(1970),
             text: "su-".into(),
             ..Default::default()
         };
@@ -616,6 +634,6 @@ mod tests {
         assert!(!r.is_empty());
         assert!(r
             .iter()
-            .all(|a| a.year.unwrap() >= 1980 && a.name.contains("Su-")));
+            .all(|a| a.year.unwrap() >= 1970 && a.name.contains("Su-")));
     }
 }
