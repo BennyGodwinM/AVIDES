@@ -11,6 +11,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ### Added
 - New `acd-oml` crate: automatic layout from the sizing result to an outer mold line. Wing and tail planform (Korn sweep, Mach-angle sweep, Raymer tail volumes), NACA sections with thin-airfoil camber, fuselage with compartments (Raymer Table 6.3), engines, inlets and nacelles, rotors (tilt and lift), landing gear (Raymer ch. 11), fuel volume, mass and balance with the wing placed for the static margin, area rule, triangle meshes and STL export.
+- `acd-oml`: blended wing body, joined wing and box wing layouts replace the flying-wing and tandem fallbacks. The blended wing body gets a thick lofted centre body (17 % at the centreline, 15 % at the body edge, Torenbeek Sec. 5.5.3) sized from the payload and fuel volume, an outer swept wing and tip fins; the joined wing has a low front wing, a high forward-swept rear wing on a fin and joined tips; the box wing adds vertical tip connectors, gap/span 0.17 and stagger (Raymer ch. 12 and 23, Torenbeek Sec. 6.6).
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
 
