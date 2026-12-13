@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Point {
+    #[serde(default)]
     pub name: String,
     #[serde(default)]
     pub altitude_m: f64,
@@ -81,6 +82,21 @@ pub struct PropFile {
     pub constant_speed: bool,
     #[serde(default)]
     pub noise: NoiseInput,
+    /// Optional design-space sweep (`acd prop --sweep`, Sweep button in the UI).
+    #[serde(default)]
+    pub sweep: Option<SweepInput>,
+}
+
+/// `[sweep]`: designs one propeller per combination at the design point and compares efficiency,
+/// tip Mach number and noise. Missing lists fall back to the design values.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct SweepInput {
+    pub diameters_m: Vec<f64>,
+    pub rpms: Vec<f64>,
+    pub blades: Vec<usize>,
+    /// Combinations above this helical tip Mach number are marked infeasible (default 0.85).
+    pub max_tip_mach: Option<f64>,
 }
 
 /// `[noise]`: observer arc for tonal and broadband noise, and the certification check.
