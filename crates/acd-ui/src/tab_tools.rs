@@ -107,6 +107,7 @@ fn title(id: ToolId) -> &'static str {
         ToolId::Mbdyn => "MBDyn (multibody dynamics)",
         ToolId::Mystran => "MYSTRAN (NASTRAN-style FE)",
         ToolId::Calculix => "CalculiX (FE)",
+        ToolId::Su2 => "SU2 (CFD, Gmsh mesh)",
     }
 }
 

@@ -18,6 +18,7 @@ model with specialised analysis programs:
 | [MBDyn](https://www.mbdyn.org/) | General multibody dynamics | Flexible-aircraft dynamics, control | {bdg-warning}`template only` |
 | [MYSTRAN](https://www.mystran.com/) | General-purpose finite-element solver | Airframe structural sizing | {bdg-info}`partly verified` |
 | [CalculiX](http://www.calculix.de/) | Finite elements | Detailed structures | {bdg-info}`partly verified` |
+| [SU2](https://su2code.github.io/) + [Gmsh](https://gmsh.info/) | CFD (Euler) | CFD drag polar (CD0, k1, CL-alpha) of the sized wing | {bdg-info}`partly verified` |
 
 The hooks exist: `acd tools detect` finds installed programs, `acd tools run` sizes the project, writes the tool's input
 deck and runs it, and the **Tools** tab does the same from the window. What is *verified* differs by tool. For CalculiX and MYSTRAN the app writes a
@@ -32,3 +33,23 @@ Their licences differ; check each. The commands, settings and limits are in [Usi
 ```
 
 See [the plan](plan.md) for the intended design.
+
+
+## SU2 CFD polar
+
+The `su2` tool turns the sizing result into a half wing (taper, sweep and thickness from `[tools.inputs]`, NACA 00xx section, symmetry plane at the root), meshes it with Gmsh into `wing.su2`, runs `SU2_CFD` once per angle in `[tools.cfd] alphas_deg` and reads the last row of each `history_*.csv`. With three or more angles it fits CD = CD0 + k1 CL^2 and reports `cd0_pressure`, `k1`, `cl_alpha_per_deg`, `oswald_e` and, with `add_friction = true`, an estimated skin friction so that `cd0` is a total. Mach number defaults to the model's speed and altitude.
+
+Install SU2 and Gmsh yourself (both are separate programs; SU2 is LGPL and is only ever run as an executable). Point `[tools.su2] path` at `SU2_CFD` and `[tools.su2] helper_path` at `gmsh` (or put both on PATH). If either is missing the run stops with a message naming it.
+
+```toml
+[tools.su2]
+path = "C:/SU2/bin/SU2_CFD.exe"
+helper_path = "C:/gmsh/gmsh.exe"
+timeout_s = 3600
+[tools.cfd]
+alphas_deg = [-2.0, 0.0, 2.0, 4.0]
+iterations = 400
+chord_elements = 24
+```
+
+Limits: wing only (no fuselage, tail, nacelles), inviscid Euler (no boundary layer, so friction is estimated), and the first version has not been run against a real SU2 build in the project's test environment.

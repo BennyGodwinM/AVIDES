@@ -5,6 +5,7 @@ pub mod calculix;
 pub mod dust;
 pub mod mbdyn;
 pub mod mystran;
+pub mod su2;
 
 use crate::error::ToolError;
 use crate::tool::FILL_MARKER;
