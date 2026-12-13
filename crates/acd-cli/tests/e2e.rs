@@ -350,6 +350,19 @@ fn review_pdr_and_cdr_packages() {
     assert!(!r.status.success());
 }
 
+/// Project files may use the `.avides` (or earlier `.acdx`) extension (TOML inside); the content decides.
+#[test]
+fn avides_and_acdx_extensions_run_like_toml() {
+    let d = tmp("avides");
+    for ext in ["avides", "acdx"] {
+        let f = d.join(format!("fighter.{ext}"));
+        std::fs::copy(root().join("examples/fighter.toml"), &f).unwrap();
+        let r = acd(&["run", f.to_str().unwrap()]);
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        assert!(acd(&["check", f.to_str().unwrap()]).status.success());
+    }
+}
+
 #[test]
 fn oml_writes_stl_and_reports_for_examples() {
     for ex in [
