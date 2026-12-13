@@ -3,6 +3,7 @@ use acd_core::report::{curve_csv, html, surface_csv};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::{solve, Project};
 mod pareto_cmd;
+mod prop_cmd;
 mod tools_cmd;
 use clap::{Parser, Subcommand, ValueEnum};
 use std::{fs, path::PathBuf, process::ExitCode};
@@ -174,6 +175,8 @@ enum Cmd {
     },
     /// Detect and run external analysis tools (ASWING, DUST, MBDyn, MYSTRAN, CalculiX).
     Tools(tools_cmd::ToolsArgs),
+    /// Propeller design (Adkins-Liebeck), BEMT analysis, efficiency map and noise from a prop.toml.
+    Prop(prop_cmd::PropArgs),
     /// Gradient-based optimization with the OpenMDAO engine (needs Python; see `acd engine`).
     Mdo(acd_mdo::cli::MdoArgs),
     /// Show which Python and OpenMDAO the optimizer would use.
@@ -416,6 +419,7 @@ fn run(cli: Cli) -> Result<(), String> {
             Ok(())
         }
         Cmd::Tools(a) => tools_cmd::run(a),
+        Cmd::Prop(a) => prop_cmd::run(a),
         Cmd::Import { file, out, scale } => import_cmd(&file, out, scale),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
