@@ -41,6 +41,20 @@ def rust(example: Path, method: str | None, tmp: Path) -> dict:
     sol = json.loads((out / "solution.json").read_text())
     req = json.loads(subprocess.run([str(mdo), "run", str(src), "--dump-request"], check=True, capture_output=True, text=True).stdout)
     d = sol["design"]
+    unc = None
+    if method is None and "[uncertainty]" in example.read_text(encoding="utf-8"):
+        raw = subprocess.run([str(acd), "uncertainty", str(src), "--json", "--robust", "--raw", "--samples", "150", "--sobol"], check=True, capture_output=True, text=True)
+        u = json.loads(raw.stdout)
+        st, rb = u["study"], u["robust"]
+        unc = {
+            "samples": st["samples"],
+            "seed": st["seed"],
+            "x_first_rows": [st["raw"]["x"][i * len(st["raw"]["names"]) : (i + 1) * len(st["raw"]["names"])] for i in range(5)],
+            "nominal": st["nominal"],
+            "fixed_p_feasible": st["fixed"]["p_feasible"],
+            "mass_mean": st["mass"]["mean"],
+            "robust": {k: rb[k] for k in ("reliability", "ws", "loading", "objective_value", "p_feasible", "nominal_p_feasible")},
+        }
     fixture = {
         "source": f"{example.name}" + (f" with method = {method}" if method else ""),
         "project": req["project"],
@@ -61,6 +75,8 @@ def rust(example: Path, method: str | None, tmp: Path) -> dict:
     }
     if sol.get("engine"):  # catalog engine scaling (only for projects with `[propulsion] engine`)
         fixture["engine"] = sol["engine"]
+    if unc:
+        fixture["uncertainty"] = unc
     return fixture
 
 

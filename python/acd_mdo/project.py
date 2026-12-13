@@ -611,6 +611,8 @@ def normalise(raw: dict) -> dict:
             raise ProjectError("[tools] must be a table")
         # Settings of external tools and of the analysis tools (acd_mdo.analysis); read there, not by the sizing engine.
         p["tools"] = raw["tools"]
+    if raw.get("uncertainty") is not None:
+        p["uncertainty"] = raw["uncertainty"]  # raw table; typed and validated by acd_mdo.robust
     return p
 
 
