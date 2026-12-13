@@ -7,12 +7,12 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:13px/1.4 system-ui,sans-serif;padding:16px}
 h1{font-size:18px;margin:0 0 4px}.sub{color:var(--m);margin-bottom:12px}
 .wrap{overflow-x:auto;border:1px solid var(--l);border-radius:8px;background:var(--p)}
-.grid{position:relative;min-width:980px}
+.grid{position:relative;min-width:1500px}
 .row{display:grid;grid-template-columns:250px 1fr;border-bottom:1px solid var(--l);align-items:center;min-height:34px}
 .row.h{position:sticky;top:0;background:#111;font-size:11px;color:var(--m)}
 .nm{padding:6px 10px;display:flex;flex-direction:column}.nm b{font-weight:600}.nm small{color:var(--m);font-size:11px}
 .lane{position:relative;height:34px}
-.row.sub .nm{padding:3px 10px 3px 26px}.row.sub .lane{height:34px}.days{display:grid;grid-template-columns:repeat(11,1fr)}.days div{text-align:center;padding:6px 0;border-left:1px solid var(--l)}
+.row.sub .nm{padding:3px 10px 3px 26px}.row.sub .lane{height:34px}.days{display:grid;grid-template-columns:repeat(53,1fr)}.days div{text-align:center;padding:6px 0;border-left:1px solid var(--l)}
 .seg{position:absolute;top:9px;height:16px;border-radius:3px;opacity:.9}
 .s0{background:#333}.s1{background:#2b5d96}.s2{background:#8a6d1c}.s3{background:#555}
 .fill{position:absolute;top:9px;height:16px;border-radius:3px;background:var(--g);opacity:.95}
@@ -38,22 +38,22 @@ h2{font-size:15px;margin:22px 0 4px}.qt{width:100%;border-collapse:collapse;back
 <h1>Project Gantt chart</h1>
 <div class="sub" id="sub"></div>
 <div id="top"></div><div class="fl" id="fl"></div>
-<h2>Plan by track (planned phases, progress, dependencies)</h2><div class="leg"><span><i style="background:#333"></i>Scope</span><span><i style="background:#2b5d96"></i>Build</span><span><i style="background:#8a6d1c"></i>Verify</span><span><i style="background:#555"></i>Docs</span><span><i style="background:var(--g)"></i>Done (merged and open PRs, weighted)</span><span style="color:var(--r)">Red line: today</span><span style="color:var(--y)">Yellow line: deadline</span></div>
+<h2>Plan by track (planned phases, progress, dependencies)</h2><div class="leg"><span><i style="background:#333"></i>Scope</span><span><i style="background:#2b5d96"></i>Build</span><span><i style="background:#8a6d1c"></i>Verify</span><span><i style="background:#555"></i>Docs</span><span><i style="background:var(--g)"></i>Done (merged and open PRs, weighted)</span><span style="color:var(--r)">Red line: today</span><span style="color:var(--y)">Yellow line: 31 Jan deadline</span></div>
 <div class="wrap"><div class="grid" id="g"></div></div>
 <div id="qsec"></div>
 <div class="tip">Percent is merged PRs plus partial credit for open ones (draft 40%, ready 70%). A track is at risk when it trails its planned pace by 25 points or more. Source: GitHub PRs and milestones, refreshed every few hours.</div>
 <script>
 const D=/*DATA*/;
-const base=new Date('2026-12-10'),N=11;
-const dd=s=>Math.round((new Date('2026-'+s)-base)/864e5);
+const Y=s=>(s<'07'?'2027-':'2026-')+s,K=s=>(s<'07'?'1':'0')+s;const base=new Date('2026-12-10'),N=53;
+const dd=s=>Math.round((new Date(Y(s))-base)/864e5);
 const pc=s=>(dd(s)/N*100).toFixed(2)+'%';
 const g=document.getElementById('g');
 let h='<div class="row h"><div class="nm">Track</div><div class="days">';
-for(let i=0;i<N;i++){const d=new Date(base.getTime()+i*864e5);h+='<div>'+d.toLocaleDateString('en',{month:'short',day:'numeric',timeZone:'UTC'})+'</div>'}
+for(let i=0;i<N;i++){const d=new Date(base.getTime()+i*864e5);h+='<div style="font-size:9px;overflow:visible;white-space:nowrap">'+(i%7==0?d.toLocaleDateString('en',{month:'short',day:'numeric',timeZone:'UTC'}):'')+'</div>'}
 h+='</div></div>';
 // release row
 h+='<div class="row"><div class="nm"><b>Releases</b><small>planned markers</small></div><div class="lane">';
-D.rel.forEach(r=>{h+='<div class="vl" style="left:'+pc(r[1])+';border-left:2px solid '+(r[2]?'var(--g)':'var(--a)')+'"></div><span class="lbl" style="left:calc('+pc(r[1])+' + 2px);top:'+(r[0]=='v1.0.0'?'16px':'6px')+';color:'+(r[2]?'var(--g)':'var(--a)')+'">'+r[0]+(r[2]?' ✓':'')+'</span>'});
+D.rel.forEach((r,ri)=>{h+='<div class="vl" style="left:'+pc(r[1])+';border-left:2px solid '+(r[2]?'var(--g)':'var(--a)')+'"></div><span class="lbl" style="left:calc('+pc(r[1])+' + 2px);top:'+(2+(ri%3)*10)+'px;color:'+(r[2]?'var(--g)':'var(--a)')+'">'+r[0]+(r[2]?' ✓':'')+'</span>'});
 h+='</div></div>';
 const nr=D.tracks.length;let ti=0;const SC={merged:'#4cc38a',review:'#5aa9ff',progress:'#e5b84b',queued:'#555'};
 const SL={merged:'merged',review:'in review',progress:'in progress',queued:'queued'};
@@ -89,14 +89,14 @@ themes.forEach(th=>{q+='<tr class="th"><td colspan="5">'+th+' ('+Q.filter(x=>x.t
  Q.filter(x=>x.theme==th).sort((a,b)=>a.wave-b.wave||a.prio-b.prio).forEach(x=>{q+='<tr><td><a href="https://github.com/'+D.repo+'/issues/'+x.n+'">#'+x.n+'</a></td><td>'+(x.closed?'✓ ':'')+x.desc+'<br><small>'+x.title+'</small></td><td>'+x.dep+'</td><td>'+(W[x.wave]?W[x.wave][0]+' to '+W[x.wave][1]:'')+'</td><td><span class="pr p'+x.prio+'">P'+x.prio+'</span></td></tr>'})});
 q+='</table>';document.getElementById('qsec').innerHTML=q;
 const risky=D.tracks.filter(t=>t.risk).map(t=>t.name);
-document.getElementById('sub').textContent='Deadline: weekend of 19 to 20 Dec 2026 · Today: '+D.today+' · '+D.tracks.length+' tracks · At risk: '+(risky.length?risky.join('; '):'none');
+document.getElementById('sub').textContent='Deadline: 31 Jan 2027 · Today: '+D.today+' · '+D.tracks.length+' tracks · At risk: '+(risky.length?risky.join('; '):'none');
 </script><div id="pn"></div><div id="bu"></div><div id="ft"></div>
 <script>
 const T=D.tracks,S=D.summary;
 const rel=n=>n<=D.tracks.length;
-function relOf(t){const b=t.build;return b<='12-15'?'v0.3.0':b<='12-17'?'v0.4.0':b<='12-19'?'v0.6.0':'v1.0.0'}
-function exp(t){const s=new Date('2026-'+t.start),b=new Date('2026-'+t.build),n=new Date('2026-'+D.today);return Math.round(Math.min(Math.max((n-s)/Math.max(b-s,864e5),0),1)*100)}
-function riskReason(t){const r=[];const e=exp(t);if(t.pct<e-25)r.push('trails planned pace ('+t.pct+'% vs '+e+'% expected)');if(!t.merged&&t.items.length>=4&&D.today>='12-15')r.push('no PR merged yet');if(t.failing.length)r.push('CI failing on '+t.failing.map(x=>'#'+x).join(', '));if(t.dep.length&&t.pct<100)r.push('waits on '+t.dep.join(', '));return r.length?r.join('; '):'on pace'}
+function relOf(t){const b=K(t.build);return t.queue?'v0.7.0 to v0.9.0':b<=K('12-15')?'v0.3.0':b<=K('12-17')?'v0.4.0':b<=K('12-19')?'v0.6.0':'v1.0.0'}
+function exp(t){const s=new Date(Y(t.start)),b=new Date(Y(t.build)),n=new Date(Y(D.today));return Math.round(Math.min(Math.max((n-s)/Math.max(b-s,864e5),0),1)*100)}
+function riskReason(t){const r=[];const e=exp(t);if(t.pct<e-25)r.push('trails planned pace ('+t.pct+'% vs '+e+'% expected)');if(!t.merged&&t.items.length>=4&&K(D.today)>=K('12-15'))r.push('no PR merged yet');if(t.failing.length)r.push('CI failing on '+t.failing.map(x=>'#'+x).join(', '));if(t.dep.length&&t.pct<100)r.push('waits on '+t.dep.join(', '));return r.length?r.join('; '):'on pace'}
 // critical path
 const byName=Object.fromEntries(T.map(t=>[t.name,t]));let cands=T.filter(t=>t.dep.length&&!t.queue).sort((a,b)=>(b.docs>a.docs)-(a.docs>b.docs)||(b.build>a.build)-(a.build>b.build));
 const crit=new Set();(function add(t){if(!t||crit.has(t.name))return;crit.add(t.name);t.dep.forEach(d=>add(byName[d]))})(cands[0]);
@@ -120,10 +120,10 @@ window.drawDeps=()=>{const gr=g.getBoundingClientRect(),lw=gr.width-250;let o='<
  T.forEach(t=>t.dep.forEach(d=>{const a=rows[d],b=rows[t.name];if(!a||!b||a.offsetParent===null||b.offsetParent===null)return;const ya=a.getBoundingClientRect().top-gr.top+17,yb=b.getBoundingClientRect().top-gr.top+17;const xa=250+lw*(dd(byName[d].build)/N),xb=250+lw*(dd(t.start)/N+0.1);const xm=Math.max(xa,xb)+6;
  const c=crit.has(t.name)&&crit.has(d)?'#ff6b6b':'#e5b84b';o+='<path d="M'+xa+','+ya+' H'+xm+' V'+yb+' H'+(xb+lw*0.02)+'" fill="none" stroke="'+c+'" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ah)"/>'}));svg.innerHTML=o;};
 // release diamonds + burn-up + feed
-const bu=document.getElementById('bu');let WW=700,H=200,p=34;const xs=i=>p+(WW-2*p)*i/10;const tot=S.merged_total+S.open;const ys=v=>H-p-(H-2*p)*v/tot;
+const bu=document.getElementById('bu');let WW=700,H=200,p=34;const xs=i=>p+(WW-2*p)*i/52;const tot=S.merged_total+S.open;const ys=v=>H-p-(H-2*p)*v/tot;
 let line='',lp='';S.cum.forEach((v,i)=>{if(v!=null)line+=(line?' L':'M')+xs(i)+','+ys(v)});
-let lab='';S.days.forEach((d,i)=>{if(i%2==0)lab+='<text x="'+xs(i)+'" y="'+(H-12)+'" fill="#8a8a8a" font-size="10" text-anchor="middle">'+d+'</text>'});
-bu.innerHTML='<h2>Burn-up: merged PRs toward the 19-20 Dec target</h2><div class="sub">Solid: merged so far. Dashed: straight line from now to all current PRs ('+tot+') merged by 20 Dec. Queue items are not included.</div><svg viewBox="0 0 '+WW+' '+H+'" style="width:100%;max-width:760px;background:#0d0d0d;border:1px solid #222;border-radius:8px"><path d="'+line+'" fill="none" stroke="#4cc38a" stroke-width="2"/><path d="M'+xs(S.days.indexOf(D.today)>=0?S.days.indexOf(D.today):3)+','+ys(S.merged_total)+' L'+xs(10)+','+ys(tot)+'" stroke="#e5b84b" stroke-dasharray="5 4" fill="none"/>'+lab+'<text x="'+p+'" y="14" fill="#8a8a8a" font-size="10">PRs (max '+tot+')</text></svg>';
+let lab='';S.days.forEach((d,i)=>{if(i%7==0)lab+='<text x="'+xs(i)+'" y="'+(H-12)+'" fill="#8a8a8a" font-size="10" text-anchor="middle">'+d+'</text>'});
+bu.innerHTML='<h2>Burn-up: merged PRs toward the 31 Jan target</h2><div class="sub">Solid: merged so far. Dashed: straight line from now to all current PRs ('+tot+') merged by 31 Jan. Queue items are not included.</div><svg viewBox="0 0 '+WW+' '+H+'" style="width:100%;max-width:760px;background:#0d0d0d;border:1px solid #222;border-radius:8px"><path d="'+line+'" fill="none" stroke="#4cc38a" stroke-width="2"/><path d="M'+xs(S.days.indexOf(D.today)>=0?S.days.indexOf(D.today):3)+','+ys(S.merged_total)+' L'+xs(52)+','+ys(tot)+'" stroke="#e5b84b" stroke-dasharray="5 4" fill="none"/>'+lab+'<text x="'+p+'" y="14" fill="#8a8a8a" font-size="10">PRs (max '+tot+')</text></svg>';
 document.getElementById('ft').innerHTML='<h2>Recent activity (last 25 PR events)</h2><div class="feed">'+S.feed.map(f=>'<div>'+f[0].slice(5,16).replace('T',' ')+' UTC · <a href="https://github.com/'+D.repo+'/pull/'+f[1]+'" style="color:#5aa9ff">#'+f[1]+'</a> '+f[2]+' <span style="color:'+({merged:'#4cc38a',open:'#5aa9ff',draft:'#e5b84b'}[f[3]])+'">'+f[3]+'</span></div>').join('')+'</div>';
 document.getElementById('ft').insertAdjacentHTML('afterbegin','<h2>Hourly log (each refresh, newest first)</h2><div class="sub">Generated '+(D.log[0]?D.log[0].t:'')+'. Refreshed every hour.</div><div class="feed">'+D.log.map(l=>'<div><b>'+l.t+'</b><br>'+l.c.map(x=>'· '+x).join('<br>')+'</div>').join('')+'</div>');
 // release diamonds on the Releases row
@@ -133,16 +133,16 @@ window.onresize=drawDeps;applyF();setTimeout(drawDeps,50);
 </script><script>
 (function(){
 const TL=D.tl,TR=D.tracks,esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const NOW=new Date().getTime()>new Date('2026-12-21').getTime()?new Date('2026-12-20T12:00:00Z').getTime():Date.now();
+const NOW=Date.now();
 const ms=s=>new Date(s.length<=16?s+':00Z':s).getTime();
 const gu=n=>'https://github.com/'+D.repo+'/pull/'+n;
 const col={merged:'#4cc38a',open:'#5aa9ff',draft:'#e5b84b',closed:'#777'};
 const st=p=>p.merged?'merged':p.open?(p.draft?'draft':'open'):'closed';
-const t0=Math.min(...TL.map(p=>ms(p.s)))-3600e3,tEnd=ms('2026-12-21T00:00');
+const t0=Math.min(...TL.map(p=>ms(p.s)))-3600e3,tEnd=ms('2027-02-01T00:00');
 let R0=t0,R1=tEnd,exp={},allExp=false,q='';const fl={merged:true,open:true,closed:true};
 const order=TR.map(t=>t.name).concat(['Other']);const groups=order.map(n=>({n,p:TL.filter(p=>p.track==n)})).filter(g=>g.p.length);
 const sec=document.createElement('div');sec.id='tl2';
-sec.innerHTML='<h2>Timeline</h2><div class="sub">Every pull request runs from open to merge or close, pulled from GitHub on each refresh. Hover for details, click to open on GitHub, click a group name to list each PR.</div><div class="fl"><select id="rg"><option value="0">Whole project</option><option value="14">Last 14 days</option><option value="7">Last 7 days</option></select><label><input type="checkbox" id="fm" checked> Merged</label><label><input type="checkbox" id="fo" checked> Open / in progress</label><label><input type="checkbox" id="fc" checked> Closed without merge</label><input id="fq" placeholder="PR number, topic or title" style="min-width:200px"><button id="xa" class="btn">Expand all</button><button id="pa" class="btn">Pack all</button></div><div class="leg"><span><i style="background:#4cc38a"></i>Merged</span><span><i style="background:#5aa9ff"></i>In review</span><span><i style="background:#e5b84b"></i>Draft / in progress</span><span><i style="background:#777"></i>Closed without merge</span><span><i style="background:transparent;border:1px solid #8a8a8a"></i>Planned window</span><span style="color:var(--r)">Today</span><span style="color:var(--y)">Deadline 20 Dec</span></div><div class="wrap"><div id="tlg" style="position:relative;min-width:980px"></div></div>';
+sec.innerHTML='<h2>Timeline</h2><div class="sub">Every pull request runs from open to merge or close, pulled from GitHub on each refresh. Hover for details, click to open on GitHub, click a group name to list each PR.</div><div class="fl"><select id="rg"><option value="0">Whole project</option><option value="14">Last 14 days</option><option value="7">Last 7 days</option></select><label><input type="checkbox" id="fm" checked> Merged</label><label><input type="checkbox" id="fo" checked> Open / in progress</label><label><input type="checkbox" id="fc" checked> Closed without merge</label><input id="tq" placeholder="PR number, topic or title" style="min-width:200px"><button id="xa" class="btn">Expand all</button><button id="pa" class="btn">Pack all</button></div><div class="leg"><span><i style="background:#4cc38a"></i>Merged</span><span><i style="background:#5aa9ff"></i>In review</span><span><i style="background:#e5b84b"></i>Draft / in progress</span><span><i style="background:#777"></i>Closed without merge</span><span><i style="background:transparent;border:1px solid #8a8a8a"></i>Planned window</span><span style="color:var(--r)">Today</span><span style="color:var(--y)">Deadline 31 Jan</span></div><div class="wrap"><div id="tlg" style="position:relative;min-width:1500px"></div></div>';
 const top=document.getElementById('top');top.after(sec);
 const tip=document.createElement('div');tip.style.cssText='position:fixed;z-index:20;background:#111;border:1px solid #444;border-radius:6px;padding:8px 10px;max-width:340px;pointer-events:none;display:none;font-size:12px';document.body.appendChild(tip);
 const pos=t=>((t-R0)/(R1-R0)*100);
@@ -151,30 +151,30 @@ function bar(p,top,h){const a=ms(p.s),b=p.open?NOW:ms(p.c||p.u);const l=Math.max
 function pack(ps){const lanes=[];ps.slice().sort((a,b)=>ms(a.s)-ms(b.s)).forEach(p=>{const a=ms(p.s),b=p.open?NOW:ms(p.c||p.u);let k=lanes.findIndex(e=>e<=a);if(k<0){if(lanes.length<8){lanes.push(0);k=lanes.length-1}else k=7}lanes[k]=Math.max(lanes[k],b);p._l=k});return Math.min(lanes.length,8)}
 function vis(p){const s=st(p);const k=s=='merged'?fl.merged:s=='closed'?fl.closed:fl.open;if(!k)return false;if(!q)return true;return (p.n+' '+p.t+' '+p.b).toLowerCase().includes(q)}
 function draw(){const g=document.getElementById('tlg');const days=Math.max(Math.round((R1-R0)/864e5),1);let h='<div class="row h" style="grid-template-columns:260px 1fr;display:grid"><div class="nm">Group</div><div style="position:relative;height:24px">';
- const step=days>16?2:1;for(let d=Math.ceil(R0/864e5)*864e5;d<R1;d+=864e5*step){h+='<span style="position:absolute;left:'+pos(d)+'%;font-size:10px;color:#8a8a8a;border-left:1px solid #222;padding-left:2px;top:6px;height:18px">'+new Date(d).toISOString().slice(5,10)+'</span>'}h+='</div></div>';
+ const step=days>40?7:days>16?2:1;for(let d=Math.ceil(R0/864e5)*864e5;d<R1;d+=864e5*step){h+='<span style="position:absolute;left:'+pos(d)+'%;font-size:10px;color:#8a8a8a;border-left:1px solid #222;padding-left:2px;top:6px;height:18px">'+new Date(d).toISOString().slice(5,10)+'</span>'}h+='</div></div>';
  // planned windows
  h+='<div class="row" style="grid-template-columns:260px 1fr;display:grid"><div class="nm"><b>Planned windows</b><small>scope to docs per track</small></div><div class="lane" style="height:'+(TR.length*9+8)+'px">';
- TR.forEach((t,i)=>{const a=ms('2026-'+t.start+'T00:00'),b=ms('2026-'+t.docs+'T23:00');h+='<div title="'+esc(t.name)+' '+t.start+' to '+t.docs+'" style="position:absolute;top:'+(i*9+4)+'px;height:6px;left:'+Math.max(pos(a),0)+'%;width:'+Math.max(Math.min(pos(b),100)-Math.max(pos(a),0),0.3)+'%;border:1px solid '+(t.queue?'#555':'#8a8a8a')+';border-radius:3px"></div>'});h+='</div></div>';
+ TR.forEach((t,i)=>{const a=ms(Y(t.start)+'T00:00'),b=ms(Y(t.docs)+'T23:00');h+='<div title="'+esc(t.name)+' '+t.start+' to '+t.docs+'" style="position:absolute;top:'+(i*9+4)+'px;height:6px;left:'+Math.max(pos(a),0)+'%;width:'+Math.max(Math.min(pos(b),100)-Math.max(pos(a),0),0.3)+'%;border:1px solid '+(t.queue?'#555':'#8a8a8a')+';border-radius:3px"></div>'});h+='</div></div>';
  groups.forEach(gr=>{const ps=gr.p.filter(vis);if(!ps.length)return;const ex=allExp||exp[gr.n];let body='',ht;
   if(ex){ps.sort((a,b)=>ms(a.s)-ms(b.s));ps.forEach(p=>{body+='<div class="row" style="grid-template-columns:260px 1fr;display:grid;min-height:20px"><div class="nm" style="padding:2px 10px 2px 24px"><small><a href="'+gu(p.n)+'" target="_blank" style="color:#8a8a8a">#'+p.n+'</a> '+esc(p.t.slice(0,48))+'</small></div><div class="lane" style="height:20px">'+bar(p,5,10).replace('class="pb"','class="pb"')+'</div></div>'})}
   else{const nl=pack(ps);ht=nl*14+8;body='<div class="row" style="grid-template-columns:260px 1fr;display:grid"><div class="nm" style="padding:2px 10px 2px 24px"><small>packed, up to 8 lanes</small></div><div class="lane" style="height:'+ht+'px">'+ps.map(p=>bar(p,4+p._l*14,10)).join('')+'</div></div>'}
   h+='<div class="row" style="grid-template-columns:260px 1fr;display:grid;background:#101010"><div class="nm"><b class="gh" data-g="'+esc(gr.n)+'" style="cursor:pointer">'+(ex?'▾':'▸')+' '+esc(gr.n)+' ('+ps.length+')</b></div><div class="lane" style="height:24px"></div></div>'+body});
- h+='<div style="position:absolute;left:260px;right:0;top:0;bottom:0;pointer-events:none"><div style="position:absolute;top:0;bottom:0;left:'+pos(NOW)+'%;border-left:2px solid var(--r)"></div><div style="position:absolute;top:0;bottom:0;left:'+pos(ms('2026-12-20T23:59'))+'%;border-left:2px solid var(--y)"></div></div>';
+ h+='<div style="position:absolute;left:260px;right:0;top:0;bottom:0;pointer-events:none"><div style="position:absolute;top:0;bottom:0;left:'+pos(NOW)+'%;border-left:2px solid var(--r)"></div><div style="position:absolute;top:0;bottom:0;left:'+pos(ms('2027-01-31T23:59'))+'%;border-left:2px solid var(--y)"></div></div>';
  g.innerHTML=h;g.querySelectorAll('.gh').forEach(e=>e.onclick=()=>{exp[e.dataset.g]=!exp[e.dataset.g];allExp=false;draw()});
  g.querySelectorAll('.pb').forEach(e=>{const p=TL.find(x=>x.n==e.dataset.n);e.onmousemove=ev=>{tip.innerHTML=tipFor(p);tip.style.display='block';tip.style.left=Math.min(ev.clientX+14,innerWidth-360)+'px';tip.style.top=(ev.clientY+14)+'px'};e.onmouseleave=()=>tip.style.display='none'})}
-const upd=()=>{fl.merged=fm.checked;fl.open=fo.checked;fl.closed=fc.checked;q=fq.value.toLowerCase();draw()};
-fm.onchange=fo.onchange=fc.onchange=fq.oninput=upd;
+const upd=()=>{fl.merged=fm.checked;fl.open=fo.checked;fl.closed=fc.checked;q=tq.value.toLowerCase();draw()};
+fm.onchange=fo.onchange=fc.onchange=tq.oninput=upd;
 rg.onchange=()=>{const v=+rg.value;R0=v?Math.max(t0,NOW-v*864e5):t0;R1=v?NOW+864e5:tEnd;draw()};
 xa.onclick=()=>{allExp=true;draw()};pa.onclick=()=>{allExp=false;exp={};draw()};
 draw();
 // ---- lower sections
 const more=document.createElement('div');more.id='more';document.getElementById('bu').before(more);
-const relOf2=t=>t.build<='12-15'?'v0.3.0':t.build<='12-17'?'v0.4.0':t.build<='12-19'?'v0.6.0':'v1.0.0';
+const relOf2=relOf;
 const stat=t=>t.pct>=100?'Complete':t.risk?'At risk':t.merged||t.open?'In progress':'Not started';
 const chip=s=>'<span class="pr" style="background:'+({Complete:'#4cc38a','At risk':'#ff6b6b','In progress':'#5aa9ff','Not started':'#777'}[s])+'">'+s+'</span>';
 const pb=(v,c)=>'<div style="background:#222;border-radius:3px;height:8px;width:140px;display:inline-block;vertical-align:middle"><div style="background:'+(c||'#4cc38a')+';height:8px;border-radius:3px;width:'+v+'%"></div></div> '+v+'%';
 let H='<h2>Roadmap by phase</h2><div class="sub">Tracks grouped by the release they are planned for.</div><table class="qt"><tr><th>Release</th><th>Tracks</th><th>Done</th><th>PRs merged / open</th><th>Status</th></tr>';
-['v0.3.0','v0.4.0','v0.6.0','v1.0.0'].forEach(r=>{const ts=TR.filter(t=>relOf2(t)==r&&!t.queue);if(!ts.length)return;const pc=Math.round(ts.reduce((a,t)=>a+t.pct,0)/ts.length);const m=ts.reduce((a,t)=>a+t.merged,0),o=ts.reduce((a,t)=>a+t.open,0);H+='<tr><td><b>'+r+'</b></td><td>'+ts.map(t=>esc(t.name)).join('<br>')+'</td><td>'+pb(pc)+'</td><td>'+m+' / '+o+'</td><td>'+chip(ts.some(t=>t.risk)?'At risk':pc>=100?'Complete':'In progress')+'</td></tr>'});
+['v0.3.0','v0.4.0','v0.6.0','v1.0.0','v0.7.0 to v0.9.0'].forEach(r=>{const ts=TR.filter(t=>relOf2(t)==r);if(!ts.length)return;const pc=Math.round(ts.reduce((a,t)=>a+t.pct,0)/ts.length);const m=ts.reduce((a,t)=>a+t.merged,0),o=ts.reduce((a,t)=>a+t.open,0);H+='<tr><td><b>'+r+'</b></td><td>'+ts.map(t=>esc(t.name)).join('<br>')+'</td><td>'+pb(pc)+'</td><td>'+m+' / '+o+'</td><td>'+chip(ts.some(t=>t.risk)?'At risk':pc>=100?'Complete':'In progress')+'</td></tr>'});
 H+='</table><h2>Milestone coverage</h2><div class="sub">Issues per GitHub milestone, closed against open.</div><table class="qt"><tr><th>Milestone</th><th>Closed</th><th>Open</th><th>Coverage</th></tr>';
 D.ms.forEach(m=>{const tot=m.o+m.c,v=tot?Math.round(100*m.c/tot):0;H+='<tr><td>'+esc(m.t)+(m.due?' <small>due '+m.due+'</small>':'')+'</td><td>'+m.c+'</td><td>'+m.o+'</td><td>'+pb(v,v==100?'#4cc38a':'#5aa9ff')+'</td></tr>'});H+='</table>';
 function bars(title,sub,data,c){const ks=Object.keys(data).sort();const mx=Math.max(1,...Object.values(data));const w=Math.max(ks.length*46,300);let s='<h2>'+title+'</h2><div class="sub">'+sub+'</div><svg viewBox="0 0 '+w+' 170" style="width:100%;max-width:'+w+'px;background:#0d0d0d;border:1px solid #222;border-radius:8px">';ks.forEach((k,i)=>{const v=data[k],hh=Math.round(110*v/mx);s+='<rect x="'+(i*46+14)+'" y="'+(135-hh)+'" width="30" height="'+hh+'" fill="'+c+'"/><text x="'+(i*46+29)+'" y="'+(130-hh)+'" fill="#ddd" font-size="10" text-anchor="middle">'+v+'</text><text x="'+(i*46+29)+'" y="155" fill="#8a8a8a" font-size="10" text-anchor="middle">'+k.slice(5)+'</text>'});return s+'</svg>'}
@@ -185,7 +185,7 @@ const op=TL.filter(p=>p.open).sort((a,b)=>b.u.localeCompare(a.u));
 H+='<h2>Open pull requests ('+op.length+')</h2><table class="qt"><tr><th>PR</th><th>Title</th><th>Branch</th><th>Opened</th><th>Age</th><th>CI</th></tr>'+op.map(p=>'<tr><td><a href="'+gu(p.n)+'">#'+p.n+'</a>'+(p.draft?' <small>draft</small>':'')+'</td><td>'+esc(p.t)+'</td><td><small>'+esc(p.b)+'</small></td><td>'+p.s.slice(5,16).replace('T',' ')+'</td><td>'+((NOW-ms(p.s))/36e5).toFixed(1)+' h</td><td>'+(p.ci||'')+'</td></tr>').join('')+'</table>';
 const wip=op.filter(p=>NOW-ms(p.u)<864e5).slice(0,14);
 H+='<h2>Work in progress</h2><div class="sub">Open PRs touched in the last 24 hours.</div><table class="qt"><tr><th>Work</th><th>State</th><th>Last update (UTC)</th></tr>'+wip.map(p=>'<tr><td>'+esc(p.t)+' <a href="'+gu(p.n)+'">#'+p.n+'</a></td><td>'+(p.draft?'draft':'in review')+'</td><td>'+p.u.slice(5,16).replace('T',' ')+'</td></tr>').join('')+'</table>';
-const ev=[['12-11','First PR opened','Rust workspace and first UI, PR #1']].concat(D.rel.filter(r=>r[2]).map(r=>[r[1],'Release '+r[0],'Published on GitHub Releases']),D.ms.filter(m=>m.due).map(m=>[m.due.slice(5),'Milestone due',m.t]),[['12-20','Project deadline','Weekend of 19 to 20 Dec']]).sort((a,b)=>a[0].localeCompare(b[0]));
+const ev=[['12-11','First PR opened','Rust workspace and first UI, PR #1']].concat(D.rel.filter(r=>r[2]).map(r=>[r[1],'Release '+r[0],'Published on GitHub Releases']),D.ms.filter(m=>m.due).map(m=>[m.due.slice(5),'Milestone due',m.t]),[['01-31','Project deadline','End of January 2027 (extended from 19 to 20 Dec; Mac hardware arrives in January)']]).sort((a,b)=>K(a[0]).localeCompare(K(b[0])));
 H+='<h2>Key events</h2><table class="qt"><tr><th>Date</th><th>Event</th><th>Detail</th></tr>'+ev.map(e=>'<tr><td>'+e[0]+'</td><td>'+esc(e[1])+'</td><td>'+esc(e[2])+'</td></tr>').join('')+'</table>';
 H+='<h2>All pull requests</h2><details><summary style="cursor:pointer;color:#5aa9ff">Show the full PR table ('+TL.length+')</summary><table class="qt"><tr><th>PR</th><th>Title</th><th>Track</th><th>State</th><th>Opened</th><th>Closed</th></tr>'+TL.slice().reverse().map(p=>'<tr><td><a href="'+gu(p.n)+'">#'+p.n+'</a></td><td>'+esc(p.t)+'</td><td><small>'+esc(p.track)+'</small></td><td style="color:'+col[st(p)]+'">'+st(p)+'</td><td>'+p.s.slice(5,16).replace('T',' ')+'</td><td>'+(p.merged||!p.open?p.c.slice(5,16).replace('T',' '):'')+'</td></tr>').join('')+'</table></details>';
 more.innerHTML=H;

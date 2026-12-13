@@ -22,11 +22,12 @@ for p in gh(f"repos/{repo}/pulls?state=all&per_page=100&sort=updated&direction=d
 releases = [(r["tag_name"], r["published_at"][5:10]) for r in gh(f"repos/{repo}/releases?per_page=30")]
 cfg = json.load(open(os.path.join(here, "tracks.json")))
 today = datetime.datetime.now(datetime.timezone.utc).strftime("%m-%d")  # GitHub dates are UTC
-D = lambda s: datetime.date.fromisoformat("2026-" + s)
+D = lambda s: datetime.date.fromisoformat(("2027-" if s < "07" else "2026-") + s)
+K = lambda s: ("1" if s < "07" else "0") + s  # sortable MM-DD across the new year
 # Auto-match PRs not listed in any track (created on or after 12-12) by title/branch keywords, first track wins.
 listed = {p for t in cfg["tracks"] for p in t["prs"]}
 for n, info in sorted(prs.items()):
-    if n in listed or info["created"] < "12-12": continue
+    if n in listed or info["created_full"] < "2026-12-12": continue
     for t in cfg["tracks"]:
         if any(k in info["text"] for k in t.get("keywords", [])):
             t["prs"] = t["prs"] + [n]; break
@@ -54,7 +55,7 @@ def enrich(n):
         summary=summ, issues=sorted(set(re.findall(r"(?:Closes|Fixes|closes|fixes|#)\s*#?(\d+)", body)))[:6], user=(d["user"]["login"]))
 want = {p for t in cfg["tracks"] for p in t["prs"]}
 for n, info in prs.items():
-    if info["created"] >= "12-12": want.add(n)
+    if info["created_full"] >= "2026-12-12": want.add(n)
 with cf.ThreadPoolExecutor(8) as ex:
     for n, e in ex.map(enrich, sorted(want & set(prs))):
         prs[n].update(e)
@@ -88,7 +89,7 @@ for t in cfg["tracks"]:
     out.append(dict(t, items=items, failing=failing, last=last, docs_prs=docs_ok, blockers=blockers,
         plats=sorted({i["plat"] for i in items}), adds=sum(i["d"].get("adds") or 0 for i in items), dels=sum(i["d"].get("dels") or 0 for i in items),
         remaining=len(o) + sum(1 for x in t.get("steps", []) if not x[3]), stepl=steps, merged=m, open=len(o), pct=pct, risk=bool(risk), queue=t["name"].startswith("QUEUE")))
-planned = [("v0.3.0", "12-15"), ("v0.4.0", "12-17"), ("v0.6.0", "12-19"), ("v1.0.0", "12-20")]
+planned = [("v0.3.0", "12-15"), ("v0.4.0", "12-17"), ("v0.6.0", "12-19"), ("v0.7.0", "01-03"), ("v0.8.0", "01-17"), ("v0.9.0", "01-29"), ("v1.0.0", "01-31")]
 done = {r[0].lstrip("v") for r in releases}
 rel = [(r[0], r[1], True) for r in releases if r[0] >= "v0.2.4"] + [(n, d, False) for n, d in planned if n.lstrip("v") not in done]
 qc = json.load(open(os.path.join(here, "queue.json")))
@@ -118,13 +119,13 @@ try:
         ms.append(dict(t=m["title"], o=m["open_issues"], c=m["closed_issues"], due=(m["due_on"] or "")[:10]))
 except Exception: pass
 # burn-up: cumulative merged and open PRs per day
-days = [(datetime.date(2026,12,10)+datetime.timedelta(i)).strftime("%m-%d") for i in range(11)]
+days = [(datetime.date(2026,12,10)+datetime.timedelta(i)).strftime("%m-%d") for i in range(53)]
 merged_by = {}
 for n, i in prs.items():
     if i["merged"]: merged_by[i["mdate"]] = merged_by.get(i["mdate"], 0) + 1
 cum, c = [], 0
 for d in days:
-    c += merged_by.get(d, 0); cum.append(c if d <= today else None)
+    c += merged_by.get(d, 0); cum.append(c if K(d) <= K(today) else None)
 openn = sum(1 for i in prs.values() if i["open"])
 feed = sorted([(i.get("updated") or i["created"], n, i["title"], "merged" if i["merged"] else "draft" if i["draft"] else "open") for n, i in prs.items() if n in want], reverse=True)[:25]
 summary = dict(merged_today=sum(1 for i in prs.values() if i["merged"] and i["mdate"] == today), open=openn, drafts=sum(1 for i in prs.values() if i["open"] and i["draft"]), merged_total=len(merged_by and [1 for i in prs.values() if i["merged"]]),

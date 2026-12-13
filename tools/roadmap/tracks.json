@@ -1,5 +1,5 @@
 {
- "deadline": "12-20",
+ "deadline": "01-31",
  "tracks": [
   {
    "name": "App: UI, theme, requirements, SU2",
@@ -477,12 +477,12 @@
    ],
    "start": "12-12",
    "build": "12-17",
-   "verify": "12-18",
-   "docs": "12-19",
+   "verify": "01-20",
+   "docs": "01-25",
    "dep": [
     "Logo and icons"
    ],
-   "note": "Needs notarised-style packaging, Mac CI",
+   "note": "Hands-on testing waits for Benny's Mac (January)",
    "keywords": [
     "macos",
     "mac ",
@@ -530,9 +530,15 @@
      ]
     ],
     [
+     "Hands-on Mac test (needs the Mac)",
+     "01-05",
+     "01-20",
+     []
+    ],
+    [
      "Release and screenshots",
-     "12-17",
-     "12-19",
+     "01-20",
+     "01-28",
      []
     ]
    ]
@@ -547,13 +553,13 @@
    ],
    "start": "12-12",
    "build": "12-18",
-   "verify": "12-19",
-   "docs": "12-19",
+   "verify": "01-24",
+   "docs": "01-28",
    "dep": [
     "Native Rust optimizer",
     "Logo and icons"
    ],
-   "note": "Hardest platform: Metal, CPython, SU2",
+   "note": "Simulator work now; device testing in January with Apple hardware",
    "keywords": [
     "ipad",
     "ios",
@@ -601,9 +607,9 @@
      ]
     ],
     [
-     "Device test, screenshots, TestFlight notes",
-     "12-17",
-     "12-19",
+     "Device test and TestFlight notes",
+     "01-12",
+     "01-26",
      []
     ]
    ]
@@ -611,10 +617,10 @@
   {
    "name": "QUEUE: aeroelastics, model import, ML surrogates, cloud sync",
    "prs": [],
-   "start": "12-17",
-   "build": "12-19",
-   "verify": "12-20",
-   "docs": "12-20",
+   "start": "12-21",
+   "build": "01-24",
+   "verify": "01-29",
+   "docs": "01-30",
    "dep": [
     "Loads, structures, subsystems",
     "OpenVSP, AVL, XFOIL tools"
@@ -625,6 +631,26 @@
     "surrogate",
     "cloud sync",
     "model import"
+   ],
+   "steps": [
+    [
+     "Wave 1 (priority 1)",
+     "12-21",
+     "01-03",
+     []
+    ],
+    [
+     "Wave 2",
+     "01-04",
+     "01-17",
+     []
+    ],
+    [
+     "Wave 3",
+     "01-18",
+     "01-29",
+     []
+    ]
    ]
   }
  ]
