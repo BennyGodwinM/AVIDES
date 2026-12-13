@@ -20,7 +20,7 @@
     "distance": 457.20000000000005,
     "liftoff_speed_factor": 1.2,
     "mu": 0.04,
-    "name": "Light utility aircraft with first-pass structures",
+    "name": "Takeoff 1500 ft (PLACEHOLDER)",
     "rotation_time": 3.0,
     "type": "takeoff_roll"
    },
@@ -30,7 +30,7 @@
     "cdr": 0.0,
     "decel_g": 0.3,
     "distance": 457.20000000000005,
-    "name": "Light utility aircraft with first-pass structures",
+    "name": "Landing 1500 ft (PLACEHOLDER)",
     "touchdown_speed_factor": 1.15,
     "type": "landing_roll"
    },
@@ -38,7 +38,7 @@
     "altitude": 0.0,
     "beta": 1.0,
     "cdr": 0.0,
-    "name": "Light utility aircraft with first-pass structures",
+    "name": "Stall 55 kt (PLACEHOLDER)",
     "speed": 28.294444444444448,
     "type": "stall"
    },
@@ -47,7 +47,7 @@
     "beta": 0.95,
     "cdr": 0.0,
     "mach": null,
-    "name": "Light utility aircraft with first-pass structures",
+    "name": "Cruise 135 kt at 8000 ft (PLACEHOLDER)",
     "speed": 69.45,
     "type": "cruise"
    },
@@ -56,7 +56,7 @@
     "beta": 1.0,
     "cdr": 0.012,
     "mach": null,
-    "name": "Light utility aircraft with first-pass structures",
+    "name": "Initial climb 800 ft/min (PLACEHOLDER)",
     "rate": 4.064,
     "speed": 38.583333333333336,
     "type": "climb"
@@ -66,7 +66,7 @@
     "beta": 0.9,
     "cdr": 0.0,
     "mach": null,
-    "name": "Light utility aircraft with first-pass structures",
+    "name": "Service ceiling 15 kft (PLACEHOLDER)",
     "rate": 0.508,
     "speed": 46.300000000000004,
     "type": "climb"
@@ -99,18 +99,18 @@
   "mission": [
    {
     "fraction": 0.99,
-    "name": "Light utility aircraft with first-pass structures",
+    "name": "Start, taxi, takeoff",
     "type": "fixed"
    },
    {
     "fraction": 0.992,
-    "name": "Light utility aircraft with first-pass structures",
+    "name": "Climb",
     "type": "fixed"
    },
    {
     "altitude": 2438.4,
     "mach": null,
-    "name": "Light utility aircraft with first-pass structures",
+    "name": "Cruise",
     "range": 926000.0,
     "sfc": 5.277777777777778e-05,
     "speed": 66.87777777777778,
@@ -118,13 +118,13 @@
    },
    {
     "endurance": 2700.0,
-    "name": "Light utility aircraft with first-pass structures",
+    "name": "Reserve loiter",
     "sfc": 4.1666666666666665e-05,
     "type": "loiter"
    },
    {
     "fraction": 0.986,
-    "name": "Light utility aircraft with first-pass structures",
+    "name": "Descent, landing, shutdown",
     "type": "fixed"
    }
   ],
@@ -179,22 +179,22 @@
   "empty": 1022.4097121620551,
   "fuel": 197.42735274370412,
   "active": [
-   "Light utility aircraft with first-pass structures"
+   "Cruise 135 kt at 8000 ft (PLACEHOLDER)"
   ]
  },
  "constraint_names": [
-  "Light utility aircraft with first-pass structures",
-  "Light utility aircraft with first-pass structures",
-  "Light utility aircraft with first-pass structures",
-  "Light utility aircraft with first-pass structures"
+  "Takeoff 1500 ft (PLACEHOLDER)",
+  "Cruise 135 kt at 8000 ft (PLACEHOLDER)",
+  "Initial climb 800 ft/min (PLACEHOLDER)",
+  "Service ceiling 15 kft (PLACEHOLDER)"
  ],
  "wing_loading_limits": [
   [
-   "Light utility aircraft with first-pass structures",
+   "Landing 1500 ft (PLACEHOLDER)",
    2622.97986513361
   ],
   [
-   "Light utility aircraft with first-pass structures",
+   "Stall 55 kt (PLACEHOLDER)",
    686.4935755118421
   ]
  ],
