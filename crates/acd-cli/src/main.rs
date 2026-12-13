@@ -69,6 +69,9 @@ enum Cmd {
         /// Add the sensitivity tornado and growth factors (acd trades) to the PDF/XLSX reports.
         #[arg(long)]
         trades: bool,
+        /// Add an uncertainty study (the project's `[uncertainty]` inputs, else the standard distributions) to the XLSX report.
+        #[arg(long)]
+        uncertainty: bool,
     },
     /// Size a rotorcraft, tiltrotor, lift+cruise or multicopter project (vertical lift).
     Vtol {
@@ -1092,6 +1095,7 @@ fn run(cli: Cli) -> Result<(), String> {
             pareto,
             full,
             trades,
+            uncertainty,
         } => {
             let format = if full {
                 Some(match format {
@@ -1400,6 +1404,23 @@ fn run(cli: Cli) -> Result<(), String> {
                 let gro = trades.then(|| acd_trades::growth(&p, None).ok()).flatten();
                 if let Some(t) = &tor {
                     input = input.with_trades(t, gro.as_ref());
+                }
+                let unc = if uncertainty {
+                    let mut spec = acd_uncertainty::spec::UncertaintySpec::from_project(&p)
+                        .map_err(|e| e.to_string())?
+                        .unwrap_or_default();
+                    if spec.inputs.is_empty() {
+                        spec.inputs = acd_uncertainty::presets::default_inputs(&p);
+                    }
+                    Some(
+                        acd_uncertainty::run(&p, &spec, &Default::default(), None)
+                            .map_err(|e| e.to_string())?,
+                    )
+                } else {
+                    None
+                };
+                if let Some(u) = &unc {
+                    input = input.with_uncertainty(u);
                 }
                 for f in acd_report::write_all(&input, &formats, &dir).map_err(|e| e.to_string())? {
                     println!("wrote {}", f.display());
