@@ -54,6 +54,9 @@ pub struct AircraftModel {
     pub tail_taper: f64,
     /// CG as a fraction of the wing MAC from the MAC leading edge.
     pub cg_frac_mac: f64,
+    /// Dive speed VD (m/s EAS) for flutter/divergence decks; set by the caller, `None` otherwise.
+    #[serde(default)]
+    pub vd_eas_ms: Option<f64>,
 }
 
 /// One station of the half-wing beam reference line (y from the root).
@@ -148,6 +151,7 @@ impl AircraftModel {
             vtail_aspect_ratio: inp.vtail_aspect_ratio,
             tail_taper: inp.tail_taper,
             cg_frac_mac: inp.cg_frac_mac,
+            vd_eas_ms: None,
         })
     }
 
@@ -239,6 +243,14 @@ impl AircraftModel {
     /// Key/value table used by `{{placeholder}}` template substitution.
     pub fn placeholders(&self) -> Vec<(&'static str, String)> {
         let f = |x: f64| format!("{x:.6}");
+        let mut v = self.base_placeholders(&f);
+        if let Some(vd) = self.vd_eas_ms {
+            v.push(("vd_eas", f(vd)));
+        }
+        v
+    }
+
+    fn base_placeholders(&self, f: &dyn Fn(f64) -> String) -> Vec<(&'static str, String)> {
         vec![
             ("name", self.name.clone()),
             ("span", f(self.span)),

@@ -1376,8 +1376,8 @@ pub const TOPICS: &[Topic] = &[
     Topic {
         key: "tools.verified",
         title: "Verified versus template tools",
-        summary: "CalculiX and MYSTRAN run a real beam model and SU2 a CFD wing polar (all partly verified); ASWING, DUST and MBDyn write skeleton decks only.",
-        effect: "CalculiX gives tip deflection and peak von Mises stress, MYSTRAN tip deflection. ASWING, DUST and MBDyn are templates: you must complete the deck, and flutter, divergence, CL and CD come only from your scan rules.",
+        summary: "CalculiX and MYSTRAN run a real beam model and SU2 a CFD wing polar (all partly verified); ASWING writes a partly verified wing deck (you supply its commands); DUST and MBDyn write skeleton decks only.",
+        effect: "CalculiX gives tip deflection and peak von Mises stress, MYSTRAN tip deflection. ASWING (partly verified deck), DUST and MBDyn need your commands or a completed deck, and flutter, divergence, CL and CD come only from your scan rules.",
         pitfalls: "Partial verification is not full validation.",
         source: "docs/external-tools.md, table of tools.",
         related: &["tools.analysis"],

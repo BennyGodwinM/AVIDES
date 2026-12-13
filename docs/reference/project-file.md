@@ -157,7 +157,7 @@ First-pass structures, report only; read by `acd structures`. An empty table use
 
 Aeroelastics first look, report only; read by `acd aeroelastics`. Required: `torsion_frequency_hz`. Optional: `bending_frequency_hz` (reported as a ratio), `aspect_ratio` (8), `taper_ratio` (0.4), `wing_mass_kg` or `wing_mass_fraction` (of takeoff mass), `ea_offset_chords` and `radius_of_gyration_chords` (both needed for divergence), `cl_alpha_per_rad` (5.0), `flutter_speed_index` (from a test or flutter solution), `vd_eas_ms` (default: VD from `[loads]`) and `margin_factor` (1.15, 14 CFR 25.629(b)(1)).
 
-Divergence uses the typical-section result `q_D = K_theta / (e S a)` with `K_theta` taken from the torsion frequency and section inertia. Flutter uses the AGARD 445.6 flutter speed index `V_f / (b_s w_a sqrt(mu))`; with no index given the report states the index the wing needs. Unswept, incompressible, wing only: not a clearance. The ASWING hook in `acd tools` is template-only, so no flutter deck is written yet (follow-up). It never affects sizing. Example: `examples/aeroelastics_light.toml`.
+Divergence uses the typical-section result `q_D = K_theta / (e S a)` with `K_theta` taken from the torsion frequency and section inertia. Flutter uses the AGARD 445.6 flutter speed index `V_f / (b_s w_a sqrt(mu))`; with no index given the report states the index the wing needs. Unswept, incompressible, wing only: not a clearance. `acd aeroelastics --aswing` can add ASWING flutter and divergence speeds from the partly verified ASWING hook (see [External tools](../external-tools/index.md)). It never affects sizing. Example: `examples/aeroelastics_light.toml`.
 
 ## `[stability]` (optional)
 
