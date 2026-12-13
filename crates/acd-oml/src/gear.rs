@@ -38,9 +38,14 @@ pub struct GearInput<'a> {
 
 pub fn place(g: &GearInput) -> (Vec<GearLeg>, GearCheck) {
     let l = g.fuselage.x_start() + g.fuselage.length();
-    let x_n = (0.13 * l).max(g.fuselage.x_start() + 1.0);
-    let nose_frac = 0.09;
-    let x_m = ((g.x_cg_aft - nose_frac * x_n) / (1.0 - nose_frac)).max(x_n + 0.5);
+    let nose_frac = 0.08;
+    let x_n0 = (0.13 * l).max(g.fuselage.x_start() + 1.0);
+    let x_m0 = ((g.x_cg_aft - nose_frac * x_n0) / (1.0 - nose_frac)).max(x_n0 + 0.5);
+    // A wide CG range needs a long wheelbase: nose load goes from 8 % (aft CG) to at most 19 % (forward CG).
+    let dx = (g.x_cg_aft - g.x_cg_fwd).max(0.0);
+    let base = (x_m0 - x_n0).max(dx / 0.11);
+    let x_m = g.x_cg_aft + nose_frac * base;
+    let x_n = (x_m - base).max(g.fuselage.x_start() + 0.5);
     let (a_d, b_d, a_w, b_w) = g.class.tire_fit();
     let leg_wheels_main: u32 = {
         let per_leg = g.w0 * (1.0 - nose_frac) / 2.0;

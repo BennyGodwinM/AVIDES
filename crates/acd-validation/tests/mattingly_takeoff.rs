@@ -81,6 +81,7 @@ fn engine_takeoff_constraint_recovers_the_field_length_via_the_book_equations() 
     let a = aero(cd0, k1, cl_max);
     let p = Propulsion::LowBypassMax {
         throttle_ratio: 1.07,
+        engine: None,
     };
     let c = constraint("name='takeoff'\ntype='takeoff_roll'\naltitude='2000 ft'\ndistance='1500 ft'\nmu=0.05\nliftoff_speed_factor=1.2\nrotation_time=3.0\nbeta=1.0");
     let atm = isa(2000.0 * FT);
@@ -103,6 +104,7 @@ fn engine_takeoff_reduces_to_case_5_without_drag_or_friction() {
     let a = aero(0.0, 0.0, 2.0);
     let p = Propulsion::LowBypassMax {
         throttle_ratio: 1.0,
+        engine: None,
     };
     let c = constraint("name='to'\ntype='takeoff_roll'\naltitude='2000 ft'\ndistance='1500 ft'\nmu=0.0\nliftoff_speed_factor=1.2\nrotation_time=3.0\nbeta=1.0");
     let atm = isa(2000.0 * FT);
