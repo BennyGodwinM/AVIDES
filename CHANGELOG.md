@@ -9,13 +9,21 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
+### Changed
+- CI: heavy jobs (tests, lint, engine, perf, packaging) skip draft pull requests and run when a PR is marked ready; engine and perf runs cancel when superseded. Drafts no longer send failure emails.
+
 ### Added
 - Propulsion integration first look: `acd install project.toml [--json]` with a new `[installation]` project table (report only, jets). Installed thrust losses at chosen flight conditions from inlet ram recovery (MIL-E-5008B reference, duct recovery), bleed and power extraction, nozzle losses and nozzle drag (Raymer Ch. 13, Eqs. 13.5 to 13.8) with the resulting installed SFC; inlet capture and nozzle exit area from engine mass flow and Mach (Raymer Ch. 10, Eqs. 10.16 to 10.19); rubber-engine scaling of a reference engine's thrust, weight, length, diameter, SFC and mass flow (Eqs. 10.1 to 10.3). Spillage and trim drag are not modelled. Example: `crates/acd-core/tests/data/installation_fighter.toml`.
+- Mission editor: new climb (Raymer Eqs. 6.9/6.10), combat and hover segments in Rust and Python, a one-click preset palette, drag-to-reorder rows and a mission profile sketch. New example `mission_segments.toml`.
 - OpenVSP tool hook (`acd tools run openvsp`): writes an OpenVSP script for the wing, tails and a simple fuselage, runs it with `vspscript`, and reports wetted area per component, `wetted_area_ratio` (S_wet / S_ref, for `[aero_buildup]`) and STEP, STL and `.vsp3` exports. Partly verified: the script follows the OpenVSP API documentation but was not run against OpenVSP.
 - Design-level static stability (`[stability]` project table, `examples/stability_light.toml`): tail areas from volume coefficients (Raymer Table 6.4), neutral point (Raymer Eq. 16.9 with a Munk fuselage term), static margin, aft CG limit, Cm-alpha, Cn-beta and Cl-beta, checked against Raymer, Nicolai and MIL-HDBK-1797 ranges. Shown in the CLI, the Diagram tab, HTML, PDF, XLSX and `stability.csv`; report only. Cross-checked against AVL (neutral point 0.568 vs 0.571 MAC). New guide page and help topic.
 - Docs: audit against v0.2.4 (status page, project-file reference for climb gradient, balanced field, `thrust_factor`, `engines_total`, `[aero_buildup]`, `[aero_cfd]`, `[component_weights]`, `[mdo.cost]`, FAR/CS section in the constraints theory, Requirements tab in the tour).
 - AVL vortex-lattice and XFOIL airfoil tools (`acd tools run avl|xfoil`, Tools tab): AVL gives the neutral point, static margin, CL-alpha, Cm-alpha, Cn-beta, Cl-beta and damping derivatives of the sized wing with tails sized from volume coefficients; XFOIL gives CL-max, lift slope, zero-lift angle, minimum drag and moment of the wing section at the cruise Reynolds number. New `[tools.inputs]` keys (tail volumes, tail arm, cg_frac_mac, dihedral, airfoil_naca) and `[tools.airfoil]`. Verified against AVL 3.40 and XFOIL 6.99 runs; neither is bundled yet.
+- macOS: tool discovery finds SU2 and Gmsh bundled in the app (`Contents/Resources/tools`) and in `/opt/homebrew/bin` and `/usr/local/bin`; `packaging/macos/bundle-tools.sh` downloads the official SU2 (x86_64, runs under Rosetta) and native Gmsh builds for the app bundle.
 - Requirements tab: browse the requirements library by aircraft class with each requirement's wording, values, basis (spec, book, derived, program-defined), source paragraph and page with the quoted text, the definitions it follows, and the constraint it maps to, marked when the open project already has one. Also lists definitions, textbook typical values and the source documents.
+
+### Changed
+- `acd new --class fighter|uas-tactical --requirements mil3013` now lengthens the preset's takeoff distance to the first value that solves (fighter 1500 to 1800 ft, UAS tactical 492 to 700 ft) and says so, instead of writing a project that cannot be solved.
 
 ## [0.2.4] - Auto-update, SU2 CFD polar and FAR 23.67 one-engine-inoperative climb
 

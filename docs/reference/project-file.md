@@ -56,6 +56,9 @@ The bundled projects (`examples\fighter.toml`, `turboprop_trainer.toml`, `tactic
 | `fixed` | `name`, `fraction` |
 | `cruise` | `name`, `range`, `altitude`, `mach` or `speed`, `sfc` |
 | `loiter` | `name`, `endurance`, `sfc` |
+| `climb` | `name`, `mach` |
+| `combat` | `name`, `duration`, `thrust_ratio`, `sfc` |
+| `hover` | `name`, `duration`, `thrust_ratio` (default 1), `sfc` |
 
 `sfc` is thrust-specific fuel consumption in 1/h (or `"lb/lbf/h"`, equivalent); see
 [Mission and fuel](../theory/mission.md). The mission may be empty; then the fuel fraction is zero.
