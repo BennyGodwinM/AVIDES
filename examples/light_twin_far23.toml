@@ -153,3 +153,14 @@ ws_min = 383.0420718426867
 ws_max = 1915.2103592134335
 n_ws = 400
 n_loading = 100
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "ga_twin"
+aspect_ratio = 7.8
+taper = 0.6
+sweep_quarter_deg = 0
+dihedral_deg = 2
+mach = 0.25
+cg_mac = 0.41
