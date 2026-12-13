@@ -21,5 +21,6 @@ serde_json.workspace = true
 toml.workspace = true
 acd-report = { path = "../acd-report" }
 acd-update = { path = "../acd-update" }
+acd-trades = { path = "../acd-trades" }
 acd-uncertainty = { path = "../acd-uncertainty" }
 acd-prop = { path = "../acd-prop" }

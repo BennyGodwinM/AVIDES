@@ -1,0 +1,191 @@
+# Lightweight supersonic fighter with a supersonic first look (report only): Sears-Haack and
+# Raymer Eq. 12.45 wave drag from a cross-section table, an area-rule check and a Mach drag table.
+# Inputs may be plain numbers (SI) or strings with units, e.g. "5000 ft", "1000 ft/min", "100 psf".
+name = "Lightweight supersonic fighter (example)"
+units = "imperial"
+objective = "takeoff_weight"
+
+[aero]
+cd0 = 0.020
+k1 = 0.12
+cl_max_clean = 1.6
+cl_max_takeoff = 2.0
+cl_max_landing = 2.4
+delta_cd0_takeoff = 0.012
+
+[propulsion]
+kind = "low_bypass_max"
+throttle_ratio = 1.0
+
+[masses]
+payload = "1800 kg"          # crew + weapons + avionics payload
+fixed_fraction = 0.22
+wing_mass_per_area = 32.0    # kg/m2
+engine_specific = 8.0        # engine T/W
+fuel_reserve_factor = 1.06
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.97
+
+[[mission]]
+type = "fixed"
+name = "Climb"
+fraction = 0.985
+
+[[mission]]
+type = "cruise"
+name = "Cruise out"
+range = "250 nmi"
+altitude = "35000 ft"
+mach = 0.85
+sfc = "0.9 1/h"
+
+[[mission]]
+type = "loiter"
+name = "Loiter"
+endurance = "20 min"
+sfc = "0.8 1/h"
+
+[[mission]]
+type = "cruise"
+name = "Cruise back"
+range = "250 nmi"
+altitude = "35000 ft"
+mach = 0.85
+sfc = "0.9 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing"
+fraction = 0.995
+
+[[constraints]]
+name = "Takeoff 1500 ft"
+type = "takeoff_roll"
+altitude = "0 ft"
+distance = "1500 ft"
+
+[[constraints]]
+name = "Landing 2500 ft"
+type = "landing_roll"
+altitude = "0 ft"
+distance = "2500 ft"
+beta = 0.7
+
+[[constraints]]
+name = "Stall 110 kt"
+type = "stall"
+altitude = "0 ft"
+speed = "110 kt"
+beta = 0.8
+
+[[constraints]]
+name = "Supercruise-ish Mach 1.2 at 30k"
+type = "cruise"
+altitude = "30000 ft"
+mach = 1.2
+beta = 0.85
+cdr = 0.004
+
+[[constraints]]
+name = "Sustained 4g turn M0.9 at 15k"
+type = "turn"
+altitude = "15000 ft"
+mach = 0.9
+n = 4.0
+beta = 0.85
+cdr = 0.004
+
+[[constraints]]
+name = "Ps 500 ft/s M0.9 at 15k"
+type = "specific_excess_power"
+altitude = "15000 ft"
+mach = 0.9
+n = 1.0
+ps = "500 ft/s"
+beta = 0.85
+
+[[constraints]]
+name = "Service ceiling 50k"
+type = "climb"
+altitude = "50000 ft"
+mach = 0.9
+rate = "100 ft/min"
+beta = 0.7
+
+[sweep]
+ws_min = "40 psf"
+ws_max = "120 psf"
+n_ws = 400
+n_loading = 100
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "jet_fighter"
+aspect_ratio = 3.2
+taper = 0.25
+sweep_quarter_deg = 40
+dihedral_deg = 3
+mach = 0.85
+cg_mac = 0.29
+
+# Supersonic first look (report only; never feeds the sizing). SOURCES: Raymer 6th ed. Ch. 12,
+# Eqs. 12.41 to 12.45, Fig. 12.32 (equations checked against the rendered pages). Every number
+# below is a PLACEHOLDER for a notional 13 m fighter: edit it.
+[supersonic]
+sweep_le_deg = 45             # PLACEHOLDER wing leading-edge sweep
+ewd = 2.0                     # PLACEHOLDER: Raymer 1.8 to 2.2 for a typical supersonic fighter
+inlet_capture_area = "0.25 m2" # PLACEHOLDER, subtracted from the maximum area
+mach_dd = 0.9                 # PLACEHOLDER drag-divergence Mach (Raymer Eq. 12.46, not evaluated here)
+cd_friction = 0.0118          # PLACEHOLDER sum(Cf Swet)/Sref without form factors
+cd_misc = 0.0005              # PLACEHOLDER
+cd_leaks_protuberances = 0.0006 # PLACEHOLDER
+mach = [0.8, 0.9, 1.0, 1.05, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2]
+
+# Total cross-section area (fuselage, wing, tails, nacelles) at each station, nose to tail.
+# PLACEHOLDER values (m, m2): a fuselage with a wing bump at stations 6 to 9.
+[[supersonic.section]]
+station = "0 m"
+area = "0 m2"
+[[supersonic.section]]
+station = "1 m"
+area = "0.12 m2"
+[[supersonic.section]]
+station = "2 m"
+area = "0.45 m2"
+[[supersonic.section]]
+station = "3 m"
+area = "0.85 m2"
+[[supersonic.section]]
+station = "4 m"
+area = "1.2 m2"
+[[supersonic.section]]
+station = "5 m"
+area = "1.45 m2"
+[[supersonic.section]]
+station = "6 m"
+area = "1.8 m2"
+[[supersonic.section]]
+station = "7 m"
+area = "1.95 m2"
+[[supersonic.section]]
+station = "8 m"
+area = "1.85 m2"
+[[supersonic.section]]
+station = "9 m"
+area = "1.6 m2"
+[[supersonic.section]]
+station = "10 m"
+area = "1.45 m2"
+[[supersonic.section]]
+station = "11 m"
+area = "1.0 m2"
+[[supersonic.section]]
+station = "12 m"
+area = "0.6 m2"
+[[supersonic.section]]
+station = "13 m"
+area = "0.35 m2"

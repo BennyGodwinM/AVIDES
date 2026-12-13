@@ -1,0 +1,16 @@
+Lightweight fighter (example): baseline takeoff mass = 9760 lb, inputs varied -10% / +10%, sorted by takeoff mass
+  #  input                                          baseline         low       high    elast. fuel el.
+  1  payload and crew                                3968 lb      -10.0%     +10.0%    +1.000   +1.000
+  2  throttle ratio (lapse break)                      1.000      +16.6%      -0.3%    -0.782   -0.832
+  3  Takeoff 1500 ft: liftoff / stall speed            1.200       -5.3%      +6.5%    +0.588   +0.820
+  4  Takeoff 1500 ft: weight fraction beta             1.000       -5.5%      +6.3%    +0.588   +0.777
+  5  fixed mass fraction                               0.220       -5.1%      +5.7%    +0.540   +0.540
+  6  Takeoff 1500 ft: ground roll                    1500 ft       +4.7%      -3.5%    -0.407   -0.569
+  7  CLmax takeoff                                     2.000       +3.4%      -2.6%    -0.297   -0.415
+  8  Takeoff 1500 ft: throttle factor                  1.000       +3.0%      -2.5%    -0.273   -0.347
+  9  engine specific T/W (P/W)                         8.000       +3.0%      -2.5%    -0.273   -0.347
+ 10  wing mass per area (kg/m2)                         32.0       -2.2%      +2.3%    +0.225   +0.173
+ 11  CD0 zero-lift drag                               0.0200       -1.9%      +1.9%    +0.187   +0.591
+ 12  Takeoff 1500 ft: rotation time                  3.000 s       -1.6%      +1.7%    +0.167   +0.252
+ 13  K1 induced drag                                   0.120       -1.2%      +1.2%    +0.120   +0.354
+ 14  Cruise back: SFC                              0.900 1/h       -1.1%      +1.1%    +0.110   +0.361

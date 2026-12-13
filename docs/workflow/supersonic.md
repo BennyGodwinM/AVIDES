@@ -1,0 +1,17 @@
+# Supersonic first look
+
+Add a `[supersonic]` table (see [project file](../reference/project-file.md)) and the report gains a supersonic section. It is report only and never feeds the sizing or the constraint diagram: the wing area comes from the sized design (or `ref_area`).
+
+## What is computed
+
+1. **Sears-Haack body** (Raymer Sec. 12.5.9, Eqs. 12.42 to 12.44): the minimum-wave-drag closed body of a given length and volume has area A_max [1 - (2x/l)^2]^1.5 and volume 3 pi A_max l / 16. Its wave drag is (D/q) = (9 pi / 2) (A_max / l)^2.
+2. **Aircraft wave drag** (Eq. 12.45): (D/q)_wave = E_WD [1 - 0.386 (M - 1.2)^0.57 (1 - pi Lambda_LE^0.77 / 100)] (D/q)_Sears-Haack, with the inlet capture area taken out of A_max and the length l reduced by any constant-area portion. If the maximum cross-section is far behind the midpoint (more than 60 % of the length here, a placeholder: the book gives no number), l is twice the nose-to-maximum distance. E_WD is 1.0 for a perfect Sears-Haack body, 1.8 to 2.2 for a typical supersonic fighter, bomber or SST and 2.5 to 3.0 for a bumpy distribution. Raymer notes the 0.386 seems optimistic and 0.2 gives better results (`decay_coeff`).
+3. **Area-rule check**: your cross-section table is compared with a Sears-Haack body of the same length and volume: RMS and largest area deviation, the number of bumps, where the maximum sits and how much larger A_max is than the ideal body's. Smooth the distribution and, above all, lower A_max (the term is squared); the usual way is to pinch the fuselage at the wing, "coke-bottling".
+4. **Mach drag-rise table**: wave drag coefficient and CD0 against Mach. The points follow Raymer Fig. 12.32: Eq. 12.45 at Mach 1.2, the same at 1.05, half of it at Mach 1.0, a rise of 0.002 at the drag-divergence Mach `mach_dd`, and the start of the rise 0.08 below it. The curve between those anchors is a simple fairing (placeholder shape). The ideal Sears-Haack body of the same volume is listed alongside.
+5. **CD0 buildup** (Eq. 12.41): CD0 = sum(Cf Swet)/Sref + CD_misc + CD_L&P + CD_wave, with no form or interference factors (the pressure drags are in the wave drag). The first three terms are inputs.
+
+## Limits
+
+Placeholders are marked: `ewd`, `mach_dd`, the friction and miscellaneous terms and the geometry of the example. `mach_dd` comes from Raymer Eq. 12.46 and Figs. 12.29 and 12.30, which are not digitised here. One normal-cut area table is the Mach 1 view; at higher Mach the cuts are Mach planes at different roll angles and the Harris wave drag code averages them (Raymer Fig. 12.28). Linear theory is not valid transonically, so the Mach 0.8 to 1.2 range is a rule-of-thumb sketch. Wave drag due to lift, base drag and inlet spillage are not modelled, and the constraint diagram and the MDO do not use this section yet.
+
+Example: `examples/supersonic_fighter.toml`. Output: `supersonic.csv` with the geometry, area-rule table, Sears-Haack drag, Mach table and checks.
