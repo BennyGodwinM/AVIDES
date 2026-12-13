@@ -66,13 +66,13 @@ v0.7.0 to v0.9.0 are the queued work waves, which start on 21 December); the ful
 
 <!-- status:start -->
 
-**Latest release:** [v0.2.4](https://github.com/BennyGodwinM/AVIDES/releases/tag/v0.2.4) (2026-12-13) · **Updated:** 2026-12-13 (UTC, regenerated hourly)
+**Latest release:** [v0.6.3](https://github.com/BennyGodwinM/AVIDES/releases/tag/v0.6.3) (2026-12-13) · **Updated:** 2026-12-13 (UTC, regenerated hourly)
 
 | Milestone | Due | Progress | Items |
 |---|---|---|---|
-| [v0.6.0 External tools, CFD and rotorcraft](https://github.com/BennyGodwinM/AVIDES/milestone/8) | 2026-12-27 | `█████████░░░` 76% | 0/8 issues closed |
+| [v0.6.0 External tools, CFD and rotorcraft](https://github.com/BennyGodwinM/AVIDES/milestone/8) | 2026-12-27 | `███████████░` 95% | 0/8 issues closed |
 | [v0.7.0](https://github.com/BennyGodwinM/AVIDES/milestone/10) | 2027-01-03 | `░░░░░░░░░░░░` 0% | 0/10 issues closed |
-| [v0.8.0](https://github.com/BennyGodwinM/AVIDES/milestone/11) | 2027-01-17 | `░░░░░░░░░░░░` 0% | 0/16 issues closed |
+| [v0.8.0](https://github.com/BennyGodwinM/AVIDES/milestone/11) | 2027-01-17 | `█░░░░░░░░░░░` 6% | 1/16 issues closed |
 | [v0.9.0](https://github.com/BennyGodwinM/AVIDES/milestone/12) | 2027-01-29 | `░░░░░░░░░░░░` 0% | 0/9 issues closed |
 | [v1.0.0 Release and docs](https://github.com/BennyGodwinM/AVIDES/milestone/6) | 2027-01-31 | `████████░░░░` 67% | 4/6 issues closed |
 
@@ -82,13 +82,13 @@ v0.7.0 to v0.9.0 are the queued work waves, which start on 21 December); the ful
 | Sizing, mission and weight models | ✅ done | component buildups, mission segments, cost |
 | Requirements library and presets | ✅ done | MIL-STD-3013, JSSG-2001B, FAR/CS 23 and 25; rotorcraft sets partly verified |
 | OpenMDAO optimizer and trade studies | ✅ done | exact derivatives, multistart, Pareto |
-| Native Rust optimizer | 🚧 in progress | first version merged; wiring into the app and browser |
+| Native Rust optimizer | 🚧 in progress | selectable in the app next to OpenMDAO; browser version in progress |
 | External tools: SU2, AVL, XFOIL, OpenVSP | 🚧 in progress | OpenVSP script and SU2 solver half not yet run end to end |
-| Stability and loads | 🚧 in progress | design-level static stability and V-n diagram merged; structures next |
+| Stability and loads | 🚧 in progress | static stability, V-n diagram and thermal first look merged; structures next |
 | Reports and review packages | ✅ done | PDF, Excel, HTML, JSON, CSV, PDR/CDR packages, traceability |
 | Rotorcraft and tilt-rotor | 🚧 in progress | sizing core merged; requirements and UI in progress |
 | Design through to the outer mold line | 🚧 in progress | three-view and STEP/IGES/.vsp3/STL export |
-| Aircraft database and uncertainty analysis | 🚧 in progress |  |
+| Aircraft database and uncertainty analysis | 🚧 in progress | historical aircraft database and engine catalog merged; uncertainty analysis in progress |
 | Compliance matrix, in-app learning | 🚧 in progress | compliance panel merged |
 | Propeller design and acoustics | 🚧 in progress | module merged, validation in progress |
 | Windows app, installer and auto-update | ✅ done | MSI and zip |
