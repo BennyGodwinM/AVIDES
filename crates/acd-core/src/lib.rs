@@ -6,6 +6,7 @@ pub mod atmosphere;
 pub mod balance;
 pub mod compliance;
 pub mod component_weights;
+pub mod concepts;
 pub mod constraints;
 pub mod cost;
 pub mod depth;

@@ -123,6 +123,10 @@ pub struct Project {
     /// flotation first look (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landing_gear: Option<crate::landing_gear::LandingGearInputs>,
+    /// Optional concept generation and down-select: morphological matrix, Pugh matrix and AHP
+    /// weights (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub concepts: Option<crate::concepts::ConceptsInputs>,
     /// Optional supersonic first look: Sears-Haack wave drag, area-rule check, Mach drag-rise
     /// table and CD0 buildup (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -261,6 +265,7 @@ impl Project {
                 "solar",
                 "alt_mission",
                 "landing_gear",
+                "concepts",
                 "supersonic",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
@@ -296,6 +301,9 @@ impl Project {
         crate::multimission::check(&p.alt_mission).map_err(ProjectError::Invalid)?;
         if let Some(g) = &p.landing_gear {
             g.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(c) = &p.concepts {
+            c.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(s) = &p.supersonic {
             s.check().map_err(ProjectError::Invalid)?;

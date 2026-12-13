@@ -20,6 +20,7 @@ balance
 solar
 multi-mission
 landing-gear
+concepts
 supersonic
 aircraft-database
 import

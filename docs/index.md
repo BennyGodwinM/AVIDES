@@ -135,6 +135,7 @@ examples/index
 
 reference/index
 external-tools/index
+ios-cfd
 analysis-tools
 military-requirements
 propeller
