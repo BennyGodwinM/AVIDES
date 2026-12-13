@@ -665,3 +665,43 @@ fn native_analysis_matches_openmdao() {
     }
     assert!(compared >= 8, "only {compared} examples compared");
 }
+
+/// Wing-geometry design variables (aspect ratio, sweep, thickness with wave drag) give the same
+/// optimum natively and in OpenMDAO.
+#[test]
+fn native_geometry_matches_openmdao() {
+    if !engine_available() {
+        return;
+    }
+    let text = include_str!("../../../examples/mdo_geometry_fighter.toml");
+    let p = Project::from_toml(text).unwrap();
+    let opts = options_from_toml(text).unwrap();
+    let mut slow = opts.clone();
+    slow["check_totals"] = serde_json::json!(false);
+    slow["sensitivities"] = serde_json::json!(false);
+    let py = run(&p, slow, None, None, None, &EngineConfig::default()).unwrap();
+    let mut fast = opts;
+    fast["engine"] = serde_json::json!("native");
+    let nat = run(&p, fast, None, None, None, &EngineConfig::default()).unwrap();
+    assert_eq!(nat["engine"], "native", "{}", nat["native_fallback"]);
+    let (a, b) = (
+        nat["design"]["w0"].as_f64().unwrap(),
+        py["design"]["w0"].as_f64().unwrap(),
+    );
+    assert!(
+        (a - b).abs() / b < 5e-3,
+        "native {a} vs OpenMDAO {b}: {} / {}",
+        nat["design"],
+        py["design"]
+    );
+    for k in ["aspect_ratio", "sweep", "thickness"] {
+        let (a, b) = (
+            nat["design"]["geometry"][k].as_f64().unwrap(),
+            py["design"]["geometry"][k].as_f64().unwrap(),
+        );
+        assert!(
+            (a - b).abs() <= 1e-3 * b.abs().max(1e-3),
+            "{k}: native {a} vs OpenMDAO {b}"
+        );
+    }
+}
