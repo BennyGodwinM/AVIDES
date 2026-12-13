@@ -33,7 +33,7 @@ From [Using Python on iOS](https://docs.python.org/3.14/using/ios.html):
 - Since April 2025 third-party native libraries (OpenSSL for example) need an `.xcprivacy` manifest.
 - Interpreter must run with UTF-8 mode, unbuffered stdio, no bytecode writing, `home` set to the bundle's `python` folder. `pyo3` with `auto-initialize` does not set these; the host must use the C-API config (PyConfig) before calling `acd_pyembed_run`, or the spike needs a pre-init step. **Not done in this spike.**
 - `subprocess` and `fork` are unavailable to an App Store app. That kills both existing paths: the Rust bridge spawns `python -m acd_mdo` (`crates/acd-mdo/src/lib.rs`), and `optimize.run_jobs` uses `ProcessPoolExecutor` with a spawn context. The spike runs in-process and forces `workers = 1`, which the engine already supports (serial branch of `run_jobs`), so **no `python/` edits were needed**. Cost: multistart/Pareto batches run on one core (the engine already stays serial below 48 jobs).
-- JIT/`exec` of generated code is allowed for Python (no JIT), but review is stricter on remote-code download: bundle `acd_mdo` and its wheels in the app, never fetch code at run time.
+- Review is stricter on downloading executable code: bundle `acd_mdo` and its wheels in the app and never fetch code at run time.
 
 ## What the spike is
 
