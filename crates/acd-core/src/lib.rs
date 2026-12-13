@@ -17,6 +17,7 @@ pub mod report;
 pub mod requirements;
 pub mod sizing;
 pub mod solve;
+pub mod stability;
 pub mod units;
 pub mod weights;
 
