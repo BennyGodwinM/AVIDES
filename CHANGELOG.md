@@ -10,7 +10,6 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
-- Self-update from GitHub Releases: the UI checks at start-up and shows an **Update** button (checksum-verified zip swapped in place, then Restart); `acd update [--check] [--msi]` does the same from the CLI. New crate `acd-update`. Opt out with `ACD_NO_UPDATE_CHECK=1`.
 - SU2 CFD tool hook (`acd tools run su2`, Tools tab): builds a half wing from the sizing result, meshes it with Gmsh, runs `SU2_CFD` (Euler) at the angles in `[tools.cfd] alphas_deg`, and fits the CFD polar (CD0, k1, CL-alpha, Oswald e). Both programs run as separate executables; SU2 is not bundled. Partly verified: the Gmsh half ran for real, the solver half is tested against SU2's documented option and history names.
 - FAR 23.67 one-engine-out climb: `climb_gradient` accepts `stall_rate_coefficient` (rate of climb = c Vso², 0.027 for the light twin), with `acd new --requirements far23 --twin` and a "twin piston" editor button adding the case (Roskam Part I Sec. 3.4.5).
 

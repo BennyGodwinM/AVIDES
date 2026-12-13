@@ -96,48 +96,6 @@ enum Cmd {
     Mdo(acd_mdo::cli::MdoArgs),
     /// Show which Python and OpenMDAO the optimizer would use.
     Engine(acd_mdo::cli::EngineArgs),
-    /// Check GitHub Releases for a newer version and install it over this one.
-    Update {
-        /// Only report whether a newer release exists; change nothing.
-        #[arg(long)]
-        check: bool,
-        /// Download the MSI installer instead of replacing files (for Program Files installs).
-        #[arg(long)]
-        msi: bool,
-        /// Repository to read releases from.
-        #[arg(long, default_value = acd_update::DEFAULT_REPO)]
-        repo: String,
-    },
-}
-
-fn update_cmd(check_only: bool, msi: bool, repo: &str) -> Result<(), String> {
-    let cur = env!("CARGO_PKG_VERSION");
-    let Some(rel) = acd_update::check(repo, cur).map_err(|e| e.to_string())? else {
-        println!("acd {cur} is up to date");
-        return Ok(());
-    };
-    println!("acd {cur} -> {} available: {}", rel.tag, rel.html_url);
-    if check_only {
-        return Ok(());
-    }
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let dir = exe.parent().ok_or("cannot locate the install folder")?.to_path_buf();
-    let tmp = std::env::temp_dir().join(format!("acd-update-{}", std::process::id()));
-    if msi {
-        let p = acd_update::download_msi_verified(&rel, &tmp).map_err(|e| e.to_string())?;
-        println!("downloaded and verified {}; starting the installer", p.display());
-        std::process::Command::new("msiexec")
-            .arg("/i")
-            .arg(&p)
-            .status()
-            .map_err(|e| format!("cannot start msiexec: {e}"))?;
-        return Ok(());
-    }
-    let zip = acd_update::download_verified(&rel, &tmp).map_err(|e| e.to_string())?;
-    let n = acd_update::apply_zip(&zip, &dir).map_err(|e| e.to_string())?;
-    let _ = std::fs::remove_dir_all(&tmp);
-    println!("updated {n} files in {} to {}; restart to use it", dir.display(), rel.tag);
-    Ok(())
 }
 
 fn load(path: &PathBuf) -> Result<Project, String> {
@@ -250,7 +208,6 @@ fn run(cli: Cli) -> Result<(), String> {
         }
         Cmd::Pareto(a) => pareto_cmd::run(a),
         Cmd::Tools(a) => tools_cmd::run(a),
-        Cmd::Update { check, msi, repo } => update_cmd(check, msi, &repo),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
         Cmd::Check { project } => {

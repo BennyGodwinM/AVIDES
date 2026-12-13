@@ -76,9 +76,3 @@ the `python\` folder of a source checkout.
 
 Delete the folder. ACD writes nothing to the registry, and it only writes files where you ask
 it to (`--out`, or the **Write reports** button on the Reports tab, which writes to the folder you choose). The app stores its theme choice and your saved presets in an `acd` folder under `%APPDATA%`.
-
-## Updating
-
-The app checks GitHub Releases once at start-up. When a newer version exists, a blue **Update to vX.Y.Z** button appears in the top bar; one click downloads the zip, verifies its SHA-256 against the release's `SHA256SUMS.txt`, replaces the files in place and offers **Restart**. Nothing is installed without a matching checksum, and an offline machine just shows nothing.
-
-From the command line, `acd update --check` reports whether a newer release exists, `acd update` installs it, and `acd update --msi` downloads the verified MSI and starts the Windows installer (use this when the app lives in a protected folder such as Program Files). Set `ACD_NO_UPDATE_CHECK=1` to switch the start-up check off.
