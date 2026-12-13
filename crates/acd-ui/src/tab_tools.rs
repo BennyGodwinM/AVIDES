@@ -552,7 +552,7 @@ fn inputs_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     ui.separator();
     ui.label(RichText::new("Deck output folder").strong());
     ui.add(egui::TextEdit::singleline(&mut state.deck_dir).desired_width(f32::INFINITY));
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     if ui.button("Browse...").clicked() {
         if let Some(p) = rfd::FileDialog::new().pick_folder() {
             state.deck_dir = p.display().to_string();
