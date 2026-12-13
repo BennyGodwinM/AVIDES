@@ -621,6 +621,7 @@ mod tests {
             "units.system",
             "surface.reading",
             "diagram.reading",
+            "diagram.explain",
             "buildup.reading",
             "buildup.components",
             "glossary",

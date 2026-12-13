@@ -22,8 +22,10 @@ acd-core = { path = "../acd-core" }
 acd-report = { path = "../acd-report" }
 acd-tools = { path = "../acd-tools" }
 acd-mdo = { path = "../acd-mdo" }
+acd-oml = { path = "../acd-oml" }
 acd-prop = { path = "../acd-prop" }
 acd-requirements = { path = "../acd-requirements" }
+acd-uncertainty = { path = "../acd-uncertainty" }
 serde.workspace = true
 serde_json.workspace = true
 eframe = { version = "0.33", default-features = false, features = ["default_fonts"] }

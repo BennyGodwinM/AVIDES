@@ -140,6 +140,16 @@ enum Cmd {
     },
     /// Check a project file without solving it.
     Check { project: PathBuf },
+    /// Explain the design point in plain words: active requirements, the cost of each, what pins W/S, and ranked levers.
+    Explain {
+        project: PathBuf,
+        /// Display units (default: the project's own setting).
+        #[arg(long, value_enum)]
+        units: Option<Units>,
+        /// Print the explanation as JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Print the bundled example project to stdout.
     Example,
     /// List the worked textbook examples; with an id, write its project file and print our result against the book's.
@@ -929,6 +939,30 @@ fn run(cli: Cli) -> Result<(), String> {
                 p.constraints.len(),
                 p.mission.len()
             );
+            Ok(())
+        }
+        Cmd::Explain {
+            project,
+            units,
+            json,
+        } => {
+            let p = load(&project)?;
+            let u = match units {
+                Some(Units::Si) => UnitSystem::Si,
+                Some(Units::Imperial) => UnitSystem::Imperial,
+                None => p.units,
+            };
+            let s = solve(&p);
+            let e = acd_core::explain::explain(&p, &s, u)
+                .ok_or("no feasible design point to explain: run `acd run` for the reason")?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&e).map_err(|e| e.to_string())?
+                );
+            } else {
+                print!("{}", acd_core::explain::to_text(&e, u));
+            }
             Ok(())
         }
         Cmd::Run {
