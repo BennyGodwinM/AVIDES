@@ -20,7 +20,6 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 
 ### Changed
 - Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
-- The app is now named **AVIDES** (Air Vehicle Integrated DEsign Synthesis): window title, header, installer and Start menu entry, report headers, CLI help and user guide. The command-line program stays `acd` and the crates keep their `acd-*` names. The installer folder is now `Program Files\AVIDES`. The GitHub repository moved to `AVIDES`; old links redirect.
 
 ### Added
 - Engine catalog with rubber-engine scaling: a bundled `data/engines/catalog.toml` of real engines (SLS thrust or power, SFC, mass, envelope, each with a source and its approximate fields), `acd engines [--json]`, and `[propulsion] engine = "<id>"` which adds the engine, its scale factor and scaled mass and size to `acd run` and the HTML report (Raymer Eqs. 10.1 to 10.3, Nicolai Eqs. 18.1 to 18.4; report only). Editor picker, help topic, Python mirror (`acd_mdo.engines`), examples `engine_catalog_transport.toml` and `engine_catalog_trainer.toml`.
