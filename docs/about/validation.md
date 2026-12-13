@@ -50,3 +50,9 @@ an error rather than panic; every example runs through the CLI to every report f
 - No comparison yet against a published real-aircraft dataset with a residual table. This is the main open item.
 - Component weights for unconventional layouts are placeholders.
 - External-tool results are verified for AVL and XFOIL only; see [tools status](tools-status.md).
+
+## Infeasible projects
+
+When no design point exists, the result notes start with "No feasible design" and name the unreachable
+constraint, a wing-loading ceiling that lies below the feasible range, or a weight closure that cannot carry the
+mission, each with a suggested relaxation (`acd_core::infeasible`).
