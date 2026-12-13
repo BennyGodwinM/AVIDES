@@ -22,12 +22,8 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 - Release notes now tell users that the MSI and zip are attached and that installed copies offer the update automatically; RELEASING.md asks for a plain-language summary at the top of each version.
 
 ### Added
-<<<<<<< HEAD
-- Project files get their own extension, `.avides` (TOML inside; `.acdx` and `.toml` still open): Save as defaults to it, the file dialogs list both, the Windows installer registers the type with an icon so double-click opens it in the app (optional feature), and `acd-ui <file>` opens a project. macOS/iPad document-type keys are in `packaging/macos/Info.plist.documents.xml`.
-=======
 - Weight and balance (`[balance]`, `examples/balance_light.toml`): component stations (fuselage station or fraction of MAC) for empty-weight groups, crew, payload and fuel tanks, loading sequence and CG envelope over every crew/payload/fuel-burn state (Roskam Part II Ch. 10, Raymer Ch. 15), forward limit from trim (Raymer Eq. 16.7, placeholder Cm_w and tail CL) and aft limit from the minimum static margin; CLI lines, HTML envelope plot, `balance.csv` and a help topic.
 - Engine catalog with rubber-engine scaling: a bundled `data/engines/catalog.toml` of real engines (SLS thrust or power, SFC, mass, envelope, each with a source and its approximate fields), `acd engines [--json]`, and `[propulsion] engine = "<id>"` which adds the engine, its scale factor and scaled mass and size to `acd run` and the HTML report (Raymer Eqs. 10.1 to 10.3, Nicolai Eqs. 18.1 to 18.4; report only). Editor picker, help topic, Python mirror (`acd_mdo.engines`), examples `engine_catalog_transport.toml` and `engine_catalog_trainer.toml`.
->>>>>>> origin/main
 - `INTERFACE-CONTRACT.md`: what this tool must implement for sibling tools, with reasons, source contract versions and priorities. Maintained by the interface-contracts project; documentation only.
 - Propeller: Viterna-Corrigan post-stall extension for the section polar (parametric and XFOIL/CSV tables), which cuts the low-speed thrust error on the 14x13 validation propeller from 36 to 15 percent and the high-J thrust error to about 5 percent.
 - Propeller: Du-Selig rotational augmentation (replaces the Snel stall delay) cuts the low-J thrust error on the validation propellers (14x13: 39 to 36 percent, 10x6: 13 to 12 percent), and `acd prop --out` writes `blade.json` (schema `acd-prop-blade/1`, 3D sections with leading/trailing edges) for the OML and rotor tools.
