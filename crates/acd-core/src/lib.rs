@@ -12,6 +12,7 @@ pub mod mission;
 pub mod pareto;
 pub mod project;
 pub mod propulsion;
+pub mod propulsion_install;
 pub mod report;
 pub mod requirements;
 pub mod sizing;
