@@ -442,3 +442,43 @@ fn settings_from_project_toml_and_model_from_solution() {
     assert!(m.mass_wing > 0.0 && m.mass_total > m.mass_wing);
     assert!(ToolSettings::from_project_toml("[tools]\nbogus = [").is_err());
 }
+
+#[test]
+fn su2_end_to_end_with_fake_gmsh_and_solver() {
+    let dir = scratch("su2");
+    let gmsh = fake(&dir, "gmsh", "echo meshing; echo fake > wing.su2");
+    // The fake solver derives alpha from its config name and writes a history in SU2's CSV
+    // layout: CL = 0.1 alpha + 0.05, CD = 0.008 + 0.045 CL^2.
+    let exe = fake(
+        &dir,
+        "SU2_CFD",
+        r#"a=$(sed -n 's/^AOA= //p' "$1")
+tag=$(sed -n 's/^CONV_FILENAME= //p' "$1")
+test -f wing.su2 || { echo no mesh; exit 3; }
+awk -v a="$a" 'BEGIN{cl=0.1*a+0.05; cd=0.008+0.045*cl*cl;
+ print "\"Inner_Iter\",\"rms[Rho]\",\"CL\",\"CD\",\"CMy\"";
+ print "0,-1.0,0.0,0.1,0.0"; printf "1,-8.0,%.8f,%.8f,-0.02\n", cl, cd}' > "$tag.csv""#,
+    );
+    let mut s = settings_with(ToolId::Su2, &exe, &dir);
+    s.su2.helper_path = Some(gmsh);
+    s.cfd.alphas_deg = vec![-2.0, 0.0, 2.0, 4.0];
+    let r = run_blocking(ToolId::Su2, &model(), &s, &AtomicBool::new(false), |_| {}).unwrap();
+    assert!((r.extra["k1"] - 0.045).abs() < 1e-6, "{:?}", r.extra);
+    assert!((r.extra["cd0_pressure"] - 0.008).abs() < 1e-6);
+    assert!((r.extra["cl_alpha_per_deg"] - 0.1).abs() < 1e-6);
+    assert!(r.extra["cd0"] > r.extra["cd0_pressure"]);
+    assert!(r.extra["oswald_e"] > 0.0);
+    assert!(r.cl.is_some() && r.cd.is_some());
+}
+
+#[test]
+fn su2_missing_mesher_is_a_clear_error() {
+    let dir = scratch("su2nomesh");
+    let exe = fake(&dir, "SU2_CFD", "exit 0");
+    let mut s = settings_with(ToolId::Su2, &exe, &dir);
+    s.su2.helper_path = Some(dir.join("no-such-gmsh"));
+    let e = run_blocking(ToolId::Su2, &model(), &s, &AtomicBool::new(false), |_| {})
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("gmsh") && e.contains("helper_path"), "{e}");
+}

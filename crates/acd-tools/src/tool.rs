@@ -34,6 +34,8 @@ pub enum Program {
     Main,
     /// Another executable in the same directory as the main one (e.g. `dust_pre`).
     Sibling(String),
+    /// A helper program found through `helper_path` or PATH (SU2's mesher Gmsh).
+    Named(String),
 }
 
 #[derive(Clone, Debug)]
@@ -81,6 +83,25 @@ pub trait Tool: Send + Sync {
     fn verification(&self) -> Verification;
     /// Build the input deck(s) and the command sequence. Pure: touches no files.
     fn build_deck(&self, model: &AircraftModel, cfg: &ToolConfig) -> Result<Deck, ToolError>;
+    /// Like [`Tool::build_deck`] with the shared CFD options; only SU2 uses them.
+    fn build_deck_with(
+        &self,
+        model: &AircraftModel,
+        cfg: &ToolConfig,
+        _cfd: &crate::CfdOptions,
+    ) -> Result<Deck, ToolError> {
+        self.build_deck(model, cfg)
+    }
+    /// Like [`Tool::parse_results`] with the shared CFD options.
+    fn parse_results_with(
+        &self,
+        workdir: &Path,
+        log: &[String],
+        model: &AircraftModel,
+        _cfd: &crate::CfdOptions,
+    ) -> Result<ToolResult, ToolError> {
+        self.parse_results(workdir, log, model)
+    }
     /// Parse results from the work directory and the captured log.
     fn parse_results(
         &self,

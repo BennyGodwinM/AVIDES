@@ -19,7 +19,7 @@ pub use jobs::{JobEvent, JobHandle, JobManager};
 pub use model::AircraftModel;
 pub use result::ToolResult;
 pub use runner::Stream;
-pub use settings::{ModelInputs, ScanRule, ToolConfig, ToolSettings};
+pub use settings::{CfdOptions, ModelInputs, ScanRule, ToolConfig, ToolSettings};
 pub use tool::{detect, Deck, Detection, Tool, Verification};
 
 use serde::{Deserialize, Serialize};
@@ -36,15 +36,17 @@ pub enum ToolId {
     Mbdyn,
     Mystran,
     Calculix,
+    Su2,
 }
 
 impl ToolId {
-    pub const ALL: [ToolId; 5] = [
+    pub const ALL: [ToolId; 6] = [
         ToolId::Aswing,
         ToolId::Dust,
         ToolId::Mbdyn,
         ToolId::Mystran,
         ToolId::Calculix,
+        ToolId::Su2,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -53,6 +55,7 @@ impl ToolId {
             ToolId::Mbdyn => "mbdyn",
             ToolId::Mystran => "mystran",
             ToolId::Calculix => "calculix",
+            ToolId::Su2 => "su2",
         }
     }
 }
@@ -72,8 +75,9 @@ impl FromStr for ToolId {
             "mbdyn" => Ok(ToolId::Mbdyn),
             "mystran" => Ok(ToolId::Mystran),
             "calculix" | "ccx" => Ok(ToolId::Calculix),
+            "su2" | "su2_cfd" => Ok(ToolId::Su2),
             _ => Err(format!(
-                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix)"
+                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix, su2)"
             )),
         }
     }
@@ -87,6 +91,7 @@ pub fn tool_for(id: ToolId) -> Box<dyn Tool> {
         ToolId::Mbdyn => Box::new(tools::mbdyn::Mbdyn),
         ToolId::Mystran => Box::new(tools::mystran::Mystran),
         ToolId::Calculix => Box::new(tools::calculix::Calculix),
+        ToolId::Su2 => Box::new(tools::su2::Su2),
     }
 }
 
@@ -142,7 +147,7 @@ pub fn run_blocking(
         &tool::path_dirs(),
     );
     let exe = exe.ok_or(ToolError::NotFound(id))?;
-    let deck = t.build_deck(model, cfg)?;
+    let deck = t.build_deck_with(model, cfg, &settings.cfd)?;
     if deck.first_incomplete() {
         return Err(ToolError::TemplateIncomplete(id, tool::FILL_MARKER));
     }
@@ -163,6 +168,17 @@ pub fn run_blocking(
         on_event(RunEvent::StepStarted(step.label.clone()));
         let program = match &step.program {
             tool::Program::Main => exe.clone(),
+            tool::Program::Named(name) => tool::find_executable(
+                &[name.as_str()],
+                cfg.helper_path.as_deref(),
+                &tool::path_dirs(),
+            )
+            .1
+            .ok_or_else(|| {
+                ToolError::Settings(format!(
+                    "'{name}' was not found; install it or set helper_path in [tools.{id}]"
+                ))
+            })?,
             tool::Program::Sibling(name) => {
                 let d = exe.parent().map(|p| p.to_path_buf()).unwrap_or_default();
                 tool::find_executable(&[name.as_str()], None, &[d])
@@ -210,7 +226,7 @@ pub fn run_blocking(
             }
         }
     }
-    let mut res = t.parse_results(&dir, &log, model)?;
+    let mut res = t.parse_results_with(&dir, &log, model, &settings.cfd)?;
     for (name, v) in parse::scan_log(&log, &cfg.scan) {
         res.set_named(&name, v);
     }
