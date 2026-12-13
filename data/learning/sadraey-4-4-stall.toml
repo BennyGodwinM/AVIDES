@@ -1,0 +1,20 @@
+id = "sadraey-4-4-stall"
+title = "Turboprop transport: stall-speed wing-loading limit"
+source = "Sadraey, Aircraft Design: A Systems Engineering Approach (Wiley, 2013)"
+chapter = "Chapter 4, Example 4.4 Wing and Engine Sizing, Eq. (4.31)"
+pages = "pp. 149-152"
+given = [
+  "Stall speed 70 KEAS at sea level, CL max 2.7",
+  "Standard sea-level density 0.002378 slug/ft3",
+  "Propeller efficiency 0.7, piston-type lapse",
+]
+published = "Maximum wing loading W/S = 44.8 lbf/ft2 from the stall requirement (Eq. 4.31)."
+look_at = "The stall limit is a vertical line on the Diagram tab: the design point must lie to its left. Raise the CL max in the Editor to push the line right."
+project = "sadraey-4-4-stall.project.toml"
+
+[[check]]
+label = "Stall limit W/S (psf)"
+kind = "max_wing_loading"
+constraint = "Stall 70 KEAS"
+book = 44.8
+tol = 0.005

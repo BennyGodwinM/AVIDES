@@ -14,6 +14,7 @@ pub mod environment;
 pub mod explain;
 pub mod landing_gear;
 pub mod layout;
+pub mod learn;
 pub mod library;
 pub mod loads;
 pub mod methods;
