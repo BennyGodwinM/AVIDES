@@ -12,3 +12,6 @@ toml.workspace = true
 rayon.workspace = true
 thiserror.workspace = true
 acd-requirements = { path = "../acd-requirements" }
+
+[dev-dependencies]
+proptest = "1"

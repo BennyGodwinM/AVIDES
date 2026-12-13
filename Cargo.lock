@@ -53,6 +53,7 @@ name = "acd-core"
 version = "0.6.4"
 dependencies = [
  "acd-requirements",
+ "proptest",
  "rayon",
  "serde",
  "serde_json",
