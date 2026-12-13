@@ -113,6 +113,20 @@ pub fn surface_csv(r: &ReportInput) -> String {
     acd_core::report::surface_csv(r.solution)
 }
 
+/// Static stability rows and checks as CSV, or `None` when the project has no `[stability]`.
+pub fn stability_csv(r: &ReportInput) -> Option<String> {
+    let st = r.solution.stability.as_ref()?;
+    let q = |t: &str| format!("\"{}\"", t.replace('"', "\"\""));
+    let mut s = String::from("item,value,range,result,note\n");
+    for (k, v) in st.rows() {
+        s += &format!("{},{},,,\n", q(&k), q(&v));
+    }
+    for c in &st.checks {
+        s += &format!("{},{:.4},{},{},{}\n", q(&c.name), c.value, q(&c.range_text()), c.status_text(), q(&c.note));
+    }
+    Some(s)
+}
+
 /// Component weight buildup as CSV, or `None` when the project has no `[component_weights]`.
 pub fn component_weights_csv(r: &ReportInput) -> Option<String> {
     let b = r.solution.component_weights.as_ref()?;
@@ -167,6 +181,9 @@ pub fn write_all(
                 put("surface.csv", surface_csv(r).as_bytes())?;
                 if let Some(c) = component_weights_csv(r) {
                     put("component_weights.csv", c.as_bytes())?;
+                }
+                if let Some(c) = stability_csv(r) {
+                    put("stability.csv", c.as_bytes())?;
                 }
             }
         }
