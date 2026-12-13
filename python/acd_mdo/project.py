@@ -153,6 +153,7 @@ TOP_LEVEL = {
     "store_options",
     "component_weights",
     "installation",
+    "tools",
     "loads",
     "stability",
 }
@@ -582,6 +583,11 @@ def normalise(raw: dict) -> dict:
     sweep["n_loading"] = int(sw.get("n_loading", 120))
     sweep["loading_max"] = None if sw.get("loading_max") is None else float(sw["loading_max"])
     p["sweep"] = sweep
+    if raw.get("tools") is not None:
+        if not isinstance(raw["tools"], dict):
+            raise ProjectError("[tools] must be a table")
+        # Settings of external tools and of the analysis tools (acd_mdo.analysis); read there, not by the sizing engine.
+        p["tools"] = raw["tools"]
     return p
 
 
