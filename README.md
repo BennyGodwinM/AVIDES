@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icons/banner.png" alt="Constraint Optimization" width="100%"></p>
+
 # Constraint-Optimization
 
 Open-source aircraft constraint analysis and sizing for Windows, written in Rust. Fast and

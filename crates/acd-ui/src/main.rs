@@ -904,7 +904,8 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(size)
             .with_min_inner_size([900.0, 600.0])
-            .with_title("Aircraft Constraint Designer"),
+            .with_title("Aircraft Constraint Designer")
+            .with_icon(app_icon()),
         ..Default::default()
     };
     eframe::run_native("acd-ui", opts, Box::new(|cc| Ok(Box::new(App::new(cc)))))
@@ -923,4 +924,14 @@ fn lslider(
         egui::Slider::new(v, range).clamping(egui::SliderClamping::Never),
     )
     .changed()
+}
+
+/// Window icon (256 px PNG from `assets/icons`).
+fn app_icon() -> egui::IconData {
+    // Decode the embedded PNG with the `png`-free path: the file is stored as raw RGBA.
+    egui::IconData {
+        rgba: include_bytes!("../../../assets/icons/icon-256.rgba").to_vec(),
+        width: 256,
+        height: 256,
+    }
 }
