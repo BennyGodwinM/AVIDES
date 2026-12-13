@@ -97,3 +97,16 @@ fn gutin_agreement_static() {
         }
     }
 }
+
+#[test]
+fn blade_export_sections() {
+    let d = design(&spec(60.0, Target::Power(120_000.0))).unwrap();
+    let e = acd_prop::export::blade_export(&d.propeller.with_pitch(2.0));
+    assert_eq!(e.sections.len(), d.propeller.blade.stations.len());
+    let s = &e.sections[5];
+    let c = ((s.leading_edge[1] - s.trailing_edge[1]).powi(2)
+        + (s.leading_edge[2] - s.trailing_edge[2]).powi(2))
+    .sqrt();
+    assert!((c - s.chord).abs() < 1e-9);
+    assert!((s.beta_deg - d.propeller.blade.stations[5].beta_deg - 2.0).abs() < 1e-9);
+}
