@@ -96,3 +96,28 @@ def test_cli_vtol(capsys):
     assert json.loads(capsys.readouterr().out)["gross_mass_kg"] > 0
     assert main(["--vtol", str(EXAMPLES / "helicopter.toml"), "--sweep", "100,800"]) == 0
     assert len(json.loads(capsys.readouterr().out)) == 25
+
+
+def test_group_fields_are_optional_strict_and_size_the_groups():
+    p = rc.load(EXAMPLES / "tiltrotor.toml")
+    assert all(r["radius_m"] is None and r["blades"] is None and r["mount"] == "auto" and not r["stowed_in_cruise"] for r in p["rotors"])
+    s = rc.size(p)
+    (g,) = s.groups
+    assert g["radius_m"] == pytest.approx(s.rotor_radius_m) and g["blades"] == 3
+    # A fixed radius takes its disk out of the total; the other group shares the rest; hover power is unchanged.
+    q = copy.deepcopy(p)
+    q["rotors"][0]["count"] = 2
+    extra = copy.deepcopy(q["rotors"][0])
+    extra.update(name="small", role="lift", count=2, radius_m=1.0, blades=4)
+    q["rotors"].append(extra)
+    s2 = rc.size(q)
+    a_total = s2.disk_area_m2
+    g0, g1 = s2.groups
+    assert g1["radius_m"] == 1.0 and g1["blades"] == 4
+    assert 2 * g0["disk_area_m2"] + 2 * g1["disk_area_m2"] == pytest.approx(a_total)
+    # Bad values are refused.
+    for key, val in (("radius_m", -1.0), ("blades", 1), ("mount", "roof"), ("stowed_in_cruise", True)):
+        bad = copy.deepcopy(p)
+        bad["rotors"][0][key] = val
+        with pytest.raises(rc.VtolError):
+            rc.normalise(bad)

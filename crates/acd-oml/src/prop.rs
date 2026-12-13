@@ -26,6 +26,21 @@ pub struct EngineSpec {
     pub notes: Vec<String>,
 }
 
+/// Raymer Eq. 10.23 constant `K_p` (metric) by blade count: 2 blades 0.56, 3 blades 0.52, 4 or more 0.49.
+pub fn raymer_kp(blades: u32) -> f64 {
+    match blades {
+        0..=2 => 0.56,
+        3 => 0.52,
+        _ => 0.49,
+    }
+}
+
+/// Propeller diameter (m) from the shaft power of one propeller (kW): Raymer Eq. 10.23, `D = K_p P^0.25`.
+/// A rule of thumb fitted to existing propellers, not a design optimum.
+pub fn raymer_diameter(power_kw: f64, blades: u32) -> f64 {
+    raymer_kp(blades) * power_kw.max(0.0).powf(0.25)
+}
+
 pub fn size(inp: &OmlInputs, wing_semispan: f64) -> EngineSpec {
     let n = inp.n_engines().max(1);
     let mut notes = Vec::new();
@@ -105,13 +120,9 @@ pub fn size(inp: &OmlInputs, wing_semispan: f64) -> EngineSpec {
             let p_each = power / n as f64;
             let mount = inp.overrides.engine_mount.unwrap_or(default_mount(false));
             let blades = blades.max(2);
-            let kp = match blades {
-                2 => 0.56,
-                3 => 0.52,
-                _ => 0.49,
-            };
+            let kp = raymer_kp(blades);
             let kw = p_each / 1000.0;
-            let mut dp = kp * kw.powf(0.25);
+            let mut dp = raymer_diameter(kw, blades);
             // Wing-mounted propellers must clear the fuselage and each other (tip gap 0.2 m).
             let max_dp = (wing_semispan * 0.5).max(0.3);
             if matches!(mount, EngineMount::WingTractor) && dp > max_dp {
