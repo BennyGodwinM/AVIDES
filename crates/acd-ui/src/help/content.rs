@@ -36,6 +36,7 @@ const E: Topic = Topic {
 pub const RB: &str = "research-brief.md";
 pub const RL: &str = "requirements-library.md";
 pub const ET: &str = "external-tools.md";
+pub const AT: &str = "analysis-tools.md";
 
 /// Group names in display order, with the key prefix that selects them.
 pub const AREAS: &[(&str, &str)] = &[
@@ -1153,6 +1154,72 @@ pub const TOPICS: &[Topic] = &[
         source: "docs/external-tools.md.",
         related: &["tools.verified", "report.export"],
         doc: ET,
+        ..E
+    },
+    Topic {
+        key: "tools.openmdao",
+        title: "OpenMDAO analysis tools",
+        summary: "Python analysis packages (OpenAeroStruct, pyCycle, Dymos, OpenConcept) run on the sized design through the OpenMDAO engine.",
+        effect: "The list comes from the engine, so a tool appears here when it is registered in acd_mdo.analysis. Each tool reads the sized design point and the planform in [tools.inputs], plus its own [tools.NAME] table in the project file. Results are shown as key numbers (in your unit system), tables and warnings. Unknown keys in [tools.NAME] are errors, not silently ignored.",
+        pitfalls: "Needs Python with the tool's package installed (shown as not installed otherwise; pip install it into the interpreter named in the Python field). Runs can take from seconds to minutes and use their own thread, so the app stays responsive. A tool result is a higher-fidelity check of one design point, not a replacement for the sizing result.",
+        source: "docs/analysis-tools.md; python/acd_mdo/analysis.",
+        related: &["tools.suggest", "tools.oas", "mdo.openmdao", "tools.analysis"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.suggest",
+        title: "Copy suggested values into the project",
+        summary: "Writes the tool's suggested inputs (such as aero.k1 and masses.wing_mass_per_area) into the project so every tab uses them.",
+        effect: "Only keys that exist in the project are written, and the changed project must still validate; anything else is listed as skipped. The project is marked modified and re-solved, and you can undo by editing the field or reloading the file.",
+        pitfalls: "Suggested values come from one analysed design point. After a large change of wing area or planform, run the tool again before trusting them.",
+        source: "docs/analysis-tools.md.",
+        related: &["tools.openmdao", "tools.oas"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.oas",
+        title: "OpenAeroStruct (oas)",
+        summary: "Coupled vortex-lattice aerodynamics and wing-box structure of the sized wing at cruise and at a manoeuvre.",
+        effect: "Reports the induced-drag factor k1 and span efficiency, cruise L/D, aeroelastic deflection, yield margin at the manoeuvre and a wing mass to compare with masses.wing_mass_per_area. Options (material, panels, load factor, objective) are in [tools.oas]; the planform is in [tools.inputs].",
+        pitfalls: "Beam-tube structure and vortex lattice: k1 is a lower bound of real induced drag (no fuselage or tail), the wing mass is a primary-structure estimate scaled by wing_weight_ratio. Check the converged flag.",
+        source: "Jasa, Hwang and Martins, OpenAeroStruct, 2018; docs/analysis-tools.md.",
+        related: &["tools.openmdao", "tools.suggest"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.pycycle",
+        title: "pyCycle (pycycle)",
+        summary: "A thermodynamic engine cycle model that gives thrust, fuel flow and a thrust lapse table for the sized engine.",
+        effect: "Replaces the lapse and TSFC assumptions of the sizing with a cycle calculation: thrust and SFC over Mach and altitude, shown as a table. Settings are in [tools.pycycle].",
+        pitfalls: "Needs the om-pycycle package (the PyPI name pycycle is a different project). Component efficiencies are assumptions; treat the lapse as a model, not engine data.",
+        source: "NASA pyCycle; docs/analysis-tools.md.",
+        related: &["tools.openmdao", "tools.suggest"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.dymos",
+        title: "Dymos (dymos)",
+        summary: "Trajectory optimization: the mission flown as an optimal-control problem on the sized aircraft.",
+        effect: "Gives the optimal climb, cruise and descent profile, time and fuel, shown as key numbers and a trajectory table, to compare with the closed-form mission segments. Settings are in [tools.dymos].",
+        pitfalls: "Needs an optimizer that handles the collocation problem; results depend on the grid and bounds. A non-converged run is flagged in the warnings.",
+        source: "Dymos documentation; docs/analysis-tools.md.",
+        related: &["tools.openmdao"],
+        doc: AT,
+        ..E
+    },
+    Topic {
+        key: "tools.openconcept",
+        title: "OpenConcept (openconcept)",
+        summary: "Conceptual-design mission analysis with electric and hybrid propulsion models.",
+        effect: "Flies the sized aircraft over a mission with OpenConcept's propulsion and weight components, giving fuel or energy burn, battery mass and mission time. Settings are in [tools.openconcept].",
+        pitfalls: "Component models are simplified; check the mission definition and the propulsion architecture against your concept.",
+        source: "Brelje and Martins, OpenConcept; docs/analysis-tools.md.",
+        related: &["tools.openmdao"],
+        doc: AT,
         ..E
     },
     Topic {
