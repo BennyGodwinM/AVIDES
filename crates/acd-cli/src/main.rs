@@ -48,6 +48,15 @@ enum Cmd {
     Check { project: PathBuf },
     /// Print the bundled example project to stdout.
     Example,
+    /// Check GitHub Releases for a newer version; with --install, download, verify and install it.
+    Update {
+        /// Download, verify (SHA256SUMS) and install the new version after showing the release notes.
+        #[arg(long)]
+        install: bool,
+        /// Turn the startup update check in the UI on or off (on|off) and exit.
+        #[arg(long, value_name = "on|off")]
+        startup_check: Option<String>,
+    },
     /// List the aircraft-class requirement presets.
     Classes {
         /// Also print the source notes (read from a book / placeholder) for every class.
@@ -129,6 +138,10 @@ fn run(cli: Cli) -> Result<(), String> {
             print!("{}", include_str!("../../../examples/fighter.toml"));
             Ok(())
         }
+        Cmd::Update {
+            install,
+            startup_check,
+        } => update_cmd(install, startup_check),
         Cmd::Classes { sources } => {
             for &c in library::classes() {
                 let t = library::template(c);
@@ -349,4 +362,45 @@ fn rayon_threads() -> usize {
         .and_then(|v| v.parse::<usize>().ok())
         .filter(|n| *n > 0)
         .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()))
+}
+
+fn update_cmd(install: bool, startup_check: Option<String>) -> Result<(), String> {
+    use acd_update as up;
+    if let Some(v) = startup_check {
+        let mut s = up::Settings::load();
+        s.check_on_startup = match v.as_str() {
+            "on" => true,
+            "off" => false,
+            _ => return Err("--startup-check takes on or off".into()),
+        };
+        s.save();
+        println!("startup update check: {v}");
+        return Ok(());
+    }
+    let cur = env!("CARGO_PKG_VERSION");
+    let Some(rel) = up::check(cur).map_err(|e| e.to_string())? else {
+        println!("acd {cur} is up to date.");
+        return Ok(());
+    };
+    println!(
+        "New version {} available (you have {cur}).\n\n{}\n",
+        rel.tag_name,
+        rel.notes()
+    );
+    if !install {
+        println!("Run `acd update --install` to download, verify and install it.");
+        return Ok(());
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let kind = up::install_kind(&exe);
+    let mut last = 0;
+    let pkg = up::download_verified(&rel, kind, &up::download_dir(), &mut |d, t| {
+        if t > 0 && d * 10 / t != last {
+            last = d * 10 / t;
+            eprintln!("downloaded {}%", last * 10);
+        }
+    })
+    .map_err(|e| e.to_string())?;
+    println!("SHA-256 verified against the release's SHA256SUMS.txt. Installing and restarting...");
+    up::apply(kind, &pkg).map_err(|e| e.to_string())
 }
