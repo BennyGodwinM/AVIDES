@@ -62,6 +62,9 @@ pub struct Project {
     /// The `[tools]` section as written (analysis-tool settings read by the Python engine); kept so it survives a round trip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tools: Option<toml::Value>,
+    /// The optional `[oml]` table: designer overrides for the automatic layout (read by `acd-oml`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oml: Option<toml::Value>,
     /// Configuration layout (airframe arrangement and lift system); default conventional.
     #[serde(default)]
     pub layout: Layout,
@@ -72,6 +75,9 @@ pub struct Project {
     /// Optional Tier 2 component weight buildup, reported next to the sized result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component_weights: Option<crate::component_weights::ComponentWeights>,
+    /// The `[uncertainty]` table as written (typed in the `acd-uncertainty` crate); kept so it survives a round trip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertainty: Option<toml::Value>,
     /// Optional report-only subsystems first look (`acd subsystems`): fuel, power, thermal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subsystems: Option<crate::subsystems::Subsystems>,
@@ -84,6 +90,9 @@ pub struct Project {
     /// Optional first-pass structural sizing (wing box bending material, fuselage shell); report-only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub structures: Option<crate::structures::StructuresSpec>,
+    /// Optional aeroelastics first look (divergence and flutter margin against VD); report-only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aeroelastics: Option<crate::aeroelastics::AeroelasticsSpec>,
     /// Optional first-look radar and IR survivability estimate (report only, never feeds sizing).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub survivability: Option<crate::survivability::Survivability>,
@@ -103,6 +112,10 @@ pub struct Project {
     /// (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub balance: Option<crate::balance::BalanceInputs>,
+    /// Optional landing gear layout checks: load split, tip-over, clearance, tire sizing and
+    /// flotation first look (report only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landing_gear: Option<crate::landing_gear::LandingGearInputs>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -215,21 +228,25 @@ impl Project {
                 "constraints",
                 "sweep",
                 "mdo",
+                "oml",
                 "tools",
                 "component_weights",
                 "stability",
                 "aero_buildup",
                 "aero_cfd",
+                "uncertainty",
                 "environment",
                 "subsystems",
                 "installation",
                 "loads",
                 "structures",
+                "aeroelastics",
                 "survivability",
                 "stores",
                 "store_options",
                 "technology",
                 "balance",
+                "landing_gear",
             ];
             if let Some(k) = t.keys().find(|k| !KNOWN.contains(&k.as_str())) {
                 return Err(ProjectError::Invalid(format!(
@@ -258,6 +275,9 @@ impl Project {
         if let Some(b) = &p.balance {
             b.check().map_err(ProjectError::Invalid)?;
         }
+        if let Some(g) = &p.landing_gear {
+            g.check().map_err(ProjectError::Invalid)?;
+        }
         Ok(p)
     }
 
@@ -271,6 +291,9 @@ impl Project {
             l.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(l) = &self.structures {
+            l.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(l) = &self.aeroelastics {
             l.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(c) = &self.aero_cfd {

@@ -176,8 +176,15 @@ pub fn show_guide(ctx: &egui::Context, state: &mut State) {
         .id(egui::Id::new("acd_guide_window"))
         .open(&mut keep_open)
         .frame(frame)
-        .default_size([860.0, 540.0])
-        .min_size([520.0, 320.0])
+        .default_size([
+            860.0_f32.min(ctx.content_rect().width() - 16.0),
+            540.0_f32.min(ctx.content_rect().height() - 16.0),
+        ])
+        .min_size([
+            520.0_f32.min(ctx.content_rect().width() - 16.0),
+            320.0_f32.min(ctx.content_rect().height() - 16.0),
+        ])
+        .constrain(true)
         .resizable(true)
         .collapsible(false)
         .show(ctx, |ui| {
@@ -220,8 +227,16 @@ fn guide_ui(ui: &mut egui::Ui, state: &mut State) {
 
     egui::SidePanel::left("acd_guide_list")
         .resizable(true)
-        .default_width(250.0)
-        .width_range(180.0..=380.0)
+        .default_width(if ui.ctx().content_rect().width() < 600.0 {
+            130.0
+        } else {
+            250.0
+        })
+        .width_range(if ui.ctx().content_rect().width() < 600.0 {
+            100.0..=200.0
+        } else {
+            180.0..=380.0
+        })
         .show_inside(ui, |ui| {
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
@@ -417,7 +432,7 @@ fn show_tour(ctx: &egui::Context, state: &mut State) {
         .anchor(egui::Align2::CENTER_BOTTOM, [0.0, -40.0])
         .collapsible(false)
         .resizable(false)
-        .fixed_size([420.0, 0.0])
+        .fixed_size([420.0_f32.min(ctx.content_rect().width() - 24.0), 0.0])
         .show(ctx, |ui| {
             ui.set_opacity(t);
             ui.horizontal(|ui| {
