@@ -111,6 +111,15 @@ $ acd loads examples/loads_light.toml --json vn.json
 
 Solves the project, then prints the V-n envelope at the design point from the `[loads]` table: stall, VA, VB, VC and VD speeds, the gust alleviation factor and gust load factors, and the limit and ultimate load factors with the case that drives each. See [`[loads]`](project-file.md).
 
+(cli-acd-install)=
+### `acd install`
+
+```console
+$ acd install crates/acd-core/tests/data/installation_fighter.toml [--json]
+```
+
+Report only (jets). Solves the project, then prints installed thrust losses at the flight conditions of the `[installation]` table (inlet ram recovery, bleed and power extraction, nozzle losses and drag), the installed SFC, inlet capture and nozzle exit area, and the rubber-engine scaling of a reference engine. See [`[installation]`](project-file.md).
+
 (cli-acd-classes)=
 ### `acd classes` and `acd new`
 
@@ -198,6 +207,20 @@ and NumPy, as JSON. Use it first when `acd-mdo` cannot start:
 ```{literalinclude} /_generated/engine.txt
 :language: json
 ```
+
+## `acd snapshot` and `acd diff`
+
+Design versioning from the command line. Snapshots live in `<project>.acd-snapshots/` next to the project file.
+
+```text
+acd snapshot save project.toml --name baseline --note "first sizing"
+acd snapshot list project.toml
+acd snapshot restore project.toml baseline      # keeps unsaved work as an automatic snapshot first
+acd diff project.toml@baseline project.toml     # inputs, results and what caused the change
+acd diff a.toml b.toml --markdown --why
+```
+
+`acd diff` compares parsed values, so formatting, comments and the units written in the file never show up as changes. `--why` attributes the result change to each changed input and reports the interaction residual.
 
 ## Environment variables
 
