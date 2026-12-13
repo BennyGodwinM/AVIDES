@@ -338,3 +338,18 @@ fn trades_sections_appear_in_pdf_and_xlsx() {
     let wb2: Xlsx<_> = open_workbook_from_rs(Cursor::new(plain_book)).unwrap();
     assert!(!wb2.sheet_names().iter().any(|n| n == "Sensitivity"));
 }
+
+#[test]
+fn concepts_example_writes_csv_and_html() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/concepts_light.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    let csv = acd_report::concepts_csv(&r).expect("concepts.csv");
+    assert!(csv.starts_with("rank,id,datum,") && csv.lines().count() > 2);
+    assert!(html(&r).contains("Concept down-select"));
+}

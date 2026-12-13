@@ -32,6 +32,12 @@ enum Units {
 }
 
 #[derive(Clone, Copy, ValueEnum)]
+enum ComplianceSort {
+    Project,
+    Margin,
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
 enum ComplianceFormat {
     Text,
     Csv,
@@ -123,6 +129,9 @@ enum Cmd {
         /// Display units for the text format (CSV and JSON are always SI).
         #[arg(long, value_enum)]
         units: Option<Units>,
+        /// Row order: `project` keeps the constraint order, `margin` lists the tightest requirement first.
+        #[arg(long, value_enum, default_value = "project")]
+        sort: ComplianceSort,
     },
     /// Flight loads: V-n (maneuver and gust) envelope at the sized design point, from the project's `[loads]` table.
     Loads {
@@ -797,10 +806,14 @@ fn run(cli: Cli) -> Result<(), String> {
             project,
             format,
             units,
+            sort,
         } => {
             let p = load(&project)?;
             let sol = solve(&p);
-            let rows = acd_core::compliance::matrix(&p, &sol);
+            let mut rows = acd_core::compliance::matrix(&p, &sol);
+            if matches!(sort, ComplianceSort::Margin) {
+                acd_core::compliance::sort_by_margin(&mut rows);
+            }
             let (met, total) = acd_core::compliance::tally(&rows);
             match format {
                 ComplianceFormat::Json => {
@@ -1202,6 +1215,12 @@ fn run(cli: Cli) -> Result<(), String> {
                         c.status_text(),
                         c.range_text()
                     );
+                }
+            }
+            if let Some(c) = &s.concepts {
+                println!("\nConcept down-select");
+                for (k, v) in c.rows() {
+                    println!("  {k:<30} {v}");
                 }
             }
             if let Some(b) = &s.balance {

@@ -41,7 +41,10 @@ large relaxation can hand the design to another requirement.
 The **Compliance** view of the Requirements tab (and `acd compliance project.toml`) lists every
 requirement with its source, the loading it demands, the loading the design provides, and the
 margin, with an "N of M met" count. A requirement within half a percent of its limit is marked
-*sizing*: it is the one driving the design. Click a row to open the constraint in the Editor.
+*sizing*: it is the one driving the design. Click a row to open the constraint in the Editor, which scrolls to it and
+briefly highlights it. Chips above the table limit the list to All, Sizing, Fail or one source (spec,
+regulation, program, user), and "Tightest margin first" puts the lowest margins at the top;
+`acd compliance project.toml --sort margin` does the same in the text output.
 
 ## Minimum on the envelope versus the edge of the feasible region
 

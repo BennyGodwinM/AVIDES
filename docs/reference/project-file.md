@@ -136,8 +136,11 @@ Flight loads: the V-n (maneuver and gust) envelope at the sized design point, fr
 | `n_max`, `n_min` | Limit load factors, overriding the category (n_min is negative) |
 | `vd_eas_ms` | Dive speed VD (default 1.4 VC) |
 | `cl_alpha_per_rad`, `aspect_ratio` | Lift-curve slope (default 5.0) and aspect ratio (default 8), for the gust alleviation factor Kg |
-| `gust`, `gust_altitude_m` | `far` (66/50/25 ft/s at VB/VC/VD, FAR 23.333(c), reduced above 20,000 ft) or `raymer` (30 ft/s falling to 15 at VD); gust altitude |
+| `gust`, `gust_altitude_m` | `far` (66/50/25 ft/s at VB/VC/VD, FAR 23.333(c), reduced above 20,000 ft), `raymer` (30 ft/s falling to 15 at VD) or `far25` (14 CFR 25.341(a) discrete gust, below); gust altitude |
+| `mlw_ratio`, `mzfw_ratio`, `max_operating_altitude_m` | `far25` only: R1 = MLW/MTOW, R2 = MZFW/MTOW (both in (0, 1]) and the maximum operating altitude Zmo. All three give the flight profile alleviation factor F_g; if any is missing F_g = 1 (no alleviation) |
 | `negative_clmax_ratio` | Negative CLmax over positive (default 0.8) |
+
+`gust = "far25"` follows 14 CFR 25.341(a) (text checked against eCFR/Cornell LII): design gust velocity `U_ds = U_ref F_g (H/350 ft)^(1/6)`, with `U_ref` 56 ft/s EAS (17.07 m/s) at sea level falling linearly to 44 ft/s (13.41 m/s) at 15,000 ft and 20.86 ft/s (6.36 m/s) at 60,000 ft between VB and VC, half that at VD (straight line from VC to VD), `F_g = 0.5 (F_gz + F_gm)` at sea level with `F_gz = 1 - Zmo/250000` (ft) and `F_gm = sqrt(R2 tan(pi R1/4))`, rising linearly to 1.0 at Zmo. The gust is the (1 - cos) shape `U = U_ds/2 (1 - cos(pi s/H))`, whose peak is `U_ds`; the gradient `H` is swept from 30 to 350 ft (32 values) and the critical one is reported in the V-n notes. The response is the same rigid quasi-steady increment with the Kg alleviation as the other profiles (Kg is the older FAR 25 / FAR 23 empirical factor, not part of the current 25.341 text, which requires a dynamic analysis), so `U_ds` and the load grow with `H` and the largest gradient (350 ft) is critical; a dynamic response would move the critical gradient inward. Continuous turbulence (25.341(b)) and MIL-A-8861 gust velocities are not implemented: the PSD analysis needs a dynamic model, and the MIL-A-8861 numbers could not be verified from a public source. Default is unchanged (`far`).
 
 Outputs: VS, VA, VB, VC, VD, Kg, gust load factor increments, limit and ultimate (1.5 x limit) load factors and which case drives. Rigid, quasi-steady, one lift-curve slope: a first look, not a certification loads analysis. See `examples/loads_light.toml`.
 
@@ -254,6 +257,19 @@ Landing gear layout checks, report only (CLI, HTML report, JSON, `landing_gear.c
 | `rotation_angle_deg`, `tail_strike_station`, `tail_strike_height`, `strut_stroke` | Tail clearance (tricycle): attitude to clear and the lowest tail point |
 | `wingtip_height`, `wing_span` | Lateral clearance; the span defaults to `[stability]` |
 | `main_tire_diameter`, `main_tire_width`, `main_tire_rated_load_kg`, `main_tire_pressure_kpa`, `surface` | Optional selected tire and surface for the rating and flotation first look |
+
+## `[concepts]` (optional)
+
+Concept generation and down-select, report only (`acd concepts`, CLI run output, HTML report, JSON, `concepts.csv`). Needs no sized design point. See [Concept generation and down-select](../workflow/concepts.md) and `examples/concepts_light.toml`.
+
+| Key | Meaning |
+|---|---|
+| `max_concepts` | Cap on enumerated concepts (default 500, at most 10 000) |
+| `[[concepts.function]]` | `name` and `option`, a list of `{ name, scores }`; `scores` maps criterion names to a merit of -2 to 2 (omitted means 0) |
+| `[[concepts.criterion]]` | Pugh criterion: `name` and `weight` (default 1, used only without AHP comparisons) |
+| `[[concepts.compare]]` | AHP comparison `a`, `b`, `value`: `a` is `value` times as important as `b`, 1/9 to 9. Give all pairs or none |
+| `[[concepts.incompatible]]` | `function_a`, `option_a`, `function_b`, `option_b`: a pair that cannot be combined |
+| `[concepts.datum]` | Datum option per function name; omitted functions use their first option |
 
 ## `[supersonic]` (optional)
 

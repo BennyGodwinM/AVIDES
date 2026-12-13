@@ -173,6 +173,7 @@ TOP_LEVEL = {
     "alt_mission",  # report-only multi-mission envelope (Rust: acd run); ignored here
     "landing_gear",
     "supersonic",
+    "concepts",
 }
 METHODS = ("mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam")
 STALL_CONFIGS = ("clean", "takeoff", "landing")
@@ -894,8 +895,13 @@ def normalise_structures(raw, loads_raw) -> dict | None:
             ld[k] = default if v is None else (str(v) if k in ("category", "gust") else _num("loads", k, v, None))
         if ld["category"] not in CATEGORY_NMAX:
             raise ProjectError(f"loads.category must be one of {sorted(CATEGORY_NMAX)}")
-        if ld["gust"] not in ("far", "raymer"):
-            raise ProjectError("loads.gust must be 'far' or 'raymer'")
+        if ld["gust"] not in ("far", "raymer", "far25"):
+            raise ProjectError("loads.gust must be 'far', 'raymer' or 'far25'")
+        for k in ("mlw_ratio", "mzfw_ratio"):
+            if ld[k] is not None and not 0.0 < ld[k] <= 1.0:
+                raise ProjectError(f"loads.{k} must be in (0, 1]")
+        if ld["max_operating_altitude_m"] is not None and not ld["max_operating_altitude_m"] > 0.0:
+            raise ProjectError("loads.max_operating_altitude_m must be positive")
         if ld["vc_eas_ms"] is None:
             raise ProjectError("[structures] use_in_sizing with [loads] needs vc_eas_ms")
         sz["loads"] = ld

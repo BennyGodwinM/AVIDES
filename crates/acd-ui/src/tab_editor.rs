@@ -161,6 +161,11 @@ impl State {
     }
 }
 
+/// Scroll the Editor to the named constraint and flash its row (used by the Compliance view).
+pub fn focus_constraint(ctx: &egui::Context, name: &str) {
+    editor::sections::focus_constraint(ctx, name);
+}
+
 pub fn show(
     state: &mut State,
     ui: &mut egui::Ui,
