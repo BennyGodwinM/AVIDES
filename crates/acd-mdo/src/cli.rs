@@ -29,6 +29,11 @@ pub struct MdoArgs {
     /// Override an [mdo] option, e.g. `--set multistart=8 --set optimizer=COBYLA`.
     #[arg(long = "set", value_name = "KEY=VALUE")]
     pub set: Vec<String>,
+    /// Load a Python plugin file or folder (repeatable). Plugins add custom aero models, weight models,
+    /// constraint kinds and mission segments, selected in the project's `[mdo.plugin]` table. They run only
+    /// in the Python engine: the Rust reference solution and `acd run` ignore them.
+    #[arg(long = "plugin", value_name = "PATH")]
+    pub plugin: Vec<PathBuf>,
     /// Python interpreter (default: ACD_PYTHON, bundled runtime, then PATH).
     #[arg(long)]
     pub python: Option<PathBuf>,
@@ -170,6 +175,28 @@ pub fn run_mdo(a: MdoArgs) -> Result<(), String> {
         let val =
             serde_json::from_str(v).unwrap_or_else(|_| serde_json::Value::String(v.to_string()));
         opts[k.trim()] = val;
+    }
+    if !a.plugin.is_empty() {
+        let files: Vec<String> = a
+            .plugin
+            .iter()
+            .map(|p| {
+                fs::canonicalize(p)
+                    .map(|c| c.display().to_string())
+                    .map_err(|e| format!("cannot read plugin {}: {e}", p.display()))
+            })
+            .collect::<Result<_, _>>()?;
+        let plugin = &mut opts["plugin"];
+        if !plugin.is_object() {
+            *plugin = serde_json::json!({});
+        }
+        let list = &mut plugin["files"];
+        if !list.is_array() {
+            *list = serde_json::json!([]);
+        }
+        if let Some(v) = list.as_array_mut() {
+            v.extend(files.into_iter().map(serde_json::Value::String));
+        }
     }
     let units = a.units.map(|u| match u {
         Units::Si => "si",

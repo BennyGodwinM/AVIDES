@@ -1,0 +1,25 @@
+# Light single-engine utility helicopter. Placeholder-grade inputs: edit for your rotor and engine.
+name = "Light utility helicopter"
+kind = "helicopter"
+disk_loading = 300.0            # N/m2 (about 6 lb/ft2)
+
+[[rotors]]
+name = "main rotor"
+figure_of_merit = 0.72
+solidity = 0.08
+tip_speed = 210.0
+
+[requirements]
+hover_altitude = 1219.0         # 4000 ft
+hover_delta_isa = 20.0          # 95 F day
+vertical_climb_rate = 2.5
+engines = 1
+cruise_speed = 60.0
+
+[masses]
+payload = 600.0
+empty_fraction = 0.38
+powerplant_specific = 180.0     # W per N (about 1.8 kW/kg installed)
+specific_fuel_consumption = 0.34
+hover_time = 300.0
+cruise_range = 300000.0

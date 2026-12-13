@@ -10,7 +10,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Constraint library: cruise, turn, climb, specific excess power, ceiling | {bdg-success}`available` |
 | Takeoff ground roll (Mattingly Case 6, integrated) and obstacle-clearance takeoff | {bdg-success}`available` |
 | Hot-day (ISA offset) evaluation | {bdg-success}`available` |
-| Balanced field, one engine inoperative | {bdg-warning}`planned` |
+| Balanced field (Torenbeek), one-engine-inoperative and FAR 23/25 climb gradients | {bdg-success}`available` |
 | Landing roll and stall | {bdg-success}`available` |
 | Jet lapse models (high-bypass, low-bypass, turbojet) | {bdg-success}`available` |
 | Propeller power lapse (piston, pressure ratio) | {bdg-info}`partial` piston model still to verify |
@@ -18,7 +18,9 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Mission (fixed, cruise, loiter, with reserve factor) | {bdg-success}`available` |
 | Weight closure, simple parametric model | {bdg-success}`available` |
 | Statistical empty weight: Raymer (Table 3.1), Roskam (Part I) and custom variants | {bdg-success}`available` some Roskam rows missing |
-| Component weight buildups (Raymer advanced, Torenbeek, Roskam Part V) | {bdg-warning}`planned` |
+| Component weight buildups (Raymer GA, transport, fighter; Roskam Part V; Torenbeek; Nicolai) | {bdg-success}`available` |
+| Drag polar from a component buildup (`[aero_buildup]`) and from SU2 CFD (`[aero_cfd]`) | {bdg-success}`available` CFD partly verified |
+| Program cost (Raymer DAPCA IV) as objective | {bdg-success}`available` |
 | 3D weight surface, minimum search, point picking | {bdg-success}`available` |
 | Units (SI and imperial display, unit strings) | {bdg-success}`available` |
 
@@ -28,10 +30,10 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 |---|---|
 | Mattingly / Nicolai master equation | {bdg-success}`available` |
 | Torenbeek (Eq. 9.19, 9.25, 9.26) and Loftin / Scholz takeoff and landing, with overlays on one diagram | {bdg-success}`available` jets only |
-| Raymer, Nicolai and Roskam Part I constraint sets as overlays | {bdg-warning}`planned` |
+| Raymer, Nicolai and Roskam Part I constraint sets as overlays | {bdg-success}`available` |
 | Aircraft-class presets (fighter, trainer, transport, bomber, patrol, tactical, MALE and HALE UAS, light) | {bdg-info}`partial` many values are placeholders |
-| Military requirement libraries (MIL-STD-1797 style) by aircraft class | {bdg-warning}`planned` one class at a time |
-| Commercial FAR/CS 23 and 25 requirement sets | {bdg-warning}`planned` |
+| Military requirements library (MIL-STD-3013, JSSG-2001B) with sources, and the Requirements tab | {bdg-success}`available` |
+| FAR/CS 23 and 25 requirement presets | {bdg-success}`available` engine-out rules for 23.67 and 25 climb only |
 | Layouts: canard, tandem wing, flying wing, blended wing body, twin boom | {bdg-info}`partial` coefficients are mostly placeholders |
 | Lift systems: STOL, lift plus cruise, tiltrotor, vectored thrust | {bdg-info}`partial` placeholders |
 
@@ -40,10 +42,24 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Feature | Status |
 |---|---|
 | OpenMDAO optimizer with exact derivatives, KKT, multipliers | {bdg-success}`available` |
+| Native pure-Rust optimizer (`engine = "native"`, no Python): W/S and loading, weight/area/thrust objectives | {bdg-info}`partial` finite-difference gradients; other runs fall back to Python |
 | Sensitivities, multistart, parametric, Pareto, extra design variables | {bdg-success}`available` |
 | Wing geometry design variables (aspect ratio, sweep, thickness) with Korn wave drag | {bdg-info}`partial` weight scalings flagged for verification |
 | Optimizer in the desktop app | {bdg-success}`available` |
 | Multi-objective trade study (Rust solver) in the app and CLI | {bdg-success}`available` |
+
+## Design analysis beyond sizing
+
+| Feature | Status |
+|---|---|
+| Design-level static stability (`[stability]`: tail volumes, neutral point, static margin, derivatives) | {bdg-success}`available` report only; see [Stability](../workflow/stability.md) |
+| Mission segments: climb, combat, hover, with a preset palette and profile sketch in the editor | {bdg-success}`available` |
+| Vertical-lift sizing (`acd vtol`: helicopters, compound, tiltrotor, tiltwing, lift+cruise, multicopter) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
+| Survivability first look (`[survivability]` RCS and IR) and weapons stores (`[[stores]]`) | {bdg-info}`partial` public sources, report only |
+| PDR and CDR review packages (`acd review`) | {bdg-success}`available` |
+| Requirements traceability sheet in PDF, HTML and Excel reports | {bdg-success}`available` |
+| Model import from AVL, OpenVSP and XFLR5 (`acd import`, app Import button) | {bdg-info}`partial` AVL verified; OpenVSP and XFLR5 experimental |
+| Python scripting API and plugin SDK (`acd_mdo.api`, `acd_mdo.plugins`) | {bdg-success}`available` Python engine only; see [Scripting](../reference/scripting.md) |
 
 ## Interfaces and output
 
@@ -51,14 +67,17 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 |---|---|
 | `acd` CLI (run, pareto, check, example, classes, new, tools, mdo, engine) | {bdg-success}`available` |
 | `acd-mdo` CLI | {bdg-success}`available` |
-| Desktop app: Overview, Editor, Diagram, 3D surface, Buildup, Trade study, OpenMDAO, Tools, Reports | {bdg-success}`available` |
+| Desktop app: Overview, Editor, Diagram, 3D surface, Buildup, Trade study, OpenMDAO, Requirements, Tools, Reports | {bdg-success}`available` |
 | In-app guide, Quick tour, themes, preset library with undo | {bdg-success}`available` |
 | HTML, JSON, CSV, PDF and Excel reports | {bdg-success}`available` |
 | LaTeX and Markdown reports of a project | {bdg-warning}`planned` |
 | External tools: CalculiX, MYSTRAN | {bdg-info}`partial` partly verified formats |
 | External tools: ASWING, DUST, MBDyn | {bdg-info}`partial` template decks only |
+| External tools: AVL and XFOIL (bundled in the Windows installer), OpenVSP | {bdg-info}`partial` OpenVSP script not yet run against the program |
+| External tool: SU2 with Gmsh (CFD polar and surrogate) | {bdg-info}`partial` mesh half verified |
+| Auto-update from GitHub Releases (`acd update`, UI check at startup) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |
-| Other platforms | {bdg-warning}`planned` not a goal for now |
+| macOS | {bdg-warning}`planned` in progress |
 
 ## Known issues
 

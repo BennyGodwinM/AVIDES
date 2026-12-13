@@ -8,6 +8,7 @@ mod tab_editor;
 mod tab_mdo;
 mod tab_overview;
 mod tab_pareto;
+mod tab_prop;
 mod tab_report;
 mod tab_requirements;
 mod tab_tools;
@@ -58,11 +59,12 @@ enum Tab {
     Pareto,
     Optimizer,
     Tools,
+    Propeller,
     Report,
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str); 10] = [
+    const ALL: [(Tab, &'static str); 11] = [
         (Tab::Overview, "Overview"),
         (Tab::Editor, "Editor"),
         (Tab::Requirements, "Requirements"),
@@ -72,6 +74,7 @@ impl Tab {
         (Tab::Pareto, "Trade study"),
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
+        (Tab::Propeller, "Propeller"),
         (Tab::Report, "Reports"),
     ];
 }
@@ -119,6 +122,7 @@ struct App {
     mdo: tab_mdo::State,
     updater: updater::Updater,
     tools: tab_tools::State,
+    prop: tab_prop::State,
     report: tab_report::State,
     requirements: tab_requirements::State,
     overview: tab_overview::State,
@@ -142,6 +146,7 @@ impl App {
             Some("pareto") => Tab::Pareto,
             Some("mdo") => Tab::Optimizer,
             Some("tools") => Tab::Tools,
+            Some("propeller") => Tab::Propeller,
             Some("report") => Tab::Report,
             Some("editor") => Tab::Editor,
             Some("requirements") => Tab::Requirements,
@@ -173,6 +178,7 @@ impl App {
             mdo: Default::default(),
             updater: updater::Updater::start(std::env::var_os("ACD_UI_SELFTEST").is_some()),
             tools: Default::default(),
+            prop: Default::default(),
             report: Default::default(),
             requirements: Default::default(),
             overview: Default::default(),
@@ -184,6 +190,35 @@ impl App {
             solve_started: None,
             selftest: std::env::var_os("ACD_UI_SELFTEST").map(|_| 0),
             fps: std::env::var_os("ACD_UI_FPS").map(|_| (std::time::Instant::now(), 0)),
+        }
+    }
+
+    /// Build a starter project from an existing AVL, OpenVSP or XFLR5 model.
+    fn import_model(&mut self, path: PathBuf) {
+        let m = match acd_tools::import::import_file(&path) {
+            Ok(m) => m,
+            Err(e) => {
+                self.status = format!("Could not import model: {e}");
+                return;
+            }
+        };
+        match Project::from_toml(&acd_tools::import::to_project_toml(&m)) {
+            Ok(p) => {
+                let note = if m.experimental {
+                    " (experimental importer: check the geometry)"
+                } else {
+                    ""
+                };
+                self.set_project(
+                    p,
+                    format!(
+                        "Imported {} model '{}'{note}. Sizing values are placeholders, edit them.",
+                        m.format.label(),
+                        m.name
+                    ),
+                );
+            }
+            Err(e) => self.status = format!("Imported model is not a valid project: {e}"),
         }
     }
 
@@ -255,6 +290,18 @@ impl App {
                             self.load(p);
                         }
                     }
+                    if ui
+                        .button("Import model…")
+                        .on_hover_text("Start from an AVL (.avl), OpenVSP (.vsp3) or XFLR5 (.xml) model")
+                        .clicked()
+                    {
+                        if let Some(p) = rfd::FileDialog::new()
+                            .add_filter("Aircraft model", &["avl", "vsp3", "xml"])
+                            .pick_file()
+                        {
+                            self.import_model(p);
+                        }
+                    }
                     if ui.button("Save as…").clicked() {
                         if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["toml"]).set_file_name("project.toml").save_file() {
                             self.save(p);
@@ -269,6 +316,14 @@ impl App {
                 ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.toml").desired_width(150.0));
                 if ui.button("Load").clicked() && !self.path_text.is_empty() {
                     self.load(PathBuf::from(self.path_text.clone()));
+                }
+                if ui
+                    .button("Import")
+                    .on_hover_text("Start from the AVL, OpenVSP or XFLR5 model at this path")
+                    .clicked()
+                    && !self.path_text.is_empty()
+                {
+                    self.import_model(PathBuf::from(self.path_text.clone()));
                 }
                 if ui.button("Save").clicked() && !self.path_text.is_empty() {
                     self.save(PathBuf::from(self.path_text.clone()));
@@ -812,6 +867,7 @@ impl eframe::App for App {
         let mut jump = None;
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
         let mut suggested: Option<(Project, String)> = None;
+        let mut eta_apply: Option<f64> = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
             let k = ((now - self.tab_since) / TAB_FADE_S).clamp(0.0, 1.0);
@@ -876,8 +932,19 @@ impl eframe::App for App {
                                 suggested = Some(a);
                             }
                         }
+                        Tab::Propeller => {
+                            tab_prop::show(&mut self.prop, ui, &c);
+                            if let Some(e) = self.prop.take_eta() {
+                                eta_apply = Some(e);
+                            }
+                        }
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
-                        Tab::Requirements => tab_requirements::show(&mut self.requirements, ui, &c),
+                        Tab::Requirements => {
+                            if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
+                                self.status = format!("Constraint '{name}' is in the Editor under Constraints.");
+                                jump = Some(Tab::Editor);
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -890,6 +957,18 @@ impl eframe::App for App {
             self.project = p;
             self.status = msg;
             self.dirty = true;
+        }
+        if let Some(e) = eta_apply {
+            if let acd_core::propulsion::Propulsion::Propeller { eta, .. } =
+                &mut self.project.propulsion
+            {
+                *eta = (e * 1000.0).round() / 1000.0;
+                self.status = format!(
+                    "Propeller efficiency set to {:.3} from the propeller design",
+                    *eta
+                );
+                self.dirty = true;
+            }
         }
         if let Some(polar) = cfd_apply {
             self.status = format!(
