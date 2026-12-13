@@ -6,6 +6,7 @@ pub mod calculix;
 pub mod dust;
 pub mod mbdyn;
 pub mod mystran;
+pub mod openvsp;
 pub mod su2;
 pub mod xfoil;
 

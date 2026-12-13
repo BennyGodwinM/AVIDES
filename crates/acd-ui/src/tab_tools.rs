@@ -138,6 +138,7 @@ fn title(id: ToolId) -> &'static str {
         ToolId::Su2 => "SU2 (CFD, Gmsh mesh)",
         ToolId::Avl => "AVL (vortex lattice, stability)",
         ToolId::Xfoil => "XFOIL (airfoil polar)",
+        ToolId::Openvsp => "OpenVSP (geometry, wetted area)",
     }
 }
 
