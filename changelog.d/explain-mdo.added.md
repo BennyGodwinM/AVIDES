@@ -1,1 +1,0 @@
-OpenMDAO tab and `acd explain-mdo result.json`: a deterministic, offline "Explain this result" section that names design variables sitting on bounds, active constraints priced from the optimizer's multipliers (or "sensitivity not reported"), the difference from the constraint-diagram design point, and bounds worth widening. See the Explaining an optimizer result page.

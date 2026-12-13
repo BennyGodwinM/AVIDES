@@ -1,4 +1,4 @@
-# Medium tiltrotor: two tilting proprotors, wing-borne cruise, OEI hover requirement.
+# Generic, not a real aircraft. Medium tiltrotor: two tilting proprotors, wing-borne cruise, OEI hover requirement.
 name = "Medium tiltrotor"
 kind = "tiltrotor"
 disk_loading = 600.0

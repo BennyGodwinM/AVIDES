@@ -1,0 +1,292 @@
+{
+ "source": "s76.toml",
+ "project": {
+  "name": "Sikorsky S-76C++",
+  "kind": "helicopter",
+  "disk_loading": 368.0,
+  "rotors": [
+   {
+    "name": "main rotor",
+    "figure_of_merit": 0.72,
+    "solidity": 0.075,
+    "tip_speed": 205.0,
+    "radius_m": 6.705,
+    "blades": 4
+   }
+  ],
+  "requirements": {
+   "engines": 2,
+   "cruise_speed": 79.7,
+   "cruise_altitude": 1219.0
+  },
+  "masses": {
+   "payload": 1278.0,
+   "empty_fraction": 0.455,
+   "powerplant_specific": 180.0,
+   "specific_fuel_consumption": 0.33,
+   "hover_time": 300.0,
+   "cruise_range": 761000.0,
+   "reserve_factor": 1.0
+  }
+ },
+ "solution": {
+  "name": "Sikorsky S-76C++",
+  "gross_weight_n": 33473.72833750432,
+  "gross_mass_kg": 3413.370349457187,
+  "disk_area_m2": 90.96121839894809,
+  "rotor_radius_m": 5.380878652758125,
+  "wing_area_m2": 0.0,
+  "installed_power_w": 613050.7156645186,
+  "installed_power_to_weight": 18.314384029270208,
+  "driving_case": "Hover OGE",
+  "cases": [
+   {
+    "name": "Hover OGE",
+    "power_per_weight": 18.314384011046183,
+    "power": 613050.7156645186,
+    "installed_power": 613050.7156645186
+   },
+   {
+    "name": "Cruise 80 m/s",
+    "power_per_weight": 7.445123868944637,
+    "power": 249216.05407610835,
+    "installed_power": 249216.05407610835
+   }
+  ],
+  "powerplant_mass_kg": 347.298752300462,
+  "structure_mass_kg": 1553.08350900302,
+  "energy_mass_kg": 234.988086302596,
+  "payload_mass_kg": 1278.0,
+  "hover_power_loading_n_per_kw": 54.60189097278901,
+  "cruise_power_w": 249216.05407610835,
+  "cruise_lift_to_drag": 10.704993147588512,
+  "iterations": 45
+ },
+ "sweep_100_1200": [
+  [
+   100.0,
+   9.55,
+   null,
+   null,
+   16.51,
+   16.51,
+   4136.0
+  ],
+  [
+   146.0,
+   11.53,
+   null,
+   null,
+   12.16,
+   12.16,
+   3455.0
+  ],
+  [
+   192.0,
+   13.22,
+   null,
+   null,
+   10.02,
+   13.22,
+   3346.0
+  ],
+  [
+   238.0,
+   14.71,
+   null,
+   null,
+   8.82,
+   14.71,
+   3332.0
+  ],
+  [
+   283.0,
+   16.07,
+   null,
+   null,
+   8.11,
+   16.07,
+   3347.0
+  ],
+  [
+   329.0,
+   17.32,
+   null,
+   null,
+   7.67,
+   17.32,
+   3379.0
+  ],
+  [
+   375.0,
+   18.49,
+   null,
+   null,
+   7.41,
+   18.49,
+   3420.0
+  ],
+  [
+   421.0,
+   19.58,
+   null,
+   null,
+   7.28,
+   19.58,
+   3469.0
+  ],
+  [
+   467.0,
+   20.62,
+   null,
+   null,
+   7.23,
+   20.62,
+   3522.0
+  ],
+  [
+   512.0,
+   21.61,
+   null,
+   null,
+   7.24,
+   21.61,
+   3580.0
+  ],
+  [
+   558.0,
+   22.56,
+   null,
+   null,
+   7.3,
+   22.56,
+   3642.0
+  ],
+  [
+   604.0,
+   23.47,
+   null,
+   null,
+   7.39,
+   23.47,
+   3706.0
+  ],
+  [
+   650.0,
+   24.34,
+   null,
+   null,
+   7.52,
+   24.34,
+   3773.0
+  ],
+  [
+   696.0,
+   25.18,
+   null,
+   null,
+   7.66,
+   25.18,
+   3843.0
+  ],
+  [
+   742.0,
+   26.0,
+   null,
+   null,
+   7.82,
+   26.0,
+   3916.0
+  ],
+  [
+   788.0,
+   26.79,
+   null,
+   null,
+   8.0,
+   26.79,
+   3991.0
+  ],
+  [
+   833.0,
+   27.56,
+   null,
+   null,
+   8.2,
+   27.56,
+   4069.0
+  ],
+  [
+   879.0,
+   28.31,
+   null,
+   null,
+   8.4,
+   28.31,
+   4149.0
+  ],
+  [
+   925.0,
+   29.04,
+   null,
+   null,
+   8.61,
+   29.04,
+   4232.0
+  ],
+  [
+   971.0,
+   29.75,
+   null,
+   null,
+   8.83,
+   29.75,
+   4318.0
+  ],
+  [
+   1017.0,
+   30.44,
+   null,
+   null,
+   9.05,
+   30.44,
+   4407.0
+  ],
+  [
+   1062.0,
+   31.12,
+   null,
+   null,
+   9.28,
+   31.12,
+   4500.0
+  ],
+  [
+   1108.0,
+   31.78,
+   null,
+   null,
+   9.52,
+   31.78,
+   4595.0
+  ],
+  [
+   1154.0,
+   32.43,
+   null,
+   null,
+   9.76,
+   32.43,
+   4694.0
+  ],
+  [
+   1200.0,
+   33.07,
+   null,
+   null,
+   10.0,
+   33.07,
+   4796.0
+  ]
+ ]
+}

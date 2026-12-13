@@ -36,11 +36,12 @@ Fuel
   In fuselage                              3.934  m3
 Gear
   Wheelbase                               21.510  m
-  Track                                    4.739  m
-  Strut height                             4.040  m
+  Track                                    4.871  m
+  Strut height                             4.697  m
   Nose load (aft CG)                       8.000  %
-  Tipback margin                          24.872  deg
-  Overturn angle                          59.728  deg
+  Tipback margin                          21.496  deg
+  Overturn angle                          63.000  deg
+  Checks failed                            0.000  -
 
 Centre-of-gravity cases (static margin and CG as % of wing MAC)
   case                mass kg   x_cg m      SM    %MAC
@@ -52,6 +53,6 @@ Centre-of-gravity cases (static margin and CG as % of wing MAC)
 
 Notes
   - High-bypass fan 1.59 m (0.0048 sqrt(T), CFM56/CF6/GE90 data).
-  - Overall: length 47.30 m, span 28.24 m, height 9.55 m.
+  - Overall: length 47.30 m, span 28.24 m, height 10.20 m.
   - Subsonic sweep 26.5 deg: smallest value that puts the Korn drag-divergence Mach (kappa 0.87, t/c 0.110, CL 0.67) at 0.74.
   - Section: NACA 6411 mean (root 0.127, tip 0.093), design section cl 0.84.

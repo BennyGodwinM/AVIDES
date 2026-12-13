@@ -1,4 +1,4 @@
 INPUT class=Jet fighter w0=4427 S=12.71 mach=0.85 mach_max=1.20 cruise_cl=0.26 empty=1870 fuel=757 payload=1800
 FUEL|0.975|0.326|0.649|0.326
-AREA|true|10.538|10.28|0.151|0.800
+AREA|true|10.544|10.28|0.148|0.800
 AIRFOIL|NACA 0405

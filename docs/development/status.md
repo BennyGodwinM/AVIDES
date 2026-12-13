@@ -87,6 +87,10 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Solar and HALE energy balance (`[solar]`) | {bdg-info}`partial` report only; see [Solar](../workflow/solar.md) |
 | Vertical-lift tab in the app and blade-element rotor check (`acd vtol --bemt`) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
 | Learn tab (`acd learn`: textbook examples with live checks, guided tutorial) | {bdg-success}`available` |
+| Aircraft families (`[family]`: stretch, payload and thrust variants, shared wing, commonality) | {bdg-success}`available` report only; see [Aircraft family](../workflow/aircraft-family.md) |
+| Electric and hybrid powertrain sizing (`[powertrain]`) | {bdg-info}`partial` report only; see [Powertrain](../workflow/powertrain.md) |
+| Uncertainty sheet in the Excel workbook (`acd run --uncertainty`) | {bdg-success}`available` |
+| Compact interface: colour schemes, command palette, accessibility palettes | {bdg-info}`partial` first redesign step merged; see [Desktop app reference](../reference/ui.md) |
 | Sensitivity tab (tornado, carpet plot, growth factors) | {bdg-success}`available` |
 
 ## Interfaces and output

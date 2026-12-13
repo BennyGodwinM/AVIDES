@@ -1316,68 +1316,57 @@ fn fuel_card(ui: &mut egui::Ui, d: &Design) {
 
 fn gear_card(ui: &mut egui::Ui, d: &Design) {
     let g = &d.report.gear;
-    let row = |ui: &mut egui::Ui, name: &str, val: String, ok: bool, rule: &str| {
-        let p = theme::pal(ui.ctx());
-        ui.label(name);
-        ui.label(RichText::new(val).strong());
-        ui.label(
-            RichText::new(if ok { "ok" } else { "FAIL" })
-                .strong()
-                .color(if ok { p.good } else { p.bad }),
-        );
-        ui.label(RichText::new(rule).small().weak());
-        ui.end_row();
-    };
     ui.style_mut().override_text_style = Some(egui::TextStyle::Small);
+    let p = theme::pal(ui.ctx());
     egui::Grid::new("oml-gear")
         .striped(true)
         .spacing([8.0, 2.0])
         .show(ui, |ui| {
-            let (a, f) = (g.nose_load_aft_cg * 100.0, g.nose_load_fwd_cg * 100.0);
-            row(
-                ui,
-                "Nose load, aft CG",
-                format!("{a:.1} %"),
-                a >= 7.5,
-                ">= 8 %",
-            );
-            row(
-                ui,
-                "Nose load, fwd CG",
-                format!("{f:.1} %"),
-                f <= 15.5,
-                "<= 15 %",
-            );
-            row(
-                ui,
-                "Tipback",
-                format!("{:.1} deg", g.tipback_deg),
-                g.tipback_deg >= g.tipback_required_deg,
-                &format!(">= {:.0} deg", g.tipback_required_deg),
-            );
-            row(
-                ui,
-                "Overturn",
-                format!("{:.1} deg", g.overturn_deg),
-                g.overturn_deg <= 63.0,
-                "<= 63 deg",
-            );
-            row(
-                ui,
-                "Tail strike",
-                format!("{:.1} deg", g.tail_strike_deg),
-                g.tail_strike_deg >= g.rotation_deg,
-                &format!(">= {:.1} rot", g.rotation_deg),
-            );
+            for h in ["Check", "Value", "Limit", "Margin", "", "Source"] {
+                ui.label(RichText::new(h).strong());
+            }
+            ui.end_row();
+            for i in &g.items {
+                ui.label(&i.item);
+                ui.label(RichText::new(format!("{:.2} {}", i.value, i.unit)).strong());
+                ui.label(format!("{} {:.2}", i.sense, i.limit));
+                ui.label(format!("{:+.2}", i.margin));
+                ui.label(
+                    RichText::new(if i.pass { "ok" } else { "FAIL" })
+                        .strong()
+                        .color(if i.pass { p.good } else { p.bad }),
+                );
+                let src = if i.rule_of_thumb && !i.source.contains("rule of thumb") {
+                    format!("{} (rule of thumb)", i.source)
+                } else {
+                    i.source.clone()
+                };
+                ui.label(RichText::new(src).small().weak());
+                ui.end_row();
+            }
         });
     ui.label(
         RichText::new(format!(
-            "Wheelbase {:.2} m, track {:.2} m, strut {:.2} m",
-            g.wheelbase, g.track, g.height
+            "Wheelbase {:.2} m, track {:.2} m, strut {:.2} m, bank angle {:.0} deg",
+            g.wheelbase, g.track, g.height, g.bank_deg
         ))
         .small()
         .weak(),
     );
+    for f in &g.fixes {
+        ui.label(
+            RichText::new(format!(
+                "Fixed: {} {:.2} to {:.2} {} ({})",
+                f.change.to_lowercase(),
+                f.from,
+                f.to,
+                f.unit,
+                f.reason
+            ))
+            .small()
+            .weak(),
+        );
+    }
     badge(ui, g.ok, "Gear checks pass", "Gear check failed");
 }
 

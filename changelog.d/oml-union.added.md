@@ -1,1 +1,0 @@
-`acd oml --formats step-united` fuses the smooth STEP's solids into one with OpenCASCADE (`tools/occ/unite.py`, needs Python with `cadquery-ocp`; skipped with a message otherwise). On the examples the fuse is valid for the fighter, trainer and box wing and not for the tilt-rotor; the docs say so.
