@@ -11,6 +11,7 @@ mission
 sizing
 weights
 layouts
+vertical-lift
 optimization
 methods
 verification

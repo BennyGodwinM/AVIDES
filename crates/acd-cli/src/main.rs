@@ -43,6 +43,16 @@ enum Cmd {
         #[arg(long)]
         pareto: Option<String>,
     },
+    /// Size a rotorcraft, tiltrotor, lift+cruise or multicopter project (vertical lift).
+    Vtol {
+        project: PathBuf,
+        /// Sweep disk loading from MIN to MAX (N/m2) and print the constraint diagram table, e.g. 100,1200.
+        #[arg(long, value_name = "MIN,MAX")]
+        sweep: Option<String>,
+        /// Print the solution as JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Build a PDR or CDR review package (Markdown, HTML, PDF, SVG, traceability CSV).
     Review {
         project: PathBuf,
@@ -67,6 +77,13 @@ enum Cmd {
     },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
+    /// Flight loads: V-n (maneuver and gust) envelope at the sized design point, from the project's `[loads]` table.
+    Loads {
+        project: PathBuf,
+        /// Also write the envelope as JSON to this file.
+        #[arg(long)]
+        json: Option<PathBuf>,
+    },
     /// Check a project file without solving it.
     Check { project: PathBuf },
     /// Print the bundled example project to stdout.
@@ -330,10 +347,137 @@ fn run(cli: Cli) -> Result<(), String> {
         }
         Cmd::Pareto(a) => pareto_cmd::run(a),
         Cmd::Fleet(a) => fleet_cmd::run(a),
+        Cmd::Loads { project, json } => {
+            let p = load(&project)?;
+            let spec = p
+                .loads
+                .clone()
+                .ok_or("the project has no [loads] table (needs at least vc_eas_ms)")?;
+            let sol = solve(&p);
+            let d = sol
+                .design
+                .as_ref()
+                .ok_or("no feasible design point to compute loads for")?;
+            let w = d.sized.w0 * acd_core::atmosphere::G0;
+            let v = spec.vn(w, d.wing_area, p.aero.cl_max_clean, 0.8)?;
+            println!(
+                "V-n diagram for '{}' (W0 = {:.0} kg, S = {:.2} m2, W/S = {:.0} N/m2)",
+                p.name, d.sized.w0, d.wing_area, v.wing_loading
+            );
+            println!(
+                "  stall   Vs1 = {:.1} m/s   Vs- = {:.1} m/s",
+                v.vs1, v.vs_neg
+            );
+            println!(
+                "  speeds  VA = {:.1}  VB = {:.1}  VC = {:.1}  VD = {:.1} m/s EAS",
+                v.va, v.vb, v.vc, v.vd
+            );
+            println!(
+                "  gust    Kg = {:.3} (mu = {:.2});  dn at VB/VC/VD = {:.2} / {:.2} / {:.2}",
+                v.kg, v.mass_ratio, v.dn_gust[0], v.dn_gust[1], v.dn_gust[2]
+            );
+            println!(
+                "  limit   +{:.2} g ({}),  {:.2} g ({})",
+                v.n_limit_pos, v.positive_driver, v.n_limit_neg, v.negative_driver
+            );
+            println!(
+                "  ultimate +{:.2} g, {:.2} g (factor 1.5)",
+                v.n_ultimate_pos, v.n_ultimate_neg
+            );
+            for n in &v.notes {
+                println!("  note: {n}");
+            }
+            if let Some(f) = json {
+                fs::write(
+                    &f,
+                    serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?,
+                )
+                .map_err(|e| format!("cannot write {}: {e}", f.display()))?;
+            }
+            Ok(())
+        }
         Cmd::Tools(a) => tools_cmd::run(a),
         Cmd::Import { file, out, scale } => import_cmd(&file, out, scale),
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
+        Cmd::Vtol {
+            project,
+            sweep,
+            json,
+        } => {
+            let text = fs::read_to_string(&project)
+                .map_err(|e| format!("cannot read {}: {e}", project.display()))?;
+            let p =
+                acd_core::rotorcraft::VtolProject::from_toml(&text).map_err(|e| e.to_string())?;
+            if let Some(r) = sweep {
+                let (a, b) = r.split_once(',').ok_or("--sweep wants MIN,MAX")?;
+                let (a, b): (f64, f64) = (
+                    a.trim().parse().map_err(|_| "bad MIN")?,
+                    b.trim().parse().map_err(|_| "bad MAX")?,
+                );
+                println!(
+                    "DL N/m2, hover W/N, climb W/N, OEI W/N, cruise W/N, installed W/N, gross kg"
+                );
+                for d in acd_core::rotorcraft::disk_loading_sweep(&p, a, b, 25) {
+                    println!(
+                        "{:.0}, {:.2}, {}, {}, {:.2}, {:.2}, {:.0}",
+                        d.disk_loading,
+                        d.hover_w_per_n,
+                        d.climb_w_per_n.map_or("-".into(), |x| format!("{x:.2}")),
+                        d.oei_w_per_n.map_or("-".into(), |x| format!("{x:.2}")),
+                        d.cruise_w_per_n,
+                        d.installed_w_per_n,
+                        d.gross_mass_kg
+                    );
+                }
+                return Ok(());
+            }
+            let s = acd_core::rotorcraft::size(&p).map_err(|e| e.to_string())?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&s).map_err(|e| e.to_string())?
+                );
+                return Ok(());
+            }
+            println!("{}", s.name);
+            println!(
+                "  gross mass        {:.0} kg ({} iterations)",
+                s.gross_mass_kg, s.iterations
+            );
+            println!(
+                "  rotor radius      {:.2} m (disk area {:.1} m2 total)",
+                s.rotor_radius_m, s.disk_area_m2
+            );
+            if s.wing_area_m2 > 0.0 {
+                println!("  wing area         {:.1} m2", s.wing_area_m2);
+            }
+            println!(
+                "  installed power   {:.0} kW ({:.1} W/N), driven by: {}",
+                s.installed_power_w / 1e3,
+                s.installed_power_to_weight,
+                s.driving_case
+            );
+            println!(
+                "  hover loading     {:.2} N/kW",
+                s.hover_power_loading_n_per_kw
+            );
+            println!(
+                "  cruise            {:.0} kW, L/D {:.1}",
+                s.cruise_power_w / 1e3,
+                s.cruise_lift_to_drag
+            );
+            println!("  masses            structure {:.0}, powerplant {:.0}, energy {:.0}, payload {:.0} kg", s.structure_mass_kg, s.powerplant_mass_kg, s.energy_mass_kg, s.payload_mass_kg);
+            for c in &s.cases {
+                println!(
+                    "  case {:<22} {:.1} W/N  (installed {:.0} kW)",
+                    c.name,
+                    c.power_per_weight,
+                    c.installed_power / 1e3
+                );
+            }
+            Ok(())
+        }
         Cmd::Check { project } => {
             let p = load(&project)?;
             println!(
