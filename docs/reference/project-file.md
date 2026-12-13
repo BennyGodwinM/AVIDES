@@ -139,6 +139,10 @@ Flight loads: the V-n (maneuver and gust) envelope at the sized design point, fr
 
 Outputs: VS, VA, VB, VC, VD, Kg, gust load factor increments, limit and ultimate (1.5 x limit) load factors and which case drives. Rigid, quasi-steady, one lift-curve slope: a first look, not a certification loads analysis. See `examples/loads_light.toml`.
 
+## `[installation]` (optional)
+
+Propulsion integration first look, report only (jets); read by `acd install`. Keys: `engines`, `bleed_fraction`, `c_bleed`, `power_extraction_fraction`, an `[installation.inlet]` and `[installation.nozzle]` table, an optional `[installation.engine]` reference engine to scale, and `[[installation.conditions]]` flight conditions (default: sea-level static and Mach 0.8 at 11 km). It never affects sizing. Example: `crates/acd-core/tests/data/installation_fighter.toml`.
+
 ## `[stability]` (optional)
 
 Design-level static stability and tail sizing, reported with the design point (CLI, report, PDF, XLSX, `stability.csv`, Diagram tab). Never changes the sizing.
