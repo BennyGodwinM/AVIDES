@@ -8,6 +8,7 @@
 
 #![allow(
     clippy::needless_late_init,
+    clippy::neg_cmp_op_on_partial_ord,
     clippy::needless_range_loop,
     clippy::collapsible_if,
     clippy::manual_range_contains,
