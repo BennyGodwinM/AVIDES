@@ -1,6 +1,6 @@
-# Constraint-Optimization
+# AVIDES
 
-Open-source aircraft constraint analysis and sizing for Windows, written in Rust. Fast and
+**AVIDES** (Air Vehicle Integrated DEsign Synthesis) is open-source aircraft constraint analysis, sizing and design for Windows, written in Rust. Fast and
 multi-threaded; a CLI and a desktop UI share one engine.
 
 **Status: early (see CHANGELOG.md for the current version).** It sizes a fixed-wing aircraft from a constraint diagram and finds the
@@ -40,7 +40,7 @@ out of scope; this is a design tool.
     cargo run --release -p acd-mdo -- run examples/turboprop_trainer.toml --out out   # OpenMDAO
 
 `acd example` prints the example project. Windows builds (portable zip, MSI installer and checksums) are attached to each
-[GitHub release](https://github.com/BennyGodwinM/Constraint-Optimization/releases); a version bump
+[GitHub release](https://github.com/BennyGodwinM/AVIDES/releases); a version bump
 merged to `main` publishes one automatically (see `RELEASING.md`).
 
 ## Layout

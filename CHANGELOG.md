@@ -10,6 +10,8 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
+
+- The app is now named **AVIDES** (Air Vehicle Integrated DEsign Synthesis): window title, header, installer and Start menu entry, report headers, CLI help, README and user guide. The command-line program stays `acd` and the crates keep their `acd-*` names. The installer folder is now `Program Files\AVIDES`. The GitHub repository moves to `AVIDES`; old links redirect.
 - Docs: status page rows for stability, mission segments, vertical lift, survivability, review packages, traceability, import, scripting, AVL/XFOIL/OpenVSP; mission limits and Import button corrected.
 - Vertical-lift sizing core (`acd_core::rotorcraft`) and `acd vtol project.toml [--sweep MIN,MAX] [--json]`: one airframe model with any mix of lifting, tilting and cruise-only rotor groups plus an optional wing, covering helicopters, compound, tiltrotors, tiltwings, lift+cruise eVTOL and multicopters. Hover and climb by momentum theory with figure of merit, edgewise forward flight (Glauert induced, profile, parasite), wing-borne cruise, OEI hover, gross-weight closure with fuel or battery energy, and a disk-loading sweep for the vertical-lift constraint diagram. Examples `examples-vtol/*.toml`.
 ### Fixed
@@ -199,11 +201,11 @@ First release: Windows only, free and open source (MIT).
 - Windows release pipeline that bundles a private Python/OpenMDAO runtime.
 - Release management: changelog, versioning policy (`RELEASING.md`), pull request template.
 
-[Unreleased]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.4...HEAD
-[0.2.4]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.3...v0.2.4
-[0.2.3]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.2...v0.2.3
-[0.2.2]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.1...v0.2.2
-[0.2.1]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.1.1...v0.2.0
-[0.1.1]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/BennyGodwinM/Constraint-Optimization/releases/tag/v0.1.0
+[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.4...HEAD
+[0.2.4]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.3...v0.2.4
+[0.2.3]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.2...v0.2.3
+[0.2.2]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/BennyGodwinM/AVIDES/compare/v0.1.1...v0.2.0
+[0.1.1]: https://github.com/BennyGodwinM/AVIDES/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/BennyGodwinM/AVIDES/releases/tag/v0.1.0

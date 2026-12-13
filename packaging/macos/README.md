@@ -1,7 +1,7 @@
 # macOS packaging: external tools
 
 `bundle-tools.sh <dest> <arch>` downloads SU2 and Gmsh into `<dest>/tools/`, checks their SHA-256 and runs
-`SU2_CFD --help` and `gmsh --version`. Use `<dest>` = `Aircraft Constraint Designer.app/Contents/Resources`;
+`SU2_CFD --help` and `gmsh --version`. Use `<dest>` = `AVIDES.app/Contents/Resources`;
 the app finds `Resources/tools/{su2,gmsh}/bin` relative to its executable (`acd-tools` `tool::path_dirs`).
 
 Sources (asset names checked against the release downloads):

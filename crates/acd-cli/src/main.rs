@@ -11,7 +11,7 @@ use std::{fs, path::PathBuf, process::ExitCode};
 #[command(
     name = "acd",
     version,
-    about = "Aircraft constraint-diagram and sizing tool"
+    about = "AVIDES: Air Vehicle Integrated DEsign Synthesis (command-line interface)"
 )]
 struct Cli {
     #[command(subcommand)]

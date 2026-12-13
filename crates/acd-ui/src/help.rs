@@ -11,7 +11,7 @@ mod tour;
 use content::{Topic, TOPICS};
 use eframe::egui::{self, Color32, RichText};
 
-const REPO_DOCS: &str = "https://github.com/BennyGodwinM/Constraint-Optimization/blob/main/docs/";
+const REPO_DOCS: &str = "https://github.com/BennyGodwinM/AVIDES/blob/main/docs/";
 const FADE: f32 = 0.12;
 
 /// Look up a topic by key.

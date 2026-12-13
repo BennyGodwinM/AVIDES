@@ -92,7 +92,7 @@ LaTeX and Markdown output of the *project's own* reports are {bdg-warning}`plann
 ## Plot your own figures
 
 Everything in the plots in this guide was made from these output files with a short Python
-script ([`docs/tools/make_figures.py`](https://github.com/BennyGodwinM/Constraint-Optimization/blob/main/docs/tools/make_figures.py)).
+script ([`docs/tools/make_figures.py`](https://github.com/BennyGodwinM/AVIDES/blob/main/docs/tools/make_figures.py)).
 For example, to redraw the envelope in Python:
 
 ```python
