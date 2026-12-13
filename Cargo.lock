@@ -81,6 +81,7 @@ name = "acd-report"
 version = "0.2.4"
 dependencies = [
  "acd-core",
+ "acd-requirements",
  "calamine",
  "rust_xlsxwriter",
  "serde_json",
