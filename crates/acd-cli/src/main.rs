@@ -36,6 +36,7 @@ enum ComplianceFormat {
 #[derive(Subcommand)]
 enum Cmd {
     /// Solve a project file and print a summary; optionally write reports.
+    #[command(alias = "report")]
     Run {
         project: PathBuf,
         /// Display units (default: the project's own setting).
@@ -50,6 +51,9 @@ enum Cmd {
         /// Include a trade study in the PDF/XLSX reports: comma-separated objectives (w0, empty, fuel, area, thrust, cost).
         #[arg(long)]
         pareto: Option<String>,
+        /// Write the full engineering design report (HTML with contents, LaTeX source, PDF and an Excel data workbook) to --out (default ./report).
+        #[arg(long)]
+        full: bool,
     },
     /// Size a rotorcraft, tiltrotor, lift+cruise or multicopter project (vertical lift).
     Vtol {
@@ -707,7 +711,16 @@ fn run(cli: Cli) -> Result<(), String> {
             out,
             format,
             pareto,
+            full,
         } => {
+            let format = if full {
+                Some(match format {
+                    Some(f) => format!("{f},full"),
+                    None => "full".to_string(),
+                })
+            } else {
+                format
+            };
             // Validate the output arguments before solving or printing anything.
             let parsed_formats = match &format {
                 Some(list) => {
