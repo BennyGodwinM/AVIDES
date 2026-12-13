@@ -19,6 +19,11 @@ Exit status is 0 on success and 1 on error; errors are printed to standard error
 ```
 
 (cli-acd-run)=
+### `acd review`
+
+`acd review project.toml --pdr|--cdr --out DIR [--class ID] [--date TEXT] [--units si|imperial]`
+writes a PDR or CDR document package. See [Reports](../workflow/reports.md).
+
 ### `acd run`
 
 ```{literalinclude} /_generated/cli/acd-run-help.txt
@@ -87,6 +92,15 @@ $ acd pareto examples/fighter.toml --objectives w0,thrust --sweep 0
 :lines: 1-8
 ```
 
+(cli-acd-loads)=
+### `acd loads`
+
+```console
+$ acd loads examples/loads_light.toml --json vn.json
+```
+
+Solves the project, then prints the V-n envelope at the design point from the `[loads]` table: stall, VA, VB, VC and VD speeds, the gust alleviation factor and gust load factors, and the limit and ultimate load factors with the case that drives each. See [`[loads]`](project-file.md).
+
 (cli-acd-classes)=
 ### `acd classes` and `acd new`
 
@@ -116,6 +130,18 @@ scaled to your numbers. See [Start from an aircraft class](../examples/short/sta
 ```{literalinclude} /_generated/short/tools-detect.txt
 :language: text
 ```
+
+(cli-acd-import)=
+### `acd import`
+
+```
+acd import <file> [--out project.toml] [--scale <metres per file unit>]
+```
+
+Reads an AVL (`.avl`), OpenVSP (`.vsp3`) or XFLR5 plane (`.xml`) model and writes a starter project (placeholder
+sizing, `[tools.inputs]` and `[stability]` filled from the geometry); without `--out` it prints the project. Notes on
+what was ignored go to stderr. The OpenVSP and XFLR5 importers are experimental. See
+[Import an existing model](../workflow/import.md).
 
 (cli-acd-mdo)=
 ## `acd-mdo`
