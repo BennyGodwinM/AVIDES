@@ -1,4 +1,4 @@
-# Battery lift+cruise eVTOL: 8 lift rotors plus a pusher propeller, fixed wing carries all cruise lift.
+# Generic, not a real aircraft. Battery lift+cruise eVTOL: 8 lift rotors plus a pusher propeller, fixed wing carries all cruise lift.
 name = "Lift+cruise eVTOL"
 kind = "lift_cruise"
 disk_loading = 150.0

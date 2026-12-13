@@ -1,1 +1,0 @@
-New compact interface: bundled Inter and JetBrains Mono fonts, four colour schemes (Graphite OLED by default), outlined or underlined inputs, pill tabs, a VS Code style command bar and palette (Ctrl/Cmd+K), proper engineering notation for coefficients, and an accessibility panel with colourblind-safe plot palettes and line patterns.

@@ -73,6 +73,23 @@ with the installed-power envelope; drag the orange dot to change the disk loadin
 marks the lightest design. Tables give the mass buildup, the power cases and the rotor and wing geometry. Points above
 twice the design value are clipped so the useful region stays visible. A Units switch next to the presets shows the sliders, tables and plots in SI or imperial (lb, psf, kt, ft, hp); the project itself stays SI.
 
+## Sourced examples
+
+`examples-vtol/` also holds four real aircraft. Every input carries a source comment; values that are not published
+(figure of merit, wing drag, powerplant specific power, structure fraction) are marked `DERIVED` or `ASSUMED` in the
+file. Model results are for the published payload and range, sized at hover OGE, sea level, ISA.
+
+| Aircraft | Sources | Model gross mass | Published MTOW | Model installed power | Published installed power |
+|---|---|---|---|---|---|
+| V-22 Osprey (`v22_osprey.toml`) | Wikipedia V-22 specs; NASA 20080047463 (TRAM) | 24,091 kg | 23,859 kg | 7,268 kW | 9,180 kW |
+| AW609 (`aw609.toml`) | Wikipedia AW609 specs; NASA 20180008646 | 10,274 kg | 7,620 kg | 2,605 kW | 2,894 kW |
+| S-76C++ (`s76.toml`) | Wikipedia S-76 specs | 3,413 kg | 5,306 kg | 613 kW | 1,375 kW |
+| Joby S4 (`joby_s4.toml`) | evtol.news; NASA Schatzman AIAA 2025 | 2,721 kg | 2,177 kg | 611 kW | not published |
+
+The model misses by up to 35 percent in mass: it sizes power for hover only, so the engines of a real aircraft (sized
+for one-engine-inoperative and hot/high cases) come out larger than the model's. The Joby S4 propeller diameter, rpm, motor
+power and battery size are not public, so that file is mostly assumed.
+
 ## Requirements
 
 `acd vtol file --requirements SET[:CLASS]` applies a rotorcraft requirement set (FAR 27, FAR 29 Category A,
