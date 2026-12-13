@@ -11,8 +11,8 @@ import datetime, json, os, subprocess, sys
 here = os.path.dirname(os.path.abspath(__file__))
 repo = os.environ.get("GITHUB_REPOSITORY", "BennyGodwinM/Constraint-Optimization")
 
-def gh(path):
-    out = subprocess.run(["gh", "api", "--paginate", "-X", "GET", path], capture_output=True, text=True, check=True).stdout
+def gh(path, pag=True):
+    out = subprocess.run(["gh", "api"] + (["--paginate"] if pag else []) + ["-X", "GET", path], capture_output=True, text=True, check=True).stdout
     return json.loads("[" + out.replace("][", ",").strip()[1:-1] + "]") if out.startswith("[") else json.loads(out)
 
 prs = {}
@@ -21,7 +21,7 @@ for p in gh(f"repos/{repo}/pulls?state=all&per_page=100&sort=updated&direction=d
                             title=p["title"], mdate=(p["merged_at"] or "")[5:10], text=(p["title"] + " " + p["head"]["ref"]).lower(), created=p["created_at"][5:10])
 releases = [(r["tag_name"], r["published_at"][5:10]) for r in gh(f"repos/{repo}/releases?per_page=30")]
 cfg = json.load(open(os.path.join(here, "tracks.json")))
-today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-8))).strftime("%m-%d")
+today = datetime.datetime.now(datetime.timezone.utc).strftime("%m-%d")  # GitHub dates are UTC
 D = lambda s: datetime.date.fromisoformat("2026-" + s)
 # Auto-match PRs not listed in any track (created on or after 12-12) by title/branch keywords, first track wins.
 listed = {p for t in cfg["tracks"] for p in t["prs"]}
@@ -30,6 +30,34 @@ for n, info in sorted(prs.items()):
     for t in cfg["tracks"]:
         if any(k in info["text"] for k in t.get("keywords", [])):
             t["prs"] = t["prs"] + [n]; break
+import re, concurrent.futures as cf
+def plat(text):
+    return "iPad" if re.search(r"ipad|ios", text) else "Mac" if re.search(r"macos|mac |dmg", text) else "All"
+def enrich(n):
+    try:
+        d = gh(f"repos/{repo}/pulls/{n}", False)
+        files = gh(f"repos/{repo}/pulls/{n}/files?per_page=100", False)
+        cr = gh(f"repos/{repo}/commits/{d['head']['sha']}/check-runs?per_page=100", False)["check_runs"]
+    except Exception as e:
+        return n, {}
+    dirs = sorted({("/".join(f["filename"].split("/")[:2]) if f["filename"].startswith(("crates/", "python/", "docs/")) else f["filename"].split("/")[0]) for f in files})
+    ci = {c["name"]: (c["conclusion"] or c["status"]) for c in cr}
+    bad = [k for k, v in ci.items() if v in ("failure", "timed_out")]
+    run = [k for k, v in ci.items() if v in ("queued", "in_progress", "pending")]
+    body = d.get("body") or ""
+    body = re.sub(r"<!--.*?-->|_Requested by[^\n]*|🤖.*|https://claude.ai\S+", "", body, flags=re.S)
+    summ = re.sub(r"\s+", " ", re.sub(r"^#+.*$", "", body, flags=re.M)).strip()[:260]
+    return n, dict(adds=d["additions"], dels=d["deletions"], nfiles=d["changed_files"], dirs=dirs[:8],
+        ci="failing" if bad else "running" if run else "passing" if ci else "none", bad=bad[:4],
+        win=ci.get("test (Windows)", "none"), mac=any("mac" in k.lower() for k in ci), docs_changed=any(f["filename"].startswith("docs/") or f["filename"]=="CHANGELOG.md" for f in files),
+        updated=d["updated_at"][:16], created=d["created_at"][:10], merged_at=(d["merged_at"] or "")[:16], mergeable=d.get("mergeable_state"),
+        summary=summ, issues=sorted(set(re.findall(r"(?:Closes|Fixes|closes|fixes|#)\s*#?(\d+)", body)))[:6], user=(d["user"]["login"]))
+want = {p for t in cfg["tracks"] for p in t["prs"]}
+for n, info in prs.items():
+    if info["created"] >= "12-12": want.add(n)
+with cf.ThreadPoolExecutor(8) as ex:
+    for n, e in ex.map(enrich, sorted(want & set(prs))):
+        prs[n].update(e)
 out = []
 for t in cfg["tracks"]:
     ps = [p for p in t["prs"] if p in prs]
@@ -49,9 +77,17 @@ for t in cfg["tracks"]:
         if any(x["open"] for x in k) or any(x["merged"] for x in k): return "progress"
         return "queued"
     items = [dict(n=p, title=prs[p]["title"], status=st([p]), start=prs[p]["created"],
-                  end=prs[p]["mdate"] if prs[p]["merged"] else t["build"]) for p in ps]
+                  end=prs[p]["mdate"] if prs[p]["merged"] else t["build"],
+                  d={k: prs[p].get(k) for k in ("adds","dels","nfiles","dirs","ci","bad","win","mac","docs_changed","updated","merged_at","mergeable","summary","issues","draft")},
+                  plat=plat(prs[p]["text"])) for p in ps]
     steps = [dict(name=a, start=b, end=c_, prs=d, status=st(d)) for a, b, c_, d in t.get("steps", [])]
-    out.append(dict(t, items=items, stepl=steps, merged=m, open=len(o), pct=pct, risk=bool(risk), queue=t["name"].startswith("QUEUE")))
+    blockers = [d for d in t["dep"]] if pct < 100 else []
+    failing = [i["n"] for i in items if i["d"].get("ci") == "failing"]
+    last = max([i["d"].get("updated") or "" for i in items] + [""])
+    docs_ok = sum(1 for i in items if i["d"].get("docs_changed"))
+    out.append(dict(t, items=items, failing=failing, last=last, docs_prs=docs_ok, blockers=blockers,
+        plats=sorted({i["plat"] for i in items}), adds=sum(i["d"].get("adds") or 0 for i in items), dels=sum(i["d"].get("dels") or 0 for i in items),
+        remaining=len(o) + sum(1 for x in t.get("steps", []) if not x[3]), stepl=steps, merged=m, open=len(o), pct=pct, risk=bool(risk), queue=t["name"].startswith("QUEUE")))
 planned = [("v0.3.0", "12-15"), ("v0.4.0", "12-17"), ("v0.6.0", "12-19"), ("v1.0.0", "12-20")]
 done = {r[0].lstrip("v") for r in releases}
 rel = [(r[0], r[1], True) for r in releases if r[0] >= "v0.2.4"] + [(n, d, False) for n, d in planned if n.lstrip("v") not in done]
@@ -61,7 +97,19 @@ queue = []
 for i in issues:
     m = qc["items"].get(str(i["number"]), dict(theme="Unsorted", prio=3, wave=3, dep="", desc=i["title"]))
     queue.append(dict(m, n=i["number"], title=i["title"], closed=i["state"] == "closed"))
-data = json.dumps(dict(today=today, deadline=cfg["deadline"], tracks=out, rel=rel, queue=queue, waves=qc["waves"], repo=repo))
+# burn-up: cumulative merged and open PRs per day
+days = [(datetime.date(2026,12,10)+datetime.timedelta(i)).strftime("%m-%d") for i in range(11)]
+merged_by = {}
+for n, i in prs.items():
+    if i["merged"]: merged_by[i["mdate"]] = merged_by.get(i["mdate"], 0) + 1
+cum, c = [], 0
+for d in days:
+    c += merged_by.get(d, 0); cum.append(c if d <= today else None)
+openn = sum(1 for i in prs.values() if i["open"])
+feed = sorted([(i.get("updated") or i["created"], n, i["title"], "merged" if i["merged"] else "draft" if i["draft"] else "open") for n, i in prs.items() if n in want], reverse=True)[:25]
+summary = dict(merged_today=sum(1 for i in prs.values() if i["merged"] and i["mdate"] == today), open=openn, drafts=sum(1 for i in prs.values() if i["open"] and i["draft"]), merged_total=len(merged_by and [1 for i in prs.values() if i["merged"]]),
+    failing=[n for n, i in prs.items() if i.get("ci") == "failing" and i["open"]], days=days, cum=cum, feed=[list(x) for x in feed])
+data = json.dumps(dict(summary=summary, today=today, deadline=cfg["deadline"], tracks=out, rel=rel, queue=queue, waves=qc["waves"], repo=repo))
 html = open(os.path.join(here, "template.html")).read().replace("/*DATA*/", data)
 os.makedirs(sys.argv[1], exist_ok=True)
 open(os.path.join(sys.argv[1], "index.html"), "w").write(html)
