@@ -1,12 +1,6 @@
-<<<<<<< HEAD
-<p align="center"><img src="assets/icons/banner.png" alt="AVIDES" width="100%"></p>
-
-# Constraint-Optimization
-=======
 <p align="center">
   <img src="assets/icons/banner.png" alt="AVIDES: Air Vehicle Integrated DEsign Synthesis" width="640">
 </p>
->>>>>>> origin/main
 
 <p align="center">
   <a href="https://github.com/BennyGodwinM/AVIDES/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/BennyGodwinM/AVIDES?include_prereleases&label=release"></a>
