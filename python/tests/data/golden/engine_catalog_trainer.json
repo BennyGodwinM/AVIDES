@@ -1,0 +1,495 @@
+{
+ "source": "engine_catalog_trainer.toml",
+ "project": {
+  "aero": {
+   "cd0": 0.024,
+   "cl_max_clean": 1.5,
+   "cl_max_landing": 2.2,
+   "cl_max_takeoff": 1.9,
+   "delta_cd0_takeoff": 0.015,
+   "k1": 0.055,
+   "k2": 0.0
+  },
+  "aero_buildup": null,
+  "aero_cfd": null,
+  "constraints": [
+   {
+    "altitude": 0.0,
+    "beta": 1.0,
+    "cdr": 0.0,
+    "distance": 548.64,
+    "liftoff_speed_factor": 1.2,
+    "mu": 0.04,
+    "name": "Takeoff 1800 ft",
+    "rotation_time": 3.0,
+    "type": "takeoff_roll"
+   },
+   {
+    "altitude": 0.0,
+    "beta": 0.85,
+    "cdr": 0.0,
+    "decel_g": 0.4,
+    "distance": 548.64,
+    "name": "Landing 1800 ft",
+    "touchdown_speed_factor": 1.15,
+    "type": "landing_roll"
+   },
+   {
+    "altitude": 0.0,
+    "beta": 1.0,
+    "cdr": 0.0,
+    "name": "Stall 75 kt",
+    "speed": 38.583333333333336,
+    "type": "stall"
+   },
+   {
+    "altitude": 4572.0,
+    "beta": 0.9,
+    "cdr": 0.0,
+    "mach": null,
+    "name": "Cruise 280 kt at 15k",
+    "speed": 144.04444444444445,
+    "type": "cruise"
+   },
+   {
+    "altitude": 0.0,
+    "beta": 1.0,
+    "cdr": 0.0,
+    "mach": null,
+    "name": "Climb 3000 ft/min at SL",
+    "rate": 15.24,
+    "speed": 77.16666666666667,
+    "type": "climb"
+   },
+   {
+    "altitude": 3048.0,
+    "beta": 0.9,
+    "cdr": 0.0,
+    "mach": null,
+    "n": 3.0,
+    "name": "Sustained 3g turn at 10k",
+    "speed": 102.8888888888889,
+    "type": "turn"
+   }
+  ],
+  "installation": {
+   "bleed_fraction": 0.0,
+   "c_bleed": 2.0,
+   "conditions": [],
+   "engine": null,
+   "engines": 2.0,
+   "inlet": {
+    "bleed_area_fraction": 0.0,
+    "design_altitude_m": 11000.0,
+    "design_mach": 0.85,
+    "duct_recovery": 0.98,
+    "face_mach": 0.4,
+    "mass_flow_kg_s": null,
+    "mass_flow_margin": 0.03,
+    "secondary_flow_fraction": 0.03,
+    "shock_recovery": null
+   },
+   "nozzle": {
+    "area_ratio": null,
+    "drag_cd": 0.0,
+    "drag_ref_area_m2": 0.0,
+    "thrust_loss_fraction": 0.0
+   },
+   "power_extraction_fraction": 0.0
+  },
+  "layout": {
+   "kind": "conventional",
+   "lift_system": "none"
+  },
+  "masses": {
+   "engine_specific": 450.0,
+   "fixed_fraction": 0.3,
+   "fuel_reserve_factor": 1.08,
+   "payload": 450.0,
+   "wing_mass_per_area": 22.0
+  },
+  "mdo": {
+   "multistart": 6,
+   "optimizer": "SLSQP",
+   "parametric": [
+    {
+     "param": "constraints.2.speed",
+     "values": [
+      "65 kt",
+      "70 kt",
+      "75 kt",
+      "80 kt",
+      "85 kt",
+      "90 kt"
+     ]
+    },
+    {
+     "lower": "240 kt",
+     "param": "constraints.3.speed",
+     "points": 7,
+     "upper": "300 kt"
+    }
+   ],
+   "pareto": {
+    "objectives": [
+     "takeoff_weight",
+     "installed"
+    ],
+    "points": 9
+   }
+  },
+  "method": "mattingly",
+  "mission": [
+   {
+    "fraction": 0.975,
+    "name": "Start, taxi, takeoff, climb",
+    "type": "fixed"
+   },
+   {
+    "altitude": 4572.0,
+    "mach": null,
+    "name": "Transit",
+    "range": 555600.0,
+    "sfc": 0.0001527777777777778,
+    "speed": 133.75555555555556,
+    "type": "cruise"
+   },
+   {
+    "endurance": 3600.0,
+    "name": "Training area",
+    "sfc": 0.0001388888888888889,
+    "type": "loiter"
+   },
+   {
+    "altitude": 4572.0,
+    "mach": null,
+    "name": "Return",
+    "range": 555600.0,
+    "sfc": 0.0001527777777777778,
+    "speed": 133.75555555555556,
+    "type": "cruise"
+   },
+   {
+    "fraction": 0.993,
+    "name": "Descent, landing",
+    "type": "fixed"
+   }
+  ],
+  "name": "Turboprop trainer (example)",
+  "objective": "takeoff_weight",
+  "propulsion": {
+   "engine": "pt6a-34",
+   "eta": 0.82,
+   "kind": "propeller",
+   "lapse": "pressure_ratio"
+  },
+  "stability": {
+   "aspect_ratio": 7.0,
+   "cg_mac": 0.3,
+   "class": "homebuilt",
+   "dihedral_deg": 3.0,
+   "fuselage_diameter_m": 0.0,
+   "fuselage_length_m": 0.0,
+   "htail_aspect_ratio": 4.0,
+   "htail_volume": 0.0,
+   "mach": 0.3,
+   "sweep_quarter_deg": 0.0,
+   "tail_arm_fuselage_frac": 0.6,
+   "tail_efficiency": 0.9,
+   "tail_sweep_quarter_deg": 10.0,
+   "taper": 0.5,
+   "vtail_aspect_ratio": 1.5,
+   "vtail_volume": 0.0,
+   "wing_ac_mac": 0.25
+  },
+  "sweep": {
+   "loading_max": null,
+   "n_loading": 120,
+   "n_ws": 400,
+   "ws_max": 3351.6181286235087,
+   "ws_min": 957.6051796067168
+  },
+  "units": "imperial",
+  "weight_model": {
+   "kind": "simple"
+  }
+ },
+ "design": {
+  "ws": 1367.7189004441955,
+  "loading": 40.1494725768744,
+  "objective": 2094.082002370217,
+  "w0": 2094.082002370217,
+  "empty": 1145.3848442431936,
+  "fuel": 498.69715812702356,
+  "active": [
+   "Cruise 280 kt at 15k"
+  ]
+ },
+ "constraint_names": [
+  "Takeoff 1800 ft",
+  "Cruise 280 kt at 15k",
+  "Climb 3000 ft/min at SL",
+  "Sustained 3g turn at 10k"
+ ],
+ "wing_loading_limits": [
+  [
+   "Landing 1800 ft",
+   5159.555687651053
+  ],
+  [
+   "Stall 75 kt",
+   1367.7189004441955
+  ]
+ ],
+ "curve": [
+  {
+   "ws": 957.6051796067168,
+   "required": 55.83864841590148,
+   "per_constraint": [
+    6.122209186185835,
+    55.83864841590148,
+    27.542229129709423,
+    34.1229075009411
+   ],
+   "objective": 8331.702766160013
+  },
+  {
+   "ws": 978.1622583454375,
+   "required": 54.72664926107345,
+   "per_constraint": [
+    6.281829615928414,
+    54.72664926107345,
+    27.395952391558424,
+    33.98642564620476
+   ],
+   "objective": 6890.161353379763
+  },
+  {
+   "ws": 998.7193370841583,
+   "required": 53.661707111792346,
+   "per_constraint": [
+    6.4431655098392,
+    53.661707111792346,
+    27.2568561060699,
+    33.86764093496778
+   ],
+   "objective": 5909.705112865426
+  },
+  {
+   "ws": 1019.276415822879,
+   "required": 52.64097478778438,
+   "per_constraint": [
+    6.60621504863957,
+    52.64097478778438,
+    27.124505820542495,
+    33.76548260300944
+   ],
+   "objective": 5199.653831005434
+  },
+  {
+   "ws": 1039.8334945615998,
+   "required": 51.66183025908822,
+   "per_constraint": [
+    6.7709764812737525,
+    51.66183025908822,
+    26.99850143807675,
+    33.678964560374666
+   ],
+   "objective": 4661.729851043975
+  },
+  {
+   "ws": 1060.3905733003205,
+   "required": 50.7218548218669,
+   "per_constraint": [
+    6.937448125661975,
+    50.7218548218669,
+    26.878473887411037,
+    33.60717718375898
+   ],
+   "objective": 4240.134102281679
+  },
+  {
+   "ws": 1080.9476520390413,
+   "required": 49.81881376448732,
+   "per_constraint": [
+    7.1056283691707,
+    49.81881376448732,
+    26.764082172748683,
+    33.54928004543029
+   ],
+   "objective": 3900.833582964855
+  },
+  {
+   "ws": 1101.504730777762,
+   "required": 48.95063919854189,
+   "per_constraint": [
+    7.275515668844145,
+    48.95063919854189,
+    26.65501075393473,
+    33.50449545633964
+   ],
+   "objective": 3621.891270986352
+  },
+  {
+   "ws": 1122.0618095164828,
+   "required": 48.11541477716715,
+   "per_constraint": [
+    7.447108551434516,
+    48.11541477716715,
+    26.55096721461632,
+    33.472102719004425
+   ],
+   "objective": 3388.5307321751807
+  },
+  {
+   "ws": 1142.6188882552035,
+   "required": 47.311362062976805,
+   "per_constraint": [
+    7.620405613262847,
+    47.311362062976805,
+    26.451680182118626,
+    33.451433000776575
+   ],
+   "objective": 3190.4348932648286
+  },
+  {
+   "ws": 1163.1759669939242,
+   "required": 46.536828341530736,
+   "per_constraint": [
+    7.7954055199374155,
+    46.536828341530736,
+    26.356897467895767,
+    33.44186475074631
+   ],
+   "objective": 3020.181828350367
+  },
+  {
+   "ws": 1183.7330457326448,
+   "required": 45.790275704614814,
+   "per_constraint": [
+    7.972107005952971,
+    45.790275704614814,
+    26.266384401742897,
+    33.44281959419472
+   ],
+   "objective": 2872.295799071753
+  },
+  {
+   "ws": 1204.2901244713657,
+   "required": 45.07027125160267,
+   "per_constraint": [
+    8.150508874190468,
+    45.07027125160267,
+    26.179922336616986,
+    33.4537586475335
+   ],
+   "objective": 2742.6485867115034
+  },
+  {
+   "ws": 1224.8472032100863,
+   "required": 44.375478277543415,
+   "per_constraint": [
+    8.330609995334157,
+    44.375478277543415,
+    26.097307304022532,
+    33.474179204331215
+   ],
+   "objective": 2628.0690044135576
+  },
+  {
+   "ws": 1245.404281948807,
+   "required": 43.704648333964215,
+   "per_constraint": [
+    8.512409307220576,
+    43.704648333964215,
+    26.0183488025654,
+    33.50361174954927
+   ],
+   "objective": 2526.080758541376
+  },
+  {
+   "ws": 1265.9613606875278,
+   "required": 43.056614063188064,
+   "per_constraint": [
+    8.695905814131827,
+    43.056614063188064,
+    25.94286870453766,
+    33.541617264680546
+   ],
+   "objective": 2434.721997248496
+  },
+  {
+   "ws": 1286.5184394262485,
+   "required": 42.4302827196475,
+   "per_constraint": [
+    8.88109858604373,
+    42.4302827196475,
+    25.87070026733154,
+    33.58778479125264
+   ],
+   "objective": 2352.418314737584
+  },
+  {
+   "ws": 1307.0755181649693,
+   "required": 41.82463030256096,
+   "per_constraint": [
+    9.067986757838176,
+    41.82463030256096,
+    25.801687238141458,
+    33.641729224251655
+   ],
+   "objective": 2277.8916058584987
+  },
+  {
+   "ws": 1327.63259690369,
+   "required": 41.238696233707515,
+   "per_constraint": [
+    9.256569528487281,
+    41.238696233707515,
+    25.73568304184298,
+    33.70308931054596
+   ],
+   "objective": 2210.09349447852
+  },
+  {
+   "ws": 1348.1896756424107,
+   "required": 40.67157852211831,
+   "per_constraint": [
+    9.44684616021635,
+    40.67157852211831,
+    25.672550043170567,
+    33.771525830429084
+   ],
+   "objective": 2148.15593844491
+  }
+ ],
+ "engine": {
+  "id": "pt6a-34",
+  "name": "Pratt & Whitney Canada PT6A-34",
+  "manufacturer": "Pratt & Whitney Canada",
+  "kind": "turboprop",
+  "source": "Wikipedia article 'Pratt & Whitney Canada PT6' (CC BY-SA 4.0), rounded",
+  "approximate": [
+   "psfc_kg_per_kwh",
+   "mass_kg",
+   "length_m",
+   "diameter_m"
+  ],
+  "engines": 2.0,
+  "rating_basis": "shaft power",
+  "rating_unit": "kW",
+  "reference_rating": 559.0,
+  "required_rating": 412.2533645040176,
+  "scale_factor": 0.7374836574311585,
+  "mass_kg": 110.62254861467378,
+  "mass_kg_nicolai": null,
+  "length_m": 1.3740298988827595,
+  "diameter_m": 0.4122089696648278,
+  "sfc": 0.36,
+  "sfc_unit": "kg/(kW h)",
+  "reference_mass_kg": 150.0,
+  "notes": [
+   "Catalog values for Pratt & Whitney Canada PT6A-34 are approximate: psfc_kg_per_kwh, mass_kg, length_m, diameter_m."
+  ]
+ }
+}
