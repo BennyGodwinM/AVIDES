@@ -7,6 +7,8 @@ pub mod linalg;
 pub mod problem;
 pub mod run;
 pub mod slsqp;
+pub mod summary;
 
 pub use problem::OptError;
 pub use run::run;
+pub use summary::summary_text;

@@ -27,6 +27,7 @@ pub struct MdoArgs {
     #[arg(long)]
     pub out: Option<PathBuf>,
     /// Override an [mdo] option, e.g. `--set multistart=8 --set optimizer=COBYLA`.
+    /// `--set engine=native` runs the pure-Rust optimizer (the default when Python is absent).
     #[arg(long = "set", value_name = "KEY=VALUE")]
     pub set: Vec<String>,
     /// Python interpreter (default: ACD_PYTHON, bundled runtime, then PATH).
@@ -53,11 +54,20 @@ pub struct EngineArgs {
 }
 
 pub fn run_engine(a: EngineArgs) -> Result<(), String> {
-    let v = doctor(&EngineConfig {
+    let mut v = match doctor(&EngineConfig {
         python: a.python,
         engine: a.engine,
-    })
-    .map_err(|e| e.to_string())?;
+    }) {
+        Ok(v) => v,
+        // No Python is not an error any more: the native optimizer runs without it.
+        Err(e) => serde_json::json!({"python": null, "reason": e.to_string()}),
+    };
+    v["native"] = serde_json::json!({"name": "acd-opt", "available": true, "optimizer": "SLSQP"});
+    v["default_engine"] = serde_json::json!(if v.get("python_path").is_some() {
+        "python"
+    } else {
+        "native"
+    });
     println!(
         "{}",
         serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?

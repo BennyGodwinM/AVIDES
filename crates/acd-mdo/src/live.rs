@@ -97,6 +97,34 @@ pub fn run_live(
     cancel: &AtomicBool,
     on_event: &mut dyn FnMut(Progress),
 ) -> Result<serde_json::Value, MdoError> {
+    let mut options = options;
+    if crate::select_backend(&mut options, cfg)? == crate::Backend::Native {
+        // The native optimizer finishes in milliseconds to seconds and has no worker processes:
+        // report the stages around it and honour a cancel request made before it starts.
+        if cancel.load(Ordering::Relaxed) {
+            return Err(MdoError::Cancelled);
+        }
+        let t0 = Instant::now();
+        on_event(Progress::Stage {
+            name: "optimize".into(),
+            index: 1,
+            total: 1,
+            seconds: 0.0,
+        });
+        let r = crate::run_native(project, &options, reference)?;
+        let d = &r["design"];
+        on_event(Progress::Design {
+            ws: d["ws"].as_f64().unwrap_or(f64::NAN),
+            loading: d["loading"].as_f64().unwrap_or(f64::NAN),
+            w0: d["w0"].as_f64().unwrap_or(f64::NAN),
+            status: r["status"].as_str().unwrap_or("").to_string(),
+            seconds: t0.elapsed().as_secs_f64(),
+        });
+        on_event(Progress::Done {
+            seconds: t0.elapsed().as_secs_f64(),
+        });
+        return Ok(r);
+    }
     let (mut cmd, py) = command(cfg)?;
     let mut body = serde_json::to_vec(&request(project, options, reference, out, units))
         .map_err(|e| MdoError::Output(e.to_string()))?;

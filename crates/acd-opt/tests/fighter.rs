@@ -76,3 +76,52 @@ fn blended_objective_and_option_errors() {
     .unwrap();
     assert_eq!(r["skipped"], json!(["pareto"]));
 }
+
+#[test]
+fn multistart_finds_one_optimum_and_is_reproducible() {
+    let p = fighter();
+    let r = acd_opt::run(&p, &json!({"multistart": 4})).unwrap();
+    assert_eq!(r["multistart"]["feasible"], 4);
+    assert_eq!(r["multistart"]["distinct_optima"], 1);
+    assert_eq!(r["status"], "optimal");
+    let one = acd_opt::run(&p, &json!({})).unwrap();
+    let (a, b) = (
+        r["design"]["w0"].as_f64().unwrap(),
+        one["design"]["w0"].as_f64().unwrap(),
+    );
+    assert!((a - b).abs() < 1e-8 * b);
+    let again = acd_opt::run(&p, &json!({"multistart": 4})).unwrap();
+    assert_eq!(r["multistart"]["runs"], again["multistart"]["runs"]);
+}
+
+#[test]
+fn multistart_on_every_example_keeps_the_best_feasible_design() {
+    // Whatever the starts do, the reported design is the best feasible one and still optimal.
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    for e in std::fs::read_dir(dir).unwrap() {
+        let path = e.unwrap().path();
+        if path.extension().is_none_or(|x| x != "toml") {
+            continue;
+        }
+        let Ok(p) = Project::from_toml(&std::fs::read_to_string(&path).unwrap()) else {
+            continue;
+        };
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        let Ok(one) = acd_opt::run(&p, &json!({})) else {
+            continue;
+        };
+        let ms = acd_opt::run(&p, &json!({"multistart": 6, "seed": 3})).unwrap();
+        let (a, b) = (
+            ms["design"]["w0"].as_f64().unwrap(),
+            one["design"]["w0"].as_f64().unwrap(),
+        );
+        assert!(
+            a <= b * (1.0 + 1e-9) || ms["design"]["objective"] != one["design"]["objective"],
+            "{name}: {a} vs {b}"
+        );
+        assert!(
+            ms["multistart"]["feasible"].as_u64().unwrap() >= 1,
+            "{name}"
+        );
+    }
+}

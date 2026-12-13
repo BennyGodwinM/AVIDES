@@ -10,6 +10,10 @@
 //! `python3` / `python` on `PATH`. The engine package is found from an explicit path,
 //! `ACD_MDO_ENGINE`, `engine/` next to the executable, then (debug builds only) the source
 //! tree's `python/` folder.
+//!
+//! Without Python the same options run on the pure-Rust optimizer (`acd-opt`). The engine is
+//! chosen by `[mdo] engine = "auto" | "python" | "native"` (`auto`, the default, uses Python
+//! when it and the engine package are found and the native optimizer otherwise); see [`Backend`].
 
 pub mod cli;
 pub mod live;
@@ -46,6 +50,81 @@ pub enum MdoError {
 pub struct EngineConfig {
     pub python: Option<PathBuf>,
     pub engine: Option<PathBuf>,
+}
+
+/// Which optimizer runs: the Python/OpenMDAO engine or the pure-Rust `acd-opt`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Backend {
+    Python,
+    Native,
+}
+
+/// Read and remove the `engine` option and decide the backend. `auto` picks Python only when
+/// both the interpreter and the engine package can be found.
+pub fn select_backend(
+    options: &mut serde_json::Value,
+    cfg: &EngineConfig,
+) -> Result<Backend, MdoError> {
+    let want = match options.as_object_mut().and_then(|m| m.remove("engine")) {
+        None => "auto".to_string(),
+        Some(v) => v.as_str().map(str::to_ascii_lowercase).ok_or_else(|| {
+            MdoError::Options("engine must be \"auto\", \"python\" or \"native\"".into())
+        })?,
+    };
+    match want.as_str() {
+        "native" | "rust" => Ok(Backend::Native),
+        "python" | "openmdao" => Ok(Backend::Python),
+        "auto" => Ok(if python_engine_usable(cfg) {
+            Backend::Python
+        } else {
+            Backend::Native
+        }),
+        other => Err(MdoError::Options(format!(
+            "engine must be \"auto\", \"python\" or \"native\", got \"{other}\""
+        ))),
+    }
+}
+
+/// True when Python, the engine package and OpenMDAO (its heaviest import) are all present.
+pub fn python_engine_usable(cfg: &EngineConfig) -> bool {
+    let Ok((mut cmd, _)) = command(cfg) else {
+        return false;
+    };
+    cmd.args(["-c", "import acd_mdo.optimize"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+/// Run the native optimizer and shape the result like the Python engine's (summary text and the
+/// comparison with the Rust 1-D search).
+pub fn run_native(
+    project: &Project,
+    options: &serde_json::Value,
+    reference: Option<&Solution>,
+) -> Result<serde_json::Value, MdoError> {
+    let mut r = acd_opt::run(project, options).map_err(|e| match e {
+        acd_opt::OptError::Options(m) => MdoError::Options(m),
+        other => MdoError::Engine(other.to_string()),
+    })?;
+    if let Some(d) = reference.and_then(|s| s.design.as_ref()) {
+        let ours = r["design"]["w0"].as_f64().unwrap_or(f64::NAN);
+        let single_w0 = options
+            .get("objective")
+            .map(|o| o.as_str() == Some("takeoff_weight"))
+            .unwrap_or(project.objective == acd_core::sizing::Objective::TakeoffWeight);
+        r["reference"] = serde_json::json!({
+            "available": true,
+            "comparable": true,
+            "rust": {"ws": d.ws, "loading": d.loading, "objective": d.objective},
+            "ws_rel_diff": (r["design"]["ws"].as_f64().unwrap_or(f64::NAN) - d.ws).abs() / d.ws,
+            "objective_rel_improvement": if single_w0 { serde_json::json!((d.sized.w0 - ours) / d.sized.w0.abs()) } else { serde_json::Value::Null },
+        });
+    }
+    r["summary_text"] = serde_json::Value::String(acd_opt::summary_text(&r));
+    Ok(r)
 }
 
 #[derive(Serialize)]
@@ -199,6 +278,10 @@ pub fn run(
     units: Option<&str>,
     cfg: &EngineConfig,
 ) -> Result<serde_json::Value, MdoError> {
+    let mut options = options;
+    if select_backend(&mut options, cfg)? == Backend::Native {
+        return run_native(project, &options, reference);
+    }
     let (mut cmd, py) = command(cfg)?;
     let body = serde_json::to_vec(&request(project, options, reference, out, units))
         .map_err(|e| MdoError::Output(e.to_string()))?;
@@ -277,6 +360,17 @@ mod tests {
         assert_eq!(v["multistart"], 4);
         let e = options_from_toml("name = 'x'\n").unwrap();
         assert!(e.as_object().unwrap().is_empty());
+    }
+
+    #[test]
+    fn engine_option_selects_backend_and_is_removed() {
+        let cfg = EngineConfig::default();
+        let mut o = serde_json::json!({"engine": "native", "multistart": 2});
+        assert_eq!(select_backend(&mut o, &cfg).unwrap(), Backend::Native);
+        assert!(o.get("engine").is_none() && o["multistart"] == 2);
+        let mut o = serde_json::json!({"engine": "python"});
+        assert_eq!(select_backend(&mut o, &cfg).unwrap(), Backend::Python);
+        assert!(select_backend(&mut serde_json::json!({"engine": "fortran"}), &cfg).is_err());
     }
 
     #[test]

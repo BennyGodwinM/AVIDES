@@ -210,9 +210,117 @@ pub fn run(p: &Project, options: &Value) -> Result<Value, OptError> {
     let cfg = Config::from_options(p, options)?;
     let (prob, start) = Sizing::new(p, cfg.objective.clone(), cfg.ws_bounds, cfg.loading_bounds)?;
     let x0 = [start.ws / prob.ws_ref, start.loading / prob.l_ref];
-    let best = solve_from(&prob, &x0, &cfg);
+    let mut best = solve_from(&prob, &x0, &cfg);
+    let ms = (cfg.multistart > 0).then(|| multistart(&prob, &start, &cfg, &mut best));
     let seconds = t0.elapsed().as_secs_f64();
-    report(p, &prob, &start, &cfg, &best, seconds)
+    let mut r = report(p, &prob, &start, &cfg, &best, seconds)?;
+    if let Some(ms) = ms {
+        r["multistart"] = ms;
+    }
+    Ok(r)
+}
+
+/// Deterministic generator (SplitMix64), so a seed reproduces the same starts on every platform.
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> f64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^= z >> 31;
+        (z >> 11) as f64 / (1u64 << 53) as f64
+    }
+}
+
+/// Latin-hypercube sample of `n` points in the box `[lo, hi]`.
+pub fn latin_hypercube(n: usize, lo: &[f64], hi: &[f64], seed: u64) -> Vec<Vec<f64>> {
+    let mut rng = Rng(seed);
+    let d = lo.len();
+    let mut pts = vec![vec![0.0; d]; n];
+    for j in 0..d {
+        let mut perm: Vec<usize> = (0..n).collect();
+        for i in (1..n).rev() {
+            let k = (rng.next() * (i + 1) as f64) as usize;
+            perm.swap(i, k.min(i));
+        }
+        for (i, &pi) in perm.iter().enumerate() {
+            let u = (pi as f64 + rng.next()) / n as f64;
+            pts[i][j] = lo[j] + u * (hi[j] - lo[j]);
+        }
+    }
+    pts
+}
+
+/// Solve from Latin-hypercube starts (in parallel) and keep the best feasible optimum in `best`.
+/// A start where the physics is undefined is pulled toward the envelope point until it evaluates.
+fn multistart(prob: &Sizing, start: &StartPoint, cfg: &Config, best: &mut Run) -> Value {
+    use rayon::prelude::*;
+    let (lo, hi) = (prob.lower(), prob.upper());
+    let mut hi_s = hi.clone();
+    hi_s[1] = hi[1].min(1.5 * start.max_required / prob.l_ref);
+    let pts = latin_hypercube(cfg.multistart, &lo, &hi_s, cfg.seed);
+    let x_env = [start.ws / prob.ws_ref, start.loading / prob.l_ref];
+    let runs: Vec<(Vec<f64>, Run)> = pts
+        .into_par_iter()
+        .map(|x0| {
+            let mut x = x0.clone();
+            for _ in 0..40 {
+                if prob.eval(&x).is_some() {
+                    break;
+                }
+                for (xj, e) in x.iter_mut().zip(x_env) {
+                    *xj = 0.5 * (*xj + e);
+                }
+            }
+            (x0, solve_from(prob, &x, cfg))
+        })
+        .collect();
+    let feasible = |r: &Run| r.status != Status::BadStart && r.max_violation < 1e-6;
+    let mut feas: Vec<f64> = Vec::new();
+    let mut table = Vec::new();
+    for (x0, r) in &runs {
+        let ok = feasible(r);
+        if ok {
+            feas.push(r.f);
+            if r.f < best.f - 1e-12 {
+                *best = Run {
+                    x: r.x.clone(),
+                    f: r.f,
+                    g: r.g.clone(),
+                    lambda: r.lambda.clone(),
+                    status: r.status,
+                    iterations: best.iterations + r.iterations,
+                    max_violation: r.max_violation,
+                };
+            }
+        }
+        table.push(json!({
+            "start": {"ws": x0[0] * prob.ws_ref, "loading": x0[1] * prob.l_ref},
+            "objective": r.f,
+            "feasible": ok,
+            "success": r.status == Status::Converged,
+            "end": {"ws": r.x[0] * prob.ws_ref, "loading": r.x[1] * prob.l_ref},
+        }));
+    }
+    feas.sort_by(f64::total_cmp);
+    let mut distinct: Vec<f64> = Vec::new();
+    for f in &feas {
+        if distinct
+            .last()
+            .is_none_or(|l| (f - l).abs() > 1e-5 * f.abs().max(1.0))
+        {
+            distinct.push(*f);
+        }
+    }
+    json!({
+        "starts": cfg.multistart,
+        "feasible": feas.len(),
+        "distinct_optima": distinct.len(),
+        "spread": if feas.is_empty() { Value::Null } else { json!(feas[feas.len() - 1] - feas[0]) },
+        "runs": table,
+    })
 }
 
 fn report(
