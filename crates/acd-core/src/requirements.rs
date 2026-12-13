@@ -34,9 +34,9 @@ fn solvable(p: &Project) -> bool {
     crate::solve::solve(p).design.is_some()
 }
 
-/// Why a project that was solvable before is not after: look for the takeoff distance that works.
-fn diagnose(p: &Project) -> String {
-    let idx = p.constraints.iter().position(|c| {
+/// The obstacle takeoff case and the first distance (old, new, in metres) at which the project solves.
+fn workable_takeoff(p: &Project) -> Option<(usize, f64, f64)> {
+    let i = p.constraints.iter().position(|c| {
         matches!(
             c.kind,
             ConstraintKind::TakeoffRoll {
@@ -44,27 +44,63 @@ fn diagnose(p: &Project) -> String {
                 ..
             }
         )
-    });
-    if let Some(i) = idx {
-        if let ConstraintKind::TakeoffRoll { distance, .. } = p.constraints[i].kind {
-            let mut q = p.clone();
-            for k in 1..=40 {
-                let f = 1.0 + 0.1 * k as f64;
-                if let ConstraintKind::TakeoffRoll { distance: d, .. } = &mut q.constraints[i].kind
-                {
-                    d.0 = distance.0 * f;
-                }
-                if solvable(&q) {
-                    return format!(
-                        "No feasible design with the specification's takeoff definition (total distance over a 50 ft obstacle) at {:.0} ft; it first solves at about {:.0} ft. Relax the distance or the other requirements.",
-                        distance.0 / FT,
-                        distance.0 * f / FT
-                    );
-                }
-            }
+    })?;
+    let ConstraintKind::TakeoffRoll { distance, .. } = p.constraints[i].kind else {
+        return None;
+    };
+    let mut q = p.clone();
+    for k in 1..=40 {
+        let f = 1.0 + 0.1 * k as f64;
+        if let ConstraintKind::TakeoffRoll { distance: d, .. } = &mut q.constraints[i].kind {
+            d.0 = distance.0 * f;
+        }
+        if solvable(&q) {
+            return Some((i, distance.0, distance.0 * f));
         }
     }
+    None
+}
+
+/// Why a project that was solvable before is not after: look for the takeoff distance that works.
+fn diagnose(p: &Project) -> String {
+    if let Some((_, old, new)) = workable_takeoff(p) {
+        return format!(
+            "No feasible design with the specification's takeoff definition (total distance over a 50 ft obstacle) at {:.0} ft; it first solves at about {:.0} ft. Relax the distance or the other requirements.",
+            old / FT,
+            new / FT
+        );
+    }
     "No feasible design point after applying the specification's definitions; relax a requirement or widen the sweep.".to_string()
+}
+
+/// Lengthen the obstacle takeoff distance to the first value (rounded up to 50 ft) at which the
+/// project solves. Returns the old and new distance in feet, or `None` when it already solves or no
+/// distance up to five times the original helps. Used when creating a project from a class preset,
+/// whose generic takeoff distance predates the specification's obstacle definition.
+pub fn relax_takeoff_to_feasible(p: &mut Project) -> Option<(f64, f64)> {
+    if solvable(p) {
+        return None;
+    }
+    let (i, old, new) = workable_takeoff(p)?;
+    let rounded = (new / FT / 50.0).ceil() * 50.0 * FT;
+    if let ConstraintKind::TakeoffRoll { distance, .. } = &mut p.constraints[i].kind {
+        distance.0 = rounded;
+    }
+    if !solvable(p) {
+        if let ConstraintKind::TakeoffRoll { distance, .. } = &mut p.constraints[i].kind {
+            distance.0 = new;
+        }
+    }
+    let now = match p.constraints[i].kind {
+        ConstraintKind::TakeoffRoll { distance, .. } => distance.0,
+        _ => new,
+    };
+    let c = &mut p.constraints[i];
+    c.name = c.name.replace(
+        &format!("{:.0} ft", old / FT),
+        &format!("{:.0} ft", now / FT),
+    );
+    Some((old / FT, now / FT))
 }
 
 fn point(alt: f64, mach: Option<f64>, speed: Option<f64>) -> Option<Point> {
@@ -482,5 +518,19 @@ mod tests {
             .find(|c| c.name.contains("turbine climb"))
             .unwrap();
         assert!((hot.delta_isa - 22.1).abs() < 0.3, "{}", hot.delta_isa);
+    }
+
+    #[test]
+    fn relaxing_the_takeoff_makes_the_fighter_preset_solve() {
+        let mut p = crate::library::instantiate_by_id("fighter", &Default::default()).unwrap();
+        let a = apply_mil3013(&mut p, "fighter").unwrap();
+        assert!(a.warning.is_some());
+        let (old, new) = relax_takeoff_to_feasible(&mut p).expect("a workable distance");
+        assert!(new > old);
+        assert!(crate::solve::solve(&p).design.is_some());
+        assert!(
+            relax_takeoff_to_feasible(&mut p).is_none(),
+            "already solves"
+        );
     }
 }

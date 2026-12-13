@@ -142,7 +142,12 @@ fn scale_segments(p: &mut Project, f: f64, range: bool, endurance: bool, sfc: bo
                     c.0 *= f;
                 }
             }
-            Segment::Fixed { .. } => {}
+            Segment::Combat { sfc: c, .. } | Segment::Hover { sfc: c, .. } => {
+                if sfc {
+                    c.0 *= f;
+                }
+            }
+            Segment::Fixed { .. } | Segment::Climb { .. } => {}
         }
     }
 }
@@ -159,20 +164,23 @@ fn scale_ld(p: &mut Project, f: f64) {
 }
 
 /// `X_i = -ln(W_end/W_start)` of every Breguet segment of the mission at the design point.
-fn breguet_x(p: &Project, ws: f64) -> (f64, f64, f64, f64, f64) {
+fn breguet_x(p: &Project, ws: f64) -> (f64, f64, f64, f64, f64, f64) {
     let aero = p.resolve().aero;
     let m = fuel_fraction(&p.mission, &aero, ws, p.masses.fuel_reserve_factor);
-    let (mut xc, mut xl) = (0.0, 0.0);
+    let (mut xc, mut xl, mut xo) = (0.0, 0.0, 0.0);
     for (s, r) in p.mission.iter().zip(&m.segments) {
         match s {
             Segment::Cruise { .. } => xc += -r.fraction.ln(),
             Segment::Loiter { .. } => xl += -r.fraction.ln(),
-            Segment::Fixed { .. } => {}
+            // Combat and hover burn fuel in proportion to SFC but do not depend on L/D.
+            Segment::Combat { .. } | Segment::Hover { .. } => xo += -r.fraction.ln(),
+            Segment::Fixed { .. } | Segment::Climb { .. } => {}
         }
     }
     (
         xc,
         xl,
+        xo,
         m.end_fraction,
         m.fuel_fraction,
         p.masses.fuel_reserve_factor,
@@ -187,7 +195,7 @@ fn reference_segment(p: &Project, ws: f64) -> (f64, f64) {
     for (s, r) in p.mission.iter().zip(&m.segments) {
         let sfc = match s {
             Segment::Cruise { sfc, .. } | Segment::Loiter { sfc, .. } => sfc.0,
-            Segment::Fixed { .. } => continue,
+            _ => continue,
         };
         if let Some(ld) = r.l_over_d {
             if best.is_none_or(|(f, _, _)| r.fraction < f) {
@@ -229,7 +237,7 @@ pub fn growth(p: &Project, at: Option<(f64, f64)>) -> Result<Growth, TradeError>
             (hi.empty - lo.empty) / (2.0 * h),
         ))
     };
-    let (xc, xl, beta, ff0, res) = breguet_x(p, ws);
+    let (xc, xl, xo, beta, ff0, res) = breguet_x(p, ws);
     let (ld_ref, sfc_ref) = reference_segment(p, ws);
     let w0 = base.w0;
     let pl = p.masses.payload.0;
@@ -391,7 +399,7 @@ pub fn growth(p: &Project, at: Option<(f64, f64)>) -> Result<Growth, TradeError>
                 per_label: "0.1 per hour of SFC (every segment scaled together)",
                 d_w0: d / sfc_ref * 0.1 / 3600.0,
                 elasticity: d / w0,
-                closed_form: exact.then_some(k * (xc + xl) / sfc_ref * 0.1 / 3600.0),
+                closed_form: exact.then_some(k * (xc + xl + xo) / sfc_ref * 0.1 / 3600.0),
                 source: "Roskam Part I Sec. 2.7.4, Eq. 2.42 and Table 2.20 (cj and cp partials)",
             });
         }
@@ -554,6 +562,33 @@ mod tests {
         let e_c = g.factor(Driver::Sfc).unwrap().elasticity;
         let e_l = ldf.elasticity;
         assert!((e_r - e_c).abs() < 1e-6 && (e_r + e_l).abs() < 1e-6);
+    }
+
+    /// Combat and hover segments burn fuel in proportion to SFC; the SFC partial includes them.
+    #[test]
+    fn combat_segment_enters_the_sfc_partial() {
+        let mut p = fighter();
+        p.mission = vec![
+            Segment::Cruise {
+                name: "out".into(),
+                range: acd_core::units::Qty(500_000.0),
+                altitude: acd_core::units::Qty(10_000.0),
+                mach: Some(0.8),
+                speed: None,
+                sfc: acd_core::units::Qty(0.8 / 3600.0),
+            },
+            Segment::Combat {
+                name: "combat".into(),
+                duration: acd_core::units::Qty(300.0),
+                thrust_ratio: 0.6,
+                sfc: acd_core::units::Qty(1.8 / 3600.0),
+            },
+        ];
+        p.validate().unwrap();
+        let g = growth(&p, None).unwrap();
+        let f = g.factor(Driver::Sfc).unwrap();
+        let c = f.closed_form.expect("single cruise: closed form applies");
+        assert!((f.d_w0 - c).abs() < 1e-5 * c.abs(), "{} vs {c}", f.d_w0);
     }
 
     #[test]
