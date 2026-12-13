@@ -227,6 +227,58 @@ impl CarrierInputs {
     }
 }
 
+/// Names of the carrier checks that are pure wing-loading ceilings (see [`ws_limits`]), spelled
+/// as in the report's check list.
+pub const WS_CHECK_NAMES: [&str; 3] = [
+    "Wing loading over Eq. 5.10 limit",
+    "Approach sink rate",
+    "Engaging speed over arresting gear limit",
+];
+
+/// The carrier checks that depend on the design only through the takeoff wing loading `W/S`
+/// (and the lift coefficients of `[aero]`), as `(check name, largest W/S in N/m2)`.
+///
+/// Each ceiling is the exact inverse of the check in [`analyse`]:
+/// * Eq. 5.10 (needs `catapult_end_speed`): `0.5 rho Va^2 CLmax_to / margin^2`.
+/// * Approach sink rate `margin Vs_land sin(gamma) <= capability`, with
+///   `Vs_land = sqrt(2 f W/S / (rho CLmax_land))` and `f` the landing mass fraction.
+/// * Engaging speed (needs the arresting gear limit): `margin Vs_land - V_wod <= V_limit`.
+///
+/// Used by the optimizers as `W/S / ws_max - 1 <= 0` (`[mdo.check_constraints]`); the Python
+/// engine mirrors it as `check_ws_limits` in `physics.py`.
+pub fn ws_limits(
+    inp: &CarrierInputs,
+    cl_max_takeoff: f64,
+    cl_max_landing: f64,
+) -> Vec<(&'static str, f64)> {
+    let rho = inp.air_density_kg_m3;
+    let wod = inp.wod();
+    let mut out = vec![];
+    if let Some(ve) = inp.catapult_end_speed {
+        let va = ve.0 + wod + inp.thrust_speed_gain.0;
+        out.push((
+            WS_CHECK_NAMES[0],
+            0.5 * rho * va * va * cl_max_takeoff / inp.launch_speed_margin.powi(2),
+        ));
+    }
+    // W/S at which the approach speed `margin Vs_land` equals `v`: Vs_land = v / margin.
+    let ws_at_approach = |v: f64| {
+        0.5 * rho * cl_max_landing / inp.landing_mass_fraction * (v / inp.approach_margin).powi(2)
+    };
+    let sin_g = inp.glideslope_deg.to_radians().sin();
+    if sin_g > 0.0 {
+        let capability = inp.sink_rate_capability.map_or(6.0, |s| s.0);
+        out.push((WS_CHECK_NAMES[1], ws_at_approach(capability / sin_g)));
+    }
+    if let (Some(_), Some(ls)) = (inp.arresting_limit_mass, inp.arresting_limit_speed) {
+        let v = ls.0 + wod;
+        if v > 0.0 {
+            out.push((WS_CHECK_NAMES[2], ws_at_approach(v)));
+        }
+    }
+    out
+}
+
 /// What `analyse` needs from the sized design and, when present, the landing gear.
 pub struct CarrierContext {
     /// Sized takeoff mass, kg.
@@ -710,6 +762,40 @@ mod tests {
         // The airspeed margin and the loading ratio agree: (Va/(1.1 Vs))^2 = wsmax/ws.
         let m = r.launch_margin.unwrap();
         assert!(((m / 1.1).powi(2) - wsmax / ws).abs() < 1e-9);
+    }
+
+    #[test]
+    fn ws_limits_are_the_inverse_of_the_report_checks() {
+        let mut i = inputs();
+        i.arresting_limit_mass = Some(Qty(30_000.0));
+        i.arresting_limit_speed = Some(Qty(60.0));
+        let mut c = ctx();
+        let lim = ws_limits(&i, c.cl_max_takeoff, c.cl_max_landing);
+        assert_eq!(lim.len(), 3);
+        for (name, ws_max) in lim {
+            // Size the wing so the design sits exactly on this ceiling.
+            c.wing_area = c.weight_kg * G / ws_max;
+            let r = analyse(&i, &c).unwrap();
+            let chk = r.checks.iter().find(|k| k.name == name).unwrap();
+            let (v, hi) = match name {
+                "Wing loading over Eq. 5.10 limit" => (chk.value, 1.0),
+                "Approach sink rate" => (chk.value, chk.hi.unwrap()),
+                _ => (chk.value, 1.0),
+            };
+            assert!((v - hi).abs() < 1e-9, "{name}: {v} vs {hi}");
+        }
+    }
+
+    #[test]
+    fn ws_limits_skip_checks_whose_inputs_are_absent() {
+        let flat = CarrierInputs {
+            glideslope_deg: 0.0,
+            ..Default::default()
+        };
+        assert!(ws_limits(&flat, 2.0, 2.0).is_empty());
+        let l = ws_limits(&CarrierInputs::default(), 2.0, 2.0);
+        assert_eq!(l.len(), 1);
+        assert_eq!(l[0].0, "Approach sink rate");
     }
 
     #[test]

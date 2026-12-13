@@ -533,5 +533,57 @@
    ],
    "objective": 2713.7233576503368
   }
+ ],
+ "carrier_checks": [
+  {
+   "name": "Catapult launch airspeed over stall",
+   "value": 1.7335696119438693,
+   "hi": null
+  },
+  {
+   "name": "Wing loading over Eq. 5.10 limit",
+   "value": 0.4026269110700786,
+   "hi": 1.0
+  },
+  {
+   "name": "Approach sink rate",
+   "value": 2.70501237379214,
+   "hi": 6.0
+  },
+  {
+   "name": "Landing mass over arresting gear limit",
+   "value": 0.5647323424564479,
+   "hi": 1.0
+  },
+  {
+   "name": "Engaging speed over arresting gear limit",
+   "value": 0.5681134215935952,
+   "hi": 1.0
+  },
+  {
+   "name": "Gear stroke over sink-rate stroke rule",
+   "value": 2.661725347269434,
+   "hi": null
+  },
+  {
+   "name": "Overturn angle, carrier limit",
+   "value": 45.93180292004496,
+   "hi": 54.0
+  },
+  {
+   "name": "Deck run over deck length available",
+   "value": 0.9468487286553107,
+   "hi": 1.0
+  },
+  {
+   "name": "Austere ground roll over field length",
+   "value": 0.4210976127897534,
+   "hi": 1.0
+  },
+  {
+   "name": "Tire pressure over CBR allowable",
+   "value": 0.8460534833333333,
+   "hi": 1.0
+  }
  ]
 }

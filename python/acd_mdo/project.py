@@ -652,6 +652,8 @@ def normalise(raw: dict) -> dict:
         p["tools"] = raw["tools"]
     if raw.get("uncertainty") is not None:
         p["uncertainty"] = raw["uncertainty"]  # raw table; typed and validated by acd_mdo.robust
+    if raw.get("carrier") is not None:
+        p["carrier"] = carrier_inputs(raw["carrier"])  # only the inputs of the W/S-only checks (see [mdo.check_constraints])
     return p
 
 
@@ -994,6 +996,87 @@ def normalise_cost(raw: dict) -> dict:
     return c
 
 
+def carrier_inputs(raw) -> dict:
+    """The ``[carrier]`` inputs the W/S-only checks read, in SI, with the Rust defaults (``CarrierInputs``)."""
+    if not isinstance(raw, dict):
+        raise ProjectError("[carrier] must be a table")
+    speeds = {"catapult_end_speed", "thrust_speed_gain", "wind_over_deck", "ship_speed", "headwind", "sink_rate_capability", "arresting_limit_speed"}
+    c = {
+        "catapult_end_speed": None,
+        "thrust_speed_gain": 5.0 * 1852.0 / 3600.0,
+        "wind_over_deck": None,
+        "ship_speed": 0.0,
+        "headwind": 0.0,
+        "launch_speed_margin": 1.10,
+        "air_density_kg_m3": 1.13,
+        "landing_mass_fraction": 0.85,
+        "approach_margin": 1.2,
+        "glideslope_deg": 3.5,
+        "sink_rate_capability": 6.0,
+        "arresting_limit_speed": None,
+    }
+    for k in c:
+        if raw.get(k) is not None:
+            c[k] = _num("carrier", k, raw[k], "speed" if k in speeds else None)
+    c["arresting_limit_mass"] = raw.get("arresting_limit_mass") is not None
+    c["wod"] = c["wind_over_deck"] if c["wind_over_deck"] is not None else c["ship_speed"] + c["headwind"]
+    return c
+
+
+CHECK_SECTIONS = ("carrier",)
+CARRIER_WS_CHECKS = (
+    "Wing loading over Eq. 5.10 limit",
+    "Approach sink rate",
+    "Engaging speed over arresting gear limit",
+)
+
+
+def normalise_check_constraints(raw, carrier) -> dict | None:
+    """Design checks used as optimizer constraints (``[mdo.check_constraints]``), or ``None`` when off.
+
+    Mirrors ``with_checks`` in ``crates/acd-mdo/src/native.rs``. ``carrier`` is the project's normalised
+    ``[carrier]`` inputs (``carrier_inputs``). The result carries the selected check names and those
+    inputs in SI, so the physics needs no unit parsing.
+    """
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ProjectError("[mdo.check_constraints] must be a table")
+    unknown = set(raw) - {"enabled", "sections", "checks"}
+    if unknown:
+        raise ProjectError(f"unsupported field(s) {', '.join(repr(k) for k in sorted(unknown))} in [mdo.check_constraints]")
+    if not _flag("[mdo.check_constraints]", "enabled", raw.get("enabled", False)):
+        return None
+
+    def names(key, default):
+        v = raw.get(key, default)
+        if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+            raise ProjectError(f"[mdo.check_constraints] {key} must be a list of strings")
+        return v
+
+    for sec in names("sections", ["carrier"]):
+        if sec not in CHECK_SECTIONS:
+            raise ProjectError(f"[mdo.check_constraints] section '{sec}' cannot be a constraint (constrainable: {', '.join(CHECK_SECTIONS)})")
+    if not isinstance(carrier, dict):
+        raise ProjectError("[mdo.check_constraints] selects section 'carrier' but the project has no [carrier] table")
+    c = carrier
+    available = [n for n, _ in _carrier_limits(c, 1.0, 1.0)]
+    chosen = names("checks", available)
+    for n in chosen:
+        if n not in CARRIER_WS_CHECKS:
+            raise ProjectError(f"[mdo.check_constraints] unknown check '{n}' (choose from: {', '.join(CARRIER_WS_CHECKS)})")
+        if n not in available:
+            raise ProjectError(f"[mdo.check_constraints] check '{n}' has no limit with this [carrier] table (a needed input is missing)")
+    return {"checks": list(chosen), "carrier": dict(c)}
+
+
+def _carrier_limits(c: dict, cl_to, cl_land) -> list[tuple[str, object]]:
+    """``physics.carrier_ws_limits`` without the import cycle: ``(name, W/S ceiling)`` pairs."""
+    from .physics import carrier_ws_limits
+
+    return carrier_ws_limits(c, cl_to, cl_land)
+
+
 def normalise_geometry(raw: dict) -> dict:
     """Wing-geometry design space (``[mdo.geometry]``): the initial/reference planform.
 
@@ -1080,6 +1163,8 @@ def with_params(p: dict, values: dict) -> dict:
         q["high_lift"] = dict(p["high_lift"])
     if p.get("cost"):
         q["cost"] = dict(p["cost"])
+    if p.get("check_constraints"):
+        q["check_constraints"] = p["check_constraints"]
     if p.get("technology"):
         q["technology"] = dict(p["technology"])
     if p.get("structures_sizing"):

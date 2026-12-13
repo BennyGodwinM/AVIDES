@@ -1,0 +1,1 @@
+Optional `[mdo.check_constraints]` (off by default) makes the carrier design checks that are wing-loading ceilings (catapult Eq. 5.10 limit, approach sink rate, arresting-gear engaging speed) real optimizer constraints in both the native and the OpenMDAO engine; the design-checks page now audits every check and says which can be constrained and why the rest stay report-only.
