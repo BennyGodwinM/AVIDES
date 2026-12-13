@@ -51,7 +51,7 @@ else
   cmake_args+=(-DCMAKE_TOOLCHAIN_FILE="$HERE/ios.toolchain.cmake" -DACD_IOS_PLATFORM=$p)
 fi
 cmake "${cmake_args[@]}"
-cmake --build "$OUT/gmsh-build" --target gmsh -j"$JOBS" || cmake --build "$OUT/gmsh-build" -j"$JOBS"
+cmake --build "$OUT/gmsh-build" --target lib -j"$JOBS"
 GMSH_LIB=$(find "$OUT/gmsh-build" -name 'libgmsh.a' | head -1)
 GMSH_INC=$(dirname "$(find "$GMSH_SRC" "$OUT/gmsh-build" -name gmsh.h -path '*api*' -o -name gmsh.h | head -1)")
 
