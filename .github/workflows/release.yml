@@ -9,7 +9,10 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "packaging/**"
+      - "assets/icons/acd.icns"
       - "python/bundle_windows.ps1"
+      - "python/bundle_macos.sh"
+      - "crates/acd-mdo/**"
       - "python/requirements.txt"
       - ".github/workflows/release.yml"
 permissions:
@@ -61,6 +64,8 @@ jobs:
           ./python/bundle_windows.ps1 -Dest dist/acd
       - name: Fetch SU2 and Gmsh (separate programs, shipped under tools/)
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./packaging/windows/fetch-cfd-tools.ps1 -Dest dist/acd
       - name: Build AVL and XFOIL (separate GPL programs, shipped under tools/)
         shell: msys2 {0}
@@ -112,19 +117,12 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "uninstall failed: $($p.ExitCode)" }
           if (Test-Path $dir) { throw "install folder left behind" }
           if ([Environment]::GetEnvironmentVariable("PATH", "Machine") -like "*AVIDES*") { throw "PATH entry left behind" }
-      - name: Checksums
-        shell: pwsh
-        run: |
-          Get-FileHash acd-*-windows-x64.* -Algorithm SHA256 |
-            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content SHA256SUMS.txt
-          Get-Content SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: acd-windows-x64
           path: |
             acd-*-windows-x64.zip
             acd-*-windows-x64.msi
-            SHA256SUMS.txt
           if-no-files-found: error
       - name: Upload install logs on failure
         if: failure()
@@ -132,11 +130,98 @@ jobs:
         with:
           name: install-logs
           path: "*.log"
+
+  macos:
+    name: macos-${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-latest
+          - arch: x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      # Optional signing and notarization. Without these secrets the app is ad-hoc signed and ships unsigned.
+      MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+      MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+      MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Version
+        id: ver
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            v="${{ github.ref_name }}"; v="${v#v}"; label="${{ github.ref_name }}"
+          else
+            v=$(grep -m1 '^version[[:space:]]*=' Cargo.toml | sed -E 's/version[[:space:]]*=[[:space:]]*"([^"]+)"/\1/'); label=preview
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "label=$label" >> "$GITHUB_OUTPUT"
+      - run: cargo test -p acd-mdo --lib --locked
+      - run: cargo build --release --locked -p acd -p acd-ui -p acd-mdo
+      - name: Import signing certificate (skipped without a certificate)
+        if: env.MACOS_CERT_P12_BASE64 != '' && env.MACOS_SIGN_IDENTITY != ''
+        run: |
+          kc="$RUNNER_TEMP/build.keychain-db"; pw="$(uuidgen)"
+          echo "$MACOS_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          security import "$RUNNER_TEMP/cert.p12" -P "$MACOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$kc"
+          security set-key-partition-list -S apple-tool:,apple: -k "$pw" "$kc"
+          security list-keychains -d user -s "$kc" login.keychain
+          rm "$RUNNER_TEMP/cert.p12"
+      - name: Build app and dmg
+        run: |
+          # An empty secret must not select a signing identity.
+          [ -n "$MACOS_CERT_P12_BASE64" ] || unset MACOS_SIGN_IDENTITY
+          packaging/macos/build-app.sh --version "${{ steps.ver.outputs.version }}" --arch ${{ matrix.arch }} \
+            --out "acd-${{ steps.ver.outputs.label }}-macos-${{ matrix.arch }}.dmg"
+      - name: Install test (mount dmg, run the bundled acd and engine)
+        run: packaging/macos/test-dmg.sh "acd-${{ steps.ver.outputs.label }}-macos-${{ matrix.arch }}.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acd-macos-${{ matrix.arch }}
+          path: acd-*-macos-${{ matrix.arch }}.dmg
+          if-no-files-found: error
+
+  # One combined SHA256SUMS.txt covers every platform (the auto-updater reads it), so it is written
+  # here after all builds, never by the individual platform jobs.
+  publish:
+    needs: [windows, macos]
+    # The windows job is skipped on draft pull requests; still publish what was built.
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: acd-*
+          path: artifacts
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          cd artifacts
+          sha256sum acd-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SHA256SUMS
+          path: artifacts/SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: |
-            acd-*-windows-x64.zip
-            acd-*-windows-x64.msi
-            SHA256SUMS.txt
+            artifacts/acd-*.zip
+            artifacts/acd-*.msi
+            artifacts/acd-*.dmg
+            artifacts/SHA256SUMS.txt
           generate_release_notes: true

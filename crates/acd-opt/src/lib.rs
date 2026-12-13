@@ -8,6 +8,7 @@
 //! Problems are `min f(x)` subject to `g(x) <= 0`, `h(x) = 0` and `lo <= x <= hi`.
 
 pub mod fd;
+pub mod nnls;
 pub mod qp;
 pub mod slsqp;
 

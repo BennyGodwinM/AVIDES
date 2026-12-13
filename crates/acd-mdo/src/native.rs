@@ -16,7 +16,9 @@ use acd_core::sizing::size_with;
 use acd_core::Project;
 use acd_opt::slsqp::{minimize_with, Eval, Grad, Options, Problem, Status};
 use serde_json::{json, Value};
-use std::time::Instant;
+use web_time::Instant;
+
+mod analysis;
 
 const KNOWN: [&str; 7] = [
     "takeoff_weight",
@@ -39,8 +41,6 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
         _ => true,
     };
     for (k, why) in [
-        ("pareto", "Pareto studies"),
-        ("parametric", "parametric studies"),
         ("cost", "cost options passed outside the project"),
         ("geometry", "geometry variables"),
         ("ws_bounds", "custom wing-loading bounds"),
@@ -49,6 +49,12 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
         if busy(k) {
             return Some(format!("{why} still need the Python engine"));
         }
+    }
+    if let Err(why) = parse_studies(p, opts) {
+        return Some(why);
+    }
+    if let Err(why) = parse_pareto(opts) {
+        return Some(why);
     }
     if let Err(why) = parse_dvs(p, opts) {
         return Some(why);
@@ -161,10 +167,18 @@ struct Sizing<'a> {
     w: Vec<(&'static str, f64)>,
     refs: Vec<f64>,
     loading_ref: f64,
+    /// Reference wing loading used to scale the variables to O(1) for the solver.
+    ws_ref: f64,
     ws_hi: f64,
     ws_cap: f64,
+    /// Constraint that sets `ws_cap` (a lift-coefficient or max-loading limit).
+    cap_name: Option<String>,
+    /// Largest W/S at which every constraint still has a solution (infinite if none stops).
+    ws_clamp: f64,
     n_g: usize,
     dvs: Vec<Dv>,
+    /// Epsilon constraint for Pareto fronts: objective `.0` (scaled by its reference) must stay below `.1`.
+    cap: Option<(usize, f64)>,
     cost_in: acd_core::cost::CostInputs,
     vmax: f64,
     mmax: f64,
@@ -174,17 +188,52 @@ struct Sizing<'a> {
 impl<'a> Sizing<'a> {
     fn build(p: &'a Project, w: Vec<(&'static str, f64)>) -> Result<Sizing<'a>, MdoError> {
         let res = p.resolve();
-        let (ws_cap, _) = max_wing_loading(p.method, &res.constraints, &res.aero, &p.propulsion);
+        let (mut ws_cap, mut cap_name) =
+            max_wing_loading(p.method, &res.constraints, &res.aero, &p.propulsion);
+        // Constraints with no solution above some W/S (a lift-coefficient limit such as the turn)
+        // are wing-loading limits too: find where they stop and cap W/S there, as OpenMDAO does.
+        let mut ws_clamp = f64::INFINITY;
+        let top = p.sweep.ws_max.0.min(ws_cap);
+        let lo0 = p.sweep.ws_min.0;
+        for c in &res.constraints {
+            let ok = |w: f64| {
+                !matches!(
+                    acd_core::methods::evaluate(p.method, c, &res.aero, &p.propulsion, w),
+                    acd_core::constraints::Limit::Impossible
+                )
+            };
+            if !ok(lo0) || ok(top) {
+                continue;
+            }
+            let (mut a, mut b) = (lo0, top);
+            for _ in 0..200 {
+                let m = 0.5 * (a + b);
+                if ok(m) {
+                    a = m;
+                } else {
+                    b = m;
+                }
+            }
+            if a < ws_cap {
+                ws_cap = a;
+                cap_name = Some(c.name.clone());
+            }
+            ws_clamp = ws_clamp.min(a);
+        }
         Ok(Sizing {
             p,
             res,
             w,
             refs: vec![],
             loading_ref: 1.0,
+            ws_ref: 1.0,
             ws_hi: p.sweep.ws_max.0.min(ws_cap).max(p.sweep.ws_min.0 * 1.0001),
             ws_cap,
+            cap_name,
+            ws_clamp,
             n_g: 0,
             dvs: vec![],
+            cap: None,
             cost_in: p
                 .cost_inputs()
                 .map_err(|e| MdoError::Options(e.to_string()))?,
@@ -233,7 +282,7 @@ impl Sizing<'_> {
             &r.constraints,
             &r.aero,
             &p.propulsion,
-            ws,
+            ws.min(self.ws_clamp),
         ));
         for (_, v) in &b.per_constraint {
             margins.push(match v {
@@ -260,6 +309,13 @@ impl Sizing<'_> {
             None => (vec![0.0; self.w.len()], false),
         };
         margins.push(if ok { -1.0 } else { 1.0 });
+        if let Some((i, eps)) = self.cap {
+            margins.push(if ok {
+                values[i] / self.refs[i] - eps
+            } else {
+                1.0
+            });
+        }
         Point {
             values,
             margins,
@@ -317,7 +373,9 @@ impl Sizing<'_> {
         };
         inner.refs = self.refs.clone();
         inner.loading_ref = self.loading_ref;
+        inner.ws_ref = self.ws_ref;
         inner.n_g = self.n_g;
+        inner.cap = self.cap;
         inner.eval_xy(x[0], x[1])
     }
 
@@ -355,13 +413,70 @@ impl Problem for Sizing<'_> {
     }
     fn grad(&mut self, x: &[f64]) -> Grad {
         let this: &Sizing = self;
-        let j = acd_opt::fd::jacobian(|x: &[f64]| this.eval_all(x), x, 1e-4);
+        let j = acd_opt::fd::jacobian(|x: &[f64]| this.eval_all(x), x, 2e-5);
         Grad {
             df: j[0].clone(),
             dg: j[1..].to_vec(),
             dh: vec![],
         }
     }
+}
+
+/// Presents a [`Sizing`] problem to the solver with `ws` and `loading` scaled to O(1), so one
+/// quadratic model suits all variables (W/S is in the thousands of N/m2, loading below 2).
+struct Scaled<'s, 'a> {
+    inner: &'s mut Sizing<'a>,
+    sc: Vec<f64>,
+}
+
+impl Problem for Scaled<'_, '_> {
+    fn n(&self) -> usize {
+        self.inner.n()
+    }
+    fn n_ineq(&self) -> usize {
+        self.inner.n_ineq()
+    }
+    fn bounds(&self) -> (Vec<f64>, Vec<f64>) {
+        let (lo, hi) = self.inner.bounds();
+        (
+            lo.iter().zip(&self.sc).map(|(v, s)| v / s).collect(),
+            hi.iter().zip(&self.sc).map(|(v, s)| v / s).collect(),
+        )
+    }
+    fn eval(&mut self, y: &[f64]) -> Eval {
+        let x: Vec<f64> = y.iter().zip(&self.sc).map(|(v, s)| v * s).collect();
+        self.inner.eval(&x)
+    }
+    fn grad(&mut self, y: &[f64]) -> Grad {
+        let x: Vec<f64> = y.iter().zip(&self.sc).map(|(v, s)| v * s).collect();
+        let mut g = self.inner.grad(&x);
+        let scale = |row: &mut Vec<f64>| row.iter_mut().zip(&self.sc).for_each(|(v, s)| *v *= s);
+        scale(&mut g.df);
+        g.dg.iter_mut().for_each(scale);
+        g.dh.iter_mut().for_each(scale);
+        g
+    }
+}
+
+/// [`minimize_with`] on a scaled view; `x0` and the callback use physical units.
+fn minimize_scaled(
+    prob: &mut Sizing,
+    x0: &[f64],
+    options: &Options,
+    cb: &mut acd_opt::slsqp::IterCallback,
+) -> acd_opt::Outcome {
+    let mut sc = vec![1.0; x0.len()];
+    sc[0] = prob.ws_ref;
+    sc[1] = prob.loading_ref;
+    let y0: Vec<f64> = x0.iter().zip(&sc).map(|(v, s)| v / s).collect();
+    let sc2 = sc.clone();
+    let mut sp = Scaled { inner: prob, sc };
+    let mut out = minimize_with(&mut sp, &y0, options, &mut |it, y, f, v| {
+        let x: Vec<f64> = y.iter().zip(&sc2).map(|(a, s)| a * s).collect();
+        cb(it, &x, f, v)
+    });
+    out.x = out.x.iter().zip(&sc2).map(|(a, s)| a * s).collect();
+    out
 }
 
 /// Run the native optimizer. `opts` is the `[mdo]` table (JSON). Errors with
@@ -441,6 +556,7 @@ pub fn run_native(
         .map(|v| v.abs().max(1e-12))
         .collect();
     prob.loading_ref = l0.max(1e-9);
+    prob.ws_ref = ws0;
     prob.n_g = prob.point(ws0, l0).margins.len();
     let tol = opts
         .get("tol")
@@ -466,7 +582,7 @@ pub fn run_native(
     for (w, l) in starts {
         let mut x0 = vec![w, l];
         x0.extend(&t_start);
-        let o = minimize_with(&mut prob, &x0, &options, &mut |it, x, f, _| {
+        let o = minimize_scaled(&mut prob, &x0, &options, &mut |it, x, f, _| {
             let keep = progress.as_mut().is_none_or(|cb| cb(it, f, x[0], x[1]));
             cancelled |= !keep;
             keep
@@ -484,6 +600,34 @@ pub fn run_native(
         }
     }
     let out = best_out.expect("at least one start");
+    let studies = parse_studies(p, opts).map_err(MdoError::Options)?;
+    let study_out = if studies.is_empty() {
+        None
+    } else {
+        Some(study_rows(
+            &prob,
+            &studies,
+            &t_start,
+            &out.x,
+            &options,
+            &mut progress,
+        )?)
+    };
+    let front = match parse_pareto(opts).map_err(MdoError::Options)? {
+        Some(spec) => Some((
+            spec,
+            pareto_front(
+                p,
+                &dvs,
+                &t_start,
+                spec,
+                &options,
+                (out.x[0], out.x[1]),
+                &mut progress,
+            )?,
+        )),
+        None => None,
+    };
     // Report on the project with the optimal design variables applied.
     let p_final = apply_dvs(p, &dvs, &out.x[2..])
         .ok_or_else(|| MdoError::Engine("could not apply the optimal design variables".into()))?;
@@ -491,14 +635,10 @@ pub fn run_native(
     let mut fin = Sizing::build(p, prob.w.clone())?;
     fin.refs = prob.refs.clone();
     fin.loading_ref = prob.loading_ref;
-    let prob = fin;
-    let cap_driver = max_wing_loading(
-        p.method,
-        &prob.res.constraints,
-        &prob.res.aero,
-        &p.propulsion,
-    )
-    .1;
+    fin.ws_ref = prob.ws_ref;
+    let solved = std::mem::replace(&mut prob, fin);
+    let prob = &prob;
+    let cap_driver = solved.cap_name.clone();
     let dv_out: Vec<Value> = dvs
         .iter()
         .zip(&out.x[2..])
@@ -510,7 +650,7 @@ pub fn run_native(
         .ok_or_else(|| MdoError::Engine("weight closure diverged at the optimum".into()))?;
     let vals = prob.objective_values(&s, ws, loading);
     let objective = prob.blend(&vals);
-    let names: Vec<String> = {
+    let (names, required): (Vec<String>, Vec<Option<f64>>) = {
         let r = &prob.res;
         let b = r.layout.apply_floor(boundary(
             p.method,
@@ -519,8 +659,20 @@ pub fn run_native(
             &p.propulsion,
             ws,
         ));
-        b.per_constraint.into_iter().map(|(n, _)| n).collect()
+        b.per_constraint.into_iter().unzip()
     };
+    let want = |k: &str| opts.get(k).and_then(Value::as_bool).unwrap_or(true);
+    let ana = analysis::analyse(&analysis::Inputs {
+        prob: &solved,
+        x: &out.x,
+        g: &out.g,
+        names: &names,
+        ws_cap: solved.ws_cap,
+        cap_driver: cap_driver.clone(),
+        required: &required,
+        sensitivities: want("sensitivities"),
+        check: want("check_totals"),
+    });
     let mut active = Vec::new();
     for (i, n) in names.iter().enumerate() {
         if out.g[i] > -1e-6 {
@@ -532,7 +684,7 @@ pub fn run_native(
         active.push(json!({"name": cap_driver.clone().unwrap_or_else(|| "wing loading".into()), "kind": "max_wing_loading", "multiplier": out.lambda_g[k]}));
     }
     let feasible = out.violation < 1e-6;
-    let status = if feasible && out.status == Status::Converged {
+    let status = if feasible && out.status == Status::Converged && ana.kkt_satisfied {
         "optimal"
     } else if feasible {
         "feasible"
@@ -546,13 +698,20 @@ pub fn run_native(
         "wing_area": s.w0 * G0 / ws, "installed": loading * s.w0 * G0, "objective": objective * 1.0,
     });
     let secs = t0.elapsed().as_secs_f64();
-    Ok(json!({
+    let mut result = json!({
         "engine": "native",
         "status": status,
         "optimizer": "SLSQP (native Rust)",
         "design": design,
         "objective": {"blend": objective, "values": prob.w.iter().zip(&vals).map(|((k, w), v)| json!({"name": k, "weight": w, "value": v})).collect::<Vec<_>>()},
         "active": active,
+        "constraints": ana.constraints,
+        "kkt": ana.kkt,
+        "objective_scale": ana.objective_scale,
+        "loading_ref": prob.loading_ref,
+        "sensitivities": ana.sensitivities.unwrap_or(json!([])),
+        "parametric": study_out,
+        "pareto": front.map(|((a, b, _), pts)| json!({"objectives": [a, b], "points": pts})),
         "design_variables": dv_out,
         "iterations": out.iterations,
         "starts": starts_run,
@@ -563,7 +722,251 @@ pub fn run_native(
             "native SLSQP: {status} after {} iterations ({:.0} ms)\n  W/S = {ws:.2} N/m2, loading = {loading:.4}, W0 = {:.1} kg, wing area = {:.2} m2",
             out.iterations, secs * 1e3, s.w0, s.w0 * G0 / ws
         ),
-    }))
+    });
+    if let Some(d) = ana.derivative_check {
+        result["derivative_check"] = d;
+    }
+    Ok(result)
+}
+
+fn parse_pareto(opts: &Value) -> Result<Option<(&'static str, &'static str, usize)>, String> {
+    let Some(p) = opts.get("pareto").filter(|v| !v.is_null()) else {
+        return Ok(None);
+    };
+    if p.as_object().is_some_and(|m| m.is_empty()) {
+        return Ok(None);
+    }
+    let names: Vec<&str> = p
+        .get("objectives")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    let pick = |n: &str| KNOWN[..6].iter().find(|k| **k == n).copied();
+    match names.as_slice() {
+        [a, b] if a != b => match (pick(a), pick(b)) {
+            (Some(a), Some(b)) => {
+                let n = p
+                    .get("points")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(11)
+                    .clamp(2, 200) as usize;
+                Ok(Some((a, b, n)))
+            }
+            _ => Err("pareto.objectives must be two known objective names".into()),
+        },
+        _ => Err("pareto.objectives must be two different objective names".into()),
+    }
+}
+
+impl Sizing<'_> {
+    /// Objective values at a full design vector `x` (None if the closure diverges).
+    fn values_at(&self, x: &[f64]) -> Option<Vec<f64>> {
+        let (ws, loading) = (x[0], x[1]);
+        if self.dvs.is_empty() {
+            let (s, _) = self.raw(ws, loading)?;
+            return Some(self.objective_values(&s, ws, loading));
+        }
+        let p2 = apply_dvs(self.p, &self.dvs, &x[2..])?;
+        let inner = Sizing::build(&p2, self.w.clone()).ok()?;
+        let (s, _) = inner.raw(ws, loading)?;
+        Some(inner.objective_values(&s, ws, loading))
+    }
+}
+
+/// Epsilon-constraint Pareto front between objectives `a` and `b`, matching the OpenMDAO engine:
+/// minimise `a` subject to `b <= eps`, with `eps` stepping from the best-`a` design's `b` down to the best `b`.
+#[allow(clippy::too_many_arguments)]
+fn pareto_front(
+    p: &Project,
+    dvs: &[Dv],
+    t_start: &[f64],
+    (a, b, n): (&'static str, &'static str, usize),
+    options: &Options,
+    start: (f64, f64),
+    progress: &mut Option<&mut dyn FnMut(usize, f64, f64, f64) -> bool>,
+) -> Result<Vec<Value>, MdoError> {
+    let mut pp = Sizing::build(p, vec![(a, 1.0), (b, 0.0)])?;
+    pp.dvs = dvs.to_vec();
+    let (s0, _) = pp
+        .raw(start.0, start.1)
+        .ok_or_else(|| MdoError::Engine("weight closure diverged at the Pareto start".into()))?;
+    pp.refs = pp
+        .objective_values(&s0, start.0, start.1)
+        .iter()
+        .map(|v| v.abs().max(1e-12))
+        .collect();
+    pp.loading_ref = start.1.max(1e-9);
+    pp.ws_ref = start.0;
+    pp.n_g = pp.point(start.0, start.1).margins.len();
+    let mut x0 = vec![start.0, start.1];
+    x0.extend(t_start);
+    let cancelled = std::cell::Cell::new(false);
+    let mut run = |pp: &mut Sizing, x0: &[f64]| {
+        let o = minimize_scaled(pp, x0, options, &mut |it, x, f, _| {
+            let keep = progress.as_mut().is_none_or(|cb| cb(it, f, x[0], x[1]));
+            if !keep {
+                cancelled.set(true);
+            }
+            keep
+        });
+        (o.x.clone(), o.violation < 1e-6)
+    };
+    let (xa, _) = run(&mut pp, &x0);
+    let b_hi = pp
+        .values_at(&xa)
+        .ok_or_else(|| MdoError::Engine("Pareto end point failed".into()))?[1];
+    pp.w = vec![(a, 0.0), (b, 1.0)];
+    let (xb, _) = run(&mut pp, &x0);
+    let b_lo = pp
+        .values_at(&xb)
+        .ok_or_else(|| MdoError::Engine("Pareto end point failed".into()))?[1];
+    pp.w = vec![(a, 1.0), (b, 0.0)];
+    pp.n_g += 1;
+    let mut front = Vec::new();
+    let mut x = xa;
+    for k in 0..n {
+        let eps = b_hi + (b_lo - b_hi) * k as f64 / (n - 1) as f64;
+        pp.cap = Some((1, eps / pp.refs[1]));
+        let (xn, ok) = run(&mut pp, &x);
+        if cancelled.get() {
+            return Err(MdoError::Cancelled);
+        }
+        let v = pp.values_at(&xn);
+        let feasible = ok && v.as_ref().is_some_and(|v| v[1] <= eps * (1.0 + 1e-6));
+        front.push(json!({
+            "epsilon": eps, a: v.as_ref().map(|v| v[0]), b: v.as_ref().map(|v| v[1]),
+            "ws": xn[0], "loading": xn[1], "feasible": feasible, "success": ok,
+        }));
+        x = xn;
+    }
+    if cancelled.get() {
+        return Err(MdoError::Cancelled);
+    }
+    Ok(front)
+}
+
+/// One parametric study: re-optimise for each value of a numeric project parameter.
+struct Study {
+    path: String,
+    values: Vec<f64>,
+}
+
+fn parse_studies(p: &Project, opts: &Value) -> Result<Vec<Study>, String> {
+    let Some(list) = opts.get("parametric").and_then(Value::as_array) else {
+        return Ok(vec![]);
+    };
+    let mut base = serde_json::to_value(p).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for s in list {
+        let path = s
+            .get("param")
+            .and_then(Value::as_str)
+            .ok_or("parametric study without a param")?;
+        if json_slot(&mut base, path)
+            .and_then(|v| v.as_f64())
+            .is_none()
+        {
+            return Err(format!(
+                "parametric parameter '{path}' is not a numeric Rust project field"
+            ));
+        }
+        let num = |k: &str| s.get(k).and_then(Value::as_f64);
+        let values: Vec<f64> = if let Some(a) = s.get("values").and_then(Value::as_array) {
+            let v: Vec<f64> = a.iter().filter_map(Value::as_f64).collect();
+            if v.len() != a.len() {
+                return Err(format!(
+                    "parametric values for '{path}' with units need the Python engine"
+                ));
+            }
+            v
+        } else if let (Some(lo), Some(hi)) = (num("lower"), num("upper")) {
+            let n = s
+                .get("points")
+                .and_then(Value::as_u64)
+                .unwrap_or(9)
+                .clamp(2, 200) as usize;
+            (0..n)
+                .map(|i| lo + (hi - lo) * i as f64 / (n - 1) as f64)
+                .collect()
+        } else {
+            return Err(format!(
+                "parametric study of '{path}' needs numeric values or bounds"
+            ));
+        };
+        out.push(Study {
+            path: path.to_string(),
+            values,
+        });
+    }
+    Ok(out)
+}
+
+fn set_param(p: &Project, path: &str, v: f64) -> Option<Project> {
+    let mut j = serde_json::to_value(p).ok()?;
+    *json_slot(&mut j, path)? = serde_json::json!(v);
+    serde_json::from_value(j).ok()
+}
+
+/// Re-optimise `base` (same objective, variables and scaling) on a project with one parameter changed.
+fn study_rows(
+    base: &Sizing,
+    studies: &[Study],
+    t_start: &[f64],
+    x_opt: &[f64],
+    options: &Options,
+    progress: &mut Option<&mut dyn FnMut(usize, f64, f64, f64) -> bool>,
+) -> Result<Vec<Value>, MdoError> {
+    let mut out = Vec::new();
+    for st in studies {
+        let mut rows = Vec::new();
+        for &v in &st.values {
+            let Some(pv) = set_param(base.p, &st.path, v) else {
+                return Err(MdoError::Engine(format!("could not set {} = {v}", st.path)));
+            };
+            let mut pr = Sizing::build(&pv, base.w.clone())?;
+            pr.dvs = base.dvs.clone();
+            pr.refs = base.refs.clone();
+            pr.loading_ref = base.loading_ref;
+            pr.ws_ref = base.ws_ref;
+            pr.n_g = base.n_g;
+            let o = minimize_scaled(&mut pr, x_opt, options, &mut |it, x, f, _| {
+                progress.as_mut().is_none_or(|cb| cb(it, f, x[0], x[1]))
+            });
+            let vals = pr.values_at(&o.x);
+            let names: Vec<String> = {
+                let r = &pr.res;
+                r.layout
+                    .apply_floor(boundary(
+                        pv.method,
+                        &r.constraints,
+                        &r.aero,
+                        &pv.propulsion,
+                        o.x[0],
+                    ))
+                    .per_constraint
+                    .into_iter()
+                    .map(|(n, _)| n)
+                    .collect()
+            };
+            let active: Vec<&String> = names
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| o.g.get(*i).is_some_and(|g| *g > -1e-6))
+                .map(|(_, n)| n)
+                .collect();
+            let feasible = o.violation < 1e-6;
+            let w0 = pr.raw(o.x[0], o.x[1]).map(|(s, _)| s.w0);
+            rows.push(json!({
+                "value": v,
+                "objective": base.w.iter().zip(vals.as_deref().unwrap_or(&[])).map(|((k, _), x)| (k.to_string(), json!(x))).collect::<serde_json::Map<_, _>>(),
+                "w0": w0, "ws": o.x[0], "loading": o.x[1], "active": active,
+                "feasible": feasible, "success": feasible && o.status == Status::Converged,
+            }));
+        }
+        out.push(json!({"param": st.path, "label": st.path, "dim": Value::Null, "rows": rows}));
+    }
+    let _ = t_start;
+    Ok(out)
 }
 
 #[cfg(test)]
