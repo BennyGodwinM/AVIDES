@@ -16,7 +16,7 @@
     <Icon Id="acd.ico" SourceFile="$(var.Icon)" />
     <Property Id="ARPPRODUCTICON" Value="acd.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/BennyGodwinM/Constraint-Optimization" />
-    <!-- Full path of acd-ui.exe, used by the .acdx open verb. -->
+    <!-- Full path of acd-ui.exe, used by the .avides open verb. -->
     <SetProperty Id="ACDUIEXE" Value="[INSTALLFOLDER]acd-ui.exe" After="CostFinalize" Sequence="both" />
     <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
     <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
@@ -90,11 +90,14 @@
       </Component>
     </ComponentGroup>
 
-    <!-- .acdx project files: TOML inside, own icon, double-click opens acd-ui. .toml is left alone. -->
+    <!-- .avides project files (and the earlier .acdx): TOML inside, own icon, double-click opens acd-ui. .toml is left alone. -->
     <ComponentGroup Id="FileAssociation" Directory="INSTALLFOLDER">
       <Component Id="AcdxAssociation" Guid="2a7d51c4-8e36-4b9f-b1d0-6c3e94f0a7b5">
         <ProgId Id="AircraftConstraintDesigner.Project" Description="Aircraft Constraint Designer project" Icon="acd.ico" IconIndex="0">
-          <Extension Id="acdx" ContentType="application/x-acdx">
+          <Extension Id="avides" ContentType="application/x-avides">
+            <Verb Id="open" Command="Open" Argument="&quot;%1&quot;" TargetProperty="ACDUIEXE" />
+          </Extension>
+          <Extension Id="acdx" ContentType="application/x-avides">
             <Verb Id="open" Command="Open" Argument="&quot;%1&quot;" TargetProperty="ACDUIEXE" />
           </Extension>
         </ProgId>
@@ -131,8 +134,8 @@
       <Feature Id="StartMenu" Title="Start menu shortcuts" Level="1" AllowAbsent="yes">
         <ComponentGroupRef Id="Shortcuts" />
       </Feature>
-      <Feature Id="FileAssoc" Title="Open .acdx project files with Aircraft Constraint Designer" Level="1" AllowAbsent="yes"
-               Description="Gives .acdx project files their own icon and opens them on double-click.">
+      <Feature Id="FileAssoc" Title="Open .avides project files with Aircraft Constraint Designer" Level="1" AllowAbsent="yes"
+               Description="Gives .avides project files their own icon and opens them on double-click.">
         <ComponentGroupRef Id="FileAssociation" />
       </Feature>
       <Feature Id="Path" Title="Add acd command-line tools to PATH" Level="1" AllowAbsent="yes"

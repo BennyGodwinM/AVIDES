@@ -287,7 +287,7 @@ impl App {
                 #[cfg(windows)]
                 {
                     if ui.button("Open…").clicked() {
-                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["acdx", "toml"]).pick_file() {
+                        if let Some(p) = rfd::FileDialog::new().add_filter("Project", &["avides", "acdx", "toml"]).pick_file() {
                             self.load(p);
                         }
                     }
@@ -304,7 +304,7 @@ impl App {
                         }
                     }
                     if ui.button("Save as…").clicked() {
-                        if let Some(p) = rfd::FileDialog::new().add_filter("Project (.acdx)", &["acdx"]).add_filter("TOML", &["toml"]).set_file_name("project.acdx").save_file() {
+                        if let Some(p) = rfd::FileDialog::new().add_filter("Project (.avides)", &["avides"]).add_filter("TOML", &["toml"]).set_file_name("project.avides").save_file() {
                             self.save(p);
                         }
                     }
@@ -314,7 +314,7 @@ impl App {
                 }
             });
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.acdx").desired_width(150.0));
+                ui.add(egui::TextEdit::singleline(&mut self.path_text).hint_text("path/to/project.avides").desired_width(150.0));
                 if ui.button("Load").clicked() && !self.path_text.is_empty() {
                     self.load(PathBuf::from(self.path_text.clone()));
                 }

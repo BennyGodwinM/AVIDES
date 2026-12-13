@@ -10,7 +10,7 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 ## [Unreleased]
 
 ### Added
-- Project files get their own extension, `.acdx` (TOML inside, `.toml` still works): Save as defaults to it, the file dialogs list both, the Windows installer registers the type with an icon so double-click opens it in the app (optional feature), and `acd-ui <file>` opens a project. macOS/iPad document-type keys are in `packaging/macos/Info.plist.documents.xml`.
+- Project files get their own extension, `.avides` (TOML inside; `.acdx` and `.toml` still open): Save as defaults to it, the file dialogs list both, the Windows installer registers the type with an icon so double-click opens it in the app (optional feature), and `acd-ui <file>` opens a project. macOS/iPad document-type keys are in `packaging/macos/Info.plist.documents.xml`.
 - Docs: status page rows for stability, mission segments, vertical lift, survivability, review packages, traceability, import, scripting, AVL/XFOIL/OpenVSP; mission limits and Import button corrected.
 - Vertical-lift sizing core (`acd_core::rotorcraft`) and `acd vtol project.toml [--sweep MIN,MAX] [--json]`: one airframe model with any mix of lifting, tilting and cruise-only rotor groups plus an optional wing, covering helicopters, compound, tiltrotors, tiltwings, lift+cruise eVTOL and multicopters. Hover and climb by momentum theory with figure of merit, edgewise forward flight (Glauert induced, profile, parasite), wing-borne cruise, OEI hover, gross-weight closure with fuel or battery energy, and a disk-loading sweep for the vertical-lift constraint diagram. Examples `examples-vtol/*.toml`.
 ### Fixed

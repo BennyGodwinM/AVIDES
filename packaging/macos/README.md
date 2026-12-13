@@ -21,5 +21,5 @@ Run it before code signing/notarisation so the binaries are signed with the rest
 runners (`softwareupdate --install-rosetta --agree-to-license`) for the SU2 check. SU2 and Gmsh binaries are not Developer-ID
 signed upstream; sign them (`codesign --force --options runtime`) in the signing step.
 
-## Project file type (.acdx)
-`Info.plist.documents.xml` holds the UTI and document-type keys for `.acdx` (TOML inside). Merge them into the app's `Info.plist` (and the iPad app's) and add `acdx.icns` to `Contents/Resources`. The icon needs the Pareto logo rendered as a document icon; the Windows installer registers the type with `acd.ico` for now.
+## Project file type (.avides)
+`Info.plist.documents.xml` holds the UTI and document-type keys for `.avides` (and the earlier `.acdx`) (TOML inside). Merge them into the app's `Info.plist` (and the iPad app's) and add `avides.icns` to `Contents/Resources`. The icon needs the Pareto logo rendered as a document icon; the Windows installer registers the type with `acd.ico` for now.
