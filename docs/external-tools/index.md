@@ -13,7 +13,7 @@ model with specialised analysis programs:
 
 | Tool | What it adds | Used for | Status |
 |---|---|---|---|
-| [ASWING](https://web.mit.edu/drela/Public/web/aswing/) | Aeroelastic analysis of flexible high-aspect-ratio wings and whole aircraft | Loads, flutter, trim of slender wings | {bdg-warning}`template only` |
+| [ASWING](https://web.mit.edu/drela/Public/web/aswing/) | Aeroelastic analysis of flexible high-aspect-ratio wings and whole aircraft | Flutter and divergence speeds of the sized wing (`acd aeroelastics --aswing`); loads, trim | {bdg-info}`partly verified` |
 | [DUST](https://www.dust.polimi.it/) | Mid-fidelity aerodynamics (vortex particles, panels, lifting lines) | Drag polars and lift for unconventional layouts | {bdg-warning}`template only` |
 | [MBDyn](https://www.mbdyn.org/) | General multibody dynamics | Flexible-aircraft dynamics, control | {bdg-warning}`template only` |
 | [MYSTRAN](https://www.mystran.com/) | General-purpose finite-element solver | Airframe structural sizing | {bdg-info}`partly verified` |
@@ -25,7 +25,7 @@ model with specialised analysis programs:
 
 The hooks exist: `acd tools detect` finds installed programs, `acd tools run` sizes the project, writes the tool's input
 deck and runs it, and the **Tools** tab does the same from the window. What is *verified* differs by tool. For CalculiX and MYSTRAN the app writes a
-half-wing beam model and reads the results back (partly verified format). For ASWING, DUST and MBDyn it writes a **template deck**
+half-wing beam model and reads the results back (partly verified format). For DUST and MBDyn it writes a **template deck**
 with `@@FILL@@` markers: a skeleton you complete and check yourself before running, because those input formats could not be
 verified without the programs. Nothing ever runs automatically.
 The Windows installer and zip bundle SU2, Gmsh, AVL and XFOIL under `tools\` (the app finds them without configuration; an optional feature in the MSI). AVL and XFOIL are GPL and ship as separate executables built from the unmodified MIT sources (only the X11 window layer is stubbed out, since the app runs them headless), with their licence text and source links in `tools\THIRD-PARTY-AVL-XFOIL.txt`; the app only runs them and is MIT licensed independently. For every other tool, and for non-Windows builds, you install the programs you want and point the app to them (a path in `[tools.<tool>]`, or the Tools tab).
@@ -37,6 +37,10 @@ Their licences differ; check each. The commands, settings and limits are in [Usi
 
 See [the plan](plan.md) for the intended design.
 
+
+## ASWING flutter and divergence deck
+
+`acd tools run aswing project.toml --deck-only out/` writes `wing.asw`: the global blocks (`Name`, `Unit`, `Constant`, `Reference`, `Ground`) and one half-wing `Beam` whose `t x y z`, `t chord alpha Xax`, `t EIcc EInn GJ EA` and `t mg mgcc mgnn` distributions come from the sized wing (planform, box section stiffness with `[tools.inputs]` material, wing weight spread in proportion to chord); ASWING mirrors the half wing about `t = 0`. `wing.commands.txt` suggests a command sequence, commented out. The keywords and variable names are from the ASWING Extended User Manual; the sub-block terminator, axis and stiffness-direction conventions, the full MODE sweep and the eigenvalue file layout are **not** verified (see [Using the tools](../external-tools.md)), so the run needs your `[tools.aswing] commands` and `[[tools.aswing.scan]]` rules (`flutter_speed_ms`, `divergence_speed_ms`, m/s EAS). `acd aeroelastics project.toml --aswing` then runs it (when `aswing` is found) with `{{vd_eas}}` set to VD and compares those speeds with 1.15 x VD next to the closed-form estimate.
 
 ## AVL stability and XFOIL section polar
 

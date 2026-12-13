@@ -114,3 +114,7 @@ The mass penalty $J - m_0^\text{nominal}$ is the price of the reliability; the n
 * Wichura, M. J., "The percentage points of the normal distribution", Algorithm AS 241, *Applied Statistics* 37, 1988.
 * Wilson, E. B., "Probable inference, the law of succession, and statistical inference", *JASA* 22, 1927.
 * Nemirovski, A. and Shapiro, A., "Convex approximations of chance constrained programs", *SIAM J. Optim.* 17, 2006 (sample-average approximation of chance constraints).
+
+## Robust design from Python (OpenMDAO)
+
+`python -m acd_mdo robust project.toml [--samples N] [--seed S] [--reliability R] [--no-polish] [--json]` finds the robust point from the project's `[uncertainty]` table in the Python engine. It draws the same seeded samples as `acd uncertainty` (a parity fixture checks the first rows, the nominal point, the feasibility of the fixed design and the robust point against the Rust values), builds the sample-average answer with chance constraints, mean plus k sigma or a percentile objective as set in `[uncertainty.robust]`, and then runs an OpenMDAO SLSQP polish with common random numbers. `--no-polish` returns the sample-average answer only. In the runs so far the polish has not improved on the sample-average point, so treat it as a check.

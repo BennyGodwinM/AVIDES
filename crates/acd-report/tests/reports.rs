@@ -177,6 +177,21 @@ fn landing_gear_example_writes_csv_and_html() {
     assert!(html(&r).contains("Landing gear"));
 }
 
+#[test]
+fn solar_example_writes_csv_and_html_section() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/solar_hale_uav.toml"
+    ))
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = solve(&p);
+    assert!(s.solar.as_ref().expect("solar report").closes);
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    let csv = acd_report::solar_csv(&r).expect("solar.csv");
+    assert!(csv.contains("balance,\"energy margin\"") && csv.contains("season,162,"));
+    assert!(html(&r).contains("Solar energy balance"));
+}
 fn example(name: &str) -> String {
     std::fs::read_to_string(format!(
         "{}/../../examples/{name}",
