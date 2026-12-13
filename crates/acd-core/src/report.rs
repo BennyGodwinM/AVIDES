@@ -392,18 +392,20 @@ pub fn html(p: &Project, s: &Solution, u: UnitSystem) -> String {
         }
     }
     h.push_str(&military_html(p, s));
-    let trace = crate::requirements::trace(p);
-    if !trace.is_empty() {
-        h.push_str("<h2>Requirements traceability</h2><table><tr><th>Constraint</th><th>Requirement</th><th>Source</th><th>Basis</th></tr>");
-        for t in &trace {
-            let req = if t.requirement.is_empty() {
-                t.kind.replace('_', " ")
+    let rows = crate::compliance::matrix(p, s);
+    if !rows.is_empty() {
+        let (met, total) = crate::compliance::tally(&rows);
+        let _ = write!(h, "<h2>Compliance matrix</h2><p>{met} of {total} requirements met at the design point.</p><table><tr><th>Requirement</th><th>Source</th><th>Basis</th><th>Required</th><th>Provided</th><th>Margin</th><th>Status</th></tr>");
+        for r in &rows {
+            let name = if r.requirement.is_empty() {
+                r.constraint.clone()
             } else {
-                t.requirement.clone()
+                format!("{} ({})", r.constraint, r.requirement)
             };
-            let _ = write!(h, "<tr><td>{}</td><td style='text-align:left'>{}</td><td style='text-align:left'>{}</td><td style='text-align:left'>{}</td></tr>", esc(&t.constraint), esc(&req), esc(&t.source), t.basis);
+            let fmt = |v: Option<f64>| v.map(|v| format!("{v:.3}")).unwrap_or_else(|| "-".into());
+            let _ = write!(h, "<tr><td style='text-align:left'>{}</td><td style='text-align:left'>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>", esc(&name), esc(&r.source), r.basis, fmt(r.required), fmt(r.provided), crate::compliance::margin_text(r.margin), r.status.label());
         }
-        h.push_str("</table><p><i>Basis: spec = value printed in the cited specification; derived = restated from spec values; program = defined by the program; regulation = named in the constraint; user = no citation.</i></p>");
+        h.push_str("</table><p><i>Required and provided are thrust or power loading (or W/S in N/m2 for wing-loading limits). Margin is provided over required. Basis: spec = value printed in the cited specification; derived = restated from spec values; program = defined by the program; regulation = named in the constraint; user = no citation.</i></p>");
     }
     h
 }

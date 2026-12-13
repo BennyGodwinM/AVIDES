@@ -174,9 +174,7 @@ fn units_switch_changes_labels_not_physics() {
     assert!((ratio - 2.2046).abs() < 0.005, "kg/lb ratio {ratio}");
 }
 
-/// Known bug: infeasible projects exit 0. Remove `#[ignore]` when fixed.
 #[test]
-#[ignore = "known bug: 'No feasible design point' exits 0"]
 fn infeasible_project_exits_nonzero() {
     let d = tmp("infeasible");
     let t = std::fs::read_to_string(root().join("examples/fighter.toml"))
@@ -185,6 +183,55 @@ fn infeasible_project_exits_nonzero() {
     let f = d.join("x.toml");
     std::fs::write(&f, t).unwrap();
     assert!(!acd(&["run", f.to_str().unwrap()]).status.success());
+}
+
+/// An infeasible constraint is named in the error, not just "relax a constraint".
+#[test]
+fn infeasible_error_names_the_unreachable_constraint() {
+    let d = tmp("infeasible-named");
+    let f = d.join("x.toml");
+    let out = acd(&[
+        "new",
+        "--class",
+        "fighter",
+        "--requirements",
+        "mil3013",
+        "--out",
+        f.to_str().unwrap(),
+    ]);
+    assert!(out.status.success());
+    // The preset solves; shorten its 50 ft obstacle takeoff to a distance nothing can meet.
+    let text = std::fs::read_to_string(&f).unwrap();
+    let text = text.replace("distance = 548.64", "distance = 243.84");
+    assert!(text.contains("distance = 243.84"), "takeoff row not found");
+    std::fs::write(&f, text).unwrap();
+    let r = acd(&["run", f.to_str().unwrap()]);
+    assert_eq!(r.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&r.stderr);
+    assert!(err.contains("Takeoff 1800 ft over 50 ft"), "{err}");
+}
+
+/// Non-finite numbers in a project file are rejected with a message, never solved into `inf`.
+#[test]
+fn infinite_inputs_are_rejected() {
+    let d = tmp("nonfinite");
+    let base = std::fs::read_to_string(root().join("examples/fighter.toml")).unwrap();
+    for repl in [
+        "payload = inf",
+        "payload = \"inf kg\"",
+        "payload = \"1e999 kg\"",
+    ] {
+        let t = base.replace("payload = \"1800 kg\"", repl);
+        let f = d.join("x.toml");
+        std::fs::write(&f, t).unwrap();
+        let r = acd(&["run", f.to_str().unwrap()]);
+        assert_eq!(r.status.code(), Some(1), "{repl}");
+        let err = String::from_utf8_lossy(&r.stderr);
+        assert!(
+            err.contains("error:") && !err.contains("panicked"),
+            "{repl}: {err}"
+        );
+    }
 }
 
 #[test]

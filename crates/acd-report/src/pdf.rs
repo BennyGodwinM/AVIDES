@@ -1260,30 +1260,36 @@ pub fn buildup(r: &ReportInput) -> Vec<u8> {
         8.5,
     );
 
-    let trace = acd_core::requirements::trace(r.project);
-    if !trace.is_empty() {
-        b.section("Requirements traceability");
-        let rows: Vec<Row> = trace
+    let comp = acd_core::compliance::matrix(r.project, r.solution);
+    if !comp.is_empty() {
+        let (met, total) = acd_core::compliance::tally(&comp);
+        b.section(&format!(
+            "Compliance matrix ({met} of {total} requirements met)"
+        ));
+        let fmt = |v: Option<f64>| v.map(|v| format!("{v:.3}")).unwrap_or_else(|| "-".into());
+        let rows: Vec<Row> = comp
             .iter()
             .map(|t| {
                 Row::new(vec![
                     t.constraint.clone(),
-                    if t.requirement.is_empty() {
-                        t.kind.replace('_', " ")
-                    } else {
-                        t.requirement.clone()
-                    },
                     t.source.clone(),
-                    t.basis.to_string(),
+                    t.basis.clone(),
+                    fmt(t.required),
+                    fmt(t.provided),
+                    acd_core::compliance::margin_text(t.margin),
+                    t.status.label().to_string(),
                 ])
             })
             .collect();
         b.table(
             &[
-                col("Constraint", cw * 0.34, false),
-                col("Requirement", cw * 0.28, false),
-                col("Source", cw * 0.28, false),
-                col("Basis", cw * 0.10, false),
+                col("Requirement", cw * 0.32, false),
+                col("Source", cw * 0.22, false),
+                col("Basis", cw * 0.08, false),
+                col("Required", cw * 0.10, true),
+                col("Provided", cw * 0.10, true),
+                col("Margin", cw * 0.08, true),
+                col("Status", cw * 0.10, false),
             ],
             &rows,
             8.0,
