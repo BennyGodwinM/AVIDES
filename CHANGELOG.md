@@ -9,6 +9,8 @@ Every pull request that changes behaviour a user can see adds a line under **Unr
 
 ## [Unreleased]
 
+## [0.2.3] - Balanced field length
+
 ### Added
 - Balanced field length constraint (`type = "balanced_field"`, FAR 25.113 style) by Torenbeek's quasi-analytical continued-takeoff expression (Eqs. 9.9 to 9.11): takeoff run plus the air distance to 21 m at the one-engine-out gradient, solved for the thrust loading at V2. Editor form, help topic and Python parity included; the tactical airlifter example has a 9000 ft case.
 
