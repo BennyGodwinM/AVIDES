@@ -66,6 +66,9 @@ pub struct Solution {
     /// Catalog engine scaled to the sized rating when `[propulsion] engine` is set (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub engine: Option<crate::engine_catalog::EngineReport>,
+    /// Payload-range and Ps charts of the sized design (see `performance.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub performance: Option<crate::performance::Performance>,
 }
 
 fn linspace(a: f64, b: f64, n: usize) -> Vec<f64> {
@@ -263,6 +266,20 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
     {
         notes.push("Takeoff power uses the cruise propeller efficiency at 0.7 V_TO. Static and low-speed efficiency is lower, so the takeoff power loading is optimistic.".to_string());
     }
+    if let Some(t) = &p.technology {
+        if t.has_component_factors() && !p.weight_model.is_simple() {
+            notes.push("Technology component factors apply to the simple weight model and to the reference-loading corrections only; the statistical regression already carries its own technology level. The growth margin applies to every model.".to_string());
+        }
+    }
+    if let (Some(t), Some(d)) = (&p.technology, &design) {
+        if t.growth_margin > 0.0 {
+            notes.push(format!(
+                "Empty weight includes a {:.1} percent weight-growth margin ({:.0} kg), Raymer sec. 15.3; PDF and Excel weight tables show it inside \"other empty\".",
+                100.0 * t.growth_margin,
+                d.sized.growth
+            ));
+        }
+    }
     let component_weights = p.component_weights.as_ref().and_then(|cw| {
         let cw = match (&design, cw.from_sizing) {
             (Some(d), _) => cw.with_sizing(d.sized.w0, d.wing_area, d.installed, p.propulsion.is_propeller()),
@@ -273,7 +290,10 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             (None, false) => cw.clone(),
         };
         match cw.estimate() {
-            Ok(b) => Some(b),
+            Ok(mut b) => {
+                b.apply_technology(&p.technology.unwrap_or_default());
+                Some(b)
+            }
             Err(e) => {
                 notes.push(format!("Component weight buildup failed: {e}"));
                 None
@@ -333,8 +353,19 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             None
         }
     });
+    let performance = design.as_ref().map(|d| {
+        crate::performance::analyse(
+            &p.mission,
+            p.masses.fuel_reserve_factor,
+            aero,
+            &p.propulsion,
+            d,
+            &mut notes,
+        )
+    });
     Solution {
         name: p.name.clone(),
+        performance,
         notes,
         component_weights,
         stability,
