@@ -170,6 +170,7 @@ impl Project {
     pub fn resolve(&self) -> Resolved {
         let mut layout = self.layout.resolve(&self.propulsion);
         layout.tech = self.technology.unwrap_or_default();
+        layout.structures = crate::structures_weight::StructuresSizing::from_project(self);
         let mut constraints: Vec<Constraint> = self
             .constraints
             .iter()
@@ -292,6 +293,10 @@ impl Project {
         }
         if let Some(l) = &self.structures {
             l.check().map_err(ProjectError::Invalid)?;
+            if l.use_in_sizing {
+                crate::structures_weight::check_sizing(l, self.loads.as_ref())
+                    .map_err(ProjectError::Invalid)?;
+            }
         }
         if let Some(l) = &self.aeroelastics {
             l.check().map_err(ProjectError::Invalid)?;

@@ -1,0 +1,1 @@
+`python -m acd_mdo --version` now reports `capabilities` (the optimizers usable right now). IPOPT, SNOPT, PSQP, NSGA2 and ALPSO need a self-installed pyOptSparse (not available on Windows); without it the engine gives a precise error, and the docs no longer imply they work out of the box.
