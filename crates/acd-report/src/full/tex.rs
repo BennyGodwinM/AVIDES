@@ -3,6 +3,17 @@
 use super::model::*;
 use std::fmt::Write;
 
+/// Escape plain text; `$...$` segments pass through as LaTeX math.
+pub fn rich(s: &str) -> String {
+    if !s.contains('$') {
+        return esc(s);
+    }
+    s.split('$')
+        .enumerate()
+        .map(|(i, p)| if i % 2 == 1 { format!("${p}$") } else { esc(p) })
+        .collect()
+}
+
 pub fn esc(s: &str) -> String {
     let mut o = String::new();
     for c in s.chars() {
@@ -66,7 +77,7 @@ pub fn render(r: &Report) -> String {
         for b in &it.section.blocks {
             match b {
                 Block::Para(p) => {
-                    let _ = writeln!(t, "{}\n", esc(p));
+                    let _ = writeln!(t, "{}\n", rich(p));
                 }
                 Block::Eq { tex, .. } => {
                     let _ = writeln!(t, "\\begin{{equation}}\n{tex}\n\\end{{equation}}");
@@ -74,7 +85,7 @@ pub fn render(r: &Report) -> String {
                 Block::List(v) => {
                     t.push_str("\\begin{itemize}\\setlength\\itemsep{0pt}\n");
                     for i in v {
-                        let _ = writeln!(t, "\\item {}", esc(i));
+                        let _ = writeln!(t, "\\item {}", rich(i));
                     }
                     t.push_str("\\end{itemize}\n");
                 }
@@ -82,7 +93,7 @@ pub fn render(r: &Report) -> String {
                     let _ = writeln!(
                         t,
                         "\\fbox{{\\parbox{{0.95\\linewidth}}{{\\textbf{{Pending module.}} {}}}}}\n",
-                        esc(h)
+                        rich(h)
                     );
                 }
                 Block::Table(tb) => {
@@ -110,28 +121,28 @@ pub fn render(r: &Report) -> String {
                             )
                         })
                         .collect();
-                    let _ = writeln!(t, "{{\\scriptsize\n\\begin{{longtable}}{{{colspec}}}\n\\caption{{{}}}\\label{{tab:{tn}}}\\\\\n\\toprule", esc(&tb.caption));
+                    let _ = writeln!(t, "{{\\scriptsize\n\\begin{{longtable}}{{{colspec}}}\n\\caption{{{}}}\\label{{tab:{tn}}}\\\\\n\\toprule", rich(&tb.caption));
                     let head = tb
                         .header
                         .iter()
-                        .map(|c| format!("\\textbf{{{}}}", esc(c)))
+                        .map(|c| format!("\\textbf{{{}}}", rich(c)))
                         .collect::<Vec<_>>()
                         .join(" & ");
                     let _ = writeln!(t, "{head}\\\\\\midrule\\endfirsthead\n\\toprule {head}\\\\\\midrule\\endhead\n\\bottomrule\\endlastfoot");
                     for row in &tb.rows {
                         let cells: Vec<String> = (0..nc)
-                            .map(|i| esc(row.get(i).map(|x| x.as_str()).unwrap_or("")))
+                            .map(|i| rich(row.get(i).map(|x| x.as_str()).unwrap_or("")))
                             .collect();
                         let _ = writeln!(t, "{} \\\\", cells.join(" & "));
                     }
                     t.push_str("\\end{longtable}}\n");
                     if !tb.note.is_empty() {
-                        let _ = writeln!(t, "{{\\footnotesize {}}}\n", esc(&tb.note));
+                        let _ = writeln!(t, "{{\\footnotesize {}}}\n", rich(&tb.note));
                     }
                 }
                 Block::Fig(f) => {
                     fnum += 1;
-                    let _ = writeln!(t, "\\begin{{figure}}[H]\\centering\n\\begin{{tikzpicture}}\\begin{{axis}}[width=0.92\\linewidth,height=7cm,xlabel={{{}}},ylabel={{{}}},grid=both,legend pos=outer north east,legend style={{font=\\tiny}}]", esc(&f.x_label), esc(&f.y_label));
+                    let _ = writeln!(t, "\\begin{{figure}}[H]\\centering\n\\begin{{tikzpicture}}\\begin{{axis}}[width=0.92\\linewidth,height=7cm,xlabel={{{}}},ylabel={{{}}},grid=both,legend pos=outer north east,legend style={{font=\\tiny}}]", rich(&f.x_label), rich(&f.y_label));
                     for (i, s) in f.series.iter().enumerate() {
                         let col = format!(
                             "{:02X}{:02X}{:02X}",
@@ -152,7 +163,7 @@ pub fn render(r: &Report) -> String {
                         }
                         let _ = writeln!(t, "}};\n\\addlegendentry{{{}}}", esc(&s.name));
                     }
-                    let _ = writeln!(t, "\\end{{axis}}\\end{{tikzpicture}}\\caption{{{}}}\\label{{fig:{fnum}}}\\end{{figure}}", esc(&f.caption));
+                    let _ = writeln!(t, "\\end{{axis}}\\end{{tikzpicture}}\\caption{{{}}}\\label{{fig:{fnum}}}\\end{{figure}}", rich(&f.caption));
                 }
             }
         }

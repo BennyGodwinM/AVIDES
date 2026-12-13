@@ -2,6 +2,7 @@
 
 use super::model::*;
 use crate::ReportError;
+use acd_core::symbols::plain_text as pt;
 use rust_xlsxwriter::{Format, FormatAlign, FormatBorder, Workbook};
 
 fn sheet_name(prefix: &str, n: &str, title: &str, used: &mut Vec<String>) -> String {
@@ -38,12 +39,12 @@ pub fn workbook(r: &Report) -> Result<Vec<u8>, ReportError> {
         ws.set_name("Contents")?;
     }
     for (n, t) in &tables {
-        let name = sheet_name("T", n, &t.caption, &mut used);
+        let name = sheet_name("T", n, &pt(&t.caption), &mut used);
         let ws = wb.add_worksheet();
         ws.set_name(&name)?;
-        ws.write_with_format(0, 0, format!("Table {n}. {}", t.caption), &bold)?;
+        ws.write_with_format(0, 0, pt(&format!("Table {n}. {}", t.caption)), &bold)?;
         for (c, h) in t.header.iter().enumerate() {
-            ws.write_with_format(2, c as u16, h, &head)?;
+            ws.write_with_format(2, c as u16, pt(h), &head)?;
             ws.set_column_width(c as u16, if c == 0 { 38.0 } else { 16.0 })?;
         }
         for (ri, row) in t.rows.iter().enumerate() {
@@ -51,25 +52,25 @@ pub fn workbook(r: &Report) -> Result<Vec<u8>, ReportError> {
                 let r0 = 3 + ri as u32;
                 match cell.parse::<f64>() {
                     Ok(v) if v.is_finite() && c > 0 => ws.write_number(r0, c as u16, v)?,
-                    _ => ws.write_string(r0, c as u16, cell)?,
+                    _ => ws.write_string(r0, c as u16, pt(cell))?,
                 };
             }
         }
         ws.set_freeze_panes(3, 0)?;
         if !t.note.is_empty() {
-            ws.write_string(4 + t.rows.len() as u32, 0, &t.note)?;
+            ws.write_string(4 + t.rows.len() as u32, 0, pt(&t.note))?;
         }
-        index.push((format!("Table {n}"), t.caption.clone(), name));
+        index.push((format!("Table {n}"), pt(&t.caption), name));
     }
     for (n, f) in &figs {
-        let name = sheet_name("F", n, &f.caption, &mut used);
+        let name = sheet_name("F", n, &pt(&f.caption), &mut used);
         let ws = wb.add_worksheet();
         ws.set_name(&name)?;
-        ws.write_with_format(0, 0, format!("Figure {n}. {}", f.caption), &bold)?;
+        ws.write_with_format(0, 0, pt(&format!("Figure {n}. {}", f.caption)), &bold)?;
         let mut col = 0u16;
         for s in &f.series {
-            ws.write_with_format(2, col, format!("{} [{}]", s.name, f.x_label), &head)?;
-            ws.write_with_format(2, col + 1, format!("{} [{}]", s.name, f.y_label), &head)?;
+            ws.write_with_format(2, col, pt(&format!("{} [{}]", s.name, f.x_label)), &head)?;
+            ws.write_with_format(2, col + 1, pt(&format!("{} [{}]", s.name, f.y_label)), &head)?;
             ws.set_column_width(col, 22.0)?;
             ws.set_column_width(col + 1, 22.0)?;
             for (i, &(x, y)) in s.pts.iter().enumerate() {
@@ -80,7 +81,7 @@ pub fn workbook(r: &Report) -> Result<Vec<u8>, ReportError> {
             }
             col += 2;
         }
-        index.push((format!("Figure {n}"), f.caption.clone(), name));
+        index.push((format!("Figure {n}"), pt(&f.caption), name));
     }
     let ws = wb.worksheet_from_name("Contents")?;
     ws.write_with_format(0, 0, &r.title, &bold)?;

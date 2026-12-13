@@ -45,7 +45,7 @@ aerodynamics, propulsion, weights and loading, stability, performance (speeds, c
 Ps map, envelope, payload-range), structures and loads, geometry, subsystems, cost, optimisation and
 Pareto front, sensitivities and Monte Carlo uncertainty, risk register, verification, references, and
 appendices with every input, an atmosphere table and the assumptions. Every value carries a unit and a
-source or method. Add `--pareto w0,cost` to use your own trade-study objectives.
+source or method. Symbols follow aerospace convention (subscripted coefficients such as C_D0 (C with subscript D0), Greek letters for angles and ratios) from one table in `acd_core::symbols`, with a nomenclature table at the front. Add `--pareto w0,cost` to use your own trade-study objectives.
 
 Sections for modules that are still being built (OML three-view, loads, rotorcraft, compliance,
 review packages, CFD polars) show a dashed "pending module" note and fill in when the data exists.

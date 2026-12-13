@@ -603,63 +603,33 @@ fn intro(c: &Cx) -> Section {
     let mut sec = Section::new("Introduction and conventions");
     sec.p("This report documents the conceptual design of the aircraft named on the title page. It follows the structure of NASA conceptual design studies and AIAA design competition reports: requirements, mission, configuration, constraint analysis, sizing, discipline analyses, trades, risks and verification. Every number is given with units and with the source or method that produced it.");
     sec.p(format!("Calculations use SI units internally; tables show values in the project's display units ({:?}) and state the unit in a column. Atmosphere: ISA with the temperature offset stated per requirement. Gravitational acceleration g = {G0} m/s2.", c.r.units));
-    let sym: Rows = [
-        ("W0", "Takeoff mass (weight)", "kg (N)"),
-        ("We", "Empty mass", "kg"),
-        ("Wf", "Fuel mass including reserve", "kg"),
-        ("S", "Wing reference area", "m2"),
-        ("W/S", "Wing loading at takeoff", "N/m2"),
-        (
-            "T/W",
-            "Thrust to weight ratio (sea-level static, takeoff weight)",
-            "-",
-        ),
-        ("P/W", "Power loading for propeller aircraft", "W/N"),
-        (
-            "alpha",
-            "Thrust (power) lapse, installed value over sea-level static",
-            "-",
-        ),
-        ("beta", "Instantaneous weight fraction W/W0", "-"),
-        ("q", "Dynamic pressure 0.5 rho V^2", "Pa"),
-        ("n", "Load factor", "-"),
-        ("CD0", "Zero-lift drag coefficient", "-"),
-        (
-            "K1, K2",
-            "Induced drag coefficients, CD = K1 CL^2 + K2 CL + CD0",
-            "-",
-        ),
-        (
-            "CLmax",
-            "Maximum lift coefficient (clean, takeoff, landing)",
-            "-",
-        ),
-        ("Ps", "Specific excess power (V (T-D)/W)", "m/s"),
-        ("L/D", "Lift to drag ratio", "-"),
-        ("sfc", "Thrust specific fuel consumption", "1/h"),
-        ("Vs", "Stall speed", "m/s"),
-        ("M", "Mach number", "-"),
-        ("Re", "Reynolds number", "-"),
-        ("Cf", "Skin friction coefficient", "-"),
-        ("SM", "Static margin (x_np - x_cg)/MAC", "-"),
-        (
-            "Vh, Vv",
-            "Horizontal and vertical tail volume coefficients",
-            "-",
-        ),
-        ("MAC", "Mean aerodynamic chord", "m"),
-        ("AR", "Aspect ratio b^2/S", "-"),
-        ("TSFC", "Thrust specific fuel consumption", "kg/(N s)"),
-    ]
-    .iter()
-    .map(|(a, b, u)| row(&[b, a, "-", u, "Nomenclature"]))
-    .collect();
-    sec.table(
-        "Nomenclature",
-        &ITEM_H,
-        sym,
-        "Symbols used in equations and tables.",
-    );
+    let mut seen = std::collections::BTreeSet::new();
+    let mut sym: Rows = vec![];
+    let mut groups: Vec<&str> = vec![];
+    for x in acd_core::symbols::SYMBOLS {
+        if !groups.contains(&x.group) {
+            groups.push(x.group);
+        }
+    }
+    for gname in groups {
+        for x in acd_core::symbols::SYMBOLS
+            .iter()
+            .filter(|x| x.group == gname)
+        {
+            if seen.insert((x.tex, x.name)) {
+                sym.push(vec![
+                    format!("${}$", x.tex),
+                    x.name.into(),
+                    x.unit.into(),
+                    x.group.into(),
+                    x.key.into(),
+                ]);
+            }
+        }
+    }
+    let mut nom = Section::new("Nomenclature");
+    nom.table("Nomenclature", &["Symbol", "Description", "Unit", "Group", "Name in files"], sym, "Notation follows NASA and AIAA convention: coefficients C with subscripts (C_D0 is the zero-lift drag coefficient), Greek letters for angles and ratios. The same table drives the application.");
+    sec.sub(nom);
     sec
 }
 
@@ -750,7 +720,7 @@ fn requirements(c: &Cx) -> Section {
             "Mission/constraint file".into(),
         ]);
     }
-    sec.table("Design requirements", &["ID", "Name", "Type", "Statement", "Altitude (m)", "Mach", "Speed (m/s)", "n", "beta", "dISA (K)", "State"], reqs, "Derived from the `[[constraints]]` entries of the project file after layout-generated requirements are applied.");
+    sec.table("Design requirements", &["ID", "Name", "Type", "Statement", "Altitude (m)", "Mach", "Speed (m/s)", "n", "$\\beta$", "$\\Delta T_{ISA}$ (K)", "State"], reqs, "Derived from the `[[constraints]]` entries of the project file after layout-generated requirements are applied.");
     let mut comp = Section::new("Compliance matrix");
     comp.table("Compliance matrix", &["ID", "Requirement", "Required loading at W/S", "Design loading", "Margin (%)", "Status"], matrix, "Margin = (design loading - required) / design loading. Wing-loading ceilings show the ceiling and margin on W/S.");
     sec.sub(comp);
@@ -807,7 +777,7 @@ fn mission(c: &Cx) -> Section {
             g(beta),
         ]);
     }
-    sec.table("Mission segment weight history", &["#", "Segment", "Definition", "Wi+1/Wi", "L/D", "Start mass (kg)", "End mass (kg)", "Burned (kg)", "W/W0 end"], rows, "Burned fuel excludes the reserve factor; the reserve is added to the fuel mass in the weight closure.");
+    sec.table("Mission segment weight history", &["#", "Segment", "Definition", "$W_{i+1}/W_i$", "L/D", "Start mass (kg)", "End mass (kg)", "Burned (kg)", "$W/W_0$ end"], rows, "Burned fuel excludes the reserve factor; the reserve is added to the fuel mass in the weight closure.");
     sec.fig(Figure {
         caption: "Weight fraction through the mission".into(),
         x_label: "Segment boundary".into(),
@@ -894,7 +864,7 @@ fn configuration(c: &Cx) -> Section {
             g(dl.empty_weight_factor),
         ]);
     }
-    sec.table("Arrangements considered and their model deltas", &["Arrangement", "Choice", "CD0 x", "K1 x", "CLmax clean x", "CLmax TO x", "CLmax land x", "dCD0", "Fixed frac x", "Wing mass x", "Empty frac x"], rows, "Multipliers on the baseline polar and weights, from acd_core::layout (sources per arrangement in the references).");
+    sec.table("Arrangements considered and their model deltas", &["Arrangement", "Choice", "$C_{D_0}$ factor", "$K_1$ factor", "$C_{L_{max}}$ clean factor", "$C_{L_{max}}$ TO factor", "$C_{L_{max}}$ land factor", "$\\Delta C_{D_0}$", "Fixed frac factor", "Wing mass factor", "Empty frac factor"], rows, "Multipliers on the baseline polar and weights, from acd_core::layout (sources per arrangement in the references).");
     let mut al: Rows = vec![];
     for k in LayoutKind::all() {
         if *k == l.kind {
@@ -938,7 +908,7 @@ fn configuration(c: &Cx) -> Section {
             ],
         );
     }
-    sec.table("Configuration trade: same requirements, every arrangement", &["Arrangement", "W0 (kg)", "We (kg)", "Wf (kg)", "W/S (N/m2)", "Loading", "W0 vs selected"], al, "Each arrangement re-solved with the project's requirements and mission; this is the quantitative basis for the selection.");
+    sec.table("Configuration trade: same requirements, every arrangement", &["Arrangement", "$W_0$ (kg)", "$W_e$ (kg)", "$W_f$ (kg)", "W/S (N/m2)", "Loading", "W0 vs selected"], al, "Each arrangement re-solved with the project's requirements and mission; this is the quantitative basis for the selection.");
     sec.hook("3-view, OML station layout and inboard profile from the OML design module; rotorcraft and tilt-rotor arrangements from the rotorcraft module.");
     sec
 }
@@ -1107,9 +1077,9 @@ fn constraint_analysis(c: &Cx) -> Section {
             "Method",
             "W/S (N/m2)",
             "Loading",
-            "W0 (kg)",
-            "We (kg)",
-            "Wf (kg)",
+            "$W_0$ (kg)",
+            "$W_e$ (kg)",
+            "$W_f$ (kg)",
             "S (m2)",
             "Installed (kN or kW)",
             "Active",
@@ -1352,10 +1322,10 @@ fn sizing(c: &Cx) -> Section {
         "Weight closure iteration history",
         &[
             "Iteration",
-            "W0 in (kg)",
+            "$W_0$ in (kg)",
             "We/W0",
             "Wf/W0",
-            "W0 out (kg)",
+            "$W_0$ out (kg)",
             "Relative change",
         ],
         hist,
@@ -1393,7 +1363,7 @@ fn sizing(c: &Cx) -> Section {
             "Symbol",
             "Mass",
             "Unit",
-            "Fraction of W0",
+            "Fraction of $W_0$",
             "Weight (N)",
         ],
         rows,
@@ -1521,11 +1491,11 @@ fn aerodynamics(c: &Cx) -> Section {
     sec.table(
         "Drag polar",
         &[
-            "CL",
-            "CD",
+            "$C_L$",
+            "$C_D$",
             "L/D",
-            "CL^1.5/CD (endurance)",
-            "CL^0.5/CD (jet range)",
+            "$C_L^{3/2}/C_D$ (endurance)",
+            "$C_L^{1/2}/C_D$ (jet range)",
         ],
         rows,
         "Clean configuration, parabolic polar.",
@@ -1574,7 +1544,7 @@ fn aerodynamics(c: &Cx) -> Section {
                 g(1.3 * vs),
             ]);
         }
-        sec.table("High-lift requirement and stall speeds at W0, sea level", &["Configuration", "CLmax", "Increment over clean", "Vs (m/s)", "Vs (display)", "Unit", "1.2 Vs (m/s)", "1.3 Vs (m/s)"], rows, "Vs = sqrt(2 W / (rho S CLmax)). The increment over clean is the delta CLmax the flap system must supply.");
+        sec.table("High-lift requirement and stall speeds at W0, sea level", &["Configuration", "$C_{L_{max}}$", "Increment over clean", "$V_s$ (m/s)", "Vs (display)", "Unit", "1.2 Vs (m/s)", "1.3 Vs (m/s)"], rows, "Vs = sqrt(2 W / (rho S CLmax)). The increment over clean is the delta CLmax the flap system must supply.");
     }
     // Component buildup.
     if let Some(b) = &c.p.aero_buildup {
@@ -1620,7 +1590,7 @@ fn aerodynamics(c: &Cx) -> Section {
                 format!("{:.5}", pd.cd0),
                 "100".into(),
             ]);
-            s.table(&format!("Component drag at M {} and {} m", b.mach, g(b.altitude_m)), &["Component", "Re", "Cf", "Form factor", "CD0 contribution", "Share (%)"], rows, "Flat-plate skin friction with form factors and interference (Raymer ch. 12, Nicolai ch. 13).");
+            s.table(&format!("Component drag at M {} and {} m", b.mach, g(b.altitude_m)), &["Component", "Re", "$C_f$", "Form factor", "$C_{D_0}$ contribution", "Share (%)"], rows, "Flat-plate skin friction with form factors and interference (Raymer ch. 12, Nicolai ch. 13).");
             sec.sub(s);
         }
     }
@@ -1839,7 +1809,7 @@ fn weights(c: &Cx) -> Section {
             g((we - z.empty) / z.empty * 100.0),
         ]);
     }
-    sec.table("Statistical empty-weight fraction by textbook class", &["Source", "Class", "A", "C or B", "We/W0", "We (kg)", "Difference from sized We (%)"], rows, "Raymer: We/W0 = A W0^C (W0 in kg). Roskam: log10 W0 = A + B log10 We (lb). The sized We is the design-point value.");
+    sec.table("Statistical empty-weight fraction by textbook class", &["Source", "Class", "A", "C or B", "We/W0", "$W_e$ (kg)", "Difference from sized We (%)"], rows, "Raymer: We/W0 = A W0^C (W0 in kg). Roskam: log10 W0 = A + B log10 We (lb). The sized We is the design-point value.");
     // Loading conditions.
     let rf = c.p.masses.fuel_reserve_factor;
     let burned = z.fuel / rf;
@@ -1870,7 +1840,7 @@ fn weights(c: &Cx) -> Section {
             "Mass",
             "Unit",
             "Weight (N)",
-            "Fraction of W0",
+            "Fraction of $W_0$",
             "Wing loading (N/m2)",
         ],
         cases,
@@ -2207,7 +2177,7 @@ fn performance(c: &Cx) -> Section {
         &[
             "Configuration",
             "CLmax",
-            "Vs (m/s)",
+            "$V_s$ (m/s)",
             "Reference speed (m/s)",
             "q at reference (Pa)",
         ],
@@ -2400,7 +2370,7 @@ fn performance(c: &Cx) -> Section {
     sec.fig(Figure {
         caption: "Specific excess power versus Mach".into(),
         x_label: "Mach".into(),
-        y_label: "Ps (m/s)".into(),
+        y_label: "$P_s$ (m/s)".into(),
         series,
         note: String::new(),
     });
@@ -2498,7 +2468,7 @@ fn performance(c: &Cx) -> Section {
             pr.push(vec![g(f * 100.0), g(pay), g(fuel), g(z.w0), g(range)]);
             pts.push((range, pay));
         }
-        sec.table("Payload-range (cruise-only Breguet, W0 held at design value)", &["Payload (%)", "Payload (kg)", "Fuel (kg)", "W0 (kg)", "Range (km)"], pr, "Trading payload for fuel at constant W0. Climb, descent and reserve segments are not subtracted, so ranges are an upper bound.");
+        sec.table("Payload-range (cruise-only Breguet, W0 held at design value)", &["Payload (%)", "Payload (kg)", "Fuel (kg)", "$W_0$ (kg)", "Range (km)"], pr, "Trading payload for fuel at constant W0. Climb, descent and reserve segments are not subtracted, so ranges are an upper bound.");
         sec.fig(Figure {
             caption: "Payload-range diagram".into(),
             x_label: "Range (km)".into(),
@@ -3103,9 +3073,9 @@ fn mdo(c: &Cx) -> Section {
             &[
                 "W/S (N/m2)",
                 "Loading",
-                "W0 (kg)",
-                "We (kg)",
-                "Wf (kg)",
+                "$W_0$ (kg)",
+                "$W_e$ (kg)",
+                "$W_f$ (kg)",
                 "S (m2)",
                 "Installed (kN or kW)",
                 "Cost (USD million)",
@@ -3127,7 +3097,7 @@ fn mdo(c: &Cx) -> Section {
             .collect();
         s.fig(Figure {
             caption: "Pareto front, takeoff mass versus cost".into(),
-            x_label: "W0 (kg)".into(),
+            x_label: "$W_0$ (kg)".into(),
             y_label: "Cost per aircraft (USD million)".into(),
             series: vec![Series {
                 name: "Front".into(),
@@ -3302,7 +3272,7 @@ fn trades(c: &Cx) -> Section {
                     "xorshift64, fixed seed",
                 ),
                 item("Mean", "mu", g(mean), "kg", "sample"),
-                item("Standard deviation", "sigma", g(sd), "kg", "sample"),
+                item("Standard deviation", "sigma_sd", g(sd), "kg", "sample"),
                 item("5th percentile", "P05", g(pc(0.05)), "kg", "sample"),
                 item("Median", "P50", g(pc(0.5)), "kg", "sample"),
                 item("95th percentile", "P95", g(pc(0.95)), "kg", "sample"),
@@ -3325,7 +3295,7 @@ fn trades(c: &Cx) -> Section {
         }
         u.fig(Figure {
             caption: "Distribution of takeoff mass".into(),
-            x_label: "W0 (kg)".into(),
+            x_label: "$W_0$ (kg)".into(),
             y_label: "Samples".into(),
             series: vec![Series {
                 name: "Histogram".into(),
@@ -3371,9 +3341,9 @@ fn trades(c: &Cx) -> Section {
         "Growth with payload",
         &[
             "Payload (kg)",
-            "W0 (kg)",
-            "We (kg)",
-            "Wf (kg)",
+            "$W_0$ (kg)",
+            "$W_e$ (kg)",
+            "$W_f$ (kg)",
             "W/S (N/m2)",
             "Loading",
             "W0 / payload",

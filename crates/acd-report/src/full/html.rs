@@ -3,6 +3,41 @@
 use super::model::*;
 use std::fmt::Write;
 
+/// Markup to HTML with `<sub>`, `<sup>` and Unicode Greek letters.
+pub fn math(tex: &str) -> String {
+    let mut o = String::new();
+    for r in acd_core::symbols::runs(tex) {
+        let depth = if r.scale >= 1.0 {
+            0
+        } else if r.scale > 0.6 {
+            1
+        } else {
+            2
+        };
+        let tag = if r.dy < 0.0 { "sup" } else { "sub" };
+        let mut t = esc(&r.unicode);
+        if r.italic {
+            t = format!("<i>{t}</i>");
+        }
+        for _ in 0..depth {
+            t = format!("<{tag}>{t}</{tag}>");
+        }
+        o.push_str(&t);
+    }
+    format!("<span class='m'>{o}</span>")
+}
+
+/// Escape plain text and render `$...$` segments as math.
+pub fn rich(s: &str) -> String {
+    if !s.contains('$') {
+        return esc(s);
+    }
+    s.split('$')
+        .enumerate()
+        .map(|(i, p)| if i % 2 == 1 { math(p) } else { esc(p) })
+        .collect()
+}
+
 pub fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -76,7 +111,7 @@ pub fn svg(f: &Figure) -> String {
     let py = |y: f64| h - mb - (y - y0) / (y1 - y0) * (h - mt - mb);
     let mut s = format!(
         "<svg viewBox='0 0 {w} {h}' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='{}'>",
-        esc(&f.caption)
+        rich(&f.caption)
     );
     let _ = write!(
         s,
@@ -95,13 +130,13 @@ pub fn svg(f: &Figure) -> String {
         "<text x='{}' y='{}' text-anchor='middle' class='axl'>{}</text>",
         (ml + w - mr) / 2.0,
         h - mb + 32.0,
-        esc(&f.x_label)
+        esc(&acd_core::symbols::plain_text(&f.x_label))
     );
     let _ = write!(
         s,
         "<text transform='translate(14 {}) rotate(-90)' text-anchor='middle' class='axl'>{}</text>",
         (mt + h - mb) / 2.0,
-        esc(&f.y_label)
+        esc(&acd_core::symbols::plain_text(&f.y_label))
     );
     for (i, ser) in f.series.iter().enumerate() {
         let col = format!("#{:06X}", PALETTE[i % PALETTE.len()]);
@@ -141,7 +176,7 @@ pub fn svg(f: &Figure) -> String {
             ml + 8.0 + (i % 3) as f64 * 230.0,
             h - 24.0 + (i / 3) as f64 * 13.0,
         );
-        let _ = write!(s, "<rect x='{lx}' y='{}' width='10' height='3' fill='{col}'/><text x='{}' y='{}' class='leg'>{}</text>", ly - 4.0, lx + 14.0, ly, esc(&ser.name));
+        let _ = write!(s, "<rect x='{lx}' y='{}' width='10' height='3' fill='{col}'/><text x='{}' y='{}' class='leg'>{}</text>", ly - 4.0, lx + 14.0, ly, esc(&acd_core::symbols::plain_text(&ser.name)));
     }
     s.push_str("</svg>");
     s
@@ -201,15 +236,15 @@ pub fn render(r: &Report) -> String {
         for b in &it.section.blocks {
             match b {
                 Block::Para(t) => {
-                    let _ = write!(h, "<p>{}</p>", esc(t));
+                    let _ = write!(h, "<p>{}</p>", rich(t));
                 }
                 Block::Eq { text, .. } => {
-                    let _ = write!(h, "<div class='eq'>{}</div>", esc(text));
+                    let _ = write!(h, "<div class='eq'>{}</div>", rich(text));
                 }
                 Block::List(v) => {
                     h.push_str("<ul>");
                     for i in v {
-                        let _ = write!(h, "<li>{}</li>", esc(i));
+                        let _ = write!(h, "<li>{}</li>", rich(i));
                     }
                     h.push_str("</ul>");
                 }
@@ -222,9 +257,9 @@ pub fn render(r: &Report) -> String {
                 }
                 Block::Table(t) => {
                     tn += 1;
-                    let _ = write!(h, "<figure class='tbl'><figcaption><b>Table {tn}.</b> {}</figcaption><div class='scroll'><table><thead><tr>", esc(&t.caption));
+                    let _ = write!(h, "<figure class='tbl'><figcaption><b>Table {tn}.</b> {}</figcaption><div class='scroll'><table><thead><tr>", rich(&t.caption));
                     for c in &t.header {
-                        let _ = write!(h, "<th>{}</th>", esc(c));
+                        let _ = write!(h, "<th>{}</th>", rich(c));
                     }
                     h.push_str("</tr></thead><tbody>");
                     for row in &t.rows {
@@ -235,13 +270,13 @@ pub fn render(r: &Report) -> String {
                             } else {
                                 ""
                             };
-                            let _ = write!(h, "<td{cls}>{}</td>", esc(c));
+                            let _ = write!(h, "<td{cls}>{}</td>", rich(c));
                         }
                         h.push_str("</tr>");
                     }
                     h.push_str("</tbody></table></div>");
                     if !t.note.is_empty() {
-                        let _ = write!(h, "<div class='note'>{}</div>", esc(&t.note));
+                        let _ = write!(h, "<div class='note'>{}</div>", rich(&t.note));
                     }
                     h.push_str("</figure>");
                 }
@@ -251,10 +286,10 @@ pub fn render(r: &Report) -> String {
                         h,
                         "<figure class='fig'>{}<figcaption><b>Figure {fnum}.</b> {}</figcaption>",
                         svg(f),
-                        esc(&f.caption)
+                        rich(&f.caption)
                     );
                     if !f.note.is_empty() {
-                        let _ = write!(h, "<div class='note'>{}</div>", esc(&f.note));
+                        let _ = write!(h, "<div class='note'>{}</div>", rich(&f.note));
                     }
                     h.push_str("</figure>");
                 }
@@ -285,7 +320,7 @@ th{background:var(--card);position:sticky;top:0}td.n{text-align:right;font-varia
 figure{margin:16px 0}figcaption{font-size:13px;margin-bottom:4px}.scroll{overflow-x:auto;max-height:70vh;overflow-y:auto}
 .note{font-size:12px;color:var(--mut);margin-top:3px}.eq{font-family:Cambria Math,Georgia,serif;background:var(--card);padding:8px 14px;margin:8px 0;border-left:3px solid var(--acc);overflow-x:auto;white-space:pre}
 .hook{border:1px dashed var(--mut);padding:8px 12px;margin:10px 0;color:var(--mut);border-radius:6px}
-svg{width:100%;height:auto}.plotbg{fill:var(--card)}.grid{stroke:var(--line)}.tick,.leg{font-size:10px;fill:var(--mut)}.axl{font-size:11px;fill:var(--fg)}
+span.m{font-family:Cambria Math,Georgia,serif;white-space:nowrap}sub,sup{font-size:.72em;line-height:0}svg{width:100%;height:auto}.plotbg{fill:var(--card)}.grid{stroke:var(--line)}.tick,.leg{font-size:10px;fill:var(--mut)}.axl{font-size:11px;fill:var(--fg)}
 .refs li{margin:3px 0;font-size:13px}
 @media(max-width:800px){#toc{display:none}main{padding:14px}}
 @media print{#toc{display:none}.scroll{max-height:none}}

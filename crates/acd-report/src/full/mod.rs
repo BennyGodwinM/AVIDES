@@ -5,6 +5,7 @@ mod data;
 mod html;
 pub mod model;
 mod pdf;
+mod post;
 mod tex;
 
 use crate::view::ReportInput;
@@ -12,7 +13,9 @@ use crate::ReportError;
 
 /// Build the document model once; every renderer consumes it.
 pub fn document(r: &ReportInput) -> model::Report {
-    build::build(r)
+    let mut d = build::build(r);
+    post::apply(&mut d);
+    d
 }
 
 pub fn html(r: &ReportInput) -> String {

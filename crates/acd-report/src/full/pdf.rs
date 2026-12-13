@@ -5,6 +5,78 @@ use super::html::{bounds, tick_label};
 use super::model::*;
 use crate::pdfw::{text_width, Doc, Font, Page, Rgb};
 
+use acd_core::symbols::{runs, Run};
+
+fn run_font(r: &Run, base: Font) -> Font {
+    if r.greek {
+        Font::Symbol
+    } else if r.italic {
+        Font::Italic
+    } else if base == Font::Bold {
+        Font::Bold
+    } else {
+        Font::Regular
+    }
+}
+
+fn run_w(r: &Run, base: Font, size: f64) -> f64 {
+    let sz = size * r.scale;
+    if r.greek {
+        0.62 * sz * r.text.chars().count() as f64
+    } else {
+        text_width(&r.text, run_font(r, base), sz)
+    }
+}
+
+/// Width of text that may contain `$...$` math segments.
+fn rw(s: &str, font: Font, size: f64) -> f64 {
+    if !s.contains('$') {
+        return text_width(s, font, size);
+    }
+    s.split('$')
+        .enumerate()
+        .map(|(i, p)| {
+            if i % 2 == 1 {
+                runs(p).iter().map(|r| run_w(r, font, size)).sum()
+            } else {
+                text_width(p, font, size)
+            }
+        })
+        .sum()
+}
+
+/// Draw text with `$...$` math (sub/superscripts, Greek) starting at `x`; `y` is the baseline.
+fn put(pg: &mut Page, x: f64, y: f64, s: &str, font: Font, size: f64, col: Rgb) {
+    if !s.contains('$') {
+        pg.text(x, y, s, font, size, col);
+        return;
+    }
+    let mut x = x;
+    for (i, p) in s.split('$').enumerate() {
+        if i % 2 == 0 {
+            pg.text(x, y, p, font, size, col);
+            x += text_width(p, font, size);
+        } else {
+            for r in runs(p) {
+                pg.text(
+                    x,
+                    y + r.dy * size,
+                    &r.text,
+                    run_font(&r, font),
+                    size * r.scale,
+                    col,
+                );
+                x += run_w(&r, font, size);
+            }
+        }
+    }
+}
+
+fn put_right(pg: &mut Page, xr: f64, y: f64, s: &str, font: Font, size: f64, col: Rgb) {
+    let w = rw(s, font, size);
+    put(pg, xr - w, y, s, font, size, col);
+}
+
 const W: f64 = 612.0;
 const H: f64 = 792.0;
 const ML: f64 = 54.0;
@@ -23,13 +95,37 @@ fn ascii(s: &str) -> String {
         .collect()
 }
 
+/// Split on whitespace outside `$...$` math.
+fn tokens(s: &str) -> Vec<String> {
+    let mut v = Vec::new();
+    let mut cur = String::new();
+    let mut math = false;
+    for c in s.chars() {
+        if c == '$' {
+            math = !math;
+        }
+        if c.is_whitespace() && !math {
+            if !cur.is_empty() {
+                v.push(std::mem::take(&mut cur));
+            }
+        } else {
+            cur.push(c);
+        }
+    }
+    if !cur.is_empty() {
+        v.push(cur);
+    }
+    v
+}
+
 fn wrap(s: &str, font: Font, size: f64, max: f64) -> Vec<String> {
     let mut lines = Vec::new();
     let mut cur = String::new();
-    for word in s.split_whitespace() {
+    for word in tokens(s) {
         // Hard-split words wider than the column.
         let mut word = word.to_string();
-        while text_width(&word, font, size) > max && word.chars().count() > 1 {
+        while !word.contains('$') && text_width(&word, font, size) > max && word.chars().count() > 1
+        {
             let mut cut = String::new();
             for c in word.chars() {
                 if text_width(&format!("{cut}{c}"), font, size) > max {
@@ -49,7 +145,7 @@ fn wrap(s: &str, font: Font, size: f64, max: f64) -> Vec<String> {
         } else {
             format!("{cur} {word}")
         };
-        if text_width(&cand, font, size) <= max {
+        if rw(&cand, font, size) <= max {
             cur = cand;
         } else {
             lines.push(std::mem::take(&mut cur));
@@ -90,7 +186,7 @@ impl Flow {
         for l in lines {
             self.need(size * 1.35);
             let y = self.y + size;
-            self.page().text(ML + indent, y, &l, font, size, col);
+            put(self.page(), ML + indent, y, &l, font, size, col);
             self.y += size * 1.35;
         }
         self.y += 3.0;
@@ -105,10 +201,10 @@ fn table(f: &mut Flow, n: &str, t: &Table) {
     // Column widths from content, capped, then scaled to fit.
     let mut cw: Vec<f64> = (0..nc)
         .map(|c| {
-            let mut m = text_width(&ascii(&t.header[c]), Font::Bold, size);
+            let mut m = rw(&ascii(&t.header[c]), Font::Bold, size);
             for r in &t.rows {
                 if let Some(x) = r.get(c) {
-                    m = m.max(text_width(&ascii(x), Font::Regular, size));
+                    m = m.max(rw(&ascii(x), Font::Regular, size));
                 }
             }
             (m + 8.0).min(full * 0.45)
@@ -128,7 +224,7 @@ fn table(f: &mut Flow, n: &str, t: &Table) {
                         .flat_map(|x| x.split_whitespace().map(|w| (w, Font::Regular))),
                 );
             for (w, f) in words {
-                m = m.max(text_width(&ascii(w), f, size));
+                m = m.max(rw(&ascii(w), f, size));
             }
             (m + 6.0).min(full * 0.3)
         })
@@ -158,22 +254,37 @@ fn table(f: &mut Flow, n: &str, t: &Table) {
     f.need(lh * 4.0 + cap.len() as f64 * 11.0);
     for l in cap {
         let y = f.y + 8.5;
-        f.page().text(ML, y, &l, Font::Bold, 8.5, INK);
+        put(f.page(), ML, y, &l, Font::Bold, 8.5, INK);
         f.y += 11.0;
     }
     f.y += 2.0;
     let head = |f: &mut Flow| {
         let y = f.y;
+        let cells: Vec<Vec<String>> = t
+            .header
+            .iter()
+            .enumerate()
+            .map(|(i, h)| wrap(&ascii(h), Font::Bold, size, cw[i] - 4.0))
+            .collect();
+        let hh = cells.iter().map(|c| c.len()).max().unwrap_or(1) as f64 * lh + 2.0;
         f.page()
-            .rect(ML, y, full, lh + 2.0, Some(Rgb(0.89, 0.91, 0.94)), None);
+            .rect(ML, y, full, hh, Some(Rgb(0.89, 0.91, 0.94)), None);
         let mut x = ML;
-        for (i, h) in t.header.iter().enumerate() {
-            let s = wrap(&ascii(h), Font::Bold, size, cw[i] - 4.0).remove(0);
-            f.page()
-                .text(x + 2.0, y + size + 1.0, &s, Font::Bold, size, INK);
+        for (i, lines) in cells.iter().enumerate() {
+            for (li, l) in lines.iter().enumerate() {
+                put(
+                    f.page(),
+                    x + 2.0,
+                    y + size + 1.0 + li as f64 * lh,
+                    l,
+                    Font::Bold,
+                    size,
+                    INK,
+                );
+            }
             x += cw[i];
         }
-        f.y += lh + 2.0;
+        f.y += hh;
     };
     head(f);
     for (ri, r) in t.rows.iter().enumerate() {
@@ -207,7 +318,7 @@ fn table(f: &mut Flow, n: &str, t: &Table) {
                     f.page()
                         .text_right(x + cw[c] - 2.0, ty, l, Font::Regular, size, INK);
                 } else {
-                    f.page().text(x + 2.0, ty, l, Font::Regular, size, INK);
+                    put(f.page(), x + 2.0, ty, l, Font::Regular, size, INK);
                 }
             }
             x += cw[c];
@@ -268,7 +379,7 @@ fn figure(f: &mut Flow, n: &str, fg: &Figure) {
     pg.text_center(
         (pl + pr) / 2.0,
         pb + 19.0,
-        &ascii(&fg.x_label),
+        &ascii(&acd_core::symbols::plain_text(&fg.x_label)),
         Font::Regular,
         7.5,
         INK,
@@ -276,7 +387,7 @@ fn figure(f: &mut Flow, n: &str, fg: &Figure) {
     pg.text_vertical(
         ML + 8.0,
         (pt + pb) / 2.0,
-        &ascii(&fg.y_label),
+        &ascii(&acd_core::symbols::plain_text(&fg.y_label)),
         Font::Regular,
         7.5,
         INK,
@@ -328,7 +439,7 @@ fn figure(f: &mut Flow, n: &str, fg: &Figure) {
     f.y = pb + 30.0 + legend_rows * 10.0 + 4.0;
     for l in cap {
         let y = f.y + 8.5;
-        f.page().text(ML, y, &l, Font::Bold, 8.5, INK);
+        put(f.page(), ML, y, &l, Font::Bold, 8.5, INK);
         f.y += 11.0;
     }
     f.y += 8.0;
@@ -405,7 +516,7 @@ pub fn render(r: &Report) -> Vec<u8> {
                         for w in wrap(&ascii(&l), Font::Italic, 8.8, W - ML - MR - 40.0) {
                             f.need(13.0);
                             let y = f.y + 9.0;
-                            f.page().text(ML + 28.0, y, &w, Font::Italic, 8.8, INK);
+                            put(f.page(), ML + 28.0, y, &w, Font::Italic, 8.8, INK);
                             f.y += 12.0;
                         }
                     }
@@ -420,7 +531,7 @@ pub fn render(r: &Report) -> Vec<u8> {
                             if k == 0 {
                                 f.page().text(ML + 3.0, y, "-", Font::Regular, 9.0, INK);
                             }
-                            f.page().text(ML + 14.0, y, l, Font::Regular, 9.0, INK);
+                            put(f.page(), ML + 14.0, y, l, Font::Regular, 9.0, INK);
                             f.y += 12.2;
                         }
                     }
