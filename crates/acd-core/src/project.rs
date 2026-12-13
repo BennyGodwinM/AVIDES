@@ -66,6 +66,9 @@ pub struct Project {
     /// Optional Tier 2 component weight buildup, reported next to the sized result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component_weights: Option<crate::component_weights::ComponentWeights>,
+    /// Optional design-level stability and tail sizing check, reported next to the sized result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stability: Option<crate::stability::StabilityInputs>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -167,6 +170,7 @@ impl Project {
                 "mdo",
                 "tools",
                 "component_weights",
+                "stability",
                 "aero_buildup",
                 "aero_cfd",
             ];
@@ -181,6 +185,9 @@ impl Project {
         p.validate()?;
         if let Some(cw) = &p.component_weights {
             cw.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(st) = &p.stability {
+            st.check().map_err(ProjectError::Invalid)?;
         }
         Ok(p)
     }

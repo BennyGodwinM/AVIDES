@@ -314,6 +314,15 @@ fn run(cli: Cli) -> Result<(), String> {
                     b.format_table(s.design.as_ref().map(|d| d.sized.empty))
                 );
             }
+            if let Some(st) = &s.stability {
+                println!("\nStatic stability (design level)");
+                for (k, v) in st.rows() {
+                    println!("  {k:<30} {v}");
+                }
+                for c in st.checks.iter().filter(|c| c.status != acd_core::stability::Status::Ok) {
+                    println!("  ! {}: {:.3} ({}), expected {}", c.name, c.value, c.status_text(), c.range_text());
+                }
+            }
             let out_dir = out.clone();
             if let Some(dir) = out.filter(|_| format.is_none()) {
                 fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
