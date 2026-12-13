@@ -3,6 +3,7 @@ use acd_core::report::{curve_csv, html, surface_csv};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::{solve, Project};
 mod fleet_cmd;
+mod oml_cmd;
 mod pareto_cmd;
 mod prop_cmd;
 mod tools_cmd;
@@ -96,6 +97,8 @@ enum Cmd {
     },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
+    /// First-look community noise and emissions (CO2, LTO NOx, jet/propeller noise); report only.
+    Environment { project: PathBuf },
     /// Report-only subsystems first look from the `[subsystems]` table: fuel, electrical and hydraulic budgets, thermal.
     Subsystems {
         project: PathBuf,
@@ -199,6 +202,8 @@ enum Cmd {
         #[arg(long, default_value_t = 1.0)]
         scale: f64,
     },
+    /// Design an airframe (outer mold line) from the solved project and write model files and a report.
+    Oml(oml_cmd::OmlArgs),
     /// Detect and run external analysis tools (ASWING, DUST, MBDyn, MYSTRAN, CalculiX).
     Tools(tools_cmd::ToolsArgs),
     /// Propeller design (Adkins-Liebeck), BEMT analysis, efficiency map and noise from a prop.toml.
@@ -460,6 +465,7 @@ fn run(cli: Cli) -> Result<(), String> {
             }
             Ok(())
         }
+        Cmd::Oml(a) => oml_cmd::run(a),
         Cmd::Structures { project, json } => {
             let p = load(&project)?;
             let spec = p
@@ -515,6 +521,28 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Mdo(a) => acd_mdo::cli::run_mdo(a),
         Cmd::Analyze(a) => acd_mdo::cli::run_analyze(a),
         Cmd::Engine(a) => acd_mdo::cli::run_engine(a),
+        Cmd::Environment { project } => {
+            let p = load(&project)?;
+            let s = solve(&p);
+            let d = s
+                .design
+                .as_ref()
+                .ok_or("no feasible design point; run `acd run` to see why")?;
+            let inp = p.environment.clone().unwrap_or_default();
+            let rep = acd_core::environment::evaluate(
+                &inp,
+                &acd_core::environment::DesignFacts {
+                    mission: &p.mission,
+                    w0_kg: d.sized.w0,
+                    payload_kg: d.sized.payload,
+                    end_fraction: d.sized.mission.end_fraction,
+                    installed: d.installed,
+                    propulsion: &p.propulsion,
+                },
+            )?;
+            print!("{}", rep.format());
+            Ok(())
+        }
         Cmd::Engines { json } => {
             if json {
                 println!(
