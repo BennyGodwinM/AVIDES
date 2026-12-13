@@ -1,0 +1,1 @@
+The installer now puts SU2 and Gmsh in their own folders (`tools\su2`, `tools\gmsh`) instead of mixing them into `tools`, and the release build no longer depends on GitHub's API rate limit to fetch SU2.

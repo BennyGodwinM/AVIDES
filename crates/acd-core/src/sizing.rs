@@ -81,6 +81,8 @@ pub struct Sized {
     pub fixed: f64,
     /// Lift-system mass (VTOL / STOL hardware) from the layout, kg; part of `empty`.
     pub lift_system: f64,
+    /// Weight-growth margin (`[technology] growth_margin`) in kg; part of `empty`.
+    pub growth: f64,
     pub empty: f64,
     pub mission: MissionResult,
 }
@@ -144,6 +146,7 @@ pub fn size_with(
         engine: c.engine,
         fixed: c.fixed,
         lift_system: c.lift_system,
+        growth: c.growth,
         empty: c.empty,
         mission,
     })
@@ -160,6 +163,7 @@ pub struct Core {
     pub engine: f64,
     pub fixed: f64,
     pub lift_system: f64,
+    pub growth: f64,
     pub empty: f64,
 }
 
@@ -189,15 +193,21 @@ pub fn size_core(
     }
     let mission = M { fuel_fraction };
     let d = &layout.deltas;
-    let wing_frac = masses.wing_mass_per_area * d.wing_mass_factor * G0 / ws;
-    let engine_frac = loading / masses.engine_specific;
+    // Technology factors (Raymer Table 15.4 style) scale the wing, engine and fixed fractions;
+    // the growth margin g multiplies every empty-weight term by (1 + g) (Raymer sec. 15.3).
+    let tech = &layout.tech;
+    let gm = 1.0 + tech.growth_margin;
+    let wing_frac =
+        masses.wing_mass_per_area * d.wing_mass_factor * tech.structure_factor * G0 / ws;
+    let engine_frac = loading / masses.engine_specific * tech.propulsion_factor;
     let lift_frac = layout.lift_system_fraction;
     let payload = masses.payload.0;
 
     // Component fractions of W0 as functions of W0: (wing, engine, fixed).
     let (wing_frac, engine_frac, fixed_frac, w0) = if model.is_simple() {
-        let fixed = masses.fixed_fraction * d.fixed_fraction_factor;
-        let denom = 1.0 - mission.fuel_fraction - fixed - wing_frac - engine_frac - lift_frac;
+        let fixed = masses.fixed_fraction * d.fixed_fraction_factor * tech.systems_factor;
+        let denom =
+            1.0 - mission.fuel_fraction - gm * (fixed + wing_frac + engine_frac + lift_frac);
         if !(denom > 0.02) {
             return None;
         }
@@ -208,13 +218,21 @@ pub fn size_core(
         // smallest root (the map is monotone for Roskam B < 1, contracting for Raymer C < 0).
         let adj = model.adjust();
         let wing_adj = adj.reference_wing_loading.map_or(0.0, |r| {
-            masses.wing_mass_per_area * d.wing_mass_factor * G0 * (1.0 / ws - 1.0 / r)
+            masses.wing_mass_per_area
+                * d.wing_mass_factor
+                * tech.structure_factor
+                * G0
+                * (1.0 / ws - 1.0 / r)
         });
-        let eng_adj = adj
-            .reference_loading
-            .map_or(0.0, |r| (loading - r) / masses.engine_specific);
-        let base = 1.0 - mission.fuel_fraction - lift_frac - wing_adj - eng_adj;
-        let frac = |w0: f64| model.empty_fraction(w0).map(|f| f * d.empty_weight_factor);
+        let eng_adj = adj.reference_loading.map_or(0.0, |r| {
+            (loading - r) / masses.engine_specific * tech.propulsion_factor
+        });
+        let base = 1.0 - mission.fuel_fraction - gm * (lift_frac + wing_adj + eng_adj);
+        let frac = |w0: f64| {
+            model
+                .empty_fraction(w0)
+                .map(|f| f * d.empty_weight_factor * gm)
+        };
         if !(base > 0.02) {
             return None;
         }
@@ -245,7 +263,7 @@ pub fn size_core(
         // Split it for reporting using the plain wing and engine estimates (never negative);
         // the remainder is "other empty". If the plain estimates exceed 90 percent of the total
         // they are scaled down so every item stays positive. The total is unchanged.
-        let total = frac(w0)? + wing_adj + eng_adj;
+        let total = frac(w0)? / gm + wing_adj + eng_adj;
         let (mut wf, mut ef) = (wing_frac.max(0.0), engine_frac.max(0.0));
         if wf + ef > 0.9 * total {
             let k = 0.9 * total / (wf + ef);
@@ -255,6 +273,7 @@ pub fn size_core(
         (wf, ef, total - wf - ef, w0)
     };
     let fuel = w0 * mission.fuel_fraction;
+    let growth = w0 * tech.growth_margin * (fixed_frac + wing_frac + engine_frac + lift_frac);
     let wing = w0 * wing_frac;
     let engine = w0 * engine_frac;
     let fixed = w0 * fixed_frac;
@@ -267,7 +286,8 @@ pub fn size_core(
         engine,
         fixed,
         lift_system,
-        empty: wing + engine + fixed + lift_system,
+        growth,
+        empty: wing + engine + fixed + lift_system + growth,
     })
 }
 
@@ -300,6 +320,63 @@ mod tests {
         }];
         let s = size(&m, &seg, &aero, 3500.0, 0.8).unwrap();
         assert!((s.payload + s.fuel + s.empty - s.w0).abs() < 1e-6);
+    }
+
+    fn tech_case(t: crate::technology::Technology) -> Sized {
+        let m = Masses {
+            payload: Qty(1500.0),
+            fixed_fraction: 0.25,
+            wing_mass_per_area: 35.0,
+            engine_specific: 7.0,
+            fuel_reserve_factor: 1.06,
+        };
+        let aero = Aero {
+            cd0: 0.02,
+            k1: 0.1,
+            k2: 0.0,
+            cl_max_clean: 1.4,
+            cl_max_takeoff: 1.8,
+            cl_max_landing: 2.2,
+            delta_cd0_takeoff: 0.0,
+        };
+        let seg = vec![Segment::Fixed {
+            name: "f".into(),
+            fraction: 0.95,
+        }];
+        let lay = ResolvedLayout {
+            tech: t,
+            ..Default::default()
+        };
+        size_with(&m, &WeightModel::Simple, &lay, &seg, &aero, 3500.0, 0.8).unwrap()
+    }
+
+    #[test]
+    fn growth_margin_is_a_fraction_of_empty_and_closes() {
+        let base = tech_case(Default::default());
+        let g = tech_case(crate::technology::Technology {
+            growth_margin: 0.05,
+            ..Default::default()
+        });
+        assert!((g.growth - 0.05 * (g.wing + g.engine + g.fixed + g.lift_system)).abs() < 1e-9);
+        assert!((g.payload + g.fuel + g.empty - g.w0).abs() < 1e-6);
+        assert!(g.w0 > base.w0 && base.growth == 0.0);
+    }
+
+    #[test]
+    fn component_factors_scale_their_masses() {
+        let t = crate::technology::Technology {
+            structure_factor: 0.9,
+            propulsion_factor: 0.8,
+            systems_factor: 0.95,
+            growth_margin: 0.0,
+        };
+        let s = tech_case(t);
+        // Fractions of W0 scale exactly; the closure then changes W0, so compare fractions.
+        let b = tech_case(Default::default());
+        assert!(((s.wing / s.w0) / (b.wing / b.w0) - 0.9).abs() < 1e-12);
+        assert!(((s.engine / s.w0) / (b.engine / b.w0) - 0.8).abs() < 1e-12);
+        assert!(((s.fixed / s.w0) / (b.fixed / b.w0) - 0.95).abs() < 1e-12);
+        assert!(s.w0 < b.w0);
     }
 
     #[test]

@@ -621,6 +621,7 @@ def design_point(prob: om.Problem, p: dict, o: dict) -> dict:
         "engine": _val(prob, "engine"),
         "fixed": _val(prob, "fixed"),
         "lift_system": _val(prob, "lift_system"),
+        "growth": _val(prob, "growth"),
         "empty": _val(prob, "empty"),
         "wing_area": _val(prob, "wing_area"),
         "installed": _val(prob, "installed"),

@@ -2,6 +2,7 @@
 pub mod aero_buildup;
 pub mod aero_cfd;
 pub mod atmosphere;
+pub mod balance;
 pub mod compliance;
 pub mod component_weights;
 pub mod constraints;
@@ -25,9 +26,11 @@ pub mod sizing;
 pub mod solve;
 pub mod stability;
 pub mod stores;
+pub mod structures;
 pub mod subsystems;
 pub mod survivability;
 pub mod symbols;
+pub mod technology;
 pub mod units;
 pub mod weights;
 
