@@ -140,6 +140,10 @@ enum Cmd {
         /// Also write the result as JSON to this file.
         #[arg(long)]
         json: Option<PathBuf>,
+        /// Run ASWING (when found) and compare its flutter/divergence speeds with the margin.
+        /// Needs `[tools.aswing] commands` and scan rules `flutter_speed_ms` (m/s EAS); see docs.
+        #[arg(long)]
+        aswing: bool,
     },
     /// Check a project file without solving it.
     Check { project: PathBuf },
@@ -543,7 +547,11 @@ fn run(cli: Cli) -> Result<(), String> {
             }
             Ok(())
         }
-        Cmd::Aeroelastics { project, json } => {
+        Cmd::Aeroelastics {
+            project,
+            json,
+            aswing,
+        } => {
             let p = load(&project)?;
             let spec = p
                 .aeroelastics
@@ -561,7 +569,10 @@ fn run(cli: Cli) -> Result<(), String> {
                 }
                 None => None,
             };
-            let r = spec.evaluate(d.sized.w0, d.wing_area, vd_loads)?;
+            let mut r = spec.evaluate(d.sized.w0, d.wing_area, vd_loads)?;
+            if aswing {
+                r = tools_cmd::aswing_margin(&project, &sol, r)?;
+            }
             println!(
                 "Aeroelastics for '{}' (W0 = {:.0} kg, S = {:.2} m2, b = {:.2} m); VD = {:.1} m/s EAS, required {:.1} m/s ({:.2} x VD)",
                 p.name, d.sized.w0, d.wing_area, r.span_m, r.vd_eas_ms, r.required_eas_ms, spec.margin_factor
@@ -598,6 +609,29 @@ fn run(cli: Cli) -> Result<(), String> {
                         if ok { "ok" } else { "BELOW requirement" }
                     );
                 }
+            }
+            if let Some(x) = &r.external {
+                let line = |what: &str, v: Option<f64>, ratio: Option<f64>, ok: Option<bool>| {
+                    if let (Some(v), Some(q), Some(ok)) = (v, ratio, ok) {
+                        println!(
+                            "  {} {what} V = {v:.1} m/s EAS = {q:.2} x VD  [{}]",
+                            x.source,
+                            if ok { "ok" } else { "BELOW requirement" }
+                        );
+                    }
+                };
+                line(
+                    "flutter  ",
+                    x.v_flutter_eas_ms,
+                    x.flutter_ratio_to_vd,
+                    x.flutter_meets_requirement,
+                );
+                line(
+                    "divergence",
+                    x.v_divergence_eas_ms,
+                    x.divergence_ratio_to_vd,
+                    x.divergence_meets_requirement,
+                );
             }
             for n in &r.notes {
                 println!("  note: {n}");
