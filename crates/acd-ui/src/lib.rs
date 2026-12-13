@@ -70,6 +70,7 @@ enum Tab {
     Optimizer,
     Tools,
     Propeller,
+    Layout,
     Report,
 }
 
@@ -1110,6 +1111,7 @@ impl eframe::App for App {
         let p = theme::pal(ctx);
         let mut jump = None;
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
+        let mut oml_apply: Option<Option<toml::Value>> = None;
         let mut suggested: Option<(Project, String)> = None;
         let mut eta_apply: Option<f64> = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
@@ -1182,7 +1184,7 @@ impl eframe::App for App {
                                 eta_apply = Some(e);
                             }
                         }
-                        Tab::Layout => tab_oml::show(&mut self.oml, ui, &c),
+                        Tab::Layout => oml_apply = tab_oml::show(&mut self.oml, ui, &c),
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
                         Tab::Requirements => {
                             if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
@@ -1214,6 +1216,10 @@ impl eframe::App for App {
                 );
                 self.dirty = true;
             }
+        }
+        if let Some(oml) = oml_apply {
+            self.project.oml = oml;
+            self.dirty = true;
         }
         if let Some(polar) = cfd_apply {
             self.status = format!(

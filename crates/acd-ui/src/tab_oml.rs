@@ -2,15 +2,15 @@
 //! three-view canvas, balance, fuel, gear and area-rule panels, and exports.
 //!
 //! The design runs on a background thread (`worker::OmlWorker`, latest request wins), so dragging
-//! a slider never blocks the UI. Overrides live in this tab's state; the project file has no
-//! `[oml]` table on this branch yet (PR 151 adds `Project.oml`), so they are not saved with the
-//! project.
+//! a slider never blocks the UI. Overrides are edited in this tab's state and written back to
+//! the project's `[oml]` table (`Project.oml`), so they are saved with the project; loading a
+//! project loads its overrides here.
 
 use crate::tab_oml_view::{self as view, Layer, Paper, ViewOpts};
 use crate::theme;
 use crate::worker::{OmlRequest, OmlWorker};
 use crate::{help, Ctx};
-use acd_oml::export::{stl, svg, vsp};
+use acd_oml::export::{iges, step, stl, svg, vsp};
 use acd_oml::inputs::{EngineMount, TailKind, WingPos};
 use acd_oml::{Design, Overrides};
 use eframe::egui::{self, vec2, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke};
@@ -113,6 +113,18 @@ pub const EXPORTS: &[ExportFmt] = &[
         ext: "stl",
         hint: "binary triangle mesh of the whole airframe",
         build: |d, _, _| Ok(stl::binary(&d.airframe, true, true)),
+    },
+    ExportFmt {
+        label: "STEP solid model",
+        ext: "step",
+        hint: "AP214 B-rep for CAD (fuselage, wing, tails, nacelles, gear)",
+        build: |d, _, _| Ok(step::step(&d.airframe, true, true).into_bytes()),
+    },
+    ExportFmt {
+        label: "IGES surfaces",
+        ext: "igs",
+        hint: "IGES 5.3 surface model for older CAD and CFD meshers",
+        build: |d, _, _| Ok(iges::iges(&d.airframe, true, true).into_bytes()),
     },
     ExportFmt {
         label: "SVG three-view",
@@ -292,6 +304,10 @@ pub struct State {
     last_ms: f64,
     result_at: f64,
     exporter: Exporter,
+    /// The project's `[oml]` value as last read or written (None until the first frame).
+    synced: Option<Option<toml::Value>>,
+    /// Encoded overrides at that point; a difference means the user edited them.
+    baseline: Option<toml::Value>,
 }
 
 impl Default for State {
@@ -329,6 +345,8 @@ impl Default for State {
             last_ms: 0.0,
             result_at: f64::NEG_INFINITY,
             exporter: Exporter::default(),
+            synced: None,
+            baseline: None,
         }
     }
 }
@@ -1607,7 +1625,34 @@ fn center(st: &mut State, ui: &mut egui::Ui, dark_app: bool) {
         });
 }
 
-pub fn show(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
+/// Overrides as the project's `[oml]` table (None when nothing is overridden).
+pub fn encode_overrides(o: &Overrides) -> Option<toml::Value> {
+    match toml::Value::try_from(o) {
+        Ok(toml::Value::Table(t)) if !t.is_empty() => Some(toml::Value::Table(t)),
+        _ => None,
+    }
+}
+
+/// Draw the tab. Returns `Some(new_oml)` when the user changed the overrides; the caller stores
+/// it in `Project.oml` (None clears the table).
+pub fn show(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Option<Option<toml::Value>> {
+    if st.synced.as_ref() != Some(&ctx.project.oml) {
+        // First frame or a different project was loaded: take its overrides.
+        st.plan.overrides = Overrides::from_project(ctx.project).unwrap_or_default();
+        st.baseline = encode_overrides(&st.plan.overrides);
+        st.synced = Some(ctx.project.oml.clone());
+    }
+    show_inner(st, ui, ctx);
+    let now_enc = encode_overrides(&st.plan.overrides);
+    if now_enc != st.baseline {
+        st.baseline = now_enc.clone();
+        st.synced = Some(now_enc.clone());
+        return Some(now_enc);
+    }
+    None
+}
+
+fn show_inner(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     let now = ui.input(|i| i.time);
     st.poll(now);
     let Some(sol) = ctx.solution else {
@@ -1711,6 +1756,37 @@ mod tests {
     }
 
     #[test]
+    fn overrides_round_trip_through_the_project_table() {
+        assert!(encode_overrides(&Overrides::default()).is_none());
+        let o = Overrides {
+            sweep_deg: Some(35.0),
+            n_engines: Some(2),
+            ..Default::default()
+        };
+        let mut p =
+            acd_core::Project::from_toml(include_str!("../../../examples/fighter.toml")).unwrap();
+        p.oml = encode_overrides(&o);
+        let text = toml::to_string(&p).unwrap();
+        let back = acd_core::Project::from_toml(&text).unwrap();
+        let o2 = Overrides::from_project(&back).unwrap();
+        assert_eq!(o2.sweep_deg, Some(35.0));
+        assert_eq!(o2.n_engines, Some(2));
+    }
+
+    #[test]
+    fn step_and_iges_rows_write_files() {
+        let d = fighter();
+        let dir = std::env::temp_dir().join("acd-oml-ui-test-cad");
+        let files =
+            write_exports(&d, &vec![true; EXPORTS.len()], &dir, Paper::Follow, false).unwrap();
+        for ext in ["step", "igs"] {
+            assert!(files
+                .iter()
+                .any(|f| f.extension().is_some_and(|e| e == ext)));
+        }
+    }
+
+    #[test]
     fn overrides_change_the_design() {
         let p =
             acd_core::Project::from_toml(include_str!("../../../examples/fighter.toml")).unwrap();
@@ -1736,7 +1812,8 @@ mod tests {
         for f in &files {
             assert!(std::fs::metadata(f).unwrap().len() > 100, "{f:?}");
         }
-        assert!(std::fs::read_to_string(files[1].clone())
+        let svg = files.iter().find(|f| f.extension().unwrap() == "svg");
+        assert!(std::fs::read_to_string(svg.unwrap())
             .unwrap()
             .contains("<svg"));
         sel[0] = false;
