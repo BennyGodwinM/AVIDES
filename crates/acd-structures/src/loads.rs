@@ -16,7 +16,7 @@
 use crate::atmosphere::{isa, G0};
 use serde::{Deserialize, Serialize};
 
-pub(crate) const RHO0: f64 = 1.225;
+pub const RHO0: f64 = 1.225;
 const FT: f64 = 0.3048;
 
 /// Airplane category for default limit load factors (Raymer Table 14.2, upper-middle values).
@@ -81,20 +81,20 @@ const FAR25_H_MAX_FT: f64 = 350.0;
 /// 25.341(b)(3)(i): reference turbulence intensity U_sigma_ref, ft/s TAS at 0, 24,000 and 60,000 ft.
 const FAR25_SIGMA_FT: [(f64, f64); 3] = [(0.0, 90.0), (24_000.0, 79.0), (60_000.0, 79.0)];
 /// 25.341(b)(2): turbulence scale length L, ft.
-pub(crate) const FAR25_TURB_L_FT: f64 = 2500.0;
+pub const FAR25_TURB_L_FT: f64 = 2500.0;
 /// von Karman spectrum constant `1.339` (MIL-F-8785C form). The rounded constant makes
 /// `int_0^inf Phi dOmega = 1` to about 1e-5 (unit test).
-pub(crate) const VK_K: f64 = 1.339;
+pub const VK_K: f64 = 1.339;
 /// Log-spaced intervals and the range of the reduced frequency `x = 1.339 L Omega` used to
 /// integrate the response spectrum.
 const TURB_N: usize = 1400;
 const TURB_X_MIN: f64 = 1e-6;
 const TURB_X_MAX: f64 = 1e8;
 /// Number of gradient distances in the sweep (both ends included).
-pub(crate) const FAR25_H_STEPS: usize = 32;
+pub const FAR25_H_STEPS: usize = 32;
 
 /// 25.341(a)(5)(i): reference gust velocity (m/s EAS) between VB and VC at altitude `alt_m`.
-pub(crate) fn far25_uref_ms(alt_m: f64) -> f64 {
+pub fn far25_uref_ms(alt_m: f64) -> f64 {
     let h = alt_m / FT;
     let [(h0, u0), (h1, u1), (h2, u2)] = FAR25_UREF_FT;
     let u = if h <= h0 {
@@ -114,7 +114,7 @@ pub(crate) fn far25_uref_ms(alt_m: f64) -> f64 {
 /// `F_gm = sqrt(R2 tan(pi R1 / 4))`, then linear to 1.0 at the maximum operating altitude.
 /// `R1` is MLW/MTOW and `R2` is MZFW/MTOW. Without all three of R1, R2 and Zmo there is no
 /// alleviation (`F_g = 1`).
-pub(crate) fn far25_fg(l: &LoadsSpec, alt_m: f64) -> f64 {
+pub fn far25_fg(l: &LoadsSpec, alt_m: f64) -> f64 {
     let (Some(r1), Some(r2), Some(zmo_m)) = (l.mlw_ratio, l.mzfw_ratio, l.max_operating_altitude_m)
     else {
         return 1.0;
@@ -127,14 +127,14 @@ pub(crate) fn far25_fg(l: &LoadsSpec, alt_m: f64) -> f64 {
 }
 
 /// 25.341(a)(4): design gust velocity (m/s) for gradient `h_m`.
-pub(crate) fn far25_uds_ms(uref: f64, fg: f64, h_m: f64) -> f64 {
+pub fn far25_uds_ms(uref: f64, fg: f64, h_m: f64) -> f64 {
     uref * fg * (h_m / (FAR25_H_MAX_FT * FT)).powf(1.0 / 6.0)
 }
 
 /// Critical design gust velocity (m/s) over the gradient sweep, with the gradient (m) that
 /// gives it. The quasi-steady response is proportional to `U_ds`, so the sweep picks the largest
 /// `U_ds`; a dynamic response would move the critical gradient inward.
-pub(crate) fn far25_critical(uref: f64, fg: f64) -> (f64, f64) {
+pub fn far25_critical(uref: f64, fg: f64) -> (f64, f64) {
     let (h0, h1) = (FAR25_H_MIN_FT * FT, FAR25_H_MAX_FT * FT);
     let mut best = (f64::MIN, h0);
     for k in 0..FAR25_H_STEPS {
@@ -149,7 +149,7 @@ pub(crate) fn far25_critical(uref: f64, fg: f64) -> (f64, f64) {
 
 /// 25.341(b)(3)(i): reference turbulence intensity (m/s TAS) between VB and VC at altitude
 /// `alt_m`: 90 ft/s at sea level, linear to 79 ft/s at 24,000 ft, constant to 60,000 ft.
-pub(crate) fn far25_sigma_ref_ms(alt_m: f64) -> f64 {
+pub fn far25_sigma_ref_ms(alt_m: f64) -> f64 {
     let h = alt_m / FT;
     let [(h0, u0), (h1, u1), (_, u2)] = FAR25_SIGMA_FT;
     let u = if h <= h0 {
@@ -164,7 +164,7 @@ pub(crate) fn far25_sigma_ref_ms(alt_m: f64) -> f64 {
 
 /// 25.341(b)(3): limit turbulence intensity `U_sigma` (m/s TAS) at speed `v`: `U_sigma_ref F_g`
 /// from VB to VC, half of it at VD, linear between VC and VD.
-pub(crate) fn far25_sigma_ms(l: &LoadsSpec, v: f64, vc: f64, vd: f64) -> f64 {
+pub fn far25_sigma_ms(l: &LoadsSpec, v: f64, vc: f64, vd: f64) -> f64 {
     let u = far25_sigma_ref_ms(l.gust_altitude_m) * far25_fg(l, l.gust_altitude_m);
     if v <= vc {
         u
@@ -176,7 +176,7 @@ pub(crate) fn far25_sigma_ms(l: &LoadsSpec, v: f64, vc: f64, vd: f64) -> f64 {
 /// Normalized von Karman power spectral density of 25.341(b)(2), per rad/length, for scale `l`
 /// (same length unit) and spatial frequency `omega` (rad/length): `int_0^inf Phi dOmega = 1`.
 /// Form from MIL-F-8785C (the regulation prints it as an image).
-pub(crate) fn von_karman_phi(omega: f64, l: f64) -> f64 {
+pub fn von_karman_phi(omega: f64, l: f64) -> f64 {
     let x = VK_K * l * omega;
     l / std::f64::consts::PI * (1.0 + 8.0 / 3.0 * x * x) / (1.0 + x * x).powf(11.0 / 6.0)
 }
@@ -185,7 +185,7 @@ pub(crate) fn von_karman_phi(omega: f64, l: f64) -> f64 {
 /// frequency response (per rad/length). Trapezoid rule on a log-spaced grid of
 /// `x = 1.339 L Omega` from 1e-6 to 1e8, plus the analytic high-frequency tail of the spectrum
 /// (`int_x^inf Phi dOmega = 4 / (pi 1.339) x^(-2/3)`) times `h2` at the last point.
-pub(crate) fn rms_response_sq(h2: &dyn Fn(f64) -> f64, l: f64) -> f64 {
+pub fn rms_response_sq(h2: &dyn Fn(f64) -> f64, l: f64) -> f64 {
     let (lx0, lx1) = (TURB_X_MIN.ln(), TURB_X_MAX.ln());
     let dl = (lx1 - lx0) / TURB_N as f64;
     let mut sum = 0.0;
@@ -204,14 +204,14 @@ pub(crate) fn rms_response_sq(h2: &dyn Fn(f64) -> f64, l: f64) -> f64 {
 /// `tau = 2 (W/S) / (g rho V a)` (from `m z'' = (rho V S a / 2)(w_g - z')`), so `tau V` does not
 /// depend on `V` and `A = a1 V`. Returns `a1` (per m/s TAS gust, per m/s TAS flight speed).
 /// At high frequency `|H| -> rho V a / (2 W/S)`, the quasi-steady value without Kg.
-pub(crate) fn turb_a1(ws: f64, a: f64, rho: f64, l_m: f64) -> f64 {
+pub fn turb_a1(ws: f64, a: f64, rho: f64, l_m: f64) -> f64 {
     let lam = 2.0 * ws / (G0 * rho * a);
     let h2 = |om: f64| om * om / (G0 * G0 * (1.0 + lam * lam * om * om));
     rms_response_sq(&h2, l_m).sqrt()
 }
 
 /// Per-condition inputs of the gust load factor increment.
-pub(crate) struct GustCtx {
+pub struct GustCtx {
     pub kg: f64,
     pub a: f64,
     pub ws: f64,
@@ -317,7 +317,7 @@ pub struct VnDiagram {
     pub notes: Vec<String>,
 }
 
-pub(crate) fn ude_ms(profile: GustProfile, alt_m: f64, v: f64, vb: f64, vc: f64, vd: f64) -> f64 {
+pub fn ude_ms(profile: GustProfile, alt_m: f64, v: f64, vb: f64, vc: f64, vd: f64) -> f64 {
     match profile {
         GustProfile::Far => {
             // Altitude factor: 1 at or below 20,000 ft, falling to 38/66 at 50,000 ft.
@@ -369,7 +369,7 @@ pub(crate) fn ude_ms(profile: GustProfile, alt_m: f64, v: f64, vb: f64, vc: f64,
 
 impl LoadsSpec {
     /// Gust velocity (m/s) at equivalent airspeed `v` for this spec's profile.
-    pub(crate) fn ude(&self, v: f64, vb: f64, vc: f64, vd: f64) -> f64 {
+    pub fn ude(&self, v: f64, vb: f64, vc: f64, vd: f64) -> f64 {
         match self.gust {
             GustProfile::Far25 | GustProfile::Far25Envelope => far25_ude_ms(self, v, vc, vd),
             GustProfile::Far25Continuous => far25_sigma_ms(self, v, vc, vd),
@@ -378,7 +378,7 @@ impl LoadsSpec {
     }
 
     /// Context for [`LoadsSpec::gust_dn`] (integrates the turbulence response once).
-    pub(crate) fn gust_ctx(&self, kg: f64, a: f64, ws: f64) -> GustCtx {
+    pub fn gust_ctx(&self, kg: f64, a: f64, ws: f64) -> GustCtx {
         let a1 = matches!(
             self.gust,
             GustProfile::Far25Continuous | GustProfile::Far25Envelope
@@ -393,7 +393,7 @@ impl LoadsSpec {
     /// Positive gust load factor increment at equivalent airspeed `v`. Discrete profiles:
     /// `Kg rho0 Ude V a / (2 W/S)`; continuous turbulence: `A U_sigma` with `A = a1 V_TAS`
     /// (25.341(b)(1)).
-    pub(crate) fn gust_dn(&self, v: f64, vb: f64, vc: f64, vd: f64, c: &GustCtx) -> f64 {
+    pub fn gust_dn(&self, v: f64, vb: f64, vc: f64, vd: f64, c: &GustCtx) -> f64 {
         let discrete = |u: f64| c.kg * RHO0 * u * v * c.a / (2.0 * c.ws);
         let turb = || {
             let rho = isa(self.gust_altitude_m).density;
