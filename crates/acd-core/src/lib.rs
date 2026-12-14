@@ -4,10 +4,11 @@ pub use acd_rotor::{
     ndarc_weights, rotor_requirements, rotorcraft, rotorcraft_ext, rotorcraft_oml,
 };
 pub use acd_structures::{aeroelastics, loads, structures};
+pub use acd_units as units;
+pub use acd_vehicle::{balance, landing_gear, materials, solar, stability, supersonic};
 
 pub mod aero_buildup;
 pub mod aero_cfd;
-pub mod balance;
 pub mod carrier;
 pub mod checks;
 pub mod compliance;
@@ -27,11 +28,9 @@ pub mod family;
 pub mod high_lift;
 pub mod infeasible;
 pub mod ir_signature;
-pub mod landing_gear;
 pub mod layout;
 pub mod learn;
 pub mod library;
-pub mod materials;
 pub mod methods;
 pub mod mission;
 pub mod multimission;
@@ -45,18 +44,14 @@ pub mod qfd;
 pub mod report;
 pub mod requirements;
 pub mod sizing;
-pub mod solar;
 pub mod solve;
-pub mod stability;
 pub mod stores;
 pub mod structures_weight;
 pub mod subsystems;
-pub mod supersonic;
 pub mod survivability;
 pub mod symbols;
 pub mod technology;
 pub mod trade;
-pub mod units;
 pub mod weights;
 
 pub use methods::Method;

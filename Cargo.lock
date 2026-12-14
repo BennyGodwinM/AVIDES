@@ -61,6 +61,8 @@ dependencies = [
  "acd-requirements",
  "acd-rotor",
  "acd-structures",
+ "acd-units",
+ "acd-vehicle",
  "proptest",
  "rayon",
  "serde",
@@ -244,6 +246,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acd-units"
+version = "0.6.5"
+dependencies = [
+ "serde",
+ "thiserror 1.0.69",
+]
+
+[[package]]
 name = "acd-update"
 version = "0.6.5"
 dependencies = [
@@ -260,6 +270,19 @@ dependencies = [
  "acd-core",
  "rayon",
  "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "acd-vehicle"
+version = "0.6.5"
+dependencies = [
+ "acd-atmosphere",
+ "acd-structures",
+ "acd-units",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
  "toml",
 ]
 

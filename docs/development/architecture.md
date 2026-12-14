@@ -23,3 +23,7 @@ moved down first.
 `acd-structures` is the second: `structures`, `loads` and `aeroelastics` (the report-level structures first looks), which
 depend only on the atmosphere. `structures_weight` stays in `acd-core` because it reads the project. Items that
 were crate-private in `loads` became public so `acd-core` can call them across the crate boundary.
+
+`acd-units` (unit parsing and display) and `acd-vehicle` (balance, stability, supersonic, solar, landing gear and
+materials) are the third and fourth. `acd-vehicle` depends on `acd-atmosphere`, `acd-units` and `acd-structures`;
+`acd-core` re-exports everything, so `acd_core::units`, `acd_core::balance` and the rest are unchanged.
