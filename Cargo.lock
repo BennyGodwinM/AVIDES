@@ -22,6 +22,7 @@ checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 name = "acd"
 version = "0.6.5"
 dependencies = [
+ "acd-airfoil",
  "acd-core",
  "acd-fleet",
  "acd-mdo",
@@ -38,6 +39,14 @@ dependencies = [
  "clap",
  "serde_json",
  "toml",
+]
+
+[[package]]
+name = "acd-airfoil"
+version = "0.6.5"
+dependencies = [
+ "acd-opt",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
