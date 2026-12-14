@@ -47,7 +47,7 @@ an error rather than panic; every example runs through the CLI to every report f
 
 ## Known gaps
 
-- Real-aircraft comparisons cover empty weight and jet-transport takeoff field length (below). Mission range, propeller aircraft and fighters are still to add; the published data in the book library does not support them, so they need public sources (type certificate data sheets, flight manuals).
+- Real-aircraft comparisons cover empty weight, jet-transport takeoff field length and propeller-airplane takeoff (below). Fighters and mission range are not covered: fighter takeoff distances and mission range inputs (cruise fuel flow, reserves, L/D) are not published in primary public sources in a form that supports a cited check, so none is claimed.
 - No lapse model for older low-bypass commercial turbofans (JT8D: 737-200, DC-9, MD-80). They are excluded from the takeoff comparison.
 - Component weights for unconventional layouts are placeholders.
 - External-tool results are verified for AVL and XFOIL only; see [tools status](tools-status.md).
@@ -107,3 +107,26 @@ because its published figure applies to a lighter weight than MTOW; that is a hy
 low-bypass turbofan aircraft (737-200, DC-9-30, MD-80 series) are left out because the engine has no lapse model
 for them. The data file has a few slips of its own (for example identical initial-service dates across the 737
 family), so only its weight, geometry and performance rows are used.
+
+## Real aircraft: propeller airplane takeoff
+
+`crates/acd-validation/tests/propeller_takeoff.rs` compares the engine's takeoff-roll model (Mattingly Case 6,
+with the obstacle option) with manufacturer figures for two propeller airplanes. Sources: the Cessna 172S Skyhawk SP
+Quick Reference Handbook, "Performance - Standard Specifications"
+(<https://www.manualslib.com/manual/1253878/Cessna-172s.html?page=5>) and the Textron Aviation Skyhawk page
+(<https://cessna.txtav.com/en/piston/cessna-skyhawk>), which agree on takeoff weight 2550 lb, wing loading 14.7
+lb/ft², 180 hp, span 36 ft 1 in, stall 48 KIAS flaps up, ground roll 960 ft and 1630 ft over a 50 ft obstacle (sea
+level, standard day); and the Textron Caravan page (<https://cessna.txtav.com/en/turboprop/caravan>): 8000 lb, 675 shp,
+279 ft², span 52 ft 1 in, stall 61 kcas, ground roll 1160 ft, takeoff distance 2055 ft. The Caravan page does not
+state the obstacle height of its second figure; 50 ft is assumed.
+
+Assumptions, not tuned to the result: mu 0.04, liftoff at 1.2 Vs, 3 s rotation, propeller efficiency 0.6, e = 0.75,
+CLmax from the published stall speed, CD0 0.030 for the 172 and 0.033 for the larger strut-braced Caravan.
+
+| Aircraft | Ground roll published (ft) | predicted (ft) | Residual | Over obstacle published (ft) | predicted (ft) | Residual |
+|---|---|---|---|---|---|---|
+| Cessna 172S Skyhawk SP (IO-360-L2A, 180 hp) | 960 | 830 | -13.5% | 1630 | 1267 | -22.3% |
+| Cessna Caravan (PT6A-114A, 675 shp) | 1160 | 1292 | +11.3% | 2055 | 1848 | -10.1% |
+
+The model is optimistic for the 172 (published handbook figures include conservative technique margins) and within
+about 11 percent for the Caravan ground roll. Both are inside the 30 percent band the test enforces.
