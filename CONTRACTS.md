@@ -1,8 +1,8 @@
 # Contracts and requirements
 
-Generated 2026-12-13 (America/Los_Angeles) by `tools/contracts/gen.py`; machine-readable twin: [`contracts.yaml`](contracts.yaml). Edit rationale in `tools/contracts/curated.yaml`, not here. Target: finish by 2027-01-31.
+Generated 2026-12-14 (America/Los_Angeles) by `tools/contracts/gen.py`; machine-readable twin: [`contracts.yaml`](contracts.yaml). Edit rationale in `tools/contracts/curated.yaml`, not here. Target: finish by 2027-01-31.
 
-Status counts: complete 61, dropped 1, in progress 22, planned 29
+Status counts: complete 75, dropped 1, in progress 16, planned 27
 
 Priority: P0 blocks v1.0.0 / must happen first, P1 needed for the next release or overdue, P2 planned this cycle, P3 queued, P4 later.
 
@@ -39,9 +39,9 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | Milestone | Due | Open | Closed |
 |---|---|---|---|
 | v0.6.0 External tools, CFD and rotorcraft | 2026-12-27 | 8 | 0 |
-| v0.7.0 | 2027-01-03 | 9 | 1 |
-| v0.8.0 | 2027-01-17 | 12 | 4 |
-| v0.9.0 | 2027-01-29 | 9 | 0 |
+| v0.7.0 | 2027-01-03 | 4 | 6 |
+| v0.8.0 | 2027-01-17 | 7 | 9 |
+| v0.9.0 | 2027-01-29 | 5 | 4 |
 | v1.0.0 Release and docs | 2027-01-31 | 2 | 4 |
 | v0.1.0 Constraint diagram MVP | - | 1 | 16 |
 | v0.2.0 Methods and mil-spec library | - | 0 | 14 |
@@ -51,7 +51,7 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | Later: Commercial certification | - | 2 | 0 |
 | Queued (after the current scope lands) | - | 0 | 0 |
 
-## In progress (22)
+## In progress (16)
 
 | ID | Title | Area | Pri | Milestone | Issues / PRs | Source | Why |
 |---|---|---|---|---|---|---|---|
@@ -65,20 +65,14 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | CON-003 | Design-level static stability (neutral point, static margin, tail volumes, derivatives via AVL/VSPAERO) | stability | P1 | v0.6.0 External tools, CFD and rotorcraft | #127, #120 | Benny, 2026-12-12 9:20 PM PT ('more info for stability') | Partly re-opens the cancelled CON-002: only design-level static stability, not simulation or dynamics. |
 | REQ-122 | Design to OML: export outer mold line geometry from a sized design | integrations | P1 | v0.6.0 External tools, CFD and rotorcraft | #122, #275, #296 | Benny 2026-12-12 9:20-9:35 PM PT scope and tool approvals | Turn the sizing result into an outer mold line (wing, fuselage, tail surfaces) exportable to CAD and the meshing and CFD tools (STEP, STL, OpenVSP .vsp3), with the geometry variables the MDO already uses. |
 | REQ-038 | Performance benchmarks and multi-threading audit | general | P1 | v1.0.0 Release and docs | #38, #51, #58 | Benny's requirements interview and roadmap, 2026-12-10/11 | Criterion benchmarks for solve/surface, profiling of UI latency while dragging sliders, and a budget enforced in CI. |
-| REQ-189 | Weight and balance envelope (loading diagram, CG limits) | weights | P2 | v0.7.0 | #189, #275 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Loading diagrams, CG limits and the potato curve from the component buildup. Overlaps the OML track (#122); coordinate with that thread. |
-| REQ-192 | Performance charts: payload-range, Ps and energy-maneuverability maps, turn-rate envelopes | general | P2 | v0.7.0 | #192, #290 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Standard design deliverables computed from the sized design: payload-range diagram, specific excess power (Ps) and energy-maneuverability maps, sustained and instantaneous turn-rate envelopes, shown in the UI and the reports. Design-level only. |
-| REQ-209 | Requirements trades: cost in weight of +range, +Mach and other requirement changes | ui | P2 | v0.7.0 | #209, #295 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Automatic requirement sweeps: what +100 nm range or +0.1 Mach costs in takeoff weight, thrust and cost, run across the requirement set and shown as sensitivity tables and charts. |
-| REQ-211 | Technology factors and weight growth margins | weights | P2 | v0.7.0 | #211, #277 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | TRL-based technology factors (composites, engines) and weight growth allowances by design phase, applied in the component weight buildup and visible in the report. |
+| REQ-174 | ML surrogate library for expensive analyses | general | P2 | v0.7.0 | #174, #404 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | A reusable surrogate-model layer (Gaussian process, polynomial and neural options) trained on DOE runs of CFD or structural tools and used by the optimizer, with validation metrics and out-of-range warnings. Builds on the SU2 response surface. |
+| REQ-194 | End-to-end benchmarks: redesign 5 to 10 real aircraft from their requirements | ui | P2 | v0.7.0 | #194, #411 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Redesign 5 to 10 real aircraft (mix of GA, transport, fighter, UAV) from their published requirements and compare weights, wing area, thrust and OML against the real aircraft; report errors in the user guide and as regression tests. Extends the validation suite (#37). |
 | CON-006 | Platforms: Windows first, macOS native added, browser (WASM) and iPad later | platforms | P2 | v0.8.0 | #131, #133, #140, #143, #156, #252 | Benny 2026-12-10 (Windows only), 2026-12-12 9:33 PM PT (Mac), 2026-12-12 evening (browser, iPad) | Windows only was the first decision; Benny later asked for Mac native and an iPad option. Mac signing, TestFlight and hands-on tests wait until Benny has a Mac in January; the iPad needs an Apple Developer account (not bought). |
 | REQ-176 | Supersonic tier: area ruling and wave-drag optimization | mdo | P2 | v0.8.0 | #176, #336 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Supersonic sizing tier for fighters: Sears-Haack and area-rule checks, wave-drag buildup and optimization of fuselage and wing volume distribution, hooked into the constraint diagram and MDO. |
-| REQ-177 | Solar and HALE UAV energy-balance sizing | general | P2 | v0.8.0 | #177, #313 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Energy-balance sizing for solar and HALE UAVs: panel area and efficiency, battery or fuel-cell mass, day-night closure, latitude and season, as a constraint and mission option in sizing and MDO. |
-| REQ-186 | Control surface sizing (aileron, elevator, rudder) | general | P2 | v0.8.0 | #186, #291 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Static sizing of ailerons, elevator and rudder for engine-out, crosswind and rotation. Static only, in line with #127; no flight simulation. |
-| REQ-190 | Landing gear checks (tip-over, clearance, flotation, runway loading) | general | P2 | v0.8.0 | #190, #296 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Tip-over, ground clearance, flotation (ACN/PCN style) and runway loading checks on the sized layout. Overlaps the OML track (#122). |
-| REQ-210 | Multi-mission design (ferry, strike, training in one aircraft) | general | P2 | v0.8.0 | #210, #311 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Optimize one aircraft against several missions at once, with per-mission buildups and the driving mission highlighted. |
 | REQ-039 | FAR/CS Part 23 requirement set | specs | P4 | Later: Commercial certification | #39, #99, #100 | Benny's requirements interview and roadmap, 2026-12-10/11 | Commercial light aircraft constraint cases (climb gradients, stall, takeoff/landing field lengths). |
 | REQ-040 | FAR/CS Part 25 requirement set | specs | P4 | Later: Commercial certification | #40, #99, #100 | Benny's requirements interview and roadmap, 2026-12-10/11 | Transport category: OEI second-segment climb, balanced field length, approach climb, landing field length. |
 
-## Planned (29)
+## Planned (27)
 
 | ID | Title | Area | Pri | Milestone | Issues / PRs | Source | Why |
 |---|---|---|---|---|---|---|---|
@@ -90,27 +84,25 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | REQ-127 | Design-level static stability (neutral point, static margin, tail volume, trim checks) | methods | P1 | v0.6.0 External tools, CFD and rotorcraft | #127 | Benny 2026-12-12 9:20-9:35 PM PT scope and tool approvals | Benny asked for more stability information (2026-12-13), which re-opens design-level static stability. Scope: neutral point and static margin, tail volume coefficients, trim at sizing conditions, and stability derivatives from AVL or OpenVSP where installed, shown in the buildup report and as optional MDO constraints. Out of scope: flight simulation and dynamic flight-dynamics models. Related: #120. |
 | REQ-195 | Learn tab and "Explain this design" assistant | ui | P1 | v0.6.0 External tools, CFD and rotorcraft | #195 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | In-app Learn tab (guided explanations of the methods, with citations) and an "Explain this design" assistant that walks through why the sized design looks the way it does, which constraints drive it and what to change. PRs 170 and 180 from the compliance thread. Keeps the in-app help current with the user guide (#132). |
 | REQ-132 | Keep the user guide, in-app help and README current for v1.0.0 | ui | P1 | v1.0.0 Release and docs | #132 | Benny 2026-12-12 9:20-9:35 PM PT scope and tool approvals | Benny wants the guides updated and up to date, with the project finished by the weekend of 19 to 20 Dec 2026. Every feature PR should update docs/ and the in-app help (RELEASING.md rule). Before v1.0.0: audit docs against the shipped features (auto-update, SU2/CFD, requirements, layouts, reports), rebuild the site and PDF, and check the Pages deploy and release PDF asset. |
+| REQ-393 | Add a textbook verification: Raymer Ch. 5 worked example | general | P2 | unscheduled | #393 | Derived need | Pick a numeric worked example from a cited textbook, add a test under crates/acd-validation/tests asserting the book's intermediate values and tolerance, and note the page. See docs/about/validation.md. |
+| REQ-394 | Add a bundled example project for a light turboprop | general | P2 | unscheduled | #394 | Derived need | Add examples/<name>.toml with sourced numbers, regenerate golden fixtures with python python/tools/update_golden.py, and add a docs example page. |
+| REQ-395 | Add a new constraint kind with citation | general | P2 | unscheduled | #395 | Derived need | Add a constraint (for example a service-ceiling variant) in crates/acd-core/src/constraints.rs, mirror it in python/acd_mdo/physics.py, add a test and a doc entry citing the source page. |
+| REQ-396 | Improve an infeasibility message | general | P2 | unscheduled | #396 | Derived need | Find a project-file or solver error that does not say what to change, and make it name the field and a suggested fix. Add a test. |
+| REQ-397 | Proofread a user-guide page against its cited source | ui | P2 | unscheduled | #397 | Derived need | Check one theory page's equations and page references against the textbook and fix any mistake. |
+| REQ-409 | Add a lapse model for older low-bypass commercial turbofans (JT8D class) | general | P2 | unscheduled | #409 | Derived need | Found by the civil-jet takeoff validation: the 737-200, DC-9-30 and MD-80 series cannot be compared because the engine has no thrust-lapse model for low-bypass commercial turbofans (the existing low-bypass models are mixed-flow military engines). See docs/about/validation.md. Source for the data: Civil Jet Aircraft Design, Appendix Data A. |
 | REQ-173 | Import OpenVSP, AVL and XFLR5 models | integrations | P2 | v0.7.0 | #173 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Import geometry and mass data from OpenVSP (.vsp3), AVL (.avl) and XFLR5 files into a project, so existing models seed the sizing and layout. Related: #120, #122. |
-| REQ-174 | ML surrogate library for expensive analyses | general | P2 | v0.7.0 | #174 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | A reusable surrogate-model layer (Gaussian process, polynomial and neural options) trained on DOE runs of CFD or structural tools and used by the optimizer, with validation metrics and out-of-range warnings. Builds on the SU2 response surface. |
-| REQ-193 | CPACS export and import (DLR aircraft data standard) | general | P2 | v0.7.0 | #193 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Export and import CPACS so designs move to and from other MDO tools. Start with geometry, mass and mission data; relates to the OML track (#122) and model import (#173). |
-| REQ-194 | End-to-end benchmarks: redesign 5 to 10 real aircraft from their requirements | ui | P2 | v0.7.0 | #194 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Redesign 5 to 10 real aircraft (mix of GA, transport, fighter, UAV) from their published requirements and compare weights, wing area, thrust and OML against the real aircraft; report errors in the user guide and as regression tests. Extends the validation suite (#37). |
 | REQ-198 | NASA Aviary: cross-check and integration | integrations | P2 | v0.7.0 | #198 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Run Aviary (OpenMDAO-based sizing and mission analysis, legacy FLOPS/GASP methods) as a cross-check against the built-in sizing and as an optional engine. Licence believed Apache-2.0. |
 | REQ-172 | Aeroelastics first look (flutter, divergence, aileron reversal estimates) | general | P2 | v0.8.0 | #172 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Design-level aeroelastic screening on the sized wing: divergence speed, aileron reversal and a flutter margin estimate, with optional ASWING and MYSTRAN hooks for higher fidelity. Estimates only; no aeroservoelastic simulation. |
 | REQ-187 | Propeller and rotor blade design (blade element) | rotorcraft | P2 | v0.8.0 | #187 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Blade-element design of chord and twist, with efficiency fed back into sizing. Overlaps the rotorcraft track (#124); coordinate with that thread. |
-| REQ-191 | Design-space views and a decision log | general | P2 | v0.8.0 | #191 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Parallel coordinates and trade views over the design space, plus a decision log recording why each choice was made, exported with the report. |
 | REQ-200 | TiGL and TiXI: CPACS geometry kernel for exact STEP and IGES OML | integrations | P2 | v0.8.0 | #200 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Use DLR's TiGL and TiXI with CPACS (#193) to produce exact STEP and IGES OMLs from a sized design. Licence believed Apache-2.0 (TiGL) and BSD (TiXI). Related: #122. |
 | REQ-201 | CadQuery and OpenCASCADE OML kernel | integrations | P2 | v0.8.0 | #201 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Robust B-rep OML geometry through CadQuery/OpenCASCADE so STEP files open cleanly in any CAD tool. CadQuery believed Apache-2.0; OpenCASCADE is LGPL with an exception. Related: #122. |
 | REQ-202 | OpenFOAM RANS path as a second CFD tool | integrations | P2 | v0.8.0 | #202 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Viscous RANS CFD through OpenFOAM, complementing SU2 Euler runs, feeding the same [aero_cfd] polar. GPL: run as a separate program. Related: #126. |
 | REQ-205 | QBlade or a BEMT library for blade design | integrations | P2 | v0.8.0 | #205 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Feed blade-element design (#187) with QBlade (GPL, separate program) or a permissive BEMT library such as CCBlade (Apache-2.0, part of WISDEM). |
 | REQ-175 | Cloud sync of projects and settings across devices | general | P3 | v0.9.0 | #175 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Optional sync of projects, presets and settings across the user's devices (Windows, macOS, iPad). Opt-in, free to use, no account needed for local-only use; design the storage choice first. |
-| REQ-178 | Aircraft families: shared-wing and stretch variants | specs | P3 | v0.9.0 | #178 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Size a family of variants together (stretches, shared wing, common engines) with commonality constraints and a per-variant buildup and cost comparison. |
 | REQ-188 | Airfoil design and optimization (constrained inverse design) | mdo | P3 | v0.9.0 | #188 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Constrained inverse airfoil design using the Campbell NASA method already in the book library, with XFOIL polars where installed (#120). |
 | REQ-199 | RCAIDE (formerly SUAVE): multi-fidelity conceptual design hook | integrations | P3 | v0.9.0 | #199 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Optional hook to RCAIDE for multi-fidelity conceptual design, strongest for eVTOL and electric aircraft. Licence believed MIT. Related: #124. |
 | REQ-203 | Code_Aster and pyNastran: FEA and Nastran deck I/O | integrations | P3 | v0.9.0 | #203 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | FEA through Code_Aster beside MYSTRAN and CalculiX, and reading and writing Nastran decks with pyNastran. Code_Aster is GPL (separate program); pyNastran is BSD. |
 | REQ-204 | FLOWUnsteady: rotor-on-wing interaction for tiltrotors and eVTOL | integrations | P3 | v0.9.0 | #204 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Rotor and propeller wake interaction analysis through FLOWUnsteady, extending the DUST hook for rotor-on-wing effects. Licence believed MIT. Related: #124. |
-| REQ-213 | Electric and hybrid powertrain sizing | general | P3 | v0.9.0 | #213 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Motors, batteries, inverters and thermal management sized for electric and hybrid aircraft, beyond what OpenConcept covers. Related: #124, #177, #199. |
-| REQ-214 | Carrier and austere-field operations | general | P3 | v0.9.0 | #214 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Catapult launch (the Raymer catapult constraint is still unbuilt), arrested landing and unprepared-runway flotation as constraint types. Related: #190. |
-| REQ-215 | IR signature first look | general | P3 | v0.9.0 | #215 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | First-look infrared signature estimate from the engine and airframe, alongside any RCS work. |
 
 ## Dropped or descoped (1)
 
@@ -118,7 +110,7 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 |---|---|---|---|---|---|---|---|
 | CON-002 | Flight dynamics and trim simulation | scope | done | none |  | Benny, 2026-12-10 22:50 PT | Originally planned as a fidelity tier after sizing (trim, MIL-STD-1797). **Removed because:** Benny said to forget flight dynamics and keep the app to design only (sizing, constraint analysis, MDO). |
 
-## Complete (on main) (61)
+## Complete (on main) (75)
 
 | ID | Title | Area | Pri | Milestone | Issues / PRs | Source | Why |
 |---|---|---|---|---|---|---|---|
@@ -175,10 +167,24 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | REQ-043 | Layouts: joined wing and box wing | layouts | done | v0.5.0 Unconventional layouts | #43, #69 | Benny's requirements interview and roadmap, 2026-12-10/11 | Induced-drag and structural-weight models for closed and joined lifting systems. |
 | REQ-044 | Layouts: STOL / powered-lift and distributed propulsion | layouts | done | v0.5.0 Unconventional layouts | #44, #1 | Benny's requirements interview and roadmap, 2026-12-10/11 | Blown-lift CLmax, propulsion-airframe integration and field-length constraints. |
 | REQ-185 | High-lift system design and CLmax buildup | ui | done | v0.7.0 | #185, #357 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Choose flap and slat types and build up CLmax and the takeoff and landing drag increments instead of assuming CLmax; feeds the constraint diagram. |
+| REQ-189 | Weight and balance envelope (loading diagram, CG limits) | weights | done | v0.7.0 | #189, #275 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Loading diagrams, CG limits and the potato curve from the component buildup. Overlaps the OML track (#122); coordinate with that thread. |
+| REQ-192 | Performance charts: payload-range, Ps and energy-maneuverability maps, turn-rate envelopes | general | done | v0.7.0 | #192, #290 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Standard design deliverables computed from the sized design: payload-range diagram, specific excess power (Ps) and energy-maneuverability maps, sustained and instantaneous turn-rate envelopes, shown in the UI and the reports. Design-level only. |
+| REQ-193 | CPACS export and import (DLR aircraft data standard) | general | done | v0.7.0 | #193 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Export and import CPACS so designs move to and from other MDO tools. Start with geometry, mass and mission data; relates to the OML track (#122) and model import (#173). |
+| REQ-209 | Requirements trades: cost in weight of +range, +Mach and other requirement changes | ui | done | v0.7.0 | #209, #295 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Automatic requirement sweeps: what +100 nm range or +0.1 Mach costs in takeoff weight, thrust and cost, run across the requirement set and shown as sensitivity tables and charts. |
+| REQ-211 | Technology factors and weight growth margins | weights | done | v0.7.0 | #211, #277 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | TRL-based technology factors (composites, engines) and weight growth allowances by design phase, applied in the component weight buildup and visible in the report. |
+| REQ-177 | Solar and HALE UAV energy-balance sizing | general | done | v0.8.0 | #177, #313 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Energy-balance sizing for solar and HALE UAVs: panel area and efficiency, battery or fuel-cell mass, day-night closure, latitude and season, as a constraint and mission option in sizing and MDO. |
 | REQ-179 | Materials trades: metal versus composite weight effects | weights | done | v0.8.0 | #179, #354 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Trade study of structural materials (aluminum, titanium, carbon composite) on component weights and cost, using the Roskam and Raymer material factors, with a switch in the project file and a comparison table. |
 | REQ-182 | Concept generation and down-select (morphological matrix, Pugh, AHP) | general | done | v0.8.0 | #182, #335 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Front end of design: a morphological matrix that spawns configurations, then Pugh and AHP scoring to down-select before sizing (Ullman, Raymer ch. 2). |
 | REQ-184 | Requirements derivation: from CONOPS to quantified requirements (QFD) | ui | done | v0.8.0 | #184, #355 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Derive quantified requirements from a mission or CONOPS with QFD before the spec values are applied. Related: #125. |
+| REQ-186 | Control surface sizing (aileron, elevator, rudder) | general | done | v0.8.0 | #186, #291 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Static sizing of ailerons, elevator and rudder for engine-out, crosswind and rotation. Static only, in line with #127; no flight simulation. |
+| REQ-190 | Landing gear checks (tip-over, clearance, flotation, runway loading) | general | done | v0.8.0 | #190, #296 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Tip-over, ground clearance, flotation (ACN/PCN style) and runway loading checks on the sized layout. Overlaps the OML track (#122). |
+| REQ-191 | Design-space views and a decision log | general | done | v0.8.0 | #191, #387 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Parallel coordinates and trade views over the design space, plus a decision log recording why each choice was made, exported with the report. |
+| REQ-210 | Multi-mission design (ferry, strike, training in one aircraft) | general | done | v0.8.0 | #210, #311 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Optimize one aircraft against several missions at once, with per-mission buildups and the driving mission highlighted. |
 | REQ-212 | Engine catalog with rubber-engine scaling | general | done | v0.8.0 | #212, #278 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | A catalog of real engines matched to required thrust or power, with rubber-engine scaling around them. Use only data with a redistributable source. |
+| REQ-178 | Aircraft families: shared-wing and stretch variants | specs | done | v0.9.0 | #178, #372 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Size a family of variants together (stretches, shared wing, common engines) with commonality constraints and a per-variant buildup and cost comparison. |
+| REQ-213 | Electric and hybrid powertrain sizing | general | done | v0.9.0 | #213, #370 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Motors, batteries, inverters and thermal management sized for electric and hybrid aircraft, beyond what OpenConcept covers. Related: #124, #177, #199. |
+| REQ-214 | Carrier and austere-field operations | general | done | v0.9.0 | #214, #381 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Catapult launch (the Raymer catapult constraint is still unbuilt), arrested landing and unprepared-runway flotation as constraint types. Related: #190. |
+| REQ-215 | IR signature first look | general | done | v0.9.0 | #215, #380 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | First-look infrared signature estimate from the engine and airframe, alongside any RCS work. |
 | REQ-036 | User guide site and PDF manual | ui | done | v1.0.0 Release and docs | #36, #47 | Benny's requirements interview and roadmap, 2026-12-10/11 | Documentation site and downloadable PDF: install, tutorial, theory and equations, method references, CLI reference. |
 | REQ-037 | Validation suite against textbook worked examples | core | done | v1.0.0 Release and docs | #37, #51, #58, #78 | Benny's requirements interview and roadmap, 2026-12-10/11 | Regression tests reproducing worked examples from Raymer, Nicolai, Torenbeek, Mattingly and Roskam within stated tolerances. |
 | REQ-045 | Windows installer (MSI) with file associations and code signing | release | done | v1.0.0 Release and docs | #45, #48 | Benny's requirements interview and roadmap, 2026-12-10/11 | MSI installer (WiX or cargo-wix), .acd/.toml file association, Start menu entries, signed binaries. |
@@ -188,6 +194,28 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 
 Newest first. Every entry says why.
 
+- **2026-12-14** REQ-409: Added (planned, P2, unscheduled). _Why:_ Found by the civil-jet takeoff validation: the 737-200, DC-9-30 and MD-80 series cannot be compared because the engine has no thrust-lapse model for low-bypass commercial turbofans (the existing low-bypass models are mixed-flow military engines). See docs/about/validation.md. Source for the data: Ci
+- **2026-12-14** REQ-397: Added (planned, P2, unscheduled). _Why:_ Check one theory page's equations and page references against the textbook and fix any mistake.
+- **2026-12-14** REQ-396: Added (planned, P2, unscheduled). _Why:_ Find a project-file or solver error that does not say what to change, and make it name the field and a suggested fix. Add a test.
+- **2026-12-14** REQ-395: Added (planned, P2, unscheduled). _Why:_ Add a constraint (for example a service-ceiling variant) in crates/acd-core/src/constraints.rs, mirror it in python/acd_mdo/physics.py, add a test and a doc entry citing the source page.
+- **2026-12-14** REQ-394: Added (planned, P2, unscheduled). _Why:_ Add examples/<name>.toml with sourced numbers, regenerate golden fixtures with python python/tools/update_golden.py, and add a docs example page.
+- **2026-12-14** REQ-393: Added (planned, P2, unscheduled). _Why:_ Pick a numeric worked example from a cited textbook, add a test under crates/acd-validation/tests asserting the book's intermediate values and tolerance, and note the page. See docs/about/validation.md.
+- **2026-12-14** REQ-215: Status planned -> complete. _Why:_ GitHub state changed via PR #380; see linked issue/PRs.
+- **2026-12-14** REQ-214: Status planned -> complete. _Why:_ GitHub state changed via PR #381; see linked issue/PRs.
+- **2026-12-14** REQ-213: Status planned -> complete. _Why:_ GitHub state changed via PR #370; see linked issue/PRs.
+- **2026-12-14** REQ-211: Status in progress -> complete. _Why:_ GitHub state changed via PR #277; see linked issue/PRs.
+- **2026-12-14** REQ-210: Status in progress -> complete. _Why:_ GitHub state changed via PR #311; see linked issue/PRs.
+- **2026-12-14** REQ-209: Status in progress -> complete. _Why:_ GitHub state changed via PR #295; see linked issue/PRs.
+- **2026-12-14** REQ-194: Status planned -> in progress. _Why:_ GitHub state changed via PR #411; see linked issue/PRs.
+- **2026-12-14** REQ-193: Status planned -> complete. _Why:_ GitHub state changed; see linked issue/PRs.
+- **2026-12-14** REQ-192: Status in progress -> complete. _Why:_ GitHub state changed via PR #290; see linked issue/PRs.
+- **2026-12-14** REQ-191: Status planned -> complete. _Why:_ GitHub state changed via PR #387; see linked issue/PRs.
+- **2026-12-14** REQ-190: Status in progress -> complete. _Why:_ GitHub state changed via PR #296; see linked issue/PRs.
+- **2026-12-14** REQ-189: Status in progress -> complete. _Why:_ GitHub state changed via PR #275; see linked issue/PRs.
+- **2026-12-14** REQ-186: Status in progress -> complete. _Why:_ GitHub state changed via PR #291; see linked issue/PRs.
+- **2026-12-14** REQ-178: Status planned -> complete. _Why:_ GitHub state changed via PR #372; see linked issue/PRs.
+- **2026-12-14** REQ-177: Status in progress -> complete. _Why:_ GitHub state changed via PR #313; see linked issue/PRs.
+- **2026-12-14** REQ-174: Status planned -> in progress. _Why:_ GitHub state changed via PR #404; see linked issue/PRs.
 - **2026-12-13** REQ-212: Status planned -> complete. _Why:_ GitHub state changed via PR #278; see linked issue/PRs.
 - **2026-12-13** REQ-211: Status planned -> in progress. _Why:_ GitHub state changed via PR #277; see linked issue/PRs.
 - **2026-12-13** REQ-210: Status planned -> in progress. _Why:_ GitHub state changed via PR #311; see linked issue/PRs.
