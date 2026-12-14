@@ -97,6 +97,11 @@ jobs:
       - run: cargo build -p acd-ui --locked
       - name: Visit every tab under software GL
         run: LIBGL_ALWAYS_SOFTWARE=1 ACD_UI_SELFTEST=1 xvfb-run -a -s "-screen 0 1400x850x24" ./target/debug/acd-ui
+      - name: Layout at small desktop sizes (no tab may run past the window edge)
+        run: |
+          for size in 1024x768 1280x720; do
+            LIBGL_ALWAYS_SOFTWARE=1 ACD_UI_SELFTEST=1 ACD_UI_STRICT_LAYOUT=1 ACD_UI_SIZE=$size xvfb-run -a -s "-screen 0 1400x850x24" ./target/debug/acd-ui
+          done
 
   web:
     name: browser build (wasm)

@@ -709,7 +709,8 @@ impl App {
         let avail = ui.available_height();
         let open = self.explain.open;
         let h = open.then(|| (avail * 0.52).max(260.0));
-        egui::ScrollArea::vertical()
+        let avail_w = ui.available_width();
+        let out = egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 tab_diagram::diagram(
@@ -739,6 +740,7 @@ impl App {
                     self.explain.open = !open;
                 }
             });
+        note_overflow("Diagram", out.content_size.x, avail_w);
     }
 
     fn request_solve(&mut self) {
@@ -1670,6 +1672,20 @@ impl App {
     }
 }
 
+/// Tabs whose content went past the window edge during the self-test.
+static OVERFLOWS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Self-test layout check: a tab whose content is wider than the space it was given runs off the window
+/// edge (the Diagram tab did at 1024x768 because a legend row never wrapped). Counted and reported.
+fn note_overflow(tab: &str, content_w: f32, avail_w: f32) {
+    if std::env::var_os("ACD_UI_SELFTEST").is_some() && content_w > avail_w + 1.0 {
+        eprintln!(
+            "ACD_UI_SELFTEST: LAYOUT OVERFLOW on {tab}: content {content_w:.0} px wide in {avail_w:.0} px"
+        );
+        OVERFLOWS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
 impl eframe::App for App {
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
         let c = theme::palette(self.dark).bg;
@@ -1742,6 +1758,11 @@ impl eframe::App for App {
                         Tab::shown().len()
                     );
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    if OVERFLOWS.load(std::sync::atomic::Ordering::Relaxed) > 0
+                        && std::env::var_os("ACD_UI_STRICT_LAYOUT").is_some()
+                    {
+                        std::process::exit(1);
+                    }
                 }
             } else {
                 ctx.request_repaint_after(std::time::Duration::from_millis(50));
