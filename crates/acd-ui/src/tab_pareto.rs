@@ -226,7 +226,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         ui.label("Waiting for the first solve.");
         return;
     };
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         crate::controls::segmented(
             ui,
             &mut state.view,
@@ -270,6 +270,9 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         }
     });
     ui.horizontal_wrapped(|ui| {
+        // A slider with a text label is its own nested row and never wraps, so size the tracks to fit.
+        let n = state.objectives.len().max(1) as f32;
+        ui.spacing_mut().slider_width = (ui.available_width() / n - 230.0).clamp(40.0, 100.0);
         for (j, m) in state.objectives.clone().iter().enumerate() {
             ui.add(
                 egui::Slider::new(&mut state.weights[j], 0.0..=1.0)
@@ -278,7 +281,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             );
         }
     });
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         run |= ui
             .add_enabled(
                 !state.running || stale,
@@ -327,7 +330,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     }
     let k = c.result.objectives.len();
     if k == 3 {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let names: Vec<String> = c
                 .result
                 .objectives
@@ -399,7 +402,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     ui.columns(2, |cols| {
         // Plot.
         let ui = &mut cols[0];
-        ui.set_min_width(480.0);
+        ui.set_min_width(480.0_f32.min(ui.available_width()));
         let mut line: Vec<[f64; 2]> = pts.clone();
         if k == 2 {
             line.sort_by(|a, b| a[0].total_cmp(&b[0]));
@@ -537,7 +540,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                     "Best weighted-sum design (click the plot to select)"
                 }
             };
-            ui.label(RichText::new(label).strong());
+            ui.add(egui::Label::new(RichText::new(label).strong()).wrap());
             point_table(ui, &c.result.front[shown], sol, ctx, c, shown);
             if let (Some(h), true) = (hovered, picked.is_none()) {
                 ui.add_space(4.0);
@@ -721,11 +724,7 @@ fn point_table(
                     "{} of {}{}",
                     idx + 1,
                     c.result.front.len(),
-                    if cd.on_boundary {
-                        " (on constraint boundary)"
-                    } else {
-                        ""
-                    }
+                    if cd.on_boundary { " (on boundary)" } else { "" }
                 ),
             );
             row("Wing loading W/S".into(), u.fmt(Dim::WingLoading, cd.ws));
