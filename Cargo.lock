@@ -39,6 +39,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "acd-atmosphere"
+version = "0.6.4"
+
+[[package]]
 name = "acd-bench"
 version = "0.6.4"
 dependencies = [
@@ -52,7 +56,9 @@ dependencies = [
 name = "acd-core"
 version = "0.6.4"
 dependencies = [
+ "acd-atmosphere",
  "acd-requirements",
+ "acd-rotor",
  "proptest",
  "rayon",
  "serde",
@@ -144,6 +150,17 @@ version = "0.6.4"
 dependencies = [
  "acd-core",
  "serde",
+ "thiserror 1.0.69",
+ "toml",
+]
+
+[[package]]
+name = "acd-rotor"
+version = "0.6.4"
+dependencies = [
+ "acd-atmosphere",
+ "serde",
+ "serde_json",
  "thiserror 1.0.69",
  "toml",
 ]

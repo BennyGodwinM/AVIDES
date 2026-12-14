@@ -1,0 +1,6 @@
+[package]
+name = "acd-atmosphere"
+description = "International Standard Atmosphere with temperature offset"
+version.workspace = true
+edition.workspace = true
+license.workspace = true

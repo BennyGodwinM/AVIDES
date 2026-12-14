@@ -1,8 +1,12 @@
 //! Aircraft constraint-diagram and sizing engine.
+pub use acd_atmosphere as atmosphere;
+pub use acd_rotor::{
+    ndarc_weights, rotor_requirements, rotorcraft, rotorcraft_ext, rotorcraft_oml,
+};
+
 pub mod aero_buildup;
 pub mod aero_cfd;
 pub mod aeroelastics;
-pub mod atmosphere;
 pub mod balance;
 pub mod carrier;
 pub mod checks;
@@ -32,7 +36,6 @@ pub mod materials;
 pub mod methods;
 pub mod mission;
 pub mod multimission;
-pub mod ndarc_weights;
 pub mod pareto;
 pub mod performance;
 pub mod powertrain;
@@ -42,10 +45,6 @@ pub mod propulsion_install;
 pub mod qfd;
 pub mod report;
 pub mod requirements;
-pub mod rotor_requirements;
-pub mod rotorcraft;
-pub mod rotorcraft_ext;
-pub mod rotorcraft_oml;
 pub mod sizing;
 pub mod solar;
 pub mod solve;

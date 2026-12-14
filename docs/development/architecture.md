@@ -11,3 +11,11 @@ still work; the groups are the planned boundaries for splitting the crate into d
 leaf domains first (rotorcraft, structures), so open feature branches keep merging cleanly.
 
 The source of truth for each method is listed on the [validation page](../about/validation.md).
+
+## First domain crates
+
+The rotorcraft domain is the pilot: `acd-rotor` holds `rotorcraft`, `rotorcraft_ext`, `rotorcraft_oml`,
+`rotor_requirements` and `ndarc_weights`, and `acd-atmosphere` holds the standard atmosphere they share. `acd-core`
+re-exports them (`acd_core::rotorcraft`, `acd_core::atmosphere`), so no caller changed. The pattern works for any
+domain that does not depend on `Project`; domains that do (weights, structures, loads) need their shared types
+moved down first.
