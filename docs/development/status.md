@@ -88,6 +88,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Solar and HALE energy balance (`[solar]`) | {bdg-info}`partial` report only; see [Solar](../workflow/solar.md) |
 | Vertical-lift tab in the app and blade-element rotor check (`acd vtol --bemt`) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
 | Learn tab (`acd learn`: textbook examples with live checks, guided tutorial) | {bdg-success}`available` |
+| Surrogate models from run tables (`acd surrogate fit` and `predict`: RBF and Kriging, cross-validation, sampling) | {bdg-info}`partial` CLI only; see [Surrogates](../surrogate.md) |
 | Design checks as optimizer constraints (`[mdo.check_constraints]`: carrier, stability, solar) | {bdg-info}`partial` off by default; see [Design checks](../workflow/design-checks.md) |
 | Design space and Decisions views in the Trade study tab | {bdg-success}`available` see [Decisions](../workflow/decisions.md) |
 | Real-aircraft empty-weight validation (Roskam Part I tables) | {bdg-info}`partial` five aircraft; see [Validation](../about/validation.md) |
