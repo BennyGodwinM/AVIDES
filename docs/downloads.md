@@ -13,6 +13,14 @@ so a PDF always matches the version it documents.
 To rebuild the LaTeX source yourself: `sphinx-build -b latex docs docs/_build/latex`, then `make -C docs/_build/latex`
 (needs XeLaTeX, `latexmk` and the TeX Gyre fonts). See [Building the guide](development/building-the-docs.md).
 
+## Windows
+
+Download `acd-<version>-windows-x64.msi` from the [releases page](https://github.com/BennyGodwinM/AVIDES/releases) and run it
+(administrator approval is asked once). It installs for all users into `C:\Program Files\AVIDES`, adds a Start menu
+folder and a **desktop shortcut** (both optional on the feature page), opens `.avides` files on double-click, and
+adds `acd` to the PATH. A newer MSI replaces the installed version; the in-app updater does the same with a
+UAC prompt. The portable zip needs no install and updates itself in place.
+
 ## macOS
 
 Download `acd-<version>-macos-arm64.dmg` (Apple silicon: M1 and later) or `acd-<version>-macos-x64.dmg`
