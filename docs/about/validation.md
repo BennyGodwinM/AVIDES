@@ -47,7 +47,8 @@ an error rather than panic; every example runs through the CLI to every report f
 
 ## Known gaps
 
-- Real-aircraft comparison covers statistical empty weight only (below). Mission range and takeoff comparisons against published aircraft are still to add.
+- Real-aircraft comparisons cover empty weight and jet-transport takeoff field length (below). Mission range, propeller aircraft and fighters are still to add; the published data in the book library does not support them, so they need public sources (type certificate data sheets, flight manuals).
+- No lapse model for older low-bypass commercial turbofans (JT8D: 737-200, DC-9, MD-80). They are excluded from the takeoff comparison.
 - Component weights for unconventional layouts are placeholders.
 - External-tool results are verified for AVL and XFOIL only; see [tools status](tools-status.md).
 
@@ -80,3 +81,29 @@ the external check. Types with no matching Roskam class in the app are compared 
 Reading: general aviation, the clean fighter and the transport land within about 10 percent. The external-load
 fighter row overpredicts because the statistical fraction assumes empty weight grows with takeoff weight, while
 external stores add weight without adding structure; size fighters on the clean takeoff weight or calibrate the model.
+
+## Real aircraft: takeoff field length of jet transports
+
+`crates/acd-validation/tests/civil_jet_takeoff.rs` runs the Torenbeek balanced-field relation (Eq. 9.11) for
+twin-engine jet transports with high-bypass turbofans and compares it with the published takeoff distance at ISA
+sea level. Source: Jenkinson, Simpkin and Rhodes, *Civil Jet Aircraft Design*, Appendix Data A (Tables 1, 2 and
+5), <https://booksite.elsevier.com/9780340741528/appendices/data-a/>: maximum takeoff weight, static thrust per
+engine, wing area, aspect ratio, CLmax (takeoff) and the takeoff distance. The same generic assumptions apply to
+every aircraft, with no per-aircraft tuning: CD0 0.021 plus 0.020 for flaps and gear, e = 0.80, run factor 0.85,
+V2 = 1.2 Vs, static thrust lapsed to V2 by the engine's high-bypass model.
+
+| Aircraft | Source table | MTOW (kg) | T/W (SL static) | W/S (N/m²) | Published (m) | Predicted (m) | Residual |
+|---|---|---|---|---|---|---|---|
+| Airbus A319-100 | 1 | 64000 | 0.318 | 5128 | 1750 | 1831 | +4.6% |
+| Airbus A320-200 | 1 | 73500 | 0.309 | 5889 | 2180 | 2169 | -0.5% |
+| Airbus A310-300 | 1 | 150000 | 0.314 | 6717 | 2290 | 2453 | +7.1% |
+| Airbus A300-600R | 1 | 170500 | 0.307 | 6431 | 2280 | 3519 | +54.3% |
+| Boeing 737-300 | 2 | 56470 | 0.321 | 6083 | 1939 | 2070 | +6.7% |
+| Boeing 737-400 | 2 | 62820 | 0.318 | 6767 | 2222 | 2315 | +4.2% |
+| Boeing 737-500 | 2 | 52390 | 0.320 | 5643 | 1832 | 1971 | +7.6% |
+
+Mean absolute residual 12.2 percent; without the A300-600R, 5.0 percent. The A300-600R is an outlier, possibly
+because its published figure applies to a lighter weight than MTOW; that is a hypothesis, not checked. Older
+low-bypass turbofan aircraft (737-200, DC-9-30, MD-80 series) are left out because the engine has no lapse model
+for them. The data file has a few slips of its own (for example identical initial-service dates across the 737
+family), so only its weight, geometry and performance rows are used.

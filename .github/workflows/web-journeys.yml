@@ -1,0 +1,57 @@
+name: Web journeys
+# Drives the browser (WASM) build like a user on iPad-sized viewports and fails on any panic,
+# frozen canvas or theme flip. Screenshots are uploaded for a human look. Not a required check yet.
+on:
+  pull_request:
+    paths: ["crates/**", "tools/web-journeys/**", "tools/build-web.sh", ".github/workflows/web-journeys.yml", "Cargo.lock"]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+concurrency:
+  group: web-journeys-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  journeys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/wasm-bindgen
+            ~/.cargo/registry
+            target
+          key: web-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - name: Build the browser app
+        run: |
+          rustup target add wasm32-unknown-unknown
+          WB=$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | grep version | cut -d'"' -f2)
+          wasm-bindgen --version 2>/dev/null | grep -q "$WB" || cargo install wasm-bindgen-cli --version "$WB" --locked --force
+          bash tools/build-web.sh web-dist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright
+          npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps ${{ matrix.engine }}
+      - name: Run the journeys
+        run: |
+          (cd web-dist && python3 -m http.server 8099 >/dev/null 2>&1 &)
+          sleep 1
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tools/web-journeys/journeys.mjs \
+            --url http://localhost:8099/ --out web-journeys-out --engine ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-journeys-${{ matrix.engine }}
+          path: web-journeys-out
