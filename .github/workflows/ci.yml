@@ -104,7 +104,7 @@ jobs:
             mkdir -p "shots-$size"
             LIBGL_ALWAYS_SOFTWARE=1 ACD_UI_SELFTEST=1 ACD_UI_STRICT_LAYOUT=1 ACD_UI_SIZE=$size ACD_UI_SHOT_DIR="shots-$size" \
               xvfb-run -a -s "-screen 0 1400x850x24" ./target/debug/acd-ui
-            python3 -I tools/qa/check_edge.py "shots-$size"
+            python3 tools/qa/check_edge.py "shots-$size"
           done
       - uses: actions/upload-artifact@v4
         if: failure()
