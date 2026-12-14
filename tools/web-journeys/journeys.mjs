@@ -14,7 +14,7 @@ const OUT = arg("out", "web-journeys-out");
 const ENGINE = arg("engine", "chromium");
 fs.mkdirSync(OUT, { recursive: true });
 
-const VIEWPORTS = {
+const VIEWPORTS = process.argv.includes("--theme-only") ? {} : {
   "ipad-portrait": [820, 1180], "ipad-landscape": [1180, 820],
   "ipad-split-half": [507, 1180], "ipad-slide-over": [320, 1180], "desktop": [1440, 900],
 };
@@ -77,20 +77,25 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
     }
     await s.ctx.close();
   }
-  // 4. theme: colour scheme must follow the system consistently and not flip on reload.
+  // 4. theme: the browser app is dark Graphite by default whatever the system says, must not flip
+  // on the first tap (the first frame used to be light), and a choice made in the app survives a reload.
   for (const scheme of ["light", "dark"]) {
-    const vals = [];
     const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, colorScheme: scheme, hasTouch: true });
-    for (let i = 0; i < 3; i++) {
-      const page = await ctx.newPage();
-      await page.goto(URL_, { waitUntil: "load" }); await page.waitForTimeout(9000);
-      vals.push(await lum(page)); await page.close();
-    }
-    console.log("theme", scheme, "header luminance on 3 loads:", vals.map((v) => v.toFixed(0)).join(" "));
-    if (Math.max(...vals) - Math.min(...vals) > 25) fail(`theme flips between loads under system ${scheme}: ${vals}`);
-    const dark = scheme === "dark";
-    if (dark && vals[0] > 110) fail("system dark but app header is light");
-    if (!dark && vals[0] < 140) fail("system light but app header is dark");
+    const page = await ctx.newPage();
+    await page.goto(URL_, { waitUntil: "load" }); await page.waitForTimeout(9000);
+    const first = await lum(page);
+    await page.touchscreen.tap(700, 1000); await page.waitForTimeout(1500);
+    const afterTap = await lum(page);
+    console.log("theme system", scheme, "header luminance first frame / after tap:", first.toFixed(0), afterTap.toFixed(0));
+    if (first > 110) fail(`system ${scheme}: browser app does not start dark (luminance ${first})`);
+    if (Math.abs(first - afterTap) > 25) fail(`system ${scheme}: theme changed on first tap (${first} -> ${afterTap})`);
+    // flip with the sun/moon button, reload, expect the choice to stick
+    await page.touchscreen.tap(573, 30); await page.waitForTimeout(1500);
+    const flipped = await lum(page);
+    if (Math.abs(flipped - first) < 60) fail(`system ${scheme}: theme button did not change the theme (${first} -> ${flipped})`);
+    await page.reload({ waitUntil: "load" }); await page.waitForTimeout(9000);
+    const reloaded = await lum(page);
+    if (Math.abs(reloaded - flipped) > 25) fail(`system ${scheme}: chosen theme not kept after reload (${flipped} -> ${reloaded})`);
     await ctx.close();
   }
   await browser.close();

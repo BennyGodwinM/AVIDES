@@ -1677,6 +1677,13 @@ impl eframe::App for App {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // The first frames: egui applies the system theme's style over ours (the browser showed the
+        // light theme until the first tap), so re-apply ours and paint again.
+        static EARLY: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        if EARLY.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 4 {
+            theme::apply(ctx, self.dark);
+            ctx.request_repaint();
+        }
         if touch::note_input(ctx) {
             theme::apply(ctx, self.dark);
         }
