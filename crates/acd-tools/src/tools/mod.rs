@@ -1,6 +1,7 @@
 //! Per-tool deck generators and result parsers.
 
 pub mod aswing;
+pub mod aviary;
 pub mod avl;
 pub mod calculix;
 pub mod dust;

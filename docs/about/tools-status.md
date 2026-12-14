@@ -9,6 +9,7 @@ Each tool has a timeout (`timeout_s`, default 600 s) and can be cancelled; a fai
 | SU2, Gmsh | Bundled (optional feature) | Or point to your own | Each program's licence file sits beside its executable | Partly verified |
 | AVL, XFOIL | Bundled | Or point to your own | GPL v2 or later; sources are linked in `THIRD-PARTY-AVL-XFOIL.txt` | Verified against real runs |
 | OpenVSP | No | Yes | Own licence (NASA Open Source); not redistributed | Partly verified (script not run against the program) |
+| NASA Aviary | No | Yes (`pip install aviary`) | Apache-2.0 (aviary 1.0.1); not redistributed | Partly verified (ran once against Aviary 1.0.1) |
 | MYSTRAN, CalculiX | No | Yes | Own licences; not redistributed | Partly verified |
 | ASWING | No | Yes | Distributed by its author; not redistributed | Partly verified |
 | DUST, MBDyn | No | Yes | Own licences; not redistributed | Template deck only |

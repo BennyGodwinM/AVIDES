@@ -42,10 +42,11 @@ pub enum ToolId {
     Avl,
     Xfoil,
     Openvsp,
+    Aviary,
 }
 
 impl ToolId {
-    pub const ALL: [ToolId; 9] = [
+    pub const ALL: [ToolId; 10] = [
         ToolId::Aswing,
         ToolId::Dust,
         ToolId::Mbdyn,
@@ -55,6 +56,7 @@ impl ToolId {
         ToolId::Avl,
         ToolId::Xfoil,
         ToolId::Openvsp,
+        ToolId::Aviary,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -67,6 +69,7 @@ impl ToolId {
             ToolId::Avl => "avl",
             ToolId::Xfoil => "xfoil",
             ToolId::Openvsp => "openvsp",
+            ToolId::Aviary => "aviary",
         }
     }
 }
@@ -90,8 +93,9 @@ impl FromStr for ToolId {
             "avl" => Ok(ToolId::Avl),
             "xfoil" => Ok(ToolId::Xfoil),
             "openvsp" | "vsp" | "vspscript" => Ok(ToolId::Openvsp),
+            "aviary" => Ok(ToolId::Aviary),
             _ => Err(format!(
-                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp)"
+                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp, aviary)"
             )),
         }
     }
@@ -109,6 +113,7 @@ pub fn tool_for(id: ToolId) -> Box<dyn Tool> {
         ToolId::Avl => Box::new(tools::avl::Avl),
         ToolId::Xfoil => Box::new(tools::xfoil::Xfoil),
         ToolId::Openvsp => Box::new(tools::openvsp::OpenVsp),
+        ToolId::Aviary => Box::new(tools::aviary::Aviary),
     }
 }
 
@@ -158,11 +163,7 @@ pub fn run_blocking(
         return Err(ToolError::Disabled(id));
     }
     let t = tool_for(id);
-    let (_, exe) = tool::find_executable(
-        t.executable_names(),
-        cfg.path.as_deref(),
-        &tool::path_dirs(),
-    );
+    let (_, exe) = t.locate(cfg, &tool::path_dirs());
     let exe = exe.ok_or(ToolError::NotFound(id))?;
     let deck = match id {
         ToolId::Xfoil => t.build_deck_airfoil(model, cfg, &settings.airfoil)?,

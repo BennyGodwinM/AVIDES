@@ -57,6 +57,33 @@ pub struct AircraftModel {
     /// Dive speed VD (m/s EAS) for flutter/divergence decks; set by the caller, `None` otherwise.
     #[serde(default)]
     pub vd_eas_ms: Option<f64>,
+    /// Sizing-level mission and powerplant numbers; set by [`AircraftModel::from_project`]
+    /// (only the Aviary cross-check reads them).
+    #[serde(default)]
+    pub mission: Option<MissionSummary>,
+}
+
+/// What the AVIDES sizing says about the design mission, in SI units.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct MissionSummary {
+    /// Operating empty mass (kg) from the weight closure.
+    pub empty_mass_kg: f64,
+    /// Sea-level static thrust of the whole installation (N); `None` for propeller projects,
+    /// whose sizing axis is power.
+    pub thrust_n: Option<f64>,
+    /// Sum of the `cruise` segment ranges (m); `None` without a cruise segment.
+    pub range_m: Option<f64>,
+    /// Altitude of the longest cruise segment (m).
+    pub cruise_altitude_m: Option<f64>,
+    /// Mach number of the longest cruise segment.
+    pub cruise_mach: Option<f64>,
+    /// Sum over the cruise segments of range / true airspeed (s). Climb, descent and loiter
+    /// are fixed fuel fractions in the sizing and carry no time.
+    pub cruise_time_s: Option<f64>,
+    /// Fuel mass of the sized design including reserves (kg).
+    pub fuel_mass_kg: f64,
+    pub payload_mass_kg: f64,
+    pub propeller: bool,
 }
 
 /// One station of the half-wing beam reference line (y from the root).
@@ -152,6 +179,7 @@ impl AircraftModel {
             tail_taper: inp.tail_taper,
             cg_frac_mac: inp.cg_frac_mac,
             vd_eas_ms: None,
+            mission: None,
         })
     }
 
@@ -171,6 +199,60 @@ impl AircraftModel {
         m.mass_payload = d.sized.payload;
         m.mass_engine = d.sized.engine;
         m.mass_fixed = d.sized.fixed;
+        Ok(m)
+    }
+
+    /// Like [`AircraftModel::from_solution`], and also record the design mission (cruise range,
+    /// Mach, altitude), thrust and empty mass from the project and its solution.
+    pub fn from_project(
+        project: &acd_core::Project,
+        sol: &Solution,
+        inp: &ModelInputs,
+    ) -> Result<AircraftModel, ToolError> {
+        use acd_core::atmosphere::isa;
+        use acd_core::mission::Segment;
+        let mut m = AircraftModel::from_solution(&project.name, sol, inp)?;
+        let d = sol
+            .design
+            .as_ref()
+            .ok_or_else(|| ToolError::Model("the project has no feasible design point".into()))?;
+        let (mut range, mut time, mut best) = (0.0, 0.0, None::<(f64, f64, f64)>);
+        let mut any = false;
+        for seg in &project.mission {
+            if let Segment::Cruise {
+                range: r,
+                altitude,
+                mach,
+                speed,
+                ..
+            } = seg
+            {
+                let a = isa(altitude.0).sound_speed;
+                let (mach, v) = match (mach, speed) {
+                    (Some(mc), _) => (*mc, mc * a),
+                    (None, Some(sp)) => (sp.0 / a, sp.0),
+                    (None, None) => continue,
+                };
+                any = true;
+                range += r.0;
+                time += r.0 / v;
+                if best.is_none_or(|b| r.0 > b.0) {
+                    best = Some((r.0, altitude.0, mach));
+                }
+            }
+        }
+        let propeller = project.propulsion.is_propeller();
+        m.mission = Some(MissionSummary {
+            empty_mass_kg: d.sized.empty,
+            thrust_n: (!propeller).then_some(d.installed),
+            range_m: any.then_some(range),
+            cruise_altitude_m: best.map(|b| b.1),
+            cruise_mach: best.map(|b| b.2),
+            cruise_time_s: any.then_some(time),
+            fuel_mass_kg: d.sized.fuel,
+            payload_mass_kg: d.sized.payload,
+            propeller,
+        });
         Ok(m)
     }
 

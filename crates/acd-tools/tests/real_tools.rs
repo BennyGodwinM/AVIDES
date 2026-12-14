@@ -111,3 +111,39 @@ fn avl_matches_the_design_level_neutral_point() {
         xnp_avl
     );
 }
+
+/// Runs the real Aviary (`pip install aviary`, found like `acd tools detect` does) on the
+/// class_transport preset sized by AVIDES; returns early when no interpreter can import it.
+#[test]
+fn aviary_real_run() {
+    let s0 = ToolSettings::default();
+    let t = tool_for(ToolId::Aviary);
+    if t.locate(s0.config(ToolId::Aviary), &path_dirs())
+        .1
+        .is_none()
+    {
+        return;
+    }
+    let text = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/class_transport.toml"),
+    )
+    .unwrap()
+        + "\n[tools.inputs]\naspect_ratio = 9.0\ntaper = 0.28\nsweep_le_deg = 32.0\n[tools.aviary]\ntimeout_s = 900\n";
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = ToolSettings::from_project_toml(&text).unwrap();
+    let sol = acd_core::solve(&p);
+    let m = AircraftModel::from_project(&p, &sol, &s.inputs).unwrap();
+    let r = run_blocking(ToolId::Aviary, &m, &s, &AtomicBool::new(false), |_| {}).unwrap();
+    let x = &r.extra;
+    assert!(
+        !r.notes.iter().any(|n| n.contains("did NOT converge")),
+        "{x:?} {:?}",
+        r.notes
+    );
+    assert!((x["aviary_range_nmi"] - 2_500.0).abs() < 25.0, "{x:?}");
+    assert!(
+        (40_000.0..150_000.0).contains(&x["aviary_gross_mass_kg"]),
+        "{x:?}"
+    );
+    assert!(x["aviary_fuel_burn_kg"] > 0.0 && x["aviary_block_time_min"] > 200.0);
+}
