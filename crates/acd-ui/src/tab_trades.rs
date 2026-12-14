@@ -108,24 +108,21 @@ impl<T: Send + Sync + 'static> Job<T> {
             self.progress.clone(),
             self.latest.clone(),
         );
-        std::thread::Builder::new()
-            .name("trades".into())
-            .spawn(move || {
-                let t0 = Instant::now();
-                let value = f(&progress).map(Arc::new);
-                if latest.load(Ordering::SeqCst) == g {
-                    let _ = tx.send((
-                        g,
-                        Done {
-                            sig,
-                            value,
-                            ms: t0.elapsed().as_secs_f64() * 1e3,
-                        },
-                    ));
-                    egui.request_repaint();
-                }
-            })
-            .expect("spawn trades thread");
+        crate::plat::spawn("trades", move || {
+            let t0 = Instant::now();
+            let value = f(&progress).map(Arc::new);
+            if latest.load(Ordering::SeqCst) == g {
+                let _ = tx.send((
+                    g,
+                    Done {
+                        sig,
+                        value,
+                        ms: t0.elapsed().as_secs_f64() * 1e3,
+                    },
+                ));
+                egui.request_repaint();
+            }
+        });
     }
 }
 

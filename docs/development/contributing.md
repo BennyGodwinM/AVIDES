@@ -16,6 +16,10 @@ verification of equations, new constraint types, documentation.
 * **Layout of the code:** `crates/acd-core` (engine), `crates/acd-cli`, `crates/acd-ui`,
   `crates/acd-mdo` (bridge), `python/acd_mdo` (OpenMDAO engine); see the repository README.
 
+## Testing the browser app
+
+Run the web journeys before touching `crates/acd-ui`: `tools/web-journeys/journeys.mjs` drives the WebAssembly build on iPad-sized viewports (touch sweeps, theme persistence, panics) and the `Web journeys` CI workflow runs it on chromium and webkit. Never start OS threads in UI code; use `crate::plat::spawn`, which runs the job inline in the browser.
+
 ## Keeping the guide current
 
 The **Docs gate** CI check fails a pull request that changes `crates/` or `python/acd_mdo/` without touching `docs/`. Update the status badge and the page for the feature, or add the `docs-none` label with a reason in the PR body. The site is redeployed on every merge to `main`.

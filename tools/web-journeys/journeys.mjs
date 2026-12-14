@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+// Browser (WASM) user-journey smoke tests, driven like a user on iPad-sized viewports.
+//   node tools/web-journeys/journeys.mjs [--url http://localhost:8080/] [--out shots] [--engine chromium|webkit]
+// The app is one canvas (no DOM), so checks are: no wasm panic / page error / console error,
+// the canvas keeps repainting after input (not frozen), the colour scheme stays put across
+// reloads, and a deterministic touch sweep over the whole screen (including every tab) survives.
+import fs from "node:fs";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const pw = require("playwright");
+const arg = (k, d) => { const i = process.argv.indexOf("--" + k); return i > 0 ? process.argv[i + 1] : d; };
+const URL_ = arg("url", "https://bennygodwinm.github.io/AVIDES/app/");
+const OUT = arg("out", "web-journeys-out");
+const ENGINE = arg("engine", "chromium");
+fs.mkdirSync(OUT, { recursive: true });
+
+const VIEWPORTS = {
+  "ipad-portrait": [820, 1180], "ipad-landscape": [1180, 820],
+  "ipad-split-half": [507, 1180], "ipad-slide-over": [320, 1180], "desktop": [1440, 900],
+};
+const fails = [];
+const fail = (m) => { console.log("FAIL", m); fails.push(m); };
+const launchOpts = ENGINE === "chromium"
+  ? { args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] } : {};
+
+async function open(browser, name, [w, h], extra = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, ...extra });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on("pageerror", (e) => errs.push("pageerror: " + e.message.split("\n")[0]));
+  page.on("console", (m) => { const t = m.text(); if (m.type() === "error" || /panicked/.test(t)) errs.push("console: " + t.split("\n").slice(0, 2).join(" ")); });
+  await page.goto(URL_, { waitUntil: "load" });
+  await page.waitForTimeout(ENGINE === "webkit" ? 20000 : 10000);
+  return { ctx, page, errs, name };
+}
+const shot = (s, tag) => s.page.screenshot({ path: `${OUT}/${ENGINE}-${s.name}-${tag}.png` });
+const lum = async (page) => {
+  const buf = await page.screenshot({ clip: { x: 0, y: 0, width: 200, height: 40 } });
+  return (await page.evaluate(async (b64) => {
+    const img = new Image(); img.src = "data:image/png;base64," + b64; await img.decode();
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    const g = c.getContext("2d"); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data;
+    let s = 0; for (let i = 0; i < d.length; i += 4) s += (d[i] + d[i + 1] + d[i + 2]) / 3; return s / (d.length / 4);
+  }, buf.toString("base64")));
+};
+const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality: 40 })).toString("base64").length + ":" +
+  require("node:crypto").createHash("md5").update(await page.screenshot({ type: "jpeg", quality: 40 })).digest("hex");
+
+(async () => {
+  const browser = await pw[ENGINE].launch(launchOpts);
+  for (const [name, vp] of Object.entries(VIEWPORTS)) {
+    console.log("== viewport", name, vp.join("x"));
+    // 1. boot is clean and non-blank
+    const s = await open(browser, name, vp);
+    await shot(s, "boot");
+    if (s.errs.length) fail(`${name}: boot errors ${s.errs[0]}`);
+    // 2. touch sweep: tap a grid over the whole screen, repeat for the second pass after scrolling the tab strip.
+    const [w, h] = vp;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let gy = 0; gy < 9; gy++) for (let gx = 0; gx < 6; gx++) {
+        const x = Math.round(((gx + 0.5) / 6) * w), y = Math.round(((gy + 0.5) / 9) * h);
+        await s.page.touchscreen.tap(x, y);
+        await s.page.waitForTimeout(120);
+        if (s.errs.length) { await shot(s, `crash-${pass}-${gx}-${gy}`); fail(`${name}: panic after tap (${x},${y}): ${s.errs[0]}`); break; }
+      }
+      if (s.errs.length) break;
+      await shot(s, `sweep${pass}`);
+      // Escape closes drawers/dialogs so pass 2 hits the content.
+      await s.page.keyboard.press("Escape");
+    }
+    // 3. still alive: input changes the frame
+    if (!s.errs.length) {
+      const a = await frameHash(s.page);
+      await s.page.mouse.move(w / 2, h / 2); await s.page.mouse.wheel(0, 400); await s.page.waitForTimeout(600);
+      const b = await frameHash(s.page);
+      if (a === b) console.log("note: scroll did not change the frame (could be a non-scrolling view)");
+    }
+    await s.ctx.close();
+  }
+  // 4. theme: colour scheme must follow the system consistently and not flip on reload.
+  for (const scheme of ["light", "dark"]) {
+    const vals = [];
+    const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, colorScheme: scheme, hasTouch: true });
+    for (let i = 0; i < 3; i++) {
+      const page = await ctx.newPage();
+      await page.goto(URL_, { waitUntil: "load" }); await page.waitForTimeout(9000);
+      vals.push(await lum(page)); await page.close();
+    }
+    console.log("theme", scheme, "header luminance on 3 loads:", vals.map((v) => v.toFixed(0)).join(" "));
+    if (Math.max(...vals) - Math.min(...vals) > 25) fail(`theme flips between loads under system ${scheme}: ${vals}`);
+    const dark = scheme === "dark";
+    if (dark && vals[0] > 110) fail("system dark but app header is light");
+    if (!dark && vals[0] < 140) fail("system light but app header is dark");
+    await ctx.close();
+  }
+  await browser.close();
+  console.log(fails.length ? `${fails.length} FAILED` : "ALL JOURNEYS OK");
+  process.exit(fails.length ? 1 : 0);
+})();

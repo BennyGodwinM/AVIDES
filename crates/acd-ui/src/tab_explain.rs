@@ -43,7 +43,7 @@ impl State {
         let (tx, rx) = mpsc::channel();
         self.rx = Some(rx);
         let (p, s, ctx) = (p.clone(), s.clone(), ctx.clone());
-        std::thread::spawn(move || {
+        crate::plat::spawn("job", move || {
             let _ = tx.send(explain::explain(&p, &s, u));
             ctx.request_repaint();
         });

@@ -1,0 +1,1 @@
+The browser version no longer crashes (a blank, frozen canvas) when you tap or click anything that starts background work in the Diagram, Versions, Uncertainty, Propeller, Analysis, Trade study and OML tabs. These tabs started OS threads directly, which WebAssembly does not have; they now go through the platform shim that runs the job inline in the browser.
