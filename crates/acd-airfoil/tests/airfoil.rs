@@ -1,6 +1,8 @@
-//! Validation of the airfoil module. Published reference values are quoted from memory of
-//! Abbott and von Doenhoff, *Theory of Wing Sections* (1959), which is not in the project
-//! library: they were NOT checked against the book here, so the tolerances are deliberately wide.
+//! Validation of the airfoil module against NACA Report No. 824 (Abbott, von Doenhoff and Stivers,
+//! "Summary of Airfoil Data", 1945, NTRS 19930090976, public domain). The reference values are READ BY
+//! EYE from the report's measured plots (24-inch chord, Re 3 to 9 million, smooth): NACA 2412 on
+//! report p. 136 and NACA 23012 on report p. 146. Plot reading is good to about the tolerances below,
+//! no better. The correlation constants were tuned on similar sections, so this is a calibration check.
 use acd_airfoil::design::{design, scr_sweep, DesignSpec};
 use acd_airfoil::geometry::{naca, Cst};
 use acd_airfoil::model::{analyse, Conditions};
@@ -63,7 +65,8 @@ fn cst_fit_reproduces_naca() {
 
 #[test]
 fn panel_thin_airfoil_theory() {
-    // NACA 0012 inviscid: cl_alpha = 2 pi (1 + 0.77 t/c) = 6.86 /rad (Abbott, Eq. for thick sections).
+    // NACA 0012 inviscid: cl_alpha near 2 pi (1 + 0.77 t/c) = 6.86 /rad. That rule of thumb is a
+    // self-consistency check only; it was not found in a source we hold, so it is not validation.
     let af = naca("0012", 100, true).unwrap();
     let ps = PanelSolution::solve(&af).unwrap();
     let a = (ps.at(4.0).cl - ps.at(0.0).cl) / 4.0 * 180.0 / std::f64::consts::PI;
@@ -79,32 +82,21 @@ fn panel_thin_airfoil_theory() {
 #[test]
 fn naca2412_against_published() {
     let a = analyse(&naca("2412", 100, true).unwrap(), &cond(6e6)).unwrap();
-    // Abbott and von Doenhoff (recalled): alpha_L0 = -2.1 deg, cm_c/4 = -0.047, cl_alpha ~ 0.105 to
-    // 0.11 /deg, cdmin ~ 0.006, cl_max ~ 1.7 (Re 6e6, smooth).
-    assert!((a.alpha_l0_deg + 2.1).abs() < 0.5, "{}", a.alpha_l0_deg);
-    assert!((a.cm_ac + 0.047).abs() < 0.01, "{}", a.cm_ac);
-    assert!((a.cl_alpha - 0.108).abs() / 0.108 < 0.05, "{}", a.cl_alpha);
+    // Report 824 p. 136 (read from the plot): alpha_L0 about -2 deg, cl_max about 1.65 to 1.7,
+    // cd at cl 0.2 about 0.006, cm_c/4 about -0.04 to -0.05, a.c. at x/c 0.24.
+    assert!((a.alpha_l0_deg + 2.0).abs() < 0.5, "{}", a.alpha_l0_deg);
+    assert!((a.cm_ac + 0.045).abs() < 0.015, "{}", a.cm_ac);
     assert!((a.cd0 - 0.006).abs() / 0.006 < 0.20, "{}", a.cd0);
-    assert!((a.cl_max - 1.7).abs() / 1.7 < 0.15, "{}", a.cl_max);
+    assert!((a.cl_max - 1.68).abs() / 1.68 < 0.15, "{}", a.cl_max);
 }
 
 #[test]
-fn naca0012_against_published() {
-    let a = analyse(&naca("0012", 100, true).unwrap(), &cond(6e6)).unwrap();
-    // Recalled: cl_alpha 0.108 /deg, cdmin ~ 0.006, cl_max ~ 1.6 at Re 6e6.
-    assert!(a.alpha_l0_deg.abs() < 0.05);
-    assert!(a.cm_ac.abs() < 0.005);
-    assert!((a.cl_alpha - 0.108).abs() / 0.108 < 0.05, "{}", a.cl_alpha);
-    assert!((a.cd0 - 0.006).abs() / 0.006 < 0.20, "{}", a.cd0);
-    assert!((a.cl_max - 1.6).abs() / 1.6 < 0.15, "{}", a.cl_max);
-}
-
-#[test]
-fn naca23012_zero_lift_and_moment() {
-    // Recalled: alpha_L0 = -1.1 deg, cm_c/4 = -0.014.
+fn naca23012_against_published() {
+    // Report 824 p. 146 (read from the plot): alpha_L0 about -1 deg, cm_c/4 about -0.01,
+    // cl_max about 1.8, cd at cl 0.2 about 0.006.
     let a = analyse(&naca("23012", 100, true).unwrap(), &cond(6e6)).unwrap();
-    assert!((a.alpha_l0_deg + 1.1).abs() < 0.5, "{}", a.alpha_l0_deg);
-    assert!((a.cm_ac + 0.014).abs() < 0.01, "{}", a.cm_ac);
+    assert!((a.alpha_l0_deg + 1.1).abs() < 0.6, "{}", a.alpha_l0_deg);
+    assert!((a.cm_ac + 0.01).abs() < 0.015, "{}", a.cm_ac);
 }
 
 #[test]

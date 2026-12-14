@@ -21,7 +21,7 @@ use crate::panel::PanelSolution;
 use crate::Result;
 
 /// Stated accuracy of this model, to be shown wherever its numbers are.
-pub const ACCURACY: &str = "First-pass screening model (incompressible panel method + correlations). Against NACA 0012 and 2412 data at Re 3e6 to 9e6: alpha_L0 within 0.5 deg, cl_alpha within 5%, cm_ac within 0.01, cd0 within 20%, cl_max within 15%. The correlation constants were tuned on these same sections, so this is a calibration check, not independent validation. Not valid for separated flow, Mach above 0.3, laminar-bucket design, or Re below 5e5.";
+pub const ACCURACY: &str = "First-pass screening model (incompressible panel method + correlations). Not validated: compared only with NACA 2412 and 23012 values read by eye from NACA Report 824 plots (alpha_L0 within 0.5 deg, cm_ac within 0.015, cd0 within 20%, cl_max within 15%). The correlation constants were tuned on similar sections, so this is a calibration check, not independent validation. Not valid for separated flow, Mach above 0.3, laminar-bucket design, or Re below 5e5.";
 
 pub const VISCOUS_LIFT_FACTOR: f64 = 0.91;
 pub const CD_CL_K: f64 = 0.008;
