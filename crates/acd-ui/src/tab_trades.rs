@@ -108,9 +108,7 @@ impl<T: Send + Sync + 'static> Job<T> {
             self.progress.clone(),
             self.latest.clone(),
         );
-        std::thread::Builder::new()
-            .name("trades".into())
-            .spawn(move || {
+        crate::plat::spawn("trades", move || {
                 let t0 = Instant::now();
                 let value = f(&progress).map(Arc::new);
                 if latest.load(Ordering::SeqCst) == g {
@@ -124,8 +122,7 @@ impl<T: Send + Sync + 'static> Job<T> {
                     ));
                     egui.request_repaint();
                 }
-            })
-            .expect("spawn trades thread");
+            });
     }
 }
 

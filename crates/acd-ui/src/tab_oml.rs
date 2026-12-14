@@ -1451,13 +1451,10 @@ fn export_card(ex: &mut Exporter, ui: &mut egui::Ui, d: &Design, paper: Paper, d
             ex.rx = Some(rx);
             ex.outcome = None;
             let (dd, sel, dir) = (d.clone(), ex.sel.clone(), PathBuf::from(ex.dir.trim()));
-            std::thread::Builder::new()
-                .name("oml-export".into())
-                .spawn(move || {
+            crate::plat::spawn("oml-export", move || {
                     let _ = tx.send(write_exports(&dd, &sel, &dir, paper, dark_app));
                     ctx.request_repaint();
-                })
-                .expect("spawn export thread");
+                });
         }
         if busy {
             ui.spinner();

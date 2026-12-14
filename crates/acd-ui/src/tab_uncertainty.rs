@@ -202,9 +202,7 @@ fn spawn(
     state.error = None;
     let sobol = state.want_sobol && spec.correlations.is_empty();
     let tx = state.tx.clone();
-    std::thread::Builder::new()
-        .name("uncertainty".into())
-        .spawn(move || {
+    crate::plat::spawn("uncertainty", move || {
             let opts = RunOptions {
                 design_point: point,
                 sobol,
@@ -221,8 +219,7 @@ fn spawn(
                 let _ = tx.send(Msg::Study(generation, Box::new(r)));
             }
             egui_ctx.request_repaint();
-        })
-        .expect("spawn uncertainty thread");
+        });
 }
 
 fn poll(state: &mut State, ctx: &Ctx, psig: u64) {
