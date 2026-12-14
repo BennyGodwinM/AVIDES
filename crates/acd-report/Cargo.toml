@@ -14,5 +14,9 @@ rust_xlsxwriter = "0.79"
 serde_json.workspace = true
 thiserror.workspace = true
 
+# The browser build has no system clock: let the xlsx writer read the date from JavaScript.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+rust_xlsxwriter = { version = "0.79", features = ["wasm"] }
+
 [dev-dependencies]
 calamine = "0.34"
