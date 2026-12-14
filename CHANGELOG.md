@@ -9,6 +9,9 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 
 ## [Unreleased]
 
+### Fixed
+- `acd` no longer overflows the 1 MB Windows main-thread stack: the CLI runs on a worker thread with a 256 MB stack (this was turning the Windows test job red on main).
+
 ## [0.6.5] - Desktop shortcut, browser fixes and more - 2026-12-14
 
 v0.6.5 adds a desktop shortcut to the Windows installer (it already installs for all users into C:\Program Files\AVIDES), fixes crashes and a light-theme flash in the browser version, and adds the carrier, decisions and other design tools merged since 0.6.4.
