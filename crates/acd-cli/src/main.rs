@@ -445,13 +445,20 @@ fn main() -> ExitCode {
         }
         default_hook(info);
     }));
-    match run(Cli::parse()) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(e) => {
-            eprintln!("error: {e}");
-            ExitCode::FAILURE
-        }
-    }
+    // The `Cmd` enum and the command handlers are large; Windows gives the main thread only
+    // 1 MB, which overflowed. Run everything on a thread with a generous stack.
+    let worker = std::thread::Builder::new()
+        .name("acd-main".into())
+        .stack_size(256 * 1024 * 1024)
+        .spawn(|| match run(Cli::parse()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("error: {e}");
+                ExitCode::FAILURE
+            }
+        })
+        .expect("spawn main worker thread");
+    worker.join().unwrap_or(ExitCode::FAILURE)
 }
 
 fn benchmark_cmd(id: Option<String>, markdown: bool, list: bool) -> Result<(), String> {
