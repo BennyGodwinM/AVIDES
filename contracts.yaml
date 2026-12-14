@@ -3135,7 +3135,16 @@ merged_prs:
 - number: 424
   title: 'Web: fix Excel report crash; journeys cover units and report downloads'
   merged_at: '2026-12-14'
+- number: 427
+  title: Fix Windows CLI stack overflow that turned main red
+  merged_at: '2026-12-14'
 open_prs:
 - number: 159
   title: 'Add acd-opt: pure-Rust SLSQP solver and single-objective optimizer'
+  draft: false
+- number: 425
+  title: Nightly contracts refresh 2026-12-14
+  draft: false
+- number: 426
+  title: Refresh managed contract file (2026-12-14)
   draft: false
