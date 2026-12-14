@@ -18,7 +18,7 @@ verification of equations, new constraint types, documentation.
 
 ## Testing the browser app
 
-Run the web journeys before touching `crates/acd-ui`: `tools/web-journeys/journeys.mjs` drives the WebAssembly build on iPad-sized viewports (touch sweeps, theme persistence, panics) and the `Web journeys` CI workflow runs it on chromium and webkit. Never start OS threads in UI code; use `crate::plat::spawn`, which runs the job inline in the browser.
+Run the web journeys before touching `crates/acd-ui`: `tools/web-journeys/journeys.mjs` drives the WebAssembly build on iPad-sized viewports (touch sweeps, the default dark theme staying put from the first frame, theme persistence, panics) and the `Web journeys` CI workflow runs it on chromium and webkit. Never start OS threads in UI code; use `crate::plat::spawn`, which runs the job inline in the browser.
 
 ## Keeping the guide current
 
