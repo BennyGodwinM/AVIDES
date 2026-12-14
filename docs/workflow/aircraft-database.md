@@ -2,7 +2,7 @@
 
 (aircraft-database)=
 
-The **Aircraft database** tab, the `acd fleet` command and the crate `acd-fleet` put about 450
+The **Aircraft database** tab, the `acd fleet` command and the crate `acd-fleet` put about 1,900
 historical aircraft next to your design. Designers have always sized new aircraft against old ones: the
 typical wing loading, thrust-to-weight ratio and empty-weight fraction of a class are the first sanity
 check on any constraint diagram (Raymer Ch. 3 and 5, Roskam Part I Ch. 2 and 3, Nicolai Ch. 3).
@@ -135,6 +135,14 @@ manufacturer and operator data and Jane's-type handbooks. Wikipedia text is lice
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); each entry names its article and revision id
 (`source = "Wikipedia '<title>' rev <id> ..."`), which is the attribution. If you redistribute the data file, keep
 that attribution. Entries can also be added by hand from books; give the citation in `source`.
+
+Entries added in the 2026-12 expansion were found through Wikipedia's aircraft categories and pass a quality
+gate: first flight 1945 or later (older curated entries are kept), mass, wing area (disc area for rotorcraft),
+empty weight and an engine rating all present, and ultralight and light-sport types below 450 kg are left out
+(below the FAR 23 design range). Missing fields stay blank, never estimated. Some classes are thin because
+public infoboxes rarely give wing area, notably UAVs (12) and VTOL (4). The infobox values are not re-checked
+against FAA/EASA type certificate data sheets; `tools/aircraft_db/spot_checks.md` compares about 30 types with
+independent references.
 
 ## Rebuilding
 
