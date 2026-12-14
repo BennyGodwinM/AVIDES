@@ -14,7 +14,8 @@ const OUT = arg("out", "web-journeys-out");
 const ENGINE = arg("engine", "chromium");
 fs.mkdirSync(OUT, { recursive: true });
 
-const VIEWPORTS = process.argv.includes("--theme-only") ? {} : {
+const ONLY = arg("only", "");   // "", "theme" or "flows" to run one section
+const VIEWPORTS = ONLY ? {} : {
   "ipad-portrait": [820, 1180], "ipad-landscape": [1180, 820],
   "ipad-split-half": [507, 1180], "ipad-slide-over": [320, 1180], "desktop": [1440, 900],
 };
@@ -79,7 +80,7 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
   }
   // 4. theme: the browser app is dark Graphite by default whatever the system says, must not flip
   // on the first tap (the first frame used to be light), and a choice made in the app survives a reload.
-  for (const scheme of ["light", "dark"]) {
+  for (const scheme of ONLY && ONLY !== "theme" ? [] : ["light", "dark"]) {
     const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, colorScheme: scheme, hasTouch: true });
     const page = await ctx.newPage();
     await page.goto(URL_, { waitUntil: "load" }); await page.waitForTimeout(9000);
@@ -96,6 +97,63 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
     await page.reload({ waitUntil: "load" }); await page.waitForTimeout(9000);
     const reloaded = await lum(page);
     if (Math.abs(reloaded - flipped) > 25) fail(`system ${scheme}: chosen theme not kept after reload (${flipped} -> ${reloaded})`);
+    await ctx.close();
+  }
+  // 5. project flows on iPad portrait (touch): New from class, Save as (download), Open (upload).
+  if (!ONLY || ONLY === "flows") {
+    console.log("== project flows");
+    const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, acceptDownloads: true });
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on("pageerror", (e) => errs.push(e.message.split("\n")[0]));
+    await page.goto(URL_, { waitUntil: "load" }); await page.waitForTimeout(9000);
+    const tap = async (x, y) => { await page.touchscreen.tap(x, y); await page.waitForTimeout(700); };
+    await tap(700, 1000);                      // first touch switches the layout to touch mode
+    const before = await frameHash(page);
+    await tap(104, 26);                        // Project menu in the header
+    await page.screenshot({ path: `${OUT}/${ENGINE}-flow-project-menu.png` });
+    await tap(150, 135); await tap(400, 189);  // New from class > Military jet trainer
+    await page.waitForTimeout(800);
+    const afterNew = await frameHash(page);
+    await page.screenshot({ path: `${OUT}/${ENGINE}-flow-new-from-class.png` });
+    if (afterNew === before) fail("New from class did not change anything on screen");
+    // Save as: rfd shows a card with a download link
+    await tap(104, 26);
+    await tap(145, 243);
+    const link = await page.waitForSelector("#rfd-output", { timeout: 5000 }).catch(() => null);
+    await page.screenshot({ path: `${OUT}/${ENGINE}-flow-save-as.png` });
+    let saved = null;
+    if (!link) fail("Save as: no download link appeared");
+    else {
+      const dl = page.waitForEvent("download", { timeout: 8000 }).catch(() => null);
+      await link.click();
+      const d = await dl;
+      if (!d) fail("Save as: clicking the download link did not download a file");
+      else {
+        if (!/\.avides$/.test(d.suggestedFilename())) fail(`Save as: file name ${d.suggestedFilename()} is not .avides`);
+        const path = await d.path();
+        saved = fs.readFileSync(path, "utf8");
+        if (!/trainer/i.test(saved)) fail("Save as: the saved project is not the trainer project we just created");
+      }
+      await page.click("#rfd-card .rfd-button >> nth=0").catch(() => {});
+    }
+    await page.waitForTimeout(800);
+    // Open: load the example fighter back through the upload card
+    await tap(104, 26);
+    await tap(135, 189);
+    const input = await page.waitForSelector("#rfd-card input[type=file]", { timeout: 5000 }).catch(() => null);
+    await page.screenshot({ path: `${OUT}/${ENGINE}-flow-open.png` });
+    if (!input) fail("Open: no file card appeared");
+    else {
+      const mid = await frameHash(page);
+      await input.setInputFiles({ name: "saved.avides", mimeType: "text/plain", buffer: Buffer.from(saved || "") });
+      await page.click("#rfd-card .rfd-button >> nth=0");
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: `${OUT}/${ENGINE}-flow-opened.png` });
+      if (await page.$("#rfd-overlay")) fail("Open: the file card is still showing after Ok");
+      if (saved === null) fail("Open: nothing to load back (save failed)");
+    }
+    if (errs.length) fail(`project flows: ${errs[0]}`);
     await ctx.close();
   }
   await browser.close();
