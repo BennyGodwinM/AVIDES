@@ -66,7 +66,9 @@ def summary(r: dict, units: str | None = None) -> str:
         ref = r["reference"]
         imp = ref["objective_rel_improvement"]
         if imp is None:
-            lines.append("  vs Rust        not comparable (the geometry model replaces the fixed drag polar and wing weight the Rust engine uses)")
+            lines.append(
+                "  vs Rust        not comparable (the optimizer applies the geometry model or [mdo.check_constraints], which the Rust engine does not model)"
+            )
         else:
             same = abs(imp) < 1e-6 and ref["ws_rel_diff"] < 1e-4
             txt = (
