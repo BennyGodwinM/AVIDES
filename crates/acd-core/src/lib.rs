@@ -3,10 +3,10 @@ pub use acd_atmosphere as atmosphere;
 pub use acd_rotor::{
     ndarc_weights, rotor_requirements, rotorcraft, rotorcraft_ext, rotorcraft_oml,
 };
+pub use acd_structures::{aeroelastics, loads, structures};
 
 pub mod aero_buildup;
 pub mod aero_cfd;
-pub mod aeroelastics;
 pub mod balance;
 pub mod carrier;
 pub mod checks;
@@ -31,7 +31,6 @@ pub mod landing_gear;
 pub mod layout;
 pub mod learn;
 pub mod library;
-pub mod loads;
 pub mod materials;
 pub mod methods;
 pub mod mission;
@@ -50,7 +49,6 @@ pub mod solar;
 pub mod solve;
 pub mod stability;
 pub mod stores;
-pub mod structures;
 pub mod structures_weight;
 pub mod subsystems;
 pub mod supersonic;
