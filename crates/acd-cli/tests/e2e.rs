@@ -775,3 +775,39 @@ fn benchmark_command_prints_the_comparison_and_rejects_unknown_ids() {
     assert!(String::from_utf8_lossy(&md.stdout).contains("| Quantity |"));
     assert!(!acd(&["benchmark", "nope"]).status.success());
 }
+
+#[test]
+fn airfoil_generate_and_analyse() {
+    let d = tmp("airfoil");
+    let r = acd(&[
+        "airfoil",
+        "generate",
+        "--naca",
+        "2412",
+        "--out",
+        d.to_str().unwrap(),
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let dat = std::fs::read_to_string(d.join("naca_2412.dat")).unwrap();
+    assert!(dat.starts_with("NACA 2412\n"));
+    let dat_path = d.join("naca_2412.dat");
+    let r = acd(&[
+        "airfoil",
+        "analyse",
+        "--dat",
+        dat_path.to_str().unwrap(),
+        "--re",
+        "6e6",
+        "--out",
+        d.to_str().unwrap(),
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let out = String::from_utf8_lossy(&r.stdout);
+    assert!(out.contains("alpha_L0       -2."), "{out}");
+    assert!(out.contains("Accuracy:"));
+    let csv = std::fs::read_to_string(d.join("polar.csv")).unwrap();
+    assert!(csv.starts_with("alpha_deg,cl,cd,cm_c4"));
+    // Bad input is an error, not a panic.
+    let r = acd(&["airfoil", "generate", "--naca", "99"]);
+    assert!(!r.status.success());
+}

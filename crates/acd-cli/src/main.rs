@@ -2,6 +2,7 @@ use acd_core::library::{self, AircraftClass, Basis, Params};
 use acd_core::report::{curve_csv, surface_csv};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::{solve, Project};
+mod airfoil_cmd;
 mod cpacs_import;
 mod fleet_cmd;
 mod oml_cmd;
@@ -316,6 +317,8 @@ enum Cmd {
     Oml(oml_cmd::OmlArgs),
     /// Detect and run external analysis tools (ASWING, DUST, MBDyn, MYSTRAN, CalculiX).
     Tools(tools_cmd::ToolsArgs),
+    /// Airfoil sections: NACA 4/5-digit and CST coordinates, screening aerodynamics, constrained design (generate, analyse, design).
+    Airfoil(airfoil_cmd::AirfoilArgs),
     /// Propeller design (Adkins-Liebeck), BEMT analysis, efficiency map and noise from a prop.toml.
     Prop(prop_cmd::PropArgs),
     /// Run XFOIL at several Reynolds numbers and write the polar files a prop.toml `[airfoil] polar_files` reads.
@@ -905,6 +908,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Uncertainty(a) => uncertainty_cmd::run(a),
         Cmd::Snapshot(a) => versions_cmd::run_snapshot(a),
         Cmd::Diff(a) => versions_cmd::run_diff(a),
+        Cmd::Airfoil(a) => airfoil_cmd::run(a),
         Cmd::Prop(a) => prop_cmd::run(a),
         Cmd::PropPolars(a) => prop_cmd::run_polars(a),
         Cmd::Import {

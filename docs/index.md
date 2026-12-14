@@ -149,6 +149,7 @@ military-requirements
 ios-python
 propeller
 propeller-validation
+airfoil
 ```
 
 ```{toctree}

@@ -1,0 +1,16 @@
+# Constrained airfoil design for a light trainer wing root.
+#   acd airfoil design examples/airfoil/trainer_root.toml --out out
+# Flags override these values. First-pass screening model: see docs/airfoil.md for its accuracy.
+cl = 0.5          # design lift coefficient (angle of attack is solved to meet it)
+t_c_min = 0.13    # structural depth: maximum thickness 13 to 15 % chord
+t_c_max = 0.15
+cm_min = -0.08    # one-sided: cm about c/4 no more negative than this (Campbell, NASA TP-3260)
+c1 = 0.01         # trim-drag weight in cd~ = cd + c1 |cm| (Campbell Eq. 18)
+cl_max_min = 1.5  # placeholder correlation, see docs
+camber_max = 0.05 # geometric limits standing in for local-thickness constraints
+x_t_max = 0.45
+re = 3.0e6
+x_tr = 0.35       # laminar fraction of the chord for the drag estimate
+order = 5         # CST Bernstein order per surface
+start = "2412"    # starting shape
+scr = 4           # successive constraint release sweep steps (0 = off)

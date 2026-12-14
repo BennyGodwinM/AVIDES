@@ -1,7 +1,7 @@
 # Architecture
 
 Crates: `acd-core` (engine), `acd` (CLI), `acd-ui` (app), `acd-mdo` and `python/acd_mdo` (OpenMDAO optimizer),
-`acd-opt` (native optimizer), `acd-report`, `acd-tools` (external programs), `acd-oml`, `acd-prop`,
+`acd-opt` (native optimizer), `acd-report`, `acd-tools` (external programs), `acd-oml`, `acd-prop`, `acd-airfoil`,
 `acd-validation`, `acd-bench` and others.
 
 `acd-core` has about 60 modules. They are grouped by domain in `acd_core::domains` (aero, weights, propulsion,

@@ -1,0 +1,10 @@
+[package]
+name = "acd-airfoil"
+description = "Airfoil sections (NACA 4/5-digit, CST), a first-pass panel and correlation screening model, and constrained inverse design"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acd-opt = { path = "../acd-opt" }
+thiserror.workspace = true
