@@ -907,7 +907,8 @@ fn checks_card_height(s: &Solution) -> f32 {
     if s.design_checks.is_empty() {
         return 0.0;
     }
-    let fails = s.design_checks.tally().fail;
+    let t = s.design_checks.tally();
+    let fails = t.fail + t.warn;
     let shown = fails.min(MAX_FAILING_SHOWN) + usize::from(fails > MAX_FAILING_SHOWN);
     80.0 + shown as f32 * 36.0
 }
@@ -932,11 +933,26 @@ fn side_cards(ui: &mut Ui, ctx: &Ctx, s: &Solution, p: &Pal) {
                     ui.label(RichText::new(format!("{} warn", t.warn)).color(p.warn));
                     ui.label(RichText::new(format!("{} fail", t.fail)).color(p.bad));
                 });
-                let failing: Vec<_> = s.design_checks.failing().collect();
+                // Failures first, then warnings, so every non-passing check can be found here.
+                let failing: Vec<_> = s
+                    .design_checks
+                    .failing()
+                    .chain(
+                        s.design_checks
+                            .checks
+                            .iter()
+                            .filter(|c| c.status == acd_core::checks::CheckStatus::Warn),
+                    )
+                    .collect();
                 for c in failing.iter().take(MAX_FAILING_SHOWN) {
+                    let colour = if c.status == acd_core::checks::CheckStatus::Fail {
+                        p.bad
+                    } else {
+                        p.warn
+                    };
                     ui.add(
                         egui::Label::new(
-                            RichText::new(acd_core::checks::DesignChecks::line(c)).color(p.bad),
+                            RichText::new(acd_core::checks::DesignChecks::line(c)).color(colour),
                         )
                         .wrap(),
                     );
@@ -944,7 +960,7 @@ fn side_cards(ui: &mut Ui, ctx: &Ctx, s: &Solution, p: &Pal) {
                 if failing.len() > MAX_FAILING_SHOWN {
                     ui.label(
                         RichText::new(format!(
-                            "and {} more failing (see the design_checks list in the report)",
+                            "and {} more not passing (see the design_checks list in the report)",
                             failing.len() - MAX_FAILING_SHOWN
                         ))
                         .color(p.dim),
