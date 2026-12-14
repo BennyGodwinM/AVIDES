@@ -1335,4 +1335,27 @@ mod tests {
             });
         }
     }
+
+    #[test]
+    fn classes_with_blank_wing_area_render_without_panic() {
+        let ctx = egui::Context::default();
+        let mut st = State::default();
+        for c in [Class::Uav, Class::Vtol, Class::Tiltrotor, Class::Airliner] {
+            st.classes = vec![c];
+            for (_, x, y, lx, ly) in PRESETS {
+                st.x = x;
+                st.y = y;
+                st.log_x = lx;
+                st.log_y = ly;
+                let _ = ctx.run(Default::default(), |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        let db = st.db.clone();
+                        let flt = st.filter();
+                        let shown: Vec<&Aircraft> = db.filter(&flt).collect();
+                        plot_card(&mut st, ui, &shown, &flt, None, UnitSystem::Si);
+                    });
+                });
+            }
+        }
+    }
 }

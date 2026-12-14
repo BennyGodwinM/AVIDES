@@ -1355,4 +1355,4 @@ DROP Skyline SL-222: no disc area
 DROP Sud Aviation SE-116 Voltigeur: no disc area
 DROP TAI T929 ATAK 2: no disc area
 DROP Westland IV: no disc area
-KEPT 1930: airliner=85, bizjet=36, bomber=19, fighter=119, ga_single=876, ga_twin=87, glider=269, helicopter=193, seaplane=48, tiltrotor=18, trainer=25, transport=94, turboprop=45, uav=12, vtol=4
+KEPT 1978: airliner=122, bizjet=36, bomber=19, fighter=119, ga_single=876, ga_twin=87, glider=269, helicopter=193, seaplane=48, tiltrotor=18, trainer=25, transport=94, turboprop=45, uav=22, vtol=5
