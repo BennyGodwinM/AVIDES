@@ -832,14 +832,23 @@ pub fn primary_button(ui: &mut Ui, text: &str, enabled: bool) -> egui::Response 
 pub fn legend_row(ui: &mut Ui, items: &[(String, Color32)]) {
     let p = pal(ui.ctx());
     ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = 14.0;
+        ui.spacing_mut().item_spacing.x = 0.0;
         for (name, c) in items {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 5.0;
-                let (r, _) = ui.allocate_exact_size(vec2(9.0, 9.0), egui::Sense::hover());
-                ui.painter().circle_filled(r.center(), 4.0, *c);
-                ui.label(egui::RichText::new(name).small().color(p.dim));
-            });
+            // One widget per chip (dot + label drawn by hand) so the row wraps between chips. A nested
+            // `ui.horizontal` here never wraps and made the whole tab wider than the window.
+            let font = egui::TextStyle::Small.resolve(ui.style());
+            let galley = ui.painter().layout_no_wrap(name.clone(), font, p.dim);
+            let (r, _) = ui.allocate_exact_size(
+                vec2(9.0 + 5.0 + galley.size().x + 14.0, galley.size().y.max(9.0)),
+                egui::Sense::hover(),
+            );
+            ui.painter()
+                .circle_filled(egui::pos2(r.left() + 4.5, r.center().y), 4.0, *c);
+            ui.painter().galley(
+                egui::pos2(r.left() + 14.0, r.center().y - galley.size().y / 2.0),
+                galley,
+                p.dim,
+            );
         }
     });
 }

@@ -1,0 +1,1 @@
+On smaller windows (for example 1024x768) the Diagram tab no longer runs past the right edge: the legend under the plot now wraps onto more lines, so the plot, the explanation text and the controls all fit the window.
