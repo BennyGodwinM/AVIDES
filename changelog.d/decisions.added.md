@@ -1,1 +1,0 @@
-Added a report-only `[[decision]]` log (date, title, choice, alternatives, rationale, status, affects) with `acd decisions`, a block in `acd run`, a "Decision log" HTML section and `decisions.csv`, and a design-space summary (range explored per design variable, best value per metric and the constraint active at each optimum) shown by `acd run --pareto` and in the HTML report.
