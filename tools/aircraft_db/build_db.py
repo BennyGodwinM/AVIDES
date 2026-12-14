@@ -121,6 +121,7 @@ def parse(rec, cls):
         if y:
             o["year"] = int(y.group(1))
             break
+    o["eng_text"] = " ".join(d.get(k, "") for k in ("eng1 name", "eng1 type", "type")).lower()[:200] or None
     o["aspect_ratio"] = num(d.get("aspect ratio"))
     if not o["aspect_ratio"] and o["span_m"] and o["wing_area_m2"]:
         o["aspect_ratio"] = o["span_m"] ** 2 / o["wing_area_m2"]
