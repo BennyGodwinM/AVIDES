@@ -16,6 +16,12 @@ verification of equations, new constraint types, documentation.
 * **Layout of the code:** `crates/acd-core` (engine), `crates/acd-cli`, `crates/acd-ui`,
   `crates/acd-mdo` (bridge), `python/acd_mdo` (OpenMDAO engine); see the repository README.
 
+## Testing the browser app
+
+Run the web journeys before touching `crates/acd-ui`: `tools/web-journeys/journeys.mjs` drives the WebAssembly build on iPad-sized viewports (touch sweeps, the default dark theme staying put from the first frame, theme persistence, New from class, Save as and Open round trip, panics) and the `Web journeys` CI workflow runs it on chromium and webkit. Never start OS threads in UI code; use `crate::plat::spawn`, which runs the job inline in the browser.
+
+The desktop self-test (`ACD_UI_SELFTEST=1`) also checks layout: with `ACD_UI_STRICT_LAYOUT=1 ACD_UI_SIZE=1024x768` it fails when a tab's content is wider than the window (`note_overflow` in `lib.rs`), and CI screenshots every tab at 1024x768 and 1280x720 and runs `tools/qa/check_edge.py`, which fails when content touches the right window edge. Run both locally with `tools/ui-shots.sh <dir> 1024x768` then `python3 tools/qa/check_edge.py <dir>`. Wrap rows with `horizontal_wrapped` and never nest `ui.horizontal` inside one (it does not wrap).
+
 ## Keeping the guide current
 
 The **Docs gate** CI check fails a pull request that changes `crates/` or `python/acd_mdo/` without touching `docs/`. Update the status badge and the page for the feature, or add the `docs-none` label with a reason in the PR body. The site is redeployed on every merge to `main`.

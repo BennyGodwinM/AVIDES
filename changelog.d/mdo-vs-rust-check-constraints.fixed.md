@@ -1,0 +1,1 @@
+`acd mdo` no longer reports an optimum with `[mdo.check_constraints]` as "worse than Rust": the comparison line now says it is not comparable, because the Rust engine does not apply those constraints.

@@ -40,6 +40,8 @@
       <Directory Id="StartMenuDir" Name="AVIDES" />
     </StandardDirectory>
 
+    <StandardDirectory Id="DesktopFolder" />
+
     <!-- Program files: exes, docs, examples. -->
     <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
       <Files Include="$(var.Source)\*.exe" />
@@ -97,6 +99,16 @@
       </Component>
     </ComponentGroup>
 
+    <!-- Desktop shortcut (all users, because the install is per machine). -->
+    <ComponentGroup Id="DesktopShortcutGroup" Directory="DesktopFolder">
+      <Component Id="DesktopShortcutComponent" Guid="7d3e9b52-1f64-4c8a-a0b7-5e2c8f4d1a93">
+        <Shortcut Id="DesktopUiShortcut" Name="AVIDES" Description="Constraint diagram and optimizer"
+                  Target="[INSTALLFOLDER]acd-ui.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKLM" Key="Software\BennyGodwinM\AircraftConstraintDesigner" Name="desktop"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
     <!-- .avides project files (and the earlier .acdx): TOML inside, own icon, double-click opens acd-ui. .toml is left alone. -->
     <ComponentGroup Id="FileAssociation" Directory="INSTALLFOLDER">
       <Component Id="AcdxAssociation" Guid="2a7d51c4-8e36-4b9f-b1d0-6c3e94f0a7b5">
@@ -142,6 +154,10 @@
       </Feature>
       <Feature Id="StartMenu" Title="Start menu shortcuts" Level="1" AllowAbsent="yes">
         <ComponentGroupRef Id="Shortcuts" />
+      </Feature>
+      <Feature Id="DesktopShortcut" Title="Desktop shortcut" Level="1" AllowAbsent="yes"
+               Description="Puts an AVIDES shortcut on the desktop.">
+        <ComponentGroupRef Id="DesktopShortcutGroup" />
       </Feature>
       <Feature Id="FileAssoc" Title="Open .avides project files with Aircraft Constraint Designer" Level="1" AllowAbsent="yes"
                Description="Gives .avides project files their own icon and opens them on double-click.">

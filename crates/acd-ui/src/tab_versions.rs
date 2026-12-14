@@ -300,7 +300,7 @@ fn start_job(state: &mut State, cur: &Project, ctx: &egui::Context) {
     state.attr = None;
     state.progress = None;
     let (tx, g, c) = (state.tx.clone(), state.gen.clone(), ctx.clone());
-    std::thread::spawn(move || {
+    crate::plat::spawn("job", move || {
         let send = |m: Msg| {
             let _ = tx.send(m);
             c.request_repaint();

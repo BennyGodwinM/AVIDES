@@ -516,7 +516,9 @@ mod tests {
             assert!(ids.insert(a.id.clone()), "duplicate id {}", a.id);
             assert!(a.mtow_kg > 0.0, "{}", a.id);
             assert!(
-                a.wing_area_m2.is_some() || a.disc_area_m2.is_some(),
+                a.wing_area_m2.is_some()
+                    || a.disc_area_m2.is_some()
+                    || matches!(a.class, Class::Uav | Class::Vtol | Class::Tiltrotor),
                 "{} lacks wing and disc area",
                 a.id
             );

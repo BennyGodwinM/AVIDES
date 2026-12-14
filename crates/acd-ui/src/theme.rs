@@ -383,6 +383,11 @@ fn access_file() -> Option<PathBuf> {
 }
 
 pub fn load_access() -> Access {
+    #[cfg(target_arch = "wasm32")]
+    return crate::plat::web::local_get("avides.access")
+        .map(|t| parse_access(&t))
+        .unwrap_or_default();
+    #[cfg(not(target_arch = "wasm32"))]
     access_file()
         .and_then(|f| std::fs::read_to_string(f).ok())
         .map(|t| parse_access(&t))
@@ -390,6 +395,14 @@ pub fn load_access() -> Access {
 }
 
 pub fn save_access(a: &Access) {
+    #[cfg(target_arch = "wasm32")]
+    crate::plat::web::local_set(
+        "avides.access",
+        &format!(
+            "density={:?}\ninput={:?}\nscheme={:?}\ncvd={:?}\npatterns={}\nhigh_contrast={}\ntext_scale={}\n",
+            a.density, a.input, a.scheme, a.cvd, a.patterns, a.high_contrast, a.text_scale
+        ),
+    );
     if let Some(f) = access_file() {
         if let Some(d) = f.parent() {
             let _ = std::fs::create_dir_all(d);
@@ -617,6 +630,7 @@ pub fn parse_pref(text: &str) -> Option<bool> {
 }
 
 /// Initial theme: the ACD_THEME override, else the saved choice, else the system appearance, else dark.
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub fn resolve_dark(env: Option<&str>, pref: Option<bool>, system: Option<bool>) -> bool {
     match env {
         Some("light") => false,
@@ -818,14 +832,23 @@ pub fn primary_button(ui: &mut Ui, text: &str, enabled: bool) -> egui::Response 
 pub fn legend_row(ui: &mut Ui, items: &[(String, Color32)]) {
     let p = pal(ui.ctx());
     ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = 14.0;
+        ui.spacing_mut().item_spacing.x = 0.0;
         for (name, c) in items {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 5.0;
-                let (r, _) = ui.allocate_exact_size(vec2(9.0, 9.0), egui::Sense::hover());
-                ui.painter().circle_filled(r.center(), 4.0, *c);
-                ui.label(egui::RichText::new(name).small().color(p.dim));
-            });
+            // One widget per chip (dot + label drawn by hand) so the row wraps between chips. A nested
+            // `ui.horizontal` here never wraps and made the whole tab wider than the window.
+            let font = egui::TextStyle::Small.resolve(ui.style());
+            let galley = ui.painter().layout_no_wrap(name.clone(), font, p.dim);
+            let (r, _) = ui.allocate_exact_size(
+                vec2(9.0 + 5.0 + galley.size().x + 14.0, galley.size().y.max(9.0)),
+                egui::Sense::hover(),
+            );
+            ui.painter()
+                .circle_filled(egui::pos2(r.left() + 4.5, r.center().y), 4.0, *c);
+            ui.painter().galley(
+                egui::pos2(r.left() + 14.0, r.center().y - galley.size().y / 2.0),
+                galley,
+                p.dim,
+            );
         }
     });
 }

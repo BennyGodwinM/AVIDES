@@ -134,9 +134,14 @@ def propulsion(r, cls):
         return "other"
     if cls in ("helicopter", "tiltrotor"):
         return "piston" if t in PISTON_ROTOR else "turboshaft"
+    et = r.get("eng_text") or ""
     if r["thrust_n"] and not r["power_w"]:
+        if et:
+            return "turbojet" if "turbojet" in et and "fan" not in et else "turbofan"
         return "turbojet" if t in TURBOJET else "turbofan"
     if r["power_w"]:
+        if et:
+            return "turboprop" if re.search(r"turbo-?prop|turboshaft|pt6|tpe|garrett|allison|t56|m601", et) else "piston"
         return "turboprop" if (t in TURBOPROP) else "piston"
     return "other"
 
@@ -162,13 +167,27 @@ LIM = {
 }
 
 
+def reclass(t, cls, r):
+    """Category-derived classes are crude: fix the obvious ones from the data (curated CLASS map wins)."""
+    if t in CLASS or "eng_text" not in r:
+        return cls
+    ne = r["n_engines"] or 1
+    if cls in ("ga_single", "ga_twin"):
+        if r["thrust_n"] and not r["power_w"]:
+            return "bizjet"
+        if r["mtow_kg"] and r["mtow_kg"] > 6000:
+            return "transport"
+        return "ga_single" if ne == 1 else "ga_twin"
+    return cls
+
+
 def build(raw, book):
     rows, report, seen = [], [], set()
     for r in raw:
         t = r["wp_title"]
         if t in DROP:
             report.append(f"DROP {t}: {DROP[t]}"); continue
-        cls = CLASS.get(t, r["class"])
+        cls = reclass(t, CLASS.get(t, r["class"]), r)
         if cls == "uav_manned":
             cls = "fighter"  # U-2 kept as high-altitude jet in the fighter group is wrong; drop below
             report.append(f"DROP {t}: manned reconnaissance aircraft, does not fit any class"); continue
@@ -180,6 +199,12 @@ def build(raw, book):
                 report.append(f"DROP {t}: no disc area"); continue
         elif not r["wing_area_m2"]:
             report.append(f"DROP {t}: no wing area"); continue
+        if "eng_text" in r:  # newly harvested (category-derived) entry: quality gate
+            has_geo = r["disc_area_m2"] if rotor else r["wing_area_m2"]
+            if not (has_geo and r["empty_kg"] and (r["power_w"] or r["thrust_n"] or cls == "glider") and (r["year"] or 0) >= 1945):
+                continue
+            if cls in ("ga_single", "ga_twin", "seaplane") and r["mtow_kg"] < 450:
+                continue  # ultralights and light-sport kits are below the FAR 23 design range
         r = dict(r)
         if t == "Mooney M22 Mustang": r["n_engines"] = 1
         if cls == "glider":

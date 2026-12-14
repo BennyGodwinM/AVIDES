@@ -286,10 +286,21 @@ impl App {
         touch::init();
         let env_theme = std::env::var("ACD_THEME").ok();
         let saved = theme::load_pref();
+        // Browser: never follow the system appearance (iPadOS flips it automatically at dusk, which
+        // made the theme change by itself). The scheme chosen in the app is saved in localStorage,
+        // and the default is the dark Graphite scheme.
+        #[cfg(target_arch = "wasm32")]
+        let follow_system = false;
+        #[cfg(not(target_arch = "wasm32"))]
         let follow_system =
             saved.is_none() && !matches!(env_theme.as_deref(), Some("light" | "dark"));
         let system = cc.egui_ctx.system_theme().map(|t| t == egui::Theme::Dark);
+        #[cfg(target_arch = "wasm32")]
+        let dark = theme::load_access().scheme.is_dark();
+        #[cfg(not(target_arch = "wasm32"))]
         let dark = theme::resolve_dark(env_theme.as_deref(), saved, system);
+        #[cfg(target_arch = "wasm32")]
+        let _ = (saved, system, &env_theme);
         let tab = if Tab::shown().iter().any(|(t, _)| *t == tab) {
             tab
         } else {
@@ -311,6 +322,7 @@ impl App {
             let names: Vec<&str> = Tab::ALL.iter().map(|t| t.1).collect();
             macmenu::Menu::install(&names, &cc.egui_ctx)
         };
+        #[allow(unused_mut)]
         let mut app = App {
             units: project.units,
             project,
@@ -564,6 +576,65 @@ impl App {
         };
     }
 
+    /// A new project: a light-aircraft starting point renamed "New project" (all values editable).
+    fn new_blank(&mut self) {
+        match library::instantiate(library::AircraftClass::Light, &Params::default()) {
+            Ok(mut p) => {
+                p.name = "New project".into();
+                self.path_text.clear();
+                self.set_project(
+                    p,
+                    "New project (starting values are placeholders, edit them).".into(),
+                );
+            }
+            Err(e) => self.status = format!("Could not create project: {e}"),
+        }
+    }
+
+    /// Open a project file with the platform's file dialog (browser: upload).
+    fn project_open(&mut self, ctx: &egui::Context) {
+        let _ = ctx;
+        #[cfg(target_arch = "wasm32")]
+        plat::web::pick(self.inbox.clone(), ctx.clone(), &["avides", "acdx", "toml"]);
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some(p) = rfd::FileDialog::new()
+            .add_filter("Project", &["avides", "acdx", "toml"])
+            .pick_file()
+        {
+            self.load(p);
+        }
+        #[cfg(not(any(windows, target_os = "macos", target_arch = "wasm32")))]
+        {
+            let _ = ctx;
+            if let Some(b) = &mut self.browser {
+                b.open = true;
+                b.refresh();
+            } else {
+                self.status = "Type the project path in the sidebar and press Load.".into();
+            }
+        }
+    }
+
+    /// Save the project under a new name (browser: download).
+    fn project_save_as(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        self.download_project();
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some(p) = rfd::FileDialog::new()
+            .add_filter("Project", &["avides", "toml"])
+            .set_file_name("project.avides")
+            .save_file()
+        {
+            self.save(p);
+        }
+        #[cfg(not(any(windows, target_os = "macos", target_arch = "wasm32")))]
+        if !self.path_text.is_empty() {
+            self.save(PathBuf::from(self.path_text.clone()));
+        } else {
+            self.status = "Type a path in the sidebar, then press Save.".into();
+        }
+    }
+
     fn load(&mut self, path: PathBuf) {
         match read_project(&path) {
             Ok(p) => {
@@ -638,7 +709,8 @@ impl App {
         let avail = ui.available_height();
         let open = self.explain.open;
         let h = open.then(|| (avail * 0.52).max(260.0));
-        egui::ScrollArea::vertical()
+        let avail_w = ui.available_width();
+        let out = egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 tab_diagram::diagram(
@@ -668,6 +740,7 @@ impl App {
                     self.explain.open = !open;
                 }
             });
+        note_overflow("Diagram", out.content_size.x, avail_w);
     }
 
     fn request_solve(&mut self) {
@@ -1214,6 +1287,41 @@ impl App {
                         ui.label(RichText::new("AVIDES").strong().size(15.0));
                         ui.add_space(6.0);
                     }
+                    // Project menu: always visible, including on touch and compact layouts.
+                    ui.menu_button(
+                        RichText::new(if ui.available_width() > 560.0 {
+                            "Project"
+                        } else {
+                            "File"
+                        })
+                        .strong(),
+                        |ui| {
+                            ui.set_min_width(210.0);
+                            if ui.button("New project").clicked() {
+                                self.new_blank();
+                                ui.close();
+                            }
+                            ui.menu_button("New from class", |ui| {
+                                for &c in library::classes() {
+                                    if ui.button(c.label()).clicked() {
+                                        match library::instantiate(c, &Params::default()) {
+                                            Ok(p) => self.set_project(p, format!("New {} project (starting values are placeholders, edit them).", c.label())),
+                                            Err(e) => self.status = format!("Could not create project: {e}"),
+                                        }
+                                        ui.close();
+                                    }
+                                }
+                            });
+                            if ui.button("Open…").clicked() {
+                                self.project_open(ctx);
+                                ui.close();
+                            }
+                            if ui.button("Save as…").clicked() {
+                                self.project_save_as();
+                                ui.close();
+                            }
+                        },
+                    );
                     // Leave room for the buttons on the right; drop the name on very narrow screens.
                     if ui.available_width() > 420.0 {
                         ui.add(
@@ -1483,7 +1591,8 @@ impl App {
                     .show(ui, |ui| {
                         ui.set_width(w - 8.0);
                         ui.set_height(area.height() - 8.0);
-                        egui::ScrollArea::vertical()
+                        // Both directions, so anything wider than the drawer can be dragged into view.
+                        egui::ScrollArea::both()
                             .auto_shrink([false, false])
                             .show(ui, |ui| {
                                 ui.set_max_width(w - 30.0);
@@ -1563,6 +1672,20 @@ impl App {
     }
 }
 
+/// Tabs whose content went past the window edge during the self-test.
+static OVERFLOWS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Self-test layout check: a tab whose content is wider than the space it was given runs off the window
+/// edge (the Diagram tab did at 1024x768 because a legend row never wrapped). Counted and reported.
+fn note_overflow(tab: &str, content_w: f32, avail_w: f32) {
+    if std::env::var_os("ACD_UI_SELFTEST").is_some() && content_w > avail_w + 1.0 {
+        eprintln!(
+            "ACD_UI_SELFTEST: LAYOUT OVERFLOW on {tab}: content {content_w:.0} px wide in {avail_w:.0} px"
+        );
+        OVERFLOWS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
 impl eframe::App for App {
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
         let c = theme::palette(self.dark).bg;
@@ -1570,6 +1693,13 @@ impl eframe::App for App {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // The first frames: egui applies the system theme's style over ours (the browser showed the
+        // light theme until the first tap), so re-apply ours and paint again.
+        static EARLY: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        if EARLY.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 4 {
+            theme::apply(ctx, self.dark);
+            ctx.request_repaint();
+        }
         if touch::note_input(ctx) {
             theme::apply(ctx, self.dark);
         }
@@ -1628,6 +1758,11 @@ impl eframe::App for App {
                         Tab::shown().len()
                     );
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    if OVERFLOWS.load(std::sync::atomic::Ordering::Relaxed) > 0
+                        && std::env::var_os("ACD_UI_STRICT_LAYOUT").is_some()
+                    {
+                        std::process::exit(1);
+                    }
                 }
             } else {
                 ctx.request_repaint_after(std::time::Duration::from_millis(50));

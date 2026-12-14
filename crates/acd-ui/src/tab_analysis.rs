@@ -444,13 +444,10 @@ impl State {
         self.listing = true;
         self.listed = true;
         let (cfg, tx, ctx) = (self.cfg(), self.list_tx.clone(), ctx.clone());
-        std::thread::Builder::new()
-            .name("analysis-list".into())
-            .spawn(move || {
-                let _ = tx.send(acd_mdo::list_tools(&cfg).map_err(|e| e.to_string()));
-                ctx.request_repaint();
-            })
-            .expect("spawn analysis list thread");
+        crate::plat::spawn("analysis-list", move || {
+            let _ = tx.send(acd_mdo::list_tools(&cfg).map_err(|e| e.to_string()));
+            ctx.request_repaint();
+        });
     }
 
     fn start_run(&mut self, name: &str, project: &Project, ctx: &egui::Context) {
@@ -471,14 +468,11 @@ impl State {
             name.to_string(),
             project.clone(),
         );
-        std::thread::Builder::new()
-            .name(format!("analysis-{name}"))
-            .spawn(move || {
-                let r = acd_mdo::run_tool(&name, &project, &cfg).map_err(|e| e.to_string());
-                let _ = tx.send((name, r));
-                ctx.request_repaint();
-            })
-            .expect("spawn analysis run thread");
+        crate::plat::spawn(&format!("analysis-{name}"), move || {
+            let r = acd_mdo::run_tool(&name, &project, &cfg).map_err(|e| e.to_string());
+            let _ = tx.send((name, r));
+            ctx.request_repaint();
+        });
     }
 
     fn poll(&mut self, ctx: &egui::Context) {

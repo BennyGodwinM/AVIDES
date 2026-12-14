@@ -12,6 +12,8 @@ toml.workspace = true
 rayon.workspace = true
 thiserror.workspace = true
 acd-atmosphere = { path = "../acd-atmosphere" }
+acd-units = { path = "../acd-units" }
+acd-vehicle = { path = "../acd-vehicle" }
 acd-structures = { path = "../acd-structures" }
 acd-rotor = { path = "../acd-rotor" }
 acd-requirements = { path = "../acd-requirements" }

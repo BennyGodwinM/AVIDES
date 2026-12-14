@@ -110,4 +110,1249 @@ DROP Schempp-Hirth Nimbus-4: motor glider variant, power listed for sustainer
 DROP Saunders-Roe Princess: single prototype, outlier
 DROP Dornier Do X: 1929 outlier
 DROP Spencer Air Car: homebuilt amphibian, unverifiable
-KEPT 451: airliner=22, bizjet=25, bomber=19, fighter=119, ga_single=46, ga_twin=15, glider=22, helicopter=66, seaplane=31, tiltrotor=4, trainer=25, transport=28, turboprop=21, uav=4, vtol=4
+FIX ATG Javelin: tw=0.521 outside [0.2,0.5] for bizjet, thrust_n removed
+DROP Adam A700: no wing area
+DROP Diamond D-Jet: no wing area
+DROP Eclipse 400: no wing area
+DROP Eclipse 550: no wing area
+DROP Epic Victory: no wing area
+DROP Spectrum S-40 Freedom: no wing area
+DROP VisionAire Vantage: ws=1.68e+03 outside [1800,5200] for bizjet
+DROP A-B Helicopters A/W 95: no wing area
+DROP ADI Bumble Bee: no wing area
+DROP ADI Sportster: no wing area
+DROP AEG N.I: no wing area
+DROP AME VI: no wing area
+DROP ASJA L2: no wing area
+DROP Abaris Golden Arrow: no wing area
+DROP Ace Junior Ace: no wing area
+FIX Aces High Cuby: ef=0.392 outside [0.4,0.85] for ga_single, empty_kg removed
+DROP Adam RA-15 Major: no wing area
+DROP Adamoli-Cattani fighter: no wing area
+DROP Adams-Wilson Hobbycopter: no wing area
+DROP Adaridi AD 3: no wing area
+FIX Advanced Aeromarine Buccaneer: pw=36 outside [60,320] for ga_single, power_w removed
+FIX Advanced Aeromarine Buccaneer: ef=0.263 outside [0.4,0.85] for ga_single, empty_kg removed
+DROP Aeris Naviter AN-2 Enara: no wing area
+DROP Aero AT-1: no wing area
+DROP Aeroprakt A-32 Vixxen: no wing area
+DROP Aerotechnics Skyhopper-3000: no wing area
+DROP Air Command Commander: no wing area
+DROP Air Command Commander 147A: no wing area
+DROP Air Command Commander Elite: no wing area
+DROP Air Command Commander Side-By-Side: no wing area
+DROP Air Command Commander Sport: no wing area
+DROP Air Command Commander Tandem: no wing area
+DROP Air Command Tandem: no wing area
+DROP Air Copter A3C: no wing area
+DROP Air Est JCD 03 Pelican: no wing area
+DROP Air Sports AIRector 120: no wing area
+DROP Airbet Girabet: no wing area
+DROP Airmotive EOS 001: no wing area
+DROP Airspeed Queen Wasp: no wing area
+DROP Airsport Sonata: no wing area
+DROP Albar Albarian: no wing area
+DROP Albatros B.I: no wing area
+DROP Albatros D.IX: no wing area
+DROP Albatros D.X: no wing area
+DROP Albaviation D24 MagicOne: no wing area
+DROP Albree Pigeon-Fraser: no wing area
+DROP Alenia Aermacchi Sky-Y: no wing area
+DROP Alpi Syton AH 130: no wing area
+DROP Amax Double Eagle TT: no wing area
+DROP Amax Eagle: no wing area
+DROP Amax Eagle TT: no wing area
+DROP American Aerolights Double Eagle: no wing area
+FIX American Aerolights Eagle: pw=56.2 outside [60,320] for ga_single, power_w removed
+FIX American Aerolights Eagle: ef=0.22 outside [0.4,0.85] for ga_single, empty_kg removed
+DROP American Air Jet American: no wing area
+DROP American Aviation AA-2 Patriot: no wing area
+DROP American Eagle A-101: no wing area
+DROP American Eagle Eaglet: no wing area
+DROP American Legend AL11: no wing area
+DROP American Sportscopter Ultrasport 254: no wing area
+DROP American Sportscopter Ultrasport 331: no wing area
+DROP American Sportscopter Ultrasport 496: no wing area
+DROP Anderson Kingfisher: no wing area
+DROP Andrews A1: no wing area
+DROP Apollo Gyro AG1: no wing area
+DROP Arado Ar 64: no wing area
+DROP Arrow Coax Livella Uno: no wing area
+DROP Auster Atlantic: no wing area
+DROP Australian Aircraft Kits Bushman: no wing area
+DROP Avama Stylus: no wing area
+DROP Avia S-199: ws=2.22e+03 outside [250,2000] for ga_single
+FIX Aviate Raptor: ef=0.362 outside [0.4,0.85] for ga_single, empty_kg removed
+DROP Aviatik B.I: no wing area
+DROP Aviatik B.II (Germany): no wing area
+DROP Aviatik C.IX: no wing area
+FIX Aviatika-900 Acrobat: pw=375 outside [60,320] for ga_single, power_w removed
+FIX Aviation Products Star Trike: ef=0.36 outside [0.4,0.85] for ga_single, empty_kg removed
+DROP Avid Flyer: no wing area
+DROP Aviomania G1SA Genesis Solo: no wing area
+DROP Aviomania G2SA Genesis Duo: no wing area
+DROP Avro 528: no wing area
+DROP BAE Systems Phoenix: no wing area
+DROP BAT Crow: no wing area
+DROP BFW CL.I: no wing area
+DROP BFW M.19: no wing area
+DROP BFW M.27: no wing area
+DROP BJJR Bulldog: no wing area
+DROP BK Fliers BK-1: no wing area
+DROP Bagalini Bagaliante: no wing area
+DROP Bakeng Deuce: no wing area
+DROP Bannick Model T of the Air: no wing area
+DROP Barber Snark: no wing area
+DROP Bearhawk Companion: no wing area
+DROP Beaujon Mach .07: no wing area
+FIX Bede BD-10: tw=0.664 outside [0.2,0.5] for bizjet, thrust_n removed
+FIX Bede BD-10: ef=0.36 outside [0.45,0.7] for bizjet, empty_kg removed
+FIX Bede BD-2: ef=0.308 outside [0.4,0.85] for ga_single, empty_kg removed
+DROP Bede BD-22L: no wing area
+DROP Beechcraft AQM-37 Jayhawk: no wing area
+DROP Beechcraft BQM-126: no wing area
+DROP Beechcraft MQM-107 Streaker: no wing area
+DROP Beechcraft MQM-61 Cardinal: no wing area
+DROP Beechcraft Model 34: no wing area
+DROP Beechcraft QU-22 Pave Eagle: no wing area
+DROP Beechcraft RC-12 Guardrail: no wing area
+DROP Beechcraft XT-36: no wing area
+DROP Beets Special: no wing area
+DROP Belite Ultra Cub: no wing area
+DROP Bellanca CH-300 Pacemaker: no wing area
+DROP Bellanca YO-50: no wing area
+DROP Bensen B-6: no wing area
+DROP Bensen B-7: no wing area
+DROP Bensen B-8: no wing area
+DROP Bensen B-9: no wing area
+DROP Berkmans Speed Scout: no wing area
+DROP Berkut 360: no wing area
+DROP Blackburn Airedale: no wing area
+DROP Blackburn B-54: no wing area
+DROP Blackburn B-7: no wing area
+DROP Blackburn Cubaroo: no wing area
+DROP Blackburn F.3: no wing area
+DROP Blackburn Second Monoplane: no wing area
+DROP Blackburn Turcock: no wing area
+DROP Bloch MB.81: no wing area
+DROP Blue Yonder Twin Engine EZ Flyer: ws=284 outside [700,1800] for ga_twin
+DROP Blériot 106: no wing area
+DROP Blériot-SPAD S.29: no wing area
+DROP Boeing Model 203: no wing area
+DROP Boeing Monomail: no wing area
+DROP Boeing P-12: no wing area
+DROP Boisavia Chablis: no wing area
+DROP Boripatra: no wing area
+DROP Boulton Paul Phoenix: no wing area
+DROP Boyd G.B.1: no wing area
+DROP Breese-Dallas Model 1: no wing area
+DROP Breese-Wilde Model 5: no wing area
+DROP Breguet Aerhydroplane: no wing area
+DROP Bristol Badminton: no wing area
+DROP Britten-Norman BN-1: no wing area
+DROP Brochet MB.50: no wing area
+DROP Brock KB-2: no wing area
+DROP Brock KB-3: no wing area
+DROP Brändli BX-2 Cherry: no wing area
+DROP Buhl CA-1 Airster: no wing area
+DROP Butterworth Westland Whirlwind: no wing area
+DROP Bánhidi Gerle: no wing area
+DROP CAC CA-15: ws=2.34e+03 outside [250,2000] for ga_single
+DROP CAC Mustang: no wing area
+DROP CAC Wackett: no wing area
+DROP CAIG Wing Loong: no wing area
+DROP CHI KC 518 Adventourer: no wing area
+DROP CNA Eta: no wing area
+DROP CNNA HL-1: no wing area
+DROP Caproni Sauro-1: no wing area
+DROP Caproni-Pensuti triplane: no wing area
+DROP Caspar C 23: no wing area
+DROP Caspar C 24: no wing area
+DROP Caspar C 26: no wing area
+DROP Caspar C 30: no wing area
+DROP Caspar C 33: no wing area
+DROP Caspar CT: no wing area
+DROP Caudron C.600 Aiglon: no wing area
+DROP Celier Kiss: no wing area
+DROP Celier Xenon 2: no wing area
+DROP Central Centaur IV: no wing area
+DROP Cessna 308: no wing area
+FIX Cessna 526 CitationJet: ef=0.759 outside [0.45,0.7] for bizjet, empty_kg removed
+DROP Cessna Citation V: ws=47.9 outside [1800,5200] for bizjet
+FIX Cessna A-37 Dragonfly: ef=0.444 outside [0.45,0.7] for bizjet, empty_kg removed
+DROP Cessna C-106 Loadmaster: no wing area
+DROP Cessna CH-1 Skyhook: no wing area
+DROP Chatelain AC.9: no wing area
+DROP Chayair Sycamore: no wing area
+DROP Cicaré CH-8: no wing area
+DROP Cierva C.17: no wing area
+DROP Cierva C.24: no wing area
+DROP Cierva C.29: no wing area
+DROP Cierva C.30: no wing area
+DROP Cierva C.40: no wing area
+DROP Cierva C.6: no wing area
+DROP Cierva C.7: no wing area
+DROP Cierva C.8: no wing area
+DROP Clutton-Tabenor Easy Too: no wing area
+DROP Cobalt Co50 Valkyrie: no wing area
+DROP Condor Shoestring: no wing area
+DROP Conroy Stolifter: no wing area
+DROP Convair Model 118: no wing area
+DROP Cornelius Mallard: no wing area
+DROP Corvus Racer 312: no wing area
+DROP Corvus Racer 540: no wing area
+DROP Cox-Klemin TW-2: no wing area
+DROP Cox-Klemin XS: no wing area
+DROP Craft Aerotech 200: no wing area
+DROP CubCrafters Carbon Cub UL: no wing area
+DROP Culver PQ-14 Cadet: no wing area
+DROP Curtiss JN-6H: no wing area
+DROP Curtiss Model D: no wing area
+DROP Curtiss Model E: no wing area
+DROP Curtiss XP-22 Hawk: no wing area
+DROP Curtiss YA-10 Shrike: no wing area
+DROP DAR 1: no wing area
+DROP DFW B.I: no wing area
+DROP DFW C.V: no wing area
+FIX DG Flugzeugbau DG-1000: pw=29.3 outside [60,320] for ga_single, power_w removed
+DROP Dallach Sunrise: no wing area
+DROP Dallach Sunwheel: no wing area
+DROP Dart Flittermouse: no wing area
+DROP Davis D-1: no wing area
+DROP Davis DA-6: no wing area
+DROP De Havilland T.K.1: no wing area
+DROP De Havilland T.K.4: no wing area
+DROP De Havilland T.K.5: no wing area
+DROP De Schelde S.21: no wing area
+DROP Dean Delt-Air 250: no wing area
+DROP Deperdussin Coupe Schneider: no wing area
+DROP Deperdussin TT: no wing area
+DROP Dewoitine D.27: no wing area
+DROP Diamond DA50: no wing area
+DROP Diamond DART 280: no wing area
+DROP Diamond HK36 Super Dimona: ws=495 outside [700,1800] for ga_twin
+FIX Douglas A2D Skyshark: pw=394 outside [80,300] for transport, power_w removed
+DROP Douglas Cloudster: no wing area
+DROP Douglas XA-2: no wing area
+DROP Douglas XT-30: no wing area
+DROP Doyle O-2 Oriole: no wing area
+DROP Druine Turbulent: no wing area
+DROP Dudek V-1 Sportplane: no wing area
+DROP Dyn'Aéro MCR01: no wing area
+DROP Dynali H2S: no wing area
+DROP Dynali H3 EasyFlyer: no wing area
+DROP ELA 07: no wing area
+DROP Eagle Aircraft Eagle: no wing area
+DROP Eagle's Perch: no wing area
+DROP Eaves Cougar 1: no wing area
+DROP Eberman 1930 Monoplane: no wing area
+DROP Egvoyager Voyager 203: no wing area
+DROP Elias EM: no wing area
+DROP Engineering Division CO-1: no wing area
+DROP Evektor EPOS: no wing area
+DROP Extra EA-230: no wing area
+DROP Extra EA-260: no wing area
+DROP Extra EA-400: no wing area
+DROP Extra EA-500: no wing area
+DROP FAdeA IA 73: no wing area
+DROP FFV Aerotech BA-14 Starling: no wing area
+DROP Fairchild AU-23 Peacemaker: no wing area
+DROP Fairchild F-46: no wing area
+DROP Fairchild XNQ: no wing area
+FIX Fairey Gannet: ef=0.769 outside [0.28,0.72] for transport, empty_kg removed
+DROP Fairey P.4/34: no wing area
+DROP Fairey Spearfish: no wing area
+DROP Farman F.31: no wing area
+DROP Farrington Twinstar: no wing area
+DROP Fauvel AV.22: ws=223 outside [250,2000] for ga_single
+DROP Fauvel AV.60: no wing area
+DROP Fiat G.49: no wing area
+DROP Fisher Culex: no wing area
+DROP Fisher Flyer: no wing area
+DROP Fisher Mariah: no wing area
+DROP Fizir F1V: no wing area
+DROP Fleetwings PQ-12: no wing area
+DROP Flight Design C4: no wing area
+DROP FlyNano Nano: no wing area
+DROP Flywhale Aircraft Flywhale: no wing area
+DROP Focke-Wulf Fw 159: no wing area
+DROP Fokker I: no wing area
+DROP Fokker M 10: no wing area
+DROP Fokker S.I: no wing area
+DROP Fokker Spin: no wing area
+DROP Fokker T.II: no wing area
+DROP Fokker T.III: no wing area
+DROP Folkerts Henderson Highwing: no wing area
+DROP Foxcon Terrier 200: no wing area
+DROP Frankfort OQ-16: no wing area
+DROP Freebird I: no wing area
+DROP Freiberger Ron's 1: no wing area
+DROP Fulton Airphibian: no wing area
+DROP GEN H-4: no wing area
+DROP GT-Gyroplanes Kruza: no wing area
+DROP Gatard Statoplan Alouette: no wing area
+DROP Genairco Biplane: no wing area
+DROP General Aircraft Owlet: no wing area
+DROP Germania C.I: no wing area
+DROP Giles G-202: no wing area
+DROP GippsAero GA10: no wing area
+DROP Gobosh 700S: no wing area
+FIX Goodyear F2G Corsair: pw=315 outside [80,300] for transport, power_w removed
+DROP Grahame-White Bantam: no wing area
+DROP Great Lakes XSG: no wing area
+DROP Great Lakes XTBG: no wing area
+DROP Green Sky Zippy Sport: no wing area
+DROP Grega Aircamper: no wing area
+DROP Griffon Lionheart: ws=2.11e+03 outside [250,2000] for ga_single
+DROP Grudieaire GH-4: no wing area
+DROP Guerchais-Roche T.35: no wing area
+DROP Guépard II XJ01: no wing area
+DROP Gyro-Kopp-Ters Midnight Hawk: no wing area
+DROP Gyro-Kopp-Ters Twin Eagle: no wing area
+DROP HAL HTT-40 Ankur: no wing area
+DROP Hafner A.R.III Gyroplane: no wing area
+DROP Halberstadt C.III: no wing area
+DROP Halsted BH-1 Saffire: no wing area
+DROP Hamburger Flugzeugbau Ha 135: no wing area
+DROP Hanriot HD.28: no wing area
+DROP Hansa-Brandenburg KDW: no wing area
+DROP Hansa-Brandenburg W: no wing area
+DROP Hanson Woodwind: no wing area
+DROP Hants and Sussex Aviation Herald: no wing area
+DROP Harmon Der Donnerschlag: no wing area
+DROP Harper Lil Breezy: no wing area
+DROP Harris Geodetic LW 108: no wing area
+DROP Heinkel HD 15: no wing area
+DROP Heinkel HD 25: no wing area
+DROP Heinkel HE 1: no wing area
+DROP Heinkel HE 3: no wing area
+DROP Heinkel He 64: no wing area
+DROP Heli-Sport CH-7: no wing area
+DROP Heli-Sport CH77 Ranabot: no wing area
+DROP Helicom H-1 Commuter Jr: no wing area
+DROP Helio Courier: no wing area
+DROP Helowerks HX-1 Wasp: no wing area
+DROP Henderson-Glenny Gadfly: no wing area
+DROP Hendy 302: no wing area
+DROP Hendy Hobo: no wing area
+DROP Hillberg EH1-01 RotorMouse: no wing area
+DROP Hillberg Turbine Exec: no wing area
+DROP Hinchman H-1 Racer: no wing area
+DROP Hirtenberg HS.9: no wing area
+DROP Hoffman X-1: no wing area
+DROP Houde Bimax: no wing area
+DROP Houde Speedmax: no wing area
+DROP Huff-Daland TA-2: no wing area
+DROP Huff-Daland TW-5: no wing area
+DROP Huff-Daland XHB-1: no wing area
+DROP Hungaro Copter: no wing area
+DROP Hütter Hü 136: no wing area
+DROP I.Ae. 31 Colibrí: no wing area
+DROP IAI I-View: no wing area
+DROP IAI Scout: no wing area
+DROP ICA IS-23: no wing area
+DROP IMAM Ro.63: no wing area
+DROP IVL C.VI.25: no wing area
+DROP Ibis GS-240: no wing area
+DROP Ibis GS-710 Magic: no wing area
+DROP Ikarus Kurir: no wing area
+DROP Ikarus MM-2: no wing area
+DROP Ikarus S-49: ws=2.1e+03 outside [250,2000] for ga_single
+FIX Ilyushin Il-20 (1948): ef=0.789 outside [0.28,0.72] for transport, empty_kg removed
+DROP Indonesian Aerospace Elang Hitam: no wing area
+DROP Inland Sport: no wing area
+DROP Innovator Mosquito Air: no wing area
+DROP Isaacs Fury: no wing area
+DROP Island X-199 Spectra: no wing area
+DROP Issoire APM 40 Simba: no wing area
+DROP JDM Roitelet: no wing area
+DROP Jameson RJJ-1 Gipsy Hawk: no wing area
+DROP Jean St-Germain Raz-Mut: no wing area
+DROP KAI KT-1 Woongbi: ws=2.03e+03 outside [250,2000] for ga_single
+DROP Kaiser-Fleetwings A-39: no wing area
+DROP Kawanishi J3K: no wing area
+FIX Kawasaki Ki-100: pw=320 outside [60,320] for ga_single, power_w removed
+DROP Kay Gyroplane: no wing area
+DROP Kayaba Ka-1: no wing area
+DROP Kellett K-2: no wing area
+DROP Kellett KD-1: no wing area
+DROP Kensgaila VK-8 Aušra: no wing area
+DROP Kestrel K-350: no wing area
+DROP Kettering Bug: no wing area
+DROP Keystone XO-15: no wing area
+DROP Kharkiv KhAI-24: no wing area
+FIX Khrunichev T-411 Aist: ef=0.33 outside [0.4,0.85] for ga_single, empty_kg removed
+DROP Kinner Envoy: no wing area
+DROP Kinney HRH: no wing area
+DROP Knapp Lil Cub: no wing area
+DROP Kondor B.I: no wing area
+DROP Koolhoven F.K.40: no wing area
+DROP Koolhoven F.K.45: no wing area
+DROP Koolhoven F.K.46: no wing area
+DROP Koolhoven F.K.54: no wing area
+DROP Kraft Super Fli: no wing area
+DROP Kronfeld Monoplane: no wing area
+DROP Kyūshū J7W Shinden: ws=2.5e+03 outside [250,2000] for ga_single
+DROP LEAF Trike: no wing area
+DROP LFG Stralsund V 19 Putbus: no wing area
+DROP LO 120 S: no wing area
+DROP LTG FD 1: no wing area
+DROP LTV L450F: no wing area
+DROP LTV XQM-93: no wing area
+DROP Lancair Barracuda: no wing area
+DROP Lancair Evolution: no wing area
+DROP Lancair Mako: no wing area
+FIX Lancair Sentry: pw=328 outside [60,320] for ga_single, power_w removed
+DROP Lanzius L II: no wing area
+DROP Larkin Skylark: no wing area
+DROP Larsen Special II: no wing area
+DROP Lasco Lascoter: no wing area
+DROP Lavochkin La-11: ws=2.23e+03 outside [250,2000] for ga_single
+DROP Lavochkin La-9: ws=2.05e+03 outside [250,2000] for ga_single
+DROP Layzell Cricket: no wing area
+DROP Layzell Merlin: no wing area
+DROP LeVier Cosmic Wind: no wing area
+DROP Leins Bal-Aire: no wing area
+DROP Lentatek Karayel: no wing area
+DROP Letov Š-1: no wing area
+DROP Letov Š-14: no wing area
+DROP Letov Š-33: no wing area
+DROP Levasseur PL.2: no wing area
+DROP Lewis Ascender: no wing area
+DROP Little Wing Autogyro: no wing area
+DROP Little Wing Roto-Pup: no wing area
+DROP Liuchow Kwangsi Type 3: no wing area
+DROP Lockheed Big Dipper: no wing area
+DROP Lockheed Martin Desert Hawk III: no wing area
+DROP Loening M-2 Kitten: no wing area
+DROP Loening R-4: no wing area
+DROP Loire 11: no wing area
+DROP Long Low-Wing Longster: no wing area
+DROP Loughead S-1 Sport: no wing area
+DROP Luscombe 10: no wing area
+DROP Luscombe 4: no wing area
+FIX M-Squared Breese: ef=0.339 outside [0.4,0.85] for ga_single, empty_kg removed
+DROP MMIST CQ-10 SnowGoose: no wing area
+DROP MSW Votec 322: no wing area
+DROP MSrE M-21: no wing area
+DROP MTC MQ-17 SpyHawk: no wing area
+DROP MX Aircraft MXS: no wing area
+DROP MacCready Solar Challenger: no wing area
+DROP Macchi M.39: no wing area
+FIX Mace-Trefethen M-101 Macerschmitt: ef=0.311 outside [0.4,0.85] for ga_single, empty_kg removed
+DROP Marinens Flyvebaatfabrikk M.F.5: no wing area
+DROP Marinens Flyvebaatfabrikk M.F.7: no wing area
+DROP Marinens Flyvebaatfabrikk M.F.8: no wing area
+DROP Martin MS: no wing area
+DROP Martin Marietta Model 845: no wing area
+DROP McCarley Mini-Mac: no wing area
+DROP Meger Heli-Star: no wing area
+DROP Merkel Mark II: no wing area
+DROP Metal Aircraft Flamingo: no wing area
+DROP Microleve Corsario: no wing area
+DROP Midwest Hornet: no wing area
+DROP Midwest Zodiac Talon-Turbine: no wing area
+DROP Mignet Pou-du-Ciel: no wing area
+DROP Mikoyan-Gurevich I-250: ws=2.39e+03 outside [250,2000] for ga_single
+DROP Miles M.18: no wing area
+DROP Miles M.64 L.R.5: no wing area
+DROP Miles Nighthawk: no wing area
+DROP Millennium MH-1: no wing area
+DROP Miller JM-2: no wing area
+DROP Miller WM-2: no wing area
+DROP Miller-Bohannon JM-2 Special: no wing area
+DROP Mini-Hawk Tiger-Hawk: no wing area
+DROP Mirage Celerity: no wing area
+DROP Monnett Mini: no wing area
+DROP Monocoupe 110 Special: no wing area
+DROP Morane-Saulnier AR: no wing area
+DROP Morane-Saulnier B: no wing area
+DROP Morane-Saulnier H: no wing area
+FIX Morane-Saulnier MS.560: pw=56.8 outside [60,320] for ga_single, power_w removed
+FIX Morane-Saulnier MS.560: ef=0.353 outside [0.4,0.85] for ga_single, empty_kg removed
+DROP Mosquito Aviation XE: no wing area
+DROP Mosscraft MA.2: no wing area
+DROP MÁVAG Héja: no wing area
+FIX NDN Firecracker: pw=327 outside [60,320] for ga_single, power_w removed
+DROP NVI F.K.32: no wing area
+DROP NVI F.K.34: no wing area
+DROP NVI F.K.35: no wing area
+DROP Nakajima Ki-115 Tsurugi: ws=2.28e+03 outside [250,2000] for ga_single
+DROP Nanchang CJ-6: no wing area
+DROP Naval Aircraft Factory NO: no wing area
+DROP Naval Research Laboratory Flyrt: no wing area
+DROP Nickel & Foucard NF-2 Asterix: no wing area
+DROP Nielsen & Winther Type AA: no wing area
+DROP Niess 2-100: no wing area
+DROP Niki 2004: no wing area
+DROP Nord Pingouin: no wing area
+DROP Norman Aviation Nordic VI: no wing area
+DROP North American A-36: no wing area
+DROP North American BT-9: no wing area
+DROP North American Rotorwerks Pitbull II: no wing area
+DROP North American Rotorwerks Pitbull Ultralight: no wing area
+DROP North Wing ATF: no wing area
+DROP Northrop YA-13: no wing area
+DROP Northwest Ranger: no wing area
+DROP O'Neill Pea Pod: no wing area
+DROP OSKBES MAI-208: no wing area
+DROP Oeffag C.I: no wing area
+DROP OneAircraft One: no wing area
+DROP PAM 100B Individual Lifting Vehicle: no wing area
+DROP PDQ Aircraft Products PDQ-2: no wing area
+DROP PSU Zephyrus: no wing area
+DROP PZL-126 Mrówka: no wing area
+DROP Pander Multipro: no wing area
+DROP Parker Teenie Two: no wing area
+DROP Parmentier Wee Mite: no wing area
+DROP Parnall C.10: no wing area
+DROP Parnall Puffin: no wing area
+DROP Pawnee Chief: no wing area
+DROP Pawnee Warrior: no wing area
+DROP Payen Pa.101: no wing area
+DROP Payen Pa.47: no wing area
+DROP Pazmany PL-9 Stork: no wing area
+FIX Performance Turbine Legend: pw=361 outside [60,320] for ga_single, power_w removed
+DROP Phenix Aviation Phenix: no wing area
+DROP Phoenix Air Phoenix: no wing area
+DROP Phönix D.I: no wing area
+DROP Piaggio P.6: no wing area
+DROP Pietro Terzi Lucy THM: no wing area
+DROP Piper J-5: no wing area
+DROP Piper PA-16 Clipper: no wing area
+DROP Piper PA-31T Cheyenne: ws=1.88e+03 outside [700,1800] for ga_twin
+DROP Piper PA-35 Pocono: no wing area
+DROP Piper PA-6: no wing area
+DROP Piper PA-7: no wing area
+DROP Piper PA-8: no wing area
+DROP Piper PT-1: no wing area
+DROP Pipistrel Spider: no wing area
+DROP Pitcairn OP-1: no wing area
+DROP Pitcairn PA-22: no wing area
+DROP Pitcairn PA-34: no wing area
+DROP Pitcairn PCA-2: no wing area
+DROP Pitts Model 12: no wing area
+DROP Pomilio PE: no wing area
+DROP Potez 29: no wing area
+DROP Pottier P.130 Coccinelle: no wing area
+DROP Poullin JP.20 Globe Trotter: no wing area
+DROP Poullin JP.30: no wing area
+FIX Precision Tech Fergy: ef=0.4 outside [0.4,0.85] for ga_single, empty_kg removed
+DROP Prowler Jaguar: no wing area
+DROP Quickie Free Enterprise: no wing area
+DROP RAE Scarab: no wing area
+DROP RFB X-113: no wing area
+DROP RTAF-4: no wing area
+DROP Radioplane OQ-17: no wing area
+DROP Radioplane OQ-6: no wing area
+DROP Radioplane RP-77: no wing area
+DROP Rans S-11 Pursuit: no wing area
+DROP Rans S-6 Coyote II: no wing area
+DROP Raven Explorer I: no wing area
+DROP Raven Explorer II: no wing area
+DROP Redback Buzzard: no wing area
+DROP Replica Plans SE.5a: no wing area
+FIX Republic XF-84H Thunderscreech: pw=356 outside [80,300] for transport, power_w removed
+DROP Revolution Mini-500: no wing area
+DROP Robertson Skylark SRX-1: no wing area
+DROP Rotec Panther: no wing area
+DROP Rotor Flight Dynamics Dominator: no wing area
+DROP RotorWay A600 Talon: no wing area
+DROP RotorWay Exec: ws=188 outside [250,2000] for ga_single
+DROP RotorWay Scorpion: ws=127 outside [250,2000] for ga_single
+DROP Rotorschmiede VA115: no wing area
+DROP Rotorwing-Aero 3D-RV: no wing area
+DROP Rud Aero RA-3: no wing area
+DROP Rumpler B.I: no wing area
+DROP Rumpler D.I: no wing area
+DROP Russian Gyroplanes Gyros-1 Farmer: no wing area
+DROP Russian Gyroplanes Gyros-2 Smartflier: no wing area
+DROP Ryan YO-51 Dragonfly: no wing area
+DROP SAB-SEMA 10: no wing area
+DROP SABCA S.40: no wing area
+DROP SECAT S-5: no wing area
+DROP SELA monoplane: no wing area
+DROP SETCA Milan: no wing area
+DROP SIA 9: no wing area
+FIX SIPA S.1000 Coccinelle: pw=53.4 outside [60,320] for ga_single, power_w removed
+DROP SIPA S.90: no wing area
+FIX SNCAC NC.3021 Belphégor: ef=0.75 outside [0.28,0.72] for transport, empty_kg removed
+DROP SNCASE SE-700: no wing area
+DROP SPAD S.XV: no wing area
+DROP Sablatnig C.I: no wing area
+DROP Sablatnig C.II: no wing area
+DROP Sablatnig N.I: no wing area
+DROP Sablatnig SF-1: no wing area
+DROP Sablatnig SF-2: no wing area
+DROP Sablatnig SF-5: no wing area
+DROP Sablatnig SF-8: no wing area
+DROP Sands Fokker Dr.1 Triplane: no wing area
+DROP Sawyer Skyjacker II: no wing area
+DROP ScaleWings SW51 Mustang: no wing area
+DROP Scheibe SF 40: no wing area
+FIX Schleicher ASH 31: pw=58.6 outside [60,320] for ga_single, power_w removed
+DROP Schröder AS-140 Mücke: no wing area
+DROP Shield AI MQ-35 V-BAT: no wing area
+DROP Shirlen Big Cootie: no wing area
+DROP Showers Skytwister Choppy: no wing area
+DROP Siemens-Schuckert E.I: no wing area
+DROP Sikorsky S-32: no wing area
+DROP Sikorsky S-5: no wing area
+DROP Skipper Scrappy UAC-200: no wing area
+DROP Skliar Aqua Glider: no wing area
+DROP SkyCruiser Autogyro SkyCruiser: no wing area
+DROP Skyeton K-10 Swift: no wing area
+DROP Sling Aircraft Sling HW: no wing area
+DROP Smith Termite: no wing area
+DROP Smith XP-99 Prop-Jet: ws=2.41e+03 outside [250,2000] for ga_single
+DROP Soko 522: no wing area
+DROP Sonex Aircraft SubSonex: ws=798 outside [1800,5200] for bizjet
+DROP Southern Aeronautical Renegade: no wing area
+DROP Spartan NP: no wing area
+DROP Spectra PV-10 Tango: no wing area
+DROP Spezio Tuholer: no wing area
+DROP Sport Copter Lightning: no wing area
+DROP Sport Jet II: ws=1.52e+03 outside [1800,5200] for bizjet
+DROP St Croix Pietenpol Aerial: ws=249 outside [250,2000] for ga_single
+DROP Windstar YF-80: no wing area
+DROP Starr Bumble Bee II: no wing area
+DROP States Super Monoplane: no wing area
+DROP Stearman 4: no wing area
+DROP Stearman C3: no wing area
+DROP Stearman XOSS: no wing area
+DROP Steen Skybolt: no wing area
+DROP Stewart Foo Fighter: no wing area
+DROP Stiles Dragon Fly: no wing area
+DROP Stits DS-1: no wing area
+DROP Sukhoi Su-38: no wing area
+DROP Sullivan Model K-3 Crested Harpy: no wing area
+DROP Sunseeker Duo: no wing area
+DROP Super 18 Model S18-180: no wing area
+FIX Tachikawa Ki-94: ef=0.727 outside [0.28,0.72] for transport, empty_kg removed
+DROP Taggart GyroBee: no wing area
+DROP Taylor Bird: no wing area
+DROP Taylor Chummy: no wing area
+DROP Technoavia SM-94: no wing area
+DROP Tecnam P-Mentor: no wing area
+DROP Tecnam P92: no wing area
+DROP Temco Model 33 Plebe: no wing area
+DROP Terrafugia Transition: no wing area
+DROP Texas A&M College Ag-1: no wing area
+DROP Texas Aircraft Stallion: no wing area
+DROP Thatcher CX5: no wing area
+DROP The Butterfly Monarch: no wing area
+DROP Thulin E (aircraft): no wing area
+DROP Thulin N: no wing area
+DROP Thulin NA: no wing area
+DROP Titan Tornado: no wing area
+DROP Tomark Viper SD4: no wing area
+DROP Travel Air 1000: no wing area
+DROP Travel Air Model 11: no wing area
+DROP Travel Air Type R Mystery Ship: no wing area
+DROP Triavio Italo: no wing area
+DROP Tsunami (aircraft): ws=2.3e+03 outside [250,2000] for ga_single
+FIX Tupolev Tu-91: pw=396 outside [80,300] for transport, power_w removed
+DROP Two Wings Mariner UL: no wing area
+DROP US Aircraft A-67 Dragon: ws=2.31e+03 outside [250,2000] for ga_single
+DROP UTVA Kobac: no wing area
+DROP Udet U 1: no wing area
+DROP Ultimate 10-200: no wing area
+DROP Urban Air Samba: no wing area
+DROP Utva 213 Vihor: no wing area
+FIX Utva-65: ef=0.37 outside [0.4,0.85] for ga_single, empty_kg removed
+DROP VEF I-14: no wing area
+FIX VL Pyörremyrsky: pw=332 outside [60,320] for ga_single, power_w removed
+DROP Valley Engineering Backyard Flyer: no wing area
+DROP Van's Aircraft RV-15: no wing area
+DROP Vashon Ranger R7: no wing area
+DROP Vertical Hummingbird: no wing area
+DROP Viper Aircraft ViperJet: no wing area
+DROP Vortech A/W 95: no wing area
+DROP Vortech G-1: no wing area
+DROP Vortech Kestrel Jet: no wing area
+DROP Vortech Meg-2XH Strap-On: no wing area
+DROP Vortech Shadow: no wing area
+DROP Vortech Skylark: no wing area
+DROP Vortech Sparrow: no wing area
+DROP Vought Corsair Junior: no wing area
+DROP Vought V-326: no wing area
+DROP Vulcanair Mission: no wing area
+DROP W.A.R. F4U Corsair: no wing area
+DROP WKF 80.04: no wing area
+DROP WKF D.I: no wing area
+DROP Warner Revolution I: no wing area
+DROP Warwick W-3 Bantam: no wing area
+DROP Warwick W-4 Hot Canary: no wing area
+DROP Waspair HM 81 Tomcat: no wing area
+DROP Weber W-151: no wing area
+DROP Wedell-Williams XP-34: no wing area
+DROP Weinberg S.E.5a Replica: no wing area
+DROP Weir W-1: no wing area
+DROP Weiss WM-21 Sólyom: no wing area
+DROP Welch OW-5M: no wing area
+DROP Westland CL.20: no wing area
+DROP Westland Woodpigeon: no wing area
+DROP Wheeling PJ1: no wing area
+DROP White Dwarf (dirigible): no wing area
+DROP White Lightning WLAC-1: no wing area
+DROP Wickham A Bluebird: no wing area
+DROP Wild DoubleEnder: no wing area
+DROP Williams W-17 Stinger: no wing area
+DROP Williams-Cangie WC-1 Sundancer: no wing area
+DROP Wilson Global Explorer: no wing area
+DROP Wilson Private Explorer: no wing area
+DROP Windspire Aeros: no wing area
+DROP Winner B150: no wing area
+DROP Wittman Big X: no wing area
+DROP Wittman Buttercup: no wing area
+DROP Wittman D-12 Bonzo: no wing area
+DROP Wolf W-11 Boredom Fighter: no wing area
+DROP World War I Aeroplanes Fokker D.VII: no wing area
+DROP Wren Goldcrest: no wing area
+DROP Wüst Seahawk: no wing area
+DROP Youngcopter Neo: no wing area
+DROP Youngman-Baynes High Lift: no wing area
+DROP Zenair CH 150: no wing area
+DROP Zlín XIII: no wing area
+DROP A41 Factory VNS-41: ws=589 outside [700,1800] for ga_twin
+DROP Aeromarine Model 60: no wing area
+DROP Arado E.340: no wing area
+DROP Aurora Flight Sciences Orion: no wing area
+DROP Beagle B.206: no wing area
+DROP Beijing 1: no wing area
+FIX Beriev Be-30: pw=242 outside [90,220] for ga_twin, power_w removed
+DROP Blériot 118: no wing area
+DROP Boeing Condor: no wing area
+DROP Boulton Paul Bittern: no wing area
+DROP Boulton Paul Bolton: no wing area
+DROP Breda-Pittoni BP.471: no wing area
+DROP British Aircraft Double Eagle: no wing area
+DROP Canadian Vickers Velos: no wing area
+DROP Capital Machinery Factory Capital-1: no wing area
+DROP Caproni Ca.135: no wing area
+DROP Caudron G.6: no wing area
+DROP Champion Lancer: ws=690 outside [700,1800] for ga_twin
+FIX Chyetverikov TA: ef=0.745 outside [0.28,0.72] for transport, empty_kg removed
+DROP Conair Firecat: no wing area
+NOTE Cunliffe-Owen Concordia: empty >= mtow, empty weight removed
+DROP Curtiss B-2 Condor: no wing area
+DROP Curtiss C-1 Canada: no wing area
+DROP Curtiss XNBS-4: no wing area
+DROP Dabos JD.24P D'Artagnan: no wing area
+DROP Dewoitine D.750: no wing area
+DROP Fernic T-9: no wing area
+DROP Fiat APR.2: no wing area
+DROP Fieseler Fi 333: no wing area
+DROP Fleetwings BQ-1: no wing area
+DROP Fleetwings BQ-2: no wing area
+FIX Fly-Fan Shark: ef=0.814 outside [0.45,0.8] for ga_twin, empty_kg removed
+DROP Fokker F.XXIV: no wing area
+DROP Fokker T.IX: no wing area
+DROP Fokker T.VIII: no wing area
+DROP Gidroplan Tsikada: ws=593 outside [700,1800] for ga_twin
+FIX Grumman E-1 Tracer: ef=0.776 outside [0.28,0.72] for transport, empty_kg removed
+DROP Grumman XTB2F: no wing area
+DROP Henschel Hs 127: no wing area
+DROP Hollsmidt 222: no wing area
+DROP Hordern-Richmond Autoplane: no wing area
+FIX Hurel-Dubois Miles HDM.105: pw=82.6 outside [90,220] for ga_twin, power_w removed
+FIX I.Ae. 30 Ñancú: pw=353 outside [80,300] for transport, power_w removed
+FIX I.Ae. 30 Ñancú: ef=0.817 outside [0.28,0.72] for transport, empty_kg removed
+DROP IAI RQ-5 Hunter: no wing area
+DROP Interstate TDR: no wing area
+DROP Johansen CAJO 59: ws=690 outside [700,1800] for ga_twin
+DROP Johnson-Funke monoplane: no wing area
+DROP Latécoère 13: no wing area
+DROP Lawson L-2: no wing area
+DROP Lioré et Olivier LeO 5: no wing area
+DROP Loughead F-1: no wing area
+DROP Macchi M.C.99: no wing area
+DROP Messerschmitt Me 609: no wing area
+FIX Miles Aerovan: pw=85 outside [90,220] for ga_twin, power_w removed
+DROP Mitsubishi G7M Taizan: no wing area
+DROP Mitsubishi Ki-1: no wing area
+DROP Mitsubishi Q2M Tai'yō: no wing area
+DROP RWD 18: no wing area
+FIX Rey R.1: ef=0.864 outside [0.45,0.8] for ga_twin, empty_kg removed
+DROP SIPA S.1100: no wing area
+FIX SNCAC NC.1070: ef=0.734 outside [0.28,0.72] for transport, empty_kg removed
+DROP SNCAO CAO.600: no wing area
+DROP Savoia-Marchetti S.84: no wing area
+DROP Scaled Composites Pond Racer: no wing area
+FIX Scottish Aviation Twin Pioneer: pw=60.8 outside [80,300] for transport, power_w removed
+FIX Short Sturgeon: pw=315 outside [80,300] for transport, power_w removed
+FIX Short Sturgeon: ef=0.782 outside [0.28,0.72] for transport, empty_kg removed
+DROP Singular SA03: no wing area
+DROP Skyline SL-122 Bdzhilka: ws=566 outside [700,1800] for ga_twin
+DROP Sopwith Cobham: no wing area
+FIX Speedtwin E2E Comet 1: pw=275 outside [90,220] for ga_twin, power_w removed
+FIX Sukhoi Su-12: ef=0.725 outside [0.28,0.72] for transport, empty_kg removed
+DROP TAI Aksungur: no wing area
+DROP THK-5: ws=676 outside [700,1800] for ga_twin
+DROP Towle WC: no wing area
+DROP Tugan Gannet: no wing area
+DROP Vickers Valentia: no wing area
+DROP Waco C-62: no wing area
+DROP Weserflug We 271: no wing area
+DROP Willoughby Delta 8: no wing area
+DROP Wingtra WingtraOne: no wing area
+FIX Yakovlev Yak-16: ef=0.72 outside [0.28,0.72] for transport, empty_kg removed
+FIX Yakovlev Yak-200: pw=221 outside [90,220] for ga_twin, power_w removed
+FIX Yakovlev Yak-200: ef=0.829 outside [0.45,0.8] for ga_twin, empty_kg removed
+DROP Zenith Gemini CH-620: ws=564 outside [700,1800] for ga_twin
+DROP Ameur Altania: ws=744 outside [150,600] for glider
+DROP Brokker (glider): no wing area
+DROP Castel C-301S: ws=145 outside [150,600] for glider
+DROP Diana Sailplanes Diana: ws=601 outside [150,600] for glider
+DROP Elliotts Primary EoN: ws=130 outside [150,600] for glider
+DROP EuroSport Crossover: no wing area
+DROP Frankfort Cinema: no wing area
+DROP Gallaudet Hydroplane: no wing area
+DROP Grif Eos: ws=76.7 outside [150,600] for glider
+DROP Grif H2000: ws=71.8 outside [150,600] for glider
+DROP Grob G180 SPn: no wing area
+DROP Grob Strato 2C: ws=873 outside [150,600] for glider
+DROP Göppingen Gö 9: no wing area
+DROP Hall Vector 1: ws=130 outside [150,600] for glider
+DROP Harakka: ws=131 outside [150,600] for glider
+DROP I.Ae. 41 Urubú: ws=149 outside [150,600] for glider
+DROP IS-3 ABC: ws=134 outside [150,600] for glider
+DROP Ilyushin Il-32: ws=1.02e+03 outside [150,600] for glider
+DROP Marske Monarch: ws=116 outside [150,600] for glider
+DROP Martin X-23 PRIME: no wing area
+DROP Miles M.76: no wing area
+NOTE NASA Hyper III: empty >= mtow, empty weight removed
+DROP NASA Hyper III: ws=1.28e+03 outside [150,600] for glider
+DROP Nikitin PSN-1: no wing area
+DROP Onishi OSG3: ws=77 outside [150,600] for glider
+DROP Opel RAK.1: no wing area
+DROP OpenSky M-02: ws=92.4 outside [150,600] for glider
+FIX Operation Sigma Sigma: ef=0.863 outside [0.4,0.8] for glider, empty_kg removed
+DROP Ozone Zeno: ws=52.9 outside [150,600] for glider
+DROP Oškinis BRO-11: ws=104 outside [150,600] for glider
+DROP PIK-5: ws=140 outside [150,600] for glider
+DROP PZL I-22 Iryda: ws=3.69e+03 outside [150,600] for glider
+DROP PZL Kania: no wing area
+DROP PZL M-15 Belphegor: ws=821 outside [150,600] for glider
+DROP PZL M-17: ws=911 outside [150,600] for glider
+DROP PZL M28 Skytruck: ws=1.85e+03 outside [150,600] for glider
+DROP PZL MD-12: ws=1.2e+03 outside [150,600] for glider
+DROP PZL SM-2: no wing area
+DROP PZL SM-4 Łątka: no wing area
+DROP PZL SW-4 Puszczyk: no wing area
+DROP PZL TS-11 Iskra: ws=2.15e+03 outside [150,600] for glider
+DROP PZL W-3 Sokół: no wing area
+DROP PZL-Mielec Lim-6: no wing area
+DROP Read-York CG-12: no wing area
+DROP Rensselaer RP-1: ws=98.4 outside [150,600] for glider
+DROP Ruppert Archaeopteryx: ws=146 outside [150,600] for glider
+DROP SZD-18 Czajka: ws=141 outside [150,600] for glider
+DROP Slingsby CAMCO V-Liner: no wing area
+DROP SpaceShipTwo: no wing area
+DROP Start + Flug Hippie: ws=147 outside [150,600] for glider
+DROP THK-13: ws=148 outside [150,600] for glider
+DROP Vogt Lo-170: ws=149 outside [150,600] for glider
+DROP Waco CG-3: no wing area
+DROP Yakovlev Yak-14: ws=794 outside [150,600] for glider
+DROP AVIC AG600: no wing area
+DROP Aeromarine 50: no wing area
+DROP Aeromarine AMC: no wing area
+DROP Aichi E11A: no wing area
+DROP Aérospatiale SA 321 Super Frelon: no wing area
+FIX Bartini Beriev VVA-14: ef=0.447 outside [0.45,0.8] for seaplane, empty_kg removed
+DROP Beriev Be-10: ws=3.66e+03 outside [400,3600] for seaplane
+DROP Beriev Be-112: no wing area
+DROP CAMS 33: no wing area
+DROP CANT 10: no wing area
+DROP CANT 12: no wing area
+DROP CANT 7: no wing area
+DROP Chernov Che-24: no wing area
+DROP Consolidated XPB3Y: no wing area
+DROP Curtiss-Wright CA-1: no wing area
+DROP DRS RQ-15 Neptune: no wing area
+DROP De Lackner HZ-1 Aerocycle: no wing area
+DROP Dornier Do 14: no wing area
+DROP EDRA Aeronautica Super Pétrel: ws=392 outside [400,3600] for seaplane
+DROP Grumman G-132: no wing area
+DROP Hansa-Brandenburg W.13: no wing area
+DROP Kamov Ka-27: no wing area
+DROP LFG V 18 Sassnitz: no wing area
+DROP LFG V 3 Susanna: no wing area
+DROP LFG V 8 Bärbel: no wing area
+DROP Latham 47: no wing area
+DROP Latécoère 582: no wing area
+DROP Loening C-5: no wing area
+DROP Loening XSL: no wing area
+DROP Lohner E: no wing area
+DROP Loire 60: no wing area
+DROP Macchi L.2: no wing area
+DROP Macchi M.17: no wing area
+DROP Macchi M.24: no wing area
+DROP Macchi M.3: no wing area
+DROP Macchi M.8: no wing area
+DROP Martin 156: no wing area
+DROP Martin M-130: no wing area
+DROP Martin P6M SeaMaster: ws=4.79e+03 outside [400,3600] for seaplane
+DROP Nordic Omsider: no wing area
+DROP Oeffag G: no wing area
+FIX Osprey Osprey I: ef=0.385 outside [0.45,0.8] for seaplane, empty_kg removed
+DROP SIAI S.12: no wing area
+DROP SIAI S.16: no wing area
+DROP SIAI S.19: no wing area
+DROP SIAI S.22: no wing area
+DROP SIAI S.9: no wing area
+DROP SNCASE SE-1210: no wing area
+DROP SPCA 60T: no wing area
+DROP Savoia-Marchetti S.57: no wing area
+DROP Schreder HP-22: no wing area
+DROP Seaflight Shearwater: no wing area
+FIX ShinMaywa US-2: pw=287 outside [60,260] for seaplane, power_w removed
+DROP Sikorsky HH-52 Seaguard: no wing area
+DROP Sikorsky S-61R: no wing area
+DROP Vickers Vigilant (1920): no wing area
+DROP Vought-Sikorsky VS-300: no wing area
+DROP Westland Sea King: no wing area
+DROP Yokosuka H7Y: no wing area
+DROP Adventure Aircraft EMG-6: no disc area
+DROP Aero-Works Aerolite 103: no disc area
+DROP AeroVelo Atlas: dl=0.0998 outside [8,120] for tiltrotor
+DROP AeroVironment Broomstick: no disc area
+DROP AeroVironment FQM-151 Pointer: no disc area
+DROP AeroVironment RQ-14 Dragon Eye: no disc area
+FIX Aerotechnik WGM.21: pw=120 outside [200,700] for tiltrotor, power_w removed
+FIX Aerotechnik WGM.21: ef=0.269 outside [0.4,0.9] for tiltrotor, empty_kg removed
+DROP AirStrato: no disc area
+DROP Airbus A³ Vahana: no disc area
+DROP Airbus CityAirbus: no disc area
+DROP Airbus E-Fan: no disc area
+DROP Airbus RACER: no disc area
+DROP Alisport Silent 2: no disc area
+DROP Antigravity A1: no disc area
+DROP Armstrong Whitworth AW.171: no disc area
+DROP Armstrong Whitworth AW.681: no disc area
+DROP Aurora Goldeneye: no disc area
+DROP Australian Autogyro Skyhook: dl=7.79 outside [8,120] for tiltrotor
+DROP Avro Canada VZ-9 Avrocar: no disc area
+DROP Aérospatiale Ludion: no disc area
+DROP Bachem Ba 349 Natter: no disc area
+DROP Baldwin Mono Tiltrotor: no disc area
+DROP Bell D-188A: no disc area
+DROP Bell X-14: no disc area
+DROP Beta Technologies Ava: no disc area
+DROP Boeing Cargo Air Vehicle: no disc area
+DROP Boeing Passenger Air Vehicle: no disc area
+DROP British Aerospace Harrier II: no disc area
+DROP British Aerospace P.1216: no disc area
+DROP British Aerospace Sea Harrier: no disc area
+DROP Carlson-Lynch Vertipactor: no disc area
+DROP Carter PAV: no disc area
+FIX CarterCopter: pw=137 outside [200,700] for tiltrotor, power_w removed
+FIX Cicaré CH-1: pw=135 outside [200,700] for tiltrotor, power_w removed
+FIX Cicaré CH-2: pw=196 outside [200,700] for tiltrotor, power_w removed
+DROP Curtiss-Wright VZ-7: no disc area
+DROP DJI Matrice: no disc area
+DROP Dassault Balzac V: no disc area
+DROP Dassault Mirage IIIV: no disc area
+DROP Dornier Do 29: no disc area
+DROP EHang: no disc area
+DROP Electra EL-2 Goldfinch: no disc area
+DROP Electravia Electro Trike: no disc area
+DROP Electravia Monotrace-E: no disc area
+DROP Electric Aircraft Corporation ElectraFlyer-ULS: no disc area
+DROP Electric Ride E-Bird: no disc area
+DROP Facebook Aquila: no disc area
+DROP Fairchild VZ-5: no disc area
+FIX Fairey FB-1 Gyrodyne: pw=178 outside [200,700] for tiltrotor, power_w removed
+FIX Fairey Jet Gyrodyne: pw=178 outside [200,700] for tiltrotor, power_w removed
+DROP Focke-Wulf Fw 260: no disc area
+DROP Focke-Wulf Triebflügel: no disc area
+DROP Hawker Siddeley HS.141: no disc area
+DROP Hawker Siddeley P.1154: no disc area
+DROP Heinkel Lerche: no disc area
+DROP Heinkel Wespe: no disc area
+DROP Honeywell RQ-16 T-Hawk: no disc area
+DROP Horizon Cavorite X7: no disc area
+DROP Intel Falcon 8: no disc area
+DROP Kaman K-16B: no disc area
+FIX Kamov Ka-22: pw=190 outside [200,700] for tiltrotor, power_w removed
+DROP Lockheed Martin Cormorant: no disc area
+DROP Lockheed XV-4 Hummingbird: no disc area
+DROP Lunar Landing Research Vehicle: no disc area
+DROP Martin Jetpack: dl=320 outside [8,120] for tiltrotor
+DROP Mauro Solar Riser: no disc area
+FIX McDonnell XV-1: pw=157 outside [200,700] for tiltrotor, power_w removed
+DROP Moller M400 Skycar: no disc area
+DROP NASA Puffin: no disc area
+DROP NASA X-57 Maxwell: no disc area
+DROP NSRDC BQM-108: no disc area
+DROP Nord Aviation N 500 Cadet: no disc area
+DROP PC-Aero Elektra One: no disc area
+DROP Parrot Anafi: no disc area
+DROP Piasecki PA-97 Helistat: no disc area
+DROP Piasecki VZ-8 Airgeep: dl=444 outside [8,120] for tiltrotor
+DROP Pipistrel Nuuva V300: no disc area
+DROP Pivotal BlackFly: no disc area
+DROP REGENT Viceroy: no disc area
+DROP Republic AP-100: no disc area
+DROP Rockwell XFV-12: no disc area
+DROP Rolls-Royce Thrust Measuring Rig: no disc area
+DROP Rotary Rocket: no disc area
+DROP Ryan VZ-3 Vertiplane: no disc area
+DROP Ryan XV-5 Vertifan: no disc area
+DROP SNECMA Atar Volant: no disc area
+DROP SNECMA Coléoptère: no disc area
+DROP Short SC.1: no disc area
+FIX Sikorsky S-72: pw=176 outside [200,700] for tiltrotor, power_w removed
+DROP SkyDrive (company): no disc area
+DROP Skydio X10: no disc area
+DROP SolarStratos: no disc area
+DROP Tactical Robotics Cormorant: dl=553 outside [8,120] for tiltrotor
+DROP Tervamäki ATE-3: dl=6.75 outside [8,120] for tiltrotor
+DROP Tervamäki JT-5: dl=7.53 outside [8,120] for tiltrotor
+DROP Transcend Air Vy 400: no disc area
+FIX Transcendental Model 1-G: pw=150 outside [200,700] for tiltrotor, power_w removed
+DROP University of Maryland Gamera I: dl=0.733 outside [8,120] for tiltrotor
+DROP VFW SG 1262 Schwebegestell: no disc area
+DROP VFW VAK 191B: no disc area
+DROP VFW-Fokker H3 Sprinter: no disc area
+DROP Volocopter Volocity: no disc area
+DROP Williams X-Jet: no disc area
+DROP Workhorse SureFly: no disc area
+DROP Yakovlev Yak-33: no disc area
+DROP Yakovlev Yak-36: no disc area
+DROP Yuneec International ETrike: no disc area
+DROP Aero Spacelines Mini Guppy: no wing area
+DROP Antonov An-22: ws=7.11e+03 outside [800,4200] for turboprop
+DROP Atobá XR: no wing area
+DROP BAE Systems Mantis: no wing area
+DROP Boeing XB-55: no wing area
+DROP Canadair CL-44: ws=4.83e+03 outside [800,4200] for turboprop
+DROP Ilyushin Il-18: ws=4.48e+03 outside [800,4200] for turboprop
+DROP Ilyushin Il-20M: ws=4.46e+03 outside [800,4200] for turboprop
+DROP Ilyushin Il-38: ws=4.62e+03 outside [800,4200] for turboprop
+DROP Korean Air KUS-FS: no wing area
+DROP Lockheed AP-3C Orion: ws=4.97e+03 outside [800,4200] for turboprop
+DROP Lockheed EC-130H Compass Call: ws=2.01e+05 outside [800,4200] for turboprop
+DROP Lockheed HC-130: ws=4.8e+03 outside [800,4200] for turboprop
+DROP Lockheed L-100 Hercules: ws=4.25e+03 outside [800,4200] for turboprop
+FIX Lockheed L-1249 Super Constellation: ef=0.375 outside [0.45,0.75] for turboprop, empty_kg removed
+DROP Lockheed MC-130: no wing area
+DROP Lockheed Martin C-130J Super Hercules: ws=4.5e+03 outside [800,4200] for turboprop
+DROP Lockheed Martin KC-130: ws=4.8e+03 outside [800,4200] for turboprop
+DROP Lockheed WP-3D Orion: ws=4.97e+03 outside [800,4200] for turboprop
+DROP Northrop YC-125 Raider: no wing area
+DROP Paramount Mwari: no wing area
+FIX RTAF-5: ef=0.764 outside [0.45,0.75] for turboprop, empty_kg removed
+DROP Shaanxi Y-8: ws=4.91e+03 outside [800,4200] for turboprop
+DROP Short Belfast: ws=4.47e+03 outside [800,4200] for turboprop
+DROP Spectrum SA-550: no wing area
+DROP Tupolev Tu-114: ws=5.39e+03 outside [800,4200] for turboprop
+DROP Tupolev Tu-116: ws=5.74e+03 outside [800,4200] for turboprop
+DROP Tupolev Tu-126: ws=5.39e+03 outside [800,4200] for turboprop
+DROP Tupolev Tu-142: ws=5.83e+03 outside [800,4200] for turboprop
+DROP Varga RMI-1 X/H: no wing area
+DROP Vickers Vanguard: ws=4.42e+03 outside [800,4200] for turboprop
+DROP ARSAERO CT 10: no wing area
+DROP AVIC Dark Sword: no wing area
+DROP Aeroscout Scout B1-100: no wing area
+DROP Airbus Helicopters VSR700: no wing area
+DROP Aisheng ASN-209: no wing area
+DROP Alenia Aermacchi Sky-X: no wing area
+DROP Alenia Aeronautica ITV: no wing area
+DROP Altec MART: no wing area
+DROP Anduril FQ-44 Fury: no wing area
+DROP Autel Evo: no wing area
+DROP Aérospatiale C.22: no wing area
+DROP BAE Systems HERTI: no wing area
+DROP BAE Systems SkyEye: no wing area
+DROP BQM-145 Peregrine: no wing area
+DROP Bayraktar Kızılelma: no wing area
+DROP Boeing A160 Hummingbird: no wing area
+DROP Boeing CQM-121 Pave Tiger: no wing area
+DROP Boeing Phantom Ray: no wing area
+DROP Boeing YQM-94 B-Gull: no wing area
+DROP CAC Fox: no wing area
+DROP CAC K100: no wing area
+DROP CASC CH-901: no wing area
+DROP ChangKong-2: no wing area
+DROP Chengdu WZ-10: no wing area
+DROP Composite Engineering BQM-167 Skeeter: no wing area
+DROP Curtiss KD2C Skeet: no wing area
+DROP DJI FlyCart: no wing area
+DROP DJI Inspire: no wing area
+DROP DJI Lito: no wing area
+DROP DJI Mavic: no wing area
+DROP DRDO Abhyas: no wing area
+DROP DRDO Nishant: no wing area
+DROP DRS Sentry HP: no wing area
+DROP Dassault AVE-C Moyen Duc: no wing area
+DROP Dassault AVE-D Petit Duc: no wing area
+DROP Dassault-Sagem SlowFast: no wing area
+DROP Dornier DAR: no wing area
+DROP Dynetics X-61 Gremlins: no wing area
+DROP EADS Harfang: no wing area
+DROP Eurodrone: no wing area
+DROP FL-71: no wing area
+DROP Fairchild SD-5 Osprey: no wing area
+FIX GAF Jindivik: ef=0.906 outside [0.3,0.85] for uav, empty_kg removed
+DROP GIDS Shahpar: no wing area
+DROP GIDS Shahpar-III: no wing area
+DROP General Atomics Gnat: no wing area
+DROP General Atomics Mojave: no wing area
+DROP General Atomics Sparrowhawk: no wing area
+DROP Gyrodyne QH-50 DASH: no wing area
+DROP HAL CATS Warrior: no wing area
+DROP HAL RUAV-200: no wing area
+DROP HESA Hamaseh: no wing area
+DROP HESA Karrar: no wing area
+DROP Harbin BZK-005: no wing area
+DROP IAI Harpy: no wing area
+DROP KAI RQ-101 Songgolmae: no wing area
+DROP Kamov Ka-137: no wing area
+DROP Kawasaki KAQ-1: no wing area
+DROP Kratos BQM-177: no wing area
+DROP Kratos MQM-178 Firejet: no wing area
+DROP Lavochkin La-17: no wing area
+DROP Lockheed AQM-60 Kingfisher: no wing area
+DROP Lockheed Aequare: no wing area
+DROP Lockheed MQM-105 Aquila: no wing area
+DROP Lockheed Martin Polecat: no wing area
+DROP Lockheed Martin Stalker: no wing area
+DROP MD-22: no wing area
+DROP McDonnell TD2D Katydid: no wing area
+DROP Mirach 150: no wing area
+DROP NCSIST Cardinal: no wing area
+DROP Nord CT41: no wing area
+DROP North American MQM-42: no wing area
+DROP North American X-10: ws=4.77e+03 outside [100,3500] for uav
+DROP Northrop BQM-74 Chukar: no wing area
+DROP Northrop Grumman Bat: no wing area
+DROP Northrop Grumman Firebird: no wing area
+DROP Northrop Grumman MQ-8C Fire Scout: no wing area
+DROP OQ-15: no wing area
+DROP OQ-18: no wing area
+DROP QinetiQ Banshee: no wing area
+DROP Qods Mohajer: no wing area
+DROP Qods Saeghe: no wing area
+DROP Qods Yasir: no wing area
+DROP Radioplane OQ-2: no wing area
+DROP Radioplane Q-1: no wing area
+DROP Radioplane XKD4R: no wing area
+DROP Republic SD-3 Snooper: no wing area
+DROP Republic SD-4 Swallow: no wing area
+DROP Rockwell HiMAT: no wing area
+DROP Ryan AQM-91 Firefly: no wing area
+DROP S-TEC Sentry: no wing area
+DROP SAGEM Crecerelle: no wing area
+DROP SATUMA Jasoos: no wing area
+DROP Selex ES Falco: no wing area
+DROP Shahed 149 Gaza: no wing area
+DROP Shahed 191: no wing area
+DROP StormShroud: no wing area
+DROP Systems Integration Evaluation Remote Research Aircraft: no wing area
+DROP TAI Anka-3: no wing area
+DROP TAI Baykuş: no wing area
+DROP TAI Gözcü: no wing area
+DROP TAI Pelikan: no wing area
+DROP TAI Turna: no wing area
+DROP Techno-Sud Vigilant: no wing area
+DROP Teledyne Ryan Scarab: no wing area
+DROP Temco XKDT Teal: no wing area
+DROP Tengden TB-001: no wing area
+DROP Tupolev Tu-123: no wing area
+DROP ATR 52: no wing area
+DROP Airbus A330neo: no wing area
+FIX Airbus Beluga: ef=0.861 outside [0.35,0.7] for airliner, empty_kg removed
+DROP Airbus CC-150 Polaris: no wing area
+DROP Antonov An-38: no wing area
+DROP Boeing 720: no wing area
+DROP Boeing 747SP: no wing area
+FIX Boeing C-137 Stratoliner: ef=0.301 outside [0.35,0.7] for airliner, empty_kg removed
+DROP Boeing C-32: ws=6.62e+04 outside [1000,8500] for airliner
+DROP Boeing C-40: no wing area
+DROP Boeing E-767: no wing area
+DROP Boeing KC-767: no wing area
+DROP Boeing VC-25: no wing area
+DROP Boeing YAL-1: no wing area
+DROP Boom Overture: no wing area
+DROP Cierva W.11 Air Horse: no wing area
+DROP Consolidated R2Y: no wing area
+DROP De Havilland Australia DHA-3 Drover: ws=958 outside [1000,8500] for airliner
+DROP Fairchild C-26 Metroliner: no wing area
+FIX Fokker F26: tw=0.408 outside [0.18,0.4] for airliner, thrust_n removed
+DROP Mikoyan MiG-110: no wing area
+DROP North American NAC-60: no wing area
+DROP Northrop Grumman E-10 MC2A: no wing area
+DROP Northrop Grumman E-8 Joint STARS: no wing area
+DROP Spike S-512: no wing area
+DROP Stout Bushmaster 2000: ws=703 outside [1000,8500] for airliner
+DROP Sukhoi-Gulfstream S-21: no wing area
+FIX Tupolev Tu-70: ef=0.745 outside [0.35,0.7] for airliner, empty_kg removed
+DROP Xi'an MA600: no wing area
+DROP Xi'an MA700: no wing area
+DROP AMX International AMX: no disc area
+DROP AVIC AC332: no disc area
+DROP AVIC Advanced Heavy Lifter: no disc area
+DROP Aeritalia F-104S Starfighter: no disc area
+DROP Aeritalia G.222: no disc area
+FIX Agusta A.105: ef=0.324 outside [0.35,0.85] for helicopter, empty_kg removed
+DROP American Helicopter XH-26 Jet Jeep: dl=6.02 outside [8,90] for helicopter
+DROP Avicopter AC313: no disc area
+DROP Aérospatiale Corvette: no disc area
+DROP Bell 214ST: no disc area
+DROP Bell P-59 Airacomet: no disc area
+DROP Bell X-16: no disc area
+DROP Bell X-2: no disc area
+DROP Bell X-5: no disc area
+DROP Bell XP-83: no disc area
+DROP Bell YAH-63: dl=136 outside [8,90] for helicopter
+DROP Caproni Vizzola Ventura: no disc area
+DROP Dornier Do 32: dl=7.26 outside [8,90] for helicopter
+DROP EDM Aerotec CoAX 2D/2R: dl=6.79 outside [8,90] for helicopter
+DROP Enstrom TH180: no disc area
+FIX Eurocopter EC635: pw=420 outside [120,400] for helicopter, power_w removed
+DROP Fairey Delta 2: no disc area
+DROP HESA Shahed 278: no disc area
+DROP Handley Page HP.115: no disc area
+DROP Harbin Z-21: no disc area
+FIX Hiller ROE Rotorcycle: pw=117 outside [120,400] for helicopter, power_w removed
+FIX Hughes XV-9: pw=611 outside [120,400] for helicopter, power_w removed
+DROP KAI KUH-1 Surion: no disc area
+DROP KAI LCH: no disc area
+DROP Kaman K-1125: no disc area
+FIX Kaman SH-2G Super Seasprite: pw=420 outside [120,400] for helicopter, power_w removed
+DROP Kamov Ka-10: dl=6.38 outside [8,90] for helicopter
+FIX Kamov Ka-8: pw=72.7 outside [120,400] for helicopter, power_w removed
+DROP LAE Ultrasport 496T: no disc area
+FIX Lockheed CL-475: pw=115 outside [120,400] for helicopter, power_w removed
+DROP Mil Mi-22 (1965): no disc area
+DROP Mil V-12: dl=109 outside [8,90] for helicopter
+DROP Mil V-7: dl=7.9 outside [8,90] for helicopter
+DROP Multi-function Unmanned Helicopter (Georgia): no disc area
+DROP Nord 1500 Griffon: no disc area
+DROP Nord 1500 Noréclair: no disc area
+DROP Nord 1601: no disc area
+DROP Nord 2200: no disc area
+DROP Nord Gerfaut: no disc area
+FIX Panha 2091: pw=497 outside [120,400] for helicopter, power_w removed
+DROP Panha Saba-248: no disc area
+DROP RotorWay 300T Eagle: no disc area
+DROP Schweizer SGS 1-21: no disc area
+DROP Schweizer SGS 1-24: no disc area
+DROP Schweizer SGS 1-29: no disc area
+DROP Schweizer SGS 1-35: no disc area
+DROP Schweizer SGS 2-12: no disc area
+DROP Schweizer SGS 2-25: no disc area
+DROP Schweizer SGS 2-8: no disc area
+DROP Schweizer SGU 1-19: no disc area
+DROP Schweizer SGU 1-7: no disc area
+DROP Sikorsky Ilya Muromets: no disc area
+DROP Sikorsky MH-60 Jayhawk: no disc area
+DROP Sikorsky S-1: no disc area
+DROP Sikorsky S-35: no disc area
+DROP Sikorsky S-4: no disc area
+DROP Skyline SL-222: no disc area
+DROP Sud Aviation SE-116 Voltigeur: no disc area
+DROP TAI T929 ATAK 2: no disc area
+DROP Westland IV: no disc area
+KEPT 1978: airliner=122, bizjet=36, bomber=19, fighter=119, ga_single=876, ga_twin=87, glider=269, helicopter=193, seaplane=48, tiltrotor=18, trainer=25, transport=94, turboprop=45, uav=22, vtol=5

@@ -158,6 +158,7 @@ propeller-validation
 development/status
 development/architecture
 ipad
+apple-signing
 research-brief
 development/building-the-docs
 design-system

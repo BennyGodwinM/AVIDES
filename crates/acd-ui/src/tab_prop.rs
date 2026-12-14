@@ -65,7 +65,7 @@ fn run(state: &mut State, ctx: &egui::Context) {
     let c = ctx.clone();
     state.running = true;
     state.started = Some(Instant::now());
-    std::thread::spawn(move || {
+    crate::plat::spawn("job", move || {
         let r = (|| {
             let f = PropFile::from_toml(&text).map_err(|e| e.to_string())?;
             let polar = f
@@ -106,7 +106,7 @@ fn run_sweep(state: &mut State, ctx: &egui::Context) {
     let tx = state.stx.clone();
     let c = ctx.clone();
     state.sweep_running = true;
-    std::thread::spawn(move || {
+    crate::plat::spawn("job", move || {
         let r = (|| {
             let f = PropFile::from_toml(&text).map_err(|e| e.to_string())?;
             let polar = f
@@ -152,7 +152,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, c: &Ctx) {
         }
     }
     let p = theme::pal(c.egui);
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         if ui.add_enabled(!state.running, egui::Button::new("Design and analyse")).clicked() {
             run(state, c.egui);
         }

@@ -47,7 +47,9 @@ an error rather than panic; every example runs through the CLI to every report f
 
 ## Known gaps
 
-- The empty-weight comparison below covers statistical empty weight only. End-to-end redesigns of real aircraft from their requirements are in [benchmarks](benchmarks.md); range and takeoff-roll comparisons are still to add.
+- Real-aircraft comparisons cover empty weight, jet-transport takeoff field length and propeller-airplane takeoff (below). Fighters and mission range are not covered: fighter takeoff distances and mission range inputs (cruise fuel flow, reserves, L/D) are not published in primary public sources in a form that supports a cited check, so none is claimed.
+- No lapse model for older low-bypass commercial turbofans (JT8D: 737-200, DC-9, MD-80). They are excluded from the takeoff comparison.
+- End-to-end redesigns of real aircraft from their requirements are in [benchmarks](benchmarks.md); they check weights only, not range or takeoff roll.
 - Component weights for unconventional layouts are placeholders.
 - External-tool results are verified for AVL and XFOIL only; see [tools status](tools-status.md).
 
@@ -80,3 +82,52 @@ the external check. Types with no matching Roskam class in the app are compared 
 Reading: general aviation, the clean fighter and the transport land within about 10 percent. The external-load
 fighter row overpredicts because the statistical fraction assumes empty weight grows with takeoff weight, while
 external stores add weight without adding structure; size fighters on the clean takeoff weight or calibrate the model.
+
+## Real aircraft: takeoff field length of jet transports
+
+`crates/acd-validation/tests/civil_jet_takeoff.rs` runs the Torenbeek balanced-field relation (Eq. 9.11) for
+twin-engine jet transports with high-bypass turbofans and compares it with the published takeoff distance at ISA
+sea level. Source: Jenkinson, Simpkin and Rhodes, *Civil Jet Aircraft Design*, Appendix Data A (Tables 1, 2 and
+5), <https://booksite.elsevier.com/9780340741528/appendices/data-a/>: maximum takeoff weight, static thrust per
+engine, wing area, aspect ratio, CLmax (takeoff) and the takeoff distance. The same generic assumptions apply to
+every aircraft, with no per-aircraft tuning: CD0 0.021 plus 0.020 for flaps and gear, e = 0.80, run factor 0.85,
+V2 = 1.2 Vs, static thrust lapsed to V2 by the engine's high-bypass model.
+
+| Aircraft | Source table | MTOW (kg) | T/W (SL static) | W/S (N/m²) | Published (m) | Predicted (m) | Residual |
+|---|---|---|---|---|---|---|---|
+| Airbus A319-100 | 1 | 64000 | 0.318 | 5128 | 1750 | 1831 | +4.6% |
+| Airbus A320-200 | 1 | 73500 | 0.309 | 5889 | 2180 | 2169 | -0.5% |
+| Airbus A310-300 | 1 | 150000 | 0.314 | 6717 | 2290 | 2453 | +7.1% |
+| Airbus A300-600R | 1 | 170500 | 0.307 | 6431 | 2280 | 3519 | +54.3% |
+| Boeing 737-300 | 2 | 56470 | 0.321 | 6083 | 1939 | 2070 | +6.7% |
+| Boeing 737-400 | 2 | 62820 | 0.318 | 6767 | 2222 | 2315 | +4.2% |
+| Boeing 737-500 | 2 | 52390 | 0.320 | 5643 | 1832 | 1971 | +7.6% |
+
+Mean absolute residual 12.2 percent; without the A300-600R, 5.0 percent. The A300-600R is an outlier, possibly
+because its published figure applies to a lighter weight than MTOW; that is a hypothesis, not checked. Older
+low-bypass turbofan aircraft (737-200, DC-9-30, MD-80 series) are left out because the engine has no lapse model
+for them. The data file has a few slips of its own (for example identical initial-service dates across the 737
+family), so only its weight, geometry and performance rows are used.
+
+## Real aircraft: propeller airplane takeoff
+
+`crates/acd-validation/tests/propeller_takeoff.rs` compares the engine's takeoff-roll model (Mattingly Case 6,
+with the obstacle option) with manufacturer figures for two propeller airplanes. Sources: the Cessna 172S Skyhawk SP
+Quick Reference Handbook, "Performance - Standard Specifications"
+(<https://www.manualslib.com/manual/1253878/Cessna-172s.html?page=5>) and the Textron Aviation Skyhawk page
+(<https://cessna.txtav.com/en/piston/cessna-skyhawk>), which agree on takeoff weight 2550 lb, wing loading 14.7
+lb/ft², 180 hp, span 36 ft 1 in, stall 48 KIAS flaps up, ground roll 960 ft and 1630 ft over a 50 ft obstacle (sea
+level, standard day); and the Textron Caravan page (<https://cessna.txtav.com/en/turboprop/caravan>): 8000 lb, 675 shp,
+279 ft², span 52 ft 1 in, stall 61 kcas, ground roll 1160 ft, takeoff distance 2055 ft. The Caravan page does not
+state the obstacle height of its second figure; 50 ft is assumed.
+
+Assumptions, not tuned to the result: mu 0.04, liftoff at 1.2 Vs, 3 s rotation, propeller efficiency 0.6, e = 0.75,
+CLmax from the published stall speed, CD0 0.030 for the 172 and 0.033 for the larger strut-braced Caravan.
+
+| Aircraft | Ground roll published (ft) | predicted (ft) | Residual | Over obstacle published (ft) | predicted (ft) | Residual |
+|---|---|---|---|---|---|---|
+| Cessna 172S Skyhawk SP (IO-360-L2A, 180 hp) | 960 | 830 | -13.5% | 1630 | 1267 | -22.3% |
+| Cessna Caravan (PT6A-114A, 675 shp) | 1160 | 1292 | +11.3% | 2055 | 1848 | -10.1% |
+
+The model is optimistic for the 172 (published handbook figures include conservative technique margins) and within
+about 11 percent for the Caravan ground roll. Both are inside the 30 percent band the test enforces.
