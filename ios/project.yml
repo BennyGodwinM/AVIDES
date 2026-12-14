@@ -10,6 +10,8 @@ targets:
     sources: [main.m, FilePicker.m, Assets.xcassets]
     settings:
       base:
+        MARKETING_VERSION: "0.6.4"
+        CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "2"
         INFOPLIST_FILE: Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: io.github.bennygodwinm.aircraftdesigner

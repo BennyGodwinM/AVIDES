@@ -70,7 +70,16 @@ rm -f "$OUT"
 hdiutil create -volname "$APP_NAME" -srcfolder "$DMGSRC" -fs HFS+ -format UDZO -ov "$OUT"
 [ "$IDENTITY" = "-" ] || codesign --force --sign "$IDENTITY" --timestamp "$OUT"
 
-if [ "$IDENTITY" != "-" ] && [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ] && [ -n "${APPLE_APP_PASSWORD:-}" ]; then
+if [ "$IDENTITY" != "-" ] && [ -n "${APPLE_API_KEY_P8:-}" ] && [ -n "${APPLE_API_KEY_ID:-}" ] && [ -n "${APPLE_API_ISSUER_ID:-}" ]; then
+  # App Store Connect API key (preferred): no Apple ID password needed.
+  echo "Notarizing $OUT (API key)"
+  KEYFILE="$(mktemp -d)/AuthKey.p8"
+  printf '%s\n' "$APPLE_API_KEY_P8" > "$KEYFILE"
+  xcrun notarytool submit "$OUT" --key "$KEYFILE" --key-id "$APPLE_API_KEY_ID" \
+    --issuer "$APPLE_API_ISSUER_ID" --wait
+  rm -f "$KEYFILE"
+  xcrun stapler staple "$OUT"
+elif [ "$IDENTITY" != "-" ] && [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ] && [ -n "${APPLE_APP_PASSWORD:-}" ]; then
   echo "Notarizing $OUT"
   xcrun notarytool submit "$OUT" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
     --password "$APPLE_APP_PASSWORD" --wait
