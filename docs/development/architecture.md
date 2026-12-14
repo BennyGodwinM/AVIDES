@@ -19,3 +19,7 @@ The rotorcraft domain is the pilot: `acd-rotor` holds `rotorcraft`, `rotorcraft_
 re-exports them (`acd_core::rotorcraft`, `acd_core::atmosphere`), so no caller changed. The pattern works for any
 domain that does not depend on `Project`; domains that do (weights, structures, loads) need their shared types
 moved down first.
+
+`acd-structures` is the second: `structures`, `loads` and `aeroelastics` (the report-level structures first looks), which
+depend only on the atmosphere. `structures_weight` stays in `acd-core` because it reads the project. Items that
+were crate-private in `loads` became public so `acd-core` can call them across the crate boundary.
