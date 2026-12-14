@@ -21,6 +21,10 @@ It is the same interface as the desktop app, compiled to WebAssembly, and everyt
 
 In Safari tap Share, then **Add to Home Screen**. AVIDES then opens full screen like an app, with its own icon.
 
+## Starting, opening and saving projects
+
+The **Project** menu at the top left of the header (on a phone it reads **File**) has **New project**, **New from class** (fighter, trainer, transport, bomber, patrol, UAS, light), **Open…** and **Save as…**. The same actions are in the sidebar. The light or dark choice is yours alone: the browser version never follows the system appearance, so it does not change when iPadOS switches between light and dark.
+
 ## Offline and remembered projects
 
 After the first visit the app is cached by the browser and opens without a connection (a new version appears on the next visit). Your current project and the light or dark choice are kept in the browser's local storage, so closing the tab or the iPad app and coming back restores where you were. Local storage belongs to one browser on one device, so use **Save as…** to keep a project permanently or move it elsewhere.
