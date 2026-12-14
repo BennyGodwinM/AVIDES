@@ -1,1 +1,1 @@
-Validation: real-aircraft empty-weight comparison (Cessna 172S, 737-800, T-38A, F-16C) with residual table in the docs.
+Validation: real-aircraft empty-weight comparison (Skyhawk, Skylane, 737-300, Hawk, F-16A, from Roskam Part I tables) with residual table in the docs.
