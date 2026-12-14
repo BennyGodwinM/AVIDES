@@ -593,6 +593,7 @@ impl App {
 
     /// Open a project file with the platform's file dialog (browser: upload).
     fn project_open(&mut self, ctx: &egui::Context) {
+        let _ = ctx;
         #[cfg(target_arch = "wasm32")]
         plat::web::pick(self.inbox.clone(), ctx.clone(), &["avides", "acdx", "toml"]);
         #[cfg(any(windows, target_os = "macos"))]
