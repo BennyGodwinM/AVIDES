@@ -7,10 +7,10 @@ start from. This is the first slice of issue 188; see "Not included" below.
 
 ```{admonition} Screening model, not a substitute for XFOIL
 The aerodynamic numbers come from an incompressible panel method plus empirical corrections. They are
-good enough to rank shapes and to drive the design step, and no better. Stated accuracy against NACA
-0012 and 2412 data at Re 3e6 to 9e6: zero-lift angle within 0.5 degrees, lift slope within 5 %,
-`cm_ac` within 0.01, `cd0` within 20 %, `cl_max` within 15 %. The correlation constants were tuned on
-those same sections, so that is a calibration check rather than independent validation.
+good enough to rank shapes and to drive the design step, and no better. It is not validated. It is
+compared with two NACA sections read by eye from plots (see "Checked values"), within about 0.5 degrees
+on zero-lift angle, 0.015 on `cm_ac`, 20 % on `cd0` and 15 % on `cl_max`. The correlation constants were
+tuned on similar sections, so that is a calibration check rather than independent validation.
 ```
 
 ## Generate
@@ -55,21 +55,23 @@ Incompressible: do not use above Mach 0.3. Use `--x-tr 0` for a rough or fully t
 
 ### Checked values
 
-NACA 2412 at Re 6e6 (`acd airfoil analyse --naca 2412 --re 6e6`), against values recalled from
-Abbott and von Doenhoff (the book is not in the project library, so these were not re-read):
+The reference is NACA Report No. 824, Abbott, von Doenhoff and Stivers, *Summary of Airfoil Data* (1945,
+NASA NTRS 19930090976, public domain): measured sections of 24-inch chord at Re 3 to 9 million. The values
+below were read by eye from its plots (NACA 2412 on report p. 136, NACA 23012 on p. 146), so each is good
+to the reading accuracy only. Model results are at Re 6e6 (`acd airfoil analyse --naca 2412 --re 6e6`).
 
-| | model | published (recalled) |
+| NACA 2412 | model | Report 824 (read from plot) |
 |---|---|---|
-| `alpha_L0` | -2.15 deg | -2.1 deg |
-| `cm_ac` | -0.052 | -0.047 |
-| `cl_alpha` | 0.110 per deg | about 0.108 |
+| `alpha_L0` | -2.15 deg | about -2 deg |
+| `cm_ac` | -0.052 | about -0.04 to -0.05 |
 | `cd0` | 0.0058 | about 0.006 |
-| `cl_max` | 1.69 | about 1.7 |
+| `cl_max` | 1.69 | about 1.65 to 1.7 |
 
-NACA 0012: `cl_alpha` 0.110 against 0.108 per degree. The inviscid panel result, 6.86 per radian
-at t/c 0.12, agrees with `2 pi (1 + 0.77 t/c)`. NACA 23012: `alpha_L0` -1.17 against -1.1 degrees,
-`cm_ac` -0.009 against -0.014. These checks are in `crates/acd-airfoil/tests/airfoil.rs`.
-XFOIL was not installed when this was written, so no XFOIL comparison was run.
+NACA 23012: `alpha_L0` -1.17 deg against about -1 deg, `cm_ac` -0.009 against about -0.01. Lift-curve
+slope is not compared, because it cannot be read from the plots to better than the model's own error.
+The inviscid panel result for NACA 0012, 6.86 per radian, matches the rule of thumb
+`2 pi (1 + 0.77 t/c)`, which is a self-consistency check, not a cited value. These checks are in
+`crates/acd-airfoil/tests/airfoil.rs`. XFOIL is not installed here, so no XFOIL comparison was run.
 
 ## Design
 
