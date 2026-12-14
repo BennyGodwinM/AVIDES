@@ -144,6 +144,7 @@ reference/index
 external-tools/index
 ios-cfd
 analysis-tools
+surrogate
 military-requirements
 ios-python
 propeller

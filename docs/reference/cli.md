@@ -146,6 +146,20 @@ Requirements trades: re-solves the project with one requirement changed at a tim
 $ acd trade examples/fighter.toml --vary range=300:900:5 --out trade
 ```
 
+(cli-acd-surrogate)=
+### `acd surrogate`
+
+```{literalinclude} /_generated/cli/acd-surrogate-help.txt
+:language: text
+```
+
+Fits a radial basis function or Kriging surrogate to a CSV run table (for example CFD or FEA results) and predicts at new points. `fit` reports the training fit and, with `--cv`, leave-one-out or k-fold cross-validation (RMSE, max error, R2) with a trust verdict. `predict` writes a CSV with the predictions, the Kriging standard deviation and an `in_range` flag that marks extrapolation. See [Surrogate models](../surrogate.md).
+
+```console
+$ acd surrogate fit runs.csv --inputs aoa,mach --output cl --model kriging --cv
+$ acd surrogate predict runs.csv --inputs aoa,mach --output cl --at points.csv --out pred.csv
+```
+
 (cli-acd-uncertainty)=
 ### `acd uncertainty`
 

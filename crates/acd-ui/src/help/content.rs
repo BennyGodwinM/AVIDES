@@ -62,6 +62,7 @@ pub const AREAS: &[(&str, &str)] = &[
     ("OpenMDAO optimizer", "mdo"),
     ("Uncertainty and robust design", "uncertainty"),
     ("Analysis tools and reports", "tools"),
+    ("Analysis tools and reports", "surrogate"),
     ("Analysis tools and reports", "report"),
     ("Military extras", "mil"),
     ("Aircraft database", "fleet"),
@@ -1882,6 +1883,24 @@ pub const TOPICS: &[Topic] = &[
         related: &["versions.compare"],
         doc: "workflow/versions.md",
         ..E
+    },
+    // ---- Surrogate models -------------------------------------------------------------
+    Topic {
+        key: "surrogate.overview",
+        title: "Surrogate models",
+        summary: "A cheap function fitted to a few dozen CFD or FEA runs, so a plot or optimizer can ask thousands of questions. Fit it from a CSV run table and check it by cross-validation before trusting it.",
+        equation: "RBF:  s(x) = sum_i w_i |x - x_i|^3 + c0 + c.x;   Kriging:  mean = k*^T K^-1 y,  var = s2 (1 - k*^T K^-1 k*),  k(x,x') = s2 exp(-1/2 sum_d ((x_d - x'_d)/l_d)^2)",
+        symbols: &[
+            ("l_d", "Kriging length scale of input d on the unit cube; small means the output reacts strongly to it"),
+            ("R2", "cross-validated coefficient of determination: 1 perfect, 0 no better than the mean"),
+            ("RMSE, max error", "held-out errors in output units"),
+        ],
+        typical: "acd surrogate fit runs.csv --inputs aoa,mach --output cl --model kriging --cv; then acd surrogate predict runs.csv --inputs aoa,mach --output cl --at points.csv --out pred.csv. About 10 runs per input, spread by a Latin hypercube.",
+        effect: "Report and prediction only: the command reads and writes CSV files and does not change the project or the sizing. predict flags points outside the training box (in_range = no) because the surrogate extrapolates badly there.",
+        pitfalls: "Trust it only inside the sampled range and only after --cv shows a high R2 and a max error you can live with. Duplicate rows make the system singular. Cross-validation is optimistic when the runs are clustered. The R2 thresholds of the verdict line (0.9 and 0.5) are rules of thumb, not standards.",
+        source: "Forrester, Sobester and Keane, Engineering Design via Surrogate Modelling (2008), Ch. 3; Rasmussen and Williams, Gaussian Processes for Machine Learning (2006), Eq. 2.25 to 2.26; docs/surrogate.md.",
+        related: &["tools.analysis"],
+        doc: "surrogate.md",
     },
     // ---- Uncertainty and robust design ----------------------------------------------
     Topic {
