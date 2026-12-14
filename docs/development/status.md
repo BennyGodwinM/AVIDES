@@ -92,6 +92,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Design checks as optimizer constraints (`[mdo.check_constraints]`: carrier, stability, solar) | {bdg-info}`partial` off by default; see [Design checks](../workflow/design-checks.md) |
 | Design space and Decisions views in the Trade study tab | {bdg-success}`available` see [Decisions](../workflow/decisions.md) |
 | Real-aircraft empty-weight validation (Roskam Part I tables) | {bdg-info}`partial` five aircraft; see [Validation](../about/validation.md) |
+| End-to-end aircraft benchmarks (`acd benchmark`: Cessna 172S, 737-800, F-16A from requirements) | {bdg-info}`partial` three aircraft, figures mostly unverified; see [Benchmarks](../about/benchmarks.md) |
 | Design-check summary (`acd run --strict`, Design checks section in the report) | {bdg-success}`available` see [Design checks](../workflow/design-checks.md) |
 | Decision log (`[[decision]]`, `acd decisions`) and design-space summary | {bdg-success}`available` see [Decisions](../workflow/decisions.md) |
 | Carrier and austere-field checks (`[carrier]`: catapult, arrestment, soft field, CBR) | {bdg-info}`partial` report only; see [Carrier](../workflow/carrier.md) |

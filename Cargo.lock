@@ -33,6 +33,7 @@ dependencies = [
  "acd-trades",
  "acd-uncertainty",
  "acd-update",
+ "acd-validation",
  "acd-versions",
  "clap",
  "serde_json",

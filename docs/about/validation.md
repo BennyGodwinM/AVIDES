@@ -49,6 +49,7 @@ an error rather than panic; every example runs through the CLI to every report f
 
 - Real-aircraft comparisons cover empty weight, jet-transport takeoff field length and propeller-airplane takeoff (below). Fighters and mission range are not covered: fighter takeoff distances and mission range inputs (cruise fuel flow, reserves, L/D) are not published in primary public sources in a form that supports a cited check, so none is claimed.
 - No lapse model for older low-bypass commercial turbofans (JT8D: 737-200, DC-9, MD-80). They are excluded from the takeoff comparison.
+- End-to-end redesigns of real aircraft from their requirements are in [benchmarks](benchmarks.md); they check weights only, not range or takeoff roll.
 - Component weights for unconventional layouts are placeholders.
 - External-tool results are verified for AVL and XFOIL only; see [tools status](tools-status.md).
 

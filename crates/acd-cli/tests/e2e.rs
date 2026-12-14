@@ -761,3 +761,17 @@ fn united_step_fuses_lift_cruise_booms_through_pylons() {
         "{apart}"
     );
 }
+
+#[test]
+fn benchmark_command_prints_the_comparison_and_rejects_unknown_ids() {
+    let r = acd(&["benchmark"]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let text = String::from_utf8_lossy(&r.stdout);
+    for c in ["Cessna 172S", "737-800", "F-16A"] {
+        assert!(text.contains(c), "{c} missing");
+    }
+    assert!(text.contains("pass") && !text.contains("FAIL"));
+    let md = acd(&["benchmark", "f16", "--markdown"]);
+    assert!(String::from_utf8_lossy(&md.stdout).contains("| Quantity |"));
+    assert!(!acd(&["benchmark", "nope"]).status.success());
+}

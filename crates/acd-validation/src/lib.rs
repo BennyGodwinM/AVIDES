@@ -3,6 +3,8 @@
 //! Every test cites the book, chapter, page and equation it reproduces. Book data are in US
 //! customary units, so the helpers convert to the SI units used by `acd-core`.
 
+pub mod benchmark;
+
 use acd_core::constraints::{Aero, Constraint, Limit};
 use acd_core::methods::{self, Method};
 use acd_core::propulsion::Propulsion;
