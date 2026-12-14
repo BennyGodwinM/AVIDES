@@ -885,7 +885,8 @@ def compare_reference(p: dict, design: dict, reference: dict | None) -> dict | N
     ours = float(ph.objective_value({**design, "w0": design["w0"]}, obj_name))
     # With the geometry model on, drag polar and wing weight come from the geometry, which the Rust
     # reference (fixed CD0/K) does not model, so the two objectives are not like for like.
-    comparable = not p.get("geometry")
+    # Likewise `[mdo.check_constraints]` are applied by the optimizer only, so a tighter optimum is expected.
+    comparable = not p.get("geometry") and not p.get("check_constraints")
     return {
         "available": True,
         "comparable": comparable,
