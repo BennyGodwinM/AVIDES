@@ -81,6 +81,12 @@ pub trait Tool: Send + Sync {
         None
     }
     fn verification(&self) -> Verification;
+    /// Find the program to run. The default looks for [`Tool::executable_names`] (configured
+    /// file or directory first, then the search directories). A tool whose "executable" is an
+    /// interpreter that must also have a package installed (Aviary) overrides this.
+    fn locate(&self, cfg: &ToolConfig, search_dirs: &[PathBuf]) -> (DetectSource, Option<PathBuf>) {
+        find_executable(self.executable_names(), cfg.path.as_deref(), search_dirs)
+    }
     /// Build the input deck(s) and the command sequence. Pure: touches no files.
     fn build_deck(&self, model: &AircraftModel, cfg: &ToolConfig) -> Result<Deck, ToolError>;
     /// Like [`Tool::build_deck`] with the shared CFD options; only SU2 uses them.
@@ -267,7 +273,7 @@ pub fn detect(
     search_dirs: &[PathBuf],
     probe_version: bool,
 ) -> Detection {
-    let (source, path) = find_executable(tool.executable_names(), cfg.path.as_deref(), search_dirs);
+    let (source, path) = tool.locate(cfg, search_dirs);
     let mut version = None;
     if let (true, Some(p), Some(args)) = (probe_version, path.as_ref(), tool.version_args()) {
         let spec = RunSpec {

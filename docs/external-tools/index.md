@@ -22,6 +22,7 @@ model with specialised analysis programs:
 | [AVL](https://web.mit.edu/drela/Public/web/avl/) | Vortex lattice | Neutral point, static margin, CL-alpha, Cm-alpha, Cn-beta, Cl-beta and damping derivatives of wing and tails | {bdg-success}`verified` |
 | [XFOIL](https://web.mit.edu/drela/Public/web/xfoil/) | Panel method with boundary layer | Section CL-max, lift slope, zero-lift angle, minimum drag, moment | {bdg-success}`verified` |
 | [OpenVSP](https://openvsp.org/) | Parametric geometry (`vspscript`) | Wetted area per component, Swet/Sref, STEP and STL export of wing, tails and fuselage | {bdg-info}`partly verified` |
+| [NASA Aviary](https://github.com/OpenMDAO/Aviary) | Mission and weight analysis (OpenMDAO/Dymos), Apache-2.0 | Cross-check of gross weight, empty weight, fuel burn and block time of a jet design (`acd tools run aviary`) | {bdg-info}`partly verified` |
 
 The hooks exist: `acd tools detect` finds installed programs, `acd tools run` sizes the project, writes the tool's input
 deck and runs it, and the **Tools** tab does the same from the window. What is *verified* differs by tool. For CalculiX and MYSTRAN the app writes a
@@ -91,3 +92,28 @@ acd tools su2-doe project.toml --points 20 --ar 6:12 --sweep 0:30 --tc 0.08:0.14
 ```
 
 It meshes and solves the polar at 20 Latin-hypercube geometries (minutes to hours in total, one point at a time), fits a quadratic response surface of CD0 and K1 (at least 10 points; the fit error is printed) and writes an `[aero_cfd]` block with `[aero_cfd.surrogate]` to paste into the project. With `[mdo.geometry]` variables the optimizer then reads CD0 and K1 from the surface instead of the analytic scaling, and drops its own wave-drag term because the Euler solution already contains compressibility drag. The ranges must cover the optimizer's bounds: outside them the quadratic extrapolates and should not be trusted. `sweep` is the leading-edge sweep. See `examples/aero_cfd_surrogate_fighter.toml`.
+
+## NASA Aviary cross-check
+
+[Aviary](https://github.com/OpenMDAO/Aviary) is NASA's open-source aircraft analysis and optimization tool built on OpenMDAO and Dymos. Licence: Apache-2.0 (the `aviary` 1.0.1 wheel on PyPI declares `License-Expression: Apache-2.0`); it requires `dymos`, `openmdao>=3.43`, `pandas`, `panel`, `hvplot` and `matplotlib`. AVIDES does not bundle or redistribute it. Install it into any Python 3 you like with `pip install aviary`.
+
+`acd tools detect` looks for a Python interpreter that can `import aviary`: the path in `[tools.aviary] path` (an interpreter, a folder that holds one, or the `aviary` command, whose neighbouring interpreter is used), then `ACD_PYTHON`, then the `aviary` command, `python3` and `python` on `PATH`. It prints the installed version. The `aviary` command itself is not run, because it needs `tkinter`, which many Python builds lack.
+
+`acd tools run aviary project.toml` sizes the project, then writes `aviary_overrides.csv` and `run_aviary.py` and runs the script. The script overlays the project on the aircraft CSV that Aviary ships (`large_single_aisle_1_FLOPS.csv`, a 169-passenger twin-engine jet) and runs Aviary's own energy-state mission (`aviary.models.missions.energy_state_default`) for the project's range, cruise Mach and cruise altitude. `--deck-only DIR` writes the two input files without running anything.
+
+| AVIDES value | Aviary variable (unit written) |
+|---|---|
+| takeoff mass | `aircraft:design:gross_mass` (lbm; start value, Aviary sizes the mass for the range) |
+| sum of the `cruise` ranges | `aircraft:design:range` (NM) |
+| Mach and altitude of the longest cruise segment | `aircraft:design:cruise_mach`, `aircraft:design:cruise_altitude` (ft) |
+| wing area, aspect ratio, taper | `aircraft:wing:area` (ft**2), `aircraft:wing:aspect_ratio` and `..._reference`, `aircraft:wing:taper_ratio` |
+| leading-edge sweep from `[tools.inputs]` | `aircraft:wing:sweep` (quarter-chord, deg; converted from the leading-edge sweep with the sizing aspect ratio and taper) |
+| installed sea-level thrust, divided by two engines | `aircraft:engine:scaled_sls_thrust` (lbf); the script derives `aircraft:engine:scale_factor` from it |
+| payload mass, at the example's 180 lbm per passenger | passenger counts (all economy) |
+| 1.5 x the AVIDES fuel mass | `aircraft:fuel:total_capacity` (lbm), so the example's tank does not decide the comparison |
+
+Results go to `aviary_comparison.csv` in the work directory (the path is printed): gross weight, empty weight, fuel burn, range and block time, AVIDES against Aviary, with the difference and whether Aviary's optimizer converged. The command prints the same table. Set a realistic `[tools.inputs] sweep_le_deg` (the default is 0, which gives a swept-forward quarter chord at jet Mach numbers) and `aspect_ratio`. The Tools tab lists Aviary like the other programs and runs the same code. The comparison is not part of the HTML report: the report does not read tool results.
+
+How to read it: the fuselage, tails, systems and furnishings are the example's, so only the wing, thrust, payload count and tank change. Aviary's empty mass is therefore an order-of-magnitude and trend check, not a like-for-like weight statement, and its gross weight inherits that. AVIDES fuel includes its reserve factor, and the AVIDES block time counts cruise only (climb and descent are fixed fuel fractions without time in the sizing). Propeller projects are refused (the example has no turboprop engine deck), and two engines are assumed. Aviary's optimizer is SLSQP with up to 300 iterations; it counts as converged only when SLSQP reports success and the flown range is within 1 percent of the design range (one trial run stopped "successfully" 18 percent short). Otherwise the table says so and its numbers are the last iterate.
+
+Honest status: *partly verified*. The command was run against Aviary 1.0.1 on the `class_transport` preset with `[tools.inputs]` aspect ratio 9, taper 0.28 and sweep 32 degrees, and converged. With the preset's default sweep of 0 the optimizer did not converge. Other aircraft sizes and the full range of the energy-state mission were not explored. Other energy-state or two-degree-of-freedom missions, off-design runs and Aviary's own plots and dashboard are not wrapped.

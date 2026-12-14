@@ -23,7 +23,7 @@ enum ToolsCmd {
     },
     /// Size the project, build the tool's input deck and run it.
     Run {
-        /// aswing, dust, mbdyn, mystran, calculix or su2
+        /// aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp or aviary
         tool: String,
         project: PathBuf,
         /// Write the deck(s) into this directory and exit without running anything.
@@ -121,7 +121,7 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
             let p = Project::from_toml(&text).map_err(|e| e.to_string())?;
             let settings = ToolSettings::from_project_toml(&text).map_err(|e| e.to_string())?;
             let sol = solve(&p);
-            let model = AircraftModel::from_solution(&p.name, &sol, &settings.inputs)
+            let model = AircraftModel::from_project(&p, &sol, &settings.inputs)
                 .map_err(|e| e.to_string())?;
             let (a, s, t) = (range(&ar)?, range(&sweep)?, range(&tc)?);
             let res = acd_tools::doe::run_su2_doe(
@@ -167,7 +167,7 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
             let p = Project::from_toml(&text).map_err(|e| e.to_string())?;
             let settings = ToolSettings::from_project_toml(&text).map_err(|e| e.to_string())?;
             let sol = solve(&p);
-            let model = AircraftModel::from_solution(&p.name, &sol, &settings.inputs)
+            let model = AircraftModel::from_project(&p, &sol, &settings.inputs)
                 .map_err(|e| e.to_string())?;
             if let Some(dir) = deck_only {
                 let deck = acd_tools::tool_for(id)
@@ -199,8 +199,15 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
                 res.elapsed_s,
                 res.workdir.display()
             );
-            for l in res.summary_lines() {
-                println!("  {l}");
+            if id == ToolId::Aviary {
+                print!("\n{}\n", acd_tools::tools::aviary::table_text(&res));
+                for n in &res.notes {
+                    println!("  note: {n}");
+                }
+            } else {
+                for l in res.summary_lines() {
+                    println!("  {l}");
+                }
             }
             for a in &res.artifacts {
                 println!("  file: {}", a.display());
@@ -232,7 +239,7 @@ pub fn aswing_margin(
     let p = Project::from_toml(&text).map_err(|e| e.to_string())?;
     let settings = ToolSettings::from_project_toml(&text).map_err(|e| e.to_string())?;
     let mut model =
-        AircraftModel::from_solution(&p.name, sol, &settings.inputs).map_err(|e| e.to_string())?;
+        AircraftModel::from_project(&p, sol, &settings.inputs).map_err(|e| e.to_string())?;
     model.vd_eas_ms = Some(r.vd_eas_ms);
     let res = match run_blocking(
         ToolId::Aswing,

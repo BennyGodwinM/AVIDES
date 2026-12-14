@@ -155,6 +155,7 @@ fn title(id: ToolId) -> &'static str {
         ToolId::Avl => "AVL (vortex lattice, stability)",
         ToolId::Xfoil => "XFOIL (airfoil polar)",
         ToolId::Openvsp => "OpenVSP (geometry, wetted area)",
+        ToolId::Aviary => "NASA Aviary (mission and weight cross-check)",
     }
 }
 
@@ -317,7 +318,7 @@ impl State {
         let sol = ctx
             .solution
             .ok_or("The sizing solution is not ready yet.")?;
-        AircraftModel::from_solution(&ctx.project.name, sol, &self.settings.inputs)
+        AircraftModel::from_project(ctx.project, sol, &self.settings.inputs)
             .map_err(|e| e.to_string())
     }
 

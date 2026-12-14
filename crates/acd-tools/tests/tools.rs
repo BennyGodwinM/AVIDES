@@ -576,3 +576,87 @@ fn openvsp_failed_script_is_reported() {
     .unwrap_err();
     assert!(e.to_string().contains("ACD_WETTED"), "{e}");
 }
+
+fn aviary_model() -> AircraftModel {
+    let mut m = model();
+    m.mass_total = 70_000.0;
+    m.area = 120.0;
+    m.mission = Some(acd_tools::model::MissionSummary {
+        empty_mass_kg: 38_000.0,
+        thrust_n: Some(240_000.0),
+        range_m: Some(2_500.0 * 1852.0),
+        cruise_altitude_m: Some(10_668.0),
+        cruise_mach: Some(0.78),
+        cruise_time_s: Some(5.5 * 3600.0),
+        fuel_mass_kg: 16_000.0,
+        payload_mass_kg: 15_000.0,
+        propeller: false,
+    });
+    m
+}
+
+/// Flow test with a stand-in interpreter (a shell script): checks detection by `import aviary`,
+/// the deck files, the step and the parsing of `aviary_results.json`. It does NOT run Aviary;
+/// `real_tools.rs::aviary_real_run` does when Aviary is installed.
+#[test]
+fn aviary_flow_with_fake_python() {
+    let dir = scratch("aviary");
+    let py = fake(
+        &dir,
+        "python3",
+        r#"if [ "$1" = "-c" ]; then
+  case "$2" in "import aviary") exit 0;; *) echo "aviary 9.9.9"; exit 0;; esac
+fi
+test "$1" = run_aviary.py || exit 2
+test -f aviary_overrides.csv || exit 3
+echo '{"aviary_version":"9.9.9","converged":true,"gross_mass_kg":77000.0,"operating_mass_kg":44000.0,"fuel_burn_kg":15000.0,"block_time_min":380.0,"range_nmi":2500.0}' > aviary_results.json"#,
+    );
+    let s = settings_with(ToolId::Aviary, &py, &dir);
+    let d = detect(
+        &*tool_for(ToolId::Aviary),
+        s.config(ToolId::Aviary),
+        &[],
+        true,
+    );
+    assert!(d.found);
+    assert_eq!(d.version.as_deref(), Some("aviary 9.9.9"));
+    let r = run_blocking(
+        ToolId::Aviary,
+        &aviary_model(),
+        &s,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    assert_eq!(r.extra["aviary_gross_mass_kg"], 77_000.0);
+    assert_eq!(r.extra["avides_gross_mass_kg"], 70_000.0);
+    let csv = std::fs::read_to_string(r.workdir.join("aviary_comparison.csv")).unwrap();
+    assert!(csv.contains("Gross weight,kg,70000.000,77000.000,7000.000,10.00,true,"));
+    assert!(r
+        .artifacts
+        .iter()
+        .any(|a| a.ends_with("aviary_comparison.csv")));
+}
+
+#[test]
+fn aviary_missing_import_is_not_found() {
+    let dir = scratch("aviary-missing");
+    let py = fake(&dir, "python3", "exit 1");
+    let s = settings_with(ToolId::Aviary, &py, &dir);
+    let d = detect(
+        &*tool_for(ToolId::Aviary),
+        s.config(ToolId::Aviary),
+        &[],
+        true,
+    );
+    assert!(!d.found);
+    let e = run_blocking(
+        ToolId::Aviary,
+        &aviary_model(),
+        &s,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(matches!(e, ToolError::NotFound(ToolId::Aviary)));
+}

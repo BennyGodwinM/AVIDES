@@ -296,7 +296,7 @@ desktop app's check at startup on or off and exits. See [Install](../getting-sta
 ```
 
 `acd tools detect` looks for the external programs (configured path first, then `PATH`) and probes their versions;
-`acd tools run <tool> <project>` sizes the project, writes the tool's input deck and runs the program (`--deck-only DIR` writes the deck and stops; for `aswing` this gives `wing.asw`, see [ASWING deck](../external-tools/index.md)). See
+`acd tools run <tool> <project>` (`aviary` too: it prints an AVIDES against NASA Aviary table, see [NASA Aviary cross-check](../external-tools/index.md)) sizes the project, writes the tool's input deck and runs the program (`--deck-only DIR` writes the deck and stops; for `aswing` this gives `wing.asw`, see [ASWING deck](../external-tools/index.md)). See
 [External tools](../external-tools/index.md) and [Using the tools](../external-tools.md).
 
 ```{literalinclude} /_generated/short/tools-detect.txt
