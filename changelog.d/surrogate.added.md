@@ -1,1 +1,0 @@
-Added `acd surrogate fit` and `acd surrogate predict`: radial basis function and Kriging surrogate models of a CSV run table (for example CFD or FEA results), with leave-one-out and k-fold cross-validation (RMSE, max error, R2), predictive standard deviation and an extrapolation flag, plus a deterministic Latin hypercube and factorial sampler in `acd-opt`.
