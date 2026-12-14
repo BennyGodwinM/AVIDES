@@ -502,8 +502,12 @@ fn kpi(ui: &mut egui::Ui, w: f32, title: &str, value: String, sub: String, accen
         egui::vec2(w, 74.0),
         egui::Layout::top_down(egui::Align::Min),
         |ui| {
-            theme::card_frame(ui.ctx()).show(ui, |ui| {
-                ui.set_width(w - 26.0);
+            let frame = theme::card_frame(ui.ctx());
+            // The frame's margins and stroke are outside the inner width, so subtract them (a fixed 26 px
+            // let five cards run past the right edge of a 1024 px window).
+            let inner = (w - frame.total_margin().sum().x - 1.0).max(40.0);
+            frame.show(ui, |ui| {
+                ui.set_width(inner);
                 ui.set_height(48.0);
                 theme::card_title(ui, title);
                 ui.label(RichText::new(value).size(20.0).strong().color(accent));

@@ -99,9 +99,18 @@ jobs:
         run: LIBGL_ALWAYS_SOFTWARE=1 ACD_UI_SELFTEST=1 xvfb-run -a -s "-screen 0 1400x850x24" ./target/debug/acd-ui
       - name: Layout at small desktop sizes (no tab may run past the window edge)
         run: |
+          pip install --quiet pillow numpy
           for size in 1024x768 1280x720; do
-            LIBGL_ALWAYS_SOFTWARE=1 ACD_UI_SELFTEST=1 ACD_UI_STRICT_LAYOUT=1 ACD_UI_SIZE=$size xvfb-run -a -s "-screen 0 1400x850x24" ./target/debug/acd-ui
+            mkdir -p "shots-$size"
+            LIBGL_ALWAYS_SOFTWARE=1 ACD_UI_SELFTEST=1 ACD_UI_STRICT_LAYOUT=1 ACD_UI_SIZE=$size ACD_UI_SHOT_DIR="shots-$size" \
+              xvfb-run -a -s "-screen 0 1400x850x24" ./target/debug/acd-ui
+            python3 -I tools/qa/check_edge.py "shots-$size"
           done
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ui-layout-shots
+          path: shots-*
 
   web:
     name: browser build (wasm)

@@ -152,7 +152,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, c: &Ctx) {
         }
     }
     let p = theme::pal(c.egui);
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         if ui.add_enabled(!state.running, egui::Button::new("Design and analyse")).clicked() {
             run(state, c.egui);
         }
