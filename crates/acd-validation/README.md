@@ -16,6 +16,7 @@ the printed numbers. Run: `cargo test -p acd-validation`.
 | `roskam_part5_examples.rs` | Roskam Part V Sec. 4.3 Class II examples (Selene, Ourania, Eris), pp. 48-63; records two book inconsistencies (Selene n_ult 5.16 vs 6.6, Torenbeek wing 410 lb) | passing |
 | `parallel_determinism.rs` | 1 vs 2/4/8 threads give bit-identical results | passing |
 | `torenbeek_ch9.rs` | Torenbeek 2013 ch. 9 internal relations (the chapter prints no numeric example) | passing |
+| `benchmarks.rs` | End-to-end redesigns of a Cessna 172S, 737-800 (two weight models) and F-16A from public requirements against published MTOW, OEW, wing area, thrust or power and fuel; same cases as `acd benchmark` (see docs/about/benchmarks.md) | passing, 15 to 25 % tolerance per quantity |
 | `pending_books.rs` | Roskam Part VII (mil-spec tables) and Part V (weights, pending OCR); Raymer ch. 5 has no printed numeric example | `#[ignore]` stubs: the Drive connector cannot deliver those pages |
 
 Known gaps in the engine found by this suite (not test failures): no ISA temperature offset (the

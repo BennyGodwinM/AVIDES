@@ -219,6 +219,17 @@ enum Cmd {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+    /// Redesign real aircraft from their public requirements and compare with the published figures; exits non-zero outside tolerance.
+    Benchmark {
+        /// Benchmark id (c172, b737, b737_raymer, f16); default: all.
+        id: Option<String>,
+        /// Print Markdown tables (requirements, published figures with sources) instead of plain text.
+        #[arg(long)]
+        markdown: bool,
+        /// List the benchmark ids and exit.
+        #[arg(long)]
+        list: bool,
+    },
     /// Check GitHub Releases for a newer version; with --install, download, verify and install it.
     Update {
         /// Download, verify (SHA256SUMS) and install the new version after showing the release notes.
@@ -443,6 +454,38 @@ fn main() -> ExitCode {
     }
 }
 
+fn benchmark_cmd(id: Option<String>, markdown: bool, list: bool) -> Result<(), String> {
+    use acd_validation::benchmark::{find, run, CASES};
+    if list {
+        for c in CASES {
+            println!("{:<12} {}", c.id, c.name);
+        }
+        return Ok(());
+    }
+    let cases = match &id {
+        Some(i) => vec![find(i)
+            .ok_or_else(|| format!("unknown benchmark '{i}' (run `acd benchmark --list`)"))?],
+        None => CASES.iter().collect(),
+    };
+    let mut failed = Vec::new();
+    for c in cases {
+        let r = run(c)?;
+        if markdown {
+            println!("{}", r.markdown());
+        } else {
+            println!("{}", r.text());
+        }
+        if !r.pass() {
+            failed.push(c.id);
+        }
+    }
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("outside tolerance: {}", failed.join(", ")))
+    }
+}
+
 fn learn_cmd(id: Option<String>, out: Option<PathBuf>) -> Result<(), String> {
     let Some(id) = id else {
         for e in acd_core::learn::examples() {
@@ -499,6 +542,7 @@ fn run(cli: Cli) -> Result<(), String> {
             Ok(())
         }
         Cmd::Learn { id, out } => learn_cmd(id, out),
+        Cmd::Benchmark { id, markdown, list } => benchmark_cmd(id, markdown, list),
         Cmd::Update {
             install,
             startup_check,

@@ -6,5 +6,6 @@
 scope-and-fidelity
 why-avides
 validation
+benchmarks
 tools-status
 ```

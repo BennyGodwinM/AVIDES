@@ -11,6 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 acd-core = { path = "../acd-core" }
+acd-validation = { path = "../acd-validation" }
 acd-tools = { path = "../acd-tools" }
 acd-fleet = { path = "../acd-fleet" }
 acd-mdo = { path = "../acd-mdo" }

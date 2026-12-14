@@ -47,7 +47,7 @@ an error rather than panic; every example runs through the CLI to every report f
 
 ## Known gaps
 
-- Real-aircraft comparison covers statistical empty weight only (below). Mission range and takeoff comparisons against published aircraft are still to add.
+- The empty-weight comparison below covers statistical empty weight only. End-to-end redesigns of real aircraft from their requirements are in [benchmarks](benchmarks.md); range and takeoff-roll comparisons are still to add.
 - Component weights for unconventional layouts are placeholders.
 - External-tool results are verified for AVL and XFOIL only; see [tools status](tools-status.md).
 
