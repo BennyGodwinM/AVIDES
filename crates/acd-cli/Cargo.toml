@@ -24,3 +24,4 @@ acd-update = { path = "../acd-update" }
 acd-trades = { path = "../acd-trades" }
 acd-uncertainty = { path = "../acd-uncertainty" }
 acd-prop = { path = "../acd-prop" }
+acd-opt = { path = "../acd-opt" }

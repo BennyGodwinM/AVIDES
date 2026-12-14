@@ -7,6 +7,7 @@ mod fleet_cmd;
 mod oml_cmd;
 mod pareto_cmd;
 mod prop_cmd;
+mod surrogate_cmd;
 mod tools_cmd;
 mod trade_cmd;
 mod trades_cmd;
@@ -123,6 +124,9 @@ enum Cmd {
     },
     /// Multi-objective trade study (Pareto front and weighted-sum sweep).
     Pareto(pareto_cmd::ParetoArgs),
+    /// Surrogate models (RBF, Kriging) of a CFD/FEA run table: fit with cross-validation, predict.
+    #[command(subcommand)]
+    Surrogate(surrogate_cmd::SurrogateCmd),
     /// Requirements trades: cost in weight, fuel, area, thrust of changing one requirement.
     Trade(trade_cmd::TradeArgs),
     /// First-look community noise and emissions (CO2, LTO NOx, jet/propeller noise); report only.
@@ -614,6 +618,7 @@ fn run(cli: Cli) -> Result<(), String> {
             Ok(())
         }
         Cmd::Pareto(a) => pareto_cmd::run(a),
+        Cmd::Surrogate(c) => surrogate_cmd::run(c),
         Cmd::Trades(a) => trades_cmd::run(a),
         Cmd::Trade(a) => trade_cmd::run(a),
         Cmd::Fleet(a) => fleet_cmd::run(a),

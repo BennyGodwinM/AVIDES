@@ -11,5 +11,6 @@ pub mod fd;
 pub mod nnls;
 pub mod qp;
 pub mod slsqp;
+pub mod surrogate;
 
 pub use slsqp::{minimize, Options, Outcome, Problem, Status};
