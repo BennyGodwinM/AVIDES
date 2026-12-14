@@ -18,6 +18,18 @@
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; }
   #acd_loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
     color: #9a9a9a; font: 15px -apple-system, system-ui, sans-serif; pointer-events: none; }
+  /* The file Open / Save dialogs come from the rfd crate as plain HTML; dress them like the app so they are
+     readable, obvious and easy to hit with a finger (they were a white unstyled box). */
+  #rfd-overlay { background-color: rgba(0, 0, 0, 0.72) !important; font: 16px -apple-system, system-ui, "Segoe UI", sans-serif; }
+  #rfd-card { background: #101010 !important; color: #e8e8e8 !important; border: 1px solid #2c2c2c; border-radius: 14px !important;
+    padding: 22px !important; width: min(88vw, 420px); box-sizing: border-box; display: flex !important; flex-direction: column; gap: 12px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .7); }
+  #rfd-card input[type=file] { color: #cfcfcf; font-size: 16px; padding: 14px 10px; border: 1px dashed #4a4a4a; border-radius: 10px; background: #181818; width: 100%; box-sizing: border-box; }
+  #rfd-card input[type=file]::file-selector-button { font: inherit; font-weight: 600; padding: 10px 16px; margin-right: 12px; border: 0; border-radius: 8px; background: #2f6fed; color: #fff; }
+  #rfd-output { display: block; text-align: center; padding: 16px 12px; border-radius: 10px; background: #2f6fed; color: #fff !important;
+    font-weight: 600; text-decoration: none; }
+  #rfd-card .rfd-button { font: inherit; font-weight: 600; min-height: 48px; border-radius: 10px; border: 1px solid #3a3a3a; background: #1c1c1c; color: #e8e8e8; cursor: pointer; }
+  #rfd-card .rfd-button:first-of-type { background: #1c1c1c; }
 </style>
 </head>
 <body>
