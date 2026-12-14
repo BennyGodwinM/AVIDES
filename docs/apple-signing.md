@@ -22,7 +22,7 @@ Mac involved. Without the secrets the workflows do nothing (iPad) or ship an ad-
 2. **Team ID.** developer.apple.com, Account, Membership details, *Team ID* (ten characters).
 3. **App identifier and record** (iPad only).
    Certificates, Identifiers & Profiles, Identifiers, add an *App ID* with the explicit bundle ID
-   `io.github.bennygodwinm.aircraftdesigner`. Then App Store Connect, Apps, New App: platform iOS,
+   `io.github.bennygodwinm.avides`. Then App Store Connect, Apps, New App: platform iOS,
    name AVIDES, that bundle ID, any SKU.
 4. **Repository secrets** (Settings, Secrets and variables, Actions):
    - `APPLE_API_KEY_P8`: the whole text of the `.p8` file, including the BEGIN and END lines
