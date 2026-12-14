@@ -156,6 +156,47 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
     if (errs.length) fail(`project flows: ${errs[0]}`);
     await ctx.close();
   }
+  // 6. units switch and report downloads (iPad portrait, touch).
+  if (!ONLY || ONLY === "flows") {
+    console.log("== units and reports");
+    const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, acceptDownloads: true });
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on("pageerror", (e) => errs.push(e.message.split("\n")[0]));
+    page.on("console", (m) => { if (/panicked/.test(m.text())) errs.push(m.text().split("\n").slice(0, 2).join(" ")); });
+    await page.goto(URL_, { waitUntil: "load" }); await page.waitForTimeout(9000);
+    const tap = async (x, y, w = 700) => { await page.touchscreen.tap(x, y); await page.waitForTimeout(w); };
+    await tap(700, 1000);
+    // Units: hamburger > Units combo > SI. The numbers on the page must change (lb to kg).
+    const imperial = await frameHash(page);
+    await tap(30, 26, 1000); await tap(190, 277, 800); await tap(190, 330, 900); await tap(700, 600);
+    await page.screenshot({ path: `${OUT}/${ENGINE}-flow-units-si.png` });
+    if ((await frameHash(page)) === imperial) fail("Units: switching to SI changed nothing on screen");
+    // Reports: command bar > "reports", then each download button.
+    await tap(627, 30, 800); await page.keyboard.type("reports"); await page.waitForTimeout(500);
+    await page.keyboard.press("Enter"); await page.waitForTimeout(1200);
+    await page.screenshot({ path: `${OUT}/${ENGINE}-flow-reports-tab.png` });
+    for (const [name, x, ext, min] of [["PDF summary", 82, "pdf", 10000], ["PDF full buildup", 230, "pdf", 50000], ["Excel", 390, "xlsx", 20000],
+                                       ["HTML", 510, "html", 5000], ["JSON", 600, "json", 1000], ["CSV", 690, "csv", 500]]) {
+      await tap(x, 216, 1500);
+      const link = await page.waitForSelector("#rfd-output", { timeout: 20000 }).catch(() => null);
+      if (!link) { fail(`Reports: ${name} produced no download link`); break; }
+      const dl = page.waitForEvent("download", { timeout: 10000 }).catch(() => null);
+      await link.click();
+      const d = await dl;
+      if (!d) fail(`Reports: ${name} link did not download`);
+      else {
+        const size = fs.statSync(await d.path()).size;
+        if (!d.suggestedFilename().endsWith("." + ext)) fail(`Reports: ${name} file is ${d.suggestedFilename()}`);
+        if (size < min) fail(`Reports: ${name} is only ${size} bytes`);
+      }
+      await page.click("#rfd-card .rfd-button >> nth=0").catch(() => {});
+      await page.waitForTimeout(500);
+      if (errs.length) { fail(`Reports: ${name}: ${errs[0]}`); break; }
+    }
+    if (errs.length && !fails.some((f) => f.includes(errs[0]))) fail(`units/reports: ${errs[0]}`);
+    await ctx.close();
+  }
   await browser.close();
   console.log(fails.length ? `${fails.length} FAILED` : "ALL JOURNEYS OK");
   process.exit(fails.length ? 1 : 0);

@@ -857,7 +857,10 @@ impl App {
             .default_open(true)
             .show(ui, |ui| {
                 combo(ui, "Units")
-                    .selected_text(format!("{:?}", self.units))
+                    .selected_text(match self.units {
+                        UnitSystem::Si => "SI".to_string(),
+                        u => format!("{u:?}"),
+                    })
                     .show_ui(ui, |ui| {
                         ui.selectable_value(&mut self.units, UnitSystem::Si, "SI");
                         ui.selectable_value(&mut self.units, UnitSystem::Imperial, "Imperial");
