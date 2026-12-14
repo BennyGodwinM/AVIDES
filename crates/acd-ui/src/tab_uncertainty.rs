@@ -203,23 +203,23 @@ fn spawn(
     let sobol = state.want_sobol && spec.correlations.is_empty();
     let tx = state.tx.clone();
     crate::plat::spawn("uncertainty", move || {
-            let opts = RunOptions {
-                design_point: point,
-                sobol,
-                keep_raw: true,
-                ..Default::default()
-            };
-            if robust_only {
-                let r = acd_uncertainty::find_robust(&project, &spec, &opts, Some(&progress))
-                    .map_err(|e| e.to_string());
-                let _ = tx.send(Msg::Robust(generation, Box::new(r)));
-            } else {
-                let r = acd_uncertainty::run(&project, &spec, &opts, Some(&progress))
-                    .map_err(|e| e.to_string());
-                let _ = tx.send(Msg::Study(generation, Box::new(r)));
-            }
-            egui_ctx.request_repaint();
-        });
+        let opts = RunOptions {
+            design_point: point,
+            sobol,
+            keep_raw: true,
+            ..Default::default()
+        };
+        if robust_only {
+            let r = acd_uncertainty::find_robust(&project, &spec, &opts, Some(&progress))
+                .map_err(|e| e.to_string());
+            let _ = tx.send(Msg::Robust(generation, Box::new(r)));
+        } else {
+            let r = acd_uncertainty::run(&project, &spec, &opts, Some(&progress))
+                .map_err(|e| e.to_string());
+            let _ = tx.send(Msg::Study(generation, Box::new(r)));
+        }
+        egui_ctx.request_repaint();
+    });
 }
 
 fn poll(state: &mut State, ctx: &Ctx, psig: u64) {

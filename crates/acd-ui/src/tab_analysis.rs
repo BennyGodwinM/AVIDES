@@ -445,9 +445,9 @@ impl State {
         self.listed = true;
         let (cfg, tx, ctx) = (self.cfg(), self.list_tx.clone(), ctx.clone());
         crate::plat::spawn("analysis-list", move || {
-                let _ = tx.send(acd_mdo::list_tools(&cfg).map_err(|e| e.to_string()));
-                ctx.request_repaint();
-            });
+            let _ = tx.send(acd_mdo::list_tools(&cfg).map_err(|e| e.to_string()));
+            ctx.request_repaint();
+        });
     }
 
     fn start_run(&mut self, name: &str, project: &Project, ctx: &egui::Context) {
@@ -469,10 +469,10 @@ impl State {
             project.clone(),
         );
         crate::plat::spawn(&format!("analysis-{name}"), move || {
-                let r = acd_mdo::run_tool(&name, &project, &cfg).map_err(|e| e.to_string());
-                let _ = tx.send((name, r));
-                ctx.request_repaint();
-            });
+            let r = acd_mdo::run_tool(&name, &project, &cfg).map_err(|e| e.to_string());
+            let _ = tx.send((name, r));
+            ctx.request_repaint();
+        });
     }
 
     fn poll(&mut self, ctx: &egui::Context) {
