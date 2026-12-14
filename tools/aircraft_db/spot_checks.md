@@ -33,3 +33,26 @@
 | Mil Mi-8 | 13000 | 13000 | +0.0% | disc 356 | disc 356 | +0.0% | Mi-8T max take-off |
 
 31 spot checks, 8 differ by more than 5 percent (marked **).
+
+## Cross-check against Jenkinson, Simpkin & Rhodes, Civil Jet Aircraft Design, Data A (2026-12-14)
+
+Family entries taken from Wikipedia against the book's specific variants (database / book). Wing areas agree
+within 3% in every case. Masses differ where the Wikipedia article states a later or heavier variant
+(for example the 777 family at 351,535 kg against 242,670 kg for the 777-200 of 1999), so treat family
+entries as "the type as of the article", not a variant. The book variants themselves are in the database as separate entries.
+
+| Type | MTOW database (kg) | MTOW book (kg) | S database (m2) | S book (m2) |
+|---|---|---|---|---|
+| A310 | 164,000 | 150,000 (A310-300) | 219.0 | 219.0 |
+| 707 | 151,318 | 151,315 (707-320C) | 283.4 | 283.4 |
+| 727 | 76,657 | 95,028 (727-200Adv) | 153.3 | 157.9 |
+| 737 | 58,105 | 52,390 (737-200) | 91.0 | 91.04 |
+| 737 Classic | 56,470 | 56,470 (737-300) | 91.0 | 91.04 |
+| 737 NG | 79,016 | 78,220 (737-800) | 124.6 | 124.6 |
+| 757 | 115,660 | 115,900 (757-200) | 185.2 | 185.25 |
+| 777 | 351,535 | 242,670 (777-200) | 436.8 | 427.8 |
+| Il-62 | 165,000 | 165,000 (Il-62M) | 279.6 | 279.55 |
+| Tu-134 | 47,600 | 47,000 | 127.3 | 127.3 |
+| Tu-334 | 47,900 | 46,500 | 83.2 | 83.23 |
+
+Not cross-checked against FAA or EASA type certificate data sheets: those give weights and limits but rarely wing area.
