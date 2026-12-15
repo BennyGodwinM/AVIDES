@@ -12,6 +12,7 @@ explain-mdo
 trades
 reports
 versions
+cloud-sync
 layout-and-oml
 calibration
 uncertainty

@@ -1,0 +1,27 @@
+[package]
+name = "acd-sync-server"
+description = "Reference sync server for AVIDES cloud sync: the protocol over a directory store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "acd_sync_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "acd-sync-server"
+path = "src/main.rs"
+
+[dependencies]
+acd-sync = { path = "../acd-sync" }
+serde.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+sha2 = "0.10"
+getrandom = "0.3"
+tiny_http = "0.12"
+
+[dev-dependencies]
+acd-sync = { path = "../acd-sync", features = ["http"] }
+tempfile = "3"

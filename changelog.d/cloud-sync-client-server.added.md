@@ -1,0 +1,1 @@
+Cloud sync, first slice (command line only): `acd sync status|pull|push` (build with `--features sync`) keeps projects, presets and settings in step with a self-hostable `acd-sync-server`, never overwriting silently and saving clashing edits as "<name> (conflict from <device>, <date>)". Sign-in by email, client-side encryption and an in-app settings page are not built yet.
