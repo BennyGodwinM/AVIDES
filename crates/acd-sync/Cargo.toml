@@ -1,0 +1,21 @@
+[package]
+name = "acd-sync"
+description = "Cloud sync client core: item model, manifest, conflict handling, transport trait"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# The HTTP transport. Off by default so the default build has no network dependency.
+http = ["dep:ureq"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sha2 = "0.10"
+getrandom = "0.3"
+ureq = { version = "2", default-features = false, features = ["tls", "json"], optional = true }
+
+[dev-dependencies]
+tempfile = "3"

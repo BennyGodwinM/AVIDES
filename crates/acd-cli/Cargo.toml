@@ -9,7 +9,12 @@ license.workspace = true
 name = "acd"
 path = "src/main.rs"
 
+[features]
+# `acd sync`: cloud sync client (HTTP). Off by default so the default build has no sync code.
+sync = ["dep:acd-sync", "acd-sync/http"]
+
 [dependencies]
+acd-sync = { path = "../acd-sync", optional = true }
 acd-core = { path = "../acd-core" }
 acd-validation = { path = "../acd-validation" }
 acd-tools = { path = "../acd-tools" }

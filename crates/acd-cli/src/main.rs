@@ -9,6 +9,7 @@ mod oml_cmd;
 mod pareto_cmd;
 mod prop_cmd;
 mod surrogate_cmd;
+mod sync_cmd;
 mod tools_cmd;
 mod trade_cmd;
 mod trades_cmd;
@@ -288,6 +289,8 @@ enum Cmd {
     Uncertainty(uncertainty_cmd::UncertaintyArgs),
     /// Design snapshots (`<project>.acd-snapshots/`): save, list, show, restore, delete.
     Snapshot(versions_cmd::SnapshotArgs),
+    /// Cloud sync of projects, presets and settings with an `acd-sync-server` (needs a build with `--features sync`).
+    Sync(sync_cmd::SyncArgs),
     /// Compare two project files or snapshots (`a.toml` or `project.toml@name`): inputs, results, causes.
     Diff(versions_cmd::DiffArgs),
     /// Historical aircraft database: list, stats, regress, and check a design against it.
@@ -908,6 +911,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Uncertainty(a) => uncertainty_cmd::run(a),
         Cmd::Snapshot(a) => versions_cmd::run_snapshot(a),
         Cmd::Diff(a) => versions_cmd::run_diff(a),
+        Cmd::Sync(a) => sync_cmd::run(a),
         Cmd::Airfoil(a) => airfoil_cmd::run(a),
         Cmd::Prop(a) => prop_cmd::run(a),
         Cmd::PropPolars(a) => prop_cmd::run_polars(a),
