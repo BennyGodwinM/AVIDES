@@ -7,6 +7,11 @@ mod notation;
 mod palette;
 mod plat;
 mod surface3d;
+#[cfg(not(target_arch = "wasm32"))]
+mod sync_ui;
+#[cfg(target_arch = "wasm32")]
+#[path = "sync_ui_web.rs"]
+mod sync_ui;
 mod tab_analysis;
 mod tab_diagram;
 mod tab_editor;
@@ -230,6 +235,7 @@ struct App {
     /// Last frame's compact-layout state, to close the drawer when the window narrows.
     was_compact: Option<bool>,
     access_open: bool,
+    sync: sync_ui::State,
     palette: Option<palette::State>,
     gallery: Option<gallery::State>,
     tab_since: f64,
@@ -372,6 +378,7 @@ impl App {
             #[cfg(target_os = "macos")]
             menu,
             access_open: false,
+            sync: Default::default(),
             palette: std::env::var("ACD_UI_PALETTE")
                 .ok()
                 .and_then(|q| palette::open_with(&q)),
@@ -386,6 +393,14 @@ impl App {
             shot: std::env::var_os("ACD_UI_SHOT").map(|d| (d.into(), 0)),
             fps: std::env::var_os("ACD_UI_FPS").map(|_| (web_time::Instant::now(), 0)),
         };
+        // Screenshot aid: ACD_UI_SYNC=1 opens the Sync page; ACD_UI_SYNC=status|pull|push also runs that job.
+        if let Ok(v) = std::env::var("ACD_UI_SYNC") {
+            if v == "status" || v == "pull" || v == "push" {
+                app.sync.auto_run(&cc.egui_ctx, &v);
+            } else {
+                app.sync.open = true;
+            }
+        }
         // Double-clicking a .avides (or .acdx, .toml) project passes its path as the first argument.
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(arg) = std::env::args_os().nth(1) {
@@ -1096,6 +1111,7 @@ impl App {
             A::ToggleSidebar => self.sidebar_open = !self.sidebar_open,
             A::Guide => self.help.open = true,
             A::Accessibility => self.access_open = true,
+            A::Sync => self.sync.open = true,
             A::Gallery => self.gallery = Some(gallery::State::default()),
             A::Scheme(sc) => {
                 let mut a = theme::access();
@@ -1323,6 +1339,10 @@ impl App {
                                 self.project_save_as();
                                 ui.close();
                             }
+                            if ui.button("Sync settings…").clicked() {
+                                self.sync.open = true;
+                                ui.close();
+                            }
                         },
                     );
                     // Leave room for the buttons on the right; drop the name on very narrow screens.
@@ -1382,6 +1402,14 @@ impl App {
                             .clicked()
                         {
                             self.access_open = !self.access_open;
+                        }
+                        if !compact
+                            && ui
+                                .add(egui::Button::new("Sync").min_size(vec2(26.0, 26.0)))
+                                .on_hover_text("Sync settings: keep projects in step across devices (off by default)")
+                                .clicked()
+                        {
+                            self.sync.open = !self.sync.open;
                         }
                         if !wide_bar
                             && theme::icon_button(
@@ -1755,7 +1783,12 @@ impl eframe::App for App {
                         ));
                     }
                     ctx.request_repaint();
+                } else if step == Tab::shown().len() {
+                    // One more step: draw the Sync page (off by default, no network).
+                    self.sync.open = true;
+                    ctx.request_repaint();
                 } else {
+                    self.sync.open = false;
                     eprintln!(
                         "ACD_UI_SELFTEST: visited {} tabs without a panic",
                         Tab::shown().len()
@@ -1851,6 +1884,7 @@ impl eframe::App for App {
             self.run_action(ctx, a, now);
         }
         self.access_window(ctx);
+        sync_ui::show(ctx, &mut self.sync);
         help::show_guide(ctx, &mut self.help);
         let here = match self.tab {
             Tab::Overview => Some(tab_learn::Goto::Overview),

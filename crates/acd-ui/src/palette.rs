@@ -10,6 +10,7 @@ pub enum Action {
     ToggleSidebar,
     Guide,
     Accessibility,
+    Sync,
     Gallery,
     Scheme(Scheme),
     Density(Density),
@@ -51,6 +52,7 @@ pub fn show(ctx: &egui::Context, st: &mut Option<State>, tabs: &[&str]) -> Optio
         "View",
         Action::Accessibility,
     ));
+    entries.push(("Sync settings (cloud sync)".into(), "Setup", Action::Sync));
     entries.push(("Component gallery".into(), "View", Action::Gallery));
     for sc in Scheme::ALL {
         entries.push((

@@ -67,6 +67,7 @@ pub const AREAS: &[(&str, &str)] = &[
     ("Military extras", "mil"),
     ("Aircraft database", "fleet"),
     ("Design versions", "versions"),
+    ("Cloud sync", "sync"),
     ("Layout and OML", "oml"),
     ("Reference", "units"),
     ("Reference", "glossary"),
@@ -92,6 +93,7 @@ pub const GROUPS: &[&str] = &[
     "Military extras",
     "Aircraft database",
     "Design versions",
+    "Cloud sync",
     "Layout and OML",
     "Reference",
 ];
@@ -1719,6 +1721,17 @@ pub const TOPICS: &[Topic] = &[
         effect: "Reports show what was solved, including the effective aero model and constraint list after layout deltas. PDF and Excel are not implemented yet.",
         related: &["guide.quick_tour", "layout.conventional"],
         doc: RB,
+        ..E
+    },
+    Topic {
+        key: "sync.settings",
+        title: "Cloud sync settings",
+        summary: "Optional sync of projects, presets and settings with a server you run; off by default and nothing is uploaded unless you turn it on.",
+        effect: "Open it from Project > Sync settings, the Sync button in the header, or the command palette. Enter the server URL, a device token, a device name and the folder to sync, then use Pull (server to this folder), Push (this folder to the server) or Check status (read only). The Status table counts items that are new on the server, edited here, in conflict and in sync. If both sides changed a project, the server version stays and your version is saved beside it as a conflict copy named \"<name> (conflict from <device>, <date>)\"; open both and keep the one you want. Errors are shown in words, for example a wrong token or an unreachable server.",
+        pitfalls: "The token is stored as plain text in this computer's local settings file (next to the theme and accessibility choices), readable only by you, and never inside a project file; use a token you can revoke. The server speaks plain HTTP: use localhost or put an HTTPS reverse proxy in front. Not available in the browser build.",
+        source: "docs/workflow/cloud-sync.md and docs/development/cloud-sync.md.",
+        related: &["guide.workflow"],
+        doc: "workflow/cloud-sync.md",
         ..E
     },
     // ---- Loads and structures --------------------------------------------------------
