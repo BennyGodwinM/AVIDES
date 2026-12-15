@@ -1,8 +1,8 @@
 # Contracts and requirements
 
-Generated 2026-12-14 (America/Los_Angeles) by `tools/contracts/gen.py`; machine-readable twin: [`contracts.yaml`](contracts.yaml). Edit rationale in `tools/contracts/curated.yaml`, not here. Target: finish by 2027-01-31.
+Generated 2026-12-15 (America/Los_Angeles) by `tools/contracts/gen.py`; machine-readable twin: [`contracts.yaml`](contracts.yaml). Edit rationale in `tools/contracts/curated.yaml`, not here. Target: finish by 2027-01-31.
 
-Status counts: complete 75, dropped 1, in progress 16, planned 27
+Status counts: complete 75, dropped 1, in progress 19, planned 24
 
 Priority: P0 blocks v1.0.0 / must happen first, P1 needed for the next release or overdue, P2 planned this cycle, P3 queued, P4 later.
 
@@ -51,7 +51,7 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | Later: Commercial certification | - | 2 | 0 |
 | Queued (after the current scope lands) | - | 0 | 0 |
 
-## In progress (16)
+## In progress (19)
 
 | ID | Title | Area | Pri | Milestone | Issues / PRs | Source | Why |
 |---|---|---|---|---|---|---|---|
@@ -67,12 +67,15 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | REQ-038 | Performance benchmarks and multi-threading audit | general | P1 | v1.0.0 Release and docs | #38, #51, #58 | Benny's requirements interview and roadmap, 2026-12-10/11 | Criterion benchmarks for solve/surface, profiling of UI latency while dragging sliders, and a budget enforced in CI. |
 | REQ-174 | ML surrogate library for expensive analyses | general | P2 | v0.7.0 | #174, #404 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | A reusable surrogate-model layer (Gaussian process, polynomial and neural options) trained on DOE runs of CFD or structural tools and used by the optimizer, with validation metrics and out-of-range warnings. Builds on the SU2 response surface. |
 | REQ-194 | End-to-end benchmarks: redesign 5 to 10 real aircraft from their requirements | ui | P2 | v0.7.0 | #194, #411 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Redesign 5 to 10 real aircraft (mix of GA, transport, fighter, UAV) from their published requirements and compare weights, wing area, thrust and OML against the real aircraft; report errors in the user guide and as regression tests. Extends the validation suite (#37). |
+| REQ-198 | NASA Aviary: cross-check and integration | integrations | P2 | v0.7.0 | #198, #431 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Run Aviary (OpenMDAO-based sizing and mission analysis, legacy FLOPS/GASP methods) as a cross-check against the built-in sizing and as an optional engine. Licence believed Apache-2.0. |
 | CON-006 | Platforms: Windows first, macOS native added, browser (WASM) and iPad later | platforms | P2 | v0.8.0 | #131, #133, #140, #143, #156, #252 | Benny 2026-12-10 (Windows only), 2026-12-12 9:33 PM PT (Mac), 2026-12-12 evening (browser, iPad) | Windows only was the first decision; Benny later asked for Mac native and an iPad option. Mac signing, TestFlight and hands-on tests wait until Benny has a Mac in January; the iPad needs an Apple Developer account (not bought). |
 | REQ-176 | Supersonic tier: area ruling and wave-drag optimization | mdo | P2 | v0.8.0 | #176, #336 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Supersonic sizing tier for fighters: Sears-Haack and area-rule checks, wave-drag buildup and optimization of fuselage and wing volume distribution, hooked into the constraint diagram and MDO. |
+| REQ-175 | Cloud sync of projects and settings across devices | general | P3 | v0.9.0 | #175, #434 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Optional sync of projects, presets and settings across the user's devices (Windows, macOS, iPad). Opt-in, free to use, no account needed for local-only use; design the storage choice first. |
+| REQ-188 | Airfoil design and optimization (constrained inverse design) | mdo | P3 | v0.9.0 | #188, #428 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Constrained inverse airfoil design using the Campbell NASA method already in the book library, with XFOIL polars where installed (#120). |
 | REQ-039 | FAR/CS Part 23 requirement set | specs | P4 | Later: Commercial certification | #39, #99, #100 | Benny's requirements interview and roadmap, 2026-12-10/11 | Commercial light aircraft constraint cases (climb gradients, stall, takeoff/landing field lengths). |
 | REQ-040 | FAR/CS Part 25 requirement set | specs | P4 | Later: Commercial certification | #40, #99, #100 | Benny's requirements interview and roadmap, 2026-12-10/11 | Transport category: OEI second-segment climb, balanced field length, approach climb, landing field length. |
 
-## Planned (27)
+## Planned (24)
 
 | ID | Title | Area | Pri | Milestone | Issues / PRs | Source | Why |
 |---|---|---|---|---|---|---|---|
@@ -91,15 +94,12 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | REQ-397 | Proofread a user-guide page against its cited source | ui | P2 | unscheduled | #397 | Derived need | Check one theory page's equations and page references against the textbook and fix any mistake. |
 | REQ-409 | Add a lapse model for older low-bypass commercial turbofans (JT8D class) | general | P2 | unscheduled | #409 | Derived need | Found by the civil-jet takeoff validation: the 737-200, DC-9-30 and MD-80 series cannot be compared because the engine has no thrust-lapse model for low-bypass commercial turbofans (the existing low-bypass models are mixed-flow military engines). See docs/about/validation.md. Source for the data: Civil Jet Aircraft Design, Appendix Data A. |
 | REQ-173 | Import OpenVSP, AVL and XFLR5 models | integrations | P2 | v0.7.0 | #173 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Import geometry and mass data from OpenVSP (.vsp3), AVL (.avl) and XFLR5 files into a project, so existing models seed the sizing and layout. Related: #120, #122. |
-| REQ-198 | NASA Aviary: cross-check and integration | integrations | P2 | v0.7.0 | #198 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Run Aviary (OpenMDAO-based sizing and mission analysis, legacy FLOPS/GASP methods) as a cross-check against the built-in sizing and as an optional engine. Licence believed Apache-2.0. |
 | REQ-172 | Aeroelastics first look (flutter, divergence, aileron reversal estimates) | general | P2 | v0.8.0 | #172 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Design-level aeroelastic screening on the sized wing: divergence speed, aileron reversal and a flutter margin estimate, with optional ASWING and MYSTRAN hooks for higher fidelity. Estimates only; no aeroservoelastic simulation. |
 | REQ-187 | Propeller and rotor blade design (blade element) | rotorcraft | P2 | v0.8.0 | #187 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Blade-element design of chord and twist, with efficiency fed back into sizing. Overlaps the rotorcraft track (#124); coordinate with that thread. |
 | REQ-200 | TiGL and TiXI: CPACS geometry kernel for exact STEP and IGES OML | integrations | P2 | v0.8.0 | #200 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Use DLR's TiGL and TiXI with CPACS (#193) to produce exact STEP and IGES OMLs from a sized design. Licence believed Apache-2.0 (TiGL) and BSD (TiXI). Related: #122. |
 | REQ-201 | CadQuery and OpenCASCADE OML kernel | integrations | P2 | v0.8.0 | #201 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Robust B-rep OML geometry through CadQuery/OpenCASCADE so STEP files open cleanly in any CAD tool. CadQuery believed Apache-2.0; OpenCASCADE is LGPL with an exception. Related: #122. |
 | REQ-202 | OpenFOAM RANS path as a second CFD tool | integrations | P2 | v0.8.0 | #202 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Viscous RANS CFD through OpenFOAM, complementing SU2 Euler runs, feeding the same [aero_cfd] polar. GPL: run as a separate program. Related: #126. |
 | REQ-205 | QBlade or a BEMT library for blade design | integrations | P2 | v0.8.0 | #205 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Feed blade-element design (#187) with QBlade (GPL, separate program) or a permissive BEMT library such as CCBlade (Apache-2.0, part of WISDEM). |
-| REQ-175 | Cloud sync of projects and settings across devices | general | P3 | v0.9.0 | #175 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Optional sync of projects, presets and settings across the user's devices (Windows, macOS, iPad). Opt-in, free to use, no account needed for local-only use; design the storage choice first. |
-| REQ-188 | Airfoil design and optimization (constrained inverse design) | mdo | P3 | v0.9.0 | #188 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Constrained inverse airfoil design using the Campbell NASA method already in the book library, with XFOIL polars where installed (#120). |
 | REQ-199 | RCAIDE (formerly SUAVE): multi-fidelity conceptual design hook | integrations | P3 | v0.9.0 | #199 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Optional hook to RCAIDE for multi-fidelity conceptual design, strongest for eVTOL and electric aircraft. Licence believed MIT. Related: #124. |
 | REQ-203 | Code_Aster and pyNastran: FEA and Nastran deck I/O | integrations | P3 | v0.9.0 | #203 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | FEA through Code_Aster beside MYSTRAN and CalculiX, and reading and writing Nastran decks with pyNastran. Code_Aster is GPL (separate program); pyNastran is BSD. |
 | REQ-204 | FLOWUnsteady: rotor-on-wing interaction for tiltrotors and eVTOL | integrations | P3 | v0.9.0 | #204 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Rotor and propeller wake interaction analysis through FLOWUnsteady, extending the DUST hook for rotor-on-wing effects. Licence believed MIT. Related: #124. |
@@ -194,6 +194,9 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 
 Newest first. Every entry says why.
 
+- **2026-12-15** REQ-198: Status planned -> in progress. _Why:_ GitHub state changed via PR #431; see linked issue/PRs.
+- **2026-12-15** REQ-188: Status planned -> in progress. _Why:_ GitHub state changed via PR #428; see linked issue/PRs.
+- **2026-12-15** REQ-175: Status planned -> in progress. _Why:_ GitHub state changed via PR #434; see linked issue/PRs.
 - **2026-12-14** REQ-409: Added (planned, P2, unscheduled). _Why:_ Found by the civil-jet takeoff validation: the 737-200, DC-9-30 and MD-80 series cannot be compared because the engine has no thrust-lapse model for low-bypass commercial turbofans (the existing low-bypass models are mixed-flow military engines). See docs/about/validation.md. Source for the data: Ci
 - **2026-12-14** REQ-397: Added (planned, P2, unscheduled). _Why:_ Check one theory page's equations and page references against the textbook and fix any mistake.
 - **2026-12-14** REQ-396: Added (planned, P2, unscheduled). _Why:_ Find a project-file or solver error that does not say what to change, and make it name the field and a suggested fix. Add a test.
