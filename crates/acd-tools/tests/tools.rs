@@ -660,3 +660,105 @@ fn aviary_missing_import_is_not_found() {
     .unwrap_err();
     assert!(matches!(e, ToolError::NotFound(ToolId::Aviary)));
 }
+
+/// Flow test with a stand-in interpreter: detection by `import pyNastran`, the deck files (the
+/// MYSTRAN deck plus the script), the step and the parsing of `pynastran_report.json`. It does
+/// NOT run pyNastran; `real_tools.rs::pynastran_real_run` does when it is installed.
+#[test]
+fn pynastran_flow_with_fake_python() {
+    let dir = scratch("pynastran");
+    let m = model();
+    let ne = m.stations().len() - 1;
+    let lift: f64 = m.nodal_lift().iter().skip(1).sum();
+    let json = format!(
+        r#"{{"pynastran_version":"9.9.9","sol":101,"card_counts":{{"GRID":{},"CBAR":{ne},"PBAR":{ne},"MAT1":1,"SPC1":1,"FORCE":{ne}}},"n_nodes":{},"n_elements":{ne},"n_properties":{ne},"n_materials":1,"n_force_cards":{ne},"force_sum_z_n":{lift},"spc_components":["123456"],"y_min_m":0.0,"y_max_m":{},"cross_reference_ok":true,"cross_reference_error":"","warnings":["warning: fake"],"rewrite":{{"file":"pynastran_rewrite_8.bdf","field_width":8,"reread_card_counts_equal":true,"bytes":10}}}}"#,
+        ne + 1,
+        ne + 1,
+        m.span / 2.0
+    );
+    let py = fake(
+        &dir,
+        "python3",
+        &format!(
+            r#"if [ "$1" = "-c" ]; then
+  case "$2" in "import pyNastran.bdf.bdf") exit 0;; *) echo "pyNastran 9.9.9"; exit 0;; esac
+fi
+test "$1" = pynastran_check.py || exit 2
+test "$2" = wing.dat || exit 3
+grep -q "^GRID," wing.dat || exit 4
+echo '{json}' > pynastran_report.json
+echo x > pynastran_rewrite_8.bdf"#
+        ),
+    );
+    let s = settings_with(ToolId::Pynastran, &py, &dir);
+    let d = detect(
+        &*tool_for(ToolId::Pynastran),
+        s.config(ToolId::Pynastran),
+        &[],
+        true,
+    );
+    assert!(d.found);
+    assert_eq!(d.version.as_deref(), Some("pyNastran 9.9.9"));
+    let r = run_blocking(ToolId::Pynastran, &m, &s, &AtomicBool::new(false), |_| {}).unwrap();
+    assert_eq!(r.extra["cards_grid"], (ne + 1) as f64);
+    // the fake reported one warning, so exactly that check fails
+    assert_eq!(r.extra["checks_failed"], 1.0);
+    assert!(r
+        .notes
+        .iter()
+        .any(|n| n.starts_with("FAILED reader warnings")));
+    let csv = std::fs::read_to_string(r.workdir.join("pynastran_report.csv")).unwrap();
+    assert!(csv.contains(&format!("GRID,{},{},true", ne + 1, ne + 1)));
+    assert!(csv.contains("reader warnings,0,1,false"));
+    assert!(r.workdir.join("wing.dat").exists());
+}
+
+#[test]
+fn pynastran_missing_import_is_not_found() {
+    let dir = scratch("pynastran-missing");
+    let py = fake(&dir, "python3", "exit 1");
+    let s = settings_with(ToolId::Pynastran, &py, &dir);
+    let e = run_blocking(
+        ToolId::Pynastran,
+        &model(),
+        &s,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(matches!(e, ToolError::NotFound(ToolId::Pynastran)));
+}
+
+/// Code_Aster is template only: found by name, but the run is refused until the user has
+/// replaced every `@@FILL@@`.
+#[test]
+fn code_aster_is_template_only_and_refused() {
+    let dir = scratch("aster");
+    let exe = fake(&dir, "run_aster", "exit 0");
+    let s = settings_with(ToolId::CodeAster, &exe, &dir);
+    let d = detect(
+        &*tool_for(ToolId::CodeAster),
+        s.config(ToolId::CodeAster),
+        &[],
+        false,
+    );
+    assert!(d.found);
+    assert_eq!(d.verification, acd_tools::tool::Verification::TemplateOnly);
+    let e = run_blocking(
+        ToolId::CodeAster,
+        &model(),
+        &s,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(
+        matches!(e, ToolError::TemplateIncomplete(ToolId::CodeAster, _)),
+        "{e}"
+    );
+    let deck = tool_for(ToolId::CodeAster)
+        .build_deck(&model(), s.config(ToolId::CodeAster))
+        .unwrap();
+    assert_eq!(deck.files[0].0, "wing.comm");
+    assert!(deck.files[0].1.contains("MECA_STATIQUE"));
+}

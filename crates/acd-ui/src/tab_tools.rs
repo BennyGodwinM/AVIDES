@@ -156,6 +156,8 @@ fn title(id: ToolId) -> &'static str {
         ToolId::Xfoil => "XFOIL (airfoil polar)",
         ToolId::Openvsp => "OpenVSP (geometry, wetted area)",
         ToolId::Aviary => "NASA Aviary (mission and weight cross-check)",
+        ToolId::Pynastran => "pyNastran (reads the MYSTRAN deck)",
+        ToolId::CodeAster => "Code_Aster (beam template, GPL)",
     }
 }
 

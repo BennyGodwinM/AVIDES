@@ -1611,7 +1611,7 @@ pub const TOPICS: &[Topic] = &[
         effect: "Each run writes an input deck into its own work directory, runs the executable, and parses what it can. Results contain only what the tool really provides. Span, area and masses come from the optimal design point; aspect ratio, taper, sweep and material come from [tools.inputs].",
         pitfalls: "You point the app at your own installs. Check results against your own hand calculation before relying on them.",
         source: "docs/external-tools.md.",
-        related: &["tools.verified", "tools.aviary", "report.export"],
+        related: &["tools.verified", "tools.aviary", "tools.pynastran", "tools.code_aster", "report.export"],
         doc: ET,
         ..E
     },
@@ -1623,6 +1623,28 @@ pub const TOPICS: &[Topic] = &[
         pitfalls: "The fuselage, tails and systems stay those of Aviary's example, so Aviary's empty mass is a trend check, not a like-for-like weight. Set [tools.inputs] sweep_le_deg and aspect_ratio to realistic values (the default sweep is 0). Propeller projects are refused; two engines are assumed. Aviary's optimizer may not converge for an unusual aircraft; the table then says so.",
         source: "NASA Aviary 1.0.1 (github.com/OpenMDAO/Aviary), shipped large_single_aisle_1_FLOPS.csv; docs/external-tools/index.md.",
         related: &["tools.analysis", "tools.verified"],
+        doc: "external-tools/index.md",
+        ..E
+    },
+    Topic {
+        key: "tools.pynastran",
+        title: "pyNastran deck check",
+        summary: "Reads the Nastran deck AVIDES writes for MYSTRAN with pyNastran's own reader (BSD-3-Clause, pip install pyNastran) and checks that it sees the model AVIDES meant.",
+        effect: "AVIDES writes wing.dat, runs a small script that reads it with pyNastran, cross-references the cards, and lists card counts, total load, root support, reader warnings and whether a re-written copy reads back the same. The result is shown as notes and written to pynastran_report.csv and .json; the re-written deck (fixed field, 8 characters, or 16 with extra_args = [\"--rewrite\", \"16\"]) is pynastran_rewrite_8.bdf.",
+        pitfalls: "It reads and re-writes only; nothing is solved. A pass means an independent parser accepts the deck, not that MYSTRAN does. pyNastran writes fixed field only, so there is no free-field output. It needs a Python with pyNastran installed (numpy below 2).",
+        source: "pyNastran 1.4.1 (github.com/SteveDoyle2/pyNastran); docs/external-tools/index.md.",
+        related: &["tools.analysis", "tools.verified", "tools.code_aster"],
+        doc: "external-tools/index.md",
+        ..E
+    },
+    Topic {
+        key: "tools.code_aster",
+        title: "Code_Aster beam template",
+        summary: "Writes a skeleton Code_Aster command file (wing.comm) for the half-wing beam. Template only: you complete and run it; AVIDES shows no Code_Aster results.",
+        effect: "The file holds the station table, material, sections, root clamp and nodal lift of the same beam MYSTRAN gets, then MECA_STATIQUE. The mesh, section axes, orientation and post-processing are marked @@FILL@@ for you; a normal run is refused until they are replaced. Use acd tools run code_aster project.toml --deck-only DIR to get the file.",
+        pitfalls: "Never run against Code_Aster; command syntax may need correcting. Code_Aster is GPL-3.0-or-later and a heavy install; AVIDES only ever starts it as a separate program and does not bundle it.",
+        source: "Code_Aster source repository gitlab.com/codeaster/src (LICENSE: GPL v3); docs/external-tools/index.md.",
+        related: &["tools.analysis", "tools.verified", "tools.pynastran"],
         doc: "external-tools/index.md",
         ..E
     },

@@ -171,15 +171,16 @@ pub fn overrides_csv(m: &AircraftModel, o: &[Override]) -> String {
 }
 
 /// Interpreter next to an `aviary` console script (a pip/venv install puts them together).
-fn sibling_python(aviary_cli: &Path) -> Option<PathBuf> {
+pub(crate) fn sibling_python(aviary_cli: &Path) -> Option<PathBuf> {
     let dir = aviary_cli.parent()?;
     crate::tool::find_executable(&["python3", "python"], None, &[dir.to_path_buf()]).1
 }
 
-fn imports_aviary(python: &Path) -> bool {
+/// Can this interpreter `import <module>`? (Shared with the pyNastran tool.)
+pub(crate) fn imports_module(python: &Path, module: &str) -> bool {
     let spec = RunSpec {
         program: python.to_path_buf(),
-        args: vec!["-c".into(), "import aviary".into()],
+        args: vec!["-c".into(), format!("import {module}")],
         cwd: std::env::temp_dir(),
         stdin: None,
         timeout: Duration::from_secs(60),
@@ -189,16 +190,17 @@ fn imports_aviary(python: &Path) -> bool {
 }
 
 /// Interpreters to try, in order: the configured path (an interpreter, a folder holding one, or
-/// the `aviary` command), `ACD_PYTHON`, then each search folder's `aviary` command (its sibling
-/// interpreter), `python3` and `python`.
-fn interpreter_candidates(
+/// the package's console command `cli`), `ACD_PYTHON`, then each search folder's `cli` command
+/// (its sibling interpreter), `python3` and `python`.
+pub(crate) fn interpreter_candidates(
     cfg: &ToolConfig,
     search_dirs: &[PathBuf],
+    cli: &'static str,
 ) -> (DetectSource, Vec<PathBuf>) {
     use crate::tool::find_executable;
     if let Some(c) = cfg.path.as_deref().filter(|c| !c.as_os_str().is_empty()) {
         let found = if c.is_dir() {
-            find_executable(&["python3", "python", "aviary"], None, &[c.to_path_buf()]).1
+            find_executable(&["python3", "python", cli], None, &[c.to_path_buf()]).1
         } else {
             Some(c.to_path_buf())
         };
@@ -206,7 +208,7 @@ fn interpreter_candidates(
             let is_cli = f
                 .file_stem()
                 .and_then(|n| n.to_str())
-                .is_some_and(|n| n.eq_ignore_ascii_case("aviary"));
+                .is_some_and(|n| n.eq_ignore_ascii_case(cli));
             if is_cli {
                 sibling_python(&f)
             } else {
@@ -221,7 +223,7 @@ fn interpreter_candidates(
     }
     for d in search_dirs {
         let d = std::slice::from_ref(d);
-        if let Some(cli) = find_executable(&["aviary"], None, d).1 {
+        if let Some(cli) = find_executable(&[cli], None, d).1 {
             v.extend(sibling_python(&cli));
         }
         if let Some(py) = find_executable(&["python3", "python"], None, d).1 {
@@ -246,8 +248,8 @@ impl Tool for Aviary {
     }
     /// The "executable" is a Python interpreter that can `import aviary`.
     fn locate(&self, cfg: &ToolConfig, search_dirs: &[PathBuf]) -> (DetectSource, Option<PathBuf>) {
-        let (src, cands) = interpreter_candidates(cfg, search_dirs);
-        match cands.into_iter().find(|p| imports_aviary(p)) {
+        let (src, cands) = interpreter_candidates(cfg, search_dirs, "aviary");
+        match cands.into_iter().find(|p| imports_module(p, "aviary")) {
             Some(p) => (src, Some(p)),
             None => (DetectSource::NotFound, None),
         }

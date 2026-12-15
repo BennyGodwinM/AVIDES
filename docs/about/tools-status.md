@@ -10,9 +10,11 @@ Each tool has a timeout (`timeout_s`, default 600 s) and can be cancelled; a fai
 | AVL, XFOIL | Bundled | Or point to your own | GPL v2 or later; sources are linked in `THIRD-PARTY-AVL-XFOIL.txt` | Verified against real runs |
 | OpenVSP | No | Yes | Own licence (NASA Open Source); not redistributed | Partly verified (script not run against the program) |
 | NASA Aviary | No | Yes (`pip install aviary`) | Apache-2.0 (aviary 1.0.1); not redistributed | Partly verified (ran once against Aviary 1.0.1) |
+| pyNastran | No | Yes (`pip install pyNastran`) | BSD-3-Clause (pyNastran 1.4.1); not redistributed | Partly verified (ran once against pyNastran 1.4.1 on the MYSTRAN deck; reads and re-writes only) |
 | MYSTRAN, CalculiX | No | Yes | Own licences; not redistributed | Partly verified |
 | ASWING | No | Yes | Distributed by its author; not redistributed | Partly verified |
 | DUST, MBDyn | No | Yes | Own licences; not redistributed | Template deck only |
+| Code_Aster | No | Yes (heavy install) | GPL-3.0-or-later; runs only as a separate program, not redistributed | Template command file only (never run) |
 | Python, OpenMDAO | Bundled (optional feature) | Or any Python 3 with `python/requirements.txt` | Permissive licences | Verified in CI |
 
 AVIDES itself is MIT licensed. The bundled GPL programs run as separate processes; they are not linked into AVIDES.
