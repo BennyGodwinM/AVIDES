@@ -158,6 +158,7 @@ airfoil
 
 development/status
 development/architecture
+development/cloud-sync
 ipad
 apple-signing
 research-brief
