@@ -50,6 +50,8 @@ material come from `[tools.inputs]` because the sizing project has no such data.
 | CalculiX | `ccx` (dhondt.de) | `wing.inp`: half-wing as B31 beam chain, clamped root, chord-weighted lift at nodes, static step, `U` and `S` printed | Partial |
 | MYSTRAN | `mystran` (github.com/MYSTRANsolver/MYSTRAN) | `wing.dat`: SOL 101, GRID/CBAR/PBAR/MAT1/SPC1/FORCE, displacements | Partial |
 | ASWING | `aswing` (MIT licence, Mark Drela) | `wing.asw` (global blocks plus a half-wing beam with EI, GJ, EA and weight per span from the sized wing) and `wing.commands.txt` (unverified command suggestions) | Partial; run still needs your `commands` |
+| pyNastran | Python with `pip install pyNastran` | reads `wing.dat` (the MYSTRAN deck) and re-writes it; report CSV | Partial |
+| Code_Aster | `run_aster` | skeleton `wing.comm` (never run) | Template only |
 | DUST | `dust_pre` and `dust` in one directory | skeleton `dust_pre.in`, `dust.in` | Template only |
 | MBDyn | `mbdyn` | skeleton with the `begin: data;` block | Template only |
 

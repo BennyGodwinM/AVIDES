@@ -23,6 +23,8 @@ model with specialised analysis programs:
 | [XFOIL](https://web.mit.edu/drela/Public/web/xfoil/) | Panel method with boundary layer | Section CL-max, lift slope, zero-lift angle, minimum drag, moment | {bdg-success}`verified` |
 | [OpenVSP](https://openvsp.org/) | Parametric geometry (`vspscript`) | Wetted area per component, Swet/Sref, STEP and STL export of wing, tails and fuselage | {bdg-info}`partly verified` |
 | [NASA Aviary](https://github.com/OpenMDAO/Aviary) | Mission and weight analysis (OpenMDAO/Dymos), Apache-2.0 | Cross-check of gross weight, empty weight, fuel burn and block time of a jet design (`acd tools run aviary`) | {bdg-info}`partly verified` |
+| [pyNastran](https://github.com/SteveDoyle2/pyNastran) | Nastran deck reader and writer (Python, BSD-3-Clause) | Independent check of the deck AVIDES writes for MYSTRAN, and a normalised re-write (`acd tools run pynastran`) | {bdg-info}`partly verified` |
+| [Code_Aster](https://www.code-aster.org/) | General-purpose finite-element solver (GPL-3.0-or-later) | Template command file for the half-wing beam only; you complete and run it | {bdg-warning}`template only` |
 
 The hooks exist: `acd tools detect` finds installed programs, `acd tools run` sizes the project, writes the tool's input
 deck and runs it, and the **Tools** tab does the same from the window. What is *verified* differs by tool. For CalculiX and MYSTRAN the app writes a
@@ -117,3 +119,28 @@ Results go to `aviary_comparison.csv` in the work directory (the path is printed
 How to read it: the fuselage, tails, systems and furnishings are the example's, so only the wing, thrust, payload count and tank change. Aviary's empty mass is therefore an order-of-magnitude and trend check, not a like-for-like weight statement, and its gross weight inherits that. AVIDES fuel includes its reserve factor, and the AVIDES block time counts cruise only (climb and descent are fixed fuel fractions without time in the sizing). Propeller projects are refused (the example has no turboprop engine deck), and two engines are assumed. Aviary's optimizer is SLSQP with up to 300 iterations; it counts as converged only when SLSQP reports success and the flown range is within 1 percent of the design range (one trial run stopped "successfully" 18 percent short). Otherwise the table says so and its numbers are the last iterate.
 
 Honest status: *partly verified*. The command was run against Aviary 1.0.1 on the `class_transport` preset with `[tools.inputs]` aspect ratio 9, taper 0.28 and sweep 32 degrees, and converged. With the preset's default sweep of 0 the optimizer did not converge. Other aircraft sizes and the full range of the energy-state mission were not explored. Other energy-state or two-degree-of-freedom missions, off-design runs and Aviary's own plots and dashboard are not wrapped.
+
+## pyNastran: read and re-write the Nastran deck
+
+[pyNastran](https://github.com/SteveDoyle2/pyNastran) is a Python package that reads, checks and writes Nastran bulk-data decks. Licence: BSD-3-Clause (the `pyNastran` 1.4.1 wheel's METADATA holds the three-clause BSD text, "Copyright (c) 2011-2024 Steven Doyle"). AVIDES does not bundle or redistribute it. Install it into any Python 3 with `pip install pyNastran` (it pulls in numpy below 2, scipy, matplotlib and cpylog).
+
+`acd tools detect` looks for a Python interpreter that can import it, in the same order as for Aviary: `[tools.pynastran] path` (an interpreter, a folder that holds one, or the `pyNastran` command), then `ACD_PYTHON`, then `python3` and `python` on `PATH`, and prints the version.
+
+`acd tools run pynastran project.toml` sizes the project, writes the same `wing.dat` the MYSTRAN tool writes plus `pynastran_check.py`, and runs the script. pyNastran's reader is a separate parser from anything in AVIDES, so it is an independent check that the deck is well formed and means what AVIDES intended. The command prints and writes `pynastran_report.csv` (and `pynastran_report.json`) with one line per check:
+
+* the number of `GRID`, `CBAR`, `PBAR`, `MAT1`, `SPC1` and `FORCE` cards against what the model should produce (one GRID per beam station, one CBAR and PBAR per element, one MAT1, one root SPC1, one FORCE per station except the root);
+* the total `FORCE` in z against the sum of the AVIDES nodal lift, the root and tip y coordinates against the semi-span, and the `SPC1` components at the root (123456);
+* whether pyNastran could cross-reference the deck (every CBAR finds its PBAR and GRIDs, every PBAR its MAT1; a dangling reference makes this check fail and prints pyNastran's message);
+* the reader's warnings (any is listed and fails the check).
+
+The script then writes the deck back through pyNastran as `pynastran_rewrite_8.bdf` (normalised fixed field, 8-character fields) and reads that file again to confirm the card counts are unchanged. Use `[tools.pynastran] extra_args = ["--rewrite", "16"]` for 16-character fields or `["--rewrite", "none"]` to skip it. pyNastran's writer produces fixed field only, so free-field output is not offered. `--deck-only DIR` writes `wing.dat` and the script without running anything.
+
+Honest status: *partly verified*. It was run against pyNastran 1.4.1 on the deck of the `class_transport` preset (11 grids, 10 beam elements): all 12 checks passed, with no reader warnings. A deck with a CBAR pointing at a missing PBAR was also read, and the cross-reference check reported it. This confirms that pyNastran accepts and understands the deck. It does not confirm that MYSTRAN accepts it, and nothing is solved.
+
+## Code_Aster: template command file only
+
+[Code_Aster](https://www.code-aster.org/) is EDF's open-source finite-element solver. Licence: GNU General Public License, version 3 or later (the `LICENSE` file in its public source repository at gitlab.com/codeaster/src is the GPL v3, and its source file headers say "either version 3 of the License, or (at your option) any later version"). AVIDES neither links nor bundles it; it would only ever be started as a separate program, and you install it yourself (a Salome-Meca container, a Docker image or a source build; it is a heavy install).
+
+`acd tools detect` finds `run_aster` (or `as_run`) from `[tools.code_aster] path` or `PATH`. `acd tools run code_aster project.toml --deck-only DIR` writes `wing.comm`, a **skeleton** command file for a linear static analysis of the same half-wing cantilever beam as the MYSTRAN deck: the station table (x, y), the material (E including the stiffness factor, nu, rho), a rectangular section per element, the root clamp and the nodal lift as `FORCE_NODALE`, then `MECA_STATIQUE`. Everything AVIDES knows is filled in. The mesh file, the choice of beam modelisation, the section axis keywords (which of `HY` and `HZ` is the vertical depth), the local-axis orientation and the post-processing are marked `@@FILL@@` for you.
+
+It is a template only: AVIDES did not run it against Code_Aster, the command syntax was written from the documentation as far as it is known and may need correcting, and AVIDES reads no Code_Aster results. A plain `acd tools run code_aster` is refused until every `@@FILL@@` has been replaced. Complete the file, write your own `.export` file, and either run `run_aster` yourself or point `[tools.code_aster] template = "my.comm"` at the finished command file (the `{{placeholders}}` described for the other templates are substituted) and run it through the app.

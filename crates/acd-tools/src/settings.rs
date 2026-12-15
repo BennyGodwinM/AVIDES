@@ -215,6 +215,8 @@ pub struct ToolSettings {
     pub xfoil: ToolConfig,
     pub openvsp: ToolConfig,
     pub aviary: ToolConfig,
+    pub pynastran: ToolConfig,
+    pub code_aster: ToolConfig,
     pub airfoil: AirfoilOptions,
     pub cfd: CfdOptions,
     pub inputs: ModelInputs,
@@ -238,6 +240,8 @@ impl ToolSettings {
             ToolId::Xfoil => &self.xfoil,
             ToolId::Openvsp => &self.openvsp,
             ToolId::Aviary => &self.aviary,
+            ToolId::Pynastran => &self.pynastran,
+            ToolId::CodeAster => &self.code_aster,
         }
     }
     pub fn config_mut(&mut self, id: ToolId) -> &mut ToolConfig {
@@ -252,6 +256,8 @@ impl ToolSettings {
             ToolId::Xfoil => &mut self.xfoil,
             ToolId::Openvsp => &mut self.openvsp,
             ToolId::Aviary => &mut self.aviary,
+            ToolId::Pynastran => &mut self.pynastran,
+            ToolId::CodeAster => &mut self.code_aster,
         }
     }
 

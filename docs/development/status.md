@@ -122,6 +122,8 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | External tools: AVL and XFOIL (bundled in the Windows installer), OpenVSP | {bdg-info}`partial` OpenVSP script not yet run against the program |
 | External tool: SU2 with Gmsh (CFD polar and surrogate) | {bdg-info}`partial` mesh half verified |
 | External tool: NASA Aviary cross-check (`acd tools run aviary`) | {bdg-info}`partial` optional pip install; single-aisle jets only; see [External tools](../external-tools/index.md) |
+| External tool: pyNastran deck check (`acd tools run pynastran`) | {bdg-info}`partial` optional pip install; reads and re-writes the MYSTRAN deck, solves nothing; see [External tools](../external-tools/index.md) |
+| External tool: Code_Aster beam template (`acd tools run code_aster --deck-only`) | {bdg-warning}`template only` skeleton command file, never run; GPL, separate program |
 | Auto-update from GitHub Releases (`acd update`, UI check at startup) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |
 | macOS | {bdg-info}`partial` native build and updater in progress; see [Downloads](../downloads.md) |

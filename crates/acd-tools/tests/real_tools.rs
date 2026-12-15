@@ -147,3 +147,31 @@ fn aviary_real_run() {
     );
     assert!(x["aviary_fuel_burn_kg"] > 0.0 && x["aviary_block_time_min"] > 200.0);
 }
+
+/// Runs the real pyNastran (`pip install pyNastran`, found like `acd tools detect` does) on the
+/// deck the MYSTRAN tool writes for the class_transport preset; returns early when no
+/// interpreter can import it.
+#[test]
+fn pynastran_real_run() {
+    let s0 = ToolSettings::default();
+    let t = tool_for(ToolId::Pynastran);
+    if t.locate(s0.config(ToolId::Pynastran), &path_dirs())
+        .1
+        .is_none()
+    {
+        return;
+    }
+    let text = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/class_transport.toml"),
+    )
+    .unwrap()
+        + "\n[tools.inputs]\naspect_ratio = 9.0\ntaper = 0.28\nsweep_le_deg = 32.0\n";
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = ToolSettings::from_project_toml(&text).unwrap();
+    let sol = acd_core::solve(&p);
+    let m = AircraftModel::from_project(&p, &sol, &s.inputs).unwrap();
+    let r = run_blocking(ToolId::Pynastran, &m, &s, &AtomicBool::new(false), |_| {}).unwrap();
+    assert_eq!(r.extra["checks_failed"], 0.0, "{:?}", r.notes);
+    assert_eq!(r.extra["cards_grid"], (m.stations().len()) as f64);
+}

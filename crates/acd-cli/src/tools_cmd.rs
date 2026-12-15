@@ -23,7 +23,7 @@ enum ToolsCmd {
     },
     /// Size the project, build the tool's input deck and run it.
     Run {
-        /// aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp or aviary
+        /// aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp, aviary, pynastran or code_aster
         tool: String,
         project: PathBuf,
         /// Write the deck(s) into this directory and exit without running anything.

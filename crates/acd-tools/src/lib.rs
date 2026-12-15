@@ -43,10 +43,13 @@ pub enum ToolId {
     Xfoil,
     Openvsp,
     Aviary,
+    Pynastran,
+    #[serde(rename = "code_aster")]
+    CodeAster,
 }
 
 impl ToolId {
-    pub const ALL: [ToolId; 10] = [
+    pub const ALL: [ToolId; 12] = [
         ToolId::Aswing,
         ToolId::Dust,
         ToolId::Mbdyn,
@@ -57,6 +60,8 @@ impl ToolId {
         ToolId::Xfoil,
         ToolId::Openvsp,
         ToolId::Aviary,
+        ToolId::Pynastran,
+        ToolId::CodeAster,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -70,6 +75,8 @@ impl ToolId {
             ToolId::Xfoil => "xfoil",
             ToolId::Openvsp => "openvsp",
             ToolId::Aviary => "aviary",
+            ToolId::Pynastran => "pynastran",
+            ToolId::CodeAster => "code_aster",
         }
     }
 }
@@ -94,8 +101,10 @@ impl FromStr for ToolId {
             "xfoil" => Ok(ToolId::Xfoil),
             "openvsp" | "vsp" | "vspscript" => Ok(ToolId::Openvsp),
             "aviary" => Ok(ToolId::Aviary),
+            "pynastran" | "pynastran_bdf" => Ok(ToolId::Pynastran),
+            "code_aster" | "code-aster" | "codeaster" | "aster" => Ok(ToolId::CodeAster),
             _ => Err(format!(
-                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp, aviary)"
+                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp, aviary, pynastran, code_aster)"
             )),
         }
     }
@@ -114,6 +123,8 @@ pub fn tool_for(id: ToolId) -> Box<dyn Tool> {
         ToolId::Xfoil => Box::new(tools::xfoil::Xfoil),
         ToolId::Openvsp => Box::new(tools::openvsp::OpenVsp),
         ToolId::Aviary => Box::new(tools::aviary::Aviary),
+        ToolId::Pynastran => Box::new(tools::pynastran::Pynastran),
+        ToolId::CodeAster => Box::new(tools::code_aster::CodeAster),
     }
 }
 
