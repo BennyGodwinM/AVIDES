@@ -1,6 +1,6 @@
 # Cloud sync design (issue 175)
 
-Status: first slice built (build-plan steps 1 and 2, plus the CLI part of step 3); see "What is built" at the
+Status: first slice built (build-plan steps 1 and 2, plus step 3: the CLI and the UI settings page); see "What is built" at the
 end. Decision (Benny, 2026-12-15): an AVIDES-hosted, self-hostable service. AVIDES stays fully usable
 offline and without an account.
 
@@ -63,6 +63,11 @@ values.
 
 ## What is built (first slice)
 
+- UI: a Sync settings page in `acd-ui` (`sync_ui.rs`; desktop only, the browser shows "not available").
+  Pull, Push and Check status run on a worker thread. The page shows the four status counts, the last sync
+  time, the conflict copies and errors in words. Settings persist in `<config dir>/sync.txt`, never in a
+  project file; the pure logic is unit tested without a display.
+
 - `acd-sync` (crate): item model (id, kind, name, revision, SHA-256 hash), the local manifest with
   `base_revision` per item, change detection, pull and push, the conflict-copy rule exactly as above
   ("<name> (conflict from <device>, <date>)", both versions kept, nothing overwritten silently), the
@@ -101,7 +106,8 @@ values.
 - **Encryption at rest and client-side encryption.** Content is stored as readable text on the server's
   disk. Use disk encryption on the host if that matters. Nothing in this slice hides projects from the
   server operator.
-- **UI settings page**, last-sync time and the conflicts list in the app. There is no UI in this slice, so
-  the app does not sync by itself; run `acd sync` by hand or from a script.
+- **Sign-in in the UI.** The Sync settings page takes a pasted device token; there is no email sign-in flow.
+  The page syncs only when you press Pull or Push (there is no background or automatic sync), and the token is
+  kept as plain text in the local settings file `sync.txt` (owner-only on Unix).
 - Rate limiting, request logging, token expiry, a conflict diff view, and syncing anything other than the
   three item kinds. Moving a file counts as a delete plus a new item.

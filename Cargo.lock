@@ -251,6 +251,7 @@ dependencies = [
  "acd-prop",
  "acd-report",
  "acd-requirements",
+ "acd-sync",
  "acd-tools",
  "acd-trades",
  "acd-uncertainty",
