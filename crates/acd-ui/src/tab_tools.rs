@@ -55,6 +55,8 @@ impl Job {
 
 pub struct State {
     settings: ToolSettings,
+    /// The project's `[tools]` table as last loaded into `settings` (reloaded when it changes).
+    loaded_tools: Option<String>,
     material: usize,
     /// Path override text per tool (same order as `ToolId::ALL`).
     paths: Vec<String>,
@@ -83,6 +85,7 @@ impl Default for State {
         let (job_tx, job_rx) = mpsc::channel();
         State {
             settings: ToolSettings::default(),
+            loaded_tools: None,
             material: 0,
             paths: vec![String::new(); ToolId::ALL.len()],
             detections: Vec::new(),
@@ -253,6 +256,22 @@ fn result_rows(r: &ToolResult, units: UnitSystem) -> Vec<(String, String)> {
 }
 
 impl State {
+    /// Take the model inputs and per-tool settings from the project's `[tools]` table (and
+    /// again whenever that table changes), so the Tools tab runs the case the file describes
+    /// instead of the built-in defaults.
+    fn sync_project_tools(&mut self, project: &acd_core::project::Project) {
+        let now = project.tools.as_ref().map(|v| v.to_string());
+        if now == self.loaded_tools {
+            return;
+        }
+        self.settings = project
+            .tools
+            .as_ref()
+            .and_then(|v| v.clone().try_into::<ToolSettings>().ok())
+            .unwrap_or_default();
+        self.loaded_tools = now;
+    }
+
     fn settings_with_paths(&self) -> ToolSettings {
         let mut s = self.settings.clone();
         for (i, id) in ToolId::ALL.iter().enumerate() {
@@ -440,6 +459,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         return;
     }
     state.poll(ctx.egui);
+    state.sync_project_tools(ctx.project);
     if state.detections.is_empty() && !state.detecting {
         state.start_detect(ctx.egui);
     }
@@ -867,6 +887,30 @@ fn log_panel(state: &mut State, ui: &mut egui::Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn model_inputs_follow_the_project_tools_table() {
+        let text = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../examples/class_transport_rcaide.toml"
+        ))
+        .unwrap();
+        let p = acd_core::project::Project::from_toml(&text).unwrap();
+        let mut st = State::default();
+        let defaults = st.settings.inputs.aspect_ratio;
+        st.sync_project_tools(&p);
+        let want = ToolSettings::from_project_toml(&text).unwrap().inputs;
+        assert_eq!(st.settings.inputs.aspect_ratio, want.aspect_ratio);
+        assert_eq!(st.settings.inputs.sweep_le_deg, want.sweep_le_deg);
+        assert_ne!(
+            st.settings.inputs.aspect_ratio, defaults,
+            "the example sets a non-default aspect ratio"
+        );
+        // unchanged table: user edits in the panel are kept
+        st.settings.inputs.aspect_ratio = 7.5;
+        st.sync_project_tools(&p);
+        assert_eq!(st.settings.inputs.aspect_ratio, 7.5);
+    }
 
     #[test]
     fn index_matches_all() {
