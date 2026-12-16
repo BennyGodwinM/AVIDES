@@ -101,7 +101,7 @@ fn two_devices_encrypted_server_stores_only_ciphertext() {
                 "{name} contains plaintext {needle:?}"
             );
         }
-        if name.ends_with("/content") {
+        if name.replace('\\', "/").ends_with("/content") {
             content_files += 1;
             assert!(bytes.starts_with(b"AVIDES-ENCRYPTED v1\n"), "{name}");
         }
