@@ -10,6 +10,7 @@ pub mod import;
 pub mod jobs;
 pub mod model;
 pub mod parse;
+pub mod prop_case;
 pub mod result;
 pub mod runner;
 pub mod settings;
@@ -46,10 +47,12 @@ pub enum ToolId {
     Pynastran,
     #[serde(rename = "code_aster")]
     CodeAster,
+    Ccblade,
+    Qblade,
 }
 
 impl ToolId {
-    pub const ALL: [ToolId; 12] = [
+    pub const ALL: [ToolId; 14] = [
         ToolId::Aswing,
         ToolId::Dust,
         ToolId::Mbdyn,
@@ -62,6 +65,8 @@ impl ToolId {
         ToolId::Aviary,
         ToolId::Pynastran,
         ToolId::CodeAster,
+        ToolId::Ccblade,
+        ToolId::Qblade,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -77,6 +82,8 @@ impl ToolId {
             ToolId::Aviary => "aviary",
             ToolId::Pynastran => "pynastran",
             ToolId::CodeAster => "code_aster",
+            ToolId::Ccblade => "ccblade",
+            ToolId::Qblade => "qblade",
         }
     }
 }
@@ -103,8 +110,10 @@ impl FromStr for ToolId {
             "aviary" => Ok(ToolId::Aviary),
             "pynastran" | "pynastran_bdf" => Ok(ToolId::Pynastran),
             "code_aster" | "code-aster" | "codeaster" | "aster" => Ok(ToolId::CodeAster),
+            "ccblade" | "cc-blade" | "wisdem" => Ok(ToolId::Ccblade),
+            "qblade" => Ok(ToolId::Qblade),
             _ => Err(format!(
-                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp, aviary, pynastran, code_aster)"
+                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp, aviary, pynastran, code_aster, ccblade, qblade)"
             )),
         }
     }
@@ -125,6 +134,8 @@ pub fn tool_for(id: ToolId) -> Box<dyn Tool> {
         ToolId::Aviary => Box::new(tools::aviary::Aviary),
         ToolId::Pynastran => Box::new(tools::pynastran::Pynastran),
         ToolId::CodeAster => Box::new(tools::code_aster::CodeAster),
+        ToolId::Ccblade => Box::new(tools::ccblade::Ccblade),
+        ToolId::Qblade => Box::new(tools::qblade::Qblade),
     }
 }
 

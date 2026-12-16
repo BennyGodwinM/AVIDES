@@ -15,6 +15,8 @@ Each tool has a timeout (`timeout_s`, default 600 s) and can be cancelled; a fai
 | ASWING | No | Yes | Distributed by its author; not redistributed | Partly verified |
 | DUST, MBDyn | No | Yes | Own licences; not redistributed | Template deck only |
 | Code_Aster | No | Yes (heavy install) | GPL-3.0-or-later; runs only as a separate program, not redistributed | Template command file only (never run) |
+| CCBlade (in `wisdem`) | No | Yes (`pip install wisdem`, large) | Apache-2.0 (wisdem 4.3.0); not redistributed | Partly verified (ran against wisdem 4.3.0 on one propeller; static point differs by 26 percent in thrust) |
+| QBlade | No | Yes | GPL (Community Edition, GPLv2 per its SourceForge page); separate program, not redistributed | Detection only (never run) |
 | Python, OpenMDAO | Bundled (optional feature) | Or any Python 3 with `python/requirements.txt` | Permissive licences | Verified in CI |
 
 AVIDES itself is MIT licensed. The bundled GPL programs run as separate processes; they are not linked into AVIDES.

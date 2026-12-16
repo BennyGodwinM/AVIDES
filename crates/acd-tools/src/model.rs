@@ -61,6 +61,10 @@ pub struct AircraftModel {
     /// (only the Aviary cross-check reads them).
     #[serde(default)]
     pub mission: Option<MissionSummary>,
+    /// Propeller blade and operating points for the CCBlade cross-check; set by
+    /// [`AircraftModel::attach_propeller`], `None` otherwise.
+    #[serde(default)]
+    pub propeller: Option<crate::prop_case::PropCase>,
 }
 
 /// What the AVIDES sizing says about the design mission, in SI units.
@@ -180,6 +184,7 @@ impl AircraftModel {
             cg_frac_mac: inp.cg_frac_mac,
             vd_eas_ms: None,
             mission: None,
+            propeller: None,
         })
     }
 

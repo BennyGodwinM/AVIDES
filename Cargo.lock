@@ -223,6 +223,7 @@ name = "acd-tools"
 version = "0.6.5"
 dependencies = [
  "acd-core",
+ "acd-prop",
  "roxmltree",
  "serde",
  "serde_json",

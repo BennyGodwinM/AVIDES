@@ -1611,7 +1611,7 @@ pub const TOPICS: &[Topic] = &[
         effect: "Each run writes an input deck into its own work directory, runs the executable, and parses what it can. Results contain only what the tool really provides. Span, area and masses come from the optimal design point; aspect ratio, taper, sweep and material come from [tools.inputs].",
         pitfalls: "You point the app at your own installs. Check results against your own hand calculation before relying on them.",
         source: "docs/external-tools.md.",
-        related: &["tools.verified", "tools.aviary", "tools.pynastran", "tools.code_aster", "report.export"],
+        related: &["tools.verified", "tools.aviary", "tools.pynastran", "tools.code_aster", "tools.ccblade", "report.export"],
         doc: ET,
         ..E
     },
@@ -1645,6 +1645,17 @@ pub const TOPICS: &[Topic] = &[
         pitfalls: "Never run against Code_Aster; command syntax may need correcting. Code_Aster is GPL-3.0-or-later and a heavy install; AVIDES only ever starts it as a separate program and does not bundle it.",
         source: "Code_Aster source repository gitlab.com/codeaster/src (LICENSE: GPL v3); docs/external-tools/index.md.",
         related: &["tools.analysis", "tools.verified", "tools.pynastran"],
+        doc: "external-tools/index.md",
+        ..E
+    },
+    Topic {
+        key: "tools.ccblade",
+        title: "CCBlade propeller cross-check",
+        summary: "Runs NREL's CCBlade (Apache-2.0, part of the wisdem package: pip install wisdem) on the propeller AVIDES designs and compares thrust, torque, power, Ct, Cp and efficiency with the AVIDES blade-element solver.",
+        effect: "The propeller comes from a [tools.propeller] table in the project (the keys of an acd prop file). AVIDES designs it, solves it at the design point and every [[points]] entry, and gives CCBlade the same blade stations, rpm, speed and air properties. CCBlade only reads tabulated polars, so the AVIDES section polar is sampled into tables at each station's Reynolds and Mach number. The table lists AVIDES, CCBlade and the difference per point; it is also written to ccblade_comparison.csv in the work directory.",
+        pitfalls: "Both solve the same equations (Ning 2014), so expect a few percent in forward flight. AVIDES adds Du-Selig rotational augmentation and CCBlade does not; the likely cause of the large gap at the static point (about 26 percent less thrust from CCBlade in the example). CCBlade returns no loads at exactly zero airspeed, so the static point runs at 0.5 m/s. QBlade is GPL and only detected, never run. The CCBlade run needs a large pip install (wisdem).",
+        source: "Ning, S. A., Wind Energy 17(10), 2014 (CCBlade); wisdem 4.3.0 wheel, wisdem.ccblade (Apache-2.0); docs/external-tools/index.md.",
+        related: &["tools.analysis", "tools.verified", "tools.aviary"],
         doc: "external-tools/index.md",
         ..E
     },

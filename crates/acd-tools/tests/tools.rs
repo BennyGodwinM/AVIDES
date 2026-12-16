@@ -762,3 +762,168 @@ fn code_aster_is_template_only_and_refused() {
     assert_eq!(deck.files[0].0, "wing.comm");
     assert!(deck.files[0].1.contains("MECA_STATIQUE"));
 }
+
+const CCBLADE_EXAMPLE: &str = include_str!("../../../examples/class_light_ccblade.toml");
+
+fn ccblade_model() -> (AircraftModel, ToolSettings) {
+    let s = ToolSettings::from_project_toml(CCBLADE_EXAMPLE).unwrap();
+    let mut m = model();
+    m.attach_propeller(&s).unwrap();
+    (m, s)
+}
+
+/// The propeller case holds what `acd_prop` computes: same thrust and power, one polar table per
+/// station on a symmetric angle grid (the script mirrors it), the design point first.
+#[test]
+fn ccblade_case_is_the_acd_prop_solution() {
+    let (m, _) = ccblade_model();
+    let c = m.propeller.as_ref().unwrap();
+    let names: Vec<_> = c.points.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, ["design", "static", "takeoff", "climb"]);
+    assert_eq!((c.n_blades, c.polar_kind.as_str()), (2, "parametric"));
+    assert!((c.radius_m - 0.965).abs() < 1e-9);
+    let d = &c.points[0];
+    assert!(
+        (d.avides.power_w - 120_000.0).abs() < 600.0,
+        "{:?}",
+        d.avides
+    );
+    assert_eq!(d.stations.len(), 40);
+    assert!(c.alpha_deg.windows(2).all(|w| w[1] > w[0]));
+    for (a, b) in c.alpha_deg.iter().zip(c.alpha_deg.iter().rev()) {
+        assert!((a + b).abs() < 1e-12);
+    }
+    let st = &d.stations[10];
+    assert_eq!(st.cl.len(), 3);
+    assert_eq!(st.cl[0].len(), c.alpha_deg.len());
+    // the table is the AVIDES polar: zero lift near the zero-lift angle of the default polar
+    let k = c.alpha_deg.iter().position(|a| *a == -3.0).unwrap();
+    assert!(st.cl[1][k].abs() < 1e-6, "{}", st.cl[1][k]);
+}
+
+#[test]
+fn ccblade_needs_a_propeller_table() {
+    let mut m = model();
+    let e = m.attach_propeller(&ToolSettings::default()).unwrap_err();
+    assert!(e.to_string().contains("[tools.propeller]"), "{e}");
+    let e = tool_for(ToolId::Ccblade)
+        .build_deck(&m, &ToolConfig::default())
+        .unwrap_err();
+    assert!(e.to_string().contains("propeller"), "{e}");
+}
+
+/// Flow test with a stand-in interpreter: detection by `import wisdem.ccblade.ccblade`, the deck
+/// files, the step and the parsing of `ccblade_results.json` into the comparison table. It does
+/// NOT run CCBlade; `real_tools.rs::ccblade_real_run` does when it is installed.
+#[test]
+fn ccblade_flow_with_fake_python() {
+    let dir = scratch("ccblade");
+    let (m, mut s) = ccblade_model();
+    let c = m.propeller.as_ref().unwrap();
+    // a fake CCBlade that returns exactly +5 percent thrust, torque and power at every point
+    let pts: Vec<String> = c
+        .points
+        .iter()
+        .map(|p| {
+            format!(
+                r#"{{"name":"{}","evaluated_speed_ms":{},"thrust_n":{},"torque_nm":{},"power_w":{}}}"#,
+                p.name,
+                p.speed_ms.max(0.5),
+                p.avides.thrust_n * 1.05,
+                p.avides.torque_nm * 1.05,
+                p.avides.power_w * 1.05
+            )
+        })
+        .collect();
+    let json = format!(
+        r#"{{"ccblade_version":"9.9.9","points":[{}]}}"#,
+        pts.join(",")
+    );
+    let py = fake(
+        &dir,
+        "python3",
+        &format!(
+            r#"if [ "$1" = "-c" ]; then
+  case "$2" in "import wisdem.ccblade.ccblade") exit 0;; *) exit 5;; esac
+fi
+if [ "$1" = "-W" ] && [ "$2" = "ignore" ] && [ "$3" = "-c" ]; then echo "wisdem 9.9.9 (CCBlade)"; exit 0; fi
+test "$1" = "-W" || exit 2
+test "$3" = ccblade_run.py || exit 3
+grep -q '"alpha_deg"' ccblade_case.json || exit 4
+echo '{json}' > ccblade_results.json"#
+        ),
+    );
+    s.ccblade.path = Some(py.clone());
+    s.ccblade.timeout_s = 20;
+    s.work_root = Some(dir.clone());
+    let d = detect(
+        &*tool_for(ToolId::Ccblade),
+        s.config(ToolId::Ccblade),
+        &[],
+        true,
+    );
+    assert!(d.found);
+    assert_eq!(d.version.as_deref(), Some("wisdem 9.9.9 (CCBlade)"));
+    let r = run_blocking(ToolId::Ccblade, &m, &s, &AtomicBool::new(false), |_| {}).unwrap();
+    let a = r.extra["avides_design_thrust_n"];
+    assert!((r.extra["ccblade_design_thrust_n"] / a - 1.05).abs() < 1e-9);
+    assert!((a - c.points[0].avides.thrust_n).abs() < 1e-9);
+    // Ct follows from the thrust with the AVIDES definition, so it moves by the same 5 percent
+    assert!((r.extra["ccblade_climb_ct"] / r.extra["avides_climb_ct"] - 1.05).abs() < 1e-9);
+    // efficiency is T V / P: unchanged when thrust and power both scale
+    assert!((r.extra["ccblade_takeoff_eta"] - r.extra["avides_takeoff_eta"]).abs() < 1e-9);
+    // no efficiency row for the static point, and a note that it ran at 0.5 m/s
+    assert!(!r.extra.contains_key("ccblade_static_eta"));
+    assert!(r
+        .notes
+        .iter()
+        .any(|n| n.contains("point 'static'") && n.contains("0.5 m/s")));
+    let csv = std::fs::read_to_string(r.workdir.join("ccblade_comparison.csv")).unwrap();
+    assert!(csv.starts_with(
+        "point,speed_m_s,rpm,quantity,unit,avides,ccblade,difference,difference_percent\n"
+    ));
+    assert!(csv.contains(",Thrust,N,"));
+    assert!(csv.contains(",5.00\n"));
+    let t = acd_tools::tools::ccblade::table_text(&r, m.propeller.as_ref().unwrap());
+    assert!(
+        t.contains("AVIDES") && t.contains("CCBlade") && t.contains("+5.0"),
+        "{t}"
+    );
+    assert!(r.workdir.join("ccblade_case.json").exists());
+    assert!(r.workdir.join("ccblade_run.py").exists());
+}
+
+#[test]
+fn ccblade_missing_import_is_not_found() {
+    let dir = scratch("ccblade-missing");
+    let py = fake(&dir, "python3", "exit 1");
+    let (m, mut s) = ccblade_model();
+    s.ccblade.path = Some(py);
+    s.work_root = Some(dir);
+    let e = run_blocking(ToolId::Ccblade, &m, &s, &AtomicBool::new(false), |_| {}).unwrap_err();
+    assert!(matches!(e, ToolError::NotFound(ToolId::Ccblade)));
+}
+
+/// QBlade is GPL and runs as its own program: found by name, never run.
+#[test]
+fn qblade_is_detection_only() {
+    let dir = scratch("qblade");
+    let exe = fake(&dir, "QBlade", "exit 0");
+    let s = settings_with(ToolId::Qblade, &exe, &dir);
+    let d = detect(
+        &*tool_for(ToolId::Qblade),
+        s.config(ToolId::Qblade),
+        &[],
+        false,
+    );
+    assert!(d.found);
+    let e = run_blocking(
+        ToolId::Qblade,
+        &model(),
+        &s,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(e.to_string().contains("detection only"), "{e}");
+}
