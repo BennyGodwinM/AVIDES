@@ -1801,6 +1801,24 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "aero.airfoil",
+        title: "Airfoil design (screening model)",
+        summary: "Designs an airfoil section to a lift coefficient, a thickness range and a pitching-moment floor with a first-pass model that is not validated.",
+        equation: "cd~ = cd + c1 |cm|   (minimised)\nt/c_min <= t/c <= t/c_max,   cm >= cm_min",
+        symbols: &[
+            ("cl", "design section lift coefficient; the angle of attack is solved to meet it"),
+            ("t/c", "maximum thickness as a fraction of the chord"),
+            ("cm", "pitching-moment coefficient about the quarter chord; the floor is one-sided (no more negative than the value)"),
+            ("c1", "trim-drag weight, about 0.01"),
+        ],
+        typical: "Light-aircraft wing root: cl 0.4 to 0.6, t/c 0.13 to 0.15, cm floor -0.08 to -0.10, Re 2 to 6 million.",
+        effect: "Open it from Project > Airfoil design, the Airfoil design button on the Propeller tab, or the command palette. Choose a NACA 4- or 5-digit starting shape, or paste CST coefficients (upper ; lower, leading edge first), set cl, the t/c range, the cm floor and the Reynolds number, then Run design. The run takes a few seconds on a background thread. The plot shows the start and design shapes, the table shows start and design values against each limit (a start that violates a limit is shown in amber), and Export .dat writes the designed section in Selig order (trailing edge over the top to the leading edge and back along the bottom) for XFOIL, the propeller polar tools or CAD.",
+        pitfalls: "The aerodynamics are an incompressible panel method plus empirical corrections. They are not validated: they were compared with two NACA sections read by eye from NACA Report 824 and with XFOIL, which is another model, not an experiment. Do not use above Mach 0.3, near stall or for laminar-bucket design. cl_max is a placeholder correlation and is the least accurate number. The camber and thickness-position limits stand in for Campbell's local thickness and leading-edge radius constraints. The shape is a starting point for XFOIL or CFD, not a finished airfoil. The pitching-moment constraint is usually met with a reflexed trailing edge because the model prices nothing else.",
+        source: "Campbell, NASA TP-3260 (1992), Eq. 18 and the constraint set; Kulfan 2008 (CST); Sobester and Forrester, Aircraft Aerodynamic Design; docs/airfoil.md.",
+        related: &["aero.cd0", "aero.cl_max_clean"],
+        doc: "airfoil.md",
+    },
+    Topic {
         key: "sync.settings",
         title: "Cloud sync settings",
         summary: "Optional sync of projects, presets and settings with a server you run; off by default and nothing is uploaded unless you turn it on.",

@@ -245,6 +245,7 @@ dependencies = [
 name = "acd-ui"
 version = "0.6.5"
 dependencies = [
+ "acd-airfoil",
  "acd-core",
  "acd-fleet",
  "acd-mdo",

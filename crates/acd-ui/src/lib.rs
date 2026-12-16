@@ -25,6 +25,7 @@ mod tab_oml_view;
 mod tab_overview;
 /// Key under which the editor leaves the project as it was before a requirements import (see `editor::sections`).
 pub(crate) const PRE_IMPORT: &str = "pre_requirements_import_project";
+mod airfoil_ui;
 mod tab_pareto;
 mod tab_prop;
 mod tab_report;
@@ -236,6 +237,7 @@ struct App {
     was_compact: Option<bool>,
     access_open: bool,
     sync: sync_ui::State,
+    airfoil: airfoil_ui::State,
     palette: Option<palette::State>,
     gallery: Option<gallery::State>,
     tab_since: f64,
@@ -379,6 +381,7 @@ impl App {
             menu,
             access_open: false,
             sync: Default::default(),
+            airfoil: Default::default(),
             palette: std::env::var("ACD_UI_PALETTE")
                 .ok()
                 .and_then(|q| palette::open_with(&q)),
@@ -1112,6 +1115,7 @@ impl App {
             A::Guide => self.help.open = true,
             A::Accessibility => self.access_open = true,
             A::Sync => self.sync.open = true,
+            A::Airfoil => self.airfoil.open = true,
             A::Gallery => self.gallery = Some(gallery::State::default()),
             A::Scheme(sc) => {
                 let mut a = theme::access();
@@ -1337,6 +1341,10 @@ impl App {
                             }
                             if ui.button("Save as…").clicked() {
                                 self.project_save_as();
+                                ui.close();
+                            }
+                            if ui.button("Airfoil design…").clicked() {
+                                self.airfoil.open = true;
                                 ui.close();
                             }
                             if ui.button("Sync settings…").clicked() {
@@ -1787,8 +1795,31 @@ impl eframe::App for App {
                     // One more step: draw the Sync page (off by default, no network).
                     self.sync.open = true;
                     ctx.request_repaint();
-                } else {
+                } else if step == Tab::shown().len() + 1 {
+                    // The Airfoil design window as first opened.
                     self.sync.open = false;
+                    self.airfoil.open = true;
+                    if *n % 8 == 6 && std::env::var_os("ACD_UI_SHOT_DIR").is_some() {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(
+                            egui::UserData::new("airfoil-before".to_string()),
+                        ));
+                    }
+                    ctx.request_repaint();
+                } else if step == Tab::shown().len() + 2 {
+                    // Then after a design run (hold here until the worker has finished).
+                    if !self.airfoil.has_result() {
+                        if !self.airfoil.is_running() {
+                            self.airfoil.start(ctx);
+                        }
+                        *n = ((Tab::shown().len() + 2) * 8) as u32;
+                    } else if *n % 8 == 6 && std::env::var_os("ACD_UI_SHOT_DIR").is_some() {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(
+                            egui::UserData::new("airfoil-after".to_string()),
+                        ));
+                    }
+                    ctx.request_repaint_after(std::time::Duration::from_millis(50));
+                } else {
+                    self.airfoil.open = false;
                     eprintln!(
                         "ACD_UI_SELFTEST: visited {} tabs without a panic",
                         Tab::shown().len()
@@ -1885,6 +1916,7 @@ impl eframe::App for App {
         }
         self.access_window(ctx);
         sync_ui::show(ctx, &mut self.sync);
+        airfoil_ui::show(ctx, &mut self.airfoil);
         help::show_guide(ctx, &mut self.help);
         let here = match self.tab {
             Tab::Overview => Some(tab_learn::Goto::Overview),
@@ -2016,6 +2048,9 @@ impl eframe::App for App {
                         }
                         Tab::Propeller => {
                             tab_prop::show(&mut self.prop, ui, &c);
+                            if self.prop.take_airfoil_request() {
+                                self.airfoil.open = true;
+                            }
                             if let Some(e) = self.prop.take_eta() {
                                 eta_apply = Some(e);
                             }

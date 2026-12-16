@@ -11,6 +11,7 @@ pub enum Action {
     Guide,
     Accessibility,
     Sync,
+    Airfoil,
     Gallery,
     Scheme(Scheme),
     Density(Density),
@@ -51,6 +52,11 @@ pub fn show(ctx: &egui::Context, st: &mut Option<State>, tabs: &[&str]) -> Optio
         "Accessibility settings".into(),
         "View",
         Action::Accessibility,
+    ));
+    entries.push((
+        "Airfoil design (constrained section design)".into(),
+        "Tool",
+        Action::Airfoil,
     ));
     entries.push(("Sync settings (cloud sync)".into(), "Setup", Action::Sync));
     entries.push(("Component gallery".into(), "View", Action::Gallery));

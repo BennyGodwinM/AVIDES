@@ -1,5 +1,6 @@
 //! `acd airfoil`: generate NACA / CST sections, run the first-pass screening analysis, and run a
 //! constrained design (Campbell, NASA TP-3260). See docs/airfoil.md.
+use crate::airfoil_xfoil;
 use acd_airfoil::design::{design, scr_sweep, DesignResult, DesignSpec};
 use acd_airfoil::geometry::{naca, Airfoil, Cst};
 use acd_airfoil::model::{polar, Analysis, Conditions, ACCURACY};
@@ -31,6 +32,27 @@ pub enum AirfoilCmd {
     Analyse(AnalyseArgs),
     /// Constrained design over CST parameters (Campbell, NASA TP-3260).
     Design(DesignArgs),
+    /// Screening model next to XFOIL (run as a separate program) for NACA sections: a comparison with another model, not validation.
+    Compare(CompareArgs),
+}
+
+#[derive(Args)]
+pub struct CompareArgs {
+    /// NACA 4- or 5-digit designations, comma separated.
+    #[arg(long, value_delimiter = ',', default_values_t = ["0012".to_string(), "2412".to_string(), "23012".to_string()])]
+    pub naca: Vec<String>,
+    /// Chord Reynolds numbers, comma separated.
+    #[arg(long, value_delimiter = ',', default_values_t = [3.0e6, 6.0e6])]
+    pub re: Vec<f64>,
+    /// Laminar fraction of the chord for the screening model's drag (XFOIL predicts its own transition, e^N 9).
+    #[arg(long, default_value_t = 0.35)]
+    pub x_tr: f64,
+    /// XFOIL executable (default: search PATH for `xfoil`).
+    #[arg(long)]
+    pub xfoil_path: Option<PathBuf>,
+    /// Output directory for comparison.csv and the raw XFOIL polars.
+    #[arg(long)]
+    pub out: Option<PathBuf>,
 }
 
 #[derive(Args)]
@@ -134,6 +156,7 @@ pub fn run(a: AirfoilArgs) -> Result<(), String> {
         AirfoilCmd::Generate(g) => generate(g),
         AirfoilCmd::Analyse(g) => analyse(g),
         AirfoilCmd::Design(g) => design_cmd(g),
+        AirfoilCmd::Compare(g) => compare_cmd(g),
     }
 }
 
@@ -256,6 +279,28 @@ fn analyse(g: AnalyseArgs) -> Result<(), String> {
             s += &format!("{},{:.4},{:.6},{:.5}\n", r.alpha_deg, r.cl, r.cd, r.cm_c4);
         }
         write(d, "polar.csv", &s)?;
+    }
+    Ok(())
+}
+
+fn compare_cmd(g: CompareArgs) -> Result<(), String> {
+    let work = g.out.as_ref().map(|d| d.join("xfoil_runs"));
+    if let Some(w) = &work {
+        std::fs::create_dir_all(w).map_err(|e| e.to_string())?;
+    }
+    let rows = airfoil_xfoil::compare(
+        &g.naca,
+        &g.re,
+        g.x_tr,
+        g.xfoil_path.as_deref(),
+        work.as_deref(),
+    )?;
+    println!("Screening model vs XFOIL (alpha -4 to 20 deg, e^N 9, incompressible).");
+    println!("This compares two models; XFOIL is not an experiment.\n");
+    print!("{}", airfoil_xfoil::table(&rows));
+    println!("\nAccuracy of the screening model: {ACCURACY}");
+    if let Some(d) = &g.out {
+        write(d, "comparison.csv", &airfoil_xfoil::csv(&rows))?;
     }
     Ok(())
 }
