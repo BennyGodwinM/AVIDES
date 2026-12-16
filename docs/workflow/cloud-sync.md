@@ -6,8 +6,10 @@ commands below). The desktop app has a Sync settings page, and the `acd` command
 browser version has no sync.
 
 ```{note}
-The server speaks plain HTTP and keeps your files as readable text. Run it on your own machine or put a
-reverse proxy that provides HTTPS in front of it. Sign-in by email and client-side encryption are not built.
+The server speaks plain HTTP. By default it keeps your files as readable text; turn on
+[client-side encryption](#encrypting-your-content) to keep project content unreadable to whoever runs the
+server. Run the server on your own machine or put a reverse proxy that provides HTTPS in front of it.
+Sign-in by email is not built.
 ```
 
 ## Set up a server
@@ -33,9 +35,10 @@ on".
    `projects/*.avides`, `presets/*.toml` and `settings.json`).
 2. **Check status** compares the folder with the server and changes nothing. The Status table counts items
    that are *New on server*, *Edited here*, in *Conflict* and *In sync*.
-3. **Pull** brings server changes into the folder; **Push** sends your changes to the server. Both run in the
+3. Optionally switch on **Encrypt project content** and type a passphrase (see [Encrypting your content](#encrypting-your-content)).
+4. **Pull** brings server changes into the folder; **Push** sends your changes to the server. Both run in the
    background, so the app stays usable, and the page shows the **Last sync** time when one succeeds.
-4. The **Conflicts** list names every conflict copy in the folder, for example
+5. The **Conflicts** list names every conflict copy in the folder, for example
    `wing (conflict from ipad, 2026-12-15)`. Open both projects and keep the one you want.
 
 Problems are written out in words: "wrong or revoked token", "the server is unreachable at ...", a missing
@@ -72,3 +75,61 @@ project and your version is saved beside it as `<name> (conflict from <device>, 
 synced, so every device ends up with both. Open both and keep the one you want (delete the other).
 Settings merge key by key and the most recent change to each key wins. If one device deletes an item that
 another device edited, the edit is kept.
+
+## Encrypting your content
+
+Encryption is optional and per folder. When it is on, `acd` (or the Sync window) encrypts the text of each
+project, preset and the settings file **on your device** before upload, so the server stores only
+ciphertext.
+
+```bash
+export ACD_SYNC_TOKEN=avs_...
+export ACD_SYNC_PASSPHRASE='a long passphrase'      # not on the command line, so not in shell history
+acd sync push --server http://127.0.0.1:8787 --dir ~/avides --encrypt
+# on every other device, the first time:
+acd sync pull --server http://127.0.0.1:8787 --dir ~/avides2 --encrypt
+```
+
+Give `--encrypt` the first time on each device; the folder remembers it. The passphrase comes from
+`ACD_SYNC_PASSPHRASE` or from `--passphrase-file FILE` (first line of the file; keep it readable by you only,
+`chmod 600`). There is deliberately no `--passphrase VALUE` option. In the Sync window, switch on **Encrypt
+project content** and type the passphrase into the masked field.
+
+**The passphrase is not stored anywhere.** The app keeps what you type in memory until you close it and asks
+again next time. `acd` reads it fresh on every run. **If you lose it, the encrypted data cannot be
+recovered**, by you or by anyone else. Use the same passphrase on every device.
+
+What is protected, and what is not:
+
+| | Protected? |
+|---|---|
+| Content of projects, presets and the settings file | Yes: encrypted before upload (Argon2id from your passphrase, XChaCha20-Poly1305, a fresh random salt and nonce for every uploaded revision). Changing a stored byte is detected when you pull. |
+| Item **names** (for example the project's file name) and **kinds** (project, preset, setting) | **No.** The server needs them to list items. Do not put secrets in file names. |
+| Item **sizes** (the stored text is about a third larger than the content, plus about 125 bytes), the **number** of items, **when** you sync and from which token | **No.** The server sees all of it. |
+| A server that **deletes** an item, or **hands back an older revision** | **Not detected.** Authentication covers each item's bytes, not the set of items or their order. |
+| Your files **on your own disk** | **No.** They stay readable text; use disk encryption for that. |
+| The **token** | Not related: it is stored as before. |
+| Someone who **watches while the app runs** on your device, or steals the passphrase | No. The passphrase is in memory while the app is open. |
+
+There is no forward secrecy: anyone who learns the passphrase can decrypt every revision they have copied
+from the server, past and future. A weak passphrase can be guessed offline by whoever holds the stored data;
+the key derivation slows that down but cannot stop it, so choose a long one.
+
+Rules to know:
+
+- **Wrong passphrase.** Pull, push and status stop with "could not decrypt: wrong passphrase, or the stored item
+  was changed or damaged". Nothing is written locally and nothing is uploaded. The two causes cannot be told
+  apart, because the cipher only says the check failed.
+- **No passphrase on an encrypted folder.** Once a folder has been synced encrypted it refuses to sync without
+  the passphrase, so a forgotten variable can never upload plaintext by accident.
+- **Turning it on later.** Items already on the server as plaintext are uploaded again, encrypted, by the next
+  push (the old revision stays in the server's history if it keeps one).
+- **Mixing.** The server can hold encrypted and plaintext items. A device without the passphrase stops with a
+  clear message instead of writing ciphertext into a project. An encrypted folder refuses plaintext items
+  from the server (they could have been swapped in by the host); `--allow-unencrypted` accepts them and the next
+  push encrypts them.
+- **Conflicts** work as before and are decided on the decrypted text. The conflict copy is encrypted like any
+  other item. Two devices that make the identical edit do not conflict.
+- **Status** cannot tell whether an item is unchanged on the server without decrypting it, so after a change
+  elsewhere it may say "conflict" for an item that a pull will resolve without one.
+- Every revision has its own salt, so each item costs one key derivation (about 25 ms in a release build on the test machine; much slower in a debug build) on pull and on push.

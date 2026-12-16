@@ -20,6 +20,16 @@ pub enum SyncError {
     Transport(String),
     #[error("local file error: {0}")]
     Io(String),
+    /// An encrypted item could not be opened. The cipher cannot tell a wrong passphrase from a changed
+    /// item, so the message names both.
+    #[error("could not decrypt: wrong passphrase, or the stored item was changed or damaged; nothing was changed here")]
+    WrongPassphrase,
+    /// Encrypted items exist (or this folder is set to sync encrypted) but no passphrase was given.
+    #[error("this folder syncs encrypted content, so a passphrase is needed (set ACD_SYNC_PASSPHRASE, or enter it in the Sync window); nothing was changed")]
+    PassphraseRequired,
+    /// Any other encryption problem (unknown format version, plaintext where encryption is required, ...).
+    #[error("encryption: {0}")]
+    Crypto(String),
 }
 
 pub trait Transport {

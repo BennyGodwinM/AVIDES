@@ -24,6 +24,49 @@ pub struct Common {
     /// Name of this device, used in conflict copies (remembered after the first use).
     #[arg(long)]
     device: Option<String>,
+    /// Encrypt item content on this device before it is uploaded (client-side; the server then stores only
+    /// ciphertext, but still sees item names, kinds, sizes and timing). Give it the first time on each device;
+    /// afterwards the folder remembers it. The passphrase comes from ACD_SYNC_PASSPHRASE or --passphrase-file,
+    /// never from the command line, and is never written to disk. Lose it and the data is gone.
+    #[arg(long)]
+    encrypt: bool,
+    /// File whose first line is the passphrase (an alternative to ACD_SYNC_PASSPHRASE; keep it readable by you only).
+    #[arg(long)]
+    passphrase_file: Option<std::path::PathBuf>,
+    /// In an encrypted folder, also accept items the server holds unencrypted (for example from a device that
+    /// has not turned encryption on yet). The next push re-uploads them encrypted.
+    #[arg(long)]
+    allow_unencrypted: bool,
+}
+
+/// The passphrase from the environment or a file, never from an argument.
+#[cfg(feature = "sync")]
+fn read_passphrase(file: Option<&std::path::Path>) -> Result<Option<String>, String> {
+    if let Ok(p) = std::env::var("ACD_SYNC_PASSPHRASE") {
+        if !p.is_empty() {
+            return Ok(Some(p));
+        }
+    }
+    let Some(f) = file else { return Ok(None) };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Ok(m) = std::fs::metadata(f) {
+            if m.permissions().mode() & 0o077 != 0 {
+                eprintln!(
+                    "warning: {} is readable by other users; run `chmod 600` on it",
+                    f.display()
+                );
+            }
+        }
+    }
+    let t = std::fs::read_to_string(f)
+        .map_err(|e| format!("cannot read passphrase file {}: {e}", f.display()))?;
+    let line = t.lines().next().unwrap_or("").trim_end_matches('\r');
+    if line.is_empty() {
+        return Err(format!("passphrase file {} is empty", f.display()));
+    }
+    Ok(Some(line.to_string()))
 }
 
 #[derive(Subcommand)]
@@ -58,12 +101,29 @@ pub fn run(a: SyncArgs) -> Result<(), String> {
     let t = HttpTransport::new(&common.server, &token);
     let mut ws =
         Workspace::open(&common.dir, common.device.as_deref()).map_err(|e| e.to_string())?;
+    if common.encrypt || ws.is_encrypted() {
+        let pass = read_passphrase(common.passphrase_file.as_deref())?.ok_or(
+            "encryption needs a passphrase: set ACD_SYNC_PASSPHRASE or use --passphrase-file FILE",
+        )?;
+        ws.enable_encryption(&pass, None)
+            .map_err(|e| e.to_string())?;
+        ws.allow_unencrypted_from_server(common.allow_unencrypted);
+    } else if std::env::var_os("ACD_SYNC_PASSPHRASE").is_some() {
+        eprintln!("note: ACD_SYNC_PASSPHRASE is set but this folder is not encrypted; add --encrypt to turn encryption on");
+    }
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
+    let fail = |e: acd_sync::SyncError| {
+        if matches!(e, acd_sync::SyncError::PassphraseRequired) && !common.encrypt {
+            format!("{e}. On a device that has not synced this folder encrypted yet, also pass --encrypt")
+        } else {
+            e.to_string()
+        }
+    };
     if which == 0 {
-        let st = ws.status(&t).map_err(|e| e.to_string())?;
+        let st = ws.status(&t).map_err(fail)?;
         if st.is_empty() {
             println!("nothing to sync");
         }
@@ -77,7 +137,7 @@ pub fn run(a: SyncArgs) -> Result<(), String> {
     } else {
         ws.push(&t, now)
     }
-    .map_err(|e| e.to_string())?;
+    .map_err(fail)?;
     if rep.events.is_empty() {
         println!("already up to date");
     }

@@ -41,8 +41,9 @@ values.
 ## Privacy and security
 
 - Projects are design data and may be export-controlled or proprietary. Transport is TLS only; the server
-  stores content encrypted at rest. A later option is client-side encryption with a passphrase, so the
-  host cannot read projects; the protocol carries opaque bytes either way.
+  should store content encrypted at rest (not built). Optional client-side encryption with a passphrase, so the
+  host cannot read project content, is built: see "Client-side encryption" below. The protocol carries opaque
+  text either way.
 - Accounts: email sign-in with a one-time link, no password to leak. Device tokens are revocable.
 - Nothing is uploaded unless the user turns sync on, and the settings page lists exactly what is synced.
 - Deleting an account deletes its items.
@@ -59,7 +60,8 @@ values.
 ## Open items needing the owner
 
 - Where the hosted instance runs, who pays for it, and the domain name.
-- Whether to offer client-side encryption from the first release.
+- Whether to offer client-side encryption from the first release. (It is built and opt-in; the owner still
+  decides whether to recommend it by default.)
 
 ## What is built (first slice)
 
@@ -103,11 +105,92 @@ values.
 - **TLS.** The server speaks plain HTTP. For anything beyond localhost put a reverse proxy that terminates
   TLS in front of it; the bearer token is only as private as the connection that carries it. The client
   accepts `https://` URLs.
-- **Encryption at rest and client-side encryption.** Content is stored as readable text on the server's
-  disk. Use disk encryption on the host if that matters. Nothing in this slice hides projects from the
-  server operator.
+- **Encryption at rest on the server.** Unless the client encrypts (below), content is stored as readable text
+  on the server's disk. Use disk encryption on the host if that matters.
 - **Sign-in in the UI.** The Sync settings page takes a pasted device token; there is no email sign-in flow.
   The page syncs only when you press Pull or Push (there is no background or automatic sync), and the token is
   kept as plain text in the local settings file `sync.txt` (owner-only on Unix).
 - Rate limiting, request logging, token expiry, a conflict diff view, and syncing anything other than the
   three item kinds. Moving a file counts as a delete plus a new item.
+
+## Client-side encryption
+
+Opt-in per workspace (`acd sync ... --encrypt`, or the Sync window switch). Implemented in
+`crates/acd-sync/src/crypto.rs` and wired through `Workspace::enable_encryption`.
+
+### Primitives (no home-made crypto)
+
+| Purpose | Choice | Crate (licence) |
+|---|---|---|
+| Key from passphrase | Argon2id v1.3, default m = 19456 KiB, t = 2, p = 1 (the OWASP minimum for Argon2id), 32-byte key | `argon2` 0.5 (MIT OR Apache-2.0) |
+| Content encryption | XChaCha20-Poly1305 (192-bit random nonce, 128-bit tag) | `chacha20poly1305` 0.10 (Apache-2.0 OR MIT) |
+| Text armour | base64 (standard alphabet) | `base64` 0.22 (already in the lockfile) |
+| Wiping | `zeroize` | `zeroize` (already in the lockfile) |
+
+New lockfile entries from this change (all RustCrypto, dual MIT or Apache-2.0): `argon2`, `blake2`,
+`base64ct`, `chacha20poly1305`, `chacha20` 0.9 (a second version next to the 0.10 that `rand` uses),
+`poly1305`, `aead`, `cipher`, `inout`, `universal-hash`, `opaque-debug`. Random bytes come from the `getrandom`
+crate the project already used for ids.
+
+### Format
+
+An encrypted item is text, so the unchanged protocol can carry it:
+
+```text
+AVIDES-ENCRYPTED v1
+<base64( header(60 bytes) || ciphertext || 16-byte tag )>
+header: "AVSE" | version=1 | kdf=1 (Argon2id) | aead=1 | 0 | m_kib u32 | t u32 | p u32 | salt[16] | nonce[24]
+```
+
+Every header byte is the AEAD's associated data, so the KDF parameters, salt and nonce cannot be altered
+without failing authentication; a host cannot trade a client down to cheap parameters. A fresh random salt
+and nonce are drawn for **every uploaded revision**; the key is therefore derived once per revision (cached
+per salt within a session). A reader uses the parameters in the header (so the defaults can change later),
+refuses versions it does not know, and refuses absurd parameters (more than 1 GiB, 16 passes or 16 lanes) so
+a hostile server cannot make a client exhaust memory.
+
+### What the server sees, and the hash decision
+
+The server sees the item id, kind, **name**, revision, deletion flag, the ciphertext length and timing, and
+`hash`. **The server-side `hash` is SHA-256 of the stored ciphertext text**, which is what the unchanged
+server computes anyway. This is deliberate: a hash of the plaintext would let the host confirm a guess at the
+content, and would let it recognise identical content across items. The price is that the server's hash can
+no longer tell a client "same as my file".
+
+The client therefore keeps a second hash in its manifest: `plain_hash`, the SHA-256 of the local plaintext
+at the last sync. Change detection (edited here?) compares the local file with `plain_hash`, never with the
+server hash. Deciding whether both sides made the same edit is done after decrypting. The manifest is local
+and holds only hashes, never the passphrase or any content. Local files stay plaintext.
+
+### Rules
+
+- Wrong passphrase or modified item: `SyncError::WrongPassphrase`; pull aborts before writing the file, push
+  aborts before uploading (it first opens one existing encrypted item on the server as a key check, so a typo
+  cannot start a second set of items under a different key).
+- A folder with `manifest.encrypted` set refuses to sync without a passphrase (`PassphraseRequired`).
+- Encrypted workspace and a plaintext item on the server: refused unless `allow_unencrypted_from_server`; then
+  it is accepted, flagged (`Entry.encrypted = false`) and re-uploaded encrypted by the next push.
+- Plaintext workspace and an encrypted item: `PassphraseRequired`.
+- Enabling encryption on a folder whose items were synced in plaintext marks them for re-upload.
+- Conflicts and settings merge run on plaintext; conflict copies are sealed on upload like any item.
+- Existing manifests load unchanged (`plain_hash` empty falls back to `hash`).
+
+### Not protected, not claimed
+
+Names, kinds, sizes, item count, timing and token identity are visible. A malicious server can delete items or
+serve an older revision of an item (each item is authenticated alone; there is no signed item list or
+rollback counter). No forward secrecy: one passphrase protects all revisions. No passphrase rotation: to
+change it, create a new folder and server, or re-encrypt by hand. The passphrase lives in process memory
+while in use (cleared when the cipher is dropped, but not protected against a memory dump or swap). Argon2id
+cost is only as good as the passphrase. A lost passphrase means lost data; there is no recovery key.
+The code has not had an independent cryptographic review.
+
+### Tests
+
+`crates/acd-sync/src/crypto.rs` (round trip, fresh salt/nonce, every single-byte flip rejected, truncation,
+wrong passphrase, KDF parameters and version stored in the header, default parameters, version and range
+checks), `crates/acd-sync/tests/encryption.rs` (two devices on the in-memory server, wrong passphrase on pull
+and push, missing passphrase, server tampering, conflict copies, identical edits, settings merge, delete,
+migration of plaintext items, mixed servers), and `crates/acd-sync-server/tests/encrypted.rs` (two devices
+against the real HTTP server; every file in the server's data directory is read back and must contain none of
+the plaintext).

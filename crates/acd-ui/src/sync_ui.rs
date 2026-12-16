@@ -31,6 +31,8 @@ pub struct Settings {
     pub token: String,
     pub device: String,
     pub folder: String,
+    /// Encrypt item content on this device before upload. Only this switch is saved; the passphrase never is.
+    pub encrypt: bool,
     /// Unix seconds of the last successful pull or push.
     pub last_sync: Option<u64>,
 }
@@ -67,6 +69,7 @@ impl Settings {
                 "token" => s.token = v.to_string(),
                 "device" => s.device = v.to_string(),
                 "folder" => s.folder = v.to_string(),
+                "encrypt" => s.encrypt = v == "true",
                 "last_sync" => s.last_sync = v.parse().ok(),
                 _ => {}
             }
@@ -84,6 +87,9 @@ impl Settings {
             one(&self.device),
             one(&self.folder)
         );
+        if self.encrypt {
+            t.push_str("encrypt=true\n");
+        }
         if let Some(n) = self.last_sync {
             t.push_str(&format!("last_sync={n}\n"));
         }
@@ -236,6 +242,14 @@ pub fn explain(e: &SyncError, server: &str) -> String {
         SyncError::Conflict(_) => {
             "The server changed while syncing. Pull first, then push again.".into()
         }
+        SyncError::WrongPassphrase => "Could not decrypt: the passphrase is wrong, or an item on \
+            the server was changed or damaged. Nothing was changed on this computer or on the \
+            server. Check the passphrase and try again."
+            .into(),
+        SyncError::PassphraseRequired => "This folder syncs encrypted content, so the passphrase \
+            is needed. Turn on \"Encrypt project content\" and type it in. Nothing was changed."
+            .into(),
+        SyncError::Crypto(d) => format!("Encryption problem: {d}"),
     }
 }
 
@@ -310,6 +324,7 @@ pub enum Job {
     Push,
 }
 
+#[derive(Debug)]
 struct JobOut {
     job: Job,
     rows: Vec<Row>,
@@ -319,10 +334,22 @@ struct JobOut {
 }
 
 /// Run one job against `t`. Pull and push finish with a status check, so the table shows the new state.
-fn run_job(job: Job, t: &dyn acd_sync::Transport, cfg: &Settings) -> Result<JobOut, SyncError> {
+fn run_job(
+    job: Job,
+    t: &dyn acd_sync::Transport,
+    cfg: &Settings,
+    passphrase: &str,
+) -> Result<JobOut, SyncError> {
     let dir = PathBuf::from(cfg.folder.trim());
     let device = (!cfg.device.trim().is_empty()).then(|| cfg.device.trim());
     let mut ws = Workspace::open(&dir, device)?;
+    // A folder that has encryption on keeps needing the passphrase, even if the switch was turned off.
+    if cfg.encrypt || ws.is_encrypted() {
+        if passphrase.is_empty() {
+            return Err(SyncError::PassphraseRequired);
+        }
+        ws.enable_encryption(passphrase, None)?;
+    }
     let mut events = Vec::new();
     let mut at = None;
     match job {
@@ -362,6 +389,9 @@ pub struct State {
     pub open: bool,
     pub cfg: Settings,
     show_token: bool,
+    /// The passphrase, typed this session. Kept in memory only: never saved, never in `Settings`.
+    passphrase: String,
+    show_pass: bool,
     rows: Option<Vec<Row>>,
     events: Vec<String>,
     conflicts: Vec<String>,
@@ -379,6 +409,8 @@ impl Default for State {
             open: false,
             cfg: load_settings(),
             show_token: false,
+            passphrase: String::new(),
+            show_pass: false,
             rows: None,
             events: Vec::new(),
             conflicts: Vec::new(),
@@ -401,12 +433,20 @@ impl State {
             self.note = Some(Note::Error(msg));
             return;
         }
+        if self.cfg.encrypt && self.passphrase.is_empty() {
+            self.note = Some(Note::Error(
+                "Type the encryption passphrase first (it is not saved, so it is asked for again each time the app starts)."
+                    .into(),
+            ));
+            return;
+        }
         let cfg = self.cfg.clone();
+        let pass = self.passphrase.clone();
         let (tx, rx) = channel();
         let ctx = ctx.clone();
         crate::plat::spawn("sync-worker", move || {
             let t = HttpTransport::new(cfg.server.trim(), cfg.token.trim());
-            let r = run_job(job, &t, &cfg).map_err(|e| explain(&e, cfg.server.trim()));
+            let r = run_job(job, &t, &cfg, &pass).map_err(|e| explain(&e, cfg.server.trim()));
             let _ = tx.send(r);
             ctx.request_repaint();
         });
@@ -467,7 +507,11 @@ pub fn show(ctx: &egui::Context, st: &mut State) {
         ctx.request_repaint_after(std::time::Duration::from_millis(100));
     }
     // First time the page opens with sync on: look at the server once (read-only).
-    if st.cfg.enabled && !st.auto_checked && st.cfg.check().is_ok() {
+    if st.cfg.enabled
+        && !st.auto_checked
+        && st.cfg.check().is_ok()
+        && !(st.cfg.encrypt && st.passphrase.is_empty())
+    {
         st.auto_checked = true;
         st.start(ctx, Job::Status);
     }
@@ -586,6 +630,35 @@ fn page(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut State, p: theme::Pal) {
                 controls::text_field(ui, &mut st.cfg.folder, w, FieldState::Normal)
                     .on_hover_text("Holds projects/*.avides, presets/*.toml and settings.json");
                 ui.end_row();
+                ui.label("Encryption");
+                ui.horizontal(|ui| {
+                    controls::switch(ui, &mut st.cfg.encrypt);
+                    ui.label("Encrypt project content")
+                        .on_hover_text("The server then stores only ciphertext. Names, kinds, sizes and timing stay visible to it.");
+                });
+                ui.end_row();
+                if st.cfg.encrypt {
+                    ui.label("Passphrase");
+                    ui.horizontal(|ui| {
+                        hinted(
+                            ui,
+                            &mut st.passphrase,
+                            (w - 54.0).max(80.0),
+                            "kept in memory only",
+                            !st.show_pass,
+                        );
+                        if controls::button(
+                            ui,
+                            if st.show_pass { "Hide" } else { "Show" },
+                            Kind::Ghost,
+                        )
+                        .clicked()
+                        {
+                            st.show_pass = !st.show_pass;
+                        }
+                    });
+                    ui.end_row();
+                }
             });
     });
     ui.label(
@@ -596,6 +669,18 @@ fn page(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut State, p: theme::Pal) {
         .small()
         .color(p.dim),
     );
+    if st.cfg.encrypt {
+        ui.label(
+            RichText::new(
+                "Encrypted on this device before upload (Argon2id + XChaCha20-Poly1305). The passphrase \
+                 is NOT saved on disk: it stays in memory until you close the app, then you type it \
+                 again. If you lose it, the synced data cannot be recovered. File names, item kinds, \
+                 sizes and timing stay visible to the server.",
+            )
+            .small()
+            .color(p.dim),
+        );
+    }
     ui.separator();
 
     // Buttons: they run on a worker thread, so the page stays responsive.
@@ -780,6 +865,7 @@ mod tests {
             token: "avs_abc".into(),
             device: "laptop".into(),
             folder: "/tmp/a b".into(),
+            encrypt: true,
             last_sync: Some(1_800_000_000),
         };
         assert_eq!(Settings::parse(&s.to_text()), s);
@@ -897,26 +983,67 @@ mod tests {
             token: "t".into(),
             device: dev.into(),
             folder: dir.display().to_string(),
+            encrypt: false,
             last_sync: None,
         };
-        let o = run_job(Job::Status, &server, &cfg(&a, "laptop")).unwrap();
+        let o = run_job(Job::Status, &server, &cfg(&a, "laptop"), "").unwrap();
         assert_eq!(count(&o.rows, Bucket::EditedHere), 1);
         assert!(o.at.is_none());
-        let o = run_job(Job::Push, &server, &cfg(&a, "laptop")).unwrap();
+        let o = run_job(Job::Push, &server, &cfg(&a, "laptop"), "").unwrap();
         assert!(o.at.is_some());
         assert_eq!(count(&o.rows, Bucket::InSync), 1);
-        let o = run_job(Job::Pull, &server, &cfg(&b, "ipad")).unwrap();
+        let o = run_job(Job::Pull, &server, &cfg(&b, "ipad"), "").unwrap();
         assert_eq!(count(&o.rows, Bucket::InSync), 1);
         // Both devices edit the same project.
         std::fs::write(a.join("projects/wing.avides"), "name = \"laptop\"\n").unwrap();
         std::fs::write(b.join("projects/wing.avides"), "name = \"ipad\"\n").unwrap();
-        run_job(Job::Push, &server, &cfg(&a, "laptop")).unwrap();
-        let o = run_job(Job::Status, &server, &cfg(&b, "ipad")).unwrap();
+        run_job(Job::Push, &server, &cfg(&a, "laptop"), "").unwrap();
+        let o = run_job(Job::Status, &server, &cfg(&b, "ipad"), "").unwrap();
         assert_eq!(count(&o.rows, Bucket::Conflict), 1);
-        let o = run_job(Job::Pull, &server, &cfg(&b, "ipad")).unwrap();
+        let o = run_job(Job::Pull, &server, &cfg(&b, "ipad"), "").unwrap();
         assert_eq!(o.conflicts.len(), 1, "{:?}", o.conflicts);
         assert!(o.conflicts[0].starts_with("wing (conflict from ipad"));
         let _ = std::fs::remove_dir_all(&a);
         let _ = std::fs::remove_dir_all(&b);
+    }
+
+    #[test]
+    fn encrypted_job_flow_needs_the_passphrase_and_never_saves_it() {
+        let server = MemoryServer::new();
+        let a = tempfile_dir("enc-a");
+        std::fs::create_dir_all(a.join("projects")).unwrap();
+        std::fs::write(a.join("projects/wing.avides"), "secret = 1\n").unwrap();
+        let cfg = Settings {
+            enabled: true,
+            server: "http://x".into(),
+            token: "t".into(),
+            device: "laptop".into(),
+            folder: a.display().to_string(),
+            encrypt: true,
+            last_sync: None,
+        };
+        let e = run_job(Job::Push, &server, &cfg, "").unwrap_err();
+        assert!(matches!(e, SyncError::PassphraseRequired));
+        assert!(explain(&e, "http://x").contains("passphrase"));
+        run_job(Job::Push, &server, &cfg, "pw-for-test").unwrap();
+        let stored = acd_sync::Transport::list(&server, 0).unwrap();
+        let body = acd_sync::Transport::get(&server, &stored.items[0].id).unwrap();
+        assert!(!body.content.contains("secret"));
+        // Turning the switch off does not allow an accidental plaintext upload.
+        let off = Settings {
+            encrypt: false,
+            ..cfg.clone()
+        };
+        assert!(matches!(
+            run_job(Job::Push, &server, &off, "").unwrap_err(),
+            SyncError::PassphraseRequired
+        ));
+        let e = run_job(Job::Push, &server, &cfg, "wrong").unwrap_err();
+        assert!(explain(&e, "x").contains("passphrase is wrong"));
+        // The settings text carries the switch, not a passphrase.
+        let text = cfg.to_text();
+        assert!(text.contains("encrypt=true"));
+        assert!(!text.contains("pw-for-test"));
+        let _ = std::fs::remove_dir_all(&a);
     }
 }
