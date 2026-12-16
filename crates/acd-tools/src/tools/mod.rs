@@ -13,6 +13,7 @@ pub mod openvsp;
 pub mod pynastran;
 pub mod qblade;
 pub mod su2;
+pub mod tigl;
 pub mod xfoil;
 
 use crate::error::ToolError;

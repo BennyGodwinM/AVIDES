@@ -160,6 +160,7 @@ fn title(id: ToolId) -> &'static str {
         ToolId::CodeAster => "Code_Aster (beam template, GPL)",
         ToolId::Ccblade => "CCBlade (propeller blade-element cross-check)",
         ToolId::Qblade => "QBlade (detection only, GPL)",
+        ToolId::Tigl => "TiGL and TiXI (exact STEP and IGES)",
     }
 }
 
@@ -336,6 +337,13 @@ impl State {
                     .and_then(|t| t.propeller);
             }
             m.attach_propeller(&s).map_err(|e| e.to_string())?;
+        }
+        if id == ToolId::Tigl {
+            // the airframe AVIDES lays out for the OML tab, as a CPACS file for TiGL
+            m.geometry = Some(acd_oml::export::cpacs::project_geometry_case(
+                ctx.project,
+                sol,
+            )?);
         }
         Ok(m)
     }
@@ -661,10 +669,11 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
             ui.label("Path override");
             let r = ui.add(
                 egui::TextEdit::singleline(&mut state.paths[i])
-                    .hint_text(format!(
-                        "{} executable or folder (blank: search PATH)",
-                        id.name()
-                    ))
+                    .hint_text(if id == ToolId::Tigl {
+                        "python of the tigl3 conda env (blank: search PATH)".to_string()
+                    } else {
+                        format!("{} executable or folder (blank: search PATH)", id.name())
+                    })
                     .desired_width(380.0),
             );
             if r.lost_focus() && r.changed() {

@@ -23,7 +23,7 @@ enum ToolsCmd {
     },
     /// Size the project, build the tool's input deck and run it.
     Run {
-        /// aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp, aviary, pynastran, code_aster or ccblade (qblade is detection only)
+        /// aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp, aviary, pynastran, code_aster, ccblade or tigl (qblade is detection only)
         tool: String,
         project: PathBuf,
         /// Write the deck(s) into this directory and exit without running anything.
@@ -174,6 +174,9 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
                     .attach_propeller(&settings)
                     .map_err(|e| e.to_string())?;
             }
+            if id == ToolId::Tigl {
+                model.geometry = Some(acd_oml::export::cpacs::project_geometry_case(&p, &sol)?);
+            }
             if let Some(dir) = deck_only {
                 let deck = acd_tools::tool_for(id)
                     .build_deck_with(&model, settings.config(id), &settings.cfd)
@@ -206,6 +209,11 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
             );
             if id == ToolId::Aviary {
                 print!("\n{}\n", acd_tools::tools::aviary::table_text(&res));
+                for n in &res.notes {
+                    println!("  note: {n}");
+                }
+            } else if id == ToolId::Tigl {
+                print!("\n{}\n", acd_tools::tools::tigl::table_text(&res));
                 for n in &res.notes {
                     println!("  note: {n}");
                 }

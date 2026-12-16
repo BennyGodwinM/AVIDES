@@ -927,3 +927,155 @@ fn qblade_is_detection_only() {
     .unwrap_err();
     assert!(e.to_string().contains("detection only"), "{e}");
 }
+
+fn tigl_model() -> AircraftModel {
+    use acd_tools::tools::tigl::{BodyRef, GeometryCase, SurfaceRef};
+    let mut m = model();
+    m.geometry = Some(GeometryCase {
+        cpacs_xml: "<cpacs/>".into(),
+        surfaces: vec![
+            SurfaceRef {
+                name: "Wing".into(),
+                symmetric: true,
+                true_area: false,
+                area_m2: 20.0,
+                span_m: 12.0,
+            },
+            SurfaceRef {
+                name: "Vertical tail".into(),
+                symmetric: false,
+                true_area: true,
+                area_m2: 2.0,
+                span_m: 2.0,
+            },
+        ],
+        bodies: vec![BodyRef {
+            name: "Fuselage".into(),
+            length_m: 10.0,
+            volume_m3: 12.0,
+        }],
+    });
+    m
+}
+
+#[test]
+fn tigl_needs_the_cpacs_case() {
+    let e = tool_for(ToolId::Tigl)
+        .build_deck(&model(), &ToolConfig::default())
+        .unwrap_err();
+    assert!(e.to_string().contains("CPACS"), "{e}");
+}
+
+#[test]
+fn tigl_deck_has_cpacs_script_and_area_planes() {
+    let d = tool_for(ToolId::Tigl)
+        .build_deck(&tigl_model(), &ToolConfig::default())
+        .unwrap();
+    let names: Vec<_> = d.files.iter().map(|f| f.0.as_str()).collect();
+    assert_eq!(
+        names,
+        ["airframe.cpacs.xml", "tigl_case.json", "tigl_run.py"]
+    );
+    let plan: serde_json::Value = serde_json::from_str(&d.files[1].1).unwrap();
+    // wing: projected on the x-y plane (1); fin: true planform area (0)
+    assert_eq!(plan["surfaces"][0]["area_plane"], 1);
+    assert_eq!(plan["surfaces"][1]["area_plane"], 0);
+    assert!(d.files[2].1.contains("ApplySymmetries"));
+}
+
+/// Flow test with a stand-in interpreter: detection by importing `tigl3` and `tixi3`, the deck
+/// files, the step and the parsing of `tigl_results.json` into the comparison. It does NOT run
+/// TiGL; `crates/acd-oml/tests/tigl_real.rs` does when it is installed.
+#[test]
+fn tigl_flow_with_fake_python() {
+    let dir = scratch("tigl");
+    let m = tigl_model();
+    let mut s = ToolSettings::default();
+    // one-sided TiGL values of a symmetric wing (doubled by the parser), a fin, a fuselage
+    let json = r#"{"tigl_version":"9.9.9","tigl_library":"9.9.9-rc","tixi_version":"8.8.8","bounding_box_m":[0,-6,-1,10,6,3],"wings":[{"uid":"Wing","symmetry":2,"reference_area_m2":10.5,"wetted_area_m2":21.0,"volume_m3":1.5,"span_m":12.0},{"uid":"Vertical_tail","symmetry":0,"reference_area_m2":2.0,"wetted_area_m2":4.0,"volume_m3":0.2,"span_m":2.0}],"fuselages":[{"uid":"Fuselage","length_m":10.1,"surface_area_m2":30.0,"volume_m3":12.6}],"step_file":"tigl_oml.step","iges_file":"tigl_oml.igs"}"#;
+    let py = fake(
+        &dir,
+        "python3",
+        &format!(
+            r#"if [ "$1" = "-c" ]; then
+  case "$2" in "import tigl3.tigl3wrapper, tixi3.tixi3wrapper") exit 0;; *) exit 5;; esac
+fi
+if [ "$1" = "-W" ] && [ "$2" = "ignore" ] && [ "$3" = "-c" ]; then echo "TiGL 9.9.9, TiXI 8.8.8"; exit 0; fi
+test "$1" = "-W" || exit 2
+test "$3" = tigl_run.py || exit 3
+grep -q cpacs tigl_case.json || exit 4
+echo step > tigl_oml.step; echo iges > tigl_oml.igs
+echo '{json}' > tigl_results.json"#
+        ),
+    );
+    s.tigl.path = Some(py);
+    s.tigl.timeout_s = 20;
+    s.work_root = Some(dir.clone());
+    let d = detect(&*tool_for(ToolId::Tigl), s.config(ToolId::Tigl), &[], true);
+    assert!(d.found);
+    assert_eq!(d.version.as_deref(), Some("TiGL 9.9.9, TiXI 8.8.8"));
+    let r = run_blocking(ToolId::Tigl, &m, &s, &AtomicBool::new(false), |_| {}).unwrap();
+    // symmetric wing: 2 x 10.5 = 21 m2 against 20 m2 AVIDES (+5 percent)
+    assert!((r.extra["tigl_wing_area_m2"] - 21.0).abs() < 1e-9);
+    assert!((r.extra["avides_wing_area_m2"] - 20.0).abs() < 1e-9);
+    assert!((r.extra["tigl_wing_wetted_area_m2"] - 42.0).abs() < 1e-9);
+    // no AVIDES wetted area or wing volume exists, so nothing is claimed for it
+    assert!(!r.extra.contains_key("avides_wing_wetted_area_m2"));
+    assert!((r.extra["tigl_vertical_tail_area_m2"] - 2.0).abs() < 1e-9);
+    assert!((r.extra["tigl_fuselage_volume_m3"] - 12.6).abs() < 1e-9);
+    let csv = std::fs::read_to_string(r.workdir.join("tigl_comparison.csv")).unwrap();
+    assert!(csv.starts_with("entity,quantity,unit,avides,tigl,difference,difference_percent\n"));
+    assert!(csv.contains("Wing,Planform area,m2,20.000000,21.000000,1.000000,5.00\n"));
+    assert!(csv.contains("Wing,Wetted area,m2,,42.000000,,\n"));
+    let t = acd_tools::tools::tigl::table_text(&r);
+    assert!(t.contains("TiGL") && t.contains("+5.00"), "{t}");
+    assert!(r.workdir.join("airframe.cpacs.xml").exists());
+    assert!(r.workdir.join("tigl_oml.step").exists());
+    assert!(r.artifacts.iter().any(|a| a.ends_with("tigl_oml.igs")));
+    assert!(r.notes.iter().any(|n| n.contains("Apache-2.0")));
+    assert!(r.notes.iter().any(|n| n.contains("bounding box")));
+}
+
+#[test]
+fn tigl_empty_export_is_an_error() {
+    let dir = scratch("tigl-empty");
+    let json = r#"{"tigl_version":"1","tigl_library":"1","tixi_version":"1","bounding_box_m":[],"wings":[],"fuselages":[],"step_file":"tigl_oml.step","iges_file":"tigl_oml.igs"}"#;
+    let py = fake(
+        &dir,
+        "python3",
+        &format!(
+            r#"if [ "$1" = "-c" ]; then exit 0; fi
+echo '{json}' > tigl_results.json"#
+        ),
+    );
+    let mut s = ToolSettings::default();
+    s.tigl.path = Some(py);
+    s.work_root = Some(dir);
+    let e = run_blocking(
+        ToolId::Tigl,
+        &tigl_model(),
+        &s,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(e.to_string().contains("tigl_oml.step"), "{e}");
+}
+
+#[test]
+fn tigl_missing_import_is_not_found() {
+    let dir = scratch("tigl-missing");
+    let py = fake(&dir, "python3", "exit 1");
+    let mut s = ToolSettings::default();
+    s.tigl.path = Some(py);
+    s.work_root = Some(dir);
+    let e = run_blocking(
+        ToolId::Tigl,
+        &tigl_model(),
+        &s,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(matches!(e, ToolError::NotFound(ToolId::Tigl)));
+}

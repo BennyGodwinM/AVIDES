@@ -1611,7 +1611,7 @@ pub const TOPICS: &[Topic] = &[
         effect: "Each run writes an input deck into its own work directory, runs the executable, and parses what it can. Results contain only what the tool really provides. Span, area and masses come from the optimal design point; aspect ratio, taper, sweep and material come from [tools.inputs].",
         pitfalls: "You point the app at your own installs. Check results against your own hand calculation before relying on them.",
         source: "docs/external-tools.md.",
-        related: &["tools.verified", "tools.aviary", "tools.pynastran", "tools.code_aster", "tools.ccblade", "report.export"],
+        related: &["tools.verified", "tools.aviary", "tools.pynastran", "tools.code_aster", "tools.ccblade", "tools.tigl", "report.export"],
         doc: ET,
         ..E
     },
@@ -1656,6 +1656,17 @@ pub const TOPICS: &[Topic] = &[
         pitfalls: "Both solve the same equations (Ning 2014), so expect a few percent in forward flight. AVIDES adds Du-Selig rotational augmentation and CCBlade does not; the likely cause of the large gap at the static point (about 26 percent less thrust from CCBlade in the example). CCBlade returns no loads at exactly zero airspeed, so the static point runs at 0.5 m/s. QBlade is GPL and only detected, never run. The CCBlade run needs a large pip install (wisdem).",
         source: "Ning, S. A., Wind Energy 17(10), 2014 (CCBlade); wisdem 4.3.0 wheel, wisdem.ccblade (Apache-2.0); docs/external-tools/index.md.",
         related: &["tools.analysis", "tools.verified", "tools.aviary"],
+        doc: "external-tools/index.md",
+        ..E
+    },
+    Topic {
+        key: "tools.tigl",
+        title: "TiGL and TiXI: exact STEP and IGES",
+        summary: "Lays out the airframe like the OML tab, writes it as CPACS, loads it with DLR's TiGL and TiXI (both Apache-2.0, conda install -c dlr-sc tigl3 tixi3) and exports exact STEP and IGES, with planform area, span, wetted area and volume compared with AVIDES.",
+        effect: "Run the TiGL card in the Tools tab (or acd tools run tigl project.toml). The work directory gets airframe.cpacs.xml, tigl_oml.step, tigl_oml.igs, tigl_results.json and tigl_comparison.csv. Wing and tail planform area and span, and fuselage length and volume, are listed with the AVIDES value and the difference; wetted area and wing volume are TiGL only.",
+        pitfalls: "There are no tigl3 or tixi3 wheels on PyPI: point [tools.tigl] path at the python of a conda environment that has them. Rotors, propeller blades and landing gear are not in the CPACS file and so not in the STEP. The STEP is a set of faces, not solids. Only one airframe (class_light) was run through TiGL.",
+        source: "TiGL 3.5.0 and TiXI 3.3.2, github.com/DLR-SC/tigl and github.com/DLR-SC/tixi (Apache-2.0); CPACS 3.x; docs/external-tools/index.md.",
+        related: &["tools.analysis", "tools.verified", "tools.ccblade"],
         doc: "external-tools/index.md",
         ..E
     },
