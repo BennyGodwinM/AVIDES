@@ -14,6 +14,7 @@
 //! "<name> (conflict from <device>, <date>)", which then uploads as a new item. Settings merge per key.
 //! If one side edited and the other deleted, the edit is kept.
 
+use crate::crypto::{self, Cipher, KdfParams};
 use crate::model::*;
 use crate::settings;
 use crate::transport::{SyncError, Transport};
@@ -35,14 +36,38 @@ pub struct Entry {
     pub path: String,
     /// The server revision this device last synced.
     pub base_revision: u64,
-    /// Hash of the content at that revision. Empty means "never synced" (used while adopting an item).
+    /// The server's hash of the content at that revision (of the ciphertext when the item is encrypted).
+    /// Empty means "never synced" (used while adopting an item).
     pub hash: String,
+    /// SHA-256 of the local plaintext at that revision. This, not `hash`, is what change detection compares
+    /// local files against, because ciphertext differs on every upload. Empty in manifests written before
+    /// encryption existed, where it equals `hash`.
+    #[serde(default)]
+    pub plain_hash: String,
+    /// True if the server's copy of this revision is encrypted.
+    #[serde(default)]
+    pub encrypted: bool,
+}
+
+impl Entry {
+    /// Hash of the local plaintext as of the last sync.
+    fn base_plain(&self) -> &str {
+        if self.plain_hash.is_empty() {
+            &self.hash
+        } else {
+            &self.plain_hash
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Manifest {
     pub device: String,
     pub cursor: u64,
+    /// Set once encryption has been turned on for this folder. From then on a passphrase is required to
+    /// sync it, so a forgotten passphrase can never upload content unencrypted by accident.
+    #[serde(default)]
+    pub encrypted: bool,
     pub items: BTreeMap<String, Entry>,
 }
 
@@ -144,6 +169,8 @@ impl Report {
 pub struct Workspace {
     root: PathBuf,
     pub manifest: Manifest,
+    cipher: Option<Cipher>,
+    allow_plaintext: bool,
 }
 
 fn io<T>(r: std::io::Result<T>, what: &str) -> Result<T, SyncError> {
@@ -204,7 +231,89 @@ impl Workspace {
         Ok(Workspace {
             root: root.to_path_buf(),
             manifest,
+            cipher: None,
+            allow_plaintext: false,
         })
+    }
+
+    /// Turn on client-side encryption for this folder (or supply the passphrase of a folder that already
+    /// has it). The passphrase is kept in memory only; the manifest records just that encryption is on.
+    /// Items that are already on the server unencrypted are uploaded again, encrypted, on the next push.
+    pub fn enable_encryption(
+        &mut self,
+        passphrase: &str,
+        params: Option<KdfParams>,
+    ) -> Result<(), SyncError> {
+        self.cipher = Some(Cipher::with_params(
+            passphrase,
+            params.unwrap_or(KdfParams::DEFAULT),
+        )?);
+        if !self.manifest.encrypted {
+            self.manifest.encrypted = true;
+            self.save()?;
+        }
+        Ok(())
+    }
+
+    /// Accept unencrypted items from the server in an encrypted folder (they are re-uploaded encrypted by the
+    /// next push). Off by default: a server that swaps an item for plaintext is then reported, not believed.
+    pub fn allow_unencrypted_from_server(&mut self, yes: bool) {
+        self.allow_plaintext = yes;
+    }
+
+    pub fn is_encrypted(&self) -> bool {
+        self.manifest.encrypted
+    }
+
+    fn require_mode(&self) -> Result<(), SyncError> {
+        if self.manifest.encrypted && self.cipher.is_none() {
+            return Err(SyncError::PassphraseRequired);
+        }
+        Ok(())
+    }
+
+    /// Text to send to the server for local plaintext.
+    fn seal(&self, plain: &str) -> Result<String, SyncError> {
+        match &self.cipher {
+            Some(c) => c.seal(plain),
+            None => Ok(plain.to_string()),
+        }
+    }
+
+    /// Plaintext of server content, and whether the server's copy was encrypted.
+    fn unseal(&self, path: &str, remote: &str) -> Result<(String, bool), SyncError> {
+        if crypto::is_encrypted(remote) {
+            match &self.cipher {
+                None => Err(SyncError::PassphraseRequired),
+                Some(c) => c.open(remote).map(|p| (p, true)).map_err(|e| match e {
+                    SyncError::Crypto(m) => SyncError::Crypto(format!("{path}: {m}")),
+                    e => e,
+                }),
+            }
+        } else if self.cipher.is_some() && !self.allow_plaintext {
+            Err(SyncError::Crypto(format!(
+                "{path} is stored on the server without encryption, but this folder syncs encrypted. \
+                 It was not downloaded. If you trust it (another device has not turned encryption on yet), \
+                 pull again with unencrypted items allowed (`acd sync pull --allow-unencrypted`); the next push re-uploads it encrypted"
+            )))
+        } else {
+            Ok((remote.to_string(), false))
+        }
+    }
+
+    /// Before the first upload of a session, check the passphrase against one item that is already on the
+    /// server, so a mistyped passphrase cannot start a second, incompatible set of encrypted items.
+    fn verify_passphrase(&self, t: &dyn Transport) -> Result<(), SyncError> {
+        let Some(c) = &self.cipher else { return Ok(()) };
+        let all = t.list(0)?;
+        for m in all.items.iter().filter(|m| !m.deleted) {
+            let body = t.get(&m.id)?;
+            if crypto::is_encrypted(&body.content) {
+                c.open(&body.content)?;
+                return Ok(());
+            }
+        }
+        Ok(())
     }
 
     pub fn root(&self) -> &Path {
@@ -306,6 +415,7 @@ impl Workspace {
 
     /// What `pull` and `push` would do. Reads the server list but changes nothing.
     pub fn status(&self, t: &dyn Transport) -> Result<Vec<StatusEntry>, SyncError> {
+        self.require_mode()?;
         let remote: BTreeMap<String, ItemMeta> = t
             .list(self.manifest.cursor)?
             .items
@@ -317,22 +427,30 @@ impl Workspace {
             let local = self.read_local(&e.path)?.map(|c| hash_text(&c));
             let rem = remote.get(id).filter(|m| m.revision > e.base_revision);
             let action = match (&local, rem) {
-                (Some(h), None) if *h == e.hash => Action::UpToDate,
+                // An item that is still plaintext on the server is re-uploaded encrypted by the next push.
+                (Some(h), None) if h == e.base_plain() => {
+                    if self.cipher.is_some() && !e.encrypted {
+                        Action::Upload
+                    } else {
+                        Action::UpToDate
+                    }
+                }
                 (Some(_), None) => Action::Upload,
                 (None, None) => Action::DeleteRemote,
                 (None, Some(m)) if m.deleted => Action::UpToDate,
                 (None, Some(_)) => Action::Conflict("deleted here, edited on the server"),
                 (Some(h), Some(m)) if m.deleted => {
-                    if *h == e.hash {
+                    if h == e.base_plain() {
                         Action::DeleteLocal
                     } else {
                         Action::Conflict("edited here, deleted on the server")
                     }
                 }
                 (Some(h), Some(m)) => {
-                    if *h == e.hash {
+                    if h == e.base_plain() {
                         Action::Download
-                    } else if *h == m.hash {
+                    } else if self.cipher.is_none() && *h == m.hash {
+                        // Only possible without encryption: ciphertext hashes never match plaintext.
                         Action::UpToDate
                     } else if e.kind == ItemKind::Setting {
                         Action::Conflict("settings changed on both sides (will merge per key)")
@@ -376,6 +494,7 @@ impl Workspace {
 
     /// Apply server changes since the last pull. `now` is Unix seconds (for the conflict-copy date).
     pub fn pull(&mut self, t: &dyn Transport, now: u64) -> Result<Report, SyncError> {
+        self.require_mode()?;
         let mut rep = Report::default();
         let resp = t.list(self.manifest.cursor)?;
         for meta in &resp.items {
@@ -408,6 +527,8 @@ impl Workspace {
                         path,
                         base_revision: 0,
                         hash: String::new(),
+                        plain_hash: String::new(),
+                        encrypted: false,
                     },
                 );
             }
@@ -436,7 +557,7 @@ impl Workspace {
         let local_hash = local.as_ref().map(|c| hash_text(c));
         let never_synced = e.base_revision == 0;
         let local_deleted = local.is_none();
-        let local_changed = local_hash.as_deref().is_some_and(|h| h != e.hash);
+        let local_changed = local_hash.as_deref().is_some_and(|h| h != e.base_plain());
         let ev = |outcome, detail: &str| Event {
             outcome,
             path: e.path.clone(),
@@ -461,11 +582,14 @@ impl Workspace {
             return Ok(());
         }
 
-        if local_hash.as_deref() == Some(meta.hash.as_str()) {
-            // Same content on both sides (for example the same edit made twice): just record it.
+        if self.cipher.is_none() && local_hash.as_deref() == Some(meta.hash.as_str()) {
+            // Same content on both sides (for example the same edit made twice): just record it. (With
+            // encryption the server's hash is of ciphertext, so equality is decided on plaintext below.)
             let en = self.manifest.items.get_mut(id).unwrap();
             en.base_revision = meta.revision;
             en.hash = meta.hash.clone();
+            en.plain_hash = meta.hash.clone();
+            en.encrypted = false;
             en.name = meta.name.clone();
             return Ok(());
         }
@@ -475,8 +599,11 @@ impl Workspace {
             if body.meta.deleted {
                 return Ok(()); // deleted since the list; the next pull sees it
             }
-            self.write_local(&e.path, &body.content)?;
-            self.record(id, &body.meta);
+            let (plain, was_enc) = self.unseal(&e.path, &body.content)?;
+            if local.as_deref() != Some(plain.as_str()) {
+                self.write_local(&e.path, &plain)?;
+            }
+            self.record(id, &body.meta, &plain, was_enc);
             let (o, d) = if local_deleted && !never_synced {
                 (Outcome::Restored, "deleted here but edited on the server")
             } else {
@@ -492,10 +619,16 @@ impl Workspace {
             return Ok(());
         }
         let local_text = local.expect("local present");
+        let (remote_text, was_enc) = self.unseal(&e.path, &body.content)?;
+        if remote_text == local_text {
+            // The same edit on both sides (decided on plaintext, so it also works when encrypted).
+            self.record(id, &body.meta, &remote_text, was_enc);
+            return Ok(());
+        }
         if e.kind == ItemKind::Setting {
-            let merged = settings::merge_text(&local_text, &body.content)?;
+            let merged = settings::merge_text(&local_text, &remote_text)?;
             self.write_local(&e.path, &merged)?;
-            self.record(id, &body.meta);
+            self.record(id, &body.meta, &remote_text, was_enc);
             // The merged file differs from the server's hash when we contributed keys, so push sends it.
             rep.events
                 .push(ev(Outcome::Merged, "settings merged key by key"));
@@ -509,8 +642,8 @@ impl Workspace {
         );
         let (cname, cpath) = self.unique(e.kind, &base);
         self.write_local(&cpath, &local_text)?;
-        self.write_local(&e.path, &body.content)?;
-        self.record(id, &body.meta);
+        self.write_local(&e.path, &remote_text)?;
+        self.record(id, &body.meta, &remote_text, was_enc);
         rep.events.push(Event {
             outcome: Outcome::ConflictCopy,
             path: e.path.clone(),
@@ -519,10 +652,13 @@ impl Workspace {
         Ok(())
     }
 
-    fn record(&mut self, id: &str, m: &ItemMeta) {
+    /// Remember that this device is at revision `m` with local plaintext `plain`.
+    fn record(&mut self, id: &str, m: &ItemMeta, plain: &str, encrypted: bool) {
         let en = self.manifest.items.get_mut(id).expect("tracked item");
         en.base_revision = m.revision;
         en.hash = m.hash.clone();
+        en.plain_hash = hash_text(plain);
+        en.encrypted = encrypted;
         en.name = m.name.clone();
     }
 
@@ -531,6 +667,8 @@ impl Workspace {
     /// Upload local changes: edits, deletions, then new files. A 409 from the server is resolved with the
     /// same rules as `pull` (nothing is overwritten); conflict copies are uploaded as new items.
     pub fn push(&mut self, t: &dyn Transport, now: u64) -> Result<Report, SyncError> {
+        self.require_mode()?;
+        self.verify_passphrase(t)?;
         let mut rep = Report::default();
         let ids: Vec<String> = self.manifest.items.keys().cloned().collect();
         for id in ids {
@@ -579,17 +717,22 @@ impl Workspace {
                     }
                     Err(e) => return Err(e),
                 },
-                Some(c) if hash_text(&c) == e.hash => return Ok(()),
+                Some(c)
+                    if hash_text(&c) == e.base_plain()
+                        && !(self.cipher.is_some() && !e.encrypted) =>
+                {
+                    return Ok(())
+                }
                 Some(c) => {
                     let req = PutRequest {
                         kind: e.kind,
                         name: e.name.clone(),
                         base_revision: Some(e.base_revision),
-                        content: c,
+                        content: self.seal(&c)?,
                     };
                     match t.put(id, &req) {
                         Ok(m) => {
-                            self.record(id, &m);
+                            self.record(id, &m, &c, self.cipher.is_some());
                             rep.events.push(Event {
                                 outcome: Outcome::Uploaded,
                                 path: e.path,
@@ -639,7 +782,7 @@ impl Workspace {
             kind: f.kind,
             name: f.name.clone(),
             base_revision: None,
-            content,
+            content: self.seal(&content)?,
         };
         match t.put(&id, &req) {
             Ok(m) => {
@@ -651,6 +794,8 @@ impl Workspace {
                         path: f.path.clone(),
                         base_revision: m.revision,
                         hash: m.hash,
+                        plain_hash: hash_text(&content),
+                        encrypted: self.cipher.is_some(),
                     },
                 );
                 rep.events.push(Event {
@@ -670,6 +815,8 @@ impl Workspace {
                         path: f.path,
                         base_revision: 0,
                         hash: String::new(),
+                        plain_hash: String::new(),
+                        encrypted: false,
                     },
                 );
                 self.reconcile(t, &id, &m, now, rep)?;
