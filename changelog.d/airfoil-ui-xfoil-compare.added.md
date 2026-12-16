@@ -1,0 +1,1 @@
+Airfoil design window (Project > Airfoil design, the Propeller tab, or the command palette) and `acd airfoil compare`, which runs the screening model next to XFOIL for NACA sections and writes a CSV; the comparison is with another model, not validation against experiment.

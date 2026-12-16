@@ -28,6 +28,7 @@ pub struct State {
     srx: mpsc::Receiver<Result<Vec<SweepRow>, String>>,
     pending_eta: Option<(f64, Vec<[f64; 2]>)>,
     status: String,
+    airfoil_requested: bool,
 }
 
 impl Default for State {
@@ -48,11 +49,17 @@ impl Default for State {
             first: true,
             pending_eta: None,
             status: String::new(),
+            airfoil_requested: false,
         }
     }
 }
 
 impl State {
+    /// True once after the user pressed "Airfoil design…" (the app opens that window).
+    pub fn take_airfoil_request(&mut self) -> bool {
+        std::mem::take(&mut self.airfoil_requested)
+    }
+
     /// Efficiency the user asked to put into the project, once.
     pub fn take_eta(&mut self) -> Option<(f64, Vec<[f64; 2]>)> {
         self.pending_eta.take()
@@ -165,6 +172,13 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, c: &Ctx) {
         }
         if ui.button("Reset to example").clicked() {
             state.text = EXAMPLE.to_string();
+        }
+        if ui
+            .button("Airfoil design…")
+            .on_hover_text("Design a section to lift, thickness and pitching-moment constraints (screening model), then export its coordinates")
+            .clicked()
+        {
+            state.airfoil_requested = true;
         }
         if state.running {
             ui.spinner();

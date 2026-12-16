@@ -3,6 +3,7 @@ use acd_core::report::{curve_csv, surface_csv};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::{solve, Project};
 mod airfoil_cmd;
+mod airfoil_xfoil;
 mod cpacs_import;
 mod fleet_cmd;
 mod oml_cmd;

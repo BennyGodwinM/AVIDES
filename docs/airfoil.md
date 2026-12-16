@@ -71,7 +71,49 @@ NACA 23012: `alpha_L0` -1.17 deg against about -1 deg, `cm_ac` -0.009 against ab
 slope is not compared, because it cannot be read from the plots to better than the model's own error.
 The inviscid panel result for NACA 0012, 6.86 per radian, matches the rule of thumb
 `2 pi (1 + 0.77 t/c)`, which is a self-consistency check, not a cited value. These checks are in
-`crates/acd-airfoil/tests/airfoil.rs`. XFOIL is not installed here, so no XFOIL comparison was run.
+`crates/acd-airfoil/tests/airfoil.rs`.
+
+### Comparison with XFOIL (another model, not an experiment)
+
+```console
+$ acd airfoil compare --out out        # NACA 0012, 2412, 23012 at Re 3e6 and 6e6 -> out/comparison.csv
+$ acd airfoil compare --naca 4412 --re 1e6 --xfoil-path /opt/xfoil/xfoil
+```
+
+`compare` runs the same section and Reynolds number through the XFOIL hook of `acd-tools` (the one behind
+`acd tools run xfoil`) and prints the screening model next to it: `alpha_L0`, `cl_alpha`, `cm_ac`, `cd` at
+`cl` 0.2 and 0.5 (XFOIL's by linear interpolation of its polar), and `cl_max`. XFOIL is run as a separate
+program only (it is GPL-2+; nothing of it is copied or linked). The raw XFOIL polars are kept in
+`out/xfoil_runs/`.
+
+Run here with XFOIL 6.99 (Drela and Youngren, built from the source on the MIT XFOIL page; the Debian
+`xfoil` 6.99 package crashes with a floating-point exception in the viscous solve on this machine),
+inviscid-limit Mach 0, e^N 9, alpha -4 to 20 deg in 1 deg steps. The screening model used its default
+laminar run `x_tr` 0.35. An asterisk marks an XFOIL sweep that ended before the lift peaked, so its `cl_max`
+is a lower bound.
+
+| NACA | Re | | alpha_L0 (deg) | cl_alpha (/deg) | cm_ac | cd at cl 0.2 | cd at cl 0.5 | cl_max |
+|---|---|---|---|---|---|---|---|---|
+| 0012 | 3e6 | screening | 0.00 | 0.1100 | 0.0000 | 0.00700 | 0.00868 | 1.50 |
+| 0012 | 3e6 | XFOIL | 0.00 | 0.1112 | 0.0000 | 0.00531 | 0.00651 | 1.65 |
+| 0012 | 6e6 | screening | 0.00 | 0.1100 | 0.0000 | 0.00614 | 0.00782 | 1.60 |
+| 0012 | 6e6 | XFOIL | 0.00 | 0.1113 | 0.0000 | 0.00526 | 0.00611 | 1.80* |
+| 2412 | 3e6 | screening | -2.15 | 0.1099 | -0.0520 | 0.00670 | 0.00725 | 1.59 |
+| 2412 | 3e6 | XFOIL | -2.20 | 0.1091 | -0.0525 | 0.00553 | 0.00510 | 1.76 |
+| 2412 | 6e6 | screening | -2.15 | 0.1099 | -0.0520 | 0.00584 | 0.00639 | 1.69 |
+| 2412 | 6e6 | XFOIL | -2.18 | 0.1102 | -0.0523 | 0.00532 | 0.00515 | 1.88 |
+| 23012 | 3e6 | screening | -1.17 | 0.1100 | -0.0087 | 0.00673 | 0.00779 | 1.55 |
+| 23012 | 3e6 | XFOIL | -1.17 | 0.1127 | -0.0111 | 0.00593 | 0.00593 | 1.74 |
+| 23012 | 6e6 | screening | -1.17 | 0.1100 | -0.0087 | 0.00587 | 0.00693 | 1.65 |
+| 23012 | 6e6 | XFOIL | -1.18 | 0.1123 | -0.0109 | 0.00606 | 0.00537 | 1.83 |
+
+This is a comparison of two models, and XFOIL is itself not exact (it is known to over-predict `cl_max` and
+to give a laminar bucket on cambered sections, which the screening model has none of), so agreement or
+disagreement here is not validation against experiment. What it shows: the zero-lift angle and `cm_ac` of the
+two models agree to about 0.1 deg and 0.003 on these sections; `cl_alpha` is within 3 %; the screening `cd` is
+between 3 % below and 32 % above XFOIL's at `cl` 0.2 and 24 to 42 % above at `cl` 0.5 (it has no drag bucket and
+charges `cd0 + 0.008 (cl - cl0)^2`); and the screening `cl_max` is 9 to 11 % below XFOIL's.
+The `cd` and `cl_max` correlations are the weakest part of the model, as stated above.
 
 ## Design
 
@@ -116,8 +158,22 @@ starting point for XFOIL or CFD, not a finished airfoil. In the shipped example 
 the pitching moment to about zero (a reflexed trailing edge) because `c1 |cm|` is the only price the
 model puts on it, and the SCR sweep then stops after the first release step.
 
+## In the app
+
+Open **Project > Airfoil design** (also the **Airfoil design** button on the Propeller tab, which uses section
+polars, and the command palette: Ctrl/Cmd+K, "airfoil"). It is a window like the Sync page rather than a
+tab: it does not depend on the open project, and the tab bar is already full. Choose a NACA 4- or 5-digit
+starting shape or paste CST coefficients (upper ; lower, leading edge first), set the design `cl`, the `t/c`
+range, the `cm` floor and the Reynolds number (more limits are under "More limits"), and press **Run design**.
+The design runs on a background thread (a few seconds). The window shows the start and designed shapes, the
+start and design numbers, a table of every constraint with its limit and whether the start and the design
+meet it (a violated start is amber, a violated design is red), the stated accuracy of the model, and
+**Export .dat** (Selig coordinates; desktop: a file path field, Windows and macOS a save dialog; browser: a
+download). Successive constraint release (`--scr`) is only in the command line. The in-app help topic is
+"Airfoil design (screening model)".
+
 ## Not included (first slice)
 
 Wave drag and transonic design, the pressure-target machinery above, glove and local-thickness
 constraints, reflexed NACA 5-digit and 6-series sections, laminar-bucket and transition prediction,
-post-stall behaviour, and a UI tab or in-app help topic. These are follow-ups for issue 188.
+post-stall behaviour, and wiring the designed section into a project or a propeller file (export the `.dat` and use `acd prop-polars --dat`). These are follow-ups for issue 188.

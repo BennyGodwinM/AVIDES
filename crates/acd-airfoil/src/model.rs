@@ -107,6 +107,11 @@ pub fn analyse_with(af: &Airfoil, ps: &PanelSolution, c: &Conditions) -> Analysi
     }
 }
 
+/// Section drag at a lift coefficient from the screening model: `cd0 + K (cl - cl0)^2`.
+pub fn cd_at_cl(a: &Analysis, cl: f64) -> f64 {
+    a.cd0 + CD_CL_K * (cl - a.cl0).powi(2)
+}
+
 pub fn analyse(af: &Airfoil, c: &Conditions) -> Result<Analysis> {
     let ps = PanelSolution::solve(af)?;
     Ok(analyse_with(af, &ps, c))
@@ -132,7 +137,7 @@ pub fn polar(af: &Airfoil, c: &Conditions, alphas: &[f64]) -> Result<(Analysis, 
             PolarRow {
                 alpha_deg: al,
                 cl,
-                cd: a.cd0 + CD_CL_K * (cl - a.cl0).powi(2),
+                cd: cd_at_cl(&a, cl),
                 cm_c4: p.cm_c4,
             }
         })
