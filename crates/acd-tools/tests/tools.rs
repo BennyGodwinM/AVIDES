@@ -1245,3 +1245,74 @@ fn cadquery_missing_import_is_not_found() {
     .unwrap_err();
     assert!(matches!(e, ToolError::NotFound(ToolId::Cadquery)));
 }
+
+#[test]
+fn flowunsteady_detects_julia_and_refuses_the_template() {
+    let dir = scratch("flowu");
+    let julia = fake(
+        &dir,
+        "julia",
+        "echo 'Julia 1.10.4, FLOWUnsteady 3.4.0'; echo done > ran.marker",
+    );
+    let d = detect(
+        &*tool_for(ToolId::Flowunsteady),
+        &ToolConfig {
+            path: Some(julia.clone()),
+            ..Default::default()
+        },
+        &[],
+        true,
+    );
+    assert!(d.found);
+    assert_eq!(
+        d.version.as_deref(),
+        Some("Julia 1.10.4, FLOWUnsteady 3.4.0")
+    );
+    assert_eq!(d.verification, Verification::TemplateOnly);
+    // a run is refused: the skeleton has @@FILL@@ markers, and julia is never started on it
+    let mut m = model();
+    m.flowunsteady = Some(acd_tools::tools::flowunsteady::FlowuCase {
+        wing_span_m: 12.0,
+        wing_area_m2: 16.0,
+        root_chord_m: 1.6,
+        tip_chord_m: 1.0,
+        rotors: vec![acd_tools::tools::flowunsteady::FlowuRotor {
+            name: "r".into(),
+            radius_m: 1.0,
+            blades: 3,
+            spanpos: 0.5,
+            xpos: -0.5,
+            zpos: 0.0,
+            rpm: None,
+            tip_speed_ms: None,
+        }],
+        ..Default::default()
+    });
+    let work = scratch("flowu-work");
+    let s = settings_with(ToolId::Flowunsteady, &julia, &work);
+    let e = run_blocking(
+        ToolId::Flowunsteady,
+        &m,
+        &s,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(matches!(
+        e,
+        ToolError::TemplateIncomplete(ToolId::Flowunsteady, _)
+    ));
+    // and without a case there is no deck at all
+    let e = run_blocking(
+        ToolId::Flowunsteady,
+        &model(),
+        &s,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(
+        e.to_string().contains("needs the wing and its rotors"),
+        "{e}"
+    );
+}

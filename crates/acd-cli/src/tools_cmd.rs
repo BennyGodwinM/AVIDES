@@ -23,7 +23,7 @@ enum ToolsCmd {
     },
     /// Size the project, build the tool's input deck and run it.
     Run {
-        /// aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp, aviary, pynastran, code_aster, ccblade, tigl or cadquery (qblade is detection only)
+        /// aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp, aviary, pynastran, code_aster, ccblade, tigl, cadquery or flowunsteady (qblade is detection only)
         tool: String,
         project: PathBuf,
         /// Write the deck(s) into this directory and exit without running anything.
@@ -179,6 +179,10 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
             }
             if id == ToolId::Cadquery {
                 model.cad = Some(acd_oml::export::cadquery::project_cad_case(&p, &sol)?);
+            }
+            if id == ToolId::Flowunsteady {
+                model.flowunsteady =
+                    Some(acd_oml::export::flowunsteady::project_flowu_case(&p, &sol)?);
             }
             if let Some(dir) = deck_only {
                 let deck = acd_tools::tool_for(id)
