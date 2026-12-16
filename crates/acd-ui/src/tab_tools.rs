@@ -161,6 +161,7 @@ fn title(id: ToolId) -> &'static str {
         ToolId::Ccblade => "CCBlade (propeller blade-element cross-check)",
         ToolId::Qblade => "QBlade (detection only, GPL)",
         ToolId::Tigl => "TiGL and TiXI (exact STEP and IGES)",
+        ToolId::Cadquery => "CadQuery and OpenCASCADE (B-rep solids, STEP)",
     }
 }
 
@@ -341,6 +342,12 @@ impl State {
         if id == ToolId::Tigl {
             // the airframe AVIDES lays out for the OML tab, as a CPACS file for TiGL
             m.geometry = Some(acd_oml::export::cpacs::project_geometry_case(
+                ctx.project,
+                sol,
+            )?);
+        }
+        if id == ToolId::Cadquery {
+            m.cad = Some(acd_oml::export::cadquery::project_cad_case(
                 ctx.project,
                 sol,
             )?);
@@ -671,6 +678,8 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
                 egui::TextEdit::singleline(&mut state.paths[i])
                     .hint_text(if id == ToolId::Tigl {
                         "python of the tigl3 conda env (blank: search PATH)".to_string()
+                    } else if id == ToolId::Cadquery {
+                        "python with cadquery installed (blank: search PATH)".to_string()
                     } else {
                         format!("{} executable or folder (blank: search PATH)", id.name())
                     })

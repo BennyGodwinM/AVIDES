@@ -3,6 +3,7 @@
 pub mod aswing;
 pub mod aviary;
 pub mod avl;
+pub mod cadquery;
 pub mod calculix;
 pub mod ccblade;
 pub mod code_aster;
