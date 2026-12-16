@@ -385,6 +385,7 @@ fn write_wing(x: &mut X, ids: &mut Ids, s: &Surface, uid: &str, af: &[String]) {
             ids.make(&format!("{uid}_pos{}", i + 1))
         );
         x.depth += 1;
+        x.text("name", &format!("{} positioning {}", s.name, i + 1));
         x.f("length", len);
         x.f("sweepAngle", sw);
         x.f("dihedralAngle", dh);
@@ -468,9 +469,13 @@ fn write_body(x: &mut X, ids: &mut Ids, b: &Body, profiles: &BTreeMap<i64, (Stri
             ids.make(&format!("{uid}_pos{}", i + 1))
         );
         x.depth += 1;
-        x.f("length", sec.x - prev);
-        x.f("sweepAngle", 0.0);
-        x.f("dihedralAngle", 0.0);
+        x.text("name", &format!("{} positioning {}", b.name, i + 1));
+        // CPACS (and TiGL) measure a positioning like a wing's: sweep from the y axis, so a step
+        // along +x is a sweep of 90 degrees
+        let (len, sw, dh) = positioning_of([sec.x - prev, 0.0, 0.0]);
+        x.f("length", len);
+        x.f("sweepAngle", if len > 0.0 { sw } else { 0.0 });
+        x.f("dihedralAngle", dh);
         if i > 0 {
             x.text("fromSectionUID", &sec_uids[i - 1]);
         }
@@ -591,4 +596,75 @@ fn write_toolspecific(x: &mut X, a: &Airframe, wings: &[(String, Vec<String>)]) 
     x.close("masses");
     x.close("acd");
     x.close("toolspecific");
+}
+
+/// Current UTC time as ISO 8601 (`2026-12-13T17:25:00Z`) for the CPACS header.
+pub fn iso_now() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
+    // civil date from days since 1970-01-01 (Howard Hinnant's algorithm)
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
+}
+
+/// What the TiGL hook needs from an airframe: the CPACS file ([`cpacs`]) and the AVIDES numbers
+/// to compare TiGL's geometry with. Surfaces and bodies are listed in the order the CPACS file
+/// writes its `wing` and `fuselage` elements, which is the order TiGL numbers them in.
+pub fn geometry_case(a: &Airframe, timestamp: &str) -> acd_tools::tools::tigl::GeometryCase {
+    use acd_tools::tools::tigl::{BodyRef, GeometryCase, SurfaceRef};
+    GeometryCase {
+        cpacs_xml: cpacs(a, timestamp),
+        surfaces: a
+            .surfaces
+            .iter()
+            .map(|s| SurfaceRef {
+                name: s.name.clone(),
+                symmetric: s.symmetric,
+                // AVIDES's area is the projected area of the lateral span `y` (wings, tails); a
+                // fin or a canted V-tail measures `y` along the surface itself
+                true_area: s.vertical || s.cant_deg.abs() > 1e-9,
+                area_m2: s.area(),
+                span_m: s.span(),
+            })
+            .collect(),
+        bodies: a
+            .bodies
+            .iter()
+            .map(|b| BodyRef {
+                name: b.name.clone(),
+                length_m: b.length(),
+                volume_m3: b.volume(),
+            })
+            .collect(),
+    }
+}
+
+/// Lay out the airframe of a solved project like `acd oml` does and return its
+/// [`geometry_case`] (the `[oml]` table of the project applies; the header time is now).
+pub fn project_geometry_case(
+    p: &acd_core::Project,
+    sol: &acd_core::Solution,
+) -> Result<acd_tools::tools::tigl::GeometryCase, String> {
+    let ov = crate::Overrides::from_project(p)?;
+    let inp = crate::OmlInputs::from_solution(p, sol, ov).ok_or(
+        "no feasible design point: cannot lay out an airframe for the TiGL export (run `acd run` for details)",
+    )?;
+    let d = crate::design::design(&inp);
+    Ok(geometry_case(&d.airframe, &iso_now()))
 }

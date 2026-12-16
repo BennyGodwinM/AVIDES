@@ -386,8 +386,8 @@ fn parse_body(f: Node, prof: &Profiles, roles: &HashMap<String, BodyRole>) -> Re
     let (_, _, tr) = transformation(f);
     let order = element_order(f).map_err(wrap)?;
     let pos = positionings(f);
-    // Fuselage positionings run along x: `length` along the axis, sweep in the x-y plane and
-    // dihedral in the x-z plane.
+    // Fuselage positionings are read like a wing's (sweep from the y axis, so 90 degrees is a
+    // step along +x, as TiGL does).
     let mut map: HashMap<String, V3> = HashMap::new();
     let mut prev = [0.0; 3];
     let mut sections = Vec::new();
@@ -400,12 +400,8 @@ fn parse_body(f: Node, prof: &Profiles, roles: &HashMap<String, BodyRole>) -> Re
                         .ok_or_else(|| wrap(format!("positioning from unknown section {fr}")))?,
                     None => [0.0; 3],
                 };
-                let (sw, dh) = (p.sweep.to_radians(), p.dih.to_radians());
-                [
-                    base[0] + p.len * sw.cos() * dh.cos(),
-                    base[1] + p.len * sw.sin(),
-                    base[2] + p.len * sw.cos() * dh.sin(),
-                ]
+                let d = offset(p);
+                [base[0] + d[0], base[1] + d[1], base[2] + d[2]]
             }
             None => prev,
         };

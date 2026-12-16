@@ -53,6 +53,7 @@ material come from `[tools.inputs]` because the sizing project has no such data.
 | pyNastran | Python with `pip install pyNastran` | reads `wing.dat` (the MYSTRAN deck) and re-writes it; report CSV | Partial |
 | Code_Aster | `run_aster` | skeleton `wing.comm` (never run) | Template only |
 | CCBlade | Python with `pip install wisdem` | `ccblade_case.json` (blade stations, points, polar tables from the AVIDES polar) and `ccblade_run.py`; comparison CSV | Partial |
+| TiGL, TiXI | Python of a conda environment with `tigl3` and `tixi3` (`-c dlr-sc`) | the CPACS file of the airframe (`airframe.cpacs.xml`), `tigl_run.py`; exact STEP and IGES and a comparison CSV | Partial |
 | QBlade | `QBlade` (GPL, separate program) | detection only, no deck | Not run |
 | DUST | `dust_pre` and `dust` in one directory | skeleton `dust_pre.in`, `dust.in` | Template only |
 | MBDyn | `mbdyn` | skeleton with the `begin: data;` block | Template only |

@@ -65,6 +65,10 @@ pub struct AircraftModel {
     /// [`AircraftModel::attach_propeller`], `None` otherwise.
     #[serde(default)]
     pub propeller: Option<crate::prop_case::PropCase>,
+    /// The CPACS file of the AVIDES airframe and its numbers for the TiGL export; set by the
+    /// caller (`acd_oml::export::cpacs::geometry_case`), `None` otherwise.
+    #[serde(default)]
+    pub geometry: Option<crate::tools::tigl::GeometryCase>,
 }
 
 /// What the AVIDES sizing says about the design mission, in SI units.
@@ -185,6 +189,7 @@ impl AircraftModel {
             vd_eas_ms: None,
             mission: None,
             propeller: None,
+            geometry: None,
         })
     }
 
