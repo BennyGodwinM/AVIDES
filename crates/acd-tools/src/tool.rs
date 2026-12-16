@@ -57,6 +57,10 @@ impl Deck {
     pub fn write_to(&self, dir: &Path) -> Result<(), ToolError> {
         for (name, text) in &self.files {
             let p = dir.join(name);
+            if let Some(parent) = p.parent() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| ToolError::io(format!("creating {}", parent.display()), e))?;
+            }
             std::fs::write(&p, text)
                 .map_err(|e| ToolError::io(format!("writing {}", p.display()), e))?;
         }
@@ -81,6 +85,11 @@ pub trait Tool: Send + Sync {
         None
     }
     fn verification(&self) -> Verification;
+    /// Extra environment variables the program needs when it is started (OpenFOAM needs
+    /// `WM_PROJECT_DIR` to find its `etc` files). Empty by default.
+    fn environment(&self, _exe: &Path) -> Vec<(String, String)> {
+        Vec::new()
+    }
     /// Find the program to run. The default looks for [`Tool::executable_names`] (configured
     /// file or directory first, then the search directories). A tool whose "executable" is an
     /// interpreter that must also have a package installed (Aviary) overrides this.
@@ -89,7 +98,7 @@ pub trait Tool: Send + Sync {
     }
     /// Build the input deck(s) and the command sequence. Pure: touches no files.
     fn build_deck(&self, model: &AircraftModel, cfg: &ToolConfig) -> Result<Deck, ToolError>;
-    /// Like [`Tool::build_deck`] with the shared CFD options; only SU2 uses them.
+    /// Like [`Tool::build_deck`] with the shared CFD options; only the CFD tools use them.
     fn build_deck_with(
         &self,
         model: &AircraftModel,
@@ -282,6 +291,7 @@ pub fn detect(
             cwd: std::env::temp_dir(),
             stdin: None,
             timeout: Duration::from_secs(3),
+            env: tool.environment(p),
         };
         if let Ok(o) = run_process(&spec, &AtomicBool::new(false), |_, _| {}) {
             version = o

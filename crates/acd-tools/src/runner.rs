@@ -22,6 +22,8 @@ pub struct RunSpec {
     /// Text written to the child's stdin, which is then closed. `None`: stdin is null.
     pub stdin: Option<String>,
     pub timeout: Duration,
+    /// Extra environment variables for the child (added to the inherited environment).
+    pub env: Vec<(String, String)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -73,6 +75,9 @@ fn spawn(spec: &RunSpec) -> Result<std::process::Child, ToolError> {
     for _ in 0..20 {
         let mut cmd = Command::new(&spec.program);
         cmd.args(&spec.args)
+            .envs(spec.env.iter().map(|(k, v)| (k, v)))
+            // Some programs (OpenFOAM) warn when $PWD is not the working directory.
+            .env("PWD", &spec.cwd)
             .current_dir(&spec.cwd)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

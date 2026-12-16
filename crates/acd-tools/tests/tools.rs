@@ -477,6 +477,86 @@ awk -v a="$a" 'BEGIN{cl=0.1*a+0.05; cd=0.008+0.045*cl*cl;
 }
 
 #[test]
+fn openfoam_end_to_end_with_fake_programs() {
+    let dir = scratch("openfoam");
+    let gmsh = fake(&dir, "gmsh", "echo meshing; echo fake > wing.msh");
+    // gmshToFoam and createPatch are siblings of the solver; they only record that they ran.
+    fake(
+        &dir,
+        "gmshToFoam",
+        "test -f \"$3\" || { echo no mesh; exit 3; }; mkdir -p \"$2/constant\"; echo ok > \"$2/constant/converted\"",
+    );
+    fake(
+        &dir,
+        "createPatch",
+        "test -f \"$2/constant/converted\" || exit 4",
+    );
+    // The fake solver takes alpha from dragDir in controlDict and writes a forceCoeffs file in
+    // the ESI layout (tab separated, columns by name): CL = 0.1 alpha + 0.05, CD = 0.01 + 0.06 CL^2.
+    let exe = fake(
+        &dir,
+        "simpleFoam",
+        r##"case="$2"
+test -f "$case/constant/converted" || { echo no mesh; exit 3; }
+test -f "$case/0/U" && test -f "$case/system/fvSolution" || { echo no case; exit 5; }
+echo "Build  : OPENFOAM=2512 patch=0"
+echo "    patch wingWall y+ : min = 31.5, max = 190.5, average = 80.25"
+mkdir -p "$case/postProcessing/forceCoeffs1/0"
+sed -n 's/^ *dragDir *(\(.*\));/\1/p' "$case/system/controlDict" | awk '{a=atan2($3,$1)*180/3.14159265358979;
+ cl=0.1*a+0.05; cd=0.01+0.06*cl*cl;
+ print "# Force and moment coefficients"; print "#";
+ print "# Time\tCd\tCd(f)\tCd(r)\tCl\tCl(f)\tCl(r)\tCmPitch";
+ printf "1\t0.5\t0\t0\t0.5\t0\t0\t0\n";
+ printf "2\t%.8f\t0\t0\t%.8f\t0\t0\t-0.03\n", cd, cl}' > "$case/postProcessing/forceCoeffs1/0/coefficient.dat""##,
+    );
+    let mut s = settings_with(ToolId::Openfoam, &exe, &dir);
+    s.openfoam.helper_path = Some(gmsh);
+    s.cfd.alphas_deg = vec![-2.0, 0.0, 2.0, 4.0];
+    s.cfd.iterations = 50;
+    let r = run_blocking(
+        ToolId::Openfoam,
+        &model(),
+        &s,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    assert!((r.extra["k1"] - 0.06).abs() < 1e-6, "{:?}", r.extra);
+    assert!((r.extra["cd0"] - 0.01).abs() < 1e-6);
+    assert!((r.extra["cl_alpha_per_deg"] - 0.1).abs() < 1e-6);
+    assert!((r.extra["cmy_a0p00"] + 0.03).abs() < 1e-9);
+    assert!((r.extra["y_plus_avg"] - 80.25).abs() < 1e-9);
+    assert!(r.cl.is_some() && r.cd.is_some() && r.extra["oswald_e"] > 0.0);
+    let all = r.notes.join("\n");
+    assert!(
+        all.contains("SCREENING ONLY") && all.contains("NO boundary layer"),
+        "{all}"
+    );
+    assert!(all.contains("OpenFOAM version v2512"), "{all}");
+}
+
+#[test]
+fn openfoam_missing_force_coeffs_is_a_clear_error() {
+    let dir = scratch("openfoamnofc");
+    let gmsh = fake(&dir, "gmsh", "echo fake > wing.msh");
+    fake(&dir, "gmshToFoam", "exit 0");
+    fake(&dir, "createPatch", "exit 0");
+    let exe = fake(&dir, "simpleFoam", "exit 0");
+    let mut s = settings_with(ToolId::Openfoam, &exe, &dir);
+    s.openfoam.helper_path = Some(gmsh);
+    let e = run_blocking(
+        ToolId::Openfoam,
+        &model(),
+        &s,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(e.contains("forceCoeffs"), "{e}");
+}
+
+#[test]
 fn su2_missing_mesher_is_a_clear_error() {
     let dir = scratch("su2nomesh");
     let exe = fake(&dir, "SU2_CFD", "exit 0");

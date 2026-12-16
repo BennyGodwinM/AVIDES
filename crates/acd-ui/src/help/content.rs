@@ -1611,7 +1611,7 @@ pub const TOPICS: &[Topic] = &[
         effect: "Each run writes an input deck into its own work directory, runs the executable, and parses what it can. Results contain only what the tool really provides. Span, area and masses come from the optimal design point; aspect ratio, taper, sweep and material come from [tools.inputs].",
         pitfalls: "You point the app at your own installs. Check results against your own hand calculation before relying on them.",
         source: "docs/external-tools.md.",
-        related: &["tools.verified", "tools.aviary", "tools.pynastran", "tools.code_aster", "tools.ccblade", "tools.tigl", "tools.cadquery", "tools.flowunsteady", "report.export"],
+        related: &["tools.verified", "tools.aviary", "tools.pynastran", "tools.code_aster", "tools.ccblade", "tools.tigl", "tools.cadquery", "tools.flowunsteady", "tools.openfoam", "report.export"],
         doc: ET,
         ..E
     },
@@ -1748,13 +1748,24 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "tools.openfoam",
+        title: "OpenFOAM RANS polar (screening)",
+        summary: "OpenFOAM's simpleFoam (steady RANS, k-omega SST) runs the same half wing as SU2 at several angles of attack and fits CD0 and K1 for the project's CFD polar. Screening only.",
+        effect: "Needs an ESI OpenFOAM install (for example the openfoam2512 package, GPL-3, run as a separate program) and Gmsh. One case directory per angle is written (controlDict with forceCoeffs, fvSchemes, fvSolution, 0/U p k omega nut with wall functions, freestream from the flight condition); the last forceCoeffs row gives CL, CD and CMy. Apply stores the fitted polar like SU2 does.",
+        pitfalls: "The Gmsh tetrahedral mesh has no boundary layer (no prism layers, no first-cell height for a target y+), so wall functions work on a mesh not made for them: the result notes report the wing y+, which is often in the thousands on coarse meshes, and the drag level is then not trustworthy. Incompressible solver: Mach above 0.3 is flagged. Wing only. Partly verified: run once on a coarse mesh of the class_light wing, residuals not converged.",
+        source: "OpenFOAM v2512 (ESI) simpleFoam, kOmegaSST, forceCoeffs and yPlus function objects; docs/external-tools/index.md, OpenFOAM RANS polar.",
+        related: &["tools.cfd_polar", "tools.verified"],
+        doc: "external-tools/index.md",
+        ..E
+    },
+    Topic {
         key: "tools.cfd_polar",
         title: "CFD drag polar (SU2)",
         summary: "SU2 runs the sized wing at several angles of attack and fits CD0 and K1; Apply stores them as the project's CFD polar.",
         effect: "With a CFD polar present, its CD0 and K1 replace the Aerodynamics values in the constraint diagram, the Pareto sweep and the optimizer. Lift limits and takeoff flap drag still come from Aerodynamics.",
         pitfalls: "Wing only, inviscid Euler: friction is estimated, and fuselage, tail and nacelle drag are not included. Re-run after big geometry changes, or fit a response surface with `acd tools su2-doe` so the optimizer can vary the wing.",
         source: "docs/external-tools.md, SU2 CFD polar.",
-        related: &["tools.verified", "tools.analysis"],
+        related: &["tools.verified", "tools.analysis", "tools.openfoam"],
         doc: ET,
         ..E
     },
@@ -1772,7 +1783,7 @@ pub const TOPICS: &[Topic] = &[
     Topic {
         key: "tools.verified",
         title: "Verified versus template tools",
-        summary: "CalculiX and MYSTRAN run a real beam model and SU2 a CFD wing polar (all partly verified); ASWING writes a partly verified wing deck (you supply its commands); DUST, MBDyn and FLOWUnsteady write skeleton decks only.",
+        summary: "CalculiX and MYSTRAN run a real beam model and SU2 and OpenFOAM a CFD wing polar (all partly verified); ASWING writes a partly verified wing deck (you supply its commands); DUST, MBDyn and FLOWUnsteady write skeleton decks only.",
         effect: "CalculiX gives tip deflection and peak von Mises stress, MYSTRAN tip deflection. ASWING (partly verified deck), DUST and MBDyn need your commands or a completed deck, and flutter, divergence, CL and CD come only from your scan rules.",
         pitfalls: "Partial verification is not full validation.",
         source: "docs/external-tools.md, table of tools.",

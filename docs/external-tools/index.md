@@ -19,6 +19,7 @@ model with specialised analysis programs:
 | [MYSTRAN](https://www.mystran.com/) | General-purpose finite-element solver | Airframe structural sizing | {bdg-info}`partly verified` |
 | [CalculiX](http://www.calculix.de/) | Finite elements | Detailed structures | {bdg-info}`partly verified` |
 | [SU2](https://su2code.github.io/) + [Gmsh](https://gmsh.info/) | CFD (Euler) | CFD drag polar (CD0, k1, CL-alpha) of the sized wing | {bdg-info}`partly verified` |
+| [OpenFOAM](https://www.openfoam.com/) (ESI) + [Gmsh](https://gmsh.info/) | CFD (steady RANS, `simpleFoam`, k-omega SST); GPL-3, run as a separate program | Screening CFD drag polar (CD0, k1, CL-alpha) of the sized wing, same `[aero_cfd]` block as SU2 | {bdg-info}`partly verified` |
 | [AVL](https://web.mit.edu/drela/Public/web/avl/) | Vortex lattice | Neutral point, static margin, CL-alpha, Cm-alpha, Cn-beta, Cl-beta and damping derivatives of wing and tails | {bdg-success}`verified` |
 | [XFOIL](https://web.mit.edu/drela/Public/web/xfoil/) | Panel method with boundary layer | Section CL-max, lift slope, zero-lift angle, minimum drag, moment | {bdg-success}`verified` |
 | [OpenVSP](https://openvsp.org/) | Parametric geometry (`vspscript`) | Wetted area per component, Swet/Sref, STEP and STL export of wing, tails and fuselage | {bdg-info}`partly verified` |
@@ -99,6 +100,36 @@ acd tools su2-doe project.toml --points 20 --ar 6:12 --sweep 0:30 --tc 0.08:0.14
 ```
 
 It meshes and solves the polar at 20 Latin-hypercube geometries (minutes to hours in total, one point at a time), fits a quadratic response surface of CD0 and K1 (at least 10 points; the fit error is printed) and writes an `[aero_cfd]` block with `[aero_cfd.surrogate]` to paste into the project. With `[mdo.geometry]` variables the optimizer then reads CD0 and K1 from the surface instead of the analytic scaling, and drops its own wave-drag term because the Euler solution already contains compressibility drag. The ranges must cover the optimizer's bounds: outside them the quadratic extrapolates and should not be trusted. `sweep` is the leading-edge sweep. See `examples/aero_cfd_surrogate_fighter.toml`.
+
+## OpenFOAM RANS polar (screening)
+
+The `openfoam` tool is a second CFD route next to SU2 Euler and feeds the same `[aero_cfd]` polar. It builds the same half wing as the SU2 tool (same Gmsh script, symmetry plane at the root, same `[tools.cfd]` options), meshes it with Gmsh to `wing.msh` (Gmsh 2.2 format), and then for each angle in `[tools.cfd] alphas_deg` writes one OpenFOAM case directory `case_a<angle>/`: `gmshToFoam` converts the mesh, `createPatch` turns the `symmetry` patch into a `symmetryPlane` and the `wing` patch into a `wall` patch (`wingWall`), and `simpleFoam` solves the steady incompressible RANS equations with the k-omega SST model. The case holds `system/controlDict` (with the `forceCoeffs` and `yPlus` function objects), `fvSchemes`, `fvSolution` (SIMPLEC), `createPatchDict`, `constant/transportProperties` (viscosity from the ISA flight condition), `constant/turbulenceProperties`, and the fields `0/U`, `p`, `k`, `omega`, `nut` (freestream velocity and pressure on the farfield, wall functions on the wing, freestream turbulence intensity 0.1 % and eddy-viscosity ratio 10). The last row of each `postProcessing/forceCoeffs1/0/coefficient.dat` gives CL, CD and CMy (read by column name, so both the ESI `coefficient.dat` and the older `forceCoeffs.dat` layouts work), the lift and drag directions follow the angle of attack, and the reference area is half the wing area. A polar CD = CD0 + k1 CL^2 is fitted exactly as for SU2, but no separate friction estimate is added because RANS contains the viscous drag.
+
+```
+acd tools run openfoam project.toml --deck-only DIR     # write the Gmsh script and one case per angle, run nothing
+acd tools run openfoam project.toml                      # mesh, convert, solve every angle, fit the polar
+```
+
+**This is a screening tool, not a validated drag prediction.** A RANS wall-function solution needs a boundary layer mesh with a controlled first-cell height (y+ roughly 30 to 300 for wall functions, or about 1 for resolved walls). The Gmsh mesh is an unstructured tetrahedral mesh with **no prism layers and no first-cell height control**, so y+ is whatever the tetrahedra give. After each run the tool reads the `yPlus` output and states the wing y+ (min, max, average) in the result notes; on the coarse test below it was in the thousands, which means the wall functions are far outside their range and the drag level is not trustworthy. Use the polar to compare layouts at the same mesh, or to see CL-alpha and induced-drag trends, and refine (`chord_elements`, `iterations`) or build a proper boundary layer mesh outside AVIDES before relying on absolute CD0. The solver is incompressible: above Mach 0.3 the result carries a warning and SU2 is the better tool. Fuselage, tail and nacelles are not modelled, and `iterations` is the iteration limit of each angle (the default 400 is often not enough for tight convergence; the tool notes when the residual targets were not reached).
+
+Licence: OpenFOAM is free software under the GNU General Public Licence v3 (the ESI/OpenCFD "OpenFOAM-vYYMM" releases and the OpenFOAM Foundation versions alike). AVIDES only starts it as a separate program and writes plain-text case files in its documented dictionary format; no OpenFOAM code is copied, linked or bundled, and it is not distributed with AVIDES.
+
+Verification: partly verified. Run for real with ESI OpenFOAM v2512 (`openfoam2512 2512.0-2` from `dl.openfoam.com`, GPL-3+ per its `/usr/share/doc/openfoam2512-common/copyright`) on the `class_light` example: Gmsh 4.12.1, three angles (0, 3, 6 degrees), `chord_elements = 8`, `farfield_chords = 5` (about 16 000 tetrahedra), 300 iterations. It ran end to end in about 3.5 minutes on one core and produced CL-alpha 0.088 per degree (CL 0.52 at 6 degrees), but the residual targets were not reached, y+ was far too high (average about 7700) and the fitted CD0 (0.030) and k1 (0.148) are screening values only. The Ubuntu 24.04 `openfoam` package (v1912) cannot be used: its function objects (and so `forceCoeffs`) abort with an `OSHA1stream` error, so the tool prefers an ESI install under `/usr/lib/openfoam/openfoamYYMM/platforms/*/bin` over `PATH`. Unit tests use a fake solver that writes the same `forceCoeffs` file layout, and `crates/acd-tools/tests/real_tools.rs` runs the real program when an ESI package install and Gmsh are present.
+
+Install on Ubuntu or Debian: add the ESI repository (`https://dl.openfoam.com/repos`, see openfoam.com/download/release-history) and `apt-get install openfoam2512`, plus `gmsh`. The tool starts `simpleFoam` itself with `WM_PROJECT_DIR` and `LD_LIBRARY_PATH` set, so you do not need to `source etc/bashrc`; on Windows or macOS OpenFOAM is not native (use WSL or a Linux machine). Settings:
+
+```toml
+[tools.openfoam]
+path = "/usr/lib/openfoam/openfoam2512/platforms/linux64GccDPInt32Opt/bin"   # folder or simpleFoam itself; blank: auto
+helper_path = "/usr/bin/gmsh"
+timeout_s = 7200
+[tools.cfd]
+alphas_deg = [0.0, 3.0, 6.0]
+iterations = 800
+chord_elements = 16
+```
+
+After a run the Tools tab card offers **Apply the fitted polar to the project** exactly as for SU2 (source text "OpenFOAM RANS CFD polar"), and `acd tools run openfoam` prints the `[aero_cfd]` block.
 
 ## NASA Aviary cross-check
 

@@ -121,6 +121,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | External tools: ASWING, DUST, MBDyn | {bdg-info}`partial` ASWING deck partly verified (no eigenvalue parser); DUST and MBDyn template decks only |
 | External tools: AVL and XFOIL (bundled in the Windows installer), OpenVSP | {bdg-info}`partial` OpenVSP script not yet run against the program |
 | External tool: SU2 with Gmsh (CFD polar and surrogate) | {bdg-info}`partial` mesh half verified |
+| External tool: OpenFOAM `simpleFoam` k-omega SST RANS polar (`acd tools run openfoam`) | {bdg-info}`partial` ran once on a coarse mesh; screening only, no boundary layer mesh (y+ far too high); see [External tools](../external-tools/index.md) |
 | External tool: NASA Aviary cross-check (`acd tools run aviary`) | {bdg-info}`partial` optional pip install; single-aisle jets only; see [External tools](../external-tools/index.md) |
 | External tool: pyNastran deck check (`acd tools run pynastran`) | {bdg-info}`partial` optional pip install; reads and re-writes the MYSTRAN deck, solves nothing; see [External tools](../external-tools/index.md) |
 | External tool: Code_Aster beam template (`acd tools run code_aster --deck-only`) | {bdg-warning}`template only` skeleton command file, never run; GPL, separate program |

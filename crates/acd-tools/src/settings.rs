@@ -64,13 +64,13 @@ impl Default for ToolConfig {
     }
 }
 
-/// CFD run options (used by the SU2 hook).
+/// CFD run options (used by the SU2 and OpenFOAM hooks).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct CfdOptions {
     /// Freestream Mach number. Zero: derive from the model's speed and altitude.
     pub mach: f64,
-    /// Angles of attack (deg) of the polar sweep; one SU2 run each (3 or more fit a polar).
+    /// Angles of attack (deg) of the polar sweep; one solver run each (3 or more fit a polar).
     pub alphas_deg: Vec<f64>,
     /// Maximum solver iterations per angle of attack.
     pub iterations: u32,
@@ -211,6 +211,7 @@ pub struct ToolSettings {
     pub mystran: ToolConfig,
     pub calculix: ToolConfig,
     pub su2: ToolConfig,
+    pub openfoam: ToolConfig,
     pub avl: ToolConfig,
     pub xfoil: ToolConfig,
     pub openvsp: ToolConfig,
@@ -244,6 +245,7 @@ impl ToolSettings {
             ToolId::Mystran => &self.mystran,
             ToolId::Calculix => &self.calculix,
             ToolId::Su2 => &self.su2,
+            ToolId::Openfoam => &self.openfoam,
             ToolId::Avl => &self.avl,
             ToolId::Xfoil => &self.xfoil,
             ToolId::Openvsp => &self.openvsp,
@@ -265,6 +267,7 @@ impl ToolSettings {
             ToolId::Mystran => &mut self.mystran,
             ToolId::Calculix => &mut self.calculix,
             ToolId::Su2 => &mut self.su2,
+            ToolId::Openfoam => &mut self.openfoam,
             ToolId::Avl => &mut self.avl,
             ToolId::Xfoil => &mut self.xfoil,
             ToolId::Openvsp => &mut self.openvsp,
