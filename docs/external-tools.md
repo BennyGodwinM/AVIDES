@@ -55,6 +55,7 @@ material come from `[tools.inputs]` because the sizing project has no such data.
 | CCBlade | Python with `pip install wisdem` | `ccblade_case.json` (blade stations, points, polar tables from the AVIDES polar) and `ccblade_run.py`; comparison CSV | Partial |
 | TiGL, TiXI | Python of a conda environment with `tigl3` and `tixi3` (`-c dlr-sc`) | the CPACS file of the airframe (`airframe.cpacs.xml`), `tigl_run.py`; exact STEP and IGES and a comparison CSV | Partial |
 | CadQuery | Python with `pip install cadquery` | `cadquery_case.json` (airfoil section outlines and body stations laid out like `acd oml`) and `cadquery_run.py`; solids as STEP and STL, comparison CSV | Partial |
+| FLOWUnsteady | `julia` (the package is checked with `Base.find_package`) | skeleton `flowunsteady_case.jl` for a tiltrotor or eVTOL wing with its rotors (needs `[oml.rotorcraft]`); never run | Template only |
 | QBlade | `QBlade` (GPL, separate program) | detection only, no deck | Not run |
 | DUST | `dust_pre` and `dust` in one directory | skeleton `dust_pre.in`, `dust.in` | Template only |
 | MBDyn | `mbdyn` | skeleton with the `begin: data;` block | Template only |

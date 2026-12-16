@@ -8,6 +8,7 @@ pub mod calculix;
 pub mod ccblade;
 pub mod code_aster;
 pub mod dust;
+pub mod flowunsteady;
 pub mod mbdyn;
 pub mod mystran;
 pub mod openvsp;

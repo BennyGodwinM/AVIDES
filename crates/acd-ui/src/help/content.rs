@@ -1611,7 +1611,7 @@ pub const TOPICS: &[Topic] = &[
         effect: "Each run writes an input deck into its own work directory, runs the executable, and parses what it can. Results contain only what the tool really provides. Span, area and masses come from the optimal design point; aspect ratio, taper, sweep and material come from [tools.inputs].",
         pitfalls: "You point the app at your own installs. Check results against your own hand calculation before relying on them.",
         source: "docs/external-tools.md.",
-        related: &["tools.verified", "tools.aviary", "tools.pynastran", "tools.code_aster", "tools.ccblade", "tools.tigl", "tools.cadquery", "report.export"],
+        related: &["tools.verified", "tools.aviary", "tools.pynastran", "tools.code_aster", "tools.ccblade", "tools.tigl", "tools.cadquery", "tools.flowunsteady", "report.export"],
         doc: ET,
         ..E
     },
@@ -1759,9 +1759,20 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "tools.flowunsteady",
+        title: "FLOWUnsteady: rotor-on-wing script (template only)",
+        summary: "Writes a Julia script skeleton for FLOWUnsteady (BYU FlowLab, MIT licence, version 3.4.0), the unsteady vortex-lattice and vortex-particle code for rotor-on-wing interaction of tiltrotors and eVTOL. Wing span, chords, sweep, dihedral, rotor radius, blade count, rpm, hub positions, speed and ISA conditions come from the project's [oml.rotorcraft] layout.",
+        effect: "The Tools tab card detects julia and whether the FLOWUnsteady package is installed (acd tools detect). Use acd tools run flowunsteady project.toml --deck-only DIR to write flowunsteady_case.jl. The calls are copied from FLOWUnsteady's examples/blownwing/blownwing.jl; blade file, pitch and the wing airfoil polar are marked @@FILL@@.",
+        pitfalls: "Template only: the script was never run (no Julia was available), the run button is refused while any @@FILL@@ remains, and no result is claimed. Solver settings are the example's mid-low fidelity values, not converged for your aircraft. The package is not in the Julia General registry (install from the byuflowlab GitHub URLs). Hover-to-cruise tilting is not written (see its examples/vahana). Needs a project with [oml.rotorcraft] and a tilt group.",
+        source: "github.com/byuflowlab/FLOWUnsteady LICENSE (MIT), Project.toml (3.4.0), examples/blownwing/blownwing.jl; docs/external-tools/index.md.",
+        related: &["tools.analysis", "tools.verified"],
+        doc: "external-tools/index.md",
+        ..E
+    },
+    Topic {
         key: "tools.verified",
         title: "Verified versus template tools",
-        summary: "CalculiX and MYSTRAN run a real beam model and SU2 a CFD wing polar (all partly verified); ASWING writes a partly verified wing deck (you supply its commands); DUST and MBDyn write skeleton decks only.",
+        summary: "CalculiX and MYSTRAN run a real beam model and SU2 a CFD wing polar (all partly verified); ASWING writes a partly verified wing deck (you supply its commands); DUST, MBDyn and FLOWUnsteady write skeleton decks only.",
         effect: "CalculiX gives tip deflection and peak von Mises stress, MYSTRAN tip deflection. ASWING (partly verified deck), DUST and MBDyn need your commands or a completed deck, and flutter, divergence, CL and CD come only from your scan rules.",
         pitfalls: "Partial verification is not full validation.",
         source: "docs/external-tools.md, table of tools.",

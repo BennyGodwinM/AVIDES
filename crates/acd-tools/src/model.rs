@@ -73,6 +73,10 @@ pub struct AircraftModel {
     /// (`acd_oml::export::cadquery::cad_case`), `None` otherwise.
     #[serde(default)]
     pub cad: Option<crate::tools::cadquery::CadCase>,
+    /// The wing and its rotors for the FLOWUnsteady skeleton; set by the caller
+    /// (`acd_oml::export::flowunsteady::project_flowu_case`), `None` otherwise.
+    #[serde(default)]
+    pub flowunsteady: Option<crate::tools::flowunsteady::FlowuCase>,
 }
 
 /// What the AVIDES sizing says about the design mission, in SI units.
@@ -195,6 +199,7 @@ impl AircraftModel {
             propeller: None,
             geometry: None,
             cad: None,
+            flowunsteady: None,
         })
     }
 

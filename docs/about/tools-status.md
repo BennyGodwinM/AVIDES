@@ -18,6 +18,7 @@ Each tool has a timeout (`timeout_s`, default 600 s) and can be cancelled; a fai
 | CCBlade (in `wisdem`) | No | Yes (`pip install wisdem`, large) | Apache-2.0 (wisdem 4.3.0); not redistributed | Partly verified (ran against wisdem 4.3.0 on one propeller; static point differs by 26 percent in thrust) |
 | TiGL, TiXI | No | Yes (conda, `-c dlr-sc`, several hundred MB) | Apache-2.0 both (tigl3 3.5.0, tixi3 3.3.2); not redistributed | Partly verified (ran against TiGL 3.5.0 on one airframe; areas within 0.01 percent) |
 | CadQuery (OpenCASCADE bindings) | No | Yes (`pip install cadquery`, about 1.7 GB in a venv with its dependencies) | CadQuery Apache-2.0 (2.8.0); OpenCASCADE LGPL-2.1 with the Open CASCADE exception (7.9.3 in cadquery-ocp); not redistributed | Partly verified (ran against CadQuery 2.8.0 on three airframes; areas within 0.03 percent, volumes within 0.1 percent for lofted parts) |
+| FLOWUnsteady (Julia package) | No | Yes (Julia plus a GitHub-URL install of the package and its dependencies; not in the General registry) | MIT (version 3.4.0, repository `LICENSE`); separate program, not redistributed | Template script only (never run; no Julia in this build) |
 | QBlade | No | Yes | GPL (Community Edition, GPLv2 per its SourceForge page); separate program, not redistributed | Detection only (never run) |
 | Python, OpenMDAO | Bundled (optional feature) | Or any Python 3 with `python/requirements.txt` | Permissive licences | Verified in CI |
 
