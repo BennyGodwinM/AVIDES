@@ -129,6 +129,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | External tool: TiGL and TiXI exact STEP and IGES (`acd tools run tigl`) | {bdg-info}`partial` optional conda install (`-c dlr-sc`); one airframe run; see [External tools](../external-tools/index.md) |
 | External tool: CadQuery B-rep solids and STEP (`acd tools run cadquery`) | {bdg-info}`partial` optional `pip install cadquery`; three airframes run; see [External tools](../external-tools/index.md) |
 | External tool: FLOWUnsteady rotor-on-wing script (`acd tools run flowunsteady --deck-only`) | {bdg-warning}`template only` Julia script skeleton; never run, no Julia in the build; see [External tools](../external-tools/index.md) |
+| External tool: RCAIDE conceptual-design mission cross-check (`acd tools run rcaide`) | {bdg-info}`partial` optional `pip install RCAIDE_LEADS` (AGPL-3.0, separate program); one jet run; see [External tools](../external-tools/index.md) |
 | External tool: QBlade (GPL) | {bdg-warning}`detect only` separate program, never run |
 | Auto-update from GitHub Releases (`acd update`, UI check at startup) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |

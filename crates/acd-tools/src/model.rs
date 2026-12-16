@@ -100,6 +100,9 @@ pub struct MissionSummary {
     pub fuel_mass_kg: f64,
     pub payload_mass_kg: f64,
     pub propeller: bool,
+    /// Lift-to-drag ratio the sizing uses in its longest cruise segment.
+    #[serde(default)]
+    pub cruise_ld: Option<f64>,
     /// Sea-level static shaft power of the whole installation (W); `Some` for propeller
     /// projects only.
     pub power_w: Option<f64>,
@@ -239,10 +242,11 @@ impl AircraftModel {
             .design
             .as_ref()
             .ok_or_else(|| ToolError::Model("the project has no feasible design point".into()))?;
-        let (mut range, mut time, mut best) = (0.0, 0.0, None::<(f64, f64, f64)>);
+        let (mut range, mut time, mut best) = (0.0, 0.0, None::<(f64, f64, f64, String)>);
         let mut any = false;
         for seg in &project.mission {
             if let Segment::Cruise {
+                name,
                 range: r,
                 altitude,
                 mach,
@@ -259,8 +263,8 @@ impl AircraftModel {
                 any = true;
                 range += r.0;
                 time += r.0 / v;
-                if best.is_none_or(|b| r.0 > b.0) {
-                    best = Some((r.0, altitude.0, mach));
+                if best.as_ref().is_none_or(|b| r.0 > b.0) {
+                    best = Some((r.0, altitude.0, mach, name.clone()));
                 }
             }
         }
@@ -269,12 +273,20 @@ impl AircraftModel {
             empty_mass_kg: d.sized.empty,
             thrust_n: (!propeller).then_some(d.installed),
             range_m: any.then_some(range),
-            cruise_altitude_m: best.map(|b| b.1),
-            cruise_mach: best.map(|b| b.2),
+            cruise_altitude_m: best.as_ref().map(|b| b.1),
+            cruise_mach: best.as_ref().map(|b| b.2),
             cruise_time_s: any.then_some(time),
             fuel_mass_kg: d.sized.fuel,
             payload_mass_kg: d.sized.payload,
             propeller,
+            cruise_ld: best.as_ref().and_then(|b| {
+                d.sized
+                    .mission
+                    .segments
+                    .iter()
+                    .find(|x| x.name == b.3)
+                    .and_then(|x| x.l_over_d)
+            }),
             power_w: propeller.then_some(d.installed),
         });
         Ok(m)

@@ -1611,7 +1611,7 @@ pub const TOPICS: &[Topic] = &[
         effect: "Each run writes an input deck into its own work directory, runs the executable, and parses what it can. Results contain only what the tool really provides. Span, area and masses come from the optimal design point; aspect ratio, taper, sweep and material come from [tools.inputs].",
         pitfalls: "You point the app at your own installs. Check results against your own hand calculation before relying on them.",
         source: "docs/external-tools.md.",
-        related: &["tools.verified", "tools.aviary", "tools.pynastran", "tools.code_aster", "tools.ccblade", "tools.tigl", "tools.cadquery", "tools.flowunsteady", "tools.openfoam", "report.export"],
+        related: &["tools.verified", "tools.aviary", "tools.pynastran", "tools.code_aster", "tools.ccblade", "tools.tigl", "tools.rcaide", "tools.cadquery", "tools.flowunsteady", "tools.openfoam", "report.export"],
         doc: ET,
         ..E
     },
@@ -1767,6 +1767,17 @@ pub const TOPICS: &[Topic] = &[
         source: "docs/external-tools.md, SU2 CFD polar.",
         related: &["tools.verified", "tools.analysis", "tools.openfoam"],
         doc: ET,
+        ..E
+    },
+    Topic {
+        key: "tools.rcaide",
+        title: "RCAIDE cross-check (formerly SUAVE)",
+        summary: "Flies the sized jet through RCAIDE (LEADS group, pip install RCAIDE_LEADS, AGPL-3.0; SUAVE was MIT) and compares empty weight, fuel burn, fuel room at the takeoff mass, range, cruise L/D and block time with the AVIDES design.",
+        effect: "Run the RCAIDE card in the Tools tab (or acd tools run rcaide project.toml, about six minutes). AVIDES maps takeoff mass, payload, wing area, aspect ratio, taper, sweep, tail areas, thrust, Mach, altitude and range to a minimal RCAIDE vehicle built like RCAIDE's own 737-800 tutorial, and RCAIDE's FLOPS weights, vortex-lattice surrogate and mission solver do the rest. The work directory gets rcaide_case.json, rcaide_run.py, rcaide_results.json and rcaide_comparison.csv.",
+        pitfalls: "RCAIDE does not size: the takeoff mass is yours, and RCAIDE's own empty weight may not close with it (a negative Fuel at MTOW row says so). The fuselage, engine cycle, systems and segment speeds are RCAIDE's tutorial values, so empty weight is a trend check. Set a realistic [tools.inputs] sweep and aspect ratio. Jets only. AGPL: AVIDES only runs your install as a separate program. One aircraft was run.",
+        source: "RCAIDE_LEADS 1.5.0 (github.com/leadsgroup/RCAIDE_LEADS, AGPL-3.0), Tutorials/Simulation_Turbofan_Transonic_Aircraft_5000nmi_Mission/Boeing_737_800.py; docs/external-tools/index.md.",
+        related: &["tools.analysis", "tools.verified", "tools.aviary"],
+        doc: "external-tools/index.md",
         ..E
     },
     Topic {

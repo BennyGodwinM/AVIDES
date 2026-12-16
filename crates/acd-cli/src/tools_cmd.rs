@@ -23,7 +23,7 @@ enum ToolsCmd {
     },
     /// Size the project, build the tool's input deck and run it.
     Run {
-        /// aswing, dust, mbdyn, mystran, calculix, su2, openfoam, avl, xfoil, openvsp, aviary, pynastran, code_aster, ccblade, tigl, cadquery or flowunsteady (qblade is detection only)
+        /// aswing, dust, mbdyn, mystran, calculix, su2, openfoam, avl, xfoil, openvsp, aviary, pynastran, code_aster, ccblade, tigl, cadquery, flowunsteady or rcaide (qblade is detection only)
         tool: String,
         project: PathBuf,
         /// Write the deck(s) into this directory and exit without running anything.
@@ -215,7 +215,12 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
                 res.elapsed_s,
                 res.workdir.display()
             );
-            if id == ToolId::Aviary {
+            if id == ToolId::Rcaide {
+                print!("\n{}\n", acd_tools::tools::rcaide::table_text(&res));
+                for n in &res.notes {
+                    println!("  note: {n}");
+                }
+            } else if id == ToolId::Aviary {
                 print!("\n{}\n", acd_tools::tools::aviary::table_text(&res));
                 for n in &res.notes {
                     println!("  note: {n}");

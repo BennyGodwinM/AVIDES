@@ -615,6 +615,7 @@ mod tests {
             fuel_mass_kg: 16_000.0,
             payload_mass_kg: 15_000.0,
             propeller: false,
+            cruise_ld: None,
             power_w: None,
         });
         m

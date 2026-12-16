@@ -172,6 +172,7 @@ fn title(id: ToolId) -> &'static str {
         ToolId::Tigl => "TiGL and TiXI (exact STEP and IGES)",
         ToolId::Cadquery => "CadQuery and OpenCASCADE (B-rep solids, STEP)",
         ToolId::Flowunsteady => "FLOWUnsteady (rotor-on-wing, Julia)",
+        ToolId::Rcaide => "RCAIDE (mission cross-check, AGPL)",
     }
 }
 
@@ -714,6 +715,8 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
                         "python of the tigl3 conda env (blank: search PATH)".to_string()
                     } else if id == ToolId::Flowunsteady {
                         "julia executable or folder (blank: search PATH)".to_string()
+                    } else if id == ToolId::Rcaide {
+                        "python with RCAIDE_LEADS installed (blank: search PATH)".to_string()
                     } else if id == ToolId::Cadquery {
                         "python with cadquery installed (blank: search PATH)".to_string()
                     } else {

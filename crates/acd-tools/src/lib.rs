@@ -53,10 +53,11 @@ pub enum ToolId {
     Tigl,
     Cadquery,
     Flowunsteady,
+    Rcaide,
 }
 
 impl ToolId {
-    pub const ALL: [ToolId; 18] = [
+    pub const ALL: [ToolId; 19] = [
         ToolId::Aswing,
         ToolId::Dust,
         ToolId::Mbdyn,
@@ -75,6 +76,7 @@ impl ToolId {
         ToolId::Tigl,
         ToolId::Cadquery,
         ToolId::Flowunsteady,
+        ToolId::Rcaide,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -96,6 +98,7 @@ impl ToolId {
             ToolId::Tigl => "tigl",
             ToolId::Cadquery => "cadquery",
             ToolId::Flowunsteady => "flowunsteady",
+            ToolId::Rcaide => "rcaide",
         }
     }
 }
@@ -128,8 +131,9 @@ impl FromStr for ToolId {
             "tigl" | "tigl3" | "tixi" | "tixi3" => Ok(ToolId::Tigl),
             "cadquery" | "cad-query" | "opencascade" | "occt" | "ocp" => Ok(ToolId::Cadquery),
             "flowunsteady" | "flowunsteady.jl" | "flowu" => Ok(ToolId::Flowunsteady),
+            "rcaide" | "rcaide_leads" | "suave" => Ok(ToolId::Rcaide),
             _ => Err(format!(
-                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix, su2, openfoam, avl, xfoil, openvsp, aviary, pynastran, code_aster, ccblade, qblade, tigl, cadquery, flowunsteady)"
+                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix, su2, openfoam, avl, xfoil, openvsp, aviary, pynastran, code_aster, ccblade, qblade, tigl, cadquery, flowunsteady, rcaide)"
             )),
         }
     }
@@ -156,6 +160,7 @@ pub fn tool_for(id: ToolId) -> Box<dyn Tool> {
         ToolId::Tigl => Box::new(tools::tigl::Tigl),
         ToolId::Cadquery => Box::new(tools::cadquery::Cadquery),
         ToolId::Flowunsteady => Box::new(tools::flowunsteady::Flowunsteady),
+        ToolId::Rcaide => Box::new(tools::rcaide::Rcaide),
     }
 }
 

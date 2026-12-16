@@ -57,6 +57,7 @@ material come from `[tools.inputs]` because the sizing project has no such data.
 | CadQuery | Python with `pip install cadquery` | `cadquery_case.json` (airfoil section outlines and body stations laid out like `acd oml`) and `cadquery_run.py`; solids as STEP and STL, comparison CSV | Partial |
 | FLOWUnsteady | `julia` (the package is checked with `Base.find_package`) | skeleton `flowunsteady_case.jl` for a tiltrotor or eVTOL wing with its rotors (needs `[oml.rotorcraft]`); never run | Template only |
 | OpenFOAM | `simpleFoam` from an ESI package install (GPL-3, separate program) and `gmsh` | the SU2 half wing meshed to `wing.msh`, one `case_a<angle>/` per angle for `simpleFoam` (k-omega SST, wall functions), `forceCoeffs` read back into the `[aero_cfd]` polar; screening only, the Gmsh mesh has no boundary layer | Partial |
+| RCAIDE | Python with `pip install RCAIDE_LEADS` (AGPL-3.0) | `rcaide_case.json` (the sized jet) and `rcaide_run.py`; RCAIDE's own weights, aerodynamics and mission; comparison CSV | Partial |
 | QBlade | `QBlade` (GPL, separate program) | detection only, no deck | Not run |
 | DUST | `dust_pre` and `dust` in one directory | skeleton `dust_pre.in`, `dust.in` | Template only |
 | MBDyn | `mbdyn` | skeleton with the `begin: data;` block | Template only |
