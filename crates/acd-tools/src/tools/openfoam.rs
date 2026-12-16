@@ -696,8 +696,10 @@ mod tests {
                 .any(|(k, v)| k == "WM_PROJECT_DIR" && v == &root.display().to_string()));
         }
         let ld = &env.iter().find(|(k, _)| k == "LD_LIBRARY_PATH").unwrap().1;
+        // Windows joins with backslashes: compare with one separator
         assert!(
-            ld.contains("platforms/linux64GccDPInt32Opt/lib/sys-openmpi"),
+            ld.replace('\\', "/")
+                .contains("platforms/linux64GccDPInt32Opt/lib/sys-openmpi"),
             "{ld}"
         );
         // a plain /usr/bin style install without lib/libOpenFOAM.so sets no library path
