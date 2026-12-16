@@ -126,6 +126,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | External tool: Code_Aster beam template (`acd tools run code_aster --deck-only`) | {bdg-warning}`template only` skeleton command file, never run; GPL, separate program |
 | External tool: CCBlade propeller cross-check (`acd tools run ccblade`) | {bdg-info}`partial` optional `pip install wisdem`; one propeller and the parametric polar run; static point differs by 26 percent in thrust; see [External tools](../external-tools/index.md) |
 | External tool: TiGL and TiXI exact STEP and IGES (`acd tools run tigl`) | {bdg-info}`partial` optional conda install (`-c dlr-sc`); one airframe run; see [External tools](../external-tools/index.md) |
+| External tool: CadQuery B-rep solids and STEP (`acd tools run cadquery`) | {bdg-info}`partial` optional `pip install cadquery`; three airframes run; see [External tools](../external-tools/index.md) |
 | External tool: QBlade (GPL) | {bdg-warning}`detect only` separate program, never run |
 | Auto-update from GitHub Releases (`acd update`, UI check at startup) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |

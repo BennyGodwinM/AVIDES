@@ -50,10 +50,11 @@ pub enum ToolId {
     Ccblade,
     Qblade,
     Tigl,
+    Cadquery,
 }
 
 impl ToolId {
-    pub const ALL: [ToolId; 15] = [
+    pub const ALL: [ToolId; 16] = [
         ToolId::Aswing,
         ToolId::Dust,
         ToolId::Mbdyn,
@@ -69,6 +70,7 @@ impl ToolId {
         ToolId::Ccblade,
         ToolId::Qblade,
         ToolId::Tigl,
+        ToolId::Cadquery,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -87,6 +89,7 @@ impl ToolId {
             ToolId::Ccblade => "ccblade",
             ToolId::Qblade => "qblade",
             ToolId::Tigl => "tigl",
+            ToolId::Cadquery => "cadquery",
         }
     }
 }
@@ -116,8 +119,9 @@ impl FromStr for ToolId {
             "ccblade" | "cc-blade" | "wisdem" => Ok(ToolId::Ccblade),
             "qblade" => Ok(ToolId::Qblade),
             "tigl" | "tigl3" | "tixi" | "tixi3" => Ok(ToolId::Tigl),
+            "cadquery" | "cad-query" | "opencascade" | "occt" | "ocp" => Ok(ToolId::Cadquery),
             _ => Err(format!(
-                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp, aviary, pynastran, code_aster, ccblade, qblade, tigl)"
+                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp, aviary, pynastran, code_aster, ccblade, qblade, tigl, cadquery)"
             )),
         }
     }
@@ -141,6 +145,7 @@ pub fn tool_for(id: ToolId) -> Box<dyn Tool> {
         ToolId::Ccblade => Box::new(tools::ccblade::Ccblade),
         ToolId::Qblade => Box::new(tools::qblade::Qblade),
         ToolId::Tigl => Box::new(tools::tigl::Tigl),
+        ToolId::Cadquery => Box::new(tools::cadquery::Cadquery),
     }
 }
 

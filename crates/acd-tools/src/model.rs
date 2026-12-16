@@ -69,6 +69,10 @@ pub struct AircraftModel {
     /// caller (`acd_oml::export::cpacs::geometry_case`), `None` otherwise.
     #[serde(default)]
     pub geometry: Option<crate::tools::tigl::GeometryCase>,
+    /// The airframe section outlines for the CadQuery solids; set by the caller
+    /// (`acd_oml::export::cadquery::cad_case`), `None` otherwise.
+    #[serde(default)]
+    pub cad: Option<crate::tools::cadquery::CadCase>,
 }
 
 /// What the AVIDES sizing says about the design mission, in SI units.
@@ -190,6 +194,7 @@ impl AircraftModel {
             mission: None,
             propeller: None,
             geometry: None,
+            cad: None,
         })
     }
 

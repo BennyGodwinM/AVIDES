@@ -1079,3 +1079,169 @@ fn tigl_missing_import_is_not_found() {
     .unwrap_err();
     assert!(matches!(e, ToolError::NotFound(ToolId::Tigl)));
 }
+
+fn cad_model() -> AircraftModel {
+    use acd_tools::tools::cadquery::{CadBody, CadCase, CadStation, CadSurface};
+    let mut m = model();
+    m.cad = Some(CadCase {
+        surfaces: vec![CadSurface {
+            name: "Wing".into(),
+            symmetric: true,
+            vertical: false,
+            cant: false,
+            area_m2: 20.0,
+            span_m: 12.0,
+            lofts: vec![vec![vec![[0.0, 0.0, 0.0]; 3]]],
+        }],
+        bodies: vec![CadBody {
+            name: "Fuselage".into(),
+            y: 0.0,
+            symmetric: false,
+            length_m: 10.0,
+            volume_m3: 12.0,
+            stations: vec![CadStation {
+                x: 0.0,
+                width: 1.0,
+                height: 1.0,
+                zc: 0.0,
+                n: 2.0,
+            }],
+        }],
+        extents_m: [10.0, 12.0, 2.0],
+    });
+    m
+}
+
+#[test]
+fn cadquery_needs_the_section_case() {
+    let e = tool_for(ToolId::Cadquery)
+        .build_deck(&model(), &ToolConfig::default())
+        .unwrap_err();
+    assert!(e.to_string().contains("sections"), "{e}");
+}
+
+#[test]
+fn cadquery_deck_has_case_and_script() {
+    let d = tool_for(ToolId::Cadquery)
+        .build_deck(&cad_model(), &ToolConfig::default())
+        .unwrap();
+    let names: Vec<_> = d.files.iter().map(|f| f.0.as_str()).collect();
+    assert_eq!(names, ["cadquery_case.json", "cadquery_run.py"]);
+    let case: serde_json::Value = serde_json::from_str(&d.files[0].1).unwrap();
+    assert_eq!(case["surfaces"][0]["name"], "Wing");
+    assert_eq!(case["ring_points"], 48);
+    assert!(d.files[1].1.contains("makeLoft") && d.files[1].1.contains("importStep"));
+}
+
+/// Flow test with a stand-in interpreter: detection by importing `cadquery`, the deck files, the
+/// step and the parsing of `cadquery_results.json` into the comparison (and a TiGL reference
+/// found next to the work directory). It does NOT run CadQuery;
+/// `crates/acd-oml/tests/cadquery_real.rs` does when it is installed.
+#[test]
+fn cadquery_flow_with_fake_python() {
+    let dir = scratch("cadquery");
+    let m = cad_model();
+    // a TiGL run of the same airframe (AVIDES numbers equal) and one of another airframe
+    let t = dir.join("acd-tigl-1-2-0");
+    std::fs::create_dir_all(&t).unwrap();
+    std::fs::write(
+        t.join("tigl_comparison.csv"),
+        "entity,quantity,unit,avides,tigl,difference,difference_percent\nWing,Planform area,m2,20.000000,20.100000,0.1,0.5\nWing,Volume,m3,,3.0,,\nFuselage,Volume,m3,12.0,12.1,0.1,0.8\n",
+    )
+    .unwrap();
+    let mut s = ToolSettings::default();
+    let json = r#"{"cadquery_version":"9.9.9","ocp_version":"7.7.7","components":[{"name":"Wing","kind":"surface","valid":true,"solids":1,"volume_m3":3.3,"area_m2":40.0,"bbox_m":[0,-6,0,2,6,1],"planform_area_m2":20.2,"span_m":12.0},{"name":"Fuselage","kind":"body","valid":true,"solids":1,"volume_m3":12.12,"area_m2":30.0,"bbox_m":[0,-1,-1,10,1,1],"length_m":10.0,"loft":"ruled"}],"component_volume_sum_m3":15.42,"union":{"valid":true,"solids":1,"volume_m3":15.0,"area_m2":60.0,"bbox_m":[0,-6,-1,10,6,1]},"union_single_valid_solid":true,"step_file":"cadquery_oml.step","stl_file":"cadquery_oml.stl","parts_step_file":"cadquery_parts.step","step_reopened":{"valid":true,"solids":1,"volume_m3":15.0,"area_m2":60.0,"bbox_m":[0,-6,-1,10,6,1]},"step_holds":"union solid"}"#;
+    let py = fake(
+        &dir,
+        "python3",
+        &format!(
+            r#"if [ "$1" = "-c" ]; then
+  case "$2" in "import cadquery") exit 0;; *) exit 5;; esac
+fi
+if [ "$1" = "-W" ] && [ "$2" = "ignore" ] && [ "$3" = "-c" ]; then echo "CadQuery 9.9.9, OCP 7.7.7"; exit 0; fi
+test "$1" = "-W" || exit 2
+test "$3" = cadquery_run.py || exit 3
+grep -q Wing cadquery_case.json || exit 4
+echo step > cadquery_oml.step; echo stl > cadquery_oml.stl; echo parts > cadquery_parts.step
+echo '{json}' > cadquery_results.json"#
+        ),
+    );
+    s.cadquery.path = Some(py);
+    s.cadquery.timeout_s = 20;
+    s.work_root = Some(dir.clone());
+    let d = detect(
+        &*tool_for(ToolId::Cadquery),
+        s.config(ToolId::Cadquery),
+        &[],
+        true,
+    );
+    assert!(d.found);
+    assert_eq!(d.version.as_deref(), Some("CadQuery 9.9.9, OCP 7.7.7"));
+    let r = run_blocking(ToolId::Cadquery, &m, &s, &AtomicBool::new(false), |_| {}).unwrap();
+    assert!((r.extra["cadquery_wing_area_m2"] - 20.2).abs() < 1e-9);
+    assert!((r.extra["avides_wing_area_m2"] - 20.0).abs() < 1e-9);
+    assert!((r.extra["cadquery_fuselage_volume_m3"] - 12.12).abs() < 1e-9);
+    assert!((r.extra["cadquery_union_volume_m3"] - 15.0).abs() < 1e-9);
+    assert_eq!(r.extra["union_single_valid_solid"], 1.0);
+    // the bounding box is compared with the extents of the sections
+    assert!((r.extra["avides_union_bbox_span_m"] - 12.0).abs() < 1e-9);
+    // no AVIDES wing volume exists, so nothing is claimed for it
+    assert!(!r.extra.contains_key("avides_wing_volume_m3"));
+    let csv = std::fs::read_to_string(r.workdir.join("cadquery_comparison.csv")).unwrap();
+    assert!(csv.starts_with(
+        "entity,quantity,unit,avides,cadquery,difference,difference_percent,tigl,tigl_vs_cadquery_percent\n"
+    ));
+    // 20.2 against AVIDES 20.0 is +1 percent, against TiGL 20.1 it is +0.50 percent
+    assert!(
+        csv.contains("Wing,Planform area,m2,20.000000,20.200000,0.200000,1.00,20.100000,0.50\n"),
+        "{csv}"
+    );
+    assert!(
+        csv.contains("Wing,Volume,m3,,3.300000,,,3.000000,10.00\n"),
+        "{csv}"
+    );
+    let t = acd_tools::tools::cadquery::table_text(&r);
+    assert!(
+        t.contains("CadQuery") && t.contains("TiGL") && t.contains("+1.00"),
+        "{t}"
+    );
+    assert!(r.workdir.join("cadquery_oml.step").exists());
+    assert!(r.artifacts.iter().any(|a| a.ends_with("cadquery_oml.stl")));
+    assert!(r.notes.iter().any(|n| n.contains("Apache-2.0")));
+    assert!(r.notes.iter().any(|n| n.contains("one valid solid")));
+    assert!(r.notes.iter().any(|n| n.contains("lofted ruled")));
+}
+
+#[test]
+fn cadquery_ignores_a_tigl_run_of_another_airframe() {
+    let dir = scratch("cadquery-other");
+    let t = dir.join("acd-tigl-1-2-0");
+    std::fs::create_dir_all(&t).unwrap();
+    std::fs::write(
+        t.join("tigl_comparison.csv"),
+        "entity,quantity,unit,avides,tigl,difference,difference_percent\nWing,Planform area,m2,23.1,23.1,0,0\n",
+    )
+    .unwrap();
+    let work = dir.join("acd-cadquery-1-2-0");
+    std::fs::create_dir_all(&work).unwrap();
+    let c = cad_model().cad.unwrap();
+    assert!(acd_tools::tools::cadquery::find_tigl_reference(&work, &c).is_none());
+}
+
+#[test]
+fn cadquery_missing_import_is_not_found() {
+    let dir = scratch("cadquery-missing");
+    let py = fake(&dir, "python3", "exit 1");
+    let mut s = ToolSettings::default();
+    s.cadquery.path = Some(py);
+    s.work_root = Some(dir);
+    let e = run_blocking(
+        ToolId::Cadquery,
+        &cad_model(),
+        &s,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(matches!(e, ToolError::NotFound(ToolId::Cadquery)));
+}

@@ -1611,7 +1611,7 @@ pub const TOPICS: &[Topic] = &[
         effect: "Each run writes an input deck into its own work directory, runs the executable, and parses what it can. Results contain only what the tool really provides. Span, area and masses come from the optimal design point; aspect ratio, taper, sweep and material come from [tools.inputs].",
         pitfalls: "You point the app at your own installs. Check results against your own hand calculation before relying on them.",
         source: "docs/external-tools.md.",
-        related: &["tools.verified", "tools.aviary", "tools.pynastran", "tools.code_aster", "tools.ccblade", "tools.tigl", "report.export"],
+        related: &["tools.verified", "tools.aviary", "tools.pynastran", "tools.code_aster", "tools.ccblade", "tools.tigl", "tools.cadquery", "report.export"],
         doc: ET,
         ..E
     },
@@ -1666,7 +1666,18 @@ pub const TOPICS: &[Topic] = &[
         effect: "Run the TiGL card in the Tools tab (or acd tools run tigl project.toml). The work directory gets airframe.cpacs.xml, tigl_oml.step, tigl_oml.igs, tigl_results.json and tigl_comparison.csv. Wing and tail planform area and span, and fuselage length and volume, are listed with the AVIDES value and the difference; wetted area and wing volume are TiGL only.",
         pitfalls: "There are no tigl3 or tixi3 wheels on PyPI: point [tools.tigl] path at the python of a conda environment that has them. Rotors, propeller blades and landing gear are not in the CPACS file and so not in the STEP. The STEP is a set of faces, not solids. Only one airframe (class_light) was run through TiGL.",
         source: "TiGL 3.5.0 and TiXI 3.3.2, github.com/DLR-SC/tigl and github.com/DLR-SC/tixi (Apache-2.0); CPACS 3.x; docs/external-tools/index.md.",
-        related: &["tools.analysis", "tools.verified", "tools.ccblade"],
+        related: &["tools.analysis", "tools.verified", "tools.ccblade", "tools.cadquery"],
+        doc: "external-tools/index.md",
+        ..E
+    },
+    Topic {
+        key: "tools.cadquery",
+        title: "CadQuery and OpenCASCADE: B-rep solids",
+        summary: "Builds the airframe as proper solids with CadQuery (pip install cadquery; Apache-2.0, on OpenCASCADE, LGPL-2.1 with the Open CASCADE exception): wing and tails lofted through the airfoil sections with a closed trailing edge, the fuselage lofted through its stations, all fused into one solid when possible. Exports STEP (mm) and STL and compares volume, surface area, span and bounding box with AVIDES.",
+        effect: "Run the CadQuery card in the Tools tab (or acd tools run cadquery project.toml). The work directory gets cadquery_oml.step, cadquery_oml.stl, cadquery_parts.step (one named part per component), cadquery_results.json and cadquery_comparison.csv. The table lists each component's planform area, span, surface area and volume, whether the union is one valid solid, its volume and bounding box, and a TiGL column when a TiGL run of the same airframe sits next to the work directory.",
+        pitfalls: "Needs a Python that can import cadquery (set [tools.cadquery] path). Rotors, propeller blades and landing gear are not in the solids. Components overlap, so the union volume is less than the sum of the parts. A smooth fuselage loft through every station may not survive STEP as a valid solid; the hook then lofts through every second station or linearly and says so. Only class_light, layout_twin_boom and layout_box_wing were run.",
+        source: "CadQuery 2.8.0 with cadquery-ocp 7.9.3.1.1 (OpenCASCADE 7.9.3), github.com/CadQuery/cadquery; OCCT LGPL-2.1 with exception, github.com/Open-Cascade-SAS/OCCT; docs/external-tools/index.md.",
+        related: &["tools.analysis", "tools.verified", "tools.tigl"],
         doc: "external-tools/index.md",
         ..E
     },
