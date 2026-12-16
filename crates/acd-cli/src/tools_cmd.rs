@@ -23,7 +23,7 @@ enum ToolsCmd {
     },
     /// Size the project, build the tool's input deck and run it.
     Run {
-        /// aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp, aviary, pynastran, code_aster, ccblade, tigl, cadquery or flowunsteady (qblade is detection only)
+        /// aswing, dust, mbdyn, mystran, calculix, su2, openfoam, avl, xfoil, openvsp, aviary, pynastran, code_aster, ccblade, tigl, cadquery or flowunsteady (qblade is detection only)
         tool: String,
         project: PathBuf,
         /// Write the deck(s) into this directory and exit without running anything.

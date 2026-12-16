@@ -184,6 +184,7 @@ pub(crate) fn imports_module(python: &Path, module: &str) -> bool {
         cwd: std::env::temp_dir(),
         stdin: None,
         timeout: Duration::from_secs(60),
+        env: Vec::new(),
     };
     run_process(&spec, &AtomicBool::new(false), |_, _| {})
         .is_ok_and(|o| o.ending == Ending::Exited(Some(0)))

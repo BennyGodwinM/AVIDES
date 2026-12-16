@@ -11,6 +11,7 @@ pub mod dust;
 pub mod flowunsteady;
 pub mod mbdyn;
 pub mod mystran;
+pub mod openfoam;
 pub mod openvsp;
 pub mod pynastran;
 pub mod qblade;

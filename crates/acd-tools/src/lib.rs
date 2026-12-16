@@ -40,6 +40,7 @@ pub enum ToolId {
     Mystran,
     Calculix,
     Su2,
+    Openfoam,
     Avl,
     Xfoil,
     Openvsp,
@@ -55,13 +56,14 @@ pub enum ToolId {
 }
 
 impl ToolId {
-    pub const ALL: [ToolId; 17] = [
+    pub const ALL: [ToolId; 18] = [
         ToolId::Aswing,
         ToolId::Dust,
         ToolId::Mbdyn,
         ToolId::Mystran,
         ToolId::Calculix,
         ToolId::Su2,
+        ToolId::Openfoam,
         ToolId::Avl,
         ToolId::Xfoil,
         ToolId::Openvsp,
@@ -82,6 +84,7 @@ impl ToolId {
             ToolId::Mystran => "mystran",
             ToolId::Calculix => "calculix",
             ToolId::Su2 => "su2",
+            ToolId::Openfoam => "openfoam",
             ToolId::Avl => "avl",
             ToolId::Xfoil => "xfoil",
             ToolId::Openvsp => "openvsp",
@@ -113,6 +116,7 @@ impl FromStr for ToolId {
             "mystran" => Ok(ToolId::Mystran),
             "calculix" | "ccx" => Ok(ToolId::Calculix),
             "su2" | "su2_cfd" => Ok(ToolId::Su2),
+            "openfoam" | "simplefoam" => Ok(ToolId::Openfoam),
             "avl" => Ok(ToolId::Avl),
             "xfoil" => Ok(ToolId::Xfoil),
             "openvsp" | "vsp" | "vspscript" => Ok(ToolId::Openvsp),
@@ -125,7 +129,7 @@ impl FromStr for ToolId {
             "cadquery" | "cad-query" | "opencascade" | "occt" | "ocp" => Ok(ToolId::Cadquery),
             "flowunsteady" | "flowunsteady.jl" | "flowu" => Ok(ToolId::Flowunsteady),
             _ => Err(format!(
-                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp, aviary, pynastran, code_aster, ccblade, qblade, tigl, cadquery, flowunsteady)"
+                "unknown tool '{s}' (aswing, dust, mbdyn, mystran, calculix, su2, openfoam, avl, xfoil, openvsp, aviary, pynastran, code_aster, ccblade, qblade, tigl, cadquery, flowunsteady)"
             )),
         }
     }
@@ -140,6 +144,7 @@ pub fn tool_for(id: ToolId) -> Box<dyn Tool> {
         ToolId::Mystran => Box::new(tools::mystran::Mystran),
         ToolId::Calculix => Box::new(tools::calculix::Calculix),
         ToolId::Su2 => Box::new(tools::su2::Su2),
+        ToolId::Openfoam => Box::new(tools::openfoam::Openfoam),
         ToolId::Avl => Box::new(tools::avl::Avl),
         ToolId::Xfoil => Box::new(tools::xfoil::Xfoil),
         ToolId::Openvsp => Box::new(tools::openvsp::OpenVsp),
@@ -257,6 +262,7 @@ pub fn run_blocking(
             cwd: dir.clone(),
             stdin: step.stdin.clone(),
             timeout: remaining,
+            env: t.environment(&exe),
         };
         let out = runner::run_process(&spec, cancel, |s, l| {
             on_event(RunEvent::Log(s, l.to_string()))

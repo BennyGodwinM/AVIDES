@@ -69,7 +69,7 @@ pub struct State {
     deck_dir: String,
     selected: usize,
     autorun_pending: bool,
-    /// SU2 runs: apply the fitted polar to the project as soon as a run finishes.
+    /// SU2 and OpenFOAM runs: apply the fitted polar to the project as soon as a run finishes.
     apply_on_finish: bool,
     /// A CFD polar waiting for the app to store it in the project (taken by `take_cfd_polar`).
     cfd_polar: Option<acd_core::aero_cfd::AeroCfd>,
@@ -113,7 +113,7 @@ impl Default for State {
 // ---------------------------------------------------------------------------------------
 // Pure logic
 
-/// The fitted CFD polar of an SU2 result (`cd0` total and `k1`), when the run produced one.
+/// The fitted CFD polar of an SU2 or OpenFOAM result (`cd0` total and `k1`), when the run produced one.
 pub fn cfd_polar_from(r: &ToolResult) -> Option<acd_core::aero_cfd::AeroCfd> {
     let cd0 = *r.extra.get("cd0")?;
     let k1 = *r.extra.get("k1")?;
@@ -121,7 +121,15 @@ pub fn cfd_polar_from(r: &ToolResult) -> Option<acd_core::aero_cfd::AeroCfd> {
         cd0,
         k1,
         cl_alpha_per_deg: r.extra.get("cl_alpha_per_deg").copied(),
-        source: format!("SU2 CFD polar, {:.0} s run", r.elapsed_s),
+        source: format!(
+            "{} CFD polar, {:.0} s run",
+            if r.tool == ToolId::Openfoam {
+                "OpenFOAM RANS"
+            } else {
+                "SU2"
+            },
+            r.elapsed_s
+        ),
         surrogate: None,
     };
     c.validate().ok()?;
@@ -152,6 +160,7 @@ fn title(id: ToolId) -> &'static str {
         ToolId::Mystran => "MYSTRAN (NASTRAN-style FE)",
         ToolId::Calculix => "CalculiX (FE)",
         ToolId::Su2 => "SU2 (CFD, Gmsh mesh)",
+        ToolId::Openfoam => "OpenFOAM (RANS CFD, Gmsh mesh, screening)",
         ToolId::Avl => "AVL (vortex lattice, stability)",
         ToolId::Xfoil => "XFOIL (airfoil polar)",
         ToolId::Openvsp => "OpenVSP (geometry, wetted area)",
@@ -301,7 +310,9 @@ impl State {
                                 &mut j.log,
                                 format!("[done] finished in {:.1} s", res.elapsed_s),
                             );
-                            if e.tool == ToolId::Su2 && self.apply_on_finish {
+                            if matches!(e.tool, ToolId::Su2 | ToolId::Openfoam)
+                                && self.apply_on_finish
+                            {
                                 if let Some(c) = cfd_polar_from(&res) {
                                     self.cfd_polar = Some(c);
                                 }
@@ -422,7 +433,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     if crate::plat::WEB {
         ui.add_space(12.0);
         ui.heading("Analysis tools");
-        ui.label("SU2, AVL, XFOIL, OpenVSP, ASWING, DUST, MBDyn, MYSTRAN, CalculiX and the other external solvers are programs that run on your computer, so they are not available in the browser. Install the desktop app to use them.");
+        ui.label("SU2, OpenFOAM, AVL, XFOIL, OpenVSP, ASWING, DUST, MBDyn, MYSTRAN, CalculiX and the other external solvers are programs that run on your computer, so they are not available in the browser. Install the desktop app to use them.");
         ui.add_enabled(false, egui::Button::new("Run tool (desktop app only)"));
         return;
     }
@@ -452,7 +463,14 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         .default_height(200.0)
         .show_inside(ui, |ui| log_panel(state, ui));
     egui::CentralPanel::default().show_inside(ui, |ui| {
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+        let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]);
+        if let Some(y) = std::env::var("ACD_UI_SCROLL")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+        {
+            area = area.vertical_scroll_offset(y); // screenshot aid, as on the OpenMDAO tab
+        }
+        area.show(ui, |ui| {
             crate::tab_analysis::show(&mut state.analysis, ui, ctx);
             ui.separator();
             ui.horizontal(|ui| {
@@ -679,6 +697,14 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
                 ui.spinner();
             }
         });
+        if id == ToolId::Openfoam {
+            for line in [
+                "Screening only: steady RANS on the Gmsh tetrahedral mesh, which has no boundary layer.",
+                "Check the reported wing y+. Needs OpenFOAM (ESI, GPL-3, separate program) and Gmsh.",
+            ] {
+                ui.label(RichText::new(line).small().color(AMBER));
+            }
+        }
         ui.horizontal(|ui| {
             ui.label("Path override");
             let r = ui.add(
@@ -781,7 +807,7 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
             }
             None => {}
         }
-        if id == ToolId::Su2 {
+        if matches!(id, ToolId::Su2 | ToolId::Openfoam) {
             ui.horizontal(|ui| {
                 ui.checkbox(&mut state.apply_on_finish, "Apply the fitted polar to the project when a run finishes")
                     .on_hover_text("Stores CD0 and K1 as the project's [aero_cfd] section, which replaces the Aerodynamics values in every tab");
@@ -791,7 +817,7 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
                 };
                 if ui
                     .add_enabled(polar.is_some(), egui::Button::new("Apply to project now"))
-                    .on_disabled_hover_text("Run SU2 with 2 or more angles of attack first")
+                    .on_disabled_hover_text("Run this CFD tool with 2 or more angles of attack first")
                     .clicked()
                 {
                     state.cfd_polar = polar;

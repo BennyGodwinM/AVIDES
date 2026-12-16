@@ -215,3 +215,35 @@ fn ccblade_real_run() {
         }
     }
 }
+
+#[test]
+fn openfoam_real_run() {
+    // Needs an ESI OpenFOAM package install (the Ubuntu 24.04 `openfoam` 1912 package cannot run
+    // function objects) and Gmsh; skipped otherwise. A coarse mesh: screening numbers only.
+    if acd_tools::tools::openfoam::install_bin_dirs().is_empty()
+        || find_executable(&["gmsh"], None, &path_dirs()).1.is_none()
+    {
+        return;
+    }
+    let mut s = ToolSettings::default();
+    s.openfoam.timeout_s = 1500;
+    s.cfd.alphas_deg = vec![0.0, 4.0];
+    s.cfd.chord_elements = 6;
+    s.cfd.farfield_chords = 4.0;
+    s.cfd.iterations = 120;
+    let r = run_blocking(
+        ToolId::Openfoam,
+        &model(),
+        &s,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    let x = &r.extra;
+    assert!(x["cl_a4p00"] > x["cl_a0p00"] + 0.1, "{x:?}");
+    assert!(
+        x["cl_alpha_per_deg"] > 0.04 && x["cl_alpha_per_deg"] < 0.13,
+        "{x:?}"
+    );
+    assert!(x["cd_a0p00"] > 0.0 && x["y_plus_avg"] > 0.0, "{x:?}");
+}
