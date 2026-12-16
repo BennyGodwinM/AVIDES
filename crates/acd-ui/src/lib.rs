@@ -1291,21 +1291,27 @@ impl App {
                     {
                         self.sidebar_open = !self.sidebar_open;
                     }
-                    // Logo: accent tile with a constraint-curve glyph.
-                    let (r, _) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::hover());
-                    ui.painter().rect_filled(r, CornerRadius::same(6), p.accent);
-                    let g = r.shrink(5.0);
-                    let pts: Vec<Pos2> = (0..=10)
-                        .map(|i| {
-                            let t = i as f32 / 10.0;
-                            Pos2::new(
-                                g.left() + t * g.width(),
-                                g.bottom() - g.height() * (0.15 + 0.85 * (1.0 - t).powi(2)),
-                            )
-                        })
-                        .collect();
-                    ui.painter()
-                        .add(egui::Shape::line(pts, Stroke::new(1.8_f32, Color32::WHITE)));
+                    // Logo: the real app icon (Pareto front), uploaded once as a texture.
+                    let (r, _) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::hover());
+                    let tex = ui.ctx().data_mut(|d| {
+                        d.get_temp::<egui::TextureHandle>(egui::Id::new("avides_logo"))
+                    });
+                    let tex = tex.unwrap_or_else(|| {
+                        let img = egui::ColorImage::from_rgba_unmultiplied(
+                            [256, 256],
+                            include_bytes!("../../../assets/icons/icon-256.rgba"),
+                        );
+                        let h = ui.ctx().load_texture("avides_logo", img, Default::default());
+                        ui.ctx()
+                            .data_mut(|d| d.insert_temp(egui::Id::new("avides_logo"), h.clone()));
+                        h
+                    });
+                    ui.painter().image(
+                        tex.id(),
+                        r,
+                        egui::Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                        Color32::WHITE,
+                    );
                     if !compact {
                         ui.label(RichText::new("AVIDES").strong().size(15.0));
                         ui.add_space(6.0);
