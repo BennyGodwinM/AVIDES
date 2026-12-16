@@ -88,7 +88,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Solar and HALE energy balance (`[solar]`) | {bdg-info}`partial` report only; see [Solar](../workflow/solar.md) |
 | Vertical-lift tab in the app and blade-element rotor check (`acd vtol --bemt`) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
 | Learn tab (`acd learn`: textbook examples with live checks, guided tutorial) | {bdg-success}`available` |
-| Cloud sync (`acd sync`, self-hostable `acd-sync-server`) | {bdg-info}`partial` CLI only; no sign-in, client-side encryption or in-app settings yet; see [Cloud sync](../workflow/cloud-sync.md) |
+| Cloud sync (`acd sync`, self-hostable `acd-sync-server`) | {bdg-info}`partial` CLI and a desktop Sync settings page (not in the browser); no email sign-in or client-side encryption yet; see [Cloud sync](../workflow/cloud-sync.md) |
 | Airfoil generation, screening analysis and constrained CST design (`acd airfoil`) | {bdg-info}`partial` CLI only; screening-level accuracy; see [Airfoil](../airfoil.md) |
 | Surrogate models from run tables (`acd surrogate fit` and `predict`: RBF and Kriging, cross-validation, sampling) | {bdg-info}`partial` CLI only; see [Surrogates](../surrogate.md) |
 | Design checks as optimizer constraints (`[mdo.check_constraints]`: carrier, stability, solar) | {bdg-info}`partial` off by default; see [Design checks](../workflow/design-checks.md) |
