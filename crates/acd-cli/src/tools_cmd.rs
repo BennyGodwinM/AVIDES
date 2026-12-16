@@ -23,7 +23,7 @@ enum ToolsCmd {
     },
     /// Size the project, build the tool's input deck and run it.
     Run {
-        /// aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp, aviary, pynastran or code_aster
+        /// aswing, dust, mbdyn, mystran, calculix, su2, avl, xfoil, openvsp, aviary, pynastran, code_aster or ccblade (qblade is detection only)
         tool: String,
         project: PathBuf,
         /// Write the deck(s) into this directory and exit without running anything.
@@ -167,8 +167,13 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
             let p = Project::from_toml(&text).map_err(|e| e.to_string())?;
             let settings = ToolSettings::from_project_toml(&text).map_err(|e| e.to_string())?;
             let sol = solve(&p);
-            let model = AircraftModel::from_project(&p, &sol, &settings.inputs)
+            let mut model = AircraftModel::from_project(&p, &sol, &settings.inputs)
                 .map_err(|e| e.to_string())?;
+            if id == ToolId::Ccblade {
+                model
+                    .attach_propeller(&settings)
+                    .map_err(|e| e.to_string())?;
+            }
             if let Some(dir) = deck_only {
                 let deck = acd_tools::tool_for(id)
                     .build_deck_with(&model, settings.config(id), &settings.cfd)
@@ -201,6 +206,11 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
             );
             if id == ToolId::Aviary {
                 print!("\n{}\n", acd_tools::tools::aviary::table_text(&res));
+                for n in &res.notes {
+                    println!("  note: {n}");
+                }
+            } else if let (ToolId::Ccblade, Some(case)) = (id, &model.propeller) {
+                print!("\n{}\n", acd_tools::tools::ccblade::table_text(&res, case));
                 for n in &res.notes {
                     println!("  note: {n}");
                 }

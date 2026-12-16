@@ -4,12 +4,14 @@ pub mod aswing;
 pub mod aviary;
 pub mod avl;
 pub mod calculix;
+pub mod ccblade;
 pub mod code_aster;
 pub mod dust;
 pub mod mbdyn;
 pub mod mystran;
 pub mod openvsp;
 pub mod pynastran;
+pub mod qblade;
 pub mod su2;
 pub mod xfoil;
 

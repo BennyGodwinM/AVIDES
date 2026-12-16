@@ -175,3 +175,43 @@ fn pynastran_real_run() {
     assert_eq!(r.extra["checks_failed"], 0.0, "{:?}", r.notes);
     assert_eq!(r.extra["cards_grid"], (m.stations().len()) as f64);
 }
+
+/// Runs the real CCBlade (`pip install wisdem`, found like `acd tools detect` does) on the
+/// propeller of examples/class_light_ccblade.toml; returns early when no interpreter can import
+/// `wisdem.ccblade`. The blade is a fixed design and the same solver family, so CCBlade must agree
+/// with the AVIDES forward-flight points to within a few percent.
+#[test]
+fn ccblade_real_run() {
+    let s0 = ToolSettings::default();
+    let t = tool_for(ToolId::Ccblade);
+    if t.locate(s0.config(ToolId::Ccblade), &path_dirs())
+        .1
+        .is_none()
+    {
+        return;
+    }
+    let text = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/class_light_ccblade.toml"),
+    )
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = ToolSettings::from_project_toml(&text).unwrap();
+    let sol = acd_core::solve(&p);
+    let mut m = AircraftModel::from_project(&p, &sol, &s.inputs).unwrap();
+    m.attach_propeller(&s).unwrap();
+    let r = run_blocking(ToolId::Ccblade, &m, &s, &AtomicBool::new(false), |_| {}).unwrap();
+    let x = &r.extra;
+    for pt in ["design", "takeoff", "climb"] {
+        for q in ["thrust_n", "power_w", "eta"] {
+            let (a, b) = (
+                x[&format!("avides_{pt}_{q}")],
+                x[&format!("ccblade_{pt}_{q}")],
+            );
+            assert!(
+                (b / a - 1.0).abs() < 0.06,
+                "{pt} {q}: AVIDES {a} CCBlade {b}"
+            );
+        }
+    }
+}

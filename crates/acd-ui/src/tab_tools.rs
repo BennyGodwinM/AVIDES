@@ -158,6 +158,8 @@ fn title(id: ToolId) -> &'static str {
         ToolId::Aviary => "NASA Aviary (mission and weight cross-check)",
         ToolId::Pynastran => "pyNastran (reads the MYSTRAN deck)",
         ToolId::CodeAster => "Code_Aster (beam template, GPL)",
+        ToolId::Ccblade => "CCBlade (propeller blade-element cross-check)",
+        ToolId::Qblade => "QBlade (detection only, GPL)",
     }
 }
 
@@ -316,17 +318,31 @@ impl State {
         }
     }
 
-    fn build_model(&self, ctx: &Ctx) -> Result<AircraftModel, String> {
+    fn build_model(&self, ctx: &Ctx, id: ToolId) -> Result<AircraftModel, String> {
         let sol = ctx
             .solution
             .ok_or("The sizing solution is not ready yet.")?;
-        AircraftModel::from_project(ctx.project, sol, &self.settings.inputs)
-            .map_err(|e| e.to_string())
+        let mut m = AircraftModel::from_project(ctx.project, sol, &self.settings.inputs)
+            .map_err(|e| e.to_string())?;
+        if id == ToolId::Ccblade {
+            // the propeller of the project's [tools.propeller], designed and solved with acd-prop
+            let mut s = self.settings.clone();
+            if s.propeller.is_none() {
+                s.propeller = ctx
+                    .project
+                    .tools
+                    .clone()
+                    .and_then(|t| t.try_into::<ToolSettings>().ok())
+                    .and_then(|t| t.propeller);
+            }
+            m.attach_propeller(&s).map_err(|e| e.to_string())?;
+        }
+        Ok(m)
     }
 
     fn run(&mut self, id: ToolId, ctx: &Ctx) {
         let i = index(id);
-        let model = match self.build_model(ctx) {
+        let model = match self.build_model(ctx, id) {
             Ok(m) => m,
             Err(e) => {
                 self.jobs[i].message = e;
@@ -352,7 +368,7 @@ impl State {
     fn write_deck(&mut self, id: ToolId, ctx: &Ctx) {
         let i = index(id);
         let msg = (|| -> Result<String, String> {
-            let model = self.build_model(ctx)?;
+            let model = self.build_model(ctx, id)?;
             let settings = self.settings_with_paths();
             let deck = tool_for(id)
                 .build_deck_with(&model, settings.config(id), &settings.cfd)
@@ -587,7 +603,7 @@ fn inputs_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         }
     }
     ui.label(RichText::new("Run directories are created under the system temp folder.").small());
-    match state.build_model(ctx) {
+    match state.build_model(ctx, ToolId::Aswing) {
         Ok(m) => {
             ui.separator();
             ui.label(RichText::new("Derived geometry").strong());
@@ -658,8 +674,11 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
         let found = state.detection(id).is_some_and(|d| d.found);
         let running = state.jobs[i].running();
         ui.horizontal(|ui| {
-            let can_run = found && !running && ctx.solution.is_some();
-            let hover = if !found {
+            let can_run =
+                found && !running && ctx.solution.is_some() && id != ToolId::Qblade;
+            let hover = if id == ToolId::Qblade {
+                "QBlade is GPL software that runs as its own program; AVIDES only detects it."
+            } else if !found {
                 "The tool is not installed; set the path override or add it to PATH."
             } else {
                 "A run is in progress"
