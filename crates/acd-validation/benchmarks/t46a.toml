@@ -1,0 +1,129 @@
+# BENCHMARK: Fairchild Republic T-46A-class side-by-side jet trainer, redesigned from the USAF Next
+# Generation Trainer RFP requirements and the published ferry range (Nicolai and Carichner Vol. 2,
+# Case Study 8, Table CS8.1; figures and sources in crates/acd-validation/src/benchmark.rs).
+# No published MTOW, empty weight or fuel appears here; the two-crew payload is derived from them.
+# Technology factors (polar, mission fractions, structure mass per wing area and engine T/W) are the
+# class_trainer.toml defaults; the engine is a turbofan (the F109), so the high-bypass lapse and Raymer
+# Table 3.3 high-bypass SFC are used instead of the class turbojet. Not tuned to the aircraft.
+# The Raymer Table 3.1 jet-trainer empty weight was tried first and does not close at the 1160 nmi
+# ferry range (no payload is left); see the Benchmarks page. The class closure below is used instead.
+name = "Benchmark: T-46A-class jet trainer"
+units = "imperial"
+objective = "takeoff_weight"
+
+[aero]
+cd0 = 0.022                 # class default
+k1 = 0.075                  # class default (AR about 5-6, e = 0.8)
+cl_max_clean = 1.3          # class default
+cl_max_takeoff = 1.7        # class default
+cl_max_landing = 2.1        # class default
+delta_cd0_takeoff = 0.015   # class default flaps + gear
+
+[propulsion]
+kind = "high_bypass"        # turbofan (Garrett F109), Mattingly Eq. (2.52)
+throttle_ratio = 1.07
+
+[masses]
+payload = "228 kg"          # two crew with equipment: 503 lb = 7262 - 5562 - 1197 lb from Table CS8.1 (derived)
+fixed_fraction = 0.35       # class default
+wing_mass_per_area = 30.0   # class default kg/m2
+engine_specific = 5.5       # class default installed engine T/W
+fuel_reserve_factor = 1.10  # class default
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.9703           # Roskam Table 2.1 trainers: 0.990^3
+
+[[mission]]
+type = "fixed"
+name = "Climb"
+fraction = 0.980            # Roskam Table 2.1 trainers
+
+[[mission]]
+type = "cruise"
+name = "Ferry cruise, 1160 nmi"
+range = "1160 nmi"          # published T-46A ferry range, Table CS8.1
+altitude = "35000 ft"       # RFP cruise altitude
+mach = 0.52                 # 300 KTAS at 35000 ft (RFP cruise speed 300 KTAS)
+sfc = "0.5 1/h"            # Raymer Table 3.3 high-bypass turbofan, cruise
+
+[[mission]]
+type = "loiter"
+name = "Reserve loiter"
+endurance = "30 min"        # assumption, as the 737-800 case
+sfc = "0.4 1/h"            # Raymer Table 3.3 high-bypass turbofan, loiter
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing, shutdown"
+fraction = 0.9851           # Roskam Table 2.1 trainers: 0.990 x 0.995
+
+[[constraints]]
+name = "Field length 5000 ft (RFP critical field length, used as takeoff roll)"
+type = "takeoff_roll"
+altitude = "0 ft"
+distance = "5000 ft"
+beta = 1.0
+
+[[constraints]]
+name = "Landing 5000 ft (RFP normal landing distance, used as landing roll)"
+type = "landing_roll"
+altitude = "0 ft"
+distance = "5000 ft"
+decel_g = 0.3
+beta = 0.75
+
+[[constraints]]
+name = "Approach 100 kt (RFP 90-100 KIAS) = stall 77 kt"
+type = "stall"
+altitude = "0 ft"
+speed = "77 kt"
+beta = 0.75
+
+[[constraints]]
+name = "Cruise 300 KTAS at 25 kft (M0.50)"
+type = "cruise"
+altitude = "25000 ft"
+mach = 0.50
+beta = 0.9
+
+[[constraints]]
+name = "Rate of climb 2000 ft/min at 25 kft"
+type = "climb"
+altitude = "25000 ft"
+mach = 0.5
+rate = "2000 ft/min"
+beta = 0.9
+
+[[constraints]]
+name = "Sustained 2.5 g at 25 kft"
+type = "turn"
+altitude = "25000 ft"
+mach = 0.5
+n = 2.5
+beta = 0.9
+
+[[constraints]]
+name = "Cruise altitude 35 kft, 100 ft/min at M0.52"
+type = "climb"
+altitude = "35000 ft"
+mach = 0.52
+rate = "100 ft/min"
+beta = 0.7
+
+[sweep]
+ws_min = "30 psf"
+ws_max = "110 psf"
+n_ws = 400
+n_loading = 100
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+[stability]
+class = "jet_trainer"
+aspect_ratio = 5.5
+taper = 0.4
+sweep_quarter_deg = 15
+dihedral_deg = 2
+mach = 0.52
+cg_mac = 0.34
