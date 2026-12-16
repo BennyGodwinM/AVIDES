@@ -10,6 +10,7 @@ in the JSON is read back from the Aviary problem after it ran.
 import copy
 import importlib.metadata as md
 import json
+import math
 import sys
 
 import aviary.api as av
@@ -137,6 +138,12 @@ def main():
         "range_nmi": rng_out,
         "target_range_nmi": rng,
     }
+    bad = [k for k, v in res.items() if isinstance(v, float) and not math.isfinite(v)]
+    if bad:
+        # NaN is not valid JSON and is no result: say so instead of writing a table of NaN
+        print("AVIARY_FAILED: Aviary returned non-finite values for", ", ".join(bad))
+        print("AVIARY_LAST_ITERATE", repr(res))
+        return 3
     with open("aviary_results.json", "w") as f:
         json.dump(res, f, indent=2)
     print("AVIARY_RESULT", json.dumps(res))

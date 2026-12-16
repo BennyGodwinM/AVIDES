@@ -95,7 +95,7 @@ impl PropCase {
     ) -> Result<PropCase, ToolError> {
         let bad = |m: String| ToolError::Model(m);
         let table = s.propeller.as_ref().ok_or_else(|| {
-            bad("the CCBlade cross-check needs a [tools.propeller] table (the keys of an `acd prop` file: [design], [[points]], [airfoil]); see examples/turboprop_trainer_ccblade.toml".into())
+            bad("the CCBlade cross-check (and the Aviary cross-check of a propeller project) needs a [tools.propeller] table (the keys of an `acd prop` file: [design], [[points]], [airfoil]); see examples/class_light_ccblade.toml".into())
         })?;
         let text = toml::to_string(table).map_err(|e| bad(e.to_string()))?;
         let file = acd_prop::config::PropFile::from_toml(&text)

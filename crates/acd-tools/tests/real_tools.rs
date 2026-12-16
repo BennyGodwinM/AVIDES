@@ -148,6 +148,62 @@ fn aviary_real_run() {
     assert!(x["aviary_fuel_burn_kg"] > 0.0 && x["aviary_block_time_min"] > 200.0);
 }
 
+/// Runs the real Aviary turboprop mission (shipped `large_turboprop_freighter`, IPOPT through
+/// pyOptSparse) on examples/class_patrol_aviary.toml; returns early when no interpreter can import
+/// `aviary`, or when that interpreter has no pyOptSparse with IPOPT. Whether Aviary's optimizer
+/// converges is not asserted (the shipped mission is sensitive to the wing, payload and speed, see
+/// docs/external-tools/index.md); what is asserted is that the run produced every number, the
+/// comparison file and an honest note: the "did NOT converge" note appears exactly when the
+/// result says so.
+#[test]
+fn aviary_prop_real_run() {
+    let s0 = ToolSettings::default();
+    let t = tool_for(ToolId::Aviary);
+    let Some(py) = t.locate(s0.config(ToolId::Aviary), &path_dirs()).1 else {
+        return;
+    };
+    let ipopt = std::process::Command::new(&py)
+        .args(["-c", "from pyoptsparse import OPT; OPT('IPOPT')"])
+        .output()
+        .is_ok_and(|o| o.status.success());
+    if !ipopt {
+        return;
+    }
+    let text = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/class_patrol_aviary.toml"),
+    )
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = ToolSettings::from_project_toml(&text).unwrap();
+    let sol = acd_core::solve(&p);
+    let mut m = AircraftModel::from_project(&p, &sol, &s.inputs).unwrap();
+    m.attach_propeller(&s).unwrap();
+    let r = run_blocking(ToolId::Aviary, &m, &s, &AtomicBool::new(false), |_| {}).unwrap();
+    let x = &r.extra;
+    for k in [
+        "gross_mass_kg",
+        "empty_mass_kg",
+        "fuel_burn_kg",
+        "range_nmi",
+        "block_time_min",
+    ] {
+        assert!(x[&format!("aviary_{k}")] > 0.0, "{k}: {x:?}");
+        assert!(x[&format!("avides_{k}")] > 0.0, "{k}: {x:?}");
+    }
+    let csv = std::fs::read_to_string(r.workdir.join("aviary_comparison.csv")).unwrap();
+    let converged = csv.contains(",true,");
+    assert_eq!(
+        converged,
+        !r.notes.iter().any(|n| n.contains("did NOT converge")),
+        "{:?}",
+        r.notes
+    );
+    if converged {
+        assert!((x["aviary_range_nmi"] - 2_020.0).abs() < 25.0, "{x:?}");
+    }
+}
+
 /// Runs the real pyNastran (`pip install pyNastran`, found like `acd tools detect` does) on the
 /// deck the MYSTRAN tool writes for the class_transport preset; returns early when no
 /// interpreter can import it.

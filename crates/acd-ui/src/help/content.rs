@@ -1618,10 +1618,10 @@ pub const TOPICS: &[Topic] = &[
     Topic {
         key: "tools.aviary",
         title: "NASA Aviary cross-check",
-        summary: "Runs NASA's Aviary (Apache-2.0, pip install aviary) on the sized jet and compares gross weight, empty weight, fuel burn and block time with AVIDES.",
-        effect: "AVIDES overlays its wing area, aspect ratio, taper, sweep, thrust, payload, range, Mach and altitude on the aircraft file Aviary ships (a 169-passenger twin-engine jet) and runs Aviary's energy-state mission for that range. The table lists AVIDES, Aviary, the difference, and whether Aviary's optimizer converged; it is also written to aviary_comparison.csv in the work directory.",
-        pitfalls: "The fuselage, tails and systems stay those of Aviary's example, so Aviary's empty mass is a trend check, not a like-for-like weight. Set [tools.inputs] sweep_le_deg and aspect_ratio to realistic values (the default sweep is 0). Propeller projects are refused; two engines are assumed. Aviary's optimizer may not converge for an unusual aircraft; the table then says so.",
-        source: "NASA Aviary 1.0.1 (github.com/OpenMDAO/Aviary), shipped large_single_aisle_1_FLOPS.csv; docs/external-tools/index.md.",
+        summary: "Runs NASA's Aviary (Apache-2.0, pip install aviary) on the sized jet or turboprop and compares gross weight, empty weight, fuel burn and block time with AVIDES.",
+        effect: "AVIDES overlays its wing area, aspect ratio, taper, sweep, thrust, payload, range, Mach and altitude on the aircraft file Aviary ships (a 169-passenger twin-engine jet) and runs Aviary's energy-state mission for that range. The table lists AVIDES, Aviary, the difference, and whether Aviary's optimizer converged; it is also written to aviary_comparison.csv in the work directory. Propeller projects use Aviary's shipped turboprop freighter instead (shaft power, propeller diameter, blade count and rpm from [tools.propeller], wing loading, payload as cargo) and Aviary's two-degree-of-freedom mission.",
+        pitfalls: "The fuselage, tails and systems stay those of Aviary's example, so Aviary's empty mass is a trend check, not a like-for-like weight. Set [tools.inputs] sweep_le_deg and aspect_ratio to realistic values (the default sweep is 0). Jets assume two engines. A propeller project needs a [tools.propeller] table and pyOptSparse with IPOPT (Aviary's turboprop mission does not start with SciPy), and Aviary keeps its propeller map, engine deck, gearbox and fuselage. Aviary's shipped turboprop mission converges only near its own design point; when it does not, the table says so and its numbers are the last iterate.",
+        source: "NASA Aviary 1.0.1 (github.com/OpenMDAO/Aviary), shipped large_single_aisle_1_FLOPS.csv and large_turboprop_freighter_GASP.csv; docs/external-tools/index.md.",
         related: &["tools.analysis", "tools.verified"],
         doc: "external-tools/index.md",
         ..E

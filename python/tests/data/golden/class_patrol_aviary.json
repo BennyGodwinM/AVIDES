@@ -1,0 +1,487 @@
+{
+ "source": "class_patrol_aviary.toml",
+ "project": {
+  "aero": {
+   "cd0": 0.024,
+   "cl_max_clean": 1.5,
+   "cl_max_landing": 2.6,
+   "cl_max_takeoff": 2.1,
+   "delta_cd0_takeoff": 0.02,
+   "k1": 0.045,
+   "k2": 0.0
+  },
+  "aero_buildup": null,
+  "aero_cfd": null,
+  "constraints": [
+   {
+    "altitude": 0.0,
+    "beta": 1.0,
+    "cdr": 0.0,
+    "distance": 1371.6000000000001,
+    "liftoff_speed_factor": 1.2,
+    "mu": 0.04,
+    "name": "Takeoff 4500 ft (PLACEHOLDER)",
+    "rotation_time": 3.0,
+    "type": "takeoff_roll"
+   },
+   {
+    "altitude": 0.0,
+    "beta": 0.7,
+    "cdr": 0.0,
+    "decel_g": 0.25,
+    "distance": 1066.8,
+    "name": "Landing 3500 ft (PLACEHOLDER)",
+    "touchdown_speed_factor": 1.15,
+    "type": "landing_roll"
+   },
+   {
+    "altitude": 0.0,
+    "beta": 0.75,
+    "cdr": 0.0,
+    "name": "Stall 95 kt (PLACEHOLDER)",
+    "speed": 48.87222222222223,
+    "type": "stall"
+   },
+   {
+    "altitude": 6400.8,
+    "beta": 0.9,
+    "cdr": 0.0,
+    "mach": null,
+    "name": "Cruise 300 kt at 21 kft (PLACEHOLDER)",
+    "speed": 154.33333333333334,
+    "type": "cruise"
+   },
+   {
+    "altitude": 304.8,
+    "beta": 0.75,
+    "cdr": 0.004,
+    "mach": null,
+    "n": 1.5,
+    "name": "Low-level search 200 kt at 1000 ft, 2 g turn (PLACEHOLDER)",
+    "speed": 102.8888888888889,
+    "type": "turn"
+   },
+   {
+    "altitude": 0.0,
+    "beta": 1.0,
+    "cdr": 0.02,
+    "mach": null,
+    "name": "Initial climb 1800 ft/min (PLACEHOLDER)",
+    "rate": 9.144,
+    "speed": 72.02222222222223,
+    "type": "climb"
+   },
+   {
+    "altitude": 8534.4,
+    "beta": 0.75,
+    "cdr": 0.0,
+    "mach": null,
+    "name": "Service ceiling 28 kft (PLACEHOLDER)",
+    "rate": 0.508,
+    "speed": 102.8888888888889,
+    "type": "climb"
+   }
+  ],
+  "layout": {
+   "kind": "conventional",
+   "lift_system": "none"
+  },
+  "masses": {
+   "engine_specific": 450.0,
+   "fixed_fraction": 0.3,
+   "fuel_reserve_factor": 1.1,
+   "payload": 19400.0,
+   "wing_mass_per_area": 38.0
+  },
+  "method": "mattingly",
+  "mission": [
+   {
+    "fraction": 0.9752,
+    "name": "Start, taxi, takeoff",
+    "type": "fixed"
+   },
+   {
+    "fraction": 0.98,
+    "name": "Climb",
+    "type": "fixed"
+   },
+   {
+    "altitude": 6400.8,
+    "mach": null,
+    "name": "Transit to station",
+    "range": 1870520.0,
+    "sfc": 0.00013055555555555555,
+    "speed": 149.1888888888889,
+    "type": "cruise"
+   },
+   {
+    "endurance": 2700.0,
+    "name": "Reserve loiter",
+    "sfc": 8.61111111111111e-05,
+    "type": "loiter"
+   },
+   {
+    "altitude": 6400.8,
+    "mach": null,
+    "name": "Return",
+    "range": 1870520.0,
+    "sfc": 0.00013055555555555555,
+    "speed": 149.1888888888889,
+    "type": "cruise"
+   },
+   {
+    "fraction": 0.9821,
+    "name": "Descent, landing, shutdown",
+    "type": "fixed"
+   }
+  ],
+  "name": "Turboprop transport (patrol class preset) with Aviary cross-check inputs (generic placeholders)",
+  "objective": "takeoff_weight",
+  "propulsion": {
+   "eta": 0.8,
+   "kind": "propeller",
+   "lapse": "pressure_ratio"
+  },
+  "stability": {
+   "aileron_chord_ratio": 0.0,
+   "aileron_deflection_deg": 20.0,
+   "aileron_span_inner": 0.5,
+   "aileron_span_outer": 0.9,
+   "aspect_ratio": 10.0,
+   "cg_mac": 0.44,
+   "class": "twin_turboprop",
+   "dihedral_deg": 2.0,
+   "elevator_chord_ratio": 0.0,
+   "fuselage_diameter_m": 0.0,
+   "fuselage_length_m": 0.0,
+   "htail_aspect_ratio": 4.0,
+   "htail_volume": 0.0,
+   "mach": 0.3,
+   "rudder_chord_ratio": 0.0,
+   "sweep_quarter_deg": 0.0,
+   "tail_arm_fuselage_frac": 0.6,
+   "tail_control_span": 0.9,
+   "tail_efficiency": 0.9,
+   "tail_sweep_quarter_deg": 10.0,
+   "tail_taper": 0.5,
+   "taper": 0.45,
+   "vtail_aspect_ratio": 1.5,
+   "vtail_volume": 0.0,
+   "wing_ac_mac": 0.25
+  },
+  "sweep": {
+   "loading_max": null,
+   "n_loading": 100,
+   "n_ws": 400,
+   "ws_max": 5266.828487836942,
+   "ws_min": 1436.4077694100752
+  },
+  "tools": {
+   "aviary": {
+    "timeout_s": 1800
+   },
+   "inputs": {
+    "aspect_ratio": 10.078,
+    "sweep_le_deg": 1.79,
+    "taper": 0.52
+   },
+   "propeller": {
+    "constant_speed": true,
+    "design": {
+     "cl_design": 0.5,
+     "diameter": 5.2,
+     "hub_ratio": 0.2,
+     "n_blades": 4,
+     "point": {
+      "altitude_m": 6400.0,
+      "name": "design",
+      "rpm": 790.0,
+      "speed": 141.5
+     },
+     "power": 7000000.0
+    },
+    "points": [
+     {
+      "name": "takeoff",
+      "rpm": 790.0,
+      "speed": 60.0
+     }
+    ]
+   }
+  },
+  "units": "imperial",
+  "weight_model": {
+   "kind": "simple"
+  }
+ },
+ "design": {
+  "ws": 2925.905321839138,
+  "loading": 28.16558317848112,
+  "objective": 102968.10804205567,
+  "w0": 102968.10804205567,
+  "empty": 50449.57430863584,
+  "fuel": 33118.53373341983,
+  "active": [
+   "Cruise 300 kt at 21 kft (PLACEHOLDER)"
+  ]
+ },
+ "constraint_names": [
+  "Takeoff 4500 ft (PLACEHOLDER)",
+  "Cruise 300 kt at 21 kft (PLACEHOLDER)",
+  "Low-level search 200 kt at 1000 ft, 2 g turn (PLACEHOLDER)",
+  "Initial climb 1800 ft/min (PLACEHOLDER)",
+  "Service ceiling 28 kft (PLACEHOLDER)"
+ ],
+ "wing_loading_limits": [
+  [
+   "Landing 3500 ft (PLACEHOLDER)",
+   8998.27814844447
+  ],
+  [
+   "Stall 95 kt (PLACEHOLDER)",
+   2925.905321839138
+  ]
+ ],
+ "curve": [
+  {
+   "ws": 1436.4077694100752,
+   "required": 49.21944095455264,
+   "per_constraint": [
+    4.796006782807315,
+    49.21944095455264,
+    16.98122745252468,
+    21.3464603366748,
+    22.406792901742456
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1511.0693008601536,
+   "required": 47.04999594559675,
+   "per_constraint": [
+    5.038827459756519,
+    47.04999594559675,
+    16.30700086158434,
+    21.019126409815403,
+    21.883421822107064
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1585.7308323102318,
+   "required": 45.09751166506408,
+   "per_constraint": [
+    5.2855871899381635,
+    45.09751166506408,
+    15.7042204071524,
+    20.731305788949314,
+    21.434283877724116
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1660.3923637603102,
+   "required": 43.33272041586902,
+   "per_constraint": [
+    5.5362696248063115,
+    43.33272041586902,
+    15.163248105910583,
+    20.477668184677768,
+    21.049365123064963
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1735.0538952103884,
+   "required": 41.731392202849676,
+   "per_constraint": [
+    5.790856742196942,
+    41.731392202849676,
+    14.676104912275314,
+    20.253800783585145,
+    20.720375262825527
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1809.7154266604668,
+   "required": 40.27329555684263,
+   "per_constraint": [
+    6.049329341293852,
+    40.27329555684263,
+    14.236128513126056,
+    20.056018991516744,
+    20.44039209777796
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1884.3769581105453,
+   "required": 38.94140539998471,
+   "per_constraint": [
+    6.311667413196234,
+    38.94140539998471,
+    13.837712474312633,
+    19.881222168480907,
+    20.203590495803265
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1959.0384895606235,
+   "required": 37.72129204678118,
+   "per_constraint": [
+    6.577850421104077,
+    37.72129204678118,
+    13.476105035979149,
+    19.726782352346042,
+    20.00503333854474
+   ],
+   "objective": 549784.724393647
+  },
+  {
+   "ws": 2033.700021010702,
+   "required": 36.600644791736826,
+   "per_constraint": [
+    6.847857513831285,
+    36.600644791736826,
+    13.14725222784387,
+    19.590457493701805,
+    19.84050851686761
+   ],
+   "objective": 367592.88324573025
+  },
+  {
+   "ws": 2108.3615524607803,
+   "required": 35.568896721590576,
+   "per_constraint": [
+    7.121667689470881,
+    35.568896721590576,
+    12.847674318193118,
+    19.470323125940244,
+    19.706400560327015
+   ],
+   "objective": 281304.2495157845
+  },
+  {
+   "ws": 2183.0230839108585,
+   "required": 34.6169265182885,
+   "per_constraint": [
+    7.399259921345975,
+    34.6169265182885,
+    12.574367616268859,
+    19.36471805703852,
+    19.59958860902494
+   ],
+   "objective": 231005.916088964
+  },
+  {
+   "ws": 2257.684615360937,
+   "required": 33.73681943013248,
+   "per_constraint": [
+    7.680613255127123,
+    33.73681943013248,
+    12.324725759000856,
+    19.272200837163822,
+    19.517364629864506
+   ],
+   "objective": 198089.17676907429
+  },
+  {
+   "ws": 2332.3461468110154,
+   "required": 32.92167415273564,
+   "per_constraint": [
+    7.9657068837032945,
+    32.92167415273564,
+    12.096476116043084,
+    19.191514587460837,
+    19.45736734084922
+   ],
+   "objective": 174888.2333276401
+  },
+  {
+   "ws": 2407.0076782610936,
+   "required": 32.16544565144246,
+   "per_constraint": [
+    8.25452020475199,
+    32.16544565144246,
+    11.887628030494938,
+    19.12155837456793,
+    19.417528432758104
+   ],
+   "objective": 157667.41122828683
+  },
+  {
+   "ws": 2481.669209711172,
+   "required": 31.462816356068988,
+   "per_constraint": [
+    8.547032864762107,
+    31.462816356068988,
+    11.696430402754126,
+    19.061363752355035,
+    19.39602849841297
+   ],
+   "objective": 144388.67028840614
+  },
+  {
+   "ws": 2556.3307411612504,
+   "required": 30.80908992736533,
+   "per_constraint": [
+    8.843224792387188,
+    30.80908992736533,
+    11.521336707338467,
+    19.01007541446704,
+    19.391260684862758
+   ],
+   "objective": 133845.6507534216
+  },
+  {
+   "ws": 2630.9922726113286,
+   "required": 30.20010311146427,
+   "per_constraint": [
+    9.14307622335464,
+    30.20010311146427,
+    11.360975966162302,
+    18.966935141086097,
+    19.401800534374217
+   ],
+   "objective": 125278.71080962323
+  },
+  {
+   "ws": 2705.653804061407,
+   "required": 29.632152188396184,
+   "per_constraint": [
+    9.446567718665971,
+    29.632152188396184,
+    11.214128527704084,
+    18.931268403593435,
+    19.42638081878379
+   ],
+   "objective": 118185.67275140776
+  },
+  {
+   "ws": 2780.3153355114855,
+   "required": 29.101931271345766,
+   "per_constraint": [
+    9.753680177451074,
+    29.101931271345766,
+    11.079705748676135,
+    18.902473127511055,
+    19.463870428582073
+   ],
+   "objective": 112221.26730047021
+  },
+  {
+   "ws": 2854.9768669615637,
+   "required": 28.60648028725939,
+   "per_constraint": [
+    10.06439484555352,
+    28.60648028725939,
+    10.95673286380641,
+    18.880010218629682,
+    19.513256574473296
+   ],
+   "objective": 107140.29114363079
+  }
+ ]
+}

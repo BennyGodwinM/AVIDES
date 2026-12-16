@@ -100,6 +100,9 @@ pub struct MissionSummary {
     pub fuel_mass_kg: f64,
     pub payload_mass_kg: f64,
     pub propeller: bool,
+    /// Sea-level static shaft power of the whole installation (W); `Some` for propeller
+    /// projects only.
+    pub power_w: Option<f64>,
 }
 
 /// One station of the half-wing beam reference line (y from the root).
@@ -272,6 +275,7 @@ impl AircraftModel {
             fuel_mass_kg: d.sized.fuel,
             payload_mass_kg: d.sized.payload,
             propeller,
+            power_w: propeller.then_some(d.installed),
         });
         Ok(m)
     }
