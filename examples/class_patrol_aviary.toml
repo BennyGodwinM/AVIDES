@@ -1,0 +1,178 @@
+# Same project as examples/class_patrol.toml plus the tool tables for the NASA Aviary cross-check
+# of a propeller aircraft: `acd tools run aviary examples/class_patrol_aviary.toml`
+# (needs `pip install aviary` AND pyOptSparse with IPOPT, see docs/external-tools/index.md).
+# Aviary's shipped turboprop mission is tuned for a 2020 nmi cruise at 21000 ft and Mach 0.475 with
+# a 42673 lb load, so the mission and payload below are set near that (a lighter load or another
+# wing shape often stops the shipped mission from converging, see docs/external-tools/index.md).
+# The propeller in [tools.propeller] is that of one engine (4 blades, 5.2 m, 790 rpm, 7 MW
+# absorbed at the design point): the installed power divided by that power gives the engine count.
+# Every number in the tool tables is a PLACEHOLDER: edit it.
+# CLASS: maritime patrol / ASW (turboprop, loiter-dominated).
+#
+# SOURCES (read): Roskam "Airplane Design" Part I Table 2.1 (Mil. Patrol, Bomb, Transport:
+# 0.990 / 0.990 / 0.995 / climb 0.980 / descent 0.990 / landing 0.992) and Table 2.2 (L/D 13-15
+# cruise, 14-18 loiter, cp 0.5-0.7 lb/hp/h, propeller efficiency 0.82 / 0.77 listed there);
+# Raymer 6th ed. Table 3.4 (turboprop cbhp 0.5 cruise / 0.6 loiter lb/hr/bhp; eta_p 0.8 assumed).
+# Propeller sfc below is the equivalent value c = cbhp V / (550 eta_p) at the segment speed.
+# NOT read: any military patrol/ASW requirement. All mission and constraint numbers are
+# PLACEHOLDERS: edit them.
+name = "Turboprop transport (patrol class preset) with Aviary cross-check inputs (generic placeholders)"
+units = "imperial"
+objective = "takeoff_weight"
+
+[aero]
+cd0 = 0.024                 # PLACEHOLDER
+k1 = 0.045                  # PLACEHOLDER
+cl_max_clean = 1.5          # PLACEHOLDER
+cl_max_takeoff = 2.1        # PLACEHOLDER
+cl_max_landing = 2.6        # PLACEHOLDER
+delta_cd0_takeoff = 0.020   # PLACEHOLDER
+
+[propulsion]
+kind = "propeller"
+eta = 0.8                   # Raymer assumes 0.8 (Sec. 3.3)
+lapse = "pressure_ratio"    # simple turboprop estimate
+
+[masses]
+payload = "19400 kg"        # PLACEHOLDER freighter-like load (the 42673 lb of Aviary's shipped turboprop)
+fixed_fraction = 0.30       # PLACEHOLDER
+wing_mass_per_area = 38.0   # PLACEHOLDER kg/m2
+engine_specific = 450.0     # PLACEHOLDER installed engine P/W, W/N (about 4.4 kW/kg)
+fuel_reserve_factor = 1.10  # PLACEHOLDER
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.9752           # Roskam Table 2.1
+
+[[mission]]
+type = "fixed"
+name = "Climb"
+fraction = 0.980
+
+[[mission]]
+type = "cruise"
+name = "Transit to station"
+range = "1010 nmi"          # PLACEHOLDER (2 x 1010 = the 2020 nmi Aviary's shipped mission is tuned for)
+altitude = "21000 ft"
+speed = "290 kt"            # PLACEHOLDER (Mach 0.475 at 21000 ft, close to the Mach of Aviary's shipped turboprop mission)
+sfc = "0.47 1/h"           # 0.5 x 422 ft/s / (550 x 0.8), Raymer Table 3.4
+
+[[mission]]
+type = "loiter"
+name = "Reserve loiter"
+endurance = "45 min"          # PLACEHOLDER reserve loiter (the patrol preset has 4 h)
+sfc = "0.31 1/h"           # 0.6 x 237 ft/s (140 kt) / (550 x 0.8), Raymer Table 3.4
+
+[[mission]]
+type = "cruise"
+name = "Return"
+range = "1010 nmi"
+altitude = "21000 ft"
+speed = "290 kt"
+sfc = "0.47 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing, shutdown"
+fraction = 0.9821           # Roskam Table 2.1
+
+[[constraints]]
+name = "Takeoff 4500 ft (PLACEHOLDER)"
+type = "takeoff_roll"
+altitude = "0 ft"
+distance = "4500 ft"
+beta = 1.0
+
+[[constraints]]
+name = "Landing 3500 ft (PLACEHOLDER)"
+type = "landing_roll"
+altitude = "0 ft"
+distance = "3500 ft"
+decel_g = 0.25
+beta = 0.7
+
+[[constraints]]
+name = "Stall 95 kt (PLACEHOLDER)"
+type = "stall"
+altitude = "0 ft"
+speed = "95 kt"
+beta = 0.75
+
+[[constraints]]
+name = "Cruise 300 kt at 21 kft (PLACEHOLDER)"
+type = "cruise"
+altitude = "21000 ft"
+speed = "300 kt"
+beta = 0.9
+
+[[constraints]]
+name = "Low-level search 200 kt at 1000 ft, 2 g turn (PLACEHOLDER)"
+type = "turn"
+altitude = "1000 ft"
+speed = "200 kt"
+n = 1.5
+beta = 0.75
+cdr = 0.004                 # PLACEHOLDER stores/sensors
+
+[[constraints]]
+name = "Initial climb 1800 ft/min (PLACEHOLDER)"
+type = "climb"
+altitude = "0 ft"
+speed = "140 kt"
+rate = "1800 ft/min"
+beta = 1.0
+cdr = 0.02
+
+[[constraints]]
+name = "Service ceiling 28 kft (PLACEHOLDER)"
+type = "climb"
+altitude = "28000 ft"
+speed = "200 kt"
+rate = "100 ft/min"
+beta = 0.75
+
+[sweep]
+ws_min = "30 psf"
+ws_max = "110 psf"
+n_ws = 400
+n_loading = 100
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "twin_turboprop"
+aspect_ratio = 10.0
+taper = 0.45
+sweep_quarter_deg = 0
+dihedral_deg = 2
+mach = 0.3
+cg_mac = 0.44
+
+[tools.inputs]
+aspect_ratio = 10.078        # the shipped Aviary turboprop's own wing
+taper = 0.52
+sweep_le_deg = 1.79          # quarter chord unswept at this taper and aspect ratio
+
+[tools.aviary]
+timeout_s = 1800
+
+[tools.propeller]
+constant_speed = true
+
+[tools.propeller.design]
+n_blades = 4
+diameter = 5.2
+hub_ratio = 0.2
+power = 7000000.0         # W absorbed per propeller at the design point
+cl_design = 0.5
+[tools.propeller.design.point]
+name = "design"
+altitude_m = 6400.0
+speed = 141.5
+rpm = 790.0
+
+[[tools.propeller.points]]
+name = "takeoff"
+speed = 60.0
+rpm = 790.0

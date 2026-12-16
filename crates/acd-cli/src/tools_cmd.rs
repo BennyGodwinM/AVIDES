@@ -169,7 +169,8 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
             let sol = solve(&p);
             let mut model = AircraftModel::from_project(&p, &sol, &settings.inputs)
                 .map_err(|e| e.to_string())?;
-            if id == ToolId::Ccblade {
+            let prop_project = model.mission.as_ref().is_some_and(|x| x.propeller);
+            if id == ToolId::Ccblade || (id == ToolId::Aviary && prop_project) {
                 model
                     .attach_propeller(&settings)
                     .map_err(|e| e.to_string())?;

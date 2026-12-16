@@ -338,7 +338,8 @@ impl State {
             .ok_or("The sizing solution is not ready yet.")?;
         let mut m = AircraftModel::from_project(ctx.project, sol, &self.settings.inputs)
             .map_err(|e| e.to_string())?;
-        if id == ToolId::Ccblade {
+        let prop_project = m.mission.as_ref().is_some_and(|x| x.propeller);
+        if id == ToolId::Ccblade || (id == ToolId::Aviary && prop_project) {
             // the propeller of the project's [tools.propeller], designed and solved with acd-prop
             let mut s = self.settings.clone();
             if s.propeller.is_none() {

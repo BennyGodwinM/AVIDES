@@ -671,6 +671,7 @@ fn aviary_model() -> AircraftModel {
         fuel_mass_kg: 16_000.0,
         payload_mass_kg: 15_000.0,
         propeller: false,
+        power_w: None,
     });
     m
 }
@@ -716,6 +717,51 @@ echo '{"aviary_version":"9.9.9","converged":true,"gross_mass_kg":77000.0,"operat
         .artifacts
         .iter()
         .any(|a| a.ends_with("aviary_comparison.csv")));
+}
+
+/// Propeller project: the deck is the turboprop one (shipped freighter overrides and the IPOPT
+/// script) and `aviary_results.json` with an optimizer name is parsed. A stand-in interpreter,
+/// so this does NOT run Aviary; `real_tools.rs::aviary_prop_real_run` does when it is installed.
+#[test]
+fn aviary_propeller_flow_with_fake_python() {
+    let dir = scratch("aviary-prop");
+    let py = fake(
+        &dir,
+        "python3",
+        r#"if [ "$1" = "-c" ]; then
+  case "$2" in "import aviary") exit 0;; *) echo "aviary 9.9.9"; exit 0;; esac
+fi
+test "$1" = run_aviary.py || exit 2
+grep -q large_turboprop_freighter aviary_overrides.csv || exit 3
+grep -q TurbopropModel run_aviary.py || exit 4
+grep -q "aircraft:engine:gearbox:shaft_power_design,160.9" aviary_overrides.csv || exit 5
+echo '{"aviary_version":"9.9.9","optimizer":"IPOPT","converged":false,"gross_mass_kg":1500.0,"operating_mass_kg":900.0,"fuel_burn_kg":110.0,"block_time_min":150.0,"range_nmi":300.0}' > aviary_results.json"#,
+    );
+    let s = settings_with(ToolId::Aviary, &py, &dir);
+    // the light-single propeller of the CCBlade example: 2 blades, 1.93 m, 2400 rpm, 120 kW
+    let ps = ToolSettings::from_project_toml(CCBLADE_EXAMPLE).unwrap();
+    let mut m = aviary_model();
+    m.attach_propeller(&ps).unwrap();
+    let design_w = m.propeller.as_ref().unwrap().points[0].avides.power_w;
+    {
+        let ms = m.mission.as_mut().unwrap();
+        ms.propeller = true;
+        ms.thrust_n = None;
+        ms.power_w = Some(2.0 * design_w);
+    }
+    let r = run_blocking(ToolId::Aviary, &m, &s, &AtomicBool::new(false), |_| {}).unwrap();
+    assert_eq!(r.extra["aviary_gross_mass_kg"], 1_500.0);
+    assert!(
+        r.notes
+            .iter()
+            .any(|n| n.contains("large_turboprop_freighter") && n.contains("IPOPT")),
+        "{:?}",
+        r.notes
+    );
+    // a run that did not converge says so, with the numbers marked as the last iterate
+    assert!(r.notes.iter().any(|n| n.contains("did NOT converge")));
+    let csv = std::fs::read_to_string(r.workdir.join("aviary_comparison.csv")).unwrap();
+    assert!(csv.contains(",false,"), "{csv}");
 }
 
 #[test]

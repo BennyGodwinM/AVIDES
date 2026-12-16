@@ -10,7 +10,7 @@ Each tool has a timeout (`timeout_s`, default 600 s) and can be cancelled; a fai
 | OpenFOAM (ESI), Gmsh | No | Yes (ESI `openfoam2512` package or your own build; Gmsh as for SU2) | GPL-3 (ESI OpenFOAM-v2512, package `copyright`); separate program, not redistributed | Partly verified (ran once on a coarse mesh; screening only, no boundary layer mesh) |
 | AVL, XFOIL | Bundled | Or point to your own | GPL v2 or later; sources are linked in `THIRD-PARTY-AVL-XFOIL.txt` | Verified against real runs |
 | OpenVSP | No | Yes | Own licence (NASA Open Source); not redistributed | Partly verified (script not run against the program) |
-| NASA Aviary | No | Yes (`pip install aviary`) | Apache-2.0 (aviary 1.0.1); not redistributed | Partly verified (ran once against Aviary 1.0.1) |
+| NASA Aviary | No | Yes (`pip install aviary`; turboprops also need pyOptSparse with IPOPT, see the [Aviary section](../external-tools/index.md)) | Apache-2.0 (aviary 1.0.1); not redistributed | Partly verified: jet converged once against Aviary 1.0.1; propeller projects run end to end on Aviary's shipped turboprop freighter, but the shipped mission converges only near its own design point and the shipped example project did not converge |
 | pyNastran | No | Yes (`pip install pyNastran`) | BSD-3-Clause (pyNastran 1.4.1); not redistributed | Partly verified (ran once against pyNastran 1.4.1 on the MYSTRAN deck; reads and re-writes only) |
 | MYSTRAN, CalculiX | No | Yes | Own licences; not redistributed | Partly verified |
 | ASWING | No | Yes | Distributed by its author; not redistributed | Partly verified |
