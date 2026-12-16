@@ -30,7 +30,7 @@ Available tools: `oas` (OpenAeroStruct, tube beam or `structure = "wingbox"`), `
 
 The Windows bundle ships the packages; elsewhere install `python/requirements-analysis.txt`. pyCycle is installed from the
 `om-pycycle` GitHub archive pinned in that file's header (the PyPI package named `pycycle` is an unrelated tool); use
-`pip install --no-deps` on the archive. IPOPT and SNOPT through pyOptSparse are not shipped (see the optimizer row of the MDO table).
+`pip install --no-deps` on the archive. When Python or OpenMDAO is missing, the Analysis tools panel says so in one line with the fix (the full Python traceback is behind a Details fold). IPOPT and SNOPT through pyOptSparse are not shipped (see the optimizer row of the MDO table).
 
 ## OpenAeroStruct (`oas`)
 

@@ -1,0 +1,1 @@
+When the OpenMDAO analysis engine is not available (Python or OpenMDAO missing), the Analysis tools panel now shows a one-line message with the cause and the fix instead of a raw Python traceback; the traceback is behind a "Details" fold.
