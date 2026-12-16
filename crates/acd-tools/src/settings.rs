@@ -223,6 +223,7 @@ pub struct ToolSettings {
     pub tigl: ToolConfig,
     pub cadquery: ToolConfig,
     pub flowunsteady: ToolConfig,
+    pub rcaide: ToolConfig,
     /// Propeller of the CCBlade cross-check: a `[tools.propeller]` table with the keys of an
     /// `acd prop` file (`[design]`, `[[points]]`, `[airfoil]`, `constant_speed`).
     pub propeller: Option<toml::Table>,
@@ -257,6 +258,7 @@ impl ToolSettings {
             ToolId::Tigl => &self.tigl,
             ToolId::Cadquery => &self.cadquery,
             ToolId::Flowunsteady => &self.flowunsteady,
+            ToolId::Rcaide => &self.rcaide,
         }
     }
     pub fn config_mut(&mut self, id: ToolId) -> &mut ToolConfig {
@@ -279,6 +281,7 @@ impl ToolSettings {
             ToolId::Tigl => &mut self.tigl,
             ToolId::Cadquery => &mut self.cadquery,
             ToolId::Flowunsteady => &mut self.flowunsteady,
+            ToolId::Rcaide => &mut self.rcaide,
         }
     }
 

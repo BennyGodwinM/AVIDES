@@ -303,3 +303,37 @@ fn openfoam_real_run() {
     );
     assert!(x["cd_a0p00"] > 0.0 && x["y_plus_avg"] > 0.0, "{x:?}");
 }
+
+/// Runs the real RCAIDE (`pip install RCAIDE_LEADS`, found like `acd tools detect` does) on the
+/// class_transport_rcaide example; returns early when no interpreter can import it. Takes about
+/// six minutes.
+#[test]
+fn rcaide_real_run() {
+    let s0 = ToolSettings::default();
+    let t = tool_for(ToolId::Rcaide);
+    if t.locate(s0.config(ToolId::Rcaide), &path_dirs())
+        .1
+        .is_none()
+    {
+        return;
+    }
+    let text = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/class_transport_rcaide.toml"),
+    )
+    .unwrap();
+    let p = acd_core::Project::from_toml(&text).unwrap();
+    let s = ToolSettings::from_project_toml(&text).unwrap();
+    let sol = acd_core::solve(&p);
+    let m = AircraftModel::from_project(&p, &sol, &s.inputs).unwrap();
+    let r = run_blocking(ToolId::Rcaide, &m, &s, &AtomicBool::new(false), |_| {}).unwrap();
+    let x = &r.extra;
+    assert!(
+        !r.notes.iter().any(|n| n.contains("did NOT converge")),
+        "{x:?} {:?}",
+        r.notes
+    );
+    assert!((x["rcaide_range_nmi"] - 2_500.0).abs() < 25.0, "{x:?}");
+    assert!(x["rcaide_fuel_burn_kg"] > 0.0 && x["rcaide_block_time_min"] > 200.0);
+    assert!((5.0..30.0).contains(&x["rcaide_cruise_ld"]), "{x:?}");
+}

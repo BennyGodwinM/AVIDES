@@ -15,6 +15,7 @@ pub mod openfoam;
 pub mod openvsp;
 pub mod pynastran;
 pub mod qblade;
+pub mod rcaide;
 pub mod su2;
 pub mod tigl;
 pub mod xfoil;

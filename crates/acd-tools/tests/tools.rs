@@ -671,6 +671,7 @@ fn aviary_model() -> AircraftModel {
         fuel_mass_kg: 16_000.0,
         payload_mass_kg: 15_000.0,
         propeller: false,
+        cruise_ld: None,
         power_w: None,
     });
     m
@@ -717,6 +718,58 @@ echo '{"aviary_version":"9.9.9","converged":true,"gross_mass_kg":77000.0,"operat
         .artifacts
         .iter()
         .any(|a| a.ends_with("aviary_comparison.csv")));
+}
+
+/// Flow test of the RCAIDE hook with a stand-in interpreter (a shell script): detection by
+/// `import RCAIDE`, the deck files and the parsing of `rcaide_results.json`. It does NOT run
+/// RCAIDE; `real_tools.rs::rcaide_real_run` does when RCAIDE is installed.
+#[test]
+fn rcaide_flow_with_fake_python() {
+    let dir = scratch("rcaide");
+    let py = fake(
+        &dir,
+        "python3",
+        r#"if [ "$1" = "-c" ]; then
+  case "$2" in "import RCAIDE") exit 0;; *) echo "RCAIDE 9.9.9"; exit 0;; esac
+fi
+test "$3" = rcaide_run.py || exit 2
+test -f rcaide_case.json || exit 3
+grep -q '"mtow_kg": 70000.0' rcaide_case.json || exit 4
+echo '{"rcaide_version":"9.9.9","weight_method":"FLOPS","converged":false,"operating_empty_kg":46000.0,"fuel_burn_kg":14000.0,"fuel_available_kg":9000.0,"range_nmi":2500.0,"block_time_min":350.0,"cruise_ld_mean":17.5}' > rcaide_results.json"#,
+    );
+    let s = settings_with(ToolId::Rcaide, &py, &dir);
+    let d = detect(
+        &*tool_for(ToolId::Rcaide),
+        s.config(ToolId::Rcaide),
+        &[],
+        true,
+    );
+    assert!(d.found);
+    assert_eq!(d.version.as_deref(), Some("RCAIDE 9.9.9"));
+    let mut m = aviary_model();
+    m.mission.as_mut().unwrap().cruise_ld = Some(16.0);
+    let r = run_blocking(ToolId::Rcaide, &m, &s, &AtomicBool::new(false), |_| {}).unwrap();
+    assert_eq!(r.extra["rcaide_empty_mass_kg"], 46_000.0);
+    assert_eq!(r.extra["avides_empty_mass_kg"], 38_000.0);
+    assert_eq!(r.extra["rcaide_cruise_ld"], 17.5);
+    let csv = std::fs::read_to_string(r.workdir.join("rcaide_comparison.csv")).unwrap();
+    assert!(csv.contains("Empty weight,kg,38000.000,46000.000,8000.000,21.05,false,"));
+    // the fuel room is less than the fuel burned and the run did not converge: both are said
+    assert!(r.notes.iter().any(|n| n.contains("did NOT converge")));
+    assert!(r.notes.iter().any(|n| n.contains("does not close")));
+    let table = acd_tools::tools::rcaide::table_text(&r);
+    assert!(table.contains("Cruise L/D"), "{table}");
+}
+
+/// A propeller project is refused before anything runs.
+#[test]
+fn rcaide_refuses_propeller_projects() {
+    let mut m = aviary_model();
+    m.mission.as_mut().unwrap().propeller = true;
+    let e = acd_tools::tool_for(ToolId::Rcaide)
+        .build_deck(&m, &Default::default())
+        .unwrap_err();
+    assert!(e.to_string().contains("turbofan"), "{e}");
 }
 
 /// Propeller project: the deck is the turboprop one (shipped freighter overrides and the IPOPT

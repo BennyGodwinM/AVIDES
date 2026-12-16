@@ -1,0 +1,135 @@
+# Same project as examples/class_transport.toml plus the tool tables for the RCAIDE cross-check:
+# `acd tools run rcaide examples/class_transport_rcaide.toml` (needs `pip install RCAIDE_LEADS`,
+# AGPL-3.0, see docs/external-tools/index.md). Takes about six minutes. The wing numbers in
+# [tools.inputs] are PLACEHOLDERS (a swept jet wing; the default sweep of 0 is not a jet wing).
+# CLASS: transport / tanker / cargo (jet).
+#
+# SOURCES (read): Roskam "Airplane Design" Part I Table 2.1 (transport jets: start 0.990,
+# taxi 0.990, takeoff 0.995, climb 0.980, descent 0.990, landing 0.992; "Mil. Patrol, Bomb,
+# Transport" row gives the same values) and Table 2.2 (transport cruise L/D 13-15, loiter L/D
+# 14-18, cj 0.5-0.9 / 0.4-0.6); Raymer 6th ed. Table 3.3 (high-bypass turbofan SFC 0.5 cruise /
+# 0.4 loiter 1/h). NOT read: FAR 25 / military airlift requirements (Roskam Part VII App. A/B
+# were outside the readable pages). Requirement values below are PLACEHOLDERS: edit them.
+# NOT modelled: one-engine-out climb (needs an engine-count field in the constraint model).
+name = "Transport class preset with RCAIDE cross-check inputs (generic placeholders)"
+units = "imperial"
+objective = "takeoff_weight"
+
+[aero]
+cd0 = 0.022                 # PLACEHOLDER
+k1 = 0.045                  # PLACEHOLDER (AR about 8-9, e = 0.8)
+cl_max_clean = 1.5          # PLACEHOLDER
+cl_max_takeoff = 2.2        # PLACEHOLDER
+cl_max_landing = 2.8        # PLACEHOLDER
+delta_cd0_takeoff = 0.020   # PLACEHOLDER flaps + gear
+
+[propulsion]
+kind = "high_bypass"        # Mattingly Eq. (2.52)
+throttle_ratio = 1.07
+
+[masses]
+payload = "20000 kg"        # PLACEHOLDER cargo or transferable fuel plus crew
+fixed_fraction = 0.30       # PLACEHOLDER
+wing_mass_per_area = 40.0   # PLACEHOLDER kg/m2
+engine_specific = 5.5       # PLACEHOLDER installed engine T/W
+fuel_reserve_factor = 1.10  # PLACEHOLDER
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.9752           # Roskam Table 2.1 transport jets: 0.990 x 0.990 x 0.995
+
+[[mission]]
+type = "fixed"
+name = "Climb"
+fraction = 0.980            # Roskam Table 2.1
+
+[[mission]]
+type = "cruise"
+name = "Cruise"
+range = "2500 nmi"          # PLACEHOLDER design range
+altitude = "35000 ft"
+mach = 0.78                 # PLACEHOLDER
+sfc = "0.5 1/h"            # Raymer Table 3.3 high-bypass turbofan, cruise
+
+[[mission]]
+type = "loiter"
+name = "Reserve loiter"
+endurance = "30 min"        # PLACEHOLDER
+sfc = "0.4 1/h"            # Raymer Table 3.3 high-bypass turbofan, loiter
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing, shutdown"
+fraction = 0.9821           # Roskam Table 2.1 transport jets: 0.990 x 0.992
+
+[[constraints]]
+name = "Takeoff 7000 ft (PLACEHOLDER)"
+type = "takeoff_roll"
+altitude = "0 ft"
+distance = "7000 ft"
+beta = 1.0
+
+[[constraints]]
+name = "Landing 4500 ft (PLACEHOLDER)"
+type = "landing_roll"
+altitude = "0 ft"
+distance = "4500 ft"
+decel_g = 0.25
+beta = 0.8
+
+[[constraints]]
+name = "Stall 120 kt landing config (PLACEHOLDER)"
+type = "stall"
+altitude = "0 ft"
+speed = "120 kt"
+beta = 0.8
+
+[[constraints]]
+name = "Cruise M0.78 at 35 kft (PLACEHOLDER)"
+type = "cruise"
+altitude = "35000 ft"
+mach = 0.78
+beta = 0.9
+
+[[constraints]]
+name = "Top of climb 300 ft/min at 35 kft (PLACEHOLDER)"
+type = "climb"
+altitude = "35000 ft"
+mach = 0.78
+rate = "300 ft/min"
+beta = 0.9
+
+[[constraints]]
+name = "Initial climb 2500 ft/min (PLACEHOLDER)"
+type = "climb"
+altitude = "0 ft"
+mach = 0.3
+rate = "2500 ft/min"
+beta = 1.0
+cdr = 0.02                  # PLACEHOLDER takeoff flaps and gear
+
+[sweep]
+ws_min = "40 psf"
+ws_max = "160 psf"
+n_ws = 400
+n_loading = 100
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "jet_transport"
+aspect_ratio = 9.0
+taper = 0.28
+sweep_quarter_deg = 30
+dihedral_deg = 5
+mach = 0.78
+cg_mac = 0.5
+
+[tools.inputs]
+aspect_ratio = 9.5           # PLACEHOLDER
+taper = 0.28                 # PLACEHOLDER
+sweep_le_deg = 32.0          # PLACEHOLDER leading-edge sweep
+
+[tools.rcaide]
+timeout_s = 1800
