@@ -1132,15 +1132,37 @@ fn left(ui: &mut egui::Ui, plan: &mut Plan, d: Option<&Design>) -> bool {
 
 fn chip(ui: &mut egui::Ui, label: &str, value: String, col: Option<Color32>) {
     let p = theme::pal(ui.ctx());
-    egui::Frame::NONE
-        .fill(p.card)
-        .stroke(Stroke::new(1.0_f32, p.border))
-        .corner_radius(6.0)
-        .inner_margin(egui::Margin::symmetric(8, 3))
-        .show(ui, |ui| {
-            ui.label(RichText::new(label).small().weak());
-            ui.label(RichText::new(value).strong().color(col.unwrap_or(p.text)));
-        });
+    // One widget drawn by hand: a Frame inside a wrapped row never wraps, so a chip squeezed against the
+    // right edge used to break its text one character per line and stretch the whole row.
+    let small = egui::TextStyle::Small.resolve(ui.style());
+    let body = egui::TextStyle::Body.resolve(ui.style());
+    let g1 = ui.painter().layout_no_wrap(label.to_string(), small, p.dim);
+    let g2 = ui
+        .painter()
+        .layout_no_wrap(value, body, col.unwrap_or(p.text));
+    let (w, h) = (
+        16.0 + g1.size().x + 6.0 + g2.size().x,
+        g1.size().y.max(g2.size().y) + 8.0,
+    );
+    let (r, _) = ui.allocate_exact_size(vec2(w, h), egui::Sense::hover());
+    ui.painter().rect_filled(r, 6.0, p.card);
+    ui.painter().rect_stroke(
+        r,
+        6.0,
+        Stroke::new(1.0_f32, p.border),
+        egui::StrokeKind::Inside,
+    );
+    let y = r.center().y;
+    ui.painter().galley(
+        egui::pos2(r.left() + 8.0, y - g1.size().y / 2.0),
+        g1.clone(),
+        p.dim,
+    );
+    ui.painter().galley(
+        egui::pos2(r.left() + 14.0 + g1.size().x, y - g2.size().y / 2.0),
+        g2,
+        p.text,
+    );
 }
 
 fn card(ui: &mut egui::Ui, title: &str, topic: &str, body: impl FnOnce(&mut egui::Ui)) {
@@ -1529,7 +1551,7 @@ fn center(st: &mut State, ui: &mut egui::Ui, dark_app: bool) {
             });
             ui.add_space(4.0);
             // Canvas controls.
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 theme::card_title(ui, "Three-view");
                 help::tip(ui, "oml.canvas");
                 ui.separator();
