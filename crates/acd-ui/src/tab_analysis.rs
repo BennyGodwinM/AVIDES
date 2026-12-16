@@ -530,7 +530,24 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         }
     });
     if let Some(e) = &state.list_error {
-        ui.colored_label(AMBER, format!("The analysis engine is not available: {e}"));
+        // A Python traceback is not a message: show its last line and the fix, and keep the rest behind a fold.
+        let last = e
+            .lines()
+            .rev()
+            .map(str::trim)
+            .find(|l| !l.is_empty())
+            .unwrap_or("unknown error");
+        ui.colored_label(
+            AMBER,
+            format!(
+                "The analysis engine is not available ({last}). The Windows installer bundles it; elsewhere install OpenMDAO (pip install -r python/requirements.txt) or set the Python path above."
+            ),
+        );
+        if e.lines().count() > 1 {
+            egui::CollapsingHeader::new("Details").show(ui, |ui| {
+                ui.label(RichText::new(e.as_str()).small().monospace());
+            });
+        }
     }
     let tools = state.tools.clone();
     for t in &tools {
