@@ -9,6 +9,9 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 
 ## [Unreleased]
 
+### Changed
+- `CONTRACTS.md` interface list now covers the expanded `acd` command set.
+
 ### Fixed
 - `acd` no longer overflows the 1 MB Windows main-thread stack: the CLI runs on a worker thread with a 256 MB stack (this was turning the Windows test job red on main).
 

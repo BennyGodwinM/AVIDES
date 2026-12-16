@@ -49,7 +49,7 @@ interfaces:
   - id: IF-004
     name: CLI
     direction: provides
-    format: "`acd` subcommands: run, check, example, classes, new, import, review, compliance, pareto, loads, vtol, tools, prop, mdo, engine, update, install; JSON via --format json where offered"
+    format: "`acd` subcommands (authoritative list: `acd --help`): run, check, example, classes, new, import, review, compliance, pareto, surrogate, trade(s), uncertainty, sensitivity-style studies, environment, subsystems, loads, structures, aeroelastics, decisions, explain, learn, benchmark, snapshot, diff, sync, fleet, oml, airfoil, vtol, tools, prop, mdo, analyze, engine(s), update, install; JSON via --format json where offered"
     location: "docs/reference/cli.md; `acd --help`"
     stability: evolving
     guarantee: "Exit code 0 on success, non-zero on invalid input. Subcommand names stable within a minor version."
@@ -257,4 +257,5 @@ changelog:
   - {date: "2026-12-12", id: CON-008, change: ".acd rejected; .acdx adopted 10:49 PM; .avides 11:13 PM", why: ".acd clashes with Rockwell/ACID; app renamed to AVIDES."}
   - {date: "2026-12-12", id: CON-009, change: "SYNAPSE rejected, AVIDES chosen", why: "Name clashes."}
   - {date: "2026-12-13", id: IF-002, change: "Versioned JSON Schemas added (avides-solution/1, avides-mdo/1)", why: "Benny asked for contracts consuming tools can rely on; schemas make the output shape explicit and testable."}
+  - {date: "2026-12-16", id: IF-004, change: "CLI subcommand list expanded (surrogate, trades, uncertainty, structures, aeroelastics, decisions, benchmark, snapshot/diff/sync, fleet, oml, airfoil, analyze and more)", why: "Features merged since 2026-12-13; consumers should discover commands with `acd --help` and treat new ones as experimental until documented in docs/reference/cli.md."}
   - {date: "2026-12-13", id: CON-014, change: "Added; first as a requirements tracker, then redefined as interface contracts for ALDER and ORION", why: "Benny's correction at 00:02 PT."}
