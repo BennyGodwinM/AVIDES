@@ -21,8 +21,7 @@
    "verify": "12-17",
    "docs": "12-18",
    "dep": [],
-   "note": "Black OLED theme in progress",
-   "cap": 70,
+   "note": "Core app work; all listed PRs merged, new app work is tracked in the other tracks",
    "keywords": [
     "theme",
     "oled",
