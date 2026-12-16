@@ -528,19 +528,17 @@ fn lift_rotor_count(pr: &VtolProject) -> u32 {
 fn kpis(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal) {
     let n = lift_rotor_count(pr);
     let gap = ui.spacing().item_spacing.x;
-    let w = ((ui.available_width() - 4.0 * gap) / 5.0).floor();
-    ui.horizontal_top(|ui| {
-        kpi(
-            ui,
-            w,
+    // Five cards across when there is room, otherwise fewer per row (at 600 px the text broke letter by letter).
+    let cols = (((ui.available_width() + gap) / (130.0 + gap)).floor() as usize).clamp(1, 5);
+    let w = ((ui.available_width() - (cols as f32 - 1.0) * gap) / cols as f32).floor();
+    let cards: [(&str, String, String, Color32); 5] = [
+        (
             "Gross mass",
             mass(s.gross_mass_kg),
             format!("payload {}", mass(s.payload_mass_kg)),
             p.accent,
-        );
-        kpi(
-            ui,
-            w,
+        ),
+        (
             "Installed power",
             power(s.installed_power_w / 1000.0),
             format!(
@@ -549,10 +547,8 @@ fn kpis(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal) {
                 short(&s.driving_case)
             ),
             p.good,
-        );
-        kpi(
-            ui,
-            w,
+        ),
+        (
             "Rotor radius",
             length(s.rotor_radius_m),
             format!(
@@ -561,10 +557,8 @@ fn kpis(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal) {
                 area(s.disk_area_m2, 1)
             ),
             p.text,
-        );
-        kpi(
-            ui,
-            w,
+        ),
+        (
             "Wing area",
             if s.wing_area_m2 > 0.0 {
                 area(s.wing_area_m2, 1)
@@ -573,10 +567,8 @@ fn kpis(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal) {
             },
             format!("cruise L/D {:.1}", s.cruise_lift_to_drag),
             p.text,
-        );
-        kpi(
-            ui,
-            w,
+        ),
+        (
             "Hover loading",
             if imperial() {
                 format!(
@@ -588,8 +580,15 @@ fn kpis(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal) {
             },
             format!("cruise {}", power(s.cruise_power_w / 1000.0)),
             p.warn,
-        );
-    });
+        ),
+    ];
+    for row in cards.chunks(cols) {
+        ui.horizontal_top(|ui| {
+            for (title, value, sub, accent) in row {
+                kpi(ui, w, title, value.clone(), sub.clone(), *accent);
+            }
+        });
+    }
 }
 
 /// Shorten "Vertical climb 2.5 m/s" style case names for subtitles.

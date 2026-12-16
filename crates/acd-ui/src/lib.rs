@@ -1793,7 +1793,7 @@ impl eframe::App for App {
                     // ACD_UI_SHOT_DIR=<dir>: save a PNG of every tab (CI screenshots, docs).
                     if *n % 8 == 6 && std::env::var_os("ACD_UI_SHOT_DIR").is_some() {
                         ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(
-                            egui::UserData::new(label.to_lowercase().replace(' ', "-")),
+                            egui::UserData::new(label.to_lowercase().replace([' ', '/'], "-")),
                         ));
                     }
                     ctx.request_repaint();
@@ -1877,7 +1877,10 @@ impl eframe::App for App {
                     for img in shots {
                         let [w, h] = img.size;
                         let _ = std::fs::create_dir_all(&*dir);
-                        let f = dir.join(format!("{}.png", name.to_lowercase().replace(' ', "-")));
+                        let f = dir.join(format!(
+                            "{}.png",
+                            name.to_lowercase().replace([' ', '/'], "-")
+                        ));
                         let _ = image::save_buffer(
                             f,
                             img.as_raw(),
