@@ -29,7 +29,6 @@ try:
     from OCP.BRepCheck import BRepCheck_Analyzer
     from OCP.BRepExtrema import BRepExtrema_DistShapeShape
     from OCP.BRepGProp import BRepGProp
-    from OCP.collections import List_TopoDS_Shape
     from OCP.GProp import GProp_GProps
     from OCP.IFSelect import IFSelect_RetDone
     from OCP.ShapeFix import ShapeFix_Shape
@@ -38,6 +37,11 @@ try:
     from OCP.TopAbs import TopAbs_SOLID
     from OCP.TopExp import TopExp_Explorer
     from OCP.TopoDS import TopoDS, TopoDS_Compound
+
+    try:  # older cadquery-ocp
+        from OCP.collections import List_TopoDS_Shape
+    except ImportError:  # cadquery-ocp 7.9 and later renamed it
+        from OCP.TopTools import TopTools_ListOfShape as List_TopoDS_Shape
 except ImportError as e:
     print(
         "cannot import OpenCASCADE (pip install cadquery-ocp): " + str(e),
@@ -293,9 +297,7 @@ def main(argv):
     # Only landing gear may stay loose (it can hang clear of the airframe in the model); any other loose airframe
     # solid (a rotor boom included: the model joins it to the wing with pylons) means the fuse failed there.
     bad_loose = [
-        g
-        for g in loose
-        if not all(re.search(r"gear", n, re.IGNORECASE) for n in g[0])
+        g for g in loose if not all(re.search(r"gear", n, re.IGNORECASE) for n in g[0])
     ]
     return 0 if (ok and not bad_loose) else 2
 
