@@ -20,7 +20,10 @@ tolerance. The same cases run in CI as `cargo test -p acd-validation --test benc
 - **Tolerance** is per quantity: MTOW, OEW and wing area 15 percent; installed thrust or power 25 percent (the generic
   lapse and the requirements that are not modelled, such as one-engine-out, move it most); fuel 20 percent. One case
   documents a wider band for weights and wing area (25 percent) because of a known bias of its weight model.
-- **Status** says how far each published figure has been checked. `book` means it was read from a book in the project
+- **Status** says how far each published figure has been checked. The 777-200 and T-46A figures come from the
+  Nicolai and Carichner case studies (Vol. 2, Table CS3.1, CS3.3 and CS8.1) with the page printed on the
+  page header. The library holds only a text layer for that book, there is no PDF to render with `pdftoppm`, so
+  those figures are `unverified` as well: the text was read, not compared with the page image. `book` means it was read from a book in the project
   library (Roskam Part I Table 2.11). `unverified` means a standard public manufacturer or Jane's figure written from
   memory that has not been checked against the manufacturer document in this repository. Treat every `unverified` figure
   as a claim to confirm before relying on it, and fix the table if one is wrong.
@@ -142,7 +145,117 @@ Comparison:
 | Fuel | not compared | | | | | published internal fuel of about 6970 lb sets the ferry range, not the 250 nmi radius mission, so the comparison would test the radius assumption | |
 
 
+### Boeing 777-200, Roskam empty weight
+
+Project file: `crates/acd-validation/benchmarks/b777.toml`. Roskam Table 2.15 jet transport empty weight; the 777 is far larger than the data behind the fit, so this is an extrapolation. Wing area is derived from span and aspect ratio, the only way the library gives it.
+
+Requirements given to AVIDES:
+
+| Requirement | Value | Source | Status |
+|---|---|---|---|
+| Payload | 305 passengers x (175 + 30) lb = 62525 lb | 305 three-class seats from Nicolai Vol. 2 Table CS3.1, p. 606; passenger weight Roskam Part I Table 2.18; that the maximum range is flown with this load is an assumption (text layer only, no PDF in the library to render) | unverified |
+| Range | 5235 nmi | Nicolai Vol. 2 Table CS3.3, 777-200 maximum range, p. 611 (Table CS3.1 prints 5200 nmi; text layer only, no PDF in the library to render) | unverified |
+| Cruise | Mach 0.84 at 35000 ft | Nicolai Vol. 2 Table CS3.1, p. 606 (text layer only, no PDF in the library to render) | unverified |
+| Takeoff roll | 7000 ft | class default of examples/class_*.toml, not a published figure | unverified |
+| Landing roll | 4500 ft | class default of examples/class_*.toml, not a published figure | unverified |
+| Landing stall speed | 120 kt, 0.8 W0 | class default of examples/class_*.toml, not a published figure | unverified |
+| Top of climb | 300 ft/min at 35000 ft, Mach 0.84, 0.9 W0 | class default of examples/class_transport.toml at the 777 cruise Mach | unverified |
+| Initial climb | 2500 ft/min | class default of examples/class_*.toml, not a published figure | unverified |
+
+Comparison:
+
+| Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
+|---|---|---|---|---|---|---|---|
+| MTOW | 545000 lb | 545974 lb | +0.2% | 15% | pass | Nicolai and Carichner, Fundamentals of Aircraft and Airship Design Vol. 2, Case Study 3, Table CS3.1, p. 606 | unverified |
+| OEW | 307000 lb | 278815 lb | -9.2% | 15% | pass | same, Empty weight (also Table CS3.3, p. 611) | unverified |
+| Wing area | 4598 ft2 | 3200 ft2 | -30.4% | 15% | FAIL | derived, not printed: span 200 ft (Table CS3.1) squared over aspect ratio 8.7 (text of Case Study 3, p. 608) | unverified |
+| Thrust | 154000 lbf | 209674 lbf | +36.2% | 25% | FAIL | same, 2 engines at 77,000 lb SLS each (PW 4077, RR 877, GE 90-77B) | unverified |
+| Fuel | 201500 lb | 204636 lb | +1.6% | 20% | pass | Nicolai Vol. 2 Table CS3.3, max fuel weight, 777-200, p. 611 (tank capacity; the OCR-like digits '201 ,500' are read as 201,500) | unverified |
+
+### Boeing 777-200, Raymer empty weight
+
+Project file: `crates/acd-validation/benchmarks/b777_raymer.toml`. Raymer Table 3.1 jet transport empty weight, the data set that under-predicts transport empty weight by about 10 percent (see the 737-800 case); the tolerance stays at 15 percent so that any bias shows as a miss.
+
+Requirements given to AVIDES:
+
+| Requirement | Value | Source | Status |
+|---|---|---|---|
+| Payload | 305 passengers x (175 + 30) lb = 62525 lb | 305 three-class seats from Nicolai Vol. 2 Table CS3.1, p. 606; passenger weight Roskam Part I Table 2.18; that the maximum range is flown with this load is an assumption (text layer only, no PDF in the library to render) | unverified |
+| Range | 5235 nmi | Nicolai Vol. 2 Table CS3.3, 777-200 maximum range, p. 611 (Table CS3.1 prints 5200 nmi; text layer only, no PDF in the library to render) | unverified |
+| Cruise | Mach 0.84 at 35000 ft | Nicolai Vol. 2 Table CS3.1, p. 606 (text layer only, no PDF in the library to render) | unverified |
+| Takeoff roll | 7000 ft | class default of examples/class_*.toml, not a published figure | unverified |
+| Landing roll | 4500 ft | class default of examples/class_*.toml, not a published figure | unverified |
+| Landing stall speed | 120 kt, 0.8 W0 | class default of examples/class_*.toml, not a published figure | unverified |
+| Top of climb | 300 ft/min at 35000 ft, Mach 0.84, 0.9 W0 | class default of examples/class_transport.toml at the 777 cruise Mach | unverified |
+| Initial climb | 2500 ft/min | class default of examples/class_*.toml, not a published figure | unverified |
+
+Comparison:
+
+| Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
+|---|---|---|---|---|---|---|---|
+| MTOW | 545000 lb | 400429 lb | -26.5% | 15% | FAIL | Nicolai and Carichner, Fundamentals of Aircraft and Airship Design Vol. 2, Case Study 3, Table CS3.1, p. 606 | unverified |
+| OEW | 307000 lb | 187822 lb | -38.8% | 15% | FAIL | same, Empty weight (also Table CS3.3, p. 611) | unverified |
+| Wing area | 4598 ft2 | 2347 ft2 | -49.0% | 15% | FAIL | derived, not printed: span 200 ft (Table CS3.1) squared over aspect ratio 8.7 (text of Case Study 3, p. 608) | unverified |
+| Thrust | 154000 lbf | 153779 lbf | -0.1% | 25% | pass | same, 2 engines at 77,000 lb SLS each (PW 4077, RR 877, GE 90-77B) | unverified |
+| Fuel | 201500 lb | 150084 lb | -25.5% | 20% | FAIL | Nicolai Vol. 2 Table CS3.3, max fuel weight, 777-200, p. 611 (tank capacity; the OCR-like digits '201 ,500' are read as 201,500) | unverified |
+
+### Fairchild Republic T-46A (jet trainer)
+
+Project file: `crates/acd-validation/benchmarks/t46a.toml`. Simple weight closure (class_trainer defaults). The Raymer Table 3.1 jet-trainer empty weight was tried first and finds no takeoff weight with a payload left at the 1160 nmi ferry range, so the benchmark uses the class closure. The requirements are the USAF Next Generation Trainer RFP column of Table CS8.1. The book gives no wing area or thrust for the T-46A, so only weights and fuel are compared. Payload is derived from the published weights (MTOW less empty weight less fuel), as in the Cessna 172S case.
+
+Requirements given to AVIDES:
+
+| Requirement | Value | Source | Status |
+|---|---|---|---|
+| Payload | 503 lb (two crew), derived: 7262 - 5562 - 1197 lb | derived from Table CS8.1 figures below | unverified |
+| Range | 1160 nmi ferry range, plus 30 min reserve | Nicolai Vol. 2 Table CS8.1, p. 836 (the ferry range of the T-46A, not an RFP item; reserve is an assumption) | unverified |
+| Critical field length | 5000 ft (used as the takeoff roll) | Table CS8.1 RFP column, p. 836; a balanced field length is longer than a ground roll, so the constraint is easier than the RFP | unverified |
+| Normal landing distance | 5000 ft (used as the landing roll) | Table CS8.1 RFP column, p. 836 | unverified |
+| Approach speed | 100 KIAS (RFP 90 to 100), stall 77 kt at 1.3 | Table CS8.1 RFP column, p. 836; 1.3 factor assumed | unverified |
+| Cruise speed | 300 KTAS at 25000 ft (Mach 0.50), cruise at 35000 ft | Table CS8.1 RFP column, p. 836 | unverified |
+| Rate of climb | 2000 ft/min at 25000 ft | Table CS8.1 RFP column, p. 836 | unverified |
+| Sustained load factor | 2.5 g at 25000 ft | Table CS8.1 RFP column, p. 836 | unverified |
+| Not modelled | engine-out takeoff climb gradient 3.5 percent and go-around gradient 2.0 percent | Table CS8.1 RFP column; the constraint model has no engine count | unverified |
+
+Comparison:
+
+| Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
+|---|---|---|---|---|---|---|---|
+| MTOW | 7262 lb | 4523 lb | -37.7% | 15% | FAIL | Nicolai and Carichner Vol. 2, Case Study 8, Table CS8.1 (T-46A and T-37B performance comparison), p. 836 | unverified |
+| OEW | 5562 lb | 2905 lb | -47.8% | 15% | FAIL | same, Empty weight (also Figure CS8.1, p. 834) | unverified |
+| Fuel | 1197 lb | 1115 lb | -6.8% | 20% | pass | same, Fuel (Figure CS8.1 prints 1,200 lb) | unverified |
+| Wing area | not compared | | | | | not printed in the project library for the T-46A | |
+| Thrust | not compared | | | | | the F109-GA-100 rating is not printed in the project library (Case Study 8 gives only its 0.41 sea-level TSFC) | |
+
 ## Reading the results
+
+Rows marked FAIL are real misses, not bugs in the table. `acd benchmark` exits with status 1 while any exist. The CI
+test lists the documented misses per case (`known_misses`) and fails if a new miss appears or a listed one starts to
+pass, so this page cannot drift from the code. No input was changed to hide a miss.
+
+- **777-200 with the Roskam fit** gets MTOW within 1 percent, empty weight 9 percent light and fuel within 2 percent,
+  but wing area is 30 percent small and thrust 36 percent high. The published wing area is derived from span squared
+  over aspect ratio (4598 ft2, 119 psf at the published MTOW); the sized wing loading is 171 psf, set by the
+  class-default 7000 ft takeoff roll, which the library does not replace with a 777 figure. A short field length with a
+  high wing loading also asks for more thrust, which is why the two misses go together. The first run of this file
+  used the 737 sweep limit of 160 psf, which clipped the answer; the limit was raised to 250 psf, a grid change that
+  does not depend on any published figure.
+- **777-200 with Raymer Table 3.1** misses MTOW by 26 percent, empty weight by 39 percent, wing area by 49 percent and
+  fuel by 25 percent: the same under-prediction as the 737-800 case, amplified at 5235 nmi. Use the Roskam model for
+  transports.
+- **T-46A** misses MTOW by 38 percent and empty weight by 48 percent with the class simple closure; fuel is within 7
+  percent. The class closure builds the empty weight from a fixed fraction, 30 kg/m2 of wing and a 5.5 installed T/W; it comes
+  out 48 percent light, so the generic structure allowance is too small for this airframe (pressurized cabin,
+  ejection seats). The Raymer jet-trainer empty weight, tried first, finds no takeoff weight
+  with payload left at the 1160 nmi ferry range, so it is not used. The library does not give the T-46A wing area or
+  thrust.
+- **Cases that could not be sourced.** A turboprop commuter, a business jet and a cargo transport were looked for.
+  Roskam Part I Tables 2.4 to 2.12 hold MTOW, empty weight and fuel for such aircraft, but the OCR splits each table
+  into separate unaligned columns and has no wing area or engine rating. Sadraey (Tables 4.4, 4.9, 8.2) and Kundu give
+  wing area, power or MTOW per aircraft in separate tables, with no empty weight or requirements for the same type.
+  None of them gives requirements and comparison figures for one aircraft in one place, so no case was added.
+
+Earlier findings:
 
 - The piston single and the fighter land within about 10 percent on weights, with power or thrust 11 to 15 percent away
   (the sized power is the sea-level shaft power the constraints demand; the real engine is chosen from a catalog).
@@ -159,7 +272,8 @@ Comparison:
 
 ## Adding a benchmark
 
-1. Write `crates/acd-validation/benchmarks/<id>.toml` with public requirements only.
+1. Write `crates/acd-validation/benchmarks/<id>.toml` with public requirements only. Do not change inputs after a
+   miss to make it pass; list the miss in `known_misses` and explain it on this page.
 2. Add a `Case` to `crates/acd-validation/src/benchmark.rs` with each published figure, its source and status. Prefer
    figures printed in the books under the project library; mark everything else `Unverified`.
 3. Run `acd benchmark <id>` and paste the Markdown into this page.

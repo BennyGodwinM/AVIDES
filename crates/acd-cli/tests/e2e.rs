@@ -764,13 +764,23 @@ fn united_step_fuses_lift_cruise_booms_through_pylons() {
 
 #[test]
 fn benchmark_command_prints_the_comparison_and_rejects_unknown_ids() {
+    // The 777-200 and T-46A cases carry documented misses, so the full run exits 1 and says which.
     let r = acd(&["benchmark"]);
-    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    assert!(!r.status.success());
+    let err = String::from_utf8_lossy(&r.stderr);
+    assert!(err.contains("b777_raymer") && err.contains("t46a"), "{err}");
+    assert!(!err.contains("f16") && !err.contains("c172"), "{err}");
     let text = String::from_utf8_lossy(&r.stdout);
-    for c in ["Cessna 172S", "737-800", "F-16A"] {
+    for c in ["Cessna 172S", "737-800", "F-16A", "777-200", "T-46A"] {
         assert!(text.contains(c), "{c} missing");
     }
-    assert!(text.contains("pass") && !text.contains("FAIL"));
+    assert!(text.contains("pass") && text.contains("FAIL"));
+    let one = acd(&["benchmark", "f16"]);
+    assert!(
+        one.status.success(),
+        "{}",
+        String::from_utf8_lossy(&one.stderr)
+    );
     let md = acd(&["benchmark", "f16", "--markdown"]);
     assert!(String::from_utf8_lossy(&md.stdout).contains("| Quantity |"));
     assert!(!acd(&["benchmark", "nope"]).status.success());

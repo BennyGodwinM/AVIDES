@@ -119,6 +119,10 @@ pub struct Case {
     /// known bias of its weight model (only `b737_raymer`).
     pub weight_area_tol: f64,
     pub requirements: &'static [Requirement],
+    /// Comparisons that miss their tolerance and are documented as known misses. The test fails
+    /// on a miss that is not listed here and on a listed one that now passes, so the page and
+    /// the code stay in step. `acd benchmark` still reports every miss as FAIL.
+    pub known_misses: &'static [Quantity],
     pub published: &'static [Published],
     /// Published quantities deliberately not compared, with the reason.
     pub not_compared: &'static [(&'static str, &'static str)],
@@ -153,6 +157,8 @@ use Status::{Book, Unverified};
 const C172_SRC: &str = "Textron Aviation Cessna 172S Skyhawk SP specification (recalled)";
 const B737_SRC: &str = "Boeing 737-800 airport planning data (recalled)";
 const F16_SRC: &str = "Jane's All the World's Aircraft, F-16A (recalled)";
+const B777_SPEC: &str = "Nicolai and Carichner, Fundamentals of Aircraft and Airship Design Vol. 2, Case Study 3, Table CS3.1, p. 606";
+const T46_SRC: &str = "Nicolai and Carichner Vol. 2, Case Study 8, Table CS8.1 (T-46A and T-37B performance comparison), p. 836";
 const CLASS_DEFAULT: &str = "class default of examples/class_*.toml, not a published figure";
 
 pub const CASES: &[Case] = &[
@@ -177,6 +183,7 @@ pub const CASES: &[Case] = &[
                 Unverified,
             ),
         ],
+        known_misses: &[],
         published: &[
             publ(Q::Mtow, 2_550.0, C172_SRC, Unverified),
             publ(Q::Oew, 1_663.0, "same, standard empty weight (varies with equipment)", Unverified),
@@ -202,6 +209,7 @@ pub const CASES: &[Case] = &[
             req("Landing roll", "4500 ft", CLASS_DEFAULT, Unverified),
             req("Initial climb", "2500 ft/min", CLASS_DEFAULT, Unverified),
         ],
+        known_misses: &[],
         published: &[
             publ(Q::Mtow, 174_200.0, B737_SRC, Unverified),
             publ(Q::Oew, 91_300.0, "same, typical operating empty weight", Unverified),
@@ -227,6 +235,7 @@ pub const CASES: &[Case] = &[
             req("Landing roll", "4500 ft", CLASS_DEFAULT, Unverified),
             req("Initial climb", "2500 ft/min", CLASS_DEFAULT, Unverified),
         ],
+        known_misses: &[],
         published: &[
             publ(Q::Mtow, 174_200.0, B737_SRC, Unverified),
             publ(Q::Oew, 91_300.0, "same, typical operating empty weight", Unverified),
@@ -251,6 +260,7 @@ pub const CASES: &[Case] = &[
             req("Mission", "250 nmi radius at Mach 0.85, 20 min reserve", "assumed design radius; published radii depend on the loadout", Unverified),
             req("Payload", "1800 kg: pilot, M61 gun and ammunition, 2 AIM-9, 2 AIM-120", "rounded estimate of the stores weights", Unverified),
         ],
+        known_misses: &[],
         published: &[
             publ(Q::Mtow, 23_810.0, "Roskam Part I Table 2.11, clean takeoff weight", Book),
             publ(Q::Oew, 15_586.0, "Roskam Part I Table 2.11, empty weight", Book),
@@ -261,6 +271,86 @@ pub const CASES: &[Case] = &[
             "Fuel",
             "published internal fuel of about 6970 lb sets the ferry range, not the 250 nmi radius mission, so the comparison would test the radius assumption",
         )],
+    },
+    Case {
+        id: "b777",
+        name: "Boeing 777-200, Roskam empty weight",
+        project: include_str!("../benchmarks/b777.toml"),
+        note: "Roskam Table 2.15 jet transport empty weight; the 777 is far larger than the data behind the fit, so this is an extrapolation. Wing area is derived from span and aspect ratio, the only way the library gives it.",
+        weight_area_tol: TOL_WEIGHT_AREA,
+        requirements: &[
+            req("Payload", "305 passengers x (175 + 30) lb = 62525 lb", "305 three-class seats from Nicolai Vol. 2 Table CS3.1, p. 606; passenger weight Roskam Part I Table 2.18; that the maximum range is flown with this load is an assumption (text layer only, no PDF in the library to render)", Unverified),
+            req("Range", "5235 nmi", "Nicolai Vol. 2 Table CS3.3, 777-200 maximum range, p. 611 (Table CS3.1 prints 5200 nmi; text layer only, no PDF in the library to render)", Unverified),
+            req("Cruise", "Mach 0.84 at 35000 ft", "Nicolai Vol. 2 Table CS3.1, p. 606 (text layer only, no PDF in the library to render)", Unverified),
+            req("Takeoff roll", "7000 ft", CLASS_DEFAULT, Unverified),
+            req("Landing roll", "4500 ft", CLASS_DEFAULT, Unverified),
+            req("Landing stall speed", "120 kt, 0.8 W0", CLASS_DEFAULT, Unverified),
+            req("Top of climb", "300 ft/min at 35000 ft, Mach 0.84, 0.9 W0", "class default of examples/class_transport.toml at the 777 cruise Mach", Unverified),
+            req("Initial climb", "2500 ft/min", CLASS_DEFAULT, Unverified),
+        ],
+        known_misses: &[Q::WingArea, Q::Thrust],
+        published: &[
+            publ(Q::Mtow, 545_000.0, B777_SPEC, Unverified),
+            publ(Q::Oew, 307_000.0, "same, Empty weight (also Table CS3.3, p. 611)", Unverified),
+            publ(Q::WingArea, 4_598.0, "derived, not printed: span 200 ft (Table CS3.1) squared over aspect ratio 8.7 (text of Case Study 3, p. 608)", Unverified),
+            publ(Q::Thrust, 154_000.0, "same, 2 engines at 77,000 lb SLS each (PW 4077, RR 877, GE 90-77B)", Unverified),
+            publ(Q::Fuel, 201_500.0, "Nicolai Vol. 2 Table CS3.3, max fuel weight, 777-200, p. 611 (tank capacity; the OCR-like digits '201 ,500' are read as 201,500)", Unverified),
+        ],
+        not_compared: &[],
+    },
+    Case {
+        id: "b777_raymer",
+        name: "Boeing 777-200, Raymer empty weight",
+        project: include_str!("../benchmarks/b777_raymer.toml"),
+        note: "Raymer Table 3.1 jet transport empty weight, the data set that under-predicts transport empty weight by about 10 percent (see the 737-800 case); the tolerance stays at 15 percent so that any bias shows as a miss.",
+        weight_area_tol: TOL_WEIGHT_AREA,
+        requirements: &[
+            req("Payload", "305 passengers x (175 + 30) lb = 62525 lb", "305 three-class seats from Nicolai Vol. 2 Table CS3.1, p. 606; passenger weight Roskam Part I Table 2.18; that the maximum range is flown with this load is an assumption (text layer only, no PDF in the library to render)", Unverified),
+            req("Range", "5235 nmi", "Nicolai Vol. 2 Table CS3.3, 777-200 maximum range, p. 611 (Table CS3.1 prints 5200 nmi; text layer only, no PDF in the library to render)", Unverified),
+            req("Cruise", "Mach 0.84 at 35000 ft", "Nicolai Vol. 2 Table CS3.1, p. 606 (text layer only, no PDF in the library to render)", Unverified),
+            req("Takeoff roll", "7000 ft", CLASS_DEFAULT, Unverified),
+            req("Landing roll", "4500 ft", CLASS_DEFAULT, Unverified),
+            req("Landing stall speed", "120 kt, 0.8 W0", CLASS_DEFAULT, Unverified),
+            req("Top of climb", "300 ft/min at 35000 ft, Mach 0.84, 0.9 W0", "class default of examples/class_transport.toml at the 777 cruise Mach", Unverified),
+            req("Initial climb", "2500 ft/min", CLASS_DEFAULT, Unverified),
+        ],
+        known_misses: &[Q::Mtow, Q::Oew, Q::WingArea, Q::Fuel],
+        published: &[
+            publ(Q::Mtow, 545_000.0, B777_SPEC, Unverified),
+            publ(Q::Oew, 307_000.0, "same, Empty weight (also Table CS3.3, p. 611)", Unverified),
+            publ(Q::WingArea, 4_598.0, "derived, not printed: span 200 ft (Table CS3.1) squared over aspect ratio 8.7 (text of Case Study 3, p. 608)", Unverified),
+            publ(Q::Thrust, 154_000.0, "same, 2 engines at 77,000 lb SLS each (PW 4077, RR 877, GE 90-77B)", Unverified),
+            publ(Q::Fuel, 201_500.0, "Nicolai Vol. 2 Table CS3.3, max fuel weight, 777-200, p. 611 (tank capacity; the OCR-like digits '201 ,500' are read as 201,500)", Unverified),
+        ],
+        not_compared: &[],
+    },
+    Case {
+        id: "t46a",
+        name: "Fairchild Republic T-46A (jet trainer)",
+        project: include_str!("../benchmarks/t46a.toml"),
+        note: "Simple weight closure (class_trainer defaults). The Raymer Table 3.1 jet-trainer empty weight was tried first and finds no takeoff weight with a payload left at the 1160 nmi ferry range, so the benchmark uses the class closure. The requirements are the USAF Next Generation Trainer RFP column of Table CS8.1. The book gives no wing area or thrust for the T-46A, so only weights and fuel are compared. Payload is derived from the published weights (MTOW less empty weight less fuel), as in the Cessna 172S case.",
+        weight_area_tol: TOL_WEIGHT_AREA,
+        requirements: &[
+            req("Payload", "503 lb (two crew), derived: 7262 - 5562 - 1197 lb", "derived from Table CS8.1 figures below", Unverified),
+            req("Range", "1160 nmi ferry range, plus 30 min reserve", "Nicolai Vol. 2 Table CS8.1, p. 836 (the ferry range of the T-46A, not an RFP item; reserve is an assumption)", Unverified),
+            req("Critical field length", "5000 ft (used as the takeoff roll)", "Table CS8.1 RFP column, p. 836; a balanced field length is longer than a ground roll, so the constraint is easier than the RFP", Unverified),
+            req("Normal landing distance", "5000 ft (used as the landing roll)", "Table CS8.1 RFP column, p. 836", Unverified),
+            req("Approach speed", "100 KIAS (RFP 90 to 100), stall 77 kt at 1.3", "Table CS8.1 RFP column, p. 836; 1.3 factor assumed", Unverified),
+            req("Cruise speed", "300 KTAS at 25000 ft (Mach 0.50), cruise at 35000 ft", "Table CS8.1 RFP column, p. 836", Unverified),
+            req("Rate of climb", "2000 ft/min at 25000 ft", "Table CS8.1 RFP column, p. 836", Unverified),
+            req("Sustained load factor", "2.5 g at 25000 ft", "Table CS8.1 RFP column, p. 836", Unverified),
+            req("Not modelled", "engine-out takeoff climb gradient 3.5 percent and go-around gradient 2.0 percent", "Table CS8.1 RFP column; the constraint model has no engine count", Unverified),
+        ],
+        known_misses: &[Q::Mtow, Q::Oew],
+        published: &[
+            publ(Q::Mtow, 7_262.0, T46_SRC, Unverified),
+            publ(Q::Oew, 5_562.0, "same, Empty weight (also Figure CS8.1, p. 834)", Unverified),
+            publ(Q::Fuel, 1_197.0, "same, Fuel (Figure CS8.1 prints 1,200 lb)", Unverified),
+        ],
+        not_compared: &[
+            ("Wing area", "not printed in the project library for the T-46A"),
+            ("Thrust", "the F109-GA-100 rating is not printed in the project library (Case Study 8 gives only its 0.41 sea-level TSFC)"),
+        ],
     },
 ];
 
@@ -285,6 +375,26 @@ pub struct Report {
 impl Report {
     pub fn pass(&self) -> bool {
         self.rows.iter().all(|r| r.pass)
+    }
+
+    /// Misses that are not documented in [`Case::known_misses`], plus documented misses that now
+    /// pass. Empty when the case behaves as the benchmark page says.
+    pub fn surprises(&self) -> Vec<String> {
+        let known = self.case.known_misses;
+        self.rows
+            .iter()
+            .filter_map(|r| {
+                let listed = known.contains(&r.quantity);
+                match (r.pass, listed) {
+                    (false, false) => Some(format!("{} misses unexpectedly", r.quantity.label())),
+                    (true, true) => Some(format!(
+                        "{} now passes: remove it from known_misses",
+                        r.quantity.label()
+                    )),
+                    _ => None,
+                }
+            })
+            .collect()
     }
 
     /// Plain-text table for the terminal.
