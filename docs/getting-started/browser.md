@@ -7,7 +7,7 @@ It is the same interface as the desktop app, compiled to WebAssembly, and everyt
 ## What works
 
 - Sizing, the constraint diagram, the 3D surface, the weight buildup, requirements, the editor, trade studies and the compliance views.
-- **Optimize**: the built-in Rust optimizer (SLSQP-class) that needs no Python. It reaches the same optimum as the OpenMDAO engine on the bundled examples. Runs it cannot do yet (extra design variables, geometry, Pareto, parametric, multistart, cost objective) report that they need the desktop app.
+- **Optimize**: the built-in Rust optimizer (SLSQP-class) that needs no Python. It reaches the same optimum as the OpenMDAO engine on the bundled examples. It also runs `[mdo.geometry]` studies, drag buildups, design of experiments, parametric studies and cost inputs. Only SLSQP is selectable in the browser; COBYLA and trust-constr need the OpenMDAO engine, and any run the native optimizer cannot do reports that it needs the desktop app.
 - **Open… and Save as…**: Open picks an `.avides` (or older `.acdx` or `.toml`) project from your device; Save as downloads one. On an iPad the file goes to Files through the share sheet.
 - **Reports**: PDF (summary and full buildup), Excel, HTML, JSON and CSV are built in the browser and downloaded.
 
