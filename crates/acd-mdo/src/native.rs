@@ -40,10 +40,8 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
         Some(Value::Number(n)) => n.as_f64() != Some(0.0),
         _ => true,
     };
-    for (k, why) in [("doe", "design-of-experiments sampling")] {
-        if busy(k) {
-            return Some(format!("{why} still need the Python engine"));
-        }
+    if busy("doe") {
+        return Some("design-of-experiments sampling still needs the Python engine".into());
     }
     let pg = match with_geometry(p, opts) {
         Ok(pg) => pg,
