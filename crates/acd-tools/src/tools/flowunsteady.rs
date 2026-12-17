@@ -411,7 +411,7 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
         );
         let _ = writeln!(
             s,
-            "tilt_hover_sign = 1     # sign of the pivot rotation that points the rotor up"
+            "tilt_hover_sign = -1    # sign of the pivot rotation that points the rotor up (FLOWVLM axes are rows: the vahana example uses -90)"
         );
     }
     let _ = writeln!(s, "for ri in 1:nrotors");

@@ -4,7 +4,7 @@ Reads the blade surfaces and particle fields the run wrote and fails when:
   * the rotor axis is not vertical early (hover) or not along x late (cruise),
   * the hub is not above the wing plane (the AVIDES hub position is lost) or falls more than 1 m
     in the run (the vehicle only translates along -x),
-  * the wake early does not leave downward from the hub.
+  * the air near the rotor does not move downward early (thrust up in hover).
 Usage: flowunsteady_wake_check.py DIR RUN EARLY_STEP LATE_STEP ROTOR_RADIUS_M
 """
 import sys
@@ -35,6 +35,7 @@ def main():
     d, run, early, late, radius = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), float(sys.argv[5])
     with h5py.File(f"{d}/{run}_pfield.{early}.h5", "r") as f:
         x = np.array(f["X"])
+        vel = np.array(f["velocity"])
     for rotor in (1, 2):
         hub_e, ax_e = disc(d, run, rotor, early)
         hub_l, ax_l = disc(d, run, rotor, late)
@@ -44,11 +45,11 @@ def main():
         assert hub_e[2] > 0.5, "hub is not above the wing plane: the AVIDES hub height is lost"
         assert abs(hub_l[2] - hub_e[2]) < 1.0, "the hub moved vertically although the vehicle only translates along -x"
         near = np.linalg.norm(x - hub_e, axis=1) < 1.5 * radius
-        rel = x[near] - hub_e
-        print(f"  {near.sum()} particles within 1.5 R of the hub, mean offset {rel.mean(axis=0).round(2)}")
+        vz = vel[near, 2].mean()
+        print(f"  {near.sum()} particles within 1.5 R of the hub, mean vertical velocity {vz:.2f} m/s")
         assert near.sum() > 50, "too few particles near the rotor to judge the wake"
-        assert rel[:, 2].mean() < -0.05 * radius, "the hover wake does not leave downward"
-        assert abs(rel[:, 2].mean()) > abs(rel[:, 0].mean()), "the hover wake goes sideways, not down"
+        # thrust up means the air is pulled down through the disc
+        assert vz < -1.0, "the hover wake does not move downward: the rotor thrust points down"
     print("rotor tilt and wake direction OK")
 
 
