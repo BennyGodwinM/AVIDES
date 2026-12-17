@@ -41,11 +41,19 @@ mod tab_versions;
 mod tab_vtol;
 mod theme;
 mod touch;
+// Release-notes parser: the desktop uses the acd-update crate; the browser build (which cannot
+// link its network code) compiles the same pure file directly.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use acd_update::notes;
+#[cfg(target_arch = "wasm32")]
+#[path = "../../acd-update/src/notes.rs"]
+pub(crate) mod notes;
 #[cfg(not(target_arch = "wasm32"))]
 mod updater;
 #[cfg(target_arch = "wasm32")]
 #[path = "updater_web.rs"]
 mod updater;
+mod updater_view;
 mod worker;
 
 use acd_core::layout::Layout;

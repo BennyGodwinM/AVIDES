@@ -15,8 +15,6 @@ use std::time::{Duration, Instant};
 
 /// How often a running app looks for a new release again.
 const RECHECK: Duration = Duration::from_secs(6 * 3600);
-/// Bullets shown per section before "Show all".
-const SHOWN: usize = 4;
 
 enum Msg {
     Found(Vec<up::Release>),
@@ -46,6 +44,8 @@ pub struct Updater {
     /// "What's new" after an update was installed.
     whats_new: Option<(String, Notes)>,
     kind: Option<up::Kind>,
+    /// ACD_UPDATE_AUTO: accept, install and exit by themselves (end-to-end test).
+    auto: bool,
 }
 
 fn spawn_check(tx: std::sync::mpsc::Sender<Msg>, skipped: Option<String>) {
@@ -105,6 +105,7 @@ impl Updater {
     pub fn start(skip: bool) -> Self {
         let mut settings = up::Settings::load();
         let mut u = Self::default();
+        up::log_event(&format!("started {}", env!("CARGO_PKG_VERSION")));
         // After an update: show what is new once.
         if let Some(w) = settings.whats_new.clone() {
             match (
@@ -112,6 +113,7 @@ impl Updater {
                 up::parse_version(env!("CARGO_PKG_VERSION")),
             ) {
                 (Some(a), Some(b)) if b >= a => {
+                    up::log_event(&format!("whats_new {}", w.tag));
                     u.whats_new = Some((w.tag, notes::parse(&w.body)));
                     settings.whats_new = None;
                     settings.save();
@@ -131,7 +133,13 @@ impl Updater {
             }
             return u;
         }
-        if skip || !settings.check_on_startup || cfg!(not(any(windows, target_os = "macos"))) {
+        // Test hook for the end-to-end update test: take the update without clicking.
+        u.auto = std::env::var_os("ACD_UPDATE_AUTO").is_some();
+        let skip = skip && !u.auto;
+        // (Linux has no installer, so it only checks when the test feed is set.)
+        let can_update = cfg!(any(windows, target_os = "macos"))
+            || std::env::var_os("ACD_UPDATE_FEED").is_some();
+        if skip || !settings.check_on_startup || !can_update {
             u.dismissed = true;
             return u;
         }
@@ -199,6 +207,7 @@ impl Updater {
     }
 
     fn poll(&mut self, ctx: &egui::Context) {
+        let mut take = false;
         if let Some(rx) = &self.rx {
             while let Ok(m) = rx.try_recv() {
                 match m {
@@ -212,15 +221,29 @@ impl Updater {
                         }
                         self.notes =
                             notes::merge(&l.iter().map(|r| r.parsed_notes()).collect::<Vec<_>>());
+                        up::log_event(&format!(
+                            "found {}",
+                            l.first().map(|r| r.tag_name.as_str()).unwrap_or("")
+                        ));
                         self.releases = l;
+                        take = self.auto;
                     }
                     Msg::Progress(d, t) => self.progress = Some((d, t)),
                     Msg::Ready(p, k) => {
+                        up::log_event("verified");
+                        if self.auto {
+                            up::log_event("applying");
+                            match up::apply(k, &p) {
+                                Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                                Err(e) => up::log_event(&format!("apply failed: {e}")),
+                            }
+                        }
                         self.progress = None;
                         self.ready = Some((p, k));
                         self.dismissed = false;
                     }
                     Msg::Failed(e) => {
+                        up::log_event(&format!("failed: {e}"));
                         self.progress = None;
                         self.error = Some(e);
                         self.dismissed = false;
@@ -228,6 +251,9 @@ impl Updater {
                 }
             }
             ctx.request_repaint_after(Duration::from_millis(100));
+        }
+        if take {
+            self.accept();
         }
         // Look again every few hours while the app stays open.
         let due = self.next_check.is_some_and(|t| Instant::now() >= t);
@@ -278,8 +304,11 @@ impl Updater {
                     done = true;
                 }
             });
-        if !open || done {
+        if !open || done || self.auto {
             self.whats_new = None;
+            if self.auto {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
         }
     }
 
@@ -291,67 +320,13 @@ impl Updater {
         let rate = measured.unwrap_or(notes::ASSUMED_BYTES_PER_SEC);
         (
             size,
-            notes::total_secs(size.unwrap_or(0), rate, kind),
+            up::total_secs(size.unwrap_or(0), rate, kind),
             measured.is_some(),
         )
     }
 
     fn render_notes(&mut self, ui: &mut egui::Ui, n: &Notes) {
-        let p = theme::pal(ui.ctx());
-        if !n.headline.is_empty() {
-            ui.label(egui::RichText::new(&n.headline).size(14.0));
-            ui.add_space(6.0);
-        }
-        if n.sections.is_empty() {
-            return;
-        }
-        egui::ScrollArea::vertical()
-            .max_height(300.0)
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
-                for s in &n.sections {
-                    let col = match s.title.as_str() {
-                        "Added" => p.good,
-                        "Changed" => p.accent,
-                        "Fixed" => p.warn,
-                        _ => p.dim,
-                    };
-                    ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(&s.title).strong().color(col));
-                        controls::badge(ui, &s.items.len().to_string(), col);
-                    });
-                    let all = self.expanded.contains(&s.title);
-                    let shown = if all {
-                        s.items.len()
-                    } else {
-                        SHOWN.min(s.items.len())
-                    };
-                    for c in &s.items[..shown] {
-                        ui.horizontal_top(|ui| {
-                            ui.label(egui::RichText::new("•").color(col));
-                            let r = ui.add(egui::Label::new(&c.summary).wrap());
-                            if c.full.chars().count() > c.summary.chars().count() + 1 {
-                                r.on_hover_text(&c.full);
-                            }
-                        });
-                    }
-                    if s.items.len() > SHOWN {
-                        let t = if all {
-                            "Show fewer".to_string()
-                        } else {
-                            format!("Show all {}", s.items.len())
-                        };
-                        if ui.link(t).clicked() {
-                            if all {
-                                self.expanded.remove(&s.title);
-                            } else {
-                                self.expanded.insert(s.title.clone());
-                            }
-                        }
-                    }
-                    ui.add_space(6.0);
-                }
-            });
+        crate::updater_view::render_notes(ui, n, &mut self.expanded);
     }
 
     fn show_dialog(&mut self, ctx: &egui::Context) {
@@ -402,7 +377,7 @@ impl Updater {
                             "{}{}",
                             if self.ready.is_some() { "Install " } else { "Takes " },
                             if self.ready.is_some() {
-                                notes::fmt_duration(notes::install_secs(kind))
+                                notes::fmt_duration(up::install_secs(kind))
                             } else {
                                 notes::fmt_duration(total)
                             }
@@ -435,7 +410,7 @@ impl Updater {
                     let f = if t > 0 { d as f32 / t as f32 } else { 0.0 };
                     let left = match (self.rate(), t) {
                         (Some(r), t) if t > 0 => {
-                            Some((t.saturating_sub(d)) as f64 / r + 3.0 + notes::install_secs(kind))
+                            Some((t.saturating_sub(d)) as f64 / r + 3.0 + up::install_secs(kind))
                         }
                         _ => None,
                     };

@@ -7,6 +7,8 @@
 //! the app. On Windows that is a PowerShell script (MSI for installed copies, zip extraction for
 //! portable ones); on macOS it is a shell script that mounts the release's disk image and replaces
 //! the `.app` bundle.
+// `notes.rs` is also compiled into the browser build (no network code), so it stays free of
+// anything else in this crate.
 pub mod notes;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -64,6 +66,20 @@ pub enum Kind {
     Zip,
     /// macOS disk image containing the `.app` bundle.
     Dmg,
+}
+
+/// Seconds the installer step takes after the download (MSI with UAC prompt, zip unpack, dmg copy).
+pub fn install_secs(kind: Kind) -> f64 {
+    match kind {
+        Kind::Msi => 45.0,
+        Kind::Zip => 20.0,
+        Kind::Dmg => 25.0,
+    }
+}
+
+/// Total time estimate: download at `rate` bytes/s plus verify and install.
+pub fn total_secs(size: u64, rate: f64, kind: Kind) -> f64 {
+    size as f64 / rate.max(1.0) + 3.0 + install_secs(kind)
 }
 
 /// Name of the app bundle inside the disk image.
@@ -141,33 +157,43 @@ fn agent() -> ureq::Agent {
         .build()
 }
 
-/// Latest published release if it is newer than `current`.
-pub fn check(current: &str) -> Result<Option<Release>> {
-    let url = format!("https://api.github.com/repos/{REPO}/releases/latest");
-    let rel: Release = agent()
+/// Every published release newer than `current`, newest first (so a user several versions behind
+/// can see everything that changed). Falls back to the latest release alone when the list is
+/// unavailable.
+pub fn check_all(current: &str) -> Result<Vec<Release>> {
+    let url = format!("{}/releases?per_page=30", feed_base());
+    let list: Vec<Release> = agent()
         .get(&url)
         .set("Accept", "application/vnd.github+json")
         .call()
         .map_err(|e| err("update check failed", e))?
         .into_json()
         .map_err(|e| err("bad release data", e))?;
-    Ok(is_newer(&rel.tag_name, current).then_some(rel))
+    Ok(newer_than(list, current))
 }
 
-/// Every published release newer than `current`, newest first (so a user several versions behind
-/// can see everything that changed). Falls back to the latest release alone when the list is
-/// unavailable.
-pub fn check_all(current: &str) -> Result<Vec<Release>> {
-    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=30");
-    let list: std::result::Result<Vec<Release>, Error> = agent()
-        .get(&url)
-        .set("Accept", "application/vnd.github+json")
-        .call()
-        .map_err(|e| err("update check failed", e))
-        .and_then(|r| r.into_json().map_err(|e| err("bad release data", e)));
-    match list {
-        Ok(l) => Ok(newer_than(l, current)),
-        Err(_) => Ok(check(current)?.into_iter().collect()),
+/// Latest published release if it is newer than `current`.
+pub fn check(current: &str) -> Result<Option<Release>> {
+    Ok(check_all(current)?.into_iter().next())
+}
+
+/// Where release information comes from: GitHub, or (test hook) the server named by the
+/// `ACD_UPDATE_FEED` environment variable, which must serve `<base>/releases` in the same JSON.
+/// End-to-end update tests use it to serve a fake newer release from a local web server.
+fn feed_base() -> String {
+    match std::env::var("ACD_UPDATE_FEED") {
+        Ok(u) if !u.trim().is_empty() => u.trim().trim_end_matches('/').to_string(),
+        _ => format!("https://api.github.com/repos/{REPO}"),
+    }
+}
+
+/// Test hook: append `event` to the file named by `ACD_UPDATE_LOG` (no-op when unset), so an
+/// end-to-end test can follow an update across the restart.
+pub fn log_event(event: &str) {
+    if let Some(p) = std::env::var_os("ACD_UPDATE_LOG") {
+        if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(p) {
+            let _ = std::io::Write::write_all(&mut f, format!("{event}\n").as_bytes());
+        }
     }
 }
 
@@ -357,6 +383,9 @@ pub fn helper_script(kind: Kind, pkg: &Path, install_dir: &Path, exe: &Path, pid
     };
     format!(
         "$ErrorActionPreference = 'Stop'\r\n\
+         # Started from PowerShell 7 the app inherits its module path, and Windows PowerShell 5.1\r\n\
+         # then loads PowerShell 7's Expand-Archive, which fails. Use the machine's own path.\r\n\
+         $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')\r\n\
          try {{ Wait-Process -Id {pid} -Timeout 120 -ErrorAction SilentlyContinue }} catch {{}}\r\n\
          {install}\r\n\
          Start-Process -FilePath '{}'\r\n",
@@ -511,6 +540,60 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Serve a fake release feed and package from a local socket and run check, download and
+    /// verification against it (the same path the Windows end-to-end test uses).
+    #[test]
+    fn feed_download_and_verify() {
+        use std::io::{Read as _, Write as _};
+        let pkg = b"pretend this is a zip".to_vec();
+        let hash: String = Sha256::digest(&pkg)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let lis = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", lis.local_addr().unwrap());
+        let name = "acd-v9.9.9-windows-x64.zip";
+        let feed = format!(
+            r#"[{{"tag_name":"v9.9.9","body":"Hi.\n\n### Added\n- Thing.","assets":[
+            {{"name":"{name}","browser_download_url":"{base}/pkg","size":{}}},
+            {{"name":"SHA256SUMS.txt","browser_download_url":"{base}/sums","size":1}}]}},
+            {{"tag_name":"v0.0.1","assets":[]}}]"#,
+            pkg.len()
+        );
+        let sums = format!("{hash}  {name}\n");
+        let (p2, f2) = (pkg.clone(), feed.clone());
+        std::thread::spawn(move || {
+            for c in lis.incoming().take(3) {
+                let mut c = c.unwrap();
+                let mut buf = [0u8; 2048];
+                let n = c.read(&mut buf).unwrap();
+                let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                let body: Vec<u8> = if req.starts_with("GET /releases") {
+                    f2.clone().into_bytes()
+                } else if req.starts_with("GET /sums") {
+                    sums.clone().into_bytes()
+                } else {
+                    p2.clone()
+                };
+                let _ = write!(
+                    c,
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = c.write_all(&body);
+            }
+        });
+        std::env::set_var("ACD_UPDATE_FEED", &base);
+        let l = check_all("0.6.5").unwrap();
+        assert_eq!(l.len(), 1);
+        assert_eq!(l[0].tag_name, "v9.9.9");
+        let dir = std::env::temp_dir().join(format!("acd-update-test-{}", std::process::id()));
+        let p = download_verified(&l[0], Kind::Zip, &dir, &mut |_, _| {}).unwrap();
+        assert_eq!(fs::read(&p).unwrap(), pkg);
+        std::env::remove_var("ACD_UPDATE_FEED");
+        let _ = fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn newer_than_filters_and_sorts() {
         let mk = |t: &str, draft, pre| Release {
@@ -535,6 +618,11 @@ mod tests {
             .map(|r| r.tag_name)
             .collect();
         assert_eq!(v, ["v0.7.0", "v0.6.6"]);
+    }
+
+    #[test]
+    fn time_estimate() {
+        assert!(total_secs(180_000_000, notes::ASSUMED_BYTES_PER_SEC, Kind::Msi) > 100.0);
     }
 
     #[test]
@@ -579,7 +667,11 @@ mod tests {
             Path::new("D/acd-ui.exe"),
             7,
         );
-        assert!(s.contains("Wait-Process -Id 7") && s.contains("Expand-Archive"));
+        assert!(
+            s.contains("Wait-Process -Id 7")
+                && s.contains("Expand-Archive")
+                && s.contains("PSModulePath")
+        );
     }
     #[test]
     fn dmg_asset_by_arch() {
