@@ -62,3 +62,16 @@ jobs:
           # "No [aero_cfd] block was produced"); what must hold is that SU2 really ran all three angles and the fit reported a lift slope.
           if ($out -notmatch "cl_a4p00") { throw "SU2 did not run the third angle" }
           if ($out -notmatch "cl_alpha_per_deg") { throw "no fitted lift slope in the SU2 output" }
+      - name: SU2 work folder (diagnostics)
+        if: always()
+        shell: pwsh
+        run: |
+          Get-ChildItem $env:TEMP -Directory -Filter "*su2*" | ForEach-Object {
+            Write-Host "== $($_.FullName)"
+            Get-ChildItem $_.FullName | Select-Object Name, Length | Format-Table | Out-String | Write-Host
+            $s = Get-ChildItem $_.FullName -Filter "surface_*.csv" | Select-Object -First 1
+            if ($s) { Get-Content $s.FullName -TotalCount 3 | Write-Host }
+            $m = Join-Path $_.FullName "wing.su2"
+            if (Test-Path $m) { Select-String -Path $m -Pattern "NPOIN|MARKER_TAG|MARKER_ELEMS" | Select-Object -First 8 | ForEach-Object { Write-Host ($_.Line.Replace("`r","<CR>")) } }
+            Select-String -Path (Join-Path $_.FullName "wing_*.cfg") -Pattern "FREESTREAM_PRESSURE|SURFACE_FILENAME|OUTPUT_FILES" | Select-Object -First 6 | ForEach-Object { Write-Host $_.Line }
+          }
