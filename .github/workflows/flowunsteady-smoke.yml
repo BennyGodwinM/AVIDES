@@ -7,8 +7,6 @@ on:
   schedule:
     - cron: "0 7 * * 1"
   workflow_dispatch:
-  push:
-    branches: ["claude/flowu-tilt"]
 jobs:
   flowunsteady:
     strategy:
