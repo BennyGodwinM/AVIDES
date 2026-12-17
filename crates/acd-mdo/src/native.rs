@@ -703,6 +703,67 @@ fn param_dim(path: &str) -> Option<acd_core::units::Dim> {
 }
 
 /// A numeric bound, or a string with units for parameters that have a dimension.
+/// Starting value of a project parameter by dotted path: a numeric field of the project JSON, or
+/// one of the derived values the OpenMDAO engine also exposes: the resolved layout factors
+/// (`layout.cd0_factor`, ..., `layout.lift_system_fraction`) and the Mattingly landing-roll
+/// fields a constraint leaves at their defaults.
+fn param_start(base: &mut Value, p: &Project, path: &str) -> Option<f64> {
+    if let Some(x) = json_slot(base, &dv_slot_path(path)).and_then(|v| v.as_f64()) {
+        return Some(x);
+    }
+    if let Some(k) = path.strip_prefix("layout.") {
+        let r = p.resolve().layout;
+        let d = r.deltas;
+        return match k {
+            "cd0_factor" => Some(d.cd0_factor),
+            "k1_factor" => Some(d.k1_factor),
+            "cl_max_clean_factor" => Some(d.cl_max_clean_factor),
+            "cl_max_takeoff_factor" => Some(d.cl_max_takeoff_factor),
+            "cl_max_landing_factor" => Some(d.cl_max_landing_factor),
+            "delta_cd0" => Some(d.delta_cd0),
+            "fixed_fraction_factor" => Some(d.fixed_fraction_factor),
+            "wing_mass_factor" => Some(d.wing_mass_factor),
+            "empty_weight_factor" => Some(d.empty_weight_factor),
+            "lift_system_fraction" => Some(r.lift_system_fraction),
+            _ => None,
+        };
+    }
+    let parts: Vec<&str> = path.split('.').collect();
+    if let ["constraints", i, k] = parts[..] {
+        let i: usize = i.parse().ok()?;
+        let landing =
+            base.get("constraints")?.get(i)?.get("type")?.as_str() == Some("landing_roll");
+        if landing {
+            return match k {
+                "free_roll_time" => Some(3.0),
+                "braking_mu" => Some(0.4),
+                "reverse_thrust" | "chute_cd" => Some(0.0),
+                _ => None,
+            };
+        }
+    }
+    None
+}
+
+/// Set a numeric parameter in the project JSON, adding the key when the parent is an object that
+/// does not hold it yet (an unset layout override or landing-roll option).
+fn json_set(v: &mut Value, path: &str, x: f64) -> Option<()> {
+    let (parent, key) = match path.rsplit_once('.') {
+        Some((a, b)) => (json_slot(v, a)?, b),
+        None => (&mut *v, path),
+    };
+    match parent {
+        Value::Object(m) => {
+            m.insert(key.to_string(), json!(x));
+            Some(())
+        }
+        _ => {
+            *json_slot(v, path)? = json!(x);
+            Some(())
+        }
+    }
+}
+
 fn bound(d: &Value, key: &str, path: &str) -> Result<f64, String> {
     match d.get(key) {
         Some(Value::Number(n)) => n
@@ -735,9 +796,9 @@ fn parse_dvs(p: &Project, opts: &Value) -> Result<Vec<Dv>, String> {
         if lo >= hi {
             return Err(format!("design variable '{path}' needs lower < upper"));
         }
-        let start = json_slot(&mut base, &dv_slot_path(path))
-            .and_then(|v| v.as_f64())
-            .ok_or_else(|| format!("design variable '{path}' is not a numeric Rust project field (geometry and derived parameters need the Python engine)"))?;
+        let start = param_start(&mut base, p, path).ok_or_else(|| {
+            format!("design variable '{path}' is not a numeric project parameter")
+        })?;
         out.push(Dv {
             path: path.to_string(),
             lo,
@@ -751,7 +812,7 @@ fn parse_dvs(p: &Project, opts: &Value) -> Result<Vec<Dv>, String> {
 fn apply_dvs(p: &Project, dvs: &[Dv], z: &[f64]) -> Option<Project> {
     let mut v = serde_json::to_value(p).ok()?;
     for (d, t) in dvs.iter().zip(z) {
-        *json_slot(&mut v, &dv_slot_path(&d.path))? = serde_json::json!(d.lo + t * (d.hi - d.lo));
+        json_set(&mut v, &dv_slot_path(&d.path), d.lo + t * (d.hi - d.lo))?;
     }
     serde_json::from_value(v).ok()
 }
@@ -1592,23 +1653,26 @@ fn parse_studies(p: &Project, opts: &Value) -> Result<Vec<Study>, String> {
             .get("param")
             .and_then(Value::as_str)
             .ok_or("parametric study without a param")?;
-        if json_slot(&mut base, path)
-            .and_then(|v| v.as_f64())
-            .is_none()
-        {
+        if param_start(&mut base, p, path).is_none() {
             return Err(format!(
-                "parametric parameter '{path}' is not a numeric Rust project field"
+                "parametric parameter '{path}' is not a numeric project parameter"
             ));
         }
         let num = |k: &str| s.get(k).and_then(Value::as_f64);
         let values: Vec<f64> = if let Some(a) = s.get("values").and_then(Value::as_array) {
-            let v: Vec<f64> = a.iter().filter_map(Value::as_f64).collect();
-            if v.len() != a.len() {
-                return Err(format!(
-                    "parametric values for '{path}' with units need the Python engine"
-                ));
-            }
-            v
+            a.iter()
+                .map(|x| match x {
+                    Value::Number(n) => n.as_f64().ok_or_else(|| format!("parametric value for '{path}' is not a number")),
+                    Value::String(t) => match param_dim(path) {
+                        Some(dim) => acd_core::units::parse_quantity(t, dim)
+                            .map_err(|e| format!("parametric value for '{path}': {e}")),
+                        None => t.trim().parse().map_err(|_| {
+                            format!("parametric value '{t}' for '{path}' needs a number (this parameter has no unit)")
+                        }),
+                    },
+                    _ => Err(format!("parametric values for '{path}' must be numbers or quantities")),
+                })
+                .collect::<Result<Vec<f64>, String>>()?
         } else if let (Some(lo), Some(hi)) = (num("lower"), num("upper")) {
             let n = s
                 .get("points")
@@ -1633,7 +1697,7 @@ fn parse_studies(p: &Project, opts: &Value) -> Result<Vec<Study>, String> {
 
 fn set_param(p: &Project, path: &str, v: f64) -> Option<Project> {
     let mut j = serde_json::to_value(p).ok()?;
-    *json_slot(&mut j, path)? = serde_json::json!(v);
+    json_set(&mut j, &dv_slot_path(path), v)?;
     serde_json::from_value(j).ok()
 }
 

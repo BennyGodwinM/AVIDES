@@ -1053,3 +1053,70 @@ fn native_geometry_with_methods_buildup_and_cfd_matches_openmdao() {
         }
     }
 }
+
+/// Derived parameters (resolved layout factors, landing-roll options) and parametric values with
+/// units run natively and agree with OpenMDAO.
+#[test]
+fn native_derived_parameters_and_unit_values_match_openmdao() {
+    if !engine_available() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let p = Project::from_toml(&std::fs::read_to_string(dir.join("class_light.toml")).unwrap())
+        .unwrap();
+    let cases = [
+        (
+            "layout factor variables",
+            serde_json::json!({ "objective": "takeoff_weight", "design_variables": [
+                { "param": "layout.wing_mass_factor", "lower": 0.8, "upper": 1.2 },
+                { "param": "layout.cd0_factor", "lower": 0.9, "upper": 1.1 } ] }),
+        ),
+        (
+            "layout parametric",
+            serde_json::json!({ "parametric": [
+                { "param": "layout.k1_factor", "values": [0.9, 1.0, 1.1] },
+                { "param": "layout.delta_cd0", "values": [0.0, 0.004] } ] }),
+        ),
+        (
+            "quantity values",
+            serde_json::json!({ "parametric": [
+                { "param": "constraints.0.distance", "values": ["1200 ft", "1500 ft", 600.0] } ] }),
+        ),
+    ];
+    for (name, extra) in cases {
+        let mut py_opts = extra.clone();
+        py_opts["check_totals"] = false.into();
+        py_opts["sensitivities"] = false.into();
+        let py = run(&p, py_opts, None, None, None, &EngineConfig::default())
+            .unwrap_or_else(|e| panic!("{name}: OpenMDAO: {e}"));
+        let mut nat_opts = extra.clone();
+        nat_opts["engine"] = "native".into();
+        let nat = run(&p, nat_opts, None, None, None, &EngineConfig::default())
+            .unwrap_or_else(|e| panic!("{name}: native: {e}"));
+        assert_eq!(
+            nat["engine"], "native",
+            "{name}: fell back: {}",
+            nat["native_fallback"]
+        );
+        let close = |a: f64, b: f64| (a - b).abs() / b.abs() < 2e-3;
+        if let Some(rows) = nat["parametric"].as_array().filter(|r| !r.is_empty()) {
+            for (sn, sp) in rows.iter().zip(py["parametric"].as_array().unwrap()) {
+                for (a, b) in sn["rows"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .zip(sp["rows"].as_array().unwrap())
+                {
+                    let (x, y) = (a["w0"].as_f64().unwrap(), b["w0"].as_f64().unwrap());
+                    assert!(close(x, y), "{name}: native {x} vs OpenMDAO {y}");
+                }
+            }
+        } else {
+            let (a, b) = (
+                nat["design"]["w0"].as_f64().unwrap(),
+                py["design"]["w0"].as_f64().unwrap(),
+            );
+            assert!(close(a, b), "{name}: native W0 {a} vs OpenMDAO {b}");
+        }
+    }
+}

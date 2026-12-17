@@ -1,0 +1,1 @@
+The native optimizer accepts design variables and parametric studies on the resolved layout factors (`layout.cd0_factor`, ...) and landing-roll options, and parametric values with units, matching OpenMDAO.
