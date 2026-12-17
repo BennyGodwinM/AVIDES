@@ -177,7 +177,18 @@ def resolve_options(p: dict, raw: dict) -> dict:
         n = int(doe.get("samples", 50))
         if not 2 <= n <= 5000:
             raise ProjectError("doe.samples must be between 2 and 5000")
-        o["doe"] = {"method": method, "samples": n}
+        extra = []
+        for d in doe.get("parameters", []):
+            path = d.get("param") if isinstance(d, dict) else None
+            if path not in allp:
+                raise ProjectError(f"doe parameter {d!r}: 'param' must be one of the project parameters")
+            dim = param_dim(p, path)
+            lo = parse_quantity(d["lower"], dim) if dim else float(d["lower"])
+            hi = parse_quantity(d["upper"], dim) if dim else float(d["upper"])
+            if not lo < hi:
+                raise ProjectError(f"doe parameter '{path}' needs lower < upper")
+            extra.append({"param": path, "lower": lo, "upper": hi})
+        o["doe"] = {"method": method, "samples": n, "parameters": extra}
     studies = []
     for s in o["parametric"]:
         path = s.get("param")
@@ -243,6 +254,10 @@ def doe(p: dict, o: dict, prob: om.Problem, start: dict) -> dict:
     """
     spec = o["doe"]
     n = spec["samples"]
+    if spec["parameters"]:
+        # Sample extra project parameters too: a problem that carries them as variables (never optimized here).
+        o = dict(o, design_variables=o["design_variables"] + spec["parameters"])
+        prob = build(p, o, start)
     dv_meta = prob.model.get_design_vars(recurse=True, use_prom_ivc=True)
     names = list(dv_meta)
     lo = np.array([float(np.ravel(dv_meta[k]["lower"])[0]) for k in names])
@@ -250,6 +265,8 @@ def doe(p: dict, o: dict, prob: om.Problem, start: dict) -> dict:
     li = names.index("loading")
     hi[li] = min(hi[li], 1.5 * start["max_required"])
     d = len(names)
+    label = {input_name(q["param"]): q["param"] for q in o["design_variables"]}
+    show = [label.get(k, k) for k in names]
     if spec["method"] == "grid":
         per = max(2, int(round(n ** (1.0 / d))))
         axes = [np.linspace(0.0, 1.0, per)] * d
@@ -272,7 +289,7 @@ def doe(p: dict, o: dict, prob: om.Problem, start: dict) -> dict:
                 prob.run_model()
             viol = max_violation(prob, p)
             row = {
-                "x": {k: float(v) for k, v in zip(names, x)},
+                "x": {k: float(v) for k, v in zip(show, x)},
                 "objective": _val(prob, "objective"),
                 "outputs": {k: _val(prob, OBJ_SOURCE[k]) for k in keys},
                 "w0": _val(prob, "w0"),
@@ -280,7 +297,7 @@ def doe(p: dict, o: dict, prob: om.Problem, start: dict) -> dict:
                 "feasible": viol < 1e-6,
             }
         except Exception:  # noqa: BLE001 - a sample outside the model's validity is recorded, not fatal
-            row = {"x": {k: float(v) for k, v in zip(names, x)}, "objective": None, "outputs": {}, "w0": None, "violation": None, "feasible": False}
+            row = {"x": {k: float(v) for k, v in zip(show, x)}, "objective": None, "outputs": {}, "w0": None, "violation": None, "feasible": False}
         rows.append(row)
         progress.job_done(i + 1, len(X))
     _restore(prob, state)
@@ -289,10 +306,10 @@ def doe(p: dict, o: dict, prob: om.Problem, start: dict) -> dict:
     ok = [r for r in rows if r["objective"] is not None and math.isfinite(r["objective"])]
     effects = []
     if len(ok) >= 3:
-        Xo = np.array([[r["x"][k] for k in names] for r in ok])
+        Xo = np.array([[r["x"][k] for k in show] for r in ok])
         y = np.array([r["objective"] for r in ok])
         ys = y.std()
-        for j, k in enumerate(names):
+        for j, k in enumerate(show):
             sd = Xo[:, j].std()
             if sd > 0 and ys > 0:
                 c = float(np.corrcoef(Xo[:, j], y)[0, 1])
@@ -307,7 +324,7 @@ def doe(p: dict, o: dict, prob: om.Problem, start: dict) -> dict:
         "method": spec["method"],
         "samples": len(rows),
         "feasible": len(feas),
-        "variables": [{"param": k, "lower": float(a), "upper": float(b)} for k, a, b in zip(names, lo, hi)],
+        "variables": [{"param": k, "lower": float(a), "upper": float(b)} for k, a, b in zip(show, lo, hi)],
         "best": best,
         "effects": effects,
         "rows": rows,

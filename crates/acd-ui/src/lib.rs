@@ -62,11 +62,21 @@ const EXAMPLE: &str = include_str!("../../../examples/fighter.toml");
 const SIDEBAR_W_DESKTOP: f32 = 310.0;
 const TAB_FADE_S: f64 = 0.14;
 
+/// Desktop sidebar width chosen by dragging its edge (bits of an f32; 0 = default).
+static SIDEBAR_USER_W: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+const SIDEBAR_MIN_W: f32 = 240.0;
+const SIDEBAR_MAX_W: f32 = 480.0;
+
 fn sidebar_w() -> f32 {
     if touch::is_touch() {
         360.0
     } else {
-        SIDEBAR_W_DESKTOP
+        let w = f32::from_bits(SIDEBAR_USER_W.load(std::sync::atomic::Ordering::Relaxed));
+        if w >= SIDEBAR_MIN_W {
+            w.min(SIDEBAR_MAX_W)
+        } else {
+            SIDEBAR_W_DESKTOP
+        }
     }
 }
 
@@ -1726,6 +1736,26 @@ impl App {
                         self.controls(ui);
                         ui.add_space(12.0);
                     });
+                // Drag the right edge to resize (double-click resets).
+                if !touch::is_touch() && w >= sidebar_w() - 1.0 {
+                    let r = ui.max_rect();
+                    let edge = Rect::from_min_max(
+                        Pos2::new(r.right() - 2.0, r.top()),
+                        Pos2::new(r.right() + 4.0, r.bottom()),
+                    );
+                    let h = ui
+                        .interact(edge, Id::new("sidebar-resize"), Sense::click_and_drag())
+                        .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
+                    if h.dragged() {
+                        let nw =
+                            (sidebar_w() + h.drag_delta().x).clamp(SIDEBAR_MIN_W, SIDEBAR_MAX_W);
+                        SIDEBAR_USER_W.store(nw.to_bits(), std::sync::atomic::Ordering::Relaxed);
+                        ctx.animate_value_with_time(Id::new("sidebar-w"), nw, 0.0);
+                    }
+                    if h.double_clicked() {
+                        SIDEBAR_USER_W.store(0, std::sync::atomic::Ordering::Relaxed);
+                    }
+                }
             });
     }
 }

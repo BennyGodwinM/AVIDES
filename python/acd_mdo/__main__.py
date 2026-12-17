@@ -29,6 +29,8 @@ def _write_outputs(result: dict, out: Path, units: str | None) -> list[str]:
         files["mdo_pareto.csv"] = report.pareto_csv(result)
     if "parametric" in result:
         files["mdo_parametric.csv"] = report.parametric_csv(result)
+    if result.get("doe", {}).get("rows"):
+        files["mdo_doe.csv"] = report.doe_csv(result)
     for name, text in files.items():
         (out / name).write_text(text, encoding="utf-8")
     return list(files)

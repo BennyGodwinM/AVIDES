@@ -12,6 +12,23 @@ server. Run the server on your own machine or put a reverse proxy that provides 
 Sign-in by email is not built.
 ```
 
+## Hosted option: Supabase (free tier)
+
+Instead of running `acd-sync-server`, the same protocol can run on a free Supabase project: a Postgres table
+plus one Edge Function (`supabase/functions/sync`, schema in `supabase/migrations`). Point the Server URL at
+`https://<project-ref>.supabase.co/functions/v1/sync` and use a device token as before. Tokens are stored as
+SHA-256 hashes in the `sync_tokens` table; add one with
+`insert into sync_tokens(id,label,sha256) values ('abcd1234','laptop', encode(digest('avs_<your token>','sha256'),'hex'))`
+(generate the token yourself, for example `avs_` plus 64 random hex characters; never commit it).
+Everything is private: row level security is on with no public policy, and only the Edge Function (service
+role) touches the data.
+
+Free tier limits (Supabase docs, December 2026): 500 MB database (read-only beyond that), 5 GB egress a
+month, 500,000 Edge Function calls a month, two active free projects per account. A project file is tens of
+kilobytes, so one user stays far below all of them. Free projects are **paused after about a week without
+activity**; restore from the Supabase dashboard (no data is lost). `.github/workflows/sync-keepalive.yml`
+pings the endpoint every few days to help avoid that.
+
 ## Set up a server
 
 ```bash

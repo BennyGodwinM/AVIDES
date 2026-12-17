@@ -105,8 +105,9 @@ pub fn body(ui: &mut Ui) {
 pub fn panel(ctx: &Context) {
     let p = theme::pal(ctx);
     egui::SidePanel::right("inspector")
-        .exact_width(250.0)
-        .resizable(false)
+        .default_width(250.0)
+        .width_range(200.0..=420.0)
+        .resizable(true)
         .frame(
             egui::Frame::NONE
                 .fill(p.panel)
