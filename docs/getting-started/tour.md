@@ -209,7 +209,7 @@ the comparison with the Rust solution, and the Lagrange multipliers.
 :::
 
 Runs the Python/OpenMDAO engine on the current project: choose the optimizer (SLSQP, COBYLA,
-trust-constr), the objective, multistart count, tolerance, optional Pareto front and parametric study, and
+trust-constr), the objective, multistart count, tolerance, optional Pareto front, design of experiments (sample the design space and rank which variables move the objective) and parametric study, and
 press **Run optimizer**. The result lists the optimum against the Rust solution, KKT status,
 derivative check, the active constraints with their multipliers, and the post-optimal sensitivities.
 **Engine** shows whether Python with OpenMDAO was found ("ready: Python 3.13, OpenMDAO 3.45") and

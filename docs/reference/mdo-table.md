@@ -12,6 +12,7 @@ table. Any key can be overridden for one run with `--set KEY=VALUE`.
 | `maxiter` | 300 | Iteration limit |
 | `multistart` | 0 | Number of extra Latin-hypercube starts |
 | `seed` | 0 | Random seed for the starts |
+| `doe` | none | Design of experiments: `{ method = "lhs", samples = 60 }` (`lhs`, `sobol`, `random` or `grid`, 2 to 5000 samples). Evaluates the model, without optimizing, at sampled wing loading, loading and `design_variables`; reports objective, feasibility and ranked standardized main effects in `doe`. OpenMDAO engine only (native falls back) |
 | `workers` | 0 (auto) | Processes for multistart, Pareto and parametric runs |
 | `check_totals` | `true` | Compare total derivatives with finite differences |
 | `sensitivities` | `true` | Compute post-optimal sensitivities |
