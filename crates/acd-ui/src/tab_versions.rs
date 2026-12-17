@@ -145,6 +145,11 @@ impl Default for State {
 // Store access and hooks used by the app.
 // ---------------------------------------------------------------------------------------------
 
+/// The snapshot store is a folder of files, and the browser build has no filesystem (nor a clock the
+/// store can read), so there snapshots are not kept.
+const WEB_NOTE: &str =
+    "Snapshots are not kept in the browser version; use the desktop app for version history.";
+
 /// Directory of the snapshot store: next to the project file, or the user's config folder for a
 /// project that has not been saved yet.
 fn dir_for(path: &str) -> PathBuf {
@@ -156,7 +161,15 @@ fn dir_for(path: &str) -> PathBuf {
         std::env::var("XDG_CONFIG_HOME").ok().as_deref(),
         std::env::var("HOME").ok().as_deref(),
     )
-    .unwrap_or_else(std::env::temp_dir)
+    // `std::env::temp_dir` panics in the browser build, which has no filesystem; the store's
+    // file operations then fail quietly and snapshots are simply not kept there.
+    .unwrap_or_else(|| {
+        if crate::plat::WEB {
+            PathBuf::from("/avides")
+        } else {
+            std::env::temp_dir()
+        }
+    })
     .join("unsaved.acd-snapshots")
 }
 
@@ -220,6 +233,9 @@ impl State {
 
     /// Take a snapshot without opening the tab (the global shortcut). Returns a status line.
     pub fn quick_snapshot(&mut self, project: &Project, units: UnitSystem, path: &str) -> String {
+        if crate::plat::WEB {
+            return WEB_NOTE.into();
+        }
         self.dir = Some(dir_for(path));
         let st = Store::open(self.dir.clone().unwrap());
         let text = project_text(project, units);
@@ -240,6 +256,9 @@ impl State {
         path: &str,
         reason: AutoReason,
     ) {
+        if crate::plat::WEB {
+            return;
+        }
         self.dir = Some(dir_for(path));
         let st = Store::open(self.dir.clone().unwrap());
         let _ = st.auto_snapshot(&project_text(project, units), reason);
@@ -247,6 +266,10 @@ impl State {
     }
 
     fn save_current(&mut self, project: &Project, units: UnitSystem, now: f64) {
+        if crate::plat::WEB {
+            self.say(now, WEB_NOTE);
+            return;
+        }
         let Some(st) = self.store() else { return };
         let name = self.name.trim().to_string();
         let name = (!name.is_empty()).then_some(name);

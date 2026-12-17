@@ -254,6 +254,8 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
                     println!("cl_alpha_per_deg = {a:.5}");
                 }
                 println!("source = \"{id} CFD polar\"");
+            } else if res.extra.contains_key("polar_rejected") {
+                println!("\nNo [aero_cfd] block was produced: the fitted polar failed the physical checks (see the note above). The project keeps its current drag polar.");
             }
             Ok(())
         }

@@ -76,9 +76,11 @@ summary, the comparison with the Rust solution and the multipliers on the right.
 :::
 
 If the engine is not found the tab says "engine unavailable"; see [Troubleshooting](../reference/troubleshooting.md).
-The objective drop-down offers takeoff, empty and fuel weight, wing area and installed thrust or power. To
-optimize [program cost](program-cost.md), set `objective = "cost"` (or a weighted table) in the project's
-[`[mdo]` table](../reference/mdo-table.md).
+The objective drop-down offers takeoff, empty and fuel weight, wing area, installed thrust or power and
+[program cost](program-cost.md) per aircraft. Tick **Blend objectives** to minimise a weighted sum instead: give each
+objective a weight (0 leaves it out). Each term is divided by its value at the starting design, so weights are
+comparable across weight, area and cost. The same blend can be written as `objective = { takeoff_weight = 1.0, cost = 0.5 }`
+in the project's [`[mdo]` table](../reference/mdo-table.md). With a blend the result tables show the first objective.
 
 ## Sensitivities: what drives the answer?
 
@@ -152,8 +154,8 @@ Takeoff weight against installed thrust for the airlifter: buying down installed
 in takeoff weight.
 :::
 
-Objectives are `takeoff_weight`, `empty_weight`, `fuel_weight`, `wing_area` and `installed`
-(sea-level static thrust or power). You can also blend them:
+Objectives are `takeoff_weight`, `empty_weight`, `fuel_weight`, `wing_area`, `installed`
+(sea-level static thrust or power) and `cost`. You can also blend them:
 `objective = { takeoff_weight = 1.0, fuel_weight = 0.5 }`; each term is normalised by its value
 at the reference design.
 

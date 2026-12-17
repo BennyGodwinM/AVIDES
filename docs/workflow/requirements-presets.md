@@ -80,7 +80,7 @@ Pick a **Class** and one of four views:
 : Builds the specification's cases from your numbers. Switch on a case (takeoff over the 50 ft obstacle, landing
   ground roll, service, cruise or combat ceiling, maximum speed, sustained turn), enter its magnitudes and press
   **Add cases to the project**. The definitions (obstacle height, liftoff speed, rates of climb, braking friction) come
-  from MIL-STD-3013; a case with the same name is replaced and the rest of the project is kept. The change is stored
+  from MIL-STD-3013; the project's existing takeoff and landing-roll cases are replaced by the program's (so there is one of each), a case with the same name is replaced, and the rest of the project is kept. The change is stored
   as an automatic version first, so it can be undone from the Versions tab.
 
 **Typical values**

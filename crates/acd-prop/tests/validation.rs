@@ -431,3 +431,135 @@ fn naca640_with_xfoil_clark_y() {
         );
     }
 }
+
+/// Static thrust and power (J = 0) against UIUC Propeller Data Site static tests, with and without
+/// the Du-Selig rotational augmentation. Source files: apcsp_10x6_static_pg0802.txt and
+/// apcsp_14x13_static_jb1048.txt (see data/validation/README.md).
+fn static_rows(name: &str, geom: &str, stat: &str, d_in: f64) -> Vec<(f64, [f64; 4])> {
+    let mut on = prop(geom, d_in, low_re_polar());
+    on.rotational_augmentation = true;
+    let mut off = on.clone();
+    off.rotational_augmentation = false;
+    println!("\n{name} static: rpm, CT_meas, CT_on, CT_off, CP_meas, CP_on, CP_off");
+    let mut out = Vec::new();
+    for r in parse(stat) {
+        let (rpm, ct_m, cp_m) = (r[0], r[1], r[2]);
+        let c = Condition::isa(0.0, 0.0, 0.0, rpm);
+        let (a, b) = (solve(&on, &c).unwrap(), solve(&off, &c).unwrap());
+        println!(
+            "{rpm:6.0} {ct_m:7.4} {:7.4} {:7.4} {cp_m:7.4} {:7.4} {:7.4}",
+            a.ct, b.ct, a.cp, b.cp
+        );
+        let e = |x: f64, m: f64| 100.0 * (x - m) / m;
+        out.push((
+            rpm,
+            [e(a.ct, ct_m), e(b.ct, ct_m), e(a.cp, cp_m), e(b.cp, cp_m)],
+        ));
+    }
+    out
+}
+
+#[test]
+fn static_thrust_with_and_without_augmentation() {
+    let a = static_rows(
+        "APC Sport 10x6",
+        G10,
+        include_str!("../data/validation/apcsp_10x6_static.csv"),
+        10.0,
+    );
+    let b = static_rows(
+        "APC Sport 14x13",
+        G14,
+        include_str!("../data/validation/apcsp_14x13_static.csv"),
+        14.0,
+    );
+    // The augmented static thrust is closer to the measurement than the unaugmented one on average
+    // for each propeller and at nearly every rpm (at the lowest 10x6 rpm the unaugmented thrust
+    // happens to be closer), and is within 22 percent. Static power is under-predicted either way
+    // (the low-Reynolds-number section drag is the likely cause; see docs/propeller-validation.md),
+    // so power is only bounded here.
+    for rows in [&a, &b] {
+        let mean = |i: usize| rows.iter().map(|(_, e)| e[i].abs()).sum::<f64>() / rows.len() as f64;
+        assert!(
+            mean(0) < mean(1),
+            "mean CT error on {} off {}",
+            mean(0),
+            mean(1)
+        );
+        let closer = rows.iter().filter(|(_, e)| e[0].abs() < e[1].abs()).count();
+        println!("augmentation closer at {closer} of {} rpm", rows.len());
+        assert!(closer * 10 >= rows.len() * 9, "closer at only {closer} rpm");
+        for (rpm, e) in rows {
+            assert!(e[0].abs() < 22.0, "{rpm} rpm: CT error {}", e[0]);
+            assert!(
+                e[2] < 0.0 && e[2].abs() < 52.0,
+                "{rpm} rpm: CP error {}",
+                e[2]
+            );
+        }
+    }
+}
+
+/// Static CT and CP over all 16 UIUC rpm with the XFOIL NACA 4412 polar set (Reynolds-number
+/// dependent section data) instead of the generic parametric polar.
+#[test]
+fn static_thrust_and_power_with_xfoil_set() {
+    let mut worst = [(0.0_f64, 0.0_f64); 2];
+    for (k, (name, g, stat, d)) in [
+        (
+            "10x6",
+            G10,
+            include_str!("../data/validation/apcsp_10x6_static.csv"),
+            10.0,
+        ),
+        (
+            "14x13",
+            G14,
+            include_str!("../data/validation/apcsp_14x13_static.csv"),
+            14.0,
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let p = prop(g, d, xfoil_set());
+        let (mut ct_e, mut cp_e) = (vec![], vec![]);
+        for r in parse(stat) {
+            let s = solve(&p, &Condition::isa(0.0, 0.0, 0.0, r[0])).unwrap();
+            ct_e.push(100.0 * (s.ct / r[1] - 1.0));
+            cp_e.push(100.0 * (s.cp / r[2] - 1.0));
+        }
+        let rng = |v: &[f64]| {
+            (
+                v.iter().cloned().fold(f64::MAX, f64::min),
+                v.iter().cloned().fold(f64::MIN, f64::max),
+            )
+        };
+        println!(
+            "XFOIL set {name} static: CT {:?} CP {:?} percent",
+            rng(&ct_e),
+            rng(&cp_e)
+        );
+        worst[k] = (
+            ct_e.iter().fold(0.0, |a: f64, x| a.max(x.abs())),
+            cp_e.iter().fold(0.0, |a: f64, x| a.max(x.abs())),
+        );
+        assert!(
+            cp_e.iter().all(|e| *e < 0.0),
+            "{name}: static power should stay low"
+        );
+    }
+    // 10x6: thrust within 25 percent (high at the lowest rpm), power within 15 percent low.
+    // 14x13: thrust within 27 percent high, power still 27 to 31 percent low (the remaining gap is
+    // not section drag, see docs/propeller-validation.md).
+    assert!(
+        worst[0].0 < 25.0 && worst[0].1 < 15.0,
+        "10x6 {:?}",
+        worst[0]
+    );
+    assert!(
+        worst[1].0 < 27.0 && worst[1].1 < 35.0,
+        "14x13 {:?}",
+        worst[1]
+    );
+}
