@@ -14,6 +14,8 @@ mod sync_ui;
 #[cfg(target_arch = "wasm32")]
 #[path = "sync_ui_web.rs"]
 mod sync_ui;
+#[cfg(any(target_arch = "wasm32", test))]
+mod sync_web_core;
 mod tab_analysis;
 mod tab_diagram;
 mod tab_editor;
@@ -597,6 +599,19 @@ impl App {
             }
             A::OpenGuide => help::open(&mut self.help, "guide.quick_tour"),
         }
+    }
+
+    /// Browser sync: the open project as (name, file text).
+    #[cfg(target_arch = "wasm32")]
+    fn project_for_sync(&self) -> Option<(String, String)> {
+        let mut p = self.project.clone();
+        p.units = self.units;
+        let name = if p.name.trim().is_empty() {
+            "project".to_string()
+        } else {
+            p.name.clone()
+        };
+        toml::to_string_pretty(&p).ok().map(|t| (name, t))
     }
 
     /// Browser: hand the project to the browser as a `.acdx` download.
@@ -2014,7 +2029,13 @@ impl eframe::App for App {
             self.run_action(ctx, a, now);
         }
         self.access_window(ctx);
+        #[cfg(not(target_arch = "wasm32"))]
         sync_ui::show(ctx, &mut self.sync);
+        #[cfg(target_arch = "wasm32")]
+        if self.sync.open {
+            let cur = self.project_for_sync();
+            sync_ui::show(ctx, &mut self.sync, &|| cur.clone(), &self.inbox);
+        }
         airfoil_ui::show(ctx, &mut self.airfoil);
         help::show_guide(ctx, &mut self.help);
         let here = match self.tab {
