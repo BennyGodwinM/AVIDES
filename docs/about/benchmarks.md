@@ -24,7 +24,7 @@ tolerance. The same cases run in CI as `cargo test -p acd-validation --test benc
   Nicolai and Carichner case studies (Vol. 2, Table CS3.1, CS3.3 and CS8.1) with the page printed on the
   page header. The library holds only a text layer for that book, there is no PDF to render with `pdftoppm`, so
   those figures are `unverified` as well: the text was read, not compared with the page image. `book` means it was read from a book in the project
-  library (Roskam Part I Table 2.11). `web` means it was read from a public manufacturer, government or reference web page, which the source column names with the fetch date (Plane & Pilot for the Cessna 172S Skyhawk SP, the Boeing 737NG airport planning document, Jenkinson's Data A tables, the Pilatus PC-12 PRO fact document, the US Air Force and General Atomics MQ-9 pages, Wikipedia for two uncited engine thrust lines). `unverified` means a standard public manufacturer or Jane's figure written from
+  library (Roskam Part I Table 2.11). `web` means it was read from a public manufacturer, government or reference web page, which the source column names with the fetch date (the Textron Aviation Skyhawk page and Plane & Pilot for the Cessna 172S Skyhawk SP, the Boeing 737NG airport planning document, Jenkinson's Data A tables, the Pilatus PC-12 PRO fact document, the US Air Force and General Atomics MQ-9 pages, Wikipedia for two uncited engine thrust lines). `unverified` means a standard public manufacturer or Jane's figure written from
   memory that has not been checked against the manufacturer document in this repository. Treat every `unverified` figure
   as a claim to confirm before relying on it, and fix the table if one is wrong.
 - **Fuel** is compared with the published usable or tank fuel, which is the design-range fuel only when the published range
@@ -39,30 +39,30 @@ tolerance. The same cases run in CI as `cargo test -p acd-validation --test benc
 
 ### Cessna 172S Skyhawk SP (piston single)
 
-Project file: `crates/acd-validation/benchmarks/c172.toml`. Simple weight closure (class_light defaults); no statistical model, no fitted data.
+Project file: `crates/acd-validation/benchmarks/c172.toml`. Simple weight closure (class_light defaults); no statistical model, no fitted data. Corrected against the Textron page: an earlier version used a recalled 53 kt flaps-up stall and a full-power cruise constraint, which made the sizing look right for the wrong reasons. The published stall is 48 kcas (landing configuration) and the published 124 ktas cruise is at 75 percent power, so the stall sets the wing loading and the cruise constraint uses thrust_factor 0.75.
 
 Requirements given to AVIDES:
 
 | Requirement | Value | Source | Status |
 |---|---|---|---|
-| Range | 640 nmi, 45 min reserve | Textron Aviation Cessna 172S Skyhawk SP specification (recalled) | unverified |
-| Cruise | 124 kt at 8000 ft | Plane & Pilot prints 124 kt at 75 percent power at 8500 ft (fetched 2026-12-17); the project file uses 8000 ft | web |
-| Takeoff ground roll | 960 ft | Plane & Pilot, 2006 Cessna 172S Skyhawk SP, planeandpilotmag.com/?p=10557 (fetched 2026-12-17) | web |
-| Landing ground roll | 575 ft | Plane & Pilot, 2006 Cessna 172S Skyhawk SP, planeandpilotmag.com/?p=10557 (fetched 2026-12-17) | web |
-| Stall, flaps up | 53 kt | Textron Aviation Cessna 172S Skyhawk SP specification (recalled) | unverified |
-| Rate of climb | 730 ft/min at sea level | Plane & Pilot, 2006 Cessna 172S Skyhawk SP, planeandpilotmag.com/?p=10557 (fetched 2026-12-17) | web |
-| Service ceiling | 14000 ft | Textron Aviation Cessna 172S Skyhawk SP specification (recalled) | unverified |
-| Payload | 568 lb (useful load 887 lb less 318 lb usable fuel) | derived from the figures in this table | unverified |
+| Range | 640 nmi, 45 min reserve (Textron: ferry mission, one pilot, 45 percent power, IFR reserves; the payload here is the full useful load less fuel, so the range is a harder case than the published one) | Textron Aviation Skyhawk page cessna.txtav.com/en/piston/cessna-skyhawk and product card (fetched 2026-12-17) | web |
+| Cruise | 124 kt at 8500 ft, at 75 percent power (the constraint uses thrust_factor 0.75) | Textron prints 124 ktas; Plane & Pilot gives 75 percent power at 8500 ft (fetched 2026-12-17) | web |
+| Takeoff ground roll | 960 ft | Textron Aviation Skyhawk page cessna.txtav.com/en/piston/cessna-skyhawk and product card (fetched 2026-12-17) | web |
+| Landing ground roll | 575 ft | Textron Aviation Skyhawk page cessna.txtav.com/en/piston/cessna-skyhawk and product card (fetched 2026-12-17) | web |
+| Stall speed | 48 KCAS, landing configuration (Textron prints 48 kcas without naming the flap setting; Plane & Pilot gives Vso 48 kt) | Textron Aviation Skyhawk page cessna.txtav.com/en/piston/cessna-skyhawk and product card (fetched 2026-12-17) | web |
+| Rate of climb | 730 ft/min at sea level | Textron Aviation Skyhawk page cessna.txtav.com/en/piston/cessna-skyhawk and product card (fetched 2026-12-17) | web |
+| Service ceiling | 14000 ft | Textron Aviation Skyhawk page cessna.txtav.com/en/piston/cessna-skyhawk and product card (fetched 2026-12-17) | web |
+| Payload | 560 lb (Textron useful load 878 lb less 318 lb usable fuel) | derived from the figures in this table | unverified |
 
 Comparison:
 
 | Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
 |---|---|---|---|---|---|---|---|
-| MTOW | 2550 lb | 2463 lb | -3.4% | 15% | pass | Plane & Pilot, 2006 Cessna 172S Skyhawk SP, planeandpilotmag.com/?p=10557 (fetched 2026-12-17) | web |
-| OEW | 1663 lb | 1535 lb | -7.7% | 15% | pass | same, standard empty weight (varies with equipment) | web |
-| Wing area | 174 ft2 | 185 ft2 | +6.3% | 15% | pass | Plane & Pilot, 2006 Cessna 172S Skyhawk SP, planeandpilotmag.com/?p=10557 (fetched 2026-12-17) | web |
-| Power | 180 hp | 153 hp | -15.1% | 25% | pass | same, Lycoming IO-360-L2A 180 hp | web |
-| Fuel | 318 lb | 359 lb | +12.9% | 20% | pass | same, 53 US gal usable at 6.0 lb/gal | web |
+| MTOW | 2550 lb | 2422 lb | -5.0% | 15% | pass | Textron Aviation Skyhawk page cessna.txtav.com/en/piston/cessna-skyhawk and product card (fetched 2026-12-17) | web |
+| OEW | 1680 lb | 1527 lb | -9.1% | 15% | pass | Textron Skyhawk product card, basic empty weight 1,680 lb (Plane & Pilot prints 1,663 lb; varies with equipment) | web |
+| Wing area | 174 ft2 | 155 ft2 | -10.8% | 15% | pass | Plane & Pilot, 2006 Cessna 172S Skyhawk SP, planeandpilotmag.com/?p=10557 (fetched 2026-12-17) | web |
+| Power | 180 hp | 187 hp | +4.1% | 25% | pass | Plane & Pilot, Lycoming IO-360-L2A 180 hp | web |
+| Fuel | 318 lb | 335 lb | +5.3% | 20% | pass | Textron, 53 US gal usable, 318 lb | web |
 
 ### Boeing 737-800, Roskam empty weight (fit check)
 
@@ -300,6 +300,13 @@ pass, so this page cannot drift from the code. No input was changed to hide a mi
   ceiling choice, not evidence that the method is within 4 percent for this class. The model is consistent: the power
   follows from L/D, propeller efficiency and the turboprop pressure-ratio lapse at that altitude. A fair test needs a
   published wing area or stall speed, which neither the Air Force nor the manufacturer prints.
+- **Empty-weight error band.** Across the benchmarks the statistical empty-weight fits came out 1 to 39 percent below the
+  published empty weight and never above it (Roskam 737-800 -1 percent, Raymer F-16 -2, Roskam 777 -9, Raymer 737 -21,
+  PC-12 on the Roskam regional turboprop row -28, Raymer 777 -39). A fit applied to the class it was built from is within about
+  10 percent; a mismatched class or an extrapolation is 20 to 40 percent low. The editor states this band beside the weight model picker.
+  Roskam's single-engine propeller row (Table 2.15, row 2) is available for piston and light turboprop aircraft; on the
+  PC-12 it is 37 percent low on MTOW, worse than the regional turboprop row, because the PC-12 is heavier (pressurized, nine seats)
+  than any row's data.
 - **PC-12 PRO** gets wing area, installed power and fuel within tolerance, but MTOW is 18 percent low and empty weight 28
   percent low (about 22 percent against a plain empty weight of 6195 lb). Root cause: the nearest Roskam row
   (regional turboprop, chosen before the result was seen) gives an empty fraction of 0.57 against the PC-12's 0.64, and
