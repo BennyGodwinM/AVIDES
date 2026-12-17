@@ -510,6 +510,182 @@ pub fn friction_cd0(m: &AircraftModel, mach: f64) -> f64 {
     cf * ff * swet_ratio
 }
 
+/// Helmbold / DATCOM lift-curve slope (per degree) of a finite wing, as in Raymer, Aircraft
+/// Design: A Conceptual Approach, eq. 12.6, with section efficiency 0.95. `sweep_deg` is the
+/// sweep of the maximum-thickness line (the leading-edge sweep is used here as an approximation).
+pub fn helmbold_cl_alpha_per_deg(aspect_ratio: f64, mach: f64, sweep_deg: f64) -> f64 {
+    let eta = 0.95;
+    let beta2 = 1.0 - mach * mach;
+    let tan2 = sweep_deg.to_radians().tan().powi(2);
+    let a = 2.0 * std::f64::consts::PI * aspect_ratio
+        / (2.0
+            + (4.0 + aspect_ratio * aspect_ratio * (1.0 + tan2 / beta2) * beta2 / (eta * eta))
+                .sqrt());
+    a * std::f64::consts::PI / 180.0
+}
+
+/// Oswald efficiency from a spanwise lift distribution (Glauert Fourier series, Trefftz-plane
+/// equivalent): `lprime[i]` is the lift per unit span at `y[i]` (root 0 to tip `half_span`) of
+/// a symmetric wing. Fits Gamma = sum A_n sin(n phi), n odd, with y = half_span cos(phi), and
+/// returns e = 1 / (1 + sum n (A_n/A_1)^2) (Anderson, Fundamentals of Aerodynamics, ch. 5).
+pub fn fourier_efficiency(y: &[f64], lprime: &[f64], half_span: f64) -> Option<f64> {
+    const K: usize = 5;
+    if y.len() < 2 * K || y.len() != lprime.len() || half_span <= 0.0 {
+        return None;
+    }
+    let ns: Vec<f64> = (0..K).map(|i| (2 * i + 1) as f64).collect();
+    let phis: Vec<f64> = y
+        .iter()
+        .map(|&v| (v / half_span).clamp(-1.0, 1.0).acos())
+        .collect();
+    // normal equations
+    let mut a = [[0.0f64; K + 1]; K];
+    for (i, &ph) in phis.iter().enumerate() {
+        let row: Vec<f64> = ns.iter().map(|&n| (n * ph).sin()).collect();
+        for r in 0..K {
+            for c in 0..K {
+                a[r][c] += row[r] * row[c];
+            }
+            a[r][K] += row[r] * lprime[i];
+        }
+    }
+    for c in 0..K {
+        let piv = (c..K).max_by(|&i, &j| a[i][c].abs().total_cmp(&a[j][c].abs()))?;
+        a.swap(c, piv);
+        if a[c][c].abs() < 1e-12 {
+            return None;
+        }
+        for r in 0..K {
+            if r != c {
+                let f = a[r][c] / a[c][c];
+                let pivot_row = a[c];
+                for (dst, src) in a[r][c..].iter_mut().zip(&pivot_row[c..]) {
+                    *dst -= f * src;
+                }
+            }
+        }
+    }
+    let coef: Vec<f64> = (0..K).map(|i| a[i][K] / a[i][i]).collect();
+    if !coef[0].is_finite() || coef[0].abs() < 1e-12 {
+        return None;
+    }
+    let delta: f64 = (1..K)
+        .map(|i| ns[i] * (coef[i] / coef[0]).powi(2))
+        .sum::<f64>();
+    Some(1.0 / (1.0 + delta))
+}
+
+/// Lift per unit span of the solved half wing, from the SU2 mesh (`wing.su2`), the surface
+/// pressures (`surface_<tag>.csv`) and the freestream pressure of the deck. Returns bin centres,
+/// lift per span and the total half-wing lift (N).
+pub fn surface_span_loading(
+    dir: &Path,
+    tag: &str,
+    alpha_deg: f64,
+    half_span: f64,
+    nbins: usize,
+) -> Option<(Vec<f64>, Vec<f64>, f64)> {
+    let cfg = std::fs::read_to_string(dir.join(format!("wing_{tag}.cfg"))).ok()?;
+    let p_inf: f64 = cfg
+        .lines()
+        .find_map(|l| l.strip_prefix("FREESTREAM_PRESSURE="))?
+        .trim()
+        .parse()
+        .ok()?;
+    let mesh = std::fs::read_to_string(dir.join("wing.su2")).ok()?;
+    let mut lines = mesh.lines();
+    let mut pts: Vec<[f64; 3]> = vec![];
+    let mut tris: Vec<[usize; 3]> = vec![];
+    while let Some(l) = lines.next() {
+        if let Some(rest) = l.strip_prefix("NPOIN=") {
+            let n: usize = rest.split_whitespace().next()?.parse().ok()?;
+            for _ in 0..n {
+                let v: Vec<f64> = lines
+                    .next()?
+                    .split_whitespace()
+                    .take(3)
+                    .filter_map(|t| t.parse().ok())
+                    .collect();
+                pts.push([*v.first()?, *v.get(1)?, *v.get(2)?]);
+            }
+        } else if l.trim() == "MARKER_TAG= wing" {
+            let n: usize = lines
+                .next()?
+                .strip_prefix("MARKER_ELEMS=")?
+                .trim()
+                .parse()
+                .ok()?;
+            for _ in 0..n {
+                let v: Vec<usize> = lines
+                    .next()?
+                    .split_whitespace()
+                    .skip(1)
+                    .take(3)
+                    .filter_map(|t| t.parse().ok())
+                    .collect();
+                if v.len() == 3 {
+                    tris.push([v[0], v[1], v[2]]);
+                }
+            }
+        }
+    }
+    let surf = std::fs::read_to_string(dir.join(format!("surface_{tag}.csv"))).ok()?;
+    let mut sl = surf.lines();
+    let head: Vec<String> = sl
+        .next()?
+        .split(',')
+        .map(|t| t.trim().trim_matches('"').to_string())
+        .collect();
+    let (ic, ip) = (
+        head.iter().position(|h| h == "PointID")?,
+        head.iter().position(|h| h == "Pressure")?,
+    );
+    let mut press = vec![f64::NAN; pts.len()];
+    for l in sl {
+        let v: Vec<&str> = l.split(',').collect();
+        if let (Some(a), Some(b)) = (v.get(ic), v.get(ip)) {
+            if let (Ok(id), Ok(pr)) = (a.trim().parse::<usize>(), b.trim().parse::<f64>()) {
+                if id < press.len() {
+                    press[id] = pr;
+                }
+            }
+        }
+    }
+    let (sa, ca) = alpha_deg.to_radians().sin_cos();
+    let dy = half_span / nbins as f64;
+    let mut f = vec![0.0; nbins];
+    for t in &tris {
+        let (a, b, c) = (pts.get(t[0])?, pts.get(t[1])?, pts.get(t[2])?);
+        let p = (press[t[0]] + press[t[1]] + press[t[2]]) / 3.0;
+        if !p.is_finite() {
+            continue;
+        }
+        let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let mut n = [
+            0.5 * (u[1] * w[2] - u[2] * w[1]),
+            0.5 * (u[2] * w[0] - u[0] * w[2]),
+            0.5 * (u[0] * w[1] - u[1] * w[0]),
+        ];
+        let cz = (a[2] + b[2] + c[2]) / 3.0;
+        // outward normal of a section that straddles z = 0: away from the chord plane
+        if cz.abs() < 1e-9 {
+            continue;
+        }
+        if n[2] * cz < 0.0 {
+            n = [-n[0], -n[1], -n[2]];
+        }
+        let cy = (a[1] + b[1] + c[1]) / 3.0;
+        let bin = ((cy / dy) as usize).min(nbins - 1);
+        let (fx, fz) = (-(p - p_inf) * n[0], -(p - p_inf) * n[2]);
+        f[bin] += fz * ca - fx * sa;
+    }
+    let y: Vec<f64> = (0..nbins).map(|i| (i as f64 + 0.5) * dy).collect();
+    let lp: Vec<f64> = f.iter().map(|v| v / dy).collect();
+    let total = f.iter().sum();
+    Some((y, lp, total))
+}
+
 fn parse_polar(dir: &Path, m: &AircraftModel, cfd: &CfdOptions) -> Result<ToolResult, ToolError> {
     let mut r = ToolResult::new(ToolId::Su2);
     let mut pts = vec![];
@@ -581,6 +757,61 @@ fn parse_polar(dir: &Path, m: &AircraftModel, cfd: &CfdOptions) -> Result<ToolRe
                 0.0
             };
             r.extra.insert("cd0_friction_estimate".into(), fr);
+            // Hybrid polar (default): lift slope from the CFD, induced drag from the CFD span
+            // loading, CD0 from the friction and form-factor buildup. Immune to the Euler nose
+            // error that spoils surface-pressure drag on affordable meshes.
+            if !cfd.euler_drag {
+                let best = pts
+                    .iter()
+                    .filter(|p| p.cl > 0.05)
+                    .max_by(|a, b| a.cl.total_cmp(&b.cl));
+                let e_load = best.and_then(|p| {
+                    let (y, lp, _) = surface_span_loading(
+                        dir,
+                        &alpha_tag(p.alpha_deg),
+                        p.alpha_deg,
+                        m.span / 2.0,
+                        20,
+                    )?;
+                    fourier_efficiency(&y, &lp, m.span / 2.0)
+                });
+                match e_load {
+                    Some(e_l) if (0.5..=1.05).contains(&e_l) && m.aspect_ratio > 0.0 => {
+                        let k_h = 1.0 / (std::f64::consts::PI * m.aspect_ratio * e_l);
+                        let cd0_h = friction_cd0(m, mach_n);
+                        r.extra.insert("k1_raw".into(), k);
+                        r.extra.insert("cd0_raw".into(), cd0_p + fr);
+                        r.extra.insert("oswald_e".into(), e_l);
+                        r.extra.insert("k1".into(), k_h);
+                        r.extra.insert("cd0".into(), cd0_h);
+                        r.extra.insert("hybrid".into(), 1.0);
+                        // The same under-resolved nose that spoils the Euler drag also costs
+                        // lift (a real run gave -22 % against Helmbold), so the CFD slope is
+                        // only kept when it is within 15 % of the textbook estimate.
+                        let help =
+                            helmbold_cl_alpha_per_deg(m.aspect_ratio, mach_n, m.sweep_le_deg);
+                        r.extra.insert("cl_alpha_cfd_per_deg".into(), cla);
+                        r.extra.insert("cl_alpha_helmbold_per_deg".into(), help);
+                        if (cla / help - 1.0).abs() > 0.15 {
+                            r.extra.insert("cl_alpha_per_deg".into(), help);
+                            r.notes.push(format!(
+                                "CFD lift slope {cla:.4} per deg differs from the Helmbold estimate {help:.4} by {:.0} %, so the Helmbold value is used (the CFD value is kept as cl_alpha_cfd_per_deg)",
+                                (cla / help - 1.0) * 100.0
+                            ));
+                        }
+                        r.notes.push(format!(
+                            "HYBRID polar: induced drag k1 = {k_h:.4} (Oswald e = {e_l:.3}) from the Fourier fit of the CFD span loading, and CD0 = {cd0_h:.4} from the friction and form-factor buildup of the WING ONLY (a whole aircraft also has fuselage, tail, nacelle and interference drag, so this CD0 is optimistic: compare it with your [aero] cd0 before applying it). The Euler surface drag (cd0_raw, k1_raw) is kept for reference only because the nose is under-resolved on affordable meshes; set [tools.cfd] euler_drag = true to use it"
+                        ));
+                        return finish_polar(r, dir, m, mach_n);
+                    }
+                    Some(e_l) => r.notes.push(format!(
+                        "span-loading efficiency e = {e_l:.2} is outside 0.5 to 1.05, so the hybrid polar was not built"
+                    )),
+                    None => r.notes.push(
+                        "no usable span loading (need a positive lift point and the surface and mesh files), so the hybrid polar was not built".into(),
+                    ),
+                }
+            }
             // A closed body in steady Euler flow has no drag at zero lift; a real run on a coarse
             // mesh showed that unresolved leading-edge cells lose total pressure ahead of the nose
             // and give negative drag (CD0 = -0.10, e = 0.15 for a light-aircraft wing). Such a
@@ -619,6 +850,15 @@ fn parse_polar(dir: &Path, m: &AircraftModel, cfd: &CfdOptions) -> Result<ToolRe
             "fewer than 2 usable angles of attack, so no polar was fitted; CL and CD are the last point".into(),
         ),
     }
+    finish_polar(r, dir, m, mach_n)
+}
+
+fn finish_polar(
+    mut r: ToolResult,
+    dir: &Path,
+    _m: &AircraftModel,
+    mach_n: f64,
+) -> Result<ToolResult, ToolError> {
     r.notes.push(format!(
         "Euler solution, half wing with symmetry plane, Mach {mach_n:.3}; no fuselage, tail or nacelles, and no boundary layer"
     ));
@@ -738,6 +978,36 @@ mod tests {
         let cd0 = r.extra["cd0"];
         assert!(cd0 > 0.0 && (r.extra["k1"] - k).abs() < 1e-9, "{cd0}");
         assert!((r.extra["oswald_e"] - 0.85).abs() < 1e-9);
+    }
+
+    #[test]
+    fn fourier_efficiency_matches_known_series() {
+        let hs = 6.0;
+        let y: Vec<f64> = (0..20).map(|i| hs * ((i as f64 + 0.5) / 20.0)).collect();
+        let loading = |a3: f64| -> Vec<f64> {
+            y.iter()
+                .map(|&v| {
+                    let ph = (v / hs).acos();
+                    ph.sin() + a3 * (3.0 * ph).sin()
+                })
+                .collect()
+        };
+        let e0 = fourier_efficiency(&y, &loading(0.0), hs).unwrap();
+        assert!(
+            (e0 - 1.0).abs() < 1e-9,
+            "elliptical loading has e = 1: {e0}"
+        );
+        // delta = 3 (A3/A1)^2 = 0.03 -> e = 1 / 1.03
+        let e1 = fourier_efficiency(&y, &loading(0.1), hs).unwrap();
+        assert!((e1 - 1.0 / 1.03).abs() < 1e-6, "{e1}");
+    }
+
+    #[test]
+    fn helmbold_slope_is_close_to_lifting_line() {
+        // Glauert lifting-line solution of an untwisted AR 8, taper 0.4 wing (2 pi sections):
+        // 0.0869 per deg incompressible; Helmbold with section efficiency 0.95 is within 6 %.
+        let a = helmbold_cl_alpha_per_deg(8.0, 0.176, 0.0);
+        assert!((a / 0.0869 - 1.0).abs() < 0.06, "{a}");
     }
 
     #[test]
