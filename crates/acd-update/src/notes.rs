@@ -207,20 +207,6 @@ pub fn fmt_duration(secs: f64) -> String {
 /// Typical download rate assumed before the real one has been measured (about 25 Mbit/s).
 pub const ASSUMED_BYTES_PER_SEC: f64 = 3.0e6;
 
-/// Seconds the installer step takes after the download (MSI with UAC prompt, zip unpack, dmg copy).
-pub fn install_secs(kind: crate::Kind) -> f64 {
-    match kind {
-        crate::Kind::Msi => 45.0,
-        crate::Kind::Zip => 20.0,
-        crate::Kind::Dmg => 25.0,
-    }
-}
-
-/// Total time estimate: download at `rate` plus verify and install.
-pub fn total_secs(size: u64, rate: f64, kind: crate::Kind) -> f64 {
-    size as f64 / rate.max(1.0) + 3.0 + install_secs(kind)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -255,7 +241,6 @@ mod tests {
         assert_eq!(fmt_duration(41.0), "about 40 seconds");
         assert_eq!(fmt_duration(200.0), "about 3 minutes");
         assert_eq!(fmt_duration(3900.0), "1 h 5 min");
-        assert!(total_secs(180_000_000, ASSUMED_BYTES_PER_SEC, crate::Kind::Msi) > 100.0);
     }
     #[test]
     fn merge_and_round_trip() {

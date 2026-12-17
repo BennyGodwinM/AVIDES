@@ -15,8 +15,6 @@ use std::time::{Duration, Instant};
 
 /// How often a running app looks for a new release again.
 const RECHECK: Duration = Duration::from_secs(6 * 3600);
-/// Bullets shown per section before "Show all".
-const SHOWN: usize = 4;
 
 enum Msg {
     Found(Vec<up::Release>),
@@ -319,67 +317,13 @@ impl Updater {
         let rate = measured.unwrap_or(notes::ASSUMED_BYTES_PER_SEC);
         (
             size,
-            notes::total_secs(size.unwrap_or(0), rate, kind),
+            up::total_secs(size.unwrap_or(0), rate, kind),
             measured.is_some(),
         )
     }
 
     fn render_notes(&mut self, ui: &mut egui::Ui, n: &Notes) {
-        let p = theme::pal(ui.ctx());
-        if !n.headline.is_empty() {
-            ui.label(egui::RichText::new(&n.headline).size(14.0));
-            ui.add_space(6.0);
-        }
-        if n.sections.is_empty() {
-            return;
-        }
-        egui::ScrollArea::vertical()
-            .max_height(300.0)
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
-                for s in &n.sections {
-                    let col = match s.title.as_str() {
-                        "Added" => p.good,
-                        "Changed" => p.accent,
-                        "Fixed" => p.warn,
-                        _ => p.dim,
-                    };
-                    ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(&s.title).strong().color(col));
-                        controls::badge(ui, &s.items.len().to_string(), col);
-                    });
-                    let all = self.expanded.contains(&s.title);
-                    let shown = if all {
-                        s.items.len()
-                    } else {
-                        SHOWN.min(s.items.len())
-                    };
-                    for c in &s.items[..shown] {
-                        ui.horizontal_top(|ui| {
-                            ui.label(egui::RichText::new("•").color(col));
-                            let r = ui.add(egui::Label::new(&c.summary).wrap());
-                            if c.full.chars().count() > c.summary.chars().count() + 1 {
-                                r.on_hover_text(&c.full);
-                            }
-                        });
-                    }
-                    if s.items.len() > SHOWN {
-                        let t = if all {
-                            "Show fewer".to_string()
-                        } else {
-                            format!("Show all {}", s.items.len())
-                        };
-                        if ui.link(t).clicked() {
-                            if all {
-                                self.expanded.remove(&s.title);
-                            } else {
-                                self.expanded.insert(s.title.clone());
-                            }
-                        }
-                    }
-                    ui.add_space(6.0);
-                }
-            });
+        crate::updater_view::render_notes(ui, n, &mut self.expanded);
     }
 
     fn show_dialog(&mut self, ctx: &egui::Context) {
@@ -430,7 +374,7 @@ impl Updater {
                             "{}{}",
                             if self.ready.is_some() { "Install " } else { "Takes " },
                             if self.ready.is_some() {
-                                notes::fmt_duration(notes::install_secs(kind))
+                                notes::fmt_duration(up::install_secs(kind))
                             } else {
                                 notes::fmt_duration(total)
                             }
@@ -463,7 +407,7 @@ impl Updater {
                     let f = if t > 0 { d as f32 / t as f32 } else { 0.0 };
                     let left = match (self.rate(), t) {
                         (Some(r), t) if t > 0 => {
-                            Some((t.saturating_sub(d)) as f64 / r + 3.0 + notes::install_secs(kind))
+                            Some((t.saturating_sub(d)) as f64 / r + 3.0 + up::install_secs(kind))
                         }
                         _ => None,
                     };

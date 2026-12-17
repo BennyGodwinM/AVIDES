@@ -7,6 +7,8 @@
 //! the app. On Windows that is a PowerShell script (MSI for installed copies, zip extraction for
 //! portable ones); on macOS it is a shell script that mounts the release's disk image and replaces
 //! the `.app` bundle.
+// `notes.rs` is also compiled into the browser build (no network code), so it stays free of
+// anything else in this crate.
 pub mod notes;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -64,6 +66,20 @@ pub enum Kind {
     Zip,
     /// macOS disk image containing the `.app` bundle.
     Dmg,
+}
+
+/// Seconds the installer step takes after the download (MSI with UAC prompt, zip unpack, dmg copy).
+pub fn install_secs(kind: Kind) -> f64 {
+    match kind {
+        Kind::Msi => 45.0,
+        Kind::Zip => 20.0,
+        Kind::Dmg => 25.0,
+    }
+}
+
+/// Total time estimate: download at `rate` bytes/s plus verify and install.
+pub fn total_secs(size: u64, rate: f64, kind: Kind) -> f64 {
+    size as f64 / rate.max(1.0) + 3.0 + install_secs(kind)
 }
 
 /// Name of the app bundle inside the disk image.
@@ -599,6 +615,11 @@ mod tests {
             .map(|r| r.tag_name)
             .collect();
         assert_eq!(v, ["v0.7.0", "v0.6.6"]);
+    }
+
+    #[test]
+    fn time_estimate() {
+        assert!(total_secs(180_000_000, notes::ASSUMED_BYTES_PER_SEC, Kind::Msi) > 100.0);
     }
 
     #[test]

@@ -50,6 +50,17 @@
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
+  // "Reload now" in the update prompt: drop the service worker and its caches first, otherwise the
+  // worker would serve the old files from cache once more.
+  window.avidesReload = async () => {
+    try {
+      const regs = (await navigator.serviceWorker?.getRegistrations()) || [];
+      await Promise.all(regs.map((r) => r.unregister()));
+      const keys = (await caches?.keys()) || [];
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    } catch (e) {}
+    location.reload();
+  };
   init().catch((e) => {
     document.getElementById("acd_loading").textContent = "Could not start: " + e;
   });

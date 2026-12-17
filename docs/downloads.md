@@ -57,3 +57,10 @@ the release's `SHA256SUMS.txt`, then closes, installs and restarts. After the re
 once. On macOS the app bundle is replaced in place (or in /Applications if its folder is not writable); if neither is
 writable the disk image opens so you can drag the app across. From a terminal: `acd update` shows what is new,
 `acd update --install` installs it.
+
+### The browser version
+
+Every deploy of the web app publishes a `version.json` marker. An open tab (or the home-screen app on an iPad) checks it
+at start and every ten minutes; when a newer build exists a **Software update** card shows what changed and offers
+**Reload now** (which clears the offline cache first so the new files really load) or **Later** (a small card stays in
+the corner). Save or download your project before reloading.
