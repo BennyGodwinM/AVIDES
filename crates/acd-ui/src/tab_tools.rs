@@ -246,6 +246,14 @@ fn result_rows(r: &ToolResult, units: UnitSystem) -> Vec<(String, String)> {
             .map(|m| format!("{:.3}, {:.3}, {:.3} m", m.cg_m[0], m.cg_m[1], m.cg_m[2])),
     );
     for (k, x) in &r.extra {
+        // the CCBlade comparison is drawn as its own table (see `ccblade_table`)
+        if r.tool == ToolId::Ccblade
+            && ["avides_", "ccblade_", "point_"]
+                .iter()
+                .any(|p| k.starts_with(p))
+        {
+            continue;
+        }
         add(k, Some(format!("{x:.6}")));
     }
     for (i, f) in r.frequencies_hz.iter().take(10).enumerate() {
@@ -253,6 +261,68 @@ fn result_rows(r: &ToolResult, units: UnitSystem) -> Vec<(String, String)> {
     }
     add("Run time", Some(format!("{:.1} s", r.elapsed_s)));
     v
+}
+
+/// The AVIDES against CCBlade comparison of a finished CCBlade run: one block per operating point,
+/// with the difference in percent and, for thrust and power, AVIDES without the Du-Selig rotational
+/// augmentation (the physics CCBlade has).
+fn ccblade_table(ui: &mut egui::Ui, r: &ToolResult) {
+    let pts = acd_tools::tools::ccblade::comparison_points(r);
+    if pts.is_empty() {
+        return;
+    }
+    egui::Grid::new("ccblade_cmp")
+        .striped(true)
+        .spacing([16.0, 3.0])
+        .show(ui, |ui| {
+            for h in [
+                "Point",
+                "Quantity",
+                "AVIDES",
+                "CCBlade",
+                "Diff %",
+                "AVIDES, no augmentation",
+                "Diff %",
+            ] {
+                ui.label(RichText::new(h).strong());
+            }
+            ui.end_row();
+            for p in &pts {
+                for (n, (label, unit, a, b, plain)) in p.rows.iter().enumerate() {
+                    if n == 0 {
+                        ui.label(format!(
+                            "{} ({:.0} m/s, {:.0} rpm)",
+                            p.name, p.speed_ms, p.rpm
+                        ));
+                    } else {
+                        ui.label("");
+                    }
+                    ui.label(format!("{label} [{unit}]"));
+                    ui.label(format!("{a:.4}"));
+                    ui.label(format!("{b:.4}"));
+                    ui.label(pct_text(*a, *b));
+                    match plain {
+                        Some(x) => {
+                            ui.label(format!("{x:.4}"));
+                            ui.label(pct_text(*x, *b));
+                        }
+                        None => {
+                            ui.label("");
+                            ui.label("");
+                        }
+                    }
+                    ui.end_row();
+                }
+            }
+        });
+}
+
+fn pct_text(reference: f64, x: f64) -> String {
+    if reference.abs() > 1e-12 {
+        format!("{:+.1}", 100.0 * (x - reference) / reference)
+    } else {
+        "-".into()
+    }
 }
 
 impl State {
@@ -814,6 +884,9 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
             }
             Some(Ok(r)) => {
                 ui.colored_label(GREEN, "Completed");
+                if r.tool == ToolId::Ccblade {
+                    ccblade_table(ui, r);
+                }
                 egui::Grid::new(("tool_res", i))
                     .striped(true)
                     .spacing([20.0, 3.0])

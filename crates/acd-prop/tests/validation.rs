@@ -56,6 +56,7 @@ fn prop(geom: &str, diameter_in: f64, polar: Polar) -> Propeller {
         },
         polar,
         pitch_offset_deg: 0.0,
+        rotational_augmentation: true,
     }
 }
 
@@ -233,6 +234,7 @@ fn naca640_prop(polar: Polar) -> Propeller {
         },
         polar,
         pitch_offset_deg: 0.0,
+        rotational_augmentation: true,
     }
 }
 

@@ -1068,6 +1068,10 @@ echo '{json}' > ccblade_results.json"#
         t.contains("AVIDES") && t.contains("CCBlade") && t.contains("+5.0"),
         "{t}"
     );
+    let pts = acd_tools::tools::ccblade::comparison_points(&r);
+    assert_eq!(pts.len(), m.propeller.as_ref().unwrap().points.len());
+    assert!(pts.windows(2).all(|w| w[0].speed_ms <= w[1].speed_ms));
+    assert!(pts[0].rows.iter().any(|x| x.0 == "Thrust" && x.4.is_some()));
     assert!(r.workdir.join("ccblade_case.json").exists());
     assert!(r.workdir.join("ccblade_run.py").exists());
 }

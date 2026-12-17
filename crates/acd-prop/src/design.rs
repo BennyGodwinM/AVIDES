@@ -183,6 +183,7 @@ pub fn design(spec: &DesignSpec) -> Result<Design> {
             blade,
             polar: spec.polar.clone(),
             pitch_offset_deg: 0.0,
+            rotational_augmentation: true,
         };
         let perf = solve_n(&prop, &spec.condition, 40)?;
         Ok((prop, perf))

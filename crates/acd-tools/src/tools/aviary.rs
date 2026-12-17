@@ -727,7 +727,8 @@ mod tests {
                 rho: 0.66,
                 mu: 1.5e-5,
                 sound_speed: 316.0,
-                avides: perf,
+                avides: perf.clone(),
+                avides_plain: perf,
                 stations: vec![],
             }],
         });
