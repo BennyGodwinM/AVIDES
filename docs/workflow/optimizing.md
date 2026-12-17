@@ -21,6 +21,10 @@ defines each.
 $ acd-mdo run examples/tactical_airlifter.toml --out out
 ```
 
+`--out` writes `mdo.json`, `mdo_report.html` and the CSV tables, from either engine. In the app, the
+OpenMDAO tab has a **Save** row under the result heading: on Windows and macOS it writes them all to a
+folder you pick; in the browser each file downloads on its own button.
+
 ```{literalinclude} /_generated/tactical_airlifter/mdo.txt
 :language: text
 ```
