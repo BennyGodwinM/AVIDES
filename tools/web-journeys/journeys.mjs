@@ -14,7 +14,7 @@ const OUT = arg("out", "web-journeys-out");
 const ENGINE = arg("engine", "chromium");
 fs.mkdirSync(OUT, { recursive: true });
 
-const ONLY = arg("only", "");   // "", "theme" or "flows" to run one section
+const ONLY = arg("only", "");   // "", "theme", "flows" or "tabs" to run one section
 const VIEWPORTS = ONLY ? {} : {
   "ipad-portrait": [820, 1180], "ipad-landscape": [1180, 820],
   "ipad-split-half": [507, 1180], "ipad-slide-over": [320, 1180], "desktop": [1440, 900],
@@ -196,6 +196,30 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
     }
     if (errs.length && !fails.some((f) => f.includes(errs[0]))) fail(`units/reports: ${errs[0]}`);
     await ctx.close();
+  }
+  // 7. design tabs on iPad portrait and landscape: Layout / OML (computes inline on the web), Vertical lift, Sync.
+  if (!ONLY || ONLY === "tabs") {
+    console.log("== design tabs");
+    for (const [vn, vp] of [["portrait", [820, 1180]], ["landscape", [1180, 820]]]) {
+      const ctx = await browser.newContext({ viewport: { width: vp[0], height: vp[1] }, deviceScaleFactor: 2, hasTouch: true });
+      const page = await ctx.newPage();
+      const errs = [];
+      page.on("pageerror", (e) => errs.push(e.message.split("\n")[0]));
+      page.on("console", (m) => { if (/panicked/.test(m.text())) errs.push(m.text().split("\n").slice(0, 2).join(" ")); });
+      await page.goto(URL_, { waitUntil: "load" }); await page.waitForTimeout(ENGINE === "webkit" ? 20000 : 10000);
+      const tap = async (x, y, w = 700) => { await page.touchscreen.tap(x, y); await page.waitForTimeout(w); };
+      await tap(vp[0] - 100, vp[1] - 100);
+      const searchX = vp[0] > 1000 ? 590 : vp[0] - 193; // landscape has a command field, portrait an icon
+      for (const [label, query, wait] of [["oml", "layout", 12000], ["vtol", "vertical lift", 3000], ["sync", "sync", 2000]]) {
+        const before = await frameHash(page);
+        await tap(searchX, 30, 800); await page.keyboard.type(query); await page.waitForTimeout(500);
+        await page.keyboard.press("Enter"); await page.waitForTimeout(wait);
+        await page.screenshot({ path: `${OUT}/${ENGINE}-tab-${label}-${vn}.png` });
+        if ((await frameHash(page)) === before) fail(`${label} (${vn}): opening it from the command bar changed nothing`);
+        if (errs.length) { fail(`${label} (${vn}): ${errs[0]}`); break; }
+      }
+      await ctx.close();
+    }
   }
   await browser.close();
   console.log(fails.length ? `${fails.length} FAILED` : "ALL JOURNEYS OK");

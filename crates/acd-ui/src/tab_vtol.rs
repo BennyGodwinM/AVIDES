@@ -291,6 +291,8 @@ fn sl(
 ) -> bool {
     ui.add_space(2.0);
     ui.label(RichText::new(label).small());
+    // Leave room for the value box: touch mode widens the default slider track and clipped the number.
+    ui.spacing_mut().slider_width = (ui.available_width() - 112.0).clamp(40.0, 220.0);
     let (f, suffix) = suffix_units(suffix);
     if f == 1.0 {
         return ui
