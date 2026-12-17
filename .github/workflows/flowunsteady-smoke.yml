@@ -47,5 +47,8 @@ jobs:
       - name: Debug the tilt kinematics
         working-directory: ${{ runner.temp }}/case
         run: |
-          d=$(bash "$GITHUB_WORKSPACE/tools/ci/flowunsteady_tilt_debug.sh" flowunsteady_case.jl)
-          julia "$d" 2>&1 | sed -n '/---- DEBUG/,$p' | cut -c1-400
+          for v in A B; do
+            echo "=========== VARIANT $v"
+            d=$(VARIANT=$v bash "$GITHUB_WORKSPACE/tools/ci/flowunsteady_tilt_debug.sh" flowunsteady_case.jl)
+            julia "$d" 2>&1 | sed -n '/---- DEBUG/,$p' | cut -c1-400 || true
+          done

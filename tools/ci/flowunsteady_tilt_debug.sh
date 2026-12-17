@@ -5,6 +5,7 @@ set -euo pipefail
 f="$1"
 n=$(grep -n '^# ----------------- 4) MONITORS' "$f" | cut -d: -f1)
 head -n $((n-1)) "$f" > "${f%.jl}_dbg.jl"
+if [ "${VARIANT:-A}" = B ]; then sed -i '/vlm.addwing(system, "Tilt/d' "${f%.jl}_dbg.jl"; fi
 cat >> "${f%.jl}_dbg.jl" <<'JL'
 println("---- DEBUG")
 println("system.O = ", system.O, "  wing.O = ", wing.O)
