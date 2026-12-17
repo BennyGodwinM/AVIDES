@@ -477,20 +477,18 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
     let _ = writeln!(s, "rotor_systems = (rotors, )");
     let _ = writeln!(s, "wake_system = vlm.WingSystem()");
     let _ = writeln!(s, "vlm.addwing(wake_system, \"Wing\", wing)");
+    // the wake system holds the Rotor objects themselves (as in examples/vahana), also when they
+    // sit inside tilting systems
+    let _ = writeln!(
+        s,
+        "for (ri, rotor) in enumerate(rotors); vlm.addwing(wake_system, \"Rotor$(ri)\", rotor); end"
+    );
     if c.transition {
-        let _ = writeln!(
-            s,
-            "for (ri, tilt) in enumerate(tilts); vlm.addwing(wake_system, \"Tilt$(ri)\", tilt); end"
-        );
         let _ = writeln!(
             s,
             "vehicle = uns.UVLMVehicle(system; tilting_systems=Tuple(tilts), vlm_system=vlm_system, rotor_systems=rotor_systems, wake_system=wake_system)"
         );
     } else {
-        let _ = writeln!(
-            s,
-            "for (ri, rotor) in enumerate(rotors); vlm.addwing(wake_system, \"Rotor$(ri)\", rotor); end"
-        );
         let _ = writeln!(
             s,
             "vehicle = uns.UVLMVehicle(system; vlm_system=vlm_system, rotor_systems=rotor_systems, wake_system=wake_system)"
