@@ -59,6 +59,6 @@ jobs:
           Write-Host $out
           if ($LASTEXITCODE -ne 0) { throw "su2 run failed" }
           # The three-angle Euler polar on the default desktop mesh is rejected by the physical checks (expected:
-          # "No [aero_cfd] block was produced"); what must hold is that SU2 really ran and the fit reported a lift slope.
-          if ($out -notmatch "Convergence Field") { throw "SU2 did not run (no solver output)" }
+          # "No [aero_cfd] block was produced"); what must hold is that SU2 really ran all three angles and the fit reported a lift slope.
+          if ($out -notmatch "cl_a4p00") { throw "SU2 did not run the third angle" }
           if ($out -notmatch "cl_alpha_per_deg") { throw "no fitted lift slope in the SU2 output" }
