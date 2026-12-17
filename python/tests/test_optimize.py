@@ -272,7 +272,9 @@ def test_doe_over_project_parameters_and_csv(fighter):
 
 def test_doe_over_parametric_study(fighter):
     spec = {"method": "lhs", "samples": 12}
-    r = run(fighter, {"check_totals": False, "sensitivities": False, "doe": spec, "parametric": [{"param": "aero.cd0", "lower": 0.02, "upper": 0.03, "points": 3}]})
+    r = run(
+        fighter, {"check_totals": False, "sensitivities": False, "doe": spec, "parametric": [{"param": "aero.cd0", "lower": 0.02, "upper": 0.03, "points": 3}]}
+    )
     rows = r["parametric"][0]["rows"]
     assert len(rows) == 3
     assert all(isinstance(row["doe"]["best"], (dict, type(None))) for row in rows)
