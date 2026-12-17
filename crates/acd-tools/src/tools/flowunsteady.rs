@@ -329,8 +329,9 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
     let _ = writeln!(s, "speedofsound    = {a:.3}  # (m/s) ISA");
     let _ = writeln!(s, "magVinf         = 1e-8");
     if c.transition {
-        // the vehicle starts at rest: no initial freestream impulse
-        let _ = writeln!(s, "Vinf(X, t)      = magVinf*[1,0,0]");
+        // the vehicle is held in place and the wind ramps up (see the maneuver); the Vinf(t) is
+        // defined with the maneuver below because it needs ttot
+        let _ = writeln!(s, "# Vinf(X, t) is defined in the maneuver section");
     } else {
         let _ = writeln!(
             s,
@@ -508,7 +509,23 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
             "# t is the time over ttot, 0 to 1. ILLUSTRATIVE schedule, not an optimised corridor: replace it."
         );
         let _ = writeln!(s, "smooth(u) = (u = clamp(u, 0.0, 1.0); u*u*(3 - 2*u))");
-        let _ = writeln!(s, "Vvehicle(t)     = [-smooth(t/0.9), 0, 0]   # speed ramps from rest to the cruise speed");
+        let _ = writeln!(
+            s,
+            "# The vehicle is HELD IN PLACE and the wind ramps from 0 to the cruise speed along +x, which is the"
+        );
+        let _ = writeln!(
+            s,
+            "# vehicle accelerating along -x seen from the vehicle: vortex transport is invariant to a uniform"
+        );
+        let _ = writeln!(
+            s,
+            "# frame velocity, and FLOWUnsteady's tilting systems misplace the rotors when the vehicle translates."
+        );
+        let _ = writeln!(
+            s,
+            "Vinf(X, t)      = magVvehicle*smooth(t/(0.9*ttot))*[1,0,0]"
+        );
+        let _ = writeln!(s, "Vvehicle(t)     = [0, 0, 0]");
         let _ = writeln!(s, "anglevehicle(t) = zeros(3)");
         let _ = writeln!(
             s,
@@ -678,7 +695,7 @@ mod tests {
         assert!(t.contains("vlm.setcoordsystem(tilt, hub"));
         assert!(t.contains("tilt_angle(t)"));
         assert!(t.contains("t_transition"));
-        assert!(t.contains("Vinf(X, t)      = magVinf*[1,0,0]"));
+        assert!(t.contains("Vinf(X, t)      = magVvehicle*smooth(t/(0.9*ttot))*[1,0,0]"));
         assert!(t.contains("uns.KinematicManeuver(Tuple(tilt_angle for _ in tilts)"));
         // steady mode has none of it
         let mut m = crate::model::tests::sample();
