@@ -1094,6 +1094,42 @@ mod tests {
     }
 
     #[test]
+    fn transition_switch_writes_the_transition_case() {
+        let text = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../examples/oml_rotorcraft_tiltrotor.toml"
+        ))
+        .unwrap();
+        let p = acd_core::project::Project::from_toml(&text).unwrap();
+        let sol = acd_core::solve::solve(&p);
+        let egui = egui::Context::default();
+        let ctx = Ctx {
+            project: &p,
+            solution: Some(&sol),
+            results: &[],
+            units: UnitSystem::default(),
+            egui: &egui,
+            solve_ms: 0.0,
+            solving: false,
+            project_path: None,
+        };
+        let mut st = State::default();
+        let deck = |st: &State| {
+            let m = st.build_model(&ctx, ToolId::Flowunsteady).unwrap();
+            acd_tools::tool_for(ToolId::Flowunsteady)
+                .build_deck(&m, st.settings.config(ToolId::Flowunsteady))
+                .unwrap()
+                .files[0]
+                .1
+                .clone()
+        };
+        assert!(!deck(&st).contains("tilting_systems"), "off: steady flight");
+        st.settings.inputs.flowunsteady_transition = true; // what the switch sets
+        let d = deck(&st);
+        assert!(d.contains("tilting_systems=Tuple(tilts)") && d.contains("rpm_cruise_ratio"));
+    }
+
+    #[test]
     fn index_matches_all() {
         for (k, id) in ToolId::ALL.iter().enumerate() {
             assert_eq!(index(*id), k);
