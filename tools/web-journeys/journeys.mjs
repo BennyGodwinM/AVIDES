@@ -222,6 +222,19 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
         if ((await frameHash(page)) === before) fail(`${label} (${vn}): opening it from the command bar changed nothing`);
         if (errs.length) { fail(`${label} (${vn}): ${errs[0]}`); break; }
       }
+      if (vn === "portrait") {
+        // Browser snapshots: Ctrl+Shift+S keeps a quick version in localStorage, which survives a reload.
+        await page.keyboard.press("Control+Shift+S"); await page.waitForTimeout(1500);
+        const kept = (await page.evaluate(() => localStorage.getItem("avides.versions") || "")).length;
+        if (!kept) fail("Snapshots: Ctrl+Shift+S kept nothing in the browser");
+        await tap(searchX, 30, 800); await page.keyboard.type("versions"); await page.waitForTimeout(500);
+        await page.keyboard.press("Enter"); await page.waitForTimeout(1500);
+        await page.screenshot({ path: `${OUT}/${ENGINE}-tab-versions-${vn}.png` });
+        await page.reload({ waitUntil: "load" }); await page.waitForTimeout(ENGINE === "webkit" ? 15000 : 8000);
+        const after = (await page.evaluate(() => localStorage.getItem("avides.versions") || "")).length;
+        if (after !== kept) fail(`Snapshots: ${kept} bytes before reload, ${after} after`);
+        if (errs.length) fail(`snapshots: ${errs[0]}`);
+      }
       await ctx.close();
     }
   }

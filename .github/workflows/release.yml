@@ -89,8 +89,10 @@ jobs:
       - name: Sign MSI (skipped without a certificate)
         shell: pwsh
         run: ./packaging/windows/sign.ps1 "acd-${{ steps.ver.outputs.label }}-windows-x64.msi"
-      - name: Install test (silent install, run from PATH, uninstall)
+      - name: Install test (silent install, run from PATH, every example, UI selftest, uninstall)
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $msi = (Resolve-Path "acd-${{ steps.ver.outputs.label }}-windows-x64.msi").Path
           $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru
@@ -114,6 +116,51 @@ jobs:
           if ($det -notmatch "su2\s+found") { throw "bundled SU2 not detected by acd tools detect" }
           if ($det -notmatch "avl\s+found") { throw "bundled AVL not detected by acd tools detect" }
           if ($det -notmatch "xfoil\s+found") { throw "bundled XFOIL not detected by acd tools detect" }
+          # Release-candidate check, part 1: every bundled example runs end to end through the
+          # installed CLI with every report format (the same command a user would type).
+          $rc = Join-Path $env:RUNNER_TEMP "rc"
+          $bad = @()
+          $n = 0
+          foreach ($f in Get-ChildItem "$dir\examples" -Filter *.toml) {
+            $n++
+            $o = Join-Path $rc $f.BaseName
+            $log = acd run $f.FullName --format all --out $o 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$o\solution.json") -or -not (Test-Path "$o\report.html")) {
+              $bad += $f.Name
+              Write-Host "---- $($f.Name) (exit $LASTEXITCODE)"
+              Write-Host $log
+            }
+          }
+          Write-Host "ran $n example projects through the installed acd.exe"
+          if ($n -lt 50) { throw "only $n examples found in the install" }
+          if ($bad.Count -gt 0) { throw "examples that failed: $($bad -join ', ')" }
+          # Part 2: the bundled OpenMDAO engine solves an example (Python) and the native optimizer too.
+          foreach ($e in "python", "native") {
+            $o = Join-Path $rc "mdo-$e"
+            acd mdo "$dir\examples\mdo_cost_fighter.toml" --set "engine=$e" --out $o
+            if ($LASTEXITCODE -ne 0) { throw "acd mdo ($e engine) failed on the installed app: $LASTEXITCODE" }
+          }
+          # Part 3: launch the installed UI and visit every tab. The runner has no GPU, so Mesa's
+          # software OpenGL is placed beside a copy of the exe (the installed files stay untouched).
+          $mesa = Join-Path $env:RUNNER_TEMP "mesa"
+          New-Item -ItemType Directory -Force $mesa | Out-Null
+          gh release download -R pal1000/mesa-dist-win -p "mesa3d-*-release-msvc.7z" -D $mesa
+          if ($LASTEXITCODE -ne 0) { throw "could not download Mesa" }
+          7z x -y -o"$mesa\x" (Get-ChildItem $mesa -Filter *.7z | Select-Object -First 1).FullName | Out-Null
+          $ui = Join-Path $env:RUNNER_TEMP "uitest"
+          New-Item -ItemType Directory -Force $ui | Out-Null
+          Copy-Item "$dir\acd-ui.exe" $ui
+          Copy-Item "$mesa\x\x64\*.dll" $ui
+          $env:GALLIUM_DRIVER = "llvmpipe"
+          $env:ACD_UI_SELFTEST = "1"
+          $env:ACD_UI_SHOT_DIR = Join-Path $env:RUNNER_TEMP "ui-shots"
+          $err = Join-Path $env:RUNNER_TEMP "ui-err.txt"
+          $outp = Join-Path $env:RUNNER_TEMP "ui-out.txt"
+          $p = Start-Process "$ui\acd-ui.exe" -ArgumentList "`"$dir\examples\class_transport.toml`"" -PassThru -RedirectStandardError $err -RedirectStandardOutput $outp
+          if (-not $p.WaitForExit(420000)) { $p.Kill(); Get-Content $err, $outp -ErrorAction SilentlyContinue | Write-Host; throw "UI selftest timed out" }
+          Get-Content $err, $outp -ErrorAction SilentlyContinue | Write-Host
+          if ($p.ExitCode -ne 0) { throw "UI selftest exit code $($p.ExitCode)" }
+          if ((Get-Content $err, $outp -Raw -ErrorAction SilentlyContinue) -notmatch "visited \d+ tabs without a panic") { throw "UI selftest did not report visiting the tabs" }
           # Reinstall over itself (upgrade path) then uninstall.
           $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn REINSTALL=ALL REINSTALLMODE=vomus /l*v reinstall.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "reinstall failed: $($p.ExitCode)" }

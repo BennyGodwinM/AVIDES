@@ -554,8 +554,20 @@ fn engine_status(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                 );
             }
             Some(Err(e)) => {
+                // A Python traceback is not a message: show its last line and keep the rest behind a fold.
+                let last = e
+                    .lines()
+                    .rev()
+                    .map(str::trim)
+                    .find(|l| !l.is_empty())
+                    .unwrap_or("unknown error");
                 ui.colored_label(RED, "not available");
-                ui.label(e.as_str());
+                ui.label(last);
+                if e.lines().count() > 1 {
+                    egui::CollapsingHeader::new("Details").show(ui, |ui| {
+                        ui.label(RichText::new(e.as_str()).small().monospace());
+                    });
+                }
             }
             None => {}
         }
