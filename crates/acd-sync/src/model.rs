@@ -80,7 +80,7 @@ pub fn valid_name(name: &str) -> bool {
 /// A random UUID (version 4) as text.
 pub fn new_id() -> String {
     let mut b = [0u8; 16];
-    getrandom::fill(&mut b).expect("system random source");
+    crate::rand::fill(&mut b);
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;
     let h: String = b.iter().map(|x| format!("{x:02x}")).collect();

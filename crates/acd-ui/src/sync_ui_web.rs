@@ -15,6 +15,7 @@ use wasm_bindgen_futures::JsFuture;
 
 const K_SERVER: &str = "avides.sync.server";
 const K_TOKEN: &str = "avides.sync.token";
+const K_ENCRYPT: &str = "avides.sync.encrypt";
 
 enum Msg {
     Paired(String),
@@ -39,6 +40,10 @@ pub struct State {
     loaded_once: bool,
     /// Server name of the project opened from the list, so Save updates that item (not a new one).
     opened: Option<String>,
+    /// Encrypt on save and open encrypted projects. Only the switch is remembered; the passphrase never is.
+    encrypt: bool,
+    passphrase: String,
+    show_pass: bool,
 }
 
 impl Default for State {
@@ -55,6 +60,9 @@ impl Default for State {
             mailbox: Default::default(),
             loaded_once: false,
             opened: None,
+            encrypt: local_get(K_ENCRYPT).as_deref() == Some("1"),
+            passphrase: String::new(),
+            show_pass: false,
         }
     }
 }
@@ -169,15 +177,17 @@ fn pair(st: &mut State, ctx: &egui::Context) {
 fn open_item(st: &mut State, ctx: &egui::Context, item: &core::Item) {
     let url = format!("{}/v1/items/{}", base(st), item.id);
     let (tok, name) = (st.token.clone(), item.name.clone());
+    let pass = if st.encrypt {
+        st.passphrase.clone()
+    } else {
+        String::new()
+    };
     run(st, ctx, async move {
         let (s, b) = http("GET", &url, Some(&tok), None).await;
         if s != 200 {
             return Msg::Failed(core::explain(s, &b));
         }
-        match core::parse_content(&b) {
-            Ok(c) if core::looks_encrypted(&c) => Msg::Failed(format!(
-                "\"{name}\" is encrypted by the desktop app, so the browser cannot open it."
-            )),
+        match core::parse_content(&b).and_then(|c| core::unseal(&c, &pass)) {
             Ok(c) => Msg::Opened(name, c),
             Err(e) => Msg::Failed(e),
         }
@@ -187,6 +197,17 @@ fn open_item(st: &mut State, ctx: &egui::Context, item: &core::Item) {
 /// Save the open project: update the server's project of the same name, or make a new one. If the server
 /// has moved on since the list was fetched, the browser's copy is saved beside it as a conflict copy.
 fn save(st: &mut State, ctx: &egui::Context, name: String, text: String) {
+    let text = if st.encrypt {
+        match core::seal(&text, &st.passphrase) {
+            Ok(t) => t,
+            Err(e) => {
+                st.note = Some((false, e));
+                return;
+            }
+        }
+    } else {
+        text
+    };
     let b = base(st);
     let tok = st.token.clone();
     let existing = st.items.iter().find(|i| i.name == name).cloned();
@@ -361,6 +382,38 @@ fn page(
             }
         });
         ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            if controls::switch(ui, &mut st.encrypt).changed() {
+                local_set(K_ENCRYPT, if st.encrypt { "1" } else { "0" });
+            }
+            ui.label("Encrypt project content").on_hover_text(
+                "Projects are encrypted in this browser before upload (Argon2id + XChaCha20-Poly1305), exactly like the desktop app.",
+            );
+        });
+        if st.encrypt {
+            ui.horizontal(|ui| {
+                controls::field(ui, FieldState::Normal, |ui| {
+                    ui.add(
+                        egui::TextEdit::singleline(&mut st.passphrase)
+                            .hint_text("passphrase (kept in memory only)")
+                            .password(!st.show_pass)
+                            .frame(false)
+                            .desired_width(220.0),
+                    )
+                });
+                if controls::button(ui, if st.show_pass { "Hide" } else { "Show" }, Kind::Ghost)
+                    .clicked()
+                {
+                    st.show_pass = !st.show_pass;
+                }
+            });
+            ui.label(
+                RichText::new("Not saved anywhere: type it again after reloading the page. Lose it and encrypted projects cannot be recovered. Opening and saving take a moment (key derivation).")
+                    .small()
+                    .color(p.dim),
+            );
+        }
+        ui.add_space(6.0);
         ui.label(RichText::new("Projects on the server").strong());
         if st.items.is_empty() && !st.busy {
             ui.label(RichText::new("No projects on the server yet.").color(p.dim));
@@ -406,11 +459,8 @@ fn page(
     }
     ui.add_space(4.0);
     ui.label(
-        RichText::new(
-            "The token is kept in this browser only (never in a project file). Projects the desktop app \
-             encrypted cannot be opened here.",
-        )
-        .small()
-        .color(p.dim),
+        RichText::new("The token is kept in this browser only (never in a project file).")
+            .small()
+            .color(p.dim),
     );
 }

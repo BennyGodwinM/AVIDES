@@ -43,8 +43,15 @@ projects on the server: **Open** loads one into the app, and **Save to server** 
 same item if you opened it from the list, otherwise under the project's name). If the server's copy changed
 since you opened it, your version is saved beside it as `<name> (conflict from web, <date>)`; nothing is
 overwritten. The browser keeps its token in this browser's localStorage only, and **Forget this browser**
-removes it. Projects that the desktop app encrypted cannot be opened in the browser (it has no passphrase
-support yet).
+removes it.
+
+**Encryption in the browser.** Turn on **Encrypt project content** and type the passphrase: the browser then
+encrypts every save and decrypts what it opens with the same format and passphrase as the desktop app
+(Argon2id + XChaCha20-Poly1305, done in the page itself, so the server only ever sees ciphertext). Opening an
+encrypted project without the passphrase, or with a wrong one, changes nothing and says so. The passphrase is
+never stored; type it again after reloading the page. Key derivation takes a moment on each open and save.
+A desktop folder that syncs encrypted refuses plain items from the server, so keep the switch the same on
+every device.
 
 ## Set up a server
 

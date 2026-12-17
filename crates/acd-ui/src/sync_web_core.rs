@@ -71,9 +71,23 @@ pub fn conflict_name(name: &str, date: &str) -> String {
     format!("{name} (conflict from web, {date})")
 }
 
-/// The server never holds anything the browser can open if the desktop encrypted it.
-pub fn looks_encrypted(content: &str) -> bool {
-    !content.contains('=') && !content.contains('[')
+/// What opening an item needs: plain content passes through, encrypted content needs the passphrase.
+pub fn unseal(content: &str, passphrase: &str) -> Result<String, String> {
+    if !acd_sync::crypto::is_encrypted(content) {
+        return Ok(content.to_string());
+    }
+    if passphrase.is_empty() {
+        return Err("This project is encrypted. Turn on \"Encrypt project content\" and type the passphrase first.".into());
+    }
+    let c = acd_sync::Cipher::new(passphrase).map_err(|e| e.to_string())?;
+    c.open(content).map_err(|e| e.to_string())
+}
+
+/// Encrypt `text` for the server (same format as the desktop app, Argon2id + XChaCha20-Poly1305).
+pub fn seal(text: &str, passphrase: &str) -> Result<String, String> {
+    acd_sync::Cipher::new(passphrase)
+        .and_then(|c| c.seal(text))
+        .map_err(|e| e.to_string())
 }
 
 /// Plain words for an HTTP failure.
@@ -132,7 +146,26 @@ mod tests {
         assert!(explain(401, "").contains("Pair it again"));
         assert!(explain(500, r#"{"error":"boom"}"#).contains("boom"));
         assert_eq!(parse_content(r#"{"content":"a=1"}"#).unwrap(), "a=1");
-        assert!(looks_encrypted("AVX1:abcdef"));
-        assert!(!looks_encrypted("name = \"x\"\n[a]\nb=1"));
+    }
+
+    #[test]
+    fn unseal_plain_encrypted_and_wrong() {
+        assert_eq!(unseal("a = 1", "").unwrap(), "a = 1");
+        let weak = acd_sync::Cipher::with_params("pw", acd_sync::crypto::KdfParams::TEST_ONLY_WEAK)
+            .unwrap()
+            .seal("wing = 3")
+            .unwrap();
+        assert!(unseal(&weak, "").unwrap_err().contains("encrypted"));
+        assert_eq!(unseal(&weak, "pw").unwrap(), "wing = 3");
+        assert!(unseal(&weak, "nope")
+            .unwrap_err()
+            .contains("wrong passphrase"));
+        // The browser's own sealing is readable by the desktop library with the same passphrase.
+        let mine = seal("x = 2", "pw").unwrap();
+        assert!(acd_sync::crypto::is_encrypted(&mine));
+        assert_eq!(
+            acd_sync::Cipher::new("pw").unwrap().open(&mine).unwrap(),
+            "x = 2"
+        );
     }
 }
