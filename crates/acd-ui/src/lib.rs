@@ -2081,6 +2081,7 @@ impl eframe::App for App {
         let mut jump = None;
         let mut learn_req = None;
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
+        let mut cfd_options: Option<acd_tools::settings::CfdOptions> = None;
         let mut oml_apply: Option<Option<toml::Value>> = None;
         let mut suggested: Option<(Project, String)> = None;
         let mut eta_apply: Option<(f64, Vec<[f64; 2]>)> = None;
@@ -2174,6 +2175,7 @@ impl eframe::App for App {
                             if let Some(polar) = self.tools.take_cfd_polar() {
                                 cfd_apply = Some(polar);
                             }
+                            cfd_options = self.tools.take_cfd_options();
                             if let Some(a) = self.tools.take_suggested_project() {
                                 suggested = Some(a);
                             }
@@ -2274,6 +2276,21 @@ impl eframe::App for App {
         if let Some(oml) = oml_apply {
             self.project.oml = oml;
             self.dirty = true;
+        }
+        if let Some(c) = cfd_options {
+            // Keep the Tools tab's mesh and solver options in the project's `[tools.cfd]` table.
+            if let Ok(v) = toml::Value::try_from(&c) {
+                let mut tools = self
+                    .project
+                    .tools
+                    .take()
+                    .and_then(|t| t.as_table().cloned())
+                    .unwrap_or_default();
+                tools.insert("cfd".into(), v);
+                self.project.tools = Some(toml::Value::Table(tools));
+                self.tools.project_tools_stored(&self.project);
+                self.dirty = true;
+            }
         }
         if let Some(polar) = cfd_apply {
             self.versions.auto_snapshot(

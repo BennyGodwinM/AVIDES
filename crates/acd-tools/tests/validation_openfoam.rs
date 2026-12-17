@@ -44,6 +44,18 @@ fn openfoam_naca0012_wing_against_tmr() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(600);
+    if let Some(y) = std::env::var("AVIDES_VALIDATE_YPLUS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+    {
+        s.cfd.target_y_plus = y;
+    }
+    if let Some(c) = std::env::var("AVIDES_VALIDATE_CURV")
+        .ok()
+        .and_then(|v| v.parse().ok())
+    {
+        s.cfd.curvature_levels = c;
+    }
     s.cfd.chord_elements = std::env::var("AVIDES_VALIDATE_CE")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -58,6 +70,9 @@ fn openfoam_naca0012_wing_against_tmr() {
     // 600 000 cells, 3 500 s): CD 0.01317, 63 % above the 2D reference 0.00809 (CL 0.0004,
     // forces steady to 0.07 %). The tool over-predicts drag at this mesh size, so this test
     // guards the recorded level (and a gross regression either way), it does not claim agreement.
+    if std::env::var("AVIDES_VALIDATE_YPLUS").is_ok() {
+        return; // exploratory run: the guard below is for the default settings
+    }
     assert!(cd > 0.0081 && cd < 0.0150, "CD {cd}");
     assert!(r.extra["cl_a0p00"].abs() < 0.01, "{:?}", r.extra);
 }
