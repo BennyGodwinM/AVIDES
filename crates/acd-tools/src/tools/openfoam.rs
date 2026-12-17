@@ -26,7 +26,8 @@ use crate::result::ToolResult;
 use crate::settings::CfdOptions;
 use crate::tool::{find_executable, Deck, DetectSource, Program, Step, Tool, Verification};
 use crate::tools::su2::{
-    alpha_tag, fit_polar, geo_script, isa_temperature, mach, PolarPoint, GAMMA, R_AIR,
+    alpha_tag, fit_polar, geo_script, isa_temperature, mach, naca_half_thickness, PolarPoint,
+    GAMMA, R_AIR,
 };
 use crate::{AircraftModel, ToolConfig, ToolId};
 use std::fmt::Write;
@@ -98,6 +99,14 @@ impl Tool for Openfoam {
             return Err(ToolError::Settings(
                 "[tools.cfd] iterations must be at least 1".into(),
             ));
+        }
+        if cfd.boundary_layer {
+            if !(0.5..=300.0).contains(&cfd.target_y_plus) {
+                return Err(ToolError::Settings(
+                    "[tools.cfd] target_y_plus must be within 0.5..=300".into(),
+                ));
+            }
+            return Ok(layered_deck(m, cfd));
         }
         let mut files = vec![(GEO.to_string(), geo_script(m, cfd))];
         let mut steps = vec![Step {
@@ -229,6 +238,221 @@ fn header(class: &str, object: &str, location: &str) -> String {
     )
 }
 
+/// First prism cell height (m) giving `target_y_plus` on a flat plate at the mean chord: skin
+/// friction Cf = 0.026 Re^(-1/7) (Schlichting turbulent flat plate), u_tau = U sqrt(Cf/2),
+/// y = y+ nu / u_tau.
+pub fn first_cell_height(m: &AircraftModel, cfd: &CfdOptions) -> f64 {
+    let fs = freestream(m, cfd, 0.0);
+    let re = (fs.speed * m.mac / fs.nu).max(1.0e4);
+    let cf = 0.026 * re.powf(-1.0 / 7.0);
+    let u_tau = fs.speed * (0.5 * cf).sqrt();
+    cfd.target_y_plus * fs.nu / u_tau
+}
+
+/// Prism layers (growth `ratio`) from a first cell of `h1` until the last layer is about 70 % of
+/// the wing surface cell `h_surface`; the real runs showed layers collapse when the outer layer is
+/// much thinner than the cell above it (interpolation weight check). Between 3 and 24.
+pub fn layer_count(h_surface: f64, h1: f64, ratio: f64) -> u32 {
+    let n = (1.0 + 0.7 * h_surface * (ratio - 1.0) / h1).ln() / ratio.ln();
+    (n.ceil() as u32).clamp(3, 24)
+}
+
+/// Gmsh script for the full-span wing surface (mirrored about y = 0), as an STL for
+/// snappyHexMesh. The layered path meshes the whole wing: a wing cut by a symmetry plane made the
+/// snapping and layer steps fail (non-planar symmetry patch, negative volumes).
+pub fn wing_stl_geo(m: &AircraftModel, cfd: &CfdOptions) -> String {
+    const NP: usize = 28;
+    let half = m.span / 2.0;
+    let tan_le = m.sweep_le_deg.to_radians().tan();
+    let mut s = String::new();
+    let _ = writeln!(
+        s,
+        "// {} - wing surface for snappyHexMesh (acd-tools)",
+        m.name
+    );
+    let _ = writeln!(s, "SetFactory(\"OpenCASCADE\");");
+    let mut tag = 1usize;
+    let sections = [
+        (-half, half, m.tip_chord),
+        (0.0, 0.0, m.root_chord),
+        (half, half, m.tip_chord),
+    ];
+    for (w, (y, yle, chord)) in sections.into_iter().enumerate() {
+        let xle = yle * tan_le;
+        let xs: Vec<f64> = (0..=NP)
+            .map(|i| 0.5 * (1.0 - (std::f64::consts::PI * i as f64 / NP as f64).cos()))
+            .collect();
+        let mut upper = vec![];
+        let mut lower = vec![];
+        for &x in xs.iter().rev() {
+            let z = chord * naca_half_thickness(m.thickness_ratio, x);
+            let _ = writeln!(
+                s,
+                "Point({tag}) = {{{:.6}, {y:.6}, {z:.6}, 1}};",
+                xle + chord * x
+            );
+            upper.push(tag);
+            tag += 1;
+        }
+        let le = *upper.last().unwrap_or(&1);
+        let mut lower_pts = vec![le];
+        for &x in xs.iter().skip(1) {
+            let z = -chord * naca_half_thickness(m.thickness_ratio, x);
+            let _ = writeln!(
+                s,
+                "Point({tag}) = {{{:.6}, {y:.6}, {z:.6}, 1}};",
+                xle + chord * x
+            );
+            lower.push(tag);
+            tag += 1;
+        }
+        lower_pts.extend(lower);
+        if let Some(l) = lower_pts.last_mut() {
+            *l = upper[0];
+        }
+        let list = |v: &[usize]| {
+            v.iter()
+                .map(|p| p.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let _ = writeln!(s, "Spline({tag}) = {{{}}};", list(&upper));
+        let _ = writeln!(s, "Spline({}) = {{{}}};", tag + 1, list(&lower_pts));
+        let _ = writeln!(s, "Wire({}) = {{{tag}, {}}};", w + 1, tag + 1);
+        tag += 2;
+    }
+    let _ = writeln!(s, "Ruled ThruSections(1) = {{1, 2, 3}};");
+    let _ = writeln!(
+        s,
+        "Physical Surface(\"wing\") = {{Boundary{{ Volume{{1}}; }}}};"
+    );
+    let h = m.mac / cfd.chord_elements as f64;
+    let _ = writeln!(s, "Mesh.MeshSizeMax = {h:.6};");
+    let _ = writeln!(s, "Mesh.MeshSizeMin = {:.6};", h / 6.0);
+    let _ = writeln!(s, "Mesh.MeshSizeFromCurvature = 40;");
+    let _ = writeln!(s, "Mesh.StlOneSolidPerSurface = 2;");
+    s
+}
+
+/// The deck with a snappyHexMesh mesh (prism layers) built in each case directory:
+/// Gmsh surface STL, `blockMesh` background box, `snappyHexMesh -overwrite`, `simpleFoam`.
+fn layered_deck(m: &AircraftModel, cfd: &CfdOptions) -> Deck {
+    let mut files = vec![("wing_stl.geo".to_string(), wing_stl_geo(m, cfd))];
+    let mut steps = vec![];
+    for &a in &cfd.alphas_deg {
+        let tag = alpha_tag(a);
+        let case = case_dir(&tag);
+        for (name, text) in case_files(m, cfd, a) {
+            files.push((format!("{case}/{name}"), text));
+        }
+        files.push((
+            format!("{case}/constant/triSurface/README"),
+            "wing.stl is written here by the gmsh step\n".into(),
+        ));
+        steps.push(Step {
+            label: format!("gmsh (wing surface {tag})"),
+            program: Program::Named("gmsh".into()),
+            args: vec![
+                "-2".into(),
+                "wing_stl.geo".into(),
+                "-o".into(),
+                format!("{case}/constant/triSurface/wing.stl"),
+                "-format".into(),
+                "stl".into(),
+                "-v".into(),
+                "2".into(),
+            ],
+            stdin: None,
+        });
+        for (label, prog, args) in [
+            (
+                "blockMesh",
+                "blockMesh",
+                vec!["-case".to_string(), case.clone()],
+            ),
+            (
+                "surfaceFeatureExtract",
+                "surfaceFeatureExtract",
+                vec!["-case".to_string(), case.clone()],
+            ),
+            (
+                "snappyHexMesh",
+                "snappyHexMesh",
+                vec!["-case".to_string(), case.clone(), "-overwrite".to_string()],
+            ),
+        ] {
+            steps.push(Step {
+                label: format!("{label} ({tag})"),
+                program: Program::Sibling(prog.into()),
+                args,
+                stdin: None,
+            });
+        }
+        steps.push(Step {
+            label: format!("simpleFoam (alpha {a} deg)"),
+            program: Program::Main,
+            args: vec!["-case".into(), case],
+            stdin: None,
+        });
+    }
+    Deck { files, steps }
+}
+
+/// `system/blockMeshDict` and `system/snappyHexMeshDict` of the layered mesh: a background box
+/// (symmetry plane at y = 0, farfield elsewhere) refined towards the wing STL, with prism layers
+/// on the `wing` patch sized for the target y+.
+fn snappy_files(m: &AircraftModel, cfd: &CfdOptions) -> Vec<(String, String)> {
+    let half = m.span / 2.0;
+    let tan_le = m.sweep_le_deg.to_radians().tan();
+    let far = cfd.farfield_chords * m.mac;
+    let (x0, x1) = (-far, m.root_chord + half * tan_le.abs() + far);
+    let y1 = half + far;
+    let h_wing = m.mac / cfd.chord_elements as f64;
+    // Background cells about one mean chord; surface refinement levels reach h_wing.
+    let d0 = m.mac;
+    let level = ((d0 / h_wing).log2().round() as i32).clamp(1, 7);
+    let h_surface = d0 / f64::from(1u32 << level);
+    let (nx, ny, nz) = (
+        ((x1 - x0) / d0).ceil() as u32,
+        ((2.0 * y1) / d0).ceil() as u32,
+        ((2.0 * far) / d0).ceil() as u32,
+    );
+    let h1 = first_cell_height(m, cfd);
+    let ratio = 1.3;
+    let layers = layer_count(h_surface, h1, ratio);
+    let mut b = header("dictionary", "blockMeshDict", "system");
+    let _ = write!(
+        b,
+        "scale 1;\n\nvertices\n(\n    ({x0:.5} {:.5} {:.5})\n    ({x1:.5} {:.5} {:.5})\n    ({x1:.5} {y1:.5} {:.5})\n    ({x0:.5} {y1:.5} {:.5})\n    ({x0:.5} {:.5} {far:.5})\n    ({x1:.5} {:.5} {far:.5})\n    ({x1:.5} {y1:.5} {far:.5})\n    ({x0:.5} {y1:.5} {far:.5})\n);\n\nblocks\n(\n    hex (0 1 2 3 4 5 6 7) ({nx} {ny} {nz}) simpleGrading (1 1 1)\n);\n\nedges ();\n\nboundary\n(\n    farfield\n    {{\n        type patch;\n        faces ((0 4 7 3) (1 2 6 5) (3 7 6 2) (0 1 5 4) (0 3 2 1) (4 5 6 7));\n    }}\n);\n",
+        -y1, -far, -y1, -far, -far, -far, -y1, -y1
+    );
+    let mut s = header("dictionary", "snappyHexMeshDict", "system");
+    let loc = (x0 + 0.137 * (x1 - x0), 0.531 * y1, 0.419 * far);
+    let _ = write!(
+        s,
+        "castellatedMesh true;\nsnap            true;\naddLayers       true;\n\ngeometry\n{{\n    wing.stl\n    {{\n        type triSurfaceMesh;\n        name wing;\n        regions {{ wing {{ name wingWall; }} }}\n    }}\n}}\n\ncastellatedMeshControls\n{{\n    maxLocalCells 2000000;\n    maxGlobalCells 4000000;\n    minRefinementCells 10;\n    maxLoadUnbalance 0.2;\n    nCellsBetweenLevels 3;\n    features ( {{ file \"wing.extendedFeatureEdgeMesh\"; level {level}; }} );\n    refinementSurfaces\n    {{\n        wing\n        {{\n            level ({level} {level});\n            patchInfo {{ type wall; inGroups (wingGroup); }}\n        }}\n    }}\n    resolveFeatureAngle 30;\n    refinementRegions\n    {{\n        wing\n        {{\n            mode distance;\n            levels (({:.5} {}) ({:.5} {}));\n        }}\n    }}\n    locationInMesh ({:.5} {:.5} {:.5});\n    allowFreeStandingZoneFaces true;\n}}\n\nsnapControls\n{{\n    nSmoothPatch 3;\n    tolerance 2.0;\n    nSolveIter 100;\n    nRelaxIter 5;\n    nFeatureSnapIter 15;\n    implicitFeatureSnap false;\n    explicitFeatureSnap true;\n}}\n\naddLayersControls\n{{\n    relativeSizes false;\n    layers\n    {{\n        wingWall {{ nSurfaceLayers {layers}; }}\n    }}\n    expansionRatio {ratio};\n    firstLayerThickness {h1:.6e};\n    minThickness {:.6e};\n    nGrow 0;\n    featureAngle 60;\n    slipFeatureAngle 30;\n    nRelaxIter 5;\n    nSmoothSurfaceNormals 20;\n    nSmoothNormals 3;\n    nSmoothThickness 10;\n    maxFaceThicknessRatio 2;\n    maxThicknessToMedialRatio 0.3;\n    minMedialAxisAngle 90;\n    nBufferCellsNoExtrude 0;\n    nLayerIter 50;\n    nRelaxedIter 20;\n}}\n\nmeshQualityControls\n{{\n    maxNonOrtho 65;\n    maxBoundarySkewness 50;\n    maxInternalSkewness 10;\n    maxConcave 80;\n    minVol 1e-13;\n    minTetQuality -1e30;\n    minArea -1;\n    minTwist -1;\n    minDeterminant 1e-6;\n    minFaceWeight 0.0001;\n    minVolRatio 0;\n    minTriangleTwist -1;\n    nSmoothScale 4;\n    errorReduction 0.75;\n    relaxed\n    {{\n        maxNonOrtho 75;\n    }}\n}}\n\nmergeTolerance 1e-6;\n",
+        0.25 * m.mac,
+        level - 1,
+        1.0 * m.mac,
+        (level - 2).max(0),
+        loc.0,
+        loc.1,
+        loc.2,
+        0.1 * h1
+    );
+    vec![
+        ("system/blockMeshDict".into(), b),
+        (
+            "system/surfaceFeatureExtractDict".into(),
+            format!(
+                "{}wing.stl\n{{\n    extractionMethod    extractFromSurface;\n    includedAngle       150;\n    subsetFeatures\n    {{\n        nonManifoldEdges no;\n        openEdges        no;\n    }}\n    writeObj no;\n}}\n",
+                header("dictionary", "surfaceFeatureExtractDict", "system")
+            ),
+        ),
+        ("system/snappyHexMeshDict".into(), s),
+    ]
+}
+
 /// Freestream state used by every file of a case.
 struct Freestream {
     ux: f64,
@@ -284,8 +508,13 @@ pub fn case_files(m: &AircraftModel, cfd: &CfdOptions, alpha_deg: f64) -> Vec<(S
         m.cg_x,
         f.speed,
         m.mac,
-        // Half model on a symmetry plane: the reference area is half the wing area (as for SU2).
-        m.area / 2.0
+        // Half model on a symmetry plane: the reference area is half the wing area (as for SU2);
+        // the layered path meshes the full wing.
+        if cfd.boundary_layer {
+            m.area
+        } else {
+            m.area / 2.0
+        }
     );
     files.push(("system/controlDict".to_string(), s));
 
@@ -298,8 +527,15 @@ pub fn case_files(m: &AircraftModel, cfd: &CfdOptions, alpha_deg: f64) -> Vec<(S
 
     // system/fvSolution (SIMPLEC)
     let mut s = header("dictionary", "fvSolution", "system");
-    s.push_str(
-        "solvers\n{\n    p\n    {\n        solver          GAMG;\n        smoother        GaussSeidel;\n        tolerance       1e-8;\n        relTol          0.1;\n    }\n    \"(U|k|omega)\"\n    {\n        solver          smoothSolver;\n        smoother        symGaussSeidel;\n        tolerance       1e-9;\n        relTol          0.1;\n    }\n}\n\nSIMPLE\n{\n    nNonOrthogonalCorrectors 1;\n    consistent      yes;\n    residualControl\n    {\n        p               1e-5;\n        U               1e-6;\n        \"(k|omega)\"     1e-6;\n    }\n}\n\nrelaxationFactors\n{\n    equations\n    {\n        U               0.9;\n        \".*\"            0.9;\n    }\n}\n",
+    // Prism layers 300 times thinner than the cell above them diverged at 0.9 (real runs).
+    let (relax, nonorth) = if cfd.boundary_layer {
+        (0.7, 2)
+    } else {
+        (0.9, 1)
+    };
+    let _ = write!(
+        s,
+        "solvers\n{{\n    p\n    {{\n        solver          GAMG;\n        smoother        GaussSeidel;\n        tolerance       1e-8;\n        relTol          0.1;\n    }}\n    \"(U|k|omega)\"\n    {{\n        solver          smoothSolver;\n        smoother        symGaussSeidel;\n        tolerance       1e-9;\n        relTol          0.1;\n    }}\n}}\n\nSIMPLE\n{{\n    nNonOrthogonalCorrectors {nonorth};\n    consistent      yes;\n    residualControl\n    {{\n        p               1e-5;\n        U               1e-6;\n        \"(k|omega)\"     1e-6;\n    }}\n}}\n\nrelaxationFactors\n{{\n    equations\n    {{\n        U               {relax};\n        \".*\"            {relax};\n    }}\n}}\n",
     );
     files.push(("system/fvSolution".to_string(), s));
 
@@ -309,7 +545,11 @@ pub fn case_files(m: &AircraftModel, cfd: &CfdOptions, alpha_deg: f64) -> Vec<(S
     s.push_str(
         "pointSync       false;\n\npatches\n(\n    {\n        name            sym;\n        patchInfo\n        {\n            type            symmetryPlane;\n        }\n        constructFrom   patches;\n        patches         (symmetry);\n    }\n    {\n        name            wingWall;\n        patchInfo\n        {\n            type            wall;\n            inGroups        (wall);\n        }\n        constructFrom   patches;\n        patches         (wing);\n    }\n);\n",
     );
-    files.push(("system/createPatchDict".to_string(), s));
+    if !cfd.boundary_layer {
+        files.push(("system/createPatchDict".to_string(), s));
+    } else {
+        files.extend(snappy_files(m, cfd));
+    }
 
     // constant/transportProperties, constant/turbulenceProperties
     let mut s = header("dictionary", "transportProperties", "constant");
@@ -324,6 +564,11 @@ pub fn case_files(m: &AircraftModel, cfd: &CfdOptions, alpha_deg: f64) -> Vec<(S
     files.push(("constant/turbulenceProperties".to_string(), s));
 
     // 0/ fields. Patches: wingWall, sym (symmetryPlane), farfield.
+    let sym = if cfd.boundary_layer {
+        ""
+    } else {
+        "    sym\n    {\n        type            symmetryPlane;\n    }\n"
+    };
     let vec_field = |class: &str,
                      object: &str,
                      dims: &str,
@@ -333,7 +578,7 @@ pub fn case_files(m: &AircraftModel, cfd: &CfdOptions, alpha_deg: f64) -> Vec<(S
         let mut s = header(class, object, "0");
         let _ = write!(
             s,
-            "dimensions      {dims};\n\ninternalField   uniform {internal};\n\nboundaryField\n{{\n    wingWall\n    {{\n{wing}    }}\n    sym\n    {{\n        type            symmetryPlane;\n    }}\n    farfield\n    {{\n{far}    }}\n}}\n"
+            "dimensions      {dims};\n\ninternalField   uniform {internal};\n\nboundaryField\n{{\n    wingWall\n    {{\n{wing}    }}\n{sym}    farfield\n    {{\n{far}    }}\n}}\n"
         );
         s
     };
@@ -477,6 +722,53 @@ pub fn parse_y_plus(log: &[String]) -> Option<(f64, f64, f64)> {
     out
 }
 
+/// What snappyHexMesh reported about the wing prism layers.
+#[derive(Debug, PartialEq)]
+pub struct LayerInfo {
+    pub requested: u32,
+    pub avg_layers: f64,
+    pub thickness_pct: f64,
+    /// Share of the wing faces that carry layers in the last layer iteration.
+    pub coverage_pct: f64,
+}
+
+/// Parses the layer summary of the log: the last row `wingWall <faces> <requested> <avg layers>
+/// <overall thickness> <% of target>` (the table printed before the iterations has only five
+/// columns and is skipped) and the last "Extruding N out of M faces" line.
+pub fn parse_layers(log: &[String]) -> Option<LayerInfo> {
+    let mut row = None;
+    let mut cover = None;
+    for l in log {
+        let t = l.trim().trim_start_matches('|').trim();
+        let f: Vec<&str> = t.split_whitespace().collect();
+        if f.len() == 6 && f[0] == "wingWall" {
+            let n = |i: usize| f[i].parse::<f64>().ok();
+            if let (Some(req), Some(avg), Some(pct)) = (n(2), n(3), n(5)) {
+                row = Some((req as u32, avg, pct));
+            }
+        }
+        if let Some(rest) = t.strip_prefix("Extruding ") {
+            let mut it = rest.split_whitespace();
+            if let (Some(a), Some("out"), Some("of"), Some(b)) =
+                (it.next(), it.next(), it.next(), it.next())
+            {
+                if let (Ok(a), Ok(b)) = (a.parse::<f64>(), b.parse::<f64>()) {
+                    if b > 0.0 {
+                        cover = Some(100.0 * a / b);
+                    }
+                }
+            }
+        }
+    }
+    let (requested, avg_layers, thickness_pct) = row?;
+    Some(LayerInfo {
+        requested,
+        avg_layers,
+        thickness_pct,
+        coverage_pct: cover.unwrap_or(0.0),
+    })
+}
+
 /// OpenFOAM version from the solver banner: ESI "Build  : OPENFOAM=1912 patch=200626" or
 /// Foundation "Version:  8".
 fn parse_version(log: &[String]) -> Option<String> {
@@ -574,19 +866,36 @@ fn parse_polar(
             "fewer than 2 usable angles of attack (3 or more fit a polar), so no polar was fitted; CL and CD are the last point".into(),
         ),
     }
+    let layers = parse_layers(log);
+    if let Some(l) = &layers {
+        r.extra.insert("layer_coverage_pct".into(), l.coverage_pct);
+        r.extra.insert("layers_avg".into(), l.avg_layers);
+        r.notes.push(format!(
+            "snappyHexMesh prism layers on the wing: {:.1} % of the wing faces were extruded, on average {:.1} of the {} requested layers (thickness reached {:.0} % of the target); faces without layers (sharp edges) keep a coarse first cell",
+            l.coverage_pct, l.avg_layers, l.requested, l.thickness_pct
+        ));
+    }
     if let Some((lo, hi, avg)) = parse_y_plus(log) {
         r.extra.insert("y_plus_min".into(), lo);
         r.extra.insert("y_plus_max".into(), hi);
         r.extra.insert("y_plus_avg".into(), avg);
         let verdict = if avg > 300.0 {
-            "far too coarse for wall functions at the wall (first cell too thick); refine the surface mesh or add a boundary layer mesh outside AVIDES"
+            "far too coarse for wall functions at the wall (first cell too thick)"
         } else if avg < 30.0 {
             "in the viscous sublayer range, where wall functions are not valid"
         } else {
             "inside the usual 30 to 300 wall-function range"
         };
+        let mesh = if cfd.boundary_layer {
+            format!(
+                "The first prism cell was sized for y+ {:.0}; the maximum comes from faces on sharp edges and the tip that got no layers",
+                cfd.target_y_plus
+            )
+        } else {
+            "The Gmsh mesh has no prism layers, so y+ is whatever the tetrahedra give; set boundary_layer = true for a layered snappyHexMesh mesh".to_string()
+        };
         r.notes.push(format!(
-            "wall y+ on the wing: min {lo:.1}, max {hi:.1}, average {avg:.1}, {verdict}. The Gmsh mesh has no prism layers, so y+ is whatever the tetrahedra give"
+            "wall y+ on the wing: min {lo:.1}, max {hi:.1}, average {avg:.1}, {verdict}. {mesh}"
         ));
     }
     let mach_n = mach(m, cfd);
@@ -596,8 +905,18 @@ fn parse_polar(
         ));
     }
     let ver = parse_version(log).map_or(String::new(), |v| format!(" OpenFOAM version {v}."));
+    let mesh_note = if cfd.boundary_layer {
+        "The mesh is a snappyHexMesh hex-dominant mesh of the full-span wing with prism layers (first cell for the target y+, full mesh quality limits relaxed so the layers survive); the iteration limit is often too low for a converged polar"
+    } else {
+        "The Gmsh tetrahedral mesh has NO boundary layer (no prism layers, first-cell height not set for a target y+), so skin friction and separation are only roughly resolved"
+    };
+    let model = if cfd.boundary_layer {
+        "full wing"
+    } else {
+        "half wing with symmetry plane"
+    };
     r.notes.push(format!(
-        "SCREENING ONLY: steady RANS (simpleFoam, k-omega SST, wall functions), half wing with symmetry plane, Mach {mach_n:.3}, incompressible. The Gmsh tetrahedral mesh has NO boundary layer (no prism layers, first-cell height not set for a target y+), so skin friction and separation are only roughly resolved; check y+ and mesh convergence before using the polar. No fuselage, tail or nacelles.{ver}"
+        "SCREENING ONLY: steady RANS (simpleFoam, k-omega SST, wall functions), {model}, Mach {mach_n:.3}, incompressible. {mesh_note}; check y+ and mesh convergence before using the polar. No fuselage, tail or nacelles.{ver}"
     ));
     for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let p = e.path();
@@ -647,6 +966,94 @@ mod tests {
             .1;
         assert!(cd.contains("forceCoeffs") && cd.contains("Aref            8.0"));
         assert!(cd.contains("patches         (wingWall)"));
+    }
+
+    fn layered() -> CfdOptions {
+        CfdOptions {
+            boundary_layer: true,
+            ..CfdOptions::default()
+        }
+    }
+
+    #[test]
+    fn layered_deck_runs_snappy_per_angle() {
+        let m = crate::model::tests::sample();
+        let d = Openfoam
+            .build_deck_with(&m, &ToolConfig::default(), &layered())
+            .unwrap();
+        // gmsh, blockMesh, surfaceFeatureExtract, snappyHexMesh, simpleFoam per angle.
+        assert_eq!(d.steps.len(), 5 * 3);
+        assert!(!d.first_incomplete());
+        for f in [
+            "wing_stl.geo",
+            "case_a0p00/system/blockMeshDict",
+            "case_a0p00/system/snappyHexMeshDict",
+            "case_a0p00/system/surfaceFeatureExtractDict",
+            "case_a4p00/constant/triSurface/README",
+        ] {
+            assert!(d.files.iter().any(|(n, _)| n == f), "missing {f}");
+        }
+        assert!(!d.files.iter().any(|(n, _)| n.ends_with("createPatchDict")));
+        let get = |n: &str| &d.files.iter().find(|(x, _)| x == n).unwrap().1;
+        let snappy = get("case_a0p00/system/snappyHexMeshDict");
+        assert!(snappy.contains("firstLayerThickness") && snappy.contains("wingWall"));
+        // A full wing in the domain: no symmetry plane, full reference area.
+        assert!(!get("case_a0p00/0/U").contains("symmetryPlane"));
+        assert!(get("case_a0p00/system/controlDict").contains("Aref            16.0"));
+        assert!(!get("case_a0p00/system/blockMeshDict").contains("symmetry"));
+        // The relaxation that kept the thin layers stable in the real run.
+        assert!(get("case_a0p00/system/fvSolution").contains("U               0.7;"));
+    }
+
+    #[test]
+    fn layered_deck_rejects_bad_y_plus() {
+        let m = crate::model::tests::sample();
+        for y in [0.0, 400.0] {
+            let c = CfdOptions {
+                target_y_plus: y,
+                ..layered()
+            };
+            assert!(Openfoam
+                .build_deck_with(&m, &ToolConfig::default(), &c)
+                .is_err());
+        }
+    }
+
+    #[test]
+    fn first_cell_height_scales_with_y_plus() {
+        let m = crate::model::tests::sample();
+        let h30 = first_cell_height(&m, &layered());
+        let h1 = first_cell_height(
+            &m,
+            &CfdOptions {
+                target_y_plus: 1.0,
+                ..layered()
+            },
+        );
+        assert!((h30 / h1 - 30.0).abs() < 1e-9);
+        // Flat-plate estimate at a few tens of m/s: well below a millimetre for y+ 30.
+        assert!(h30 > 1.0e-5 && h30 < 2.0e-3, "{h30}");
+        // Thicker outer cell -> more layers, always within 3..=24.
+        assert!(layer_count(0.2, h30, 1.3) > layer_count(0.02, h30, 1.3));
+        assert!((3..=24).contains(&layer_count(1.0e-9, h30, 1.3)));
+    }
+
+    #[test]
+    fn layer_summary_is_parsed() {
+        let log: Vec<String> = [
+            "  | wingWall 16171    16       0.000198  0.0158",
+            "  | Extruding 7509 out of 16171 faces (46.4 %). Removed extrusion at 0 faces.",
+            "  | wingWall 16172    16       9.17     0.0399    93.4",
+            "  | Extruding 16100 out of 16172 faces (99.55 %). Removed extrusion at 0 faces.",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let l = parse_layers(&log).unwrap();
+        assert_eq!(l.requested, 16);
+        assert!((l.avg_layers - 9.17).abs() < 1e-12 && (l.thickness_pct - 93.4).abs() < 1e-12);
+        assert!((l.coverage_pct - 100.0 * 16100.0 / 16172.0).abs() < 1e-9);
+        assert_eq!(parse_layers(&[]), None);
     }
 
     #[test]
