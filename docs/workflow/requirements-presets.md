@@ -71,6 +71,11 @@ Pick a **Class** and one of four views:
 **Definitions**
 : The definitions the requirements follow, such as the takeoff weight, atmosphere and obstacle rules a distance is measured with.
 
+**Mission profiles**
+: The MIL-STD-3013 Appendix B mission profiles that apply to the chosen class. Each card gives the profile's summary, a
+  collapsible list of its segments (warm-up and takeoff, climb, cruise, loiter, combat, reserves and so on, with their
+  values and notes) and the figure it was transcribed from.
+
 **Typical values**
 : Textbook typical values for the class, with their source.
 
