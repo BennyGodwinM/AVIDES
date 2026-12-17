@@ -1,9 +1,11 @@
-"""Checks which way the rotor wake goes in a FLOWUnsteady hover-to-cruise run.
+"""Checks the rotor tilt and wake direction of a FLOWUnsteady hover-to-cruise run.
 
-In hover the rotor axis is vertical, so the slipstream leaves downward (z decreases); in cruise it
-leaves aft (x increases, the vehicle flies along -x). Reads the particle positions of two output
-steps and fails if the wake does not go the way the tilt angle says. Usage:
-  flowunsteady_wake_check.py DIR RUN_NAME EARLY_STEP LATE_STEP
+Reads the blade surfaces and particle fields the run wrote and fails when:
+  * the rotor axis is not vertical early (hover) or not along x late (cruise),
+  * the hub is not above the wing plane (the AVIDES hub position is lost) or falls more than 1 m
+    in the run (the vehicle only translates along -x),
+  * the wake early does not leave downward from the hub.
+Usage: flowunsteady_wake_check.py DIR RUN EARLY_STEP LATE_STEP ROTOR_RADIUS_M
 """
 import sys
 
@@ -11,28 +13,43 @@ import h5py
 import numpy as np
 
 
-def positions(path):
-    with h5py.File(path, "r") as f:
-        names = []
-        f.visititems(lambda n, o: names.append((n, o.shape)) if isinstance(o, h5py.Dataset) else None)
-        print(path, names)
-        key = next(n for n, sh in names if n.lower() in ("x", "position", "positions") or n.endswith("/X"))
-        x = np.array(f[key])
-    return x if x.shape[0] == 3 else x.T
+def vtk_points(path):
+    lines = open(path).read().split("\n")
+    i = next(k for k, ln in enumerate(lines) if ln.startswith("POINTS"))
+    n = int(lines[i].split()[1])
+    vals = " ".join(lines[i + 1 :]).split()
+    return np.array(vals[: 3 * n], float).reshape(n, 3)
+
+
+def disc(d, run, rotor, step):
+    """Hub centre and rotor axis (unit, sign undetermined) from the root and tip of two blades."""
+    b = [vtk_points(f"{d}/{run}_Tilt{rotor}_Rotor_Blade{k}_vlm.{step}.vtk") for k in (1, 2)]
+    r1, r2, t1, t2 = b[0][0], b[1][0], b[0][-1], b[1][-1]
+    # root and tip points lie on the lifting line: take the centre from the blade lines' mean
+    centre = (r1 + r2) / 2
+    n = np.cross(t1 - r1, t2 - r2)
+    return centre, n / np.linalg.norm(n)
 
 
 def main():
-    d, run, early, late = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
-    xe = positions(f"{d}/{run}_pfield.{early}.h5")
-    xl = positions(f"{d}/{run}_pfield.{late}.h5")
-    for name, x in (("early", xe), ("late", xl)):
-        print(name, "n =", x.shape[1], "mean xyz =", x.mean(axis=1), "min xyz =", x.min(axis=1), "max xyz =", x.max(axis=1))
-    # early: the wake sits below the rotors (z < 0 in the wing frame, hubs are at about z = 0)
-    assert xe[2].mean() < -0.1 * (xe[0].max() - xe[0].min() + 1e-9) or xe[2].min() < -1.0, "hover wake does not go down"
-    assert abs(xe[2].mean()) > abs(xe[0].mean()), "hover wake goes sideways, not down"
-    # late: the wake trails behind, in +x, further than it went down
-    assert xl[0].max() - xl[0].min() > xl[2].max() - xl[2].min(), "cruise wake does not trail aft"
-    print("wake direction OK")
+    d, run, early, late, radius = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), float(sys.argv[5])
+    with h5py.File(f"{d}/{run}_pfield.{early}.h5", "r") as f:
+        x = np.array(f["X"])
+    for rotor in (1, 2):
+        hub_e, ax_e = disc(d, run, rotor, early)
+        hub_l, ax_l = disc(d, run, rotor, late)
+        print(f"rotor {rotor}: early hub {hub_e.round(2)} axis {ax_e.round(3)}; late hub {hub_l.round(2)} axis {ax_l.round(3)}")
+        assert abs(ax_e[2]) > 0.95, "hover rotor axis is not vertical"
+        assert abs(ax_l[0]) > 0.95, "cruise rotor axis is not along x"
+        assert hub_e[2] > 0.5, "hub is not above the wing plane: the AVIDES hub height is lost"
+        assert abs(hub_l[2] - hub_e[2]) < 1.0, "the hub moved vertically although the vehicle only translates along -x"
+        near = np.linalg.norm(x - hub_e, axis=1) < 1.5 * radius
+        rel = x[near] - hub_e
+        print(f"  {near.sum()} particles within 1.5 R of the hub, mean offset {rel.mean(axis=0).round(2)}")
+        assert near.sum() > 50, "too few particles near the rotor to judge the wake"
+        assert rel[:, 2].mean() < -0.05 * radius, "the hover wake does not leave downward"
+        assert abs(rel[:, 2].mean()) > abs(rel[:, 0].mean()), "the hover wake goes sideways, not down"
+    print("rotor tilt and wake direction OK")
 
 
 main()

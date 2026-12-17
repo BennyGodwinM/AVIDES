@@ -65,7 +65,7 @@ jobs:
           echo "blade surfaces at the last step: $n"
           test "$n" -eq 6
           if [ "${{ matrix.mode }}" = transition ]; then
-            python "$GITHUB_WORKSPACE/tools/ci/flowunsteady_wake_check.py" $d acd-flowunsteady 8 "$last"
+            python "$GITHUB_WORKSPACE/tools/ci/flowunsteady_wake_check.py" $d acd-flowunsteady 8 "$last" 3.07
           fi
           echo "non-field outputs:"; ls $d | grep -v -E '\.(h5|xmf|vtk)$' || true
       - uses: actions/upload-artifact@v4
@@ -82,6 +82,9 @@ jobs:
             ${{ runner.temp }}/case/acd-flowunsteady/*Blade2_vlm.8.vtk
             ${{ runner.temp }}/case/acd-flowunsteady/*Blade1_vlm.48.vtk
             ${{ runner.temp }}/case/acd-flowunsteady/*Blade2_vlm.48.vtk
+            ${{ runner.temp }}/case/acd-flowunsteady/*Blade1_vlm.24.vtk
+            ${{ runner.temp }}/case/acd-flowunsteady/*Wing_vlm.0.vtk
+            ${{ runner.temp }}/case/acd-flowunsteady/*Wing_vlm.48.vtk
             ${{ runner.temp }}/case/acd-flowunsteady/*pfield.8.h5
             ${{ runner.temp }}/case/acd-flowunsteady/*pfield.48.h5
           if-no-files-found: ignore

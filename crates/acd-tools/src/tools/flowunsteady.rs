@@ -433,9 +433,12 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
     let _ = writeln!(s, "    y = spanpos[ri]*b/2");
     let _ = writeln!(s, "    x = abs(y)*tand(lambda) + xpos[ri]*c_tip");
     let _ = writeln!(s, "    z = abs(y)*tand(gamma) + zpos[ri]*c_tip");
-    let _ = writeln!(s, "    nrm = sqrt(x^2 + z^2)");
-    let _ = writeln!(s, "    x = (x==0 ? 1 : sign(x))*nrm*cosd(AOAwing)");
-    let _ = writeln!(s, "    z = -(z==0 ? 1 : sign(z))*nrm*sind(AOAwing)");
+    // hub position in the pitched wing frame: the same rotation the wing gets. (blownwing.jl moves
+    // the hub along the chord line by the length of (x, z), which is right only for zpos near 0.)
+    let _ = writeln!(
+        s,
+        "    hub = uns.gt.rotation_matrix2(0, -AOAwing, 0)*[x, y, z]"
+    );
     if c.transition {
         // each rotor sits in its own tilting system whose origin is the hub, so it pivots about
         // the hub (examples/vahana: a tilting system holds the rotor, its angle is a maneuver input)
@@ -447,13 +450,13 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
         let _ = writeln!(s, "    vlm.addwing(tilt, \"Rotor\", rotor)");
         let _ = writeln!(
             s,
-            "    vlm.setcoordsystem(tilt, [x, y, z], uns.gt.rotation_matrix(0, tilt_hover_sign*tilt_hover_deg, 0))"
+            "    vlm.setcoordsystem(tilt, hub, uns.gt.rotation_matrix(0, tilt_hover_sign*tilt_hover_deg, 0))"
         );
         let _ = writeln!(s, "    push!(tilts, tilt)");
     } else {
         let _ = writeln!(
             s,
-            "    vlm.setcoordsystem(rotor, [x, y, z], uns.gt.rotation_matrix2(0, 0, 180))"
+            "    vlm.setcoordsystem(rotor, hub, uns.gt.rotation_matrix2(0, 0, 180))"
         );
     }
     let _ = writeln!(s, "    push!(rotors, rotor)");
@@ -672,7 +675,7 @@ mod tests {
         let d = Flowunsteady.build_deck(&m, &ToolConfig::default()).unwrap();
         let t = &d.files[0].1;
         assert!(t.contains("tilting_systems=Tuple(tilts)"));
-        assert!(t.contains("vlm.setcoordsystem(tilt, [x, y, z]"));
+        assert!(t.contains("vlm.setcoordsystem(tilt, hub"));
         assert!(t.contains("tilt_angle(t)"));
         assert!(t.contains("t_transition"));
         assert!(t.contains("Vinf(X, t)      = magVinf*[1,0,0]"));
