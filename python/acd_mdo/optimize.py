@@ -975,6 +975,14 @@ def parametric(p: dict, o: dict, prob: om.Problem, start: dict) -> list[dict]:
                 "success": r["success"],
             }
         )
+    if o["doe"]:
+        # Design-space sampling at every parametric value: how much of the space is feasible and the best sample there.
+        sample = dict(o, doe=dict(o["doe"], parameters=[]), design_variables=[])
+        for s, st in zip(o["parametric"], studies):
+            for v, row in zip(s["values"], st["rows"]):
+                q = set_param(p, s["param"], v)
+                d = doe(q, sample, build(q, sample, start), start)
+                row["doe"] = {"samples": d["samples"], "feasible": d["feasible"], "best": d["best"]["outputs"] if d["best"] else None}
     return studies
 
 

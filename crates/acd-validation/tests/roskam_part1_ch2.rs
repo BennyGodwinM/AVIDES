@@ -227,3 +227,17 @@ fn example_3_mission_fraction_and_allowable_empty_weight() {
     let we = we_allowable_lb(RoskamClass::FighterJetExternalLoad, 64_500.0);
     assert_rel("W_E allowable at 64 500 lb", we, 33_500.0, 2e-2);
 }
+
+#[test]
+fn table_2_15_single_engine_propeller_row() {
+    // Table 2.15 row 2 (A = -0.1440, B = 1.1162): log10 We = (log10 W0 - A) / B.
+    let w0: f64 = 10_450.0;
+    let by_hand = 10f64.powf((w0.log10() + 0.1440) / 1.1162);
+    assert_rel(
+        "We allowable, single-engine propeller",
+        we_allowable_lb(RoskamClass::SingleEnginePropeller, w0),
+        by_hand,
+        1e-9,
+    );
+    assert_rel("about 5370 lb", by_hand, 5370.0, 5e-3);
+}

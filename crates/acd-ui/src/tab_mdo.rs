@@ -1390,11 +1390,8 @@ fn doe_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem) {
                     let name = e.get("param").and_then(Value::as_str).unwrap_or("");
                     let v = num(e, "standardized_effect").unwrap_or(0.0);
                     ui.label(name);
-                    ui.add(
-                        egui::ProgressBar::new(v.abs().min(1.0) as f32)
-                            .desired_width(160.0)
-                            .text(format!("{v:+.2}")),
-                    );
+                    ui.add(egui::ProgressBar::new(v.abs().min(1.0) as f32).desired_width(160.0));
+                    ui.label(format!("{v:+.2}"));
                     ui.end_row();
                 }
             });
@@ -1416,6 +1413,7 @@ fn parametric_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
         let Some(rows) = s.get("rows").and_then(Value::as_array) else {
             continue;
         };
+        let has_doe = rows.iter().any(|x| x.get("doe").is_some());
         egui::Grid::new(("param_tbl", si))
             .striped(true)
             .spacing([16.0, 3.0])
@@ -1429,6 +1427,10 @@ fn parametric_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
                     "feasible",
                 ] {
                     ui.label(RichText::new(h).strong());
+                }
+                if has_doe {
+                    ui.label(RichText::new("DOE feasible").strong());
+                    ui.label(RichText::new("DOE best").strong());
                 }
                 ui.end_row();
                 for x in rows {
@@ -1451,6 +1453,24 @@ fn parametric_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
                             "no"
                         },
                     );
+                    if has_doe {
+                        let d = x.get("doe");
+                        ui.label(d.map_or(String::new(), |d| {
+                            format!(
+                                "{}/{}",
+                                d.get("feasible").and_then(Value::as_u64).unwrap_or(0),
+                                d.get("samples").and_then(Value::as_u64).unwrap_or(0)
+                            )
+                        }));
+                        ui.label(
+                            d.and_then(|d| d.get("best"))
+                                .and_then(Value::as_object)
+                                .and_then(|m| m.iter().next())
+                                .map_or("none feasible".to_string(), |(k, v)| {
+                                    fmt_objective(k, v.as_f64().unwrap_or(f64::NAN), u, axis)
+                                }),
+                        );
+                    }
                     ui.end_row();
                 }
             });
@@ -1505,6 +1525,20 @@ mod tests {
         let ctx = egui::Context::default();
         let _ = ctx.run(Default::default(), |c| {
             egui::CentralPanel::default().show(c, |ui| doe_view(&r, ui, UnitSystem::Si));
+        });
+    }
+
+    #[test]
+    fn parametric_view_renders_doe_columns() {
+        let r = json!({"parametric": [{"param": "aero.cd0", "rows": [
+            {"value": 0.02, "objective": {"takeoff_weight": 9000.0}, "ws": 3000.0, "loading": 0.8,
+             "active": [], "feasible": true, "doe": {"samples": 12, "feasible": 4, "best": {"takeoff_weight": 9500.0}}},
+            {"value": 0.03, "objective": {"takeoff_weight": 9900.0}, "ws": 3000.0, "loading": 0.8,
+             "active": [], "feasible": true, "doe": {"samples": 12, "feasible": 0, "best": null}}]}]});
+        let ctx = egui::Context::default();
+        let _ = ctx.run(Default::default(), |c| {
+            egui::CentralPanel::default()
+                .show(c, |ui| parametric_view(&r, ui, UnitSystem::Si, "T/W"));
         });
     }
 

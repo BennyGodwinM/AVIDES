@@ -1,6 +1,6 @@
 # BENCHMARK: Cessna 172S-class four-seat piston single, redesigned from its public requirements only.
-# Requirements (range, cruise, field length, climb, stall, ceiling, payload) are the Textron Aviation
-# 172S manufacturer figures listed in crates/acd-validation/src/benchmark.rs. No published MTOW, empty
+# Requirements (range, cruise, field length, climb, stall, ceiling, payload) are the Textron Aviation Skyhawk
+# page figures listed in crates/acd-validation/src/benchmark.rs. No published MTOW, empty
 # weight, wing area, power or fuel appears in this file; those are what the benchmark compares.
 # Technology factors (drag polar, structural mass per wing area, engine P/W, mission fractions) are the
 # class_light.toml defaults, not tuned to this aircraft. Reserve: 45 min loiter, as in the published range.
@@ -22,7 +22,7 @@ eta = 0.8
 lapse = "piston"
 
 [masses]
-payload = "258 kg"
+payload = "254 kg"          # 560 lb: useful load 878 lb less 318 lb usable fuel (Textron)
 fixed_fraction = 0.30       # class default
 wing_mass_per_area = 12.0   # class default kg/m2
 engine_specific = 75.0      # class default installed piston P/W, W/N
@@ -42,7 +42,7 @@ fraction = 0.992            # Roskam Table 2.1
 type = "cruise"
 name = "Cruise"
 range = "640 nmi"
-altitude = "8000 ft"
+altitude = "8500 ft"
 speed = "124 kt"
 sfc = "0.19 1/h"           # 0.4 x 220 ft/s / (550 x 0.8), Raymer Table 3.4
 
@@ -74,18 +74,20 @@ decel_g = 0.3
 beta = 0.95
 
 [[constraints]]
-name = "Stall 53 kt, flaps up"
+name = "Stall 48 kt, landing configuration"
 type = "stall"
 altitude = "0 ft"
-speed = "53 kt"
+speed = "48 kt"
+configuration = "landing"
 beta = 1.0
 
 [[constraints]]
-name = "Cruise 124 kt at 8000 ft"
+name = "Cruise 124 kt at 8500 ft, 75 percent power"
 type = "cruise"
-altitude = "8000 ft"
+altitude = "8500 ft"
 speed = "124 kt"
 beta = 0.95
+thrust_factor = 0.75        # the published 124 ktas is at 75 percent power (Plane & Pilot)
 
 [[constraints]]
 name = "Rate of climb 730 ft/min at sea level"
