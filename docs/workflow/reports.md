@@ -126,7 +126,7 @@ The buildup PDF, the HTML report and the *Requirements* sheet of the workbook li
 A page of `design_buildup.pdf`: the weight table, the objective over the design space with the constraint boundary, the mission and the margins.
 :::
 
-LaTeX and Markdown output of the *project's own* reports are {bdg-warning}`planned`; this manual's LaTeX sources are on the [downloads page](../downloads.md).
+LaTeX source of the full design report is available (`design_report.tex`, above); Markdown output of the project's own reports is {bdg-warning}`planned`; this manual's LaTeX sources are on the [downloads page](../downloads.md).
 
 ## Plot your own figures
 

@@ -89,7 +89,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Solar and HALE energy balance (`[solar]`) | {bdg-info}`partial` report only; see [Solar](../workflow/solar.md) |
 | Vertical-lift tab in the app and blade-element rotor check (`acd vtol --bemt`) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
 | Learn tab (`acd learn`: textbook examples with live checks, guided tutorial) | {bdg-success}`available` |
-| Cloud sync (`acd sync`, self-hostable `acd-sync-server`) | {bdg-info}`partial` CLI and a desktop Sync settings page (not in the browser); optional client-side encryption (`--encrypt`); no email sign-in yet; see [Cloud sync](../workflow/cloud-sync.md) |
+| Cloud sync (`acd sync`, self-hostable `acd-sync-server`) | {bdg-info}`partial` CLI, a desktop Sync settings page with one-time-code device pairing, and the browser version; optional client-side encryption (`--encrypt`); no email sign-in yet; see [Cloud sync](../workflow/cloud-sync.md) |
 | Airfoil generation, screening analysis and constrained CST design (`acd airfoil`) | {bdg-info}`partial` CLI and an Airfoil design window (Project menu), with an XFOIL comparison and inverse design from a target Cp; screening-level accuracy; see [Airfoil](../airfoil.md) |
 | Surrogate models from run tables (`acd surrogate fit` and `predict`: RBF and Kriging, cross-validation, sampling) | {bdg-info}`partial` CLI only; see [Surrogates](../surrogate.md) |
 | Design checks as optimizer constraints (`[mdo.check_constraints]`: carrier, stability, solar) | {bdg-info}`partial` off by default; see [Design checks](../workflow/design-checks.md) |
@@ -117,7 +117,8 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Desktop app: Overview, Editor, Diagram, 3D surface, Buildup, Trade study, OpenMDAO, Requirements, Tools, Reports | {bdg-success}`available` |
 | In-app guide, Quick tour, themes, preset library with undo | {bdg-success}`available` |
 | HTML, JSON, CSV, PDF and Excel reports | {bdg-success}`available` |
-| LaTeX and Markdown reports of a project | {bdg-warning}`planned` |
+| LaTeX source of the full design report (`design_report.tex`) | {bdg-success}`available` see [Reports](../workflow/reports.md) |
+| Markdown reports of a project | {bdg-warning}`planned` |
 | External tools: CalculiX, MYSTRAN | {bdg-info}`partial` partly verified formats |
 | External tools: ASWING, DUST, MBDyn | {bdg-info}`partial` ASWING deck partly verified (no eigenvalue parser); DUST and MBDyn template decks only |
 | External tools: AVL and XFOIL (bundled in the Windows installer), OpenVSP | {bdg-info}`partial` OpenVSP script not yet run against the program |
@@ -132,7 +133,8 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | External tool: FLOWUnsteady rotor-on-wing script (`acd tools run flowunsteady --deck-only`) | {bdg-warning}`template only` Julia script skeleton; runs to completion in the weekly CI smoke (Linux), results not read back or validated yet; see [External tools](../external-tools/index.md) |
 | External tool: RCAIDE conceptual-design mission cross-check (`acd tools run rcaide`) | {bdg-info}`partial` optional `pip install RCAIDE_LEADS` (AGPL-3.0, separate program); one jet run; see [External tools](../external-tools/index.md) |
 | External tool: QBlade (GPL) | {bdg-warning}`detect only` separate program, never run |
-| Auto-update from GitHub Releases (`acd update`, UI check at startup) | {bdg-success}`available` |
+| Browser version (WebAssembly app with the native optimizer, reports, DOE, sync and version snapshots) | {bdg-info}`partial` OpenMDAO and external tools need the desktop app; see [Use it in a browser](../getting-started/browser.md) |
+| Auto-update from GitHub Releases (`acd update`, UI check at startup, update dialog with size, time estimate and what's new) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |
 | macOS | {bdg-info}`partial` native build and updater in progress; see [Downloads](../downloads.md) |
 
