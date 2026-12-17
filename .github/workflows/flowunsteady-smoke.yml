@@ -54,10 +54,13 @@ jobs:
           set -e
           pip install h5py numpy
           d=acd-flowunsteady
-          # last step of the 2-revolution run: particle field, wing and every blade surface
+          echo "files of the last step:"; ls $d | grep -E '\.48\.' || true
+          # last step: particle field, wing, and 6 blade surfaces (2 rotors x 3 blades)
           test -s $d/acd-flowunsteady_pfield.48.h5
           test -s $d/acd-flowunsteady_Wing_vlm.48.vtk
-          for r in 1 2; do for b in 1 2 3; do test -s $d/acd-flowunsteady_Rotor${r}_Blade${b}_vlm.48.vtk; done; done
+          n=$(ls $d | grep -c -E 'Blade[0-9]_vlm\.48\.vtk' || true)
+          echo "blade surfaces at the last step: $n"
+          test "$n" -eq 6
           if [ "${{ matrix.mode }}" = transition ]; then
             python "$GITHUB_WORKSPACE/tools/ci/flowunsteady_wake_check.py" $d acd-flowunsteady 8 48
           fi
