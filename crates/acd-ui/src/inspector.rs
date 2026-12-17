@@ -35,11 +35,10 @@ fn symbol_for(label: &str) -> Option<&'static acd_core::symbols::Symbol> {
         .or_else(|| acd_core::symbols::SYMBOLS.iter().find(|s| s.key == first))
 }
 
-fn row(ui: &mut Ui, k: &str, v: &str) {
-    ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(k).small().weak());
-        ui.label(RichText::new(v).family(egui::FontFamily::Monospace));
-    });
+fn num(v: f64) -> String {
+    let s = format!("{v:.4}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    s.to_string()
 }
 
 /// Draw the panel body. Returns nothing; purely informational.
@@ -52,34 +51,52 @@ pub fn body(ui: &mut Ui) {
     crate::notation::label(ui, &item.label);
     if let Some(s) = sym {
         ui.label(RichText::new(s.name).strong());
-        ui.add_space(4.0);
-        row(ui, "Value", &format!("{:.4}", item.value));
-        if !s.unit.is_empty() {
-            row(ui, "Unit", s.unit);
-        }
-        row(ui, "Group", s.group);
-    } else {
-        ui.add_space(4.0);
-        row(ui, "Value", &format!("{:.4}", item.value));
     }
-    row(ui, "Slider range", &format!("{} to {}", item.lo, item.hi));
     ui.add_space(6.0);
+    egui::Grid::new("inspector-grid")
+        .num_columns(2)
+        .spacing([10.0, 4.0])
+        .show(ui, |ui| {
+            let mono = |s: String| RichText::new(s).family(egui::FontFamily::Monospace);
+            ui.label(RichText::new("Value").small().weak());
+            ui.label(mono(num(item.value)));
+            ui.end_row();
+            if let Some(s) = sym.filter(|s| !s.unit.is_empty() && s.unit != "-") {
+                ui.label(RichText::new("Unit").small().weak());
+                ui.label(s.unit);
+                ui.end_row();
+            }
+            ui.label(RichText::new("Range").small().weak());
+            ui.label(mono(format!("{} to {}", num(item.lo), num(item.hi))));
+            ui.end_row();
+            if let Some(s) = sym {
+                ui.label(RichText::new("Group").small().weak());
+                ui.label(s.group);
+                ui.end_row();
+            }
+        });
     let topic = crate::help::search(&item.label).into_iter().next();
     if let Some(t) = topic {
+        ui.add_space(8.0);
         ui.separator();
-        theme::card_title(ui, t.title);
+        ui.add_space(4.0);
+        ui.label(RichText::new(t.title).strong());
+        ui.add_space(2.0);
         ui.label(t.summary);
         if !t.typical.is_empty() {
-            ui.add_space(4.0);
-            row(ui, "Typical", t.typical);
+            ui.add_space(6.0);
+            ui.label(RichText::new("Typical").small().weak());
+            ui.label(RichText::new(t.typical).small());
         }
         if !t.effect.is_empty() {
-            ui.add_space(4.0);
+            ui.add_space(6.0);
+            ui.label(RichText::new("Effect").small().weak());
             ui.label(RichText::new(t.effect).small());
         }
         if !t.source.is_empty() {
-            ui.add_space(4.0);
-            row(ui, "Source", t.source);
+            ui.add_space(6.0);
+            ui.label(RichText::new("Source").small().weak());
+            ui.label(RichText::new(t.source).small());
         }
     }
 }

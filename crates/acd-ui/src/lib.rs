@@ -1745,6 +1745,17 @@ fn note_overflow(tab: &str, content_w: f32, avail_w: f32) {
 }
 
 impl eframe::App for App {
+    /// Test aid: ACD_UI_HOVER=x,y keeps the pointer at that point (screenshots of hover states).
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if let Some(pos) = std::env::var("ACD_UI_HOVER").ok().and_then(|s| {
+            let (x, y) = s.split_once(',')?;
+            Some(Pos2::new(x.trim().parse().ok()?, y.trim().parse().ok()?))
+        }) {
+            raw.events.push(egui::Event::PointerMoved(pos));
+            ctx.request_repaint();
+        }
+    }
+
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
         let c = theme::palette(self.dark).bg;
         egui::Rgba::from(c).to_array()
@@ -1964,6 +1975,8 @@ impl eframe::App for App {
             && self.sidebar_open
             && self.tab.uses_sidebar()
             && !touch::compact(ctx)
+            && !touch::is_touch()
+            && ctx.content_rect().width() >= 1100.0
         {
             inspector::panel(ctx);
         }
