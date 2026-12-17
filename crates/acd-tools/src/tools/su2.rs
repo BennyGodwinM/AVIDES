@@ -143,7 +143,7 @@ pub fn mach(m: &AircraftModel, cfd: &CfdOptions) -> f64 {
 }
 
 /// NACA 00tt half thickness at chord fraction x, closed trailing edge.
-fn naca_half_thickness(t: f64, x: f64) -> f64 {
+pub fn naca_half_thickness(t: f64, x: f64) -> f64 {
     5.0 * t
         * (0.2969 * x.sqrt() - 0.1260 * x - 0.3516 * x * x + 0.2843 * x.powi(3)
             - 0.1036 * x.powi(4))

@@ -304,6 +304,35 @@ fn openfoam_real_run() {
     assert!(x["cd_a0p00"] > 0.0 && x["y_plus_avg"] > 0.0, "{x:?}");
 }
 
+#[test]
+fn openfoam_layered_real_run() {
+    // snappyHexMesh prism layers: needs the same ESI install and Gmsh as above; skipped otherwise.
+    if acd_tools::tools::openfoam::install_bin_dirs().is_empty()
+        || find_executable(&["gmsh"], None, &path_dirs()).1.is_none()
+    {
+        return;
+    }
+    let mut s = ToolSettings::default();
+    s.openfoam.timeout_s = 3000;
+    s.cfd.alphas_deg = vec![0.0, 4.0];
+    s.cfd.chord_elements = 12;
+    s.cfd.farfield_chords = 5.0;
+    s.cfd.iterations = 120;
+    s.cfd.boundary_layer = true;
+    let r = run_blocking(
+        ToolId::Openfoam,
+        &model(),
+        &s,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    let x = &r.extra;
+    assert!(x["layer_coverage_pct"] > 50.0, "{x:?}");
+    assert!(x["cl_a4p00"] > x["cl_a0p00"] + 0.1, "{x:?}");
+    assert!(x["y_plus_avg"] > 0.0 && x["y_plus_avg"] < 1500.0, "{x:?}");
+}
+
 /// Runs the real RCAIDE (`pip install RCAIDE_LEADS`, found like `acd tools detect` does) on the
 /// class_transport_rcaide example; returns early when no interpreter can import it. Takes about
 /// six minutes.

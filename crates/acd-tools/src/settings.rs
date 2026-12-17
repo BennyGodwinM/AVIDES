@@ -81,6 +81,11 @@ pub struct CfdOptions {
     /// Add an estimated skin-friction drag (flat plate with form factor) to the inviscid
     /// pressure drag, because the Euler solution has no boundary layer.
     pub add_friction: bool,
+    /// OpenFOAM only: mesh with snappyHexMesh and grow prism layers on the wing whose first cell
+    /// height gives `target_y_plus` (a hex-dominant mesh instead of the Gmsh tetrahedra).
+    pub boundary_layer: bool,
+    /// Target wall y+ of the first prism cell (30 suits wall functions, about 1 resolves the wall).
+    pub target_y_plus: f64,
 }
 
 impl Default for CfdOptions {
@@ -92,6 +97,8 @@ impl Default for CfdOptions {
             chord_elements: 24,
             farfield_chords: 15.0,
             add_friction: true,
+            boundary_layer: false,
+            target_y_plus: 30.0,
         }
     }
 }
