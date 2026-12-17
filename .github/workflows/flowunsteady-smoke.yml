@@ -22,9 +22,14 @@ jobs:
           version: "1.10"
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
       - name: Install FLOWUnsteady
         run: |
-          julia -e 'import Pkg; Pkg.add(url="https://github.com/byuflowlab/FLOWUnsteady"); import FLOWUnsteady; println("FLOWUnsteady loaded")'
+          python -m pip install matplotlib mpmath scipy
+          export PYTHON="$(which python)"
+          julia tools/ci/flowunsteady_install.jl
           julia -e 'import Pkg; Pkg.status()'
       - name: Generate the case with AVIDES
         run: |
