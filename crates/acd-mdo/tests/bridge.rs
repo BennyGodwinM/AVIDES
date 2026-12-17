@@ -876,3 +876,59 @@ fn native_cost_options_and_bounds_match_openmdao() {
         }
     }
 }
+
+/// A grid DOE is deterministic, so native and OpenMDAO must sample the same points and agree on
+/// every converged one. Where the native sizing does not close it records no objective, while
+/// OpenMDAO reports a non-physical weight; both must call such a point infeasible.
+#[test]
+fn native_grid_doe_matches_openmdao() {
+    if !engine_available() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let p = Project::from_toml(&std::fs::read_to_string(dir.join("class_fighter.toml")).unwrap())
+        .unwrap();
+    let extra = serde_json::json!({
+        "objective": "takeoff_weight",
+        "doe": { "method": "grid", "samples": 64,
+                 "parameters": [{ "param": "aero.cd0", "lower": 0.018, "upper": 0.03 }] }
+    });
+    let mut py_opts = extra.clone();
+    py_opts["check_totals"] = false.into();
+    py_opts["sensitivities"] = false.into();
+    let py = run(&p, py_opts, None, None, None, &EngineConfig::default()).unwrap();
+    let mut nat_opts = extra.clone();
+    nat_opts["engine"] = "native".into();
+    let nat = run(&p, nat_opts, None, None, None, &EngineConfig::default()).unwrap();
+    assert_eq!(
+        nat["engine"], "native",
+        "fell back: {}",
+        nat["native_fallback"]
+    );
+    let (nr, pr) = (
+        nat["doe"]["rows"].as_array().unwrap(),
+        py["doe"]["rows"].as_array().unwrap(),
+    );
+    assert_eq!(nr.len(), pr.len());
+    let mut compared = 0;
+    for (n, q) in nr.iter().zip(pr) {
+        for k in ["ws", "loading", "aero.cd0"] {
+            let (a, b) = (n["x"][k].as_f64().unwrap(), q["x"][k].as_f64().unwrap());
+            assert!(
+                (a - b).abs() <= 1e-9 * b.abs().max(1e-12),
+                "{k}: {a} vs {b}"
+            );
+        }
+        match n["objective"].as_f64() {
+            Some(a) => {
+                let b = q["objective"].as_f64().unwrap();
+                assert!((a - b).abs() <= 1e-6 * b.abs(), "objective {a} vs {b}");
+                assert_eq!(n["feasible"], q["feasible"], "feasible at {}", n["x"]);
+                compared += 1;
+            }
+            None => assert_eq!(q["feasible"], false, "native has no value at {}", n["x"]),
+        }
+    }
+    assert!(compared >= 20, "only {compared} converged points compared");
+    assert_eq!(nat["doe"]["feasible"], py["doe"]["feasible"]);
+}
