@@ -703,18 +703,40 @@ pub fn surface_span_loading(
         .split(',')
         .map(|t| t.trim().trim_matches('"').to_string())
         .collect();
-    let (ic, ip) = (
-        head.iter().position(|h| h == "PointID")?,
-        head.iter().position(|h| h == "Pressure")?,
-    );
+    let col = |n: &str| head.iter().position(|h| h == n);
+    let ic = col("PointID")?;
+    // Some SU2 builds (the Windows release) write only the conservative variables to the surface file;
+    // the pressure is then recovered from them with the ideal-gas relation of the Euler solver.
+    let direct = col("Pressure");
+    let cons = (|| {
+        Some((
+            col("Density")?,
+            [col("Momentum_x")?, col("Momentum_y")?, col("Momentum_z")?],
+            col("Energy")?,
+        ))
+    })();
+    if direct.is_none() && cons.is_none() {
+        return None;
+    }
     let mut press = vec![f64::NAN; pts.len()];
     for l in sl {
         let v: Vec<&str> = l.split(',').collect();
-        if let (Some(a), Some(b)) = (v.get(ic), v.get(ip)) {
-            if let (Ok(id), Ok(pr)) = (a.trim().parse::<usize>(), b.trim().parse::<f64>()) {
-                if id < press.len() {
-                    press[id] = pr;
-                }
+        let num = |i: usize| v.get(i).and_then(|t| t.trim().parse::<f64>().ok());
+        let pr = match (direct, &cons) {
+            (Some(ip), _) => num(ip),
+            (None, Some((ir, im, ie))) => (|| {
+                let rho = num(*ir)?;
+                let m2: f64 = im
+                    .iter()
+                    .map(|&i| num(i).map(|x| x * x))
+                    .sum::<Option<f64>>()?;
+                Some(0.4 * (num(*ie)? - 0.5 * m2 / rho))
+            })(),
+            _ => None,
+        };
+        if let (Some(id), Some(pr)) = (v.get(ic).and_then(|t| t.trim().parse::<usize>().ok()), pr) {
+            if id < press.len() {
+                press[id] = pr;
             }
         }
     }
@@ -1091,5 +1113,42 @@ mod tests {
         let m = crate::model::tests::sample();
         let cf = friction_cd0(&m, 0.2);
         assert!(cf > 0.005 && cf < 0.02, "{cf}");
+    }
+
+    /// The Windows SU2 release writes only conservative variables to the surface file; the span
+    /// loading must come out the same as from a file with a Pressure column.
+    #[test]
+    fn span_loading_recovers_pressure_from_conservative_variables() {
+        let dir = std::env::temp_dir().join(format!("acd-su2-cons-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("wing_a0p00.cfg"),
+            "FREESTREAM_PRESSURE= 100000.0\n",
+        )
+        .unwrap();
+        // four points, two wing triangles in the upper and lower surface (z of the centroid > 0 and < 0)
+        let mesh = "NPOIN= 4\n0 0 0.1\n1 0 0.1\n0 1 0.1\n0 0 -0.1\nMARKER_TAG= wing\nMARKER_ELEMS= 2\n5 0 1 2\n5 0 3 2\n";
+        std::fs::write(dir.join("wing.su2"), mesh).unwrap();
+        let p = 105_000.0_f64;
+        let (rho, u) = (1.2_f64, 30.0_f64);
+        let energy = p / 0.4 + 0.5 * rho * u * u;
+        let mut cons = String::from(
+            "\"PointID\",\"x\",\"y\",\"z\",\"Density\",\"Momentum_x\",\"Momentum_y\",\"Momentum_z\",\"Energy\"\n",
+        );
+        let mut direct = String::from("\"PointID\",\"x\",\"y\",\"z\",\"Pressure\"\n");
+        for i in 0..4 {
+            cons.push_str(&format!(
+                "{i}, 0, 0, 0, {rho}, {}, 0, 0, {energy}\n",
+                rho * u
+            ));
+            direct.push_str(&format!("{i}, 0, 0, 0, {p}\n"));
+        }
+        std::fs::write(dir.join("surface_a0p00.csv"), &cons).unwrap();
+        let a = surface_span_loading(&dir, "a0p00", 0.0, 1.0, 4).unwrap();
+        std::fs::write(dir.join("surface_a0p00.csv"), &direct).unwrap();
+        let b = surface_span_loading(&dir, "a0p00", 0.0, 1.0, 4).unwrap();
+        assert!(a.2.abs() > 1.0, "{a:?}");
+        assert!((a.2 - b.2).abs() < 1e-6 * b.2.abs(), "{a:?} {b:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

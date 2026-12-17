@@ -460,8 +460,15 @@ fn show_tour(ctx: &egui::Context, state: &mut State) {
                 }
             });
             ui.separator();
-            ui.horizontal(|ui| {
+            // On a narrow window (320 px slide-over) the checkbox gets its own row so the buttons keep room.
+            let narrow = ui.available_width() < 340.0;
+            if narrow {
                 ui.checkbox(&mut state.tour_dont_show, "Don't show again");
+            }
+            ui.horizontal(|ui| {
+                if !narrow {
+                    ui.checkbox(&mut state.tour_dont_show, "Don't show again");
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let last = step + 1 >= n;
                     if ui.button(if last { "Done" } else { "Next" }).clicked() {
