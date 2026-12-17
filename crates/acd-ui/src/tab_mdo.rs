@@ -18,12 +18,13 @@ use std::sync::mpsc;
 use web_time::Instant;
 
 const OPTIMIZERS: [&str; 3] = ["SLSQP", "COBYLA", "trust-constr"];
-const OBJECTIVES: [(&str, &str); 5] = [
+const OBJECTIVES: [(&str, &str); 6] = [
     ("takeoff_weight", "takeoff weight"),
     ("empty_weight", "empty weight"),
     ("fuel_weight", "fuel weight"),
     ("wing_area", "wing area"),
     ("installed", "installed thrust / power"),
+    ("cost", "program cost per aircraft"),
 ];
 /// (path, label, lower, upper) presets for a one-parameter study (values in SI).
 const PARAM_PRESETS: [(&str, &str, f64, f64); 4] = [
@@ -74,6 +75,9 @@ pub struct State {
     /// 0 = OpenMDAO (Python), 1 = native Rust optimizer (falls back to Python when it cannot run the problem).
     engine_mode: usize,
     objective: usize,
+    /// Blend several objectives into one weighted sum (each divided by its starting value).
+    blend: bool,
+    blend_weights: [f64; OBJECTIVES.len()],
     multistart: u32,
     tol_exp: f64,
     maxiter: u32,
@@ -88,6 +92,8 @@ pub struct State {
     doe: bool,
     doe_method: usize,
     doe_samples: u32,
+    /// Extra project parameters sampled by the DOE: (preset index, lower, upper).
+    doe_params: Vec<(usize, f64, f64)>,
     study: bool,
     study_preset: usize,
     study_lower: f64,
@@ -138,6 +144,8 @@ impl Default for State {
             optimizer: 0,
             engine_mode: usize::from(crate::plat::native_only()),
             objective: 0,
+            blend: false,
+            blend_weights: [0.0; OBJECTIVES.len()],
             multistart: 0,
             tol_exp: -10.0,
             maxiter: 300,
@@ -152,6 +160,7 @@ impl Default for State {
             doe: std::env::var_os("ACD_UI_DOE").is_some(),
             doe_method: 0,
             doe_samples: 60,
+            doe_params: Vec::new(),
             study: false,
             study_preset: 0,
             study_lower: PARAM_PRESETS[0].2,
@@ -187,12 +196,29 @@ impl State {
         }
     }
 
+    /// A single objective name, or a `{name: weight}` table when blending is on and at least one
+    /// weight is positive.
+    fn objective_json(&self) -> Value {
+        if self.blend {
+            let m: serde_json::Map<String, Value> = OBJECTIVES
+                .iter()
+                .zip(self.blend_weights)
+                .filter(|(_, w)| *w > 0.0)
+                .map(|((k, _), w)| ((*k).to_string(), json!(w)))
+                .collect();
+            if !m.is_empty() {
+                return Value::Object(m);
+            }
+        }
+        json!(OBJECTIVES[self.objective].0)
+    }
+
     /// The `[mdo]` options object sent to the engine (only keys the engine knows).
     fn options_json(&self) -> Value {
         let mut o = json!({
             "engine": if self.engine_mode == 1 { "native" } else { "python" },
             "optimizer": OPTIMIZERS[self.optimizer],
-            "objective": OBJECTIVES[self.objective].0,
+            "objective": self.objective_json(),
             "tol": 10f64.powf(self.tol_exp),
             "maxiter": self.maxiter,
             "multistart": self.multistart,
@@ -211,8 +237,13 @@ impl State {
             });
         }
         if self.doe {
-            o["doe"] =
-                json!({"method": DOE_METHODS[self.doe_method].0, "samples": self.doe_samples});
+            let params: Vec<Value> = self
+                .doe_params
+                .iter()
+                .filter(|(_, lo, hi)| lo < hi)
+                .map(|(i, lo, hi)| json!({"param": PARAM_PRESETS[*i].0, "lower": lo, "upper": hi}))
+                .collect();
+            o["doe"] = json!({"method": DOE_METHODS[self.doe_method].0, "samples": self.doe_samples, "parameters": params});
         }
         if self.study {
             o["parametric"] = json!([{
@@ -379,11 +410,16 @@ fn objective_dim(name: &str) -> Option<Dim> {
     match name {
         "takeoff_weight" | "empty_weight" | "fuel_weight" => Some(Dim::Mass),
         "wing_area" => Some(Dim::Area),
+        "cost" => None,
         _ => None,
     }
 }
 
 fn fmt_objective(name: &str, si: f64, units: UnitSystem, axis_label: &str) -> String {
+    if name == "cost" {
+        // USD per aircraft (Raymer DAPCA IV, escalated); money has no unit system.
+        return format!("${:.2} M", si / 1.0e6);
+    }
     if let Some(d) = objective_dim(name) {
         return units.fmt(d, si);
     }
@@ -518,8 +554,20 @@ fn engine_status(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                 );
             }
             Some(Err(e)) => {
+                // A Python traceback is not a message: show its last line and keep the rest behind a fold.
+                let last = e
+                    .lines()
+                    .rev()
+                    .map(str::trim)
+                    .find(|l| !l.is_empty())
+                    .unwrap_or("unknown error");
                 ui.colored_label(RED, "not available");
-                ui.label(e.as_str());
+                ui.label(last);
+                if e.lines().count() > 1 {
+                    egui::CollapsingHeader::new("Details").show(ui, |ui| {
+                        ui.label(RichText::new(e.as_str()).small().monospace());
+                    });
+                }
             }
             None => {}
         }
@@ -577,6 +625,22 @@ fn options_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             }
         });
         ui.end_row();
+        ui.label("Blend objectives");
+        ui.checkbox(&mut state.blend, "weighted sum")
+            .on_hover_text("Minimise a weighted sum of several objectives, each divided by its value at the starting design so the weights are comparable. Weights of 0 leave an objective out. With a blend, result tables show the first objective of the blend.");
+        ui.end_row();
+        if state.blend {
+            for (i, (_, l)) in OBJECTIVES.iter().enumerate() {
+                ui.label(format!("  weight: {l}"));
+                ui.add(egui::DragValue::new(&mut state.blend_weights[i]).range(0.0..=100.0).speed(0.05).fixed_decimals(2));
+                ui.end_row();
+            }
+            if state.blend_weights.iter().all(|w| *w <= 0.0) {
+                ui.label("");
+                ui.colored_label(AMBER, "Set at least one weight above 0; until then the single objective above is used.");
+                ui.end_row();
+            }
+        }
         ui.label("Multistart");
         ui.add(egui::DragValue::new(&mut state.multistart).range(0..=256).suffix(" starts")).on_hover_text("Latin-hypercube starting points; 0 = single start. Runs in a process pool.");
         ui.end_row();
@@ -644,6 +708,44 @@ fn options_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         })
         .response
         .on_hover_text("Evaluates the model (no optimization) at sampled wing loadings, thrust/power loadings and design variables, then ranks which variables move the objective. Needs the OpenMDAO engine.");
+        let mut remove = None;
+        for (k, (i, lo, hi)) in state.doe_params.iter_mut().enumerate() {
+            ui.horizontal(|ui| {
+                let before = *i;
+                egui::ComboBox::from_id_salt(("doe_param", k))
+                    .width(120.0)
+                    .selected_text(PARAM_PRESETS[*i].1)
+                    .show_ui(ui, |ui| {
+                        for (j, p) in PARAM_PRESETS.iter().enumerate() {
+                            ui.selectable_value(i, j, p.1);
+                        }
+                    });
+                if before != *i {
+                    *lo = PARAM_PRESETS[*i].2;
+                    *hi = PARAM_PRESETS[*i].3;
+                }
+                ui.add(egui::DragValue::new(lo).speed(0.001));
+                ui.label("to");
+                ui.add(egui::DragValue::new(hi).speed(0.001));
+                if ui.small_button("×").clicked() {
+                    remove = Some(k);
+                }
+            });
+        }
+        if let Some(k) = remove {
+            state.doe_params.remove(k);
+        }
+        if state.doe_params.len() < PARAM_PRESETS.len()
+            && ui
+                .button("Also sample a parameter")
+                .on_hover_text("Adds a project parameter (such as CD0) to the sampled space so its effect is ranked with the others. The optimum itself does not change.")
+                .clicked()
+        {
+            let used: Vec<usize> = state.doe_params.iter().map(|p| p.0).collect();
+            if let Some(i) = (0..PARAM_PRESETS.len()).find(|i| !used.contains(i)) {
+                state.doe_params.push((i, PARAM_PRESETS[i].2, PARAM_PRESETS[i].3));
+            }
+        }
     }
     ui.checkbox(&mut state.study, "Parametric study");
     if state.study {
@@ -1156,6 +1258,7 @@ fn pareto_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
         let disp = |k: &str, v: f64| -> f64 {
             match objective_dim(k) {
                 Some(d) => u.show(d, v).0,
+                None if k == "cost" => v / 1.0e6,
                 None if axis.starts_with('T') => u.show(Dim::Force, v).0,
                 None => v / 1000.0,
             }
@@ -1242,15 +1345,19 @@ fn doe_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem) {
                 let ws = x.get("x")?.get("ws")?.as_f64()?;
                 Some([
                     u.show(Dim::WingLoading, ws).0,
-                    x.get("w0")?.as_f64()? / 1000.0,
+                    u.show(Dim::Mass, x.get("w0")?.as_f64()?).0,
                 ])
             })
             .collect()
     };
     crate::touch::plot_nav(Plot::new("mdo_doe_plot"), ui.ctx(), true)
         .height(220.0)
-        .x_axis_label("Wing loading")
-        .y_axis_label("Takeoff weight (t)")
+        .legend(egui_plot::Legend::default())
+        .x_axis_label(format!(
+            "Wing loading ({})",
+            u.show(Dim::WingLoading, 1.0).1
+        ))
+        .y_axis_label(format!("Takeoff weight ({})", u.show(Dim::Mass, 1.0).1))
         .show(ui, |pu| {
             crate::touch::plot_pan(pu);
             pu.points(
@@ -1259,9 +1366,12 @@ fn doe_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem) {
                     .color(BLUE),
             );
             pu.points(
-                Points::new("infeasible", PlotPoints::from(pts(false)))
-                    .radius(2.5_f32)
-                    .color(AMBER),
+                Points::new(
+                    "infeasible (violates a constraint)",
+                    PlotPoints::from(pts(false)),
+                )
+                .radius(2.5_f32)
+                .color(AMBER),
             );
         });
     if let Some(eff) = d
@@ -1367,6 +1477,11 @@ mod tests {
         s.doe = true;
         s.doe_method = 1;
         assert_eq!(s.options_json()["doe"]["method"], "sobol");
+        s.doe_params.push((0, 0.02, 0.03));
+        assert_eq!(
+            s.options_json()["doe"]["parameters"][0]["param"],
+            "aero.cd0"
+        );
         s.doe = false;
         s.pareto = true;
         s.study = true;
@@ -1451,5 +1566,35 @@ mod tests {
         assert!(!s.running && matches!(s.result, Some(Err(_))));
         s.cancel();
         assert_eq!(s.generation, 3);
+    }
+}
+
+#[cfg(test)]
+mod blend_tests {
+    use super::*;
+
+    #[test]
+    fn single_objective_by_default_and_blend_when_weighted() {
+        let mut s = State {
+            objective: 5,
+            ..State::default()
+        };
+        assert_eq!(s.objective_json(), json!("cost"));
+        s.blend = true;
+        assert_eq!(s.objective_json(), json!("cost"), "no weights falls back");
+        s.blend_weights[0] = 1.0;
+        s.blend_weights[5] = 0.5;
+        assert_eq!(
+            s.objective_json(),
+            json!({"takeoff_weight": 1.0, "cost": 0.5})
+        );
+    }
+
+    #[test]
+    fn cost_is_shown_in_millions_of_dollars() {
+        assert_eq!(
+            fmt_objective("cost", 45.5e6, UnitSystem::Imperial, "T/W"),
+            "$45.50 M"
+        );
     }
 }

@@ -125,11 +125,13 @@ pub fn cfd_polar_from(r: &ToolResult) -> Option<acd_core::aero_cfd::AeroCfd> {
         k1,
         cl_alpha_per_deg: r.extra.get("cl_alpha_per_deg").copied(),
         source: format!(
-            "{} CFD polar, {:.0} s run",
+            "{} polar, {:.0} s run",
             if r.tool == ToolId::Openfoam {
-                "OpenFOAM RANS"
+                "OpenFOAM RANS CFD"
+            } else if r.extra.contains_key("hybrid") {
+                "SU2 hybrid (CFD lift and loading, buildup CD0)"
             } else {
-                "SU2"
+                "SU2 CFD"
             },
             r.elapsed_s
         ),
@@ -345,8 +347,11 @@ impl State {
     fn settings_with_paths(&self) -> ToolSettings {
         let mut s = self.settings.clone();
         for (i, id) in ToolId::ALL.iter().enumerate() {
+            // An empty override box keeps the path the project file sets under `[tools.NAME]`.
             let t = self.paths[i].trim();
-            s.config_mut(*id).path = (!t.is_empty()).then(|| PathBuf::from(t));
+            if !t.is_empty() {
+                s.config_mut(*id).path = Some(PathBuf::from(t));
+            }
         }
         s
     }
@@ -959,6 +964,22 @@ fn log_panel(state: &mut State, ui: &mut egui::Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empty_path_box_keeps_the_project_tool_path() {
+        let mut st = State::default();
+        st.settings.config_mut(ToolId::Su2).path = Some(PathBuf::from("/opt/su2/SU2_CFD"));
+        let i = ToolId::ALL.iter().position(|t| *t == ToolId::Su2).unwrap();
+        assert_eq!(
+            st.settings_with_paths().config(ToolId::Su2).path,
+            Some(PathBuf::from("/opt/su2/SU2_CFD"))
+        );
+        st.paths[i] = "/usr/bin/su2".into();
+        assert_eq!(
+            st.settings_with_paths().config(ToolId::Su2).path,
+            Some(PathBuf::from("/usr/bin/su2"))
+        );
+    }
 
     #[test]
     fn model_inputs_follow_the_project_tools_table() {

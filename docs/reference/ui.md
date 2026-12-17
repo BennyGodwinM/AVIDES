@@ -22,6 +22,7 @@ The interface is compact and uses the bundled Inter and JetBrains Mono fonts.
 | Inputs | Outlined by default, or underlined |
 | Command bar and palette | Ctrl+K (Cmd+K on a Mac) opens a VS Code style palette to jump to tabs and actions |
 | Number display | Coefficients use engineering notation |
+| Inspector panel | On the live tabs, explains the slider under the pointer (symbol, value, unit, range, help and source); toggle it from the command palette |
 | Accessibility panel | Colourblind-safe plot palettes and line patterns |
 
 See the [design system](../design-system.md) for the colour tokens.

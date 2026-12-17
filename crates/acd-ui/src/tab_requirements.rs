@@ -144,7 +144,14 @@ impl Default for State {
             load_error,
             class: "fighter".into(),
             filter: String::new(),
-            view: View::Compliance,
+            // ACD_UI_REQ_VIEW=profiles|program|definitions|requirements: screenshot and QA aid
+            view: match std::env::var("ACD_UI_REQ_VIEW").as_deref() {
+                Ok("profiles") => View::Profiles,
+                Ok("program") => View::Program,
+                Ok("definitions") => View::Definitions,
+                Ok("requirements") => View::Requirements,
+                _ => View::Compliance,
+            },
             form: ProgForm::default(),
             pending: None,
         }
@@ -571,7 +578,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Option<String> {
                 ui.add(
                     egui::Label::new(
                         RichText::new(
-                            "The specification fixes how each case is defined (50 ft obstacle, 1.10 Vs liftoff, rate of climb at the ceilings, braking friction). You supply the magnitudes. Switch a case on, enter its numbers and add the cases to the project; a case with the same name is replaced.",
+                            "The specification fixes how each case is defined (50 ft obstacle, 1.10 Vs liftoff, rate of climb at the ceilings, braking friction). You supply the magnitudes. Switch a case on, enter its numbers and add the cases to the project; existing takeoff and landing cases are replaced; other cases are replaced only if they have the same name.",
                         )
                         .weak(),
                     )

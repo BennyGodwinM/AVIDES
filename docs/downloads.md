@@ -39,11 +39,21 @@ To use them as `acd`, add a link, for example
 
 ## Updating
 
-The app checks GitHub Releases at startup (turn it off in the update dialog or with
-`acd update --startup-check off`). When a newer version exists it shows the release notes and tells you
-the release passed its CI checks; nothing is installed unless you accept. On "Update now" the app
-downloads the MSI (installed copies) or the zip (portable copies) on Windows, or the disk image for your Mac's architecture (arm64 or x64) on macOS, verifies it against the release's
-`SHA256SUMS.txt`, then closes, installs and restarts. On macOS the app bundle is replaced in place (or in
-/Applications if its folder is not writable); if neither is writable the disk image opens so you can
-drag the app across. From a terminal: `acd update` shows what is new,
+The app looks for a new release at startup and again every six hours while it is open (turn it off in the update
+dialog or with `acd update --startup-check off`). When a newer version exists a **Software update** window opens:
+
+- the new and current version, the release date, and how many releases you are behind;
+- the **download size** and **how long the update should take** (download at a typical connection speed, checksum
+  verification and install; the figure is replaced by a live estimate once the download is running);
+- **what changed**, grouped as Added, Changed and Fixed with one-line summaries (hover a line for the full entry, "Show all"
+  for the rest), covering every release since yours;
+- buttons **Update now**, **Remind me later** and **Skip this version**.
+
+"Remind me later" leaves a small card in the bottom-right corner so the update is one click away; it comes back as a
+new prompt when a still newer release appears. Nothing is installed unless you accept. On "Update now" the app
+downloads the MSI (installed copies) or the zip (portable copies) on Windows, or the disk image for your Mac's architecture
+(arm64 or x64) on macOS, with a progress bar, speed and time remaining (you can keep working or cancel), verifies it against
+the release's `SHA256SUMS.txt`, then closes, installs and restarts. After the restart a **what's new** card shows the changes
+once. On macOS the app bundle is replaced in place (or in /Applications if its folder is not writable); if neither is
+writable the disk image opens so you can drag the app across. From a terminal: `acd update` shows what is new,
 `acd update --install` installs it.

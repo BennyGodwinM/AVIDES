@@ -254,7 +254,13 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
                 if let Some(a) = res.extra.get("cl_alpha_per_deg") {
                     println!("cl_alpha_per_deg = {a:.5}");
                 }
-                println!("source = \"{id} CFD polar\"");
+                if res.extra.contains_key("hybrid") {
+                    println!("source = \"{id} hybrid polar (CFD lift slope and span loading, buildup CD0)\"");
+                } else {
+                    println!("source = \"{id} CFD polar\"");
+                }
+            } else if res.extra.contains_key("polar_rejected") {
+                println!("\nNo [aero_cfd] block was produced: the fitted polar failed the physical checks (see the note above). The project keeps its current drag polar.");
             }
             Ok(())
         }

@@ -156,7 +156,15 @@ fn dir_for(path: &str) -> PathBuf {
         std::env::var("XDG_CONFIG_HOME").ok().as_deref(),
         std::env::var("HOME").ok().as_deref(),
     )
-    .unwrap_or_else(std::env::temp_dir)
+    // `std::env::temp_dir` panics in the browser build, which has no filesystem; there the store
+    // lives in the browser's localStorage (see `acd_versions::vfs`) under this virtual folder.
+    .unwrap_or_else(|| {
+        if crate::plat::WEB {
+            PathBuf::from("/avides")
+        } else {
+            std::env::temp_dir()
+        }
+    })
     .join("unsaved.acd-snapshots")
 }
 
@@ -449,18 +457,33 @@ pub fn show(
 
     let mut action = None;
     let total_h = ui.available_height();
-    ui.horizontal_top(|ui| {
-        let down = egui::Layout::top_down(egui::Align::Min);
-        ui.allocate_ui_with_layout(vec2(LEFT_W, total_h), down, |ui| {
+    // On a narrow pane (iPad portrait, a split window) stack the timeline above the comparison; side by
+    // side the comparison was squeezed and ran past the right edge.
+    let down = egui::Layout::top_down(egui::Align::Min);
+    if ui.available_width() < 900.0 {
+        let w = ui.available_width();
+        ui.allocate_ui_with_layout(vec2(w, total_h * 0.4), down, |ui| {
             action = timeline(state, ui, project, solution, units, now);
         });
         ui.add_space(8.0);
-        ui.allocate_ui_with_layout(vec2(ui.available_width(), total_h), down, |ui| {
+        ui.allocate_ui_with_layout(vec2(w, ui.available_height()), down, |ui| {
             if let Some(a) = comparison(state, ui, solution, units, now) {
                 action = Some(a);
             }
         });
-    });
+    } else {
+        ui.horizontal_top(|ui| {
+            ui.allocate_ui_with_layout(vec2(LEFT_W, total_h), down, |ui| {
+                action = timeline(state, ui, project, solution, units, now);
+            });
+            ui.add_space(8.0);
+            ui.allocate_ui_with_layout(vec2(ui.available_width(), total_h), down, |ui| {
+                if let Some(a) = comparison(state, ui, solution, units, now) {
+                    action = Some(a);
+                }
+            });
+        });
+    }
     if let Some(a) = dialogs(state, &ctx, project, units, now) {
         action = Some(a);
     }
@@ -535,7 +558,7 @@ fn timeline(
     let h = ui.available_height();
     theme::card_frame(ui.ctx()).show(ui, |ui| {
         ui.set_min_height(h - 26.0);
-        ui.set_width(LEFT_W - 26.0);
+        ui.set_width(ui.available_width() - 26.0);
         theme::card_title(ui, "Save a version");
         ui.add(egui::TextEdit::singleline(&mut state.name).hint_text("Name (optional)").desired_width(f32::INFINITY));
         ui.add(egui::TextEdit::singleline(&mut state.note).hint_text("Note: why this version matters").desired_width(f32::INFINITY));
@@ -1110,50 +1133,52 @@ fn headline_strip(ui: &mut egui::Ui, l: &Loaded, units: UnitSystem, p: &theme::P
         return;
     };
     ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        match (o.pct, o.delta) {
-            (Some(pct), Some(d)) => {
-                let col = good_bad(p, o);
-                let shown = pct * theme::ease_out_cubic(((now - l.since) / 0.5).clamp(0.0, 1.0));
-                let (rect, _) = ui.allocate_exact_size(vec2(14.0, 20.0), Sense::hover());
-                theme::triangle(ui, rect.center(), pct > 0.0, 12.0, col);
+    // Side by side when there is room; stacked on a narrow pane (the second block used to be squeezed
+    // into a one-letter-wide column on iPad portrait).
+    let wide = ui.available_width() >= 520.0;
+    let first = |ui: &mut egui::Ui| match (o.pct, o.delta) {
+        (Some(pct), Some(d)) => {
+            let col = good_bad(p, o);
+            let shown = pct * theme::ease_out_cubic(((now - l.since) / 0.5).clamp(0.0, 1.0));
+            let (rect, _) = ui.allocate_exact_size(vec2(14.0, 20.0), Sense::hover());
+            theme::triangle(ui, rect.center(), pct > 0.0, 12.0, col);
+            ui.label(
+                RichText::new(format!("{shown:+.1}%"))
+                    .size(24.0)
+                    .strong()
+                    .color(col),
+            );
+            ui.vertical(|ui| {
                 ui.label(
-                    RichText::new(format!("{shown:+.1}%"))
-                        .size(24.0)
-                        .strong()
-                        .color(col),
+                    RichText::new(format!(
+                        "{} {}",
+                        r.objective_label.1,
+                        format_delta(o.kind, d, units, r.propeller)
+                    ))
+                    .strong(),
                 );
-                ui.vertical(|ui| {
-                    ui.label(
-                        RichText::new(format!(
-                            "{} {}",
-                            r.objective_label.1,
-                            format_delta(o.kind, d, units, r.propeller)
-                        ))
-                        .strong(),
-                    );
-                    ui.label(
-                        RichText::new(format!(
-                            "{} to {}",
-                            format_metric(o.kind, o.a.unwrap_or(0.0), units, r.propeller),
-                            format_metric(o.kind, o.b.unwrap_or(0.0), units, r.propeller)
-                        ))
-                        .small()
-                        .weak(),
-                    );
-                });
-            }
-            _ => {
-                let msg = match (r.feasible_a, r.feasible_b) {
-                    (true, false) => "B is infeasible: no design meets every constraint",
-                    (false, true) => "A is infeasible; B is feasible",
-                    (false, false) => "Both versions are infeasible",
-                    _ => "No result change",
-                };
-                ui.label(RichText::new(msg).strong().color(p.warn));
-            }
+                ui.label(
+                    RichText::new(format!(
+                        "{} to {}",
+                        format_metric(o.kind, o.a.unwrap_or(0.0), units, r.propeller),
+                        format_metric(o.kind, o.b.unwrap_or(0.0), units, r.propeller)
+                    ))
+                    .small()
+                    .weak(),
+                );
+            });
         }
-        ui.separator();
+        _ => {
+            let msg = match (r.feasible_a, r.feasible_b) {
+                (true, false) => "B is infeasible: no design meets every constraint",
+                (false, true) => "A is infeasible; B is feasible",
+                (false, false) => "Both versions are infeasible",
+                _ => "No result change",
+            };
+            ui.label(RichText::new(msg).strong().color(p.warn));
+        }
+    };
+    let second = |ui: &mut egui::Ui| {
         let n = l.cmp.params.changes.len();
         ui.vertical(|ui| {
             ui.label(
@@ -1182,7 +1207,18 @@ fn headline_strip(ui: &mut egui::Ui, l: &Loaded, units: UnitSystem, p: &theme::P
                     .color(p.warn),
             );
         }
-    });
+    };
+    if wide {
+        ui.horizontal(|ui| {
+            first(ui);
+            ui.separator();
+            second(ui);
+        });
+    } else {
+        ui.horizontal(first);
+        ui.add_space(4.0);
+        ui.horizontal(second);
+    }
 }
 
 // ---- summary ----

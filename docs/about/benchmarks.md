@@ -24,7 +24,7 @@ tolerance. The same cases run in CI as `cargo test -p acd-validation --test benc
   Nicolai and Carichner case studies (Vol. 2, Table CS3.1, CS3.3 and CS8.1) with the page printed on the
   page header. The library holds only a text layer for that book, there is no PDF to render with `pdftoppm`, so
   those figures are `unverified` as well: the text was read, not compared with the page image. `book` means it was read from a book in the project
-  library (Roskam Part I Table 2.11). `web` means it was read from a public manufacturer, government or reference web page, which the source column names with the fetch date (Plane & Pilot for the Cessna 172S Skyhawk SP, the Boeing 737NG airport planning document, the US Air Force and General Atomics MQ-9 pages). `unverified` means a standard public manufacturer or Jane's figure written from
+  library (Roskam Part I Table 2.11). `web` means it was read from a public manufacturer, government or reference web page, which the source column names with the fetch date (Plane & Pilot for the Cessna 172S Skyhawk SP, the Boeing 737NG airport planning document, Jenkinson's Data A tables, the Pilatus PC-12 PRO fact document, the US Air Force and General Atomics MQ-9 pages, Wikipedia for two uncited engine thrust lines). `unverified` means a standard public manufacturer or Jane's figure written from
   memory that has not been checked against the manufacturer document in this repository. Treat every `unverified` figure
   as a claim to confirm before relying on it, and fix the table if one is wrong.
 - **Fuel** is compared with the published usable or tank fuel, which is the design-range fuel only when the published range
@@ -87,8 +87,8 @@ Comparison:
 |---|---|---|---|---|---|---|---|
 | MTOW | 174200 lb | 169860 lb | -2.5% | 15% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, maximum design takeoff weight option (155,500 lb is the baseline; fetched 2026-12-17) | web |
 | OEW | 91300 lb | 90561 lb | -0.8% | 15% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, baseline operating empty weight (fetched 2026-12-17) | web |
-| Wing area | 1341 ft2 | 1290 ft2 | -3.8% | 15% | pass | same, 124.6 m2 | unverified |
-| Thrust | 52600 lbf | 63129 lbf | +20.0% | 25% | pass | same, 2 x CFM56-7B26 at 26300 lbf (B24 to B27 ratings are offered) | unverified |
+| Wing area | 1341 ft2 | 1290 ft2 | -3.8% | 15% | pass | Jenkinson, Civil Jet Aircraft Design, Data A Table 2 (booksite.elsevier.com/9780340741528/appendices/data-a/table-2/table.htm), 737-800 wing area 124.60 m2 (fetched 2026-12-17) | web |
+| Thrust | 52600 lbf | 63129 lbf | +20.0% | 25% | pass | 2 x CFM56-7B26 at 26300 lbf (Wikipedia, Boeing 737 Next Generation, line without a citation; fetched 2026-12-14 stored copy). Ratings of 24000 lbf (Jenkinson Data A Table 2, 7B24, 107.0 kN) to 27300 lbf are offered, so this figure is one point in a range | web |
 | Fuel | 46062 lb | 46091 lb | +0.1% | 20% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, usable fuel 6,875 US gal = 46,062 lb (fetched 2026-12-17) | web |
 
 ### Boeing 737-800, Raymer empty weight (independent)
@@ -114,8 +114,8 @@ Comparison:
 |---|---|---|---|---|---|---|---|
 | MTOW | 174200 lb | 144385 lb | -17.1% | 25% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, maximum design takeoff weight option (155,500 lb is the baseline; fetched 2026-12-17) | web |
 | OEW | 91300 lb | 71998 lb | -21.1% | 25% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, baseline operating empty weight (fetched 2026-12-17) | web |
-| Wing area | 1341 ft2 | 1097 ft2 | -18.2% | 25% | pass | same, 124.6 m2 | unverified |
-| Thrust | 52600 lbf | 53661 lbf | +2.0% | 25% | pass | same, 2 x CFM56-7B26 at 26300 lbf (B24 to B27 ratings are offered) | unverified |
+| Wing area | 1341 ft2 | 1097 ft2 | -18.2% | 25% | pass | Jenkinson, Civil Jet Aircraft Design, Data A Table 2 (booksite.elsevier.com/9780340741528/appendices/data-a/table-2/table.htm), 737-800 wing area 124.60 m2 (fetched 2026-12-17) | web |
+| Thrust | 52600 lbf | 53661 lbf | +2.0% | 25% | pass | 2 x CFM56-7B26 at 26300 lbf (Wikipedia, Boeing 737 Next Generation, line without a citation; fetched 2026-12-14 stored copy). Ratings of 24000 lbf (Jenkinson Data A Table 2, 7B24, 107.0 kN) to 27300 lbf are offered, so this figure is one point in a range | web |
 | Fuel | 46062 lb | 39179 lb | -14.9% | 20% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, usable fuel 6,875 US gal = 46,062 lb (fetched 2026-12-17) | web |
 
 ### General Dynamics F-16A (fighter, clean)
@@ -141,7 +141,7 @@ Comparison:
 | MTOW | 23810 lb | 23570 lb | -1.0% | 15% | pass | Roskam Part I Table 2.11, clean takeoff weight | book |
 | OEW | 15586 lb | 15243 lb | -2.2% | 15% | pass | Roskam Part I Table 2.11, empty weight | book |
 | Wing area | 300 ft2 | 272 ft2 | -9.4% | 15% | pass | Jane's All the World's Aircraft, F-16A (recalled) | unverified |
-| Thrust | 23830 lbf | 26538 lbf | +11.4% | 25% | pass | same, Pratt & Whitney F100-PW-200 with afterburner | unverified |
+| Thrust | 23830 lbf | 26538 lbf | +11.4% | 25% | pass | Pratt & Whitney F100-PW-200 rated 23830 lbf (Wikipedia, General Dynamics F-16 Fighting Falcon, line without a citation; fetched 2026-12-14 stored copy). The Air Force fact sheet gives only 27000 lb for the F-16C/D engines | web |
 | Fuel | not compared | | | | | published internal fuel of about 6970 lb sets the ferry range, not the 250 nmi radius mission, so the comparison would test the radius assumption | |
 
 ### Boeing 777-200, Roskam empty weight
@@ -251,6 +251,33 @@ Comparison:
 | Fuel | 4000 lb | 3568 lb | -10.8% | 20% | pass | same, fuel capacity 4,000 lb (602 gal) | web |
 | Wing area | not compared | | | | | not printed on the Air Force or manufacturer fact sheets | |
 
+### Pilatus PC-12 PRO (pressurized turboprop single)
+
+Project file: `crates/acd-validation/benchmarks/pc12.toml`. Roskam Table 2.15 regional turboprop row, the nearest pressurized turboprop row (the table has no single-engine turboprop row). Chosen before any result was seen. Root cause of the empty-weight miss (-28 percent against the basic operating weight, about -22 percent against a plain empty weight of 6195 lb): the regional-turboprop fit is built from larger twin-engine aircraft and gives a 0.57 empty fraction against the PC-12 0.64 (equipment, pressurization and a 1200 shp engine on a small airframe); the MTOW miss follows because payload, fuel and empty weight must close. The Raymer Table 3.1 general aviation single-engine row, fitted to mostly piston aircraft, finds no feasible design for this mission: its empty-weight fraction plus the fuel fraction leave nothing for payload, so it is not a case here.
+
+Requirements given to AVIDES:
+
+| Requirement | Value | Source | Status |
+|---|---|---|---|
+| Range | 1765 nmi with 4 passengers, 45 min reserve (the 1850 nmi maximum is flown with almost no payload) | Pilatus PC-12 PRO Just the Facts 2025, pp. 10-11, pilatus-aircraft.com/assets/files/PC-12-PRO-Just-The-Facts-2025-web.pdf (fetched 2026-12-17) | web |
+| Cruise for the range | 250 kt at 25000 ft | assumption: the document prints only the 290 KTAS maximum cruise, not the range-cruise speed | unverified |
+| Takeoff | 2485 ft over a 50 ft obstacle | Pilatus PC-12 PRO Just the Facts 2025, pp. 10-11, pilatus-aircraft.com/assets/files/PC-12-PRO-Just-The-Facts-2025-web.pdf (fetched 2026-12-17) | web |
+| Stall speed | 67 KIAS, landing configuration, 0.95 W0 | speed from the same table; 0.95 W0 (maximum landing weight) is an assumption | web |
+| Rate of climb | 1920 ft/min at sea level | Pilatus PC-12 PRO Just the Facts 2025, pp. 10-11, pilatus-aircraft.com/assets/files/PC-12-PRO-Just-The-Facts-2025-web.pdf (fetched 2026-12-17) | web |
+| Maximum altitude | 30000 ft (100 ft/min at 0.85 W0) | altitude from the same table; the rate and weight are assumptions | web |
+| Payload | 372 kg (820 lb): 4 passengers x (175 + 30) lb; the pilot is inside the published basic operating weight | passenger count from the same table; weight per passenger Roskam Part I Table 2.18 | web |
+| Not modelled | landing distance 2170 ft over 50 ft: the landing constraint is a ground roll, so the stall speed sets the wing loading instead | Pilatus PC-12 PRO Just the Facts 2025, pp. 10-11, pilatus-aircraft.com/assets/files/PC-12-PRO-Just-The-Facts-2025-web.pdf (fetched 2026-12-17) | web |
+
+Comparison:
+
+| Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
+|---|---|---|---|---|---|---|---|
+| MTOW | 10450 lb | 8523 lb | -18.4% | 15% | FAIL | Pilatus PC-12 PRO Just the Facts 2025, pp. 10-11, pilatus-aircraft.com/assets/files/PC-12-PRO-Just-The-Facts-2025-web.pdf (fetched 2026-12-17) | web |
+| OEW | 6703 lb | 4822 lb | -28.1% | 15% | FAIL | same, basic operating weight (includes crew and fluids, so slightly above an empty weight) | web |
+| Wing area | 278 ft2 | 242 ft2 | -12.8% | 15% | pass | same, pp. 4-5 | web |
+| Power | 1200 hp | 1337 hp | +11.4% | 25% | pass | same, PT6A-67P flat-rated 1200 shp (thermodynamic rating 1845 shp) | web |
+| Fuel | 2704 lb | 2881 lb | +6.5% | 20% | pass | same, usable fuel 402 US gal | web |
+
 ## Reading the results
 
 Rows marked FAIL are real misses, not bugs in the table. `acd benchmark` exits with status 1 while any exist. The CI
@@ -273,6 +300,11 @@ pass, so this page cannot drift from the code. No input was changed to hide a mi
   ceiling choice, not evidence that the method is within 4 percent for this class. The model is consistent: the power
   follows from L/D, propeller efficiency and the turboprop pressure-ratio lapse at that altitude. A fair test needs a
   published wing area or stall speed, which neither the Air Force nor the manufacturer prints.
+- **PC-12 PRO** gets wing area, installed power and fuel within tolerance, but MTOW is 18 percent low and empty weight 28
+  percent low (about 22 percent against a plain empty weight of 6195 lb). Root cause: the nearest Roskam row
+  (regional turboprop, chosen before the result was seen) gives an empty fraction of 0.57 against the PC-12's 0.64, and
+  payload, fuel and empty weight must close. The Raymer general aviation single-engine row is for mostly piston
+  aircraft and finds no feasible design for this mission.
 - **777-200 with the Roskam fit** gets MTOW within 1 percent, empty weight 9 percent light and fuel within 2 percent,
   but wing area is 30 percent small and thrust 36 percent high. The published wing area is derived from span squared
   over aspect ratio (4598 ft2, 119 psf at the published MTOW); the sized wing loading is 171 psf, set by the

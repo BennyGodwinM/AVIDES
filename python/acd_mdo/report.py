@@ -324,6 +324,18 @@ def pareto_csv(r: dict) -> str:
     return buf.getvalue()
 
 
+def doe_csv(r: dict) -> str:
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    d = r["doe"]
+    names = [v["param"] for v in d["variables"]]
+    keys = list(d["rows"][0]["outputs"]) if d["rows"] and d["rows"][0]["outputs"] else []
+    w.writerow([*names, *keys, "w0", "violation", "feasible"])
+    for q in d["rows"]:
+        w.writerow([*[q["x"][k] for k in names], *[q["outputs"].get(k) for k in keys], q["w0"], q["violation"], q["feasible"]])
+    return buf.getvalue()
+
+
 def parametric_csv(r: dict) -> str:
     buf = io.StringIO()
     w = csv.writer(buf)

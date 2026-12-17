@@ -14,7 +14,7 @@
 
 use crate::controls::{self, FieldState, Kind};
 use crate::theme;
-use acd_sync::http::HttpTransport;
+use acd_sync::http::{pair_claim, HttpTransport, Invite, Paired, DEFAULT_SERVER_URL};
 use acd_sync::{Action, StatusEntry, SyncError, Workspace};
 use eframe::egui::{self, RichText};
 use std::path::{Path, PathBuf};
@@ -50,6 +50,7 @@ impl Settings {
             .map(|h| PathBuf::from(h).join("avides").display().to_string())
             .unwrap_or_default();
         Settings {
+            server: DEFAULT_SERVER_URL.into(),
             device,
             folder,
             ..Settings::default()
@@ -385,6 +386,12 @@ pub enum Note {
     Error(String),
 }
 
+/// A finished pairing request, sent from the worker thread (error text is already in plain words).
+pub enum PairMsg {
+    Paired(Result<Paired, String>),
+    Invite(Result<Invite, String>),
+}
+
 pub struct State {
     pub open: bool,
     pub cfg: Settings,
@@ -398,6 +405,10 @@ pub struct State {
     note: Option<Note>,
     running: Option<(Job, Receiver<Result<JobOut, String>>)>,
     auto_checked: bool,
+    /// Pairing: the code typed on a new device, the invite shown on a paired one, and the running request.
+    pair_code: String,
+    invite: Option<(String, std::time::Instant, u64)>,
+    pairing: Option<Receiver<PairMsg>>,
     /// Frames drawn since the page opened; the first few repaint so the window settles to its content.
     frames: u32,
     content_h: f32,
@@ -417,6 +428,9 @@ impl Default for State {
             note: None,
             running: None,
             auto_checked: false,
+            pair_code: String::new(),
+            invite: None,
+            pairing: None,
             frames: 0,
             content_h: 400.0,
         }
@@ -454,7 +468,86 @@ impl State {
         self.running = Some((job, rx));
     }
 
+    /// Trade the typed pairing code for this device's own token and fill in the address.
+    fn start_pair(&mut self, ctx: &egui::Context) {
+        if self.pairing.is_some() {
+            return;
+        }
+        let code = self.pair_code.trim().to_string();
+        if code.is_empty() {
+            self.note = Some(Note::Error("Type the pairing code first.".into()));
+            return;
+        }
+        let server = if self.cfg.server.trim().is_empty() {
+            DEFAULT_SERVER_URL.to_string()
+        } else {
+            self.cfg.server.trim().to_string()
+        };
+        let device = self.cfg.device.clone();
+        let (tx, rx) = channel();
+        let ctx = ctx.clone();
+        crate::plat::spawn("sync-pair", move || {
+            let r = pair_claim(&server, &code, &device).map_err(|e| explain(&e, &server));
+            let _ = tx.send(PairMsg::Paired(r));
+            ctx.request_repaint();
+        });
+        self.note = None;
+        self.pairing = Some(rx);
+    }
+
+    /// Ask the server for a one-time code that adds another device.
+    fn start_invite(&mut self, ctx: &egui::Context) {
+        if self.pairing.is_some() {
+            return;
+        }
+        if let Err(msg) = self.cfg.check() {
+            self.note = Some(Note::Error(msg));
+            return;
+        }
+        let (server, token) = (
+            self.cfg.server.trim().to_string(),
+            self.cfg.token.trim().to_string(),
+        );
+        let (tx, rx) = channel();
+        let ctx = ctx.clone();
+        crate::plat::spawn("sync-invite", move || {
+            let r = HttpTransport::new(&server, &token)
+                .pair_start()
+                .map_err(|e| explain(&e, &server));
+            let _ = tx.send(PairMsg::Invite(r));
+            ctx.request_repaint();
+        });
+        self.note = None;
+        self.pairing = Some(rx);
+    }
+
+    fn poll_pairing(&mut self) {
+        let Some(rx) = &self.pairing else { return };
+        let Ok(msg) = rx.try_recv() else { return };
+        self.pairing = None;
+        match msg {
+            PairMsg::Paired(Ok(p)) => {
+                self.cfg.token = p.token;
+                if self.cfg.server.trim().is_empty() {
+                    self.cfg.server = DEFAULT_SERVER_URL.into();
+                }
+                self.cfg.enabled = true;
+                self.pair_code.clear();
+                self.auto_checked = false;
+                self.note = Some(Note::Ok(
+                    "Paired. This device now has its own token. Press Pull to bring your projects here."
+                        .into(),
+                ));
+            }
+            PairMsg::Invite(Ok(i)) => {
+                self.invite = Some((i.code, std::time::Instant::now(), i.expires_in_secs));
+            }
+            PairMsg::Paired(Err(m)) | PairMsg::Invite(Err(m)) => self.note = Some(Note::Error(m)),
+        }
+    }
+
     fn poll(&mut self) {
+        self.poll_pairing();
         let Some((_, rx)) = &self.running else { return };
         let Ok(r) = rx.try_recv() else { return };
         self.running = None;
@@ -503,7 +596,7 @@ pub fn show(ctx: &egui::Context, st: &mut State) {
         ctx.request_repaint();
     }
     st.poll();
-    if st.running.is_some() {
+    if st.running.is_some() || st.pairing.is_some() || st.invite.is_some() {
         ctx.request_repaint_after(std::time::Duration::from_millis(100));
     }
     // First time the page opens with sync on: look at the server once (read-only).
@@ -593,6 +686,57 @@ fn page(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut State, p: theme::Pal) {
     let on = st.cfg.enabled;
     let busy = st.running.is_some();
     let w = (ui.available_width() - 120.0).max(120.0);
+
+    // Pairing: the easy way in. No tokens to copy by hand.
+    if st.cfg.token.trim().is_empty() {
+        ui.label(RichText::new("Add this device").strong());
+        ui.label(
+            RichText::new(
+                "On a device that already syncs, press \"Add another device\" and type the code it shows here.",
+            )
+            .small()
+            .color(p.dim),
+        );
+        ui.horizontal(|ui| {
+            hinted(ui, &mut st.pair_code, 150.0, "ABCD-2345", false);
+            ui.add_enabled_ui(st.pairing.is_none(), |ui| {
+                if controls::button(ui, "Pair this device", Kind::Primary).clicked() {
+                    st.start_pair(ctx);
+                }
+            });
+            if st.pairing.is_some() {
+                ui.spinner();
+            }
+        });
+        ui.separator();
+    } else {
+        ui.horizontal(|ui| {
+            ui.add_enabled_ui(on && st.pairing.is_none() && !busy, |ui| {
+                if controls::button(ui, "Add another device", Kind::Secondary)
+                    .on_hover_text("Shows a one-time code that is typed on the new device")
+                    .clicked()
+                {
+                    st.start_invite(ctx);
+                }
+            });
+            if st.pairing.is_some() {
+                ui.spinner();
+            }
+            if let Some((code, at, secs)) = st.invite.clone() {
+                let left = secs.saturating_sub(at.elapsed().as_secs());
+                if left == 0 {
+                    st.invite = None;
+                } else {
+                    ui.label(RichText::new(&code).strong().monospace().size(18.0));
+                    ui.label(
+                        RichText::new(format!("{} min {:02} s left", left / 60, left % 60))
+                            .color(p.dim),
+                    );
+                }
+            }
+        });
+        ui.separator();
+    }
     ui.add_enabled_ui(on && !busy, |ui| {
         egui::Grid::new("sync-fields")
             .num_columns(2)
@@ -879,6 +1023,11 @@ mod tests {
     #[test]
     fn check_names_what_is_missing() {
         let mut s = Settings::first_run();
+        assert_eq!(
+            s.server, DEFAULT_SERVER_URL,
+            "the hosted server is pre-filled"
+        );
+        s.server = String::new();
         assert!(s.check().unwrap_err().contains("server address"));
         s.server = "example.org".into();
         assert!(s.check().unwrap_err().contains("http://"));
