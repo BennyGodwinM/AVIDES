@@ -24,7 +24,7 @@ tolerance. The same cases run in CI as `cargo test -p acd-validation --test benc
   Nicolai and Carichner case studies (Vol. 2, Table CS3.1, CS3.3 and CS8.1) with the page printed on the
   page header. The library holds only a text layer for that book, there is no PDF to render with `pdftoppm`, so
   those figures are `unverified` as well: the text was read, not compared with the page image. `book` means it was read from a book in the project
-  library (Roskam Part I Table 2.11). `unverified` means a standard public manufacturer or Jane's figure written from
+  library (Roskam Part I Table 2.11). `web` means it was read from a public manufacturer, government or reference web page, which the source column names with the fetch date (Plane & Pilot for the Cessna 172S Skyhawk SP, the Boeing 737NG airport planning document, the US Air Force and General Atomics MQ-9 pages). `unverified` means a standard public manufacturer or Jane's figure written from
   memory that has not been checked against the manufacturer document in this repository. Treat every `unverified` figure
   as a claim to confirm before relying on it, and fix the table if one is wrong.
 - **Fuel** is compared with the published usable or tank fuel, which is the design-range fuel only when the published range
@@ -46,11 +46,11 @@ Requirements given to AVIDES:
 | Requirement | Value | Source | Status |
 |---|---|---|---|
 | Range | 640 nmi, 45 min reserve | Textron Aviation Cessna 172S Skyhawk SP specification (recalled) | unverified |
-| Cruise | 124 kt at 8000 ft | Textron Aviation Cessna 172S Skyhawk SP specification (recalled) | unverified |
-| Takeoff ground roll | 960 ft | Textron Aviation Cessna 172S Skyhawk SP specification (recalled) | unverified |
-| Landing ground roll | 575 ft | Textron Aviation Cessna 172S Skyhawk SP specification (recalled) | unverified |
+| Cruise | 124 kt at 8000 ft | Plane & Pilot prints 124 kt at 75 percent power at 8500 ft (fetched 2026-12-17); the project file uses 8000 ft | web |
+| Takeoff ground roll | 960 ft | Plane & Pilot, 2006 Cessna 172S Skyhawk SP, planeandpilotmag.com/?p=10557 (fetched 2026-12-17) | web |
+| Landing ground roll | 575 ft | Plane & Pilot, 2006 Cessna 172S Skyhawk SP, planeandpilotmag.com/?p=10557 (fetched 2026-12-17) | web |
 | Stall, flaps up | 53 kt | Textron Aviation Cessna 172S Skyhawk SP specification (recalled) | unverified |
-| Rate of climb | 730 ft/min at sea level | Textron Aviation Cessna 172S Skyhawk SP specification (recalled) | unverified |
+| Rate of climb | 730 ft/min at sea level | Plane & Pilot, 2006 Cessna 172S Skyhawk SP, planeandpilotmag.com/?p=10557 (fetched 2026-12-17) | web |
 | Service ceiling | 14000 ft | Textron Aviation Cessna 172S Skyhawk SP specification (recalled) | unverified |
 | Payload | 568 lb (useful load 887 lb less 318 lb usable fuel) | derived from the figures in this table | unverified |
 
@@ -58,11 +58,11 @@ Comparison:
 
 | Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
 |---|---|---|---|---|---|---|---|
-| MTOW | 2550 lb | 2463 lb | -3.4% | 15% | pass | Textron Aviation Cessna 172S Skyhawk SP specification (recalled) | unverified |
-| OEW | 1663 lb | 1535 lb | -7.7% | 15% | pass | same, standard empty weight (varies with equipment) | unverified |
-| Wing area | 174 ft2 | 185 ft2 | +6.3% | 15% | pass | Textron Aviation Cessna 172S Skyhawk SP specification (recalled) | unverified |
-| Power | 180 hp | 153 hp | -15.1% | 25% | pass | same, Lycoming IO-360-L2A 180 hp | unverified |
-| Fuel | 318 lb | 359 lb | +12.9% | 20% | pass | same, 53 US gal usable at 6.0 lb/gal | unverified |
+| MTOW | 2550 lb | 2463 lb | -3.4% | 15% | pass | Plane & Pilot, 2006 Cessna 172S Skyhawk SP, planeandpilotmag.com/?p=10557 (fetched 2026-12-17) | web |
+| OEW | 1663 lb | 1535 lb | -7.7% | 15% | pass | same, standard empty weight (varies with equipment) | web |
+| Wing area | 174 ft2 | 185 ft2 | +6.3% | 15% | pass | Plane & Pilot, 2006 Cessna 172S Skyhawk SP, planeandpilotmag.com/?p=10557 (fetched 2026-12-17) | web |
+| Power | 180 hp | 153 hp | -15.1% | 25% | pass | same, Lycoming IO-360-L2A 180 hp | web |
+| Fuel | 318 lb | 359 lb | +12.9% | 20% | pass | same, 53 US gal usable at 6.0 lb/gal | web |
 
 ### Boeing 737-800, Roskam empty weight (fit check)
 
@@ -85,11 +85,11 @@ Comparison:
 
 | Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
 |---|---|---|---|---|---|---|---|
-| MTOW | 174200 lb | 169860 lb | -2.5% | 15% | pass | Boeing 737-800 airport planning data (recalled) | unverified |
-| OEW | 91300 lb | 90561 lb | -0.8% | 15% | pass | same, typical operating empty weight | unverified |
+| MTOW | 174200 lb | 169860 lb | -2.5% | 15% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, maximum design takeoff weight option (155,500 lb is the baseline; fetched 2026-12-17) | web |
+| OEW | 91300 lb | 90561 lb | -0.8% | 15% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, baseline operating empty weight (fetched 2026-12-17) | web |
 | Wing area | 1341 ft2 | 1290 ft2 | -3.8% | 15% | pass | same, 124.6 m2 | unverified |
 | Thrust | 52600 lbf | 63129 lbf | +20.0% | 25% | pass | same, 2 x CFM56-7B26 at 26300 lbf (B24 to B27 ratings are offered) | unverified |
-| Fuel | 46063 lb | 46091 lb | +0.1% | 20% | pass | same, 6875 US gal at 6.7 lb/gal tank capacity | unverified |
+| Fuel | 46062 lb | 46091 lb | +0.1% | 20% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, usable fuel 6,875 US gal = 46,062 lb (fetched 2026-12-17) | web |
 
 ### Boeing 737-800, Raymer empty weight (independent)
 
@@ -112,11 +112,11 @@ Comparison:
 
 | Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
 |---|---|---|---|---|---|---|---|
-| MTOW | 174200 lb | 144385 lb | -17.1% | 25% | pass | Boeing 737-800 airport planning data (recalled) | unverified |
-| OEW | 91300 lb | 71998 lb | -21.1% | 25% | pass | same, typical operating empty weight | unverified |
+| MTOW | 174200 lb | 144385 lb | -17.1% | 25% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, maximum design takeoff weight option (155,500 lb is the baseline; fetched 2026-12-17) | web |
+| OEW | 91300 lb | 71998 lb | -21.1% | 25% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, baseline operating empty weight (fetched 2026-12-17) | web |
 | Wing area | 1341 ft2 | 1097 ft2 | -18.2% | 25% | pass | same, 124.6 m2 | unverified |
 | Thrust | 52600 lbf | 53661 lbf | +2.0% | 25% | pass | same, 2 x CFM56-7B26 at 26300 lbf (B24 to B27 ratings are offered) | unverified |
-| Fuel | 46063 lb | 39179 lb | -14.9% | 20% | pass | same, 6875 US gal at 6.7 lb/gal tank capacity | unverified |
+| Fuel | 46062 lb | 39179 lb | -14.9% | 20% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, usable fuel 6,875 US gal = 46,062 lb (fetched 2026-12-17) | web |
 
 ### General Dynamics F-16A (fighter, clean)
 
@@ -143,7 +143,6 @@ Comparison:
 | Wing area | 300 ft2 | 272 ft2 | -9.4% | 15% | pass | Jane's All the World's Aircraft, F-16A (recalled) | unverified |
 | Thrust | 23830 lbf | 26538 lbf | +11.4% | 25% | pass | same, Pratt & Whitney F100-PW-200 with afterburner | unverified |
 | Fuel | not compared | | | | | published internal fuel of about 6970 lb sets the ferry range, not the 250 nmi radius mission, so the comparison would test the radius assumption | |
-
 
 ### Boeing 777-200, Roskam empty weight
 
@@ -227,12 +226,40 @@ Comparison:
 | Wing area | not compared | | | | | not printed in the project library for the T-46A | |
 | Thrust | not compared | | | | | the F109-GA-100 rating is not printed in the project library (Case Study 8 gives only its 0.41 sea-level TSFC) | |
 
+### General Atomics MQ-9A Reaper (MALE UAS, turboprop)
+
+Project file: `crates/acd-validation/benchmarks/mq9.toml`. Simple weight closure (class_uas_male defaults). The 50000 ft ceiling (taken at 0.65 W0, an assumption) with the turboprop pressure-ratio lapse sets the installed power and overshoots the 900 shaft hp by a factor of two: the published ceiling is a light-weight, best-case figure, so the power miss is documented rather than tuned away. Runway is 5000 ft (Wikipedia, citing the Air Force). Payload is derived from the Air Force fact sheet weights (MTOW less empty weight less fuel), as in the Cessna 172S case, so weights are partly constrained by it. The fact sheets print no wing area, so only weights, power and fuel are compared.
+
+Requirements given to AVIDES:
+
+| Requirement | Value | Source | Status |
+|---|---|---|---|
+| Payload | 726 kg (1600 lb), derived: 10500 - 4900 - 4000 lb | US Air Force MQ-9 Reaper fact sheet, af.mil/About-Us/Fact-Sheets/Display/Article/104470 (fetched 2026-12-17) | web |
+| Endurance | 27 h total (23 h loiter after 300 nmi out and back) | General Atomics Aeronautical MQ-9A page, ga-asi.com/remotely-piloted-aircraft/mq-9a (fetched 2026-12-17) | web |
+| Maximum speed | 240 KTAS | General Atomics Aeronautical MQ-9A page, ga-asi.com/remotely-piloted-aircraft/mq-9a (fetched 2026-12-17) | web |
+| Ceiling | 50000 ft | General Atomics Aeronautical MQ-9A page, ga-asi.com/remotely-piloted-aircraft/mq-9a (fetched 2026-12-17) | web |
+| Takeoff and landing | 5000 ft runway | Wikipedia, General Atomics MQ-9 Reaper, runway length, citing the Air Force (fetched 2026-12-14 stored copy) | web |
+| Ceiling weight | 0.65 W0 | assumption: end-of-mission weight | unverified |
+
+Comparison:
+
+| Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
+|---|---|---|---|---|---|---|---|
+| MTOW | 10500 lb | 10144 lb | -3.4% | 15% | pass | US Air Force MQ-9 Reaper fact sheet, af.mil/About-Us/Fact-Sheets/Display/Article/104470 (fetched 2026-12-17) | web |
+| OEW | 4900 lb | 4975 lb | +1.5% | 15% | pass | same, empty weight | web |
+| Power | 900 hp | 1941 hp | +115.7% | 25% | FAIL | same, Honeywell TPE331-10GD, 900 shaft horsepower maximum | web |
+| Fuel | 4000 lb | 3568 lb | -10.8% | 20% | pass | same, fuel capacity 4,000 lb (602 gal) | web |
+| Wing area | not compared | | | | | not printed on the Air Force or manufacturer fact sheets | |
+
 ## Reading the results
 
 Rows marked FAIL are real misses, not bugs in the table. `acd benchmark` exits with status 1 while any exist. The CI
 test lists the documented misses per case (`known_misses`) and fails if a new miss appears or a listed one starts to
 pass, so this page cannot drift from the code. No input was changed to hide a miss.
 
+- **MQ-9A Reaper** gets MTOW within 4 percent, empty weight within 2 percent and fuel within 11 percent from its endurance,
+  payload and 5000 ft runway. Installed power is 116 percent high: the 50000 ft ceiling, taken at 0.65 W0, drives it
+  through the turboprop pressure-ratio lapse. The published ceiling is a light-weight best case; the miss is documented, not tuned away.
 - **777-200 with the Roskam fit** gets MTOW within 1 percent, empty weight 9 percent light and fuel within 2 percent,
   but wing area is 30 percent small and thrust 36 percent high. The published wing area is derived from span squared
   over aspect ratio (4598 ft2, 119 psf at the published MTOW); the sized wing loading is 171 psf, set by the
