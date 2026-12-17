@@ -136,7 +136,10 @@ impl Updater {
         // Test hook for the end-to-end update test: take the update without clicking.
         u.auto = std::env::var_os("ACD_UPDATE_AUTO").is_some();
         let skip = skip && !u.auto;
-        if skip || !settings.check_on_startup || cfg!(not(any(windows, target_os = "macos"))) {
+        // (Linux has no installer, so it only checks when the test feed is set.)
+        let can_update = cfg!(any(windows, target_os = "macos"))
+            || std::env::var_os("ACD_UPDATE_FEED").is_some();
+        if skip || !settings.check_on_startup || !can_update {
             u.dismissed = true;
             return u;
         }

@@ -4,9 +4,8 @@
 #   * installs N as a portable copy, then updates it through the real code path
 #     (download, SHA-256 check, helper script, replace files, relaunch) and checks that
 #     the files really are 9.9.9 afterwards.
-# Scenarios: A) CLI `acd update --install`; B) the GUI updater taking the update by itself
-# (ACD_UPDATE_AUTO) and showing the "what's new" card after the restart; C) a feed with a wrong
-# checksum, which must be refused and leave the install untouched.
+# Scenarios: A) CLI `acd update --install`; B) a feed with a wrong checksum, which must be
+# refused and leave the install untouched.
 param([string]$Work = (Join-Path $env:RUNNER_TEMP "upd"))
 $ErrorActionPreference = "Stop"
 $new = "9.9.9"
@@ -15,17 +14,17 @@ New-Item -ItemType Directory -Force $Work | Out-Null
 
 function Stage($dir) {
     New-Item -ItemType Directory -Force $dir | Out-Null
-    Copy-Item target/release/acd.exe, target/release/acd-ui.exe $dir
+    Copy-Item target/release/acd.exe $dir
     Copy-Item LICENSE, README.md $dir
 }
 
 # 1. Build N, then N+1 (the workspace version is bumped for the second build only).
-cargo build --release -p acd -p acd-ui
+cargo build --release -p acd
 if ($LASTEXITCODE) { throw "build N failed" }
 $cur = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
 Stage "$Work\N"
 (Get-Content Cargo.toml -Raw) -replace '(?m)^version\s*=\s*"[^"]+"', "version = `"$new`"" | Set-Content Cargo.toml -NoNewline
-cargo build --release -p acd -p acd-ui
+cargo build --release -p acd
 if ($LASTEXITCODE) { throw "build N+1 failed" }
 Stage "$Work\N1"
 & "$Work\N\acd.exe" --version
@@ -86,40 +85,19 @@ Wait-For "A: files replaced by $new" 120 { (Version-Of "$Work\A") -match [regex]
 Write-Host "A ok: $(Version-Of "$Work\A")"
 Get-Content "$Work\A.log" | Write-Host
 
-# 3B. GUI update; the relaunched app must show the what's-new card for the new version.
-Write-Host "== B: GUI update =="
-Copy-Item "$Work\N" "$Work\B" -Recurse
-Env-For $good "$Work\B.log" "$Work\B-appdata"
-$env:ACD_UPDATE_AUTO = "1"
-$ui = Start-Process "$Work\B\acd-ui.exe" -PassThru -RedirectStandardError "$Work\B.err" -RedirectStandardOutput "$Work\B.out"
-try {
-    Wait-For "B: GUI started" 60 { (Test-Path "$Work\B.log") -and ((Get-Content "$Work\B.log" -Raw) -match "started $([regex]::Escape($cur))") }
-    Wait-For "B: found, verified, applying" 120 { (Get-Content "$Work\B.log" -Raw) -match "applying" }
-    Wait-For "B: relaunched as $new with the what's-new card" 120 { (Get-Content "$Work\B.log" -Raw) -match "whats_new v$([regex]::Escape($new))" }
-} finally {
-    Write-Host "-- B events --"; Get-Content "$Work\B.log" -ErrorAction SilentlyContinue | Write-Host
-    Write-Host "-- B stderr --"; Get-Content "$Work\B.err" -ErrorAction SilentlyContinue | Select-Object -First 40 | Write-Host
-    Write-Host "-- B stdout --"; Get-Content "$Work\B.out" -ErrorAction SilentlyContinue | Select-Object -First 20 | Write-Host
-    Write-Host "GUI process exited: $($ui.HasExited)"
-    Stop-Process -Name acd-ui -Force -ErrorAction SilentlyContinue
-}
-$log = Get-Content "$Work\B.log" -Raw
-if ($log -notmatch "found v$new") { throw "B: no 'found' event" }
-if ($log -notmatch "started $([regex]::Escape($new))") { throw "B: relaunched app did not report $new" }
-if ((Version-Of "$Work\B") -notmatch [regex]::Escape($new)) { throw "B: files not updated" }
-Write-Host "B ok"
-Remove-Item Env:ACD_UPDATE_AUTO
+# (The GUI half of the update, auto-accept and the what's-new card, is covered by update-e2e-gui.sh on
+# Linux: hosted Windows runners have no OpenGL 2.0 for the egui window.)
 
-# 3C. A tampered package (checksum mismatch) must be refused and nothing replaced.
-Write-Host "== C: wrong checksum =="
-Copy-Item "$Work\N" "$Work\C" -Recurse
-Env-For $bad "$Work\C.log" "$Work\C-appdata"
-$out = & "$Work\C\acd.exe" update --install 2>&1 | Out-String
+# 3B. A tampered package (checksum mismatch) must be refused and nothing replaced.
+Write-Host "== B: wrong checksum =="
+Copy-Item "$Work\N" "$Work\B" -Recurse
+Env-For $bad "$Work\B.log" "$Work\B-appdata"
+$out = & "$Work\B\acd.exe" update --install 2>&1 | Out-String
 Write-Host $out
-if ($LASTEXITCODE -eq 0) { throw "C: update with a wrong checksum succeeded" }
-if ($out -notmatch "checksum mismatch") { throw "C: no checksum error" }
+if ($LASTEXITCODE -eq 0) { throw "B: update with a wrong checksum succeeded" }
+if ($out -notmatch "checksum mismatch") { throw "B: no checksum error" }
 Start-Sleep 5
-if ((Version-Of "$Work\C") -notmatch [regex]::Escape($cur)) { throw "C: install was modified" }
-Write-Host "C ok"
+if ((Version-Of "$Work\B") -notmatch [regex]::Escape($cur)) { throw "B: install was modified" }
+Write-Host "B ok"
 Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force
 Write-Host "update end-to-end: all scenarios passed"
