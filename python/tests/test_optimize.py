@@ -268,3 +268,17 @@ def test_doe_over_project_parameters_and_csv(fighter):
     assert abs(r["design"]["w0"] - base["design"]["w0"]) < 1e-6
     lines = report.doe_csv(r).strip().splitlines()
     assert len(lines) == 21 and lines[0].startswith("ws,loading,aero.cd0,takeoff_weight")
+
+
+def test_doe_over_parametric_study(fighter):
+    spec = {"method": "lhs", "samples": 12}
+    r = run(
+        fighter, {"check_totals": False, "sensitivities": False, "doe": spec, "parametric": [{"param": "aero.cd0", "lower": 0.02, "upper": 0.03, "points": 3}]}
+    )
+    rows = r["parametric"][0]["rows"]
+    assert len(rows) == 3
+    assert all(isinstance(row["doe"]["best"], (dict, type(None))) for row in rows)
+    assert all(row["doe"]["samples"] == 12 and 0 <= row["doe"]["feasible"] <= 12 for row in rows)
+    # Without a DOE the rows carry none.
+    r2 = run(fighter, {"check_totals": False, "sensitivities": False, "parametric": [{"param": "aero.cd0", "lower": 0.02, "upper": 0.03, "points": 3}]})
+    assert all("doe" not in row for row in r2["parametric"][0]["rows"])
