@@ -2,6 +2,7 @@ mod controls;
 mod files;
 mod gallery;
 mod help;
+mod inspector;
 mod macmenu;
 mod notation;
 mod palette;
@@ -233,6 +234,7 @@ struct App {
     #[cfg(target_os = "macos")]
     menu: Option<macmenu::Menu>,
     sidebar_open: bool,
+    inspector_open: bool,
     /// Last frame's compact-layout state, to close the drawer when the window narrows.
     was_compact: Option<bool>,
     access_open: bool,
@@ -387,6 +389,7 @@ impl App {
                 .and_then(|q| palette::open_with(&q)),
             gallery: std::env::var_os("ACD_UI_SHEET").map(|_| gallery::State::default()),
             sidebar_open: std::env::var_os("ACD_NO_SIDEBAR").is_none(),
+            inspector_open: true,
             was_compact: None,
             tab_since: f64::NEG_INFINITY,
             solve_started: None,
@@ -1112,6 +1115,7 @@ impl App {
                 self.tab = Tab::Optimizer;
             }
             A::ToggleSidebar => self.sidebar_open = !self.sidebar_open,
+            A::ToggleInspector => self.inspector_open = !self.inspector_open,
             A::Guide => self.help.open = true,
             A::Accessibility => self.access_open = true,
             A::Sync => self.sync.open = true,
@@ -1824,6 +1828,9 @@ impl eframe::App for App {
                     // Then after a design run (hold here until the worker has finished).
                     if !self.airfoil.has_result() {
                         if !self.airfoil.is_running() {
+                            // ACD_UI_AIRFOIL_SCR=1: screenshot the sweep (docs, QA)
+                            self.airfoil.form.scr =
+                                std::env::var_os("ACD_UI_AIRFOIL_SCR").is_some();
                             self.airfoil.start(ctx);
                         }
                         *n = ((Tab::shown().len() + 2) * 8) as u32;
@@ -1956,6 +1963,13 @@ impl eframe::App for App {
         self.busy_line(ctx, strip, busy);
         self.status_bar(ctx, busy);
         self.sidebar(ctx);
+        if self.inspector_open
+            && self.sidebar_open
+            && self.tab.uses_sidebar()
+            && !touch::compact(ctx)
+        {
+            inspector::panel(ctx);
+        }
         if let Some(b) = &mut self.browser {
             let cur = (!self.path_text.is_empty()).then(|| PathBuf::from(&self.path_text));
             if let Some(a) = b.show(ctx, cur.as_deref()) {
@@ -2395,11 +2409,14 @@ fn lslider(
     range: std::ops::RangeInclusive<f64>,
 ) -> bool {
     notation::label(ui, label);
-    ui.add_sized(
+    let r = ui.add_sized(
         [ui.available_width(), touch::target_h(18.0)],
-        egui::Slider::new(v, range).clamping(egui::SliderClamping::Never),
-    )
-    .changed()
+        egui::Slider::new(v, range.clone()).clamping(egui::SliderClamping::Never),
+    );
+    if r.hovered() || r.dragged() || r.has_focus() {
+        inspector::note(ui.ctx(), label, *v, &range);
+    }
+    r.changed()
 }
 
 /// Window icon (256 px RGBA from `assets/icons`).

@@ -11,7 +11,7 @@
 
 use crate::controls::{self, Kind};
 use crate::theme;
-use acd_airfoil::design::{design_from, DesignResult, DesignSpec};
+use acd_airfoil::design::{design_from, scr_sweep_from, DesignResult, DesignSpec, ScrRow};
 use acd_airfoil::geometry::{naca, Cst};
 use acd_airfoil::model::ACCURACY;
 use eframe::egui::{self, RichText};
@@ -38,6 +38,9 @@ pub struct Form {
     pub re: f64,
     pub camber_max: f64,
     pub x_t_max: f64,
+    /// Successive constraint release: sweep the moment floor from 0 to `cm_min` in `scr_steps`.
+    pub scr: bool,
+    pub scr_steps: usize,
 }
 
 impl Default for Form {
@@ -54,6 +57,8 @@ impl Default for Form {
             re: s.conditions.reynolds,
             camber_max: s.camber_max,
             x_t_max: s.x_t_max,
+            scr: false,
+            scr_steps: 5,
         }
     }
 }
@@ -64,6 +69,7 @@ pub struct Request {
     pub spec: DesignSpec,
     pub x0: Vec<f64>,
     pub start_label: String,
+    pub scr_steps: Option<usize>,
 }
 
 /// Parse "u0,u1,...;l0,l1,...".
@@ -144,6 +150,7 @@ impl Form {
             spec,
             x0,
             start_label: label,
+            scr_steps: self.scr.then_some(self.scr_steps.clamp(1, 12)),
         })
     }
 }
@@ -184,7 +191,7 @@ pub fn constraint_rows(spec: &DesignSpec, d: &DesignResult) -> Vec<ConstraintRow
             "cm (c/4)",
             i.cm,
             r.cm,
-            format!(">= {:.3}", d.cm_floor),
+            format!(">= {:.3}", d.cm_floor + 0.0),
             &|v| v >= d.cm_floor - 1e-3,
         ),
         row(
@@ -221,12 +228,25 @@ pub struct Outcome {
     pub rows: Vec<ConstraintRow>,
     /// Selig-format coordinates of the designed section.
     pub dat: String,
+    /// One row per moment floor tried, when successive constraint release was on.
+    pub scr: Option<Vec<ScrRow>>,
 }
 
 /// Run the design (blocking; the window calls this on a worker thread).
 pub fn run_design(req: &Request) -> Result<Outcome, String> {
     let k = req.x0.len() / 2;
-    let (d, _) = design_from(&req.spec, req.spec.cm_min, &req.x0).map_err(|e| e.to_string())?;
+    let (d, scr) = match req.scr_steps {
+        Some(n) => {
+            let (rows, best) = scr_sweep_from(&req.spec, n, &req.x0).map_err(|e| e.to_string())?;
+            (best, Some(rows))
+        }
+        None => (
+            design_from(&req.spec, req.spec.cm_min, &req.x0)
+                .map_err(|e| e.to_string())?
+                .0,
+            None,
+        ),
+    };
     let xy = |c: &Cst, name: &str| -> Result<(Vec<[f64; 2]>, String), String> {
         let af = c.to_airfoil(name, 100).map_err(|e| e.to_string())?;
         Ok((
@@ -246,6 +266,7 @@ pub fn run_design(req: &Request) -> Result<Outcome, String> {
         start_xy,
         design_xy,
         dat,
+        scr,
     })
 }
 
@@ -500,6 +521,27 @@ fn inputs(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut State, p: theme::Pal)
                     row_num(ui, "Max thickness at x/c <=", &mut f.x_t_max, 0.25..=0.6);
                 });
         });
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        controls::switch(ui, &mut f.scr);
+        ui.label("Successive constraint release");
+        crate::help::tip(ui, "aero.airfoil");
+    });
+    if f.scr {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("Steps").small().color(p.dim));
+            const STEPS: [usize; 4] = [3, 5, 8, 12];
+            let mut i = STEPS.iter().position(|&n| n == f.scr_steps).unwrap_or(1);
+            if controls::segmented(ui, &mut i, &["3", "5", "8", "12"]) {
+                f.scr_steps = STEPS[i];
+            }
+        });
+        ui.label(
+            RichText::new("Moment floor starts at 0 and is released toward the floor above; stops when cd~ stops falling (Campbell).")
+                .small()
+                .color(p.dim),
+        );
+    }
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         let go = ui.add_enabled(
@@ -638,6 +680,32 @@ fn results(ui: &mut egui::Ui, st: &mut State, o: &Outcome, p: theme::Pal) {
                 ui.end_row();
             }
         });
+    if let Some(rows) = &o.scr {
+        ui.add_space(6.0);
+        theme::card_title(ui, "Successive constraint release");
+        egui::Grid::new("airfoil-scr")
+            .num_columns(5)
+            .spacing([12.0, 4.0])
+            .striped(true)
+            .show(ui, |ui| {
+                for h in ["cm floor", "cd~", "cd", "cm", "feasible"] {
+                    ui.label(RichText::new(h).small().color(p.dim));
+                }
+                ui.end_row();
+                for r in rows {
+                    ui.label(format!("{:.3}", r.cm_floor + 0.0));
+                    ui.label(format!("{:.5}", r.cd_tilde));
+                    ui.label(format!("{:.5}", r.cd));
+                    ui.label(format!("{:.3}", r.cm));
+                    ui.label(if r.feasible {
+                        RichText::new("yes").color(p.good)
+                    } else {
+                        RichText::new("no").color(p.bad)
+                    });
+                    ui.end_row();
+                }
+            });
+    }
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
         #[cfg(not(any(target_arch = "wasm32", windows, target_os = "macos")))]
@@ -721,6 +789,24 @@ mod tests {
         assert!(!o.start_xy.is_empty() && !o.design_xy.is_empty());
         // thickness stays inside the requested range
         assert!((0.13 - 2e-4..=0.15 + 2e-4).contains(&o.design.result.t_c));
+    }
+
+    #[test]
+    fn scr_sweep_reports_rows_and_keeps_feasibility() {
+        let f = Form {
+            scr: true,
+            scr_steps: 3,
+            ..Form::default()
+        };
+        let o = run_design(&f.build().unwrap()).unwrap();
+        let rows = o.scr.as_ref().unwrap();
+        assert!(!rows.is_empty() && rows.len() <= 4);
+        assert!((rows[0].cm_floor).abs() < 1e-12);
+        assert!(o.design.feasible);
+        assert!(run_design(&Form::default().build().unwrap())
+            .unwrap()
+            .scr
+            .is_none());
     }
 
     #[test]

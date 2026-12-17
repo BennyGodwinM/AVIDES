@@ -322,7 +322,17 @@ pub struct ScrRow {
 /// the sweep stops at the first feasible minimum of `cd~` (Campbell: "this process continues as
 /// long as the resulting values of cd~ are decreasing"). Returns the rows and the best design.
 pub fn scr_sweep(spec: &DesignSpec, steps: usize) -> Result<(Vec<ScrRow>, DesignResult)> {
-    let mut x = start_vector(spec)?;
+    scr_sweep_from(spec, steps, &start_vector(spec)?)
+}
+
+/// `scr_sweep` from a given CST start vector (upper then lower coefficients).
+pub fn scr_sweep_from(
+    spec: &DesignSpec,
+    steps: usize,
+    x0: &[f64],
+) -> Result<(Vec<ScrRow>, DesignResult)> {
+    let steps = steps.max(1);
+    let mut x = x0.to_vec();
     let mut rows: Vec<ScrRow> = vec![];
     let mut best: Option<DesignResult> = None;
     for s in 0..=steps {
