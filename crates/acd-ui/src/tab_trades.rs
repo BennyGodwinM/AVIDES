@@ -15,7 +15,7 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc};
-use std::time::Instant;
+use web_time::Instant;
 
 static LAST_TORNADO: std::sync::Mutex<Option<Arc<Tornado>>> = std::sync::Mutex::new(None);
 static LAST_GROWTH: std::sync::Mutex<Option<Arc<Growth>>> = std::sync::Mutex::new(None);
