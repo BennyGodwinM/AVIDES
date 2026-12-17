@@ -46,6 +46,8 @@ pub struct Updater {
     /// "What's new" after an update was installed.
     whats_new: Option<(String, Notes)>,
     kind: Option<up::Kind>,
+    /// ACD_UPDATE_AUTO: accept, install and exit by themselves (end-to-end test).
+    auto: bool,
 }
 
 fn spawn_check(tx: std::sync::mpsc::Sender<Msg>, skipped: Option<String>) {
@@ -105,6 +107,7 @@ impl Updater {
     pub fn start(skip: bool) -> Self {
         let mut settings = up::Settings::load();
         let mut u = Self::default();
+        up::log_event(&format!("started {}", env!("CARGO_PKG_VERSION")));
         // After an update: show what is new once.
         if let Some(w) = settings.whats_new.clone() {
             match (
@@ -112,6 +115,7 @@ impl Updater {
                 up::parse_version(env!("CARGO_PKG_VERSION")),
             ) {
                 (Some(a), Some(b)) if b >= a => {
+                    up::log_event(&format!("whats_new {}", w.tag));
                     u.whats_new = Some((w.tag, notes::parse(&w.body)));
                     settings.whats_new = None;
                     settings.save();
@@ -131,6 +135,9 @@ impl Updater {
             }
             return u;
         }
+        // Test hook for the end-to-end update test: take the update without clicking.
+        u.auto = std::env::var_os("ACD_UPDATE_AUTO").is_some();
+        let skip = skip && !u.auto;
         if skip || !settings.check_on_startup || cfg!(not(any(windows, target_os = "macos"))) {
             u.dismissed = true;
             return u;
@@ -199,6 +206,7 @@ impl Updater {
     }
 
     fn poll(&mut self, ctx: &egui::Context) {
+        let mut take = false;
         if let Some(rx) = &self.rx {
             while let Ok(m) = rx.try_recv() {
                 match m {
@@ -212,15 +220,29 @@ impl Updater {
                         }
                         self.notes =
                             notes::merge(&l.iter().map(|r| r.parsed_notes()).collect::<Vec<_>>());
+                        up::log_event(&format!(
+                            "found {}",
+                            l.first().map(|r| r.tag_name.as_str()).unwrap_or("")
+                        ));
                         self.releases = l;
+                        take = self.auto;
                     }
                     Msg::Progress(d, t) => self.progress = Some((d, t)),
                     Msg::Ready(p, k) => {
+                        up::log_event("verified");
+                        if self.auto {
+                            up::log_event("applying");
+                            match up::apply(k, &p) {
+                                Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                                Err(e) => up::log_event(&format!("apply failed: {e}")),
+                            }
+                        }
                         self.progress = None;
                         self.ready = Some((p, k));
                         self.dismissed = false;
                     }
                     Msg::Failed(e) => {
+                        up::log_event(&format!("failed: {e}"));
                         self.progress = None;
                         self.error = Some(e);
                         self.dismissed = false;
@@ -228,6 +250,9 @@ impl Updater {
                 }
             }
             ctx.request_repaint_after(Duration::from_millis(100));
+        }
+        if take {
+            self.accept();
         }
         // Look again every few hours while the app stays open.
         let due = self.next_check.is_some_and(|t| Instant::now() >= t);
@@ -278,8 +303,11 @@ impl Updater {
                     done = true;
                 }
             });
-        if !open || done {
+        if !open || done || self.auto {
             self.whats_new = None;
+            if self.auto {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
         }
     }
 

@@ -1,0 +1,30 @@
+# End-to-end test of the self-updater on Windows against a fake local release feed (no release needed).
+name: Update e2e
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "crates/acd-update/**"
+      - "crates/acd-ui/src/updater*.rs"
+      - "tools/ci/update-e2e.ps1"
+      - ".github/workflows/update-e2e.yml"
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Update end to end (CLI, GUI with what's-new, tampered package)
+        shell: pwsh
+        run: ./tools/ci/update-e2e.ps1
