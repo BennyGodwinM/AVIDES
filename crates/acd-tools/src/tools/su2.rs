@@ -691,8 +691,10 @@ mod tests {
             points[0].2.to_bits()
         ));
         std::fs::create_dir_all(&dir).unwrap();
-        let mut cfd = CfdOptions::default();
-        cfd.alphas_deg = points.iter().map(|p| p.0).collect();
+        let cfd = CfdOptions {
+            alphas_deg: points.iter().map(|p| p.0).collect(),
+            ..Default::default()
+        };
         for (a, cl, cd) in points {
             let csv = format!(
                 "\"Inner_Iter\",\"rms[Rho]\",\"CL\",\"CD\"\n0,-1.0,0.0,0.0\n1,-6.5,{cl},{cd}\n"
@@ -732,7 +734,7 @@ mod tests {
             })
             .collect();
         let r = parse_with(&pts);
-        assert!(r.extra.get("polar_rejected").is_none());
+        assert!(!r.extra.contains_key("polar_rejected"));
         let cd0 = r.extra["cd0"];
         assert!(cd0 > 0.0 && (r.extra["k1"] - k).abs() < 1e-9, "{cd0}");
         assert!((r.extra["oswald_e"] - 0.85).abs() < 1e-9);
