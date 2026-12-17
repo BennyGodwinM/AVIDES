@@ -91,13 +91,16 @@ Write-Host "== B: GUI update =="
 Copy-Item "$Work\N" "$Work\B" -Recurse
 Env-For $good "$Work\B.log" "$Work\B-appdata"
 $env:ACD_UPDATE_AUTO = "1"
-$ui = Start-Process "$Work\B\acd-ui.exe" -PassThru
+$ui = Start-Process "$Work\B\acd-ui.exe" -PassThru -RedirectStandardError "$Work\B.err" -RedirectStandardOutput "$Work\B.out"
 try {
     Wait-For "B: GUI started" 60 { (Test-Path "$Work\B.log") -and ((Get-Content "$Work\B.log" -Raw) -match "started $([regex]::Escape($cur))") }
     Wait-For "B: found, verified, applying" 120 { (Get-Content "$Work\B.log" -Raw) -match "applying" }
     Wait-For "B: relaunched as $new with the what's-new card" 120 { (Get-Content "$Work\B.log" -Raw) -match "whats_new v$([regex]::Escape($new))" }
 } finally {
-    Get-Content "$Work\B.log" -ErrorAction SilentlyContinue | Write-Host
+    Write-Host "-- B events --"; Get-Content "$Work\B.log" -ErrorAction SilentlyContinue | Write-Host
+    Write-Host "-- B stderr --"; Get-Content "$Work\B.err" -ErrorAction SilentlyContinue | Select-Object -First 40 | Write-Host
+    Write-Host "-- B stdout --"; Get-Content "$Work\B.out" -ErrorAction SilentlyContinue | Select-Object -First 20 | Write-Host
+    Write-Host "GUI process exited: $($ui.HasExited)"
     Stop-Process -Name acd-ui -Force -ErrorAction SilentlyContinue
 }
 $log = Get-Content "$Work\B.log" -Raw
