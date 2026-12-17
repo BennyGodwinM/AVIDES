@@ -134,11 +134,14 @@ jobs:
           Write-Host "ran $n example projects through the installed acd.exe"
           if ($n -lt 50) { throw "only $n examples found in the install" }
           if ($bad.Count -gt 0) { throw "examples that failed: $($bad -join ', ')" }
-          # Part 2: the bundled OpenMDAO engine solves an example (Python) and the native optimizer too.
-          foreach ($e in "python", "native") {
-            $o = Join-Path $rc "mdo-$e"
-            acd mdo "$dir\examples\mdo_cost_fighter.toml" --set "engine=$e" --out $o
-            if ($LASTEXITCODE -ne 0) { throw "acd mdo ($e engine) failed on the installed app: $LASTEXITCODE" }
+          # Part 2: the bundled OpenMDAO engine solves an example (Python), and the native Rust
+          # optimizer solves one it supports. The engine line of each summary proves which ran.
+          foreach ($t in @(@("python", "mdo_cost_fighter", "OpenMDAO \(Python\)"), @("native", "class_light", "native Rust SLSQP"))) {
+            $o = Join-Path $rc "mdo-$($t[0])"
+            $txt = acd mdo "$dir\examples\$($t[1]).toml" --set "engine=$($t[0])" --out $o 2>&1 | Out-String
+            Write-Host $txt
+            if ($LASTEXITCODE -ne 0) { throw "acd mdo ($($t[0]) engine) failed on the installed app: $LASTEXITCODE" }
+            if ($txt -notmatch "engine\s+$($t[2])") { throw "acd mdo did not report the $($t[0]) engine as used" }
           }
           # Part 3: launch the installed UI and visit every tab. The runner has no GPU, so Mesa's
           # software OpenGL is placed beside a copy of the exe (the installed files stay untouched).
