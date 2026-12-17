@@ -383,6 +383,9 @@ pub fn helper_script(kind: Kind, pkg: &Path, install_dir: &Path, exe: &Path, pid
     };
     format!(
         "$ErrorActionPreference = 'Stop'\r\n\
+         # Started from PowerShell 7 the app inherits its module path, and Windows PowerShell 5.1\r\n\
+         # then loads PowerShell 7's Expand-Archive, which fails. Use the machine's own path.\r\n\
+         $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')\r\n\
          try {{ Wait-Process -Id {pid} -Timeout 120 -ErrorAction SilentlyContinue }} catch {{}}\r\n\
          {install}\r\n\
          Start-Process -FilePath '{}'\r\n",
@@ -664,7 +667,11 @@ mod tests {
             Path::new("D/acd-ui.exe"),
             7,
         );
-        assert!(s.contains("Wait-Process -Id 7") && s.contains("Expand-Archive"));
+        assert!(
+            s.contains("Wait-Process -Id 7")
+                && s.contains("Expand-Archive")
+                && s.contains("PSModulePath")
+        );
     }
     #[test]
     fn dmg_asset_by_arch() {
