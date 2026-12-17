@@ -306,7 +306,15 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
         s,
         "CWs             = [{cws}]   # clockwise: PLACEHOLDER (left false, right true as in the example); set from your drive"
     );
-    let _ = writeln!(s, "nrotors         = length(spanpos)");
+    if c.transition {
+        let _ = writeln!(s, "nrotors         = length(spanpos)");
+    } else {
+        let _ = writeln!(
+            s,
+            "add_wing        = true    # false: the first rotor alone, no wing (isolated-rotor reference run)"
+        );
+        let _ = writeln!(s, "nrotors         = add_wing ? length(spanpos) : 1");
+    }
     let _ = writeln!(
         s,
         "@assert length(spanpos)==length(xpos)==length(zpos)==length(CWs)"
@@ -390,7 +398,8 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
     );
     let _ = writeln!(
         s,
-        "max_particles  += (nsteps+1)*(2*n_wing*(p_per_step+1) + p_per_step)"
+        "max_particles  += {}(nsteps+1)*(2*n_wing*(p_per_step+1) + p_per_step)",
+        if c.transition { "" } else { "add_wing*" }
     );
     let _ = writeln!(s);
     let _ = writeln!(s, "# ----------------- 1) VEHICLE ----------------------");
@@ -431,6 +440,16 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
         s,
         "                               verbose_xfoil=false, plot_disc=false)"
     );
+    if !c.transition {
+        let _ = writeln!(s, "    if !add_wing");
+        let _ = writeln!(
+            s,
+            "        vlm.setcoordsystem(rotor, [0.0, 0.0, 0.0], uns.gt.rotation_matrix2(0, 0, 180))"
+        );
+        let _ = writeln!(s, "        push!(rotors, rotor)");
+        let _ = writeln!(s, "        break");
+        let _ = writeln!(s, "    end");
+    }
     let _ = writeln!(s, "    y = spanpos[ri]*b/2");
     let _ = writeln!(s, "    x = abs(y)*tand(lambda) + xpos[ri]*c_tip");
     let _ = writeln!(s, "    z = abs(y)*tand(gamma) + zpos[ri]*c_tip");
@@ -464,7 +483,8 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
     let _ = writeln!(s, "end");
     let _ = writeln!(s);
     let _ = writeln!(s, "system = vlm.WingSystem()");
-    let _ = writeln!(s, "vlm.addwing(system, \"Wing\", wing)");
+    let guard = if c.transition { "" } else { "add_wing && " };
+    let _ = writeln!(s, "{guard}vlm.addwing(system, \"Wing\", wing)");
     if c.transition {
         let _ = writeln!(
             s,
@@ -477,10 +497,10 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
         );
     }
     let _ = writeln!(s, "vlm_system = vlm.WingSystem()");
-    let _ = writeln!(s, "vlm.addwing(vlm_system, \"Wing\", wing)");
+    let _ = writeln!(s, "{guard}vlm.addwing(vlm_system, \"Wing\", wing)");
     let _ = writeln!(s, "rotor_systems = (rotors, )");
     let _ = writeln!(s, "wake_system = vlm.WingSystem()");
-    let _ = writeln!(s, "vlm.addwing(wake_system, \"Wing\", wing)");
+    let _ = writeln!(s, "{guard}vlm.addwing(wake_system, \"Wing\", wing)");
     // the wake system holds the Rotor objects themselves (as in examples/vahana), also when they
     // sit inside tilting systems
     let _ = writeln!(
@@ -573,7 +593,12 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
     );
     let _ = writeln!(
         s,
-        "monitor_wing = uns.generate_monitor_wing(wing, Vinf, b, ar, rho, qinf, nsteps;"
+        "monitor_wing = {}uns.generate_monitor_wing(wing, Vinf, b, ar, rho, qinf, nsteps;",
+        if c.transition {
+            ""
+        } else {
+            "!add_wing ? nothing : "
+        }
     );
     let _ = writeln!(
         s,
@@ -593,7 +618,12 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
     );
     let _ = writeln!(
         s,
-        "monitors = uns.concatenate(monitor_wing, monitor_rotors)"
+        "monitors = {}",
+        if c.transition {
+            "uns.concatenate(monitor_wing, monitor_rotors)"
+        } else {
+            "add_wing ? uns.concatenate(monitor_wing, monitor_rotors) : monitor_rotors"
+        }
     );
     let _ = writeln!(s);
     let _ = writeln!(s, "# ----------------- 5) RUN ----------------------");

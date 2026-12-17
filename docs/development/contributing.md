@@ -25,3 +25,7 @@ The desktop self-test (`ACD_UI_SELFTEST=1`) also checks layout: with `ACD_UI_STR
 ## Keeping the guide current
 
 The **Docs gate** CI check fails a pull request that changes `crates/` or `python/acd_mdo/` without touching `docs/`. Update the status badge and the page for the feature, or add the `docs-none` label with a reason in the PR body. The site is redeployed on every merge to `main`.
+
+## Real-tool runs on Windows
+
+The non-required `windows tools` workflow runs the real SU2 (the build the installer ships) and CCBlade (`pip install wisdem`) through `acd tools run` on a Windows runner: weekly, on demand, and when `crates/acd-tools` or the SU2 fetch script changes. `release.yml` separately checks the installed MSI.
