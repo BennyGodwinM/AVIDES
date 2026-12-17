@@ -205,7 +205,7 @@ and trade studies.
 ### In development
 
 Design through to the outer mold line (three-view and STEP, IGES, `.vsp3`, STL export, automatic or guided), aircraft database and uncertainty analysis, a propeller design module with acoustics, in-app learning
-material, a Mac-native build, an iPad version and a browser version are being built now. They appear in the
+material, a Mac-native build and an iPad app are being built now (the browser version is already live). They appear in the
 user guide's [status page](https://bennygodwinm.github.io/AVIDES/development/status.html) as they land.
 
 ## Screenshots
@@ -245,8 +245,10 @@ SU2 and Gmsh bundled in the app and in Homebrew locations.
 
 ### In the browser and on iPad
 
-A web version that runs the native optimizer in the browser and an iPad version are in development. Watch the
-[releases](https://github.com/BennyGodwinM/AVIDES/releases) and the status page.
+The whole app runs in a browser, with nothing to install, at <https://bennygodwinm.github.io/AVIDES/app/> (Safari on an
+iPad works too). It runs the built-in Rust optimizer, builds the reports on your device and can sync projects, with
+optional client-side encryption. The OpenMDAO engine and the external tools need the desktop app; see
+[Use it in a browser](https://bennygodwinm.github.io/AVIDES/getting-started/browser.html). A native iPad app follows in v1.1.
 
 ## Quick start
 
