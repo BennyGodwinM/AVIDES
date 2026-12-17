@@ -19,6 +19,7 @@ use serde_json::{json, Value};
 use web_time::Instant;
 
 mod analysis;
+mod doe;
 
 const KNOWN: [&str; 7] = [
     "takeoff_weight",
@@ -40,8 +41,14 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
         Some(Value::Number(n)) => n.as_f64() != Some(0.0),
         _ => true,
     };
-    if busy("doe") {
-        return Some("design-of-experiments sampling still needs the Python engine".into());
+    let doe_spec = match doe::parse(opts) {
+        Ok(s) => s,
+        Err(why) => return Some(why),
+    };
+    if doe_spec.is_some() && busy("parametric") {
+        return Some(
+            "a design of experiments inside a parametric study needs the Python engine".into(),
+        );
     }
     let pg = match with_geometry(p, opts) {
         Ok(pg) => pg,
@@ -50,6 +57,18 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
     let p = &pg;
     if let Err(why) = loading_bounds(opts) {
         return Some(why);
+    }
+    if let Some(spec) = &doe_spec {
+        match doe::all_dvs(p, opts, spec) {
+            Err(why) => return Some(why),
+            Ok(d) if spec.method == "sobol" && 2 + d.len() > acd_opt::sobol::MAX_DIM => {
+                return Some(format!(
+                    "sobol sampling of more than {} variables needs the Python engine",
+                    acd_opt::sobol::MAX_DIM
+                ))
+            }
+            Ok(_) => {}
+        }
     }
     if let Err(why) = parse_studies(p, opts) {
         return Some(why);
@@ -1208,6 +1227,14 @@ pub fn run_native(
         )),
         None => None,
     };
+    let doe_out = match doe::parse(opts).map_err(MdoError::Options)? {
+        Some(spec) => {
+            let all = doe::all_dvs(p, opts, &spec).map_err(MdoError::Options)?;
+            let seed = opts.get("seed").and_then(Value::as_u64).unwrap_or(0);
+            Some(doe::run(&prob, &spec, &all, seed, &mut progress)?)
+        }
+        None => None,
+    };
     // Report on the project with the optimal design variables applied.
     let p_final = apply_dvs(p, &dvs, &out.x[2..])
         .ok_or_else(|| MdoError::Engine("could not apply the optimal design variables".into()))?;
@@ -1307,8 +1334,10 @@ pub fn run_native(
         "kkt": ana.kkt,
         "objective_scale": ana.objective_scale,
         "loading_ref": prob.loading_ref,
+        "axis_label": if prob.propeller { "P/W (W/N)" } else { "T/W" },
         "sensitivities": ana.sensitivities.unwrap_or(json!([])),
         "parametric": study_out,
+        "doe": doe_out,
         "pareto": front.map(|((a, b, _), pts)| json!({"objectives": [a, b], "points": pts})),
         "design_variables": dv_out,
         "iterations": out.iterations,

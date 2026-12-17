@@ -551,7 +551,14 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
             s,
             "tilt_angle(t)   = [0, -tilt_hover_sign*tilt_hover_deg*(1 - smooth((t - 0.1)/0.8)), 0]   # tilt from hover to cruise between 10% and 90% of the time"
         );
-        let _ = writeln!(s, "RPMcontrol(t)   = 1.0   # constant rpm: a real schedule lowers it as the rotors tilt forward");
+        let _ = writeln!(
+            s,
+            "rpm_cruise_ratio = 0.85   # cruise rpm over hover rpm: ILLUSTRATIVE, set your own"
+        );
+        let _ = writeln!(
+            s,
+            "RPMcontrol(t)   = 1 - (1 - rpm_cruise_ratio)*smooth((t - 0.1)/0.8)   # rpm follows the tilt"
+        );
         let _ = writeln!(
             s,
             "maneuver = uns.KinematicManeuver(Tuple(tilt_angle for _ in tilts), (RPMcontrol, ), Vvehicle, anglevehicle)"

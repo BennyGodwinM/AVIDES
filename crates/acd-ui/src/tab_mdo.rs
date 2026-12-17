@@ -906,6 +906,48 @@ fn badge(ui: &mut egui::Ui, text: &str, ok: bool) {
     );
 }
 
+/// Save the run's files (the same set `acd mdo --out` writes). Desktop: pick a folder and write
+/// them all. Browser: one download per file, since a page cannot write a folder.
+fn save_buttons(r: &Value, state: &State, ui: &mut egui::Ui, u: UnitSystem) {
+    #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
+    let files = acd_mdo::outputs::files(r, &state.result_project, u);
+    #[cfg(not(any(windows, target_os = "macos", target_arch = "wasm32")))]
+    {
+        // Linux and iOS builds have no file dialog (the browser build downloads instead).
+        let _ = (r, state, ui, u);
+    }
+    #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Save:");
+        #[cfg(any(windows, target_os = "macos"))]
+        if ui
+            .button("Report and tables...")
+            .on_hover_text("Writes mdo_report.html, mdo.json and the CSV tables into a folder.")
+            .clicked()
+        {
+            if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+                for (name, text) in &files {
+                    let _ = std::fs::write(dir.join(name), text);
+                }
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        for (name, text) in &files {
+            let label = match name.as_str() {
+                "mdo_report.html" => "Report (HTML)".to_string(),
+                "mdo.json" => "Results (JSON)".to_string(),
+                n => format!(
+                    "{} (CSV)",
+                    n.trim_start_matches("mdo_").trim_end_matches(".csv")
+                ),
+            };
+            if ui.button(label).clicked() {
+                crate::plat::web::download(name, text.clone().into_bytes());
+            }
+        }
+    });
+}
+
 fn result_view(r: &Value, state: &State, ui: &mut egui::Ui, u: UnitSystem) {
     let axis = r
         .get("axis_label")
@@ -951,6 +993,7 @@ fn result_view(r: &Value, state: &State, ui: &mut egui::Ui, u: UnitSystem) {
             .weak(),
         );
     }
+    save_buttons(r, state, ui, u);
     if let Some(t) = r.get("summary_text").and_then(Value::as_str) {
         egui::CollapsingHeader::new("Engine summary")
             .default_open(true)

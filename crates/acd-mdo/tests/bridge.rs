@@ -876,3 +876,103 @@ fn native_cost_options_and_bounds_match_openmdao() {
         }
     }
 }
+
+/// A grid DOE is deterministic, so native and OpenMDAO must sample the same points and agree on
+/// every converged one. Where the native sizing does not close it records no objective, while
+/// OpenMDAO reports a non-physical weight; both must call such a point infeasible.
+#[test]
+fn native_grid_doe_matches_openmdao() {
+    if !engine_available() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let p = Project::from_toml(&std::fs::read_to_string(dir.join("class_fighter.toml")).unwrap())
+        .unwrap();
+    let extra = serde_json::json!({
+        "objective": "takeoff_weight",
+        "doe": { "method": "grid", "samples": 64,
+                 "parameters": [{ "param": "aero.cd0", "lower": 0.018, "upper": 0.03 }] }
+    });
+    let mut py_opts = extra.clone();
+    py_opts["check_totals"] = false.into();
+    py_opts["sensitivities"] = false.into();
+    let py = run(&p, py_opts, None, None, None, &EngineConfig::default()).unwrap();
+    let mut nat_opts = extra.clone();
+    nat_opts["engine"] = "native".into();
+    let nat = run(&p, nat_opts, None, None, None, &EngineConfig::default()).unwrap();
+    assert_eq!(
+        nat["engine"], "native",
+        "fell back: {}",
+        nat["native_fallback"]
+    );
+    let (nr, pr) = (
+        nat["doe"]["rows"].as_array().unwrap(),
+        py["doe"]["rows"].as_array().unwrap(),
+    );
+    assert_eq!(nr.len(), pr.len());
+    let mut compared = 0;
+    for (n, q) in nr.iter().zip(pr) {
+        for k in ["ws", "loading", "aero.cd0"] {
+            let (a, b) = (n["x"][k].as_f64().unwrap(), q["x"][k].as_f64().unwrap());
+            assert!(
+                (a - b).abs() <= 1e-9 * b.abs().max(1e-12),
+                "{k}: {a} vs {b}"
+            );
+        }
+        match n["objective"].as_f64() {
+            Some(a) => {
+                let b = q["objective"].as_f64().unwrap();
+                assert!((a - b).abs() <= 1e-6 * b.abs(), "objective {a} vs {b}");
+                assert_eq!(n["feasible"], q["feasible"], "feasible at {}", n["x"]);
+                compared += 1;
+            }
+            None => assert_eq!(q["feasible"], false, "native has no value at {}", n["x"]),
+        }
+    }
+    assert!(compared >= 20, "only {compared} converged points compared");
+    assert_eq!(nat["doe"]["feasible"], py["doe"]["feasible"]);
+}
+
+/// The native engine writes the same output files as the OpenMDAO one (`--out`), so the browser
+/// build can offer them for download. No Python needed.
+#[test]
+fn native_run_writes_report_and_csv_tables() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let p = Project::from_toml(&std::fs::read_to_string(dir.join("class_fighter.toml")).unwrap())
+        .unwrap();
+    let out = std::env::temp_dir().join(format!("acd-native-out-{}", std::process::id()));
+    let opts = serde_json::json!({
+        "engine": "native", "objective": "takeoff_weight",
+        "pareto": { "objectives": ["takeoff_weight", "fuel_weight"], "points": 4 },
+        "doe": { "method": "lhs", "samples": 12 }
+    });
+    let r = run(
+        &p,
+        opts,
+        None,
+        Some(&out),
+        Some("imperial"),
+        &EngineConfig::default(),
+    )
+    .unwrap();
+    assert_eq!(r["engine"], "native");
+    for f in [
+        "mdo.json",
+        "mdo_report.html",
+        "mdo_constraints.csv",
+        "mdo_sensitivities.csv",
+        "mdo_pareto.csv",
+        "mdo_doe.csv",
+    ] {
+        let t = std::fs::read_to_string(out.join(f)).unwrap_or_else(|e| panic!("{f}: {e}"));
+        assert!(!t.is_empty(), "{f} is empty");
+        assert!(r["written"].as_array().unwrap().iter().any(|n| n == f));
+    }
+    let html = std::fs::read_to_string(out.join("mdo_report.html")).unwrap();
+    assert!(
+        html.contains(" lb")
+            && html.contains("Weight buildup")
+            && html.contains("Constraint analysis")
+    );
+    let _ = std::fs::remove_dir_all(out);
+}

@@ -5,7 +5,7 @@
 //! The device token is kept in this browser's localStorage (never in a project file). Content that the
 //! desktop encrypted cannot be opened here and is said so.
 use crate::controls::{self, FieldState, Kind};
-use crate::plat::web::{local_get, local_set, Inbox};
+use crate::plat::web::{local_get, local_set, session_get, session_set, Inbox};
 use crate::sync_web_core as core;
 use crate::theme;
 use eframe::egui::{self, RichText};
@@ -16,6 +16,8 @@ use wasm_bindgen_futures::JsFuture;
 const K_SERVER: &str = "avides.sync.server";
 const K_TOKEN: &str = "avides.sync.token";
 const K_ENCRYPT: &str = "avides.sync.encrypt";
+const K_REMEMBER: &str = "avides.sync.remember";
+const K_PASS: &str = "avides.sync.pass";
 
 enum Msg {
     Paired(String),
@@ -44,6 +46,10 @@ pub struct State {
     encrypt: bool,
     passphrase: String,
     show_pass: bool,
+    /// With the person's consent, keep the passphrase in this tab's sessionStorage (gone when the tab closes).
+    remember: bool,
+    /// What the running request is doing, shown next to the spinner.
+    busy_label: String,
 }
 
 impl Default for State {
@@ -61,8 +67,10 @@ impl Default for State {
             loaded_once: false,
             opened: None,
             encrypt: local_get(K_ENCRYPT).as_deref() == Some("1"),
-            passphrase: String::new(),
+            passphrase: session_get(K_PASS).unwrap_or_default(),
             show_pass: false,
+            remember: session_get(K_REMEMBER).as_deref() == Some("1"),
+            busy_label: String::new(),
         }
     }
 }
@@ -110,6 +118,48 @@ async fn http(method: &str, url: &str, token: Option<&str>, body: Option<String>
         Err(_) => String::new(),
     };
     (status, text)
+}
+
+/// Seal or open on the Web Worker (the page's `avidesCrypto`), so key derivation never freezes the UI.
+/// If the worker cannot run, fall back to doing it here (slower, blocks briefly).
+async fn crypto(op: &str, text: &str, pass: &str) -> Result<String, String> {
+    if let Some(out) = crypto_in_worker(op, text, pass).await {
+        return out;
+    }
+    if op == "seal" {
+        core::seal(text, pass)
+    } else {
+        core::unseal(text, pass)
+    }
+}
+
+async fn crypto_in_worker(op: &str, text: &str, pass: &str) -> Option<Result<String, String>> {
+    use wasm_bindgen::JsValue;
+    let win = web_sys::window()?;
+    let f: js_sys::Function = js_sys::Reflect::get(&win, &JsValue::from_str("avidesCrypto"))
+        .ok()?
+        .dyn_into()
+        .ok()?;
+    let promise: js_sys::Promise = f
+        .call3(
+            &JsValue::NULL,
+            &JsValue::from_str(op),
+            &JsValue::from_str(text),
+            &JsValue::from_str(pass),
+        )
+        .ok()?
+        .dyn_into()
+        .ok()?;
+    let reply = JsFuture::from(promise).await.ok()?.as_string()?;
+    let v: serde_json::Value = serde_json::from_str(&reply).ok()?;
+    if let Some(t) = v["ok"].as_str() {
+        Some(Ok(t.to_string()))
+    } else {
+        Some(Err(v["err"]
+            .as_str()
+            .unwrap_or("encryption failed")
+            .to_string()))
+    }
 }
 
 fn today() -> String {
@@ -182,13 +232,19 @@ fn open_item(st: &mut State, ctx: &egui::Context, item: &core::Item) {
     } else {
         String::new()
     };
+    if st.encrypt {
+        st.busy_label = "Opening, decrypting if needed…".into();
+    }
     run(st, ctx, async move {
         let (s, b) = http("GET", &url, Some(&tok), None).await;
         if s != 200 {
             return Msg::Failed(core::explain(s, &b));
         }
-        match core::parse_content(&b).and_then(|c| core::unseal(&c, &pass)) {
-            Ok(c) => Msg::Opened(name, c),
+        match core::parse_content(&b) {
+            Ok(c) => match crypto("open", &c, &pass).await {
+                Ok(c) => Msg::Opened(name, c),
+                Err(e) => Msg::Failed(e),
+            },
             Err(e) => Msg::Failed(e),
         }
     });
@@ -197,21 +253,29 @@ fn open_item(st: &mut State, ctx: &egui::Context, item: &core::Item) {
 /// Save the open project: update the server's project of the same name, or make a new one. If the server
 /// has moved on since the list was fetched, the browser's copy is saved beside it as a conflict copy.
 fn save(st: &mut State, ctx: &egui::Context, name: String, text: String) {
-    let text = if st.encrypt {
-        match core::seal(&text, &st.passphrase) {
-            Ok(t) => t,
-            Err(e) => {
-                st.note = Some((false, e));
-                return;
-            }
-        }
-    } else {
-        text
-    };
+    if st.encrypt && st.passphrase.is_empty() {
+        st.note = Some((
+            false,
+            "Type the passphrase first, or turn encryption off.".into(),
+        ));
+        return;
+    }
+    let (encrypt, pass) = (st.encrypt, st.passphrase.clone());
     let b = base(st);
     let tok = st.token.clone();
     let existing = st.items.iter().find(|i| i.name == name).cloned();
+    if encrypt {
+        st.busy_label = "Encrypting…".into();
+    }
     run(st, ctx, async move {
+        let text = if encrypt {
+            match crypto("seal", &text, &pass).await {
+                Ok(t) => t,
+                Err(e) => return Msg::Failed(e),
+            }
+        } else {
+            text
+        };
         let put = |id: String, nm: String, base_rev: Option<u64>, content: String| {
             let (url, tok) = (format!("{b}/v1/items/{id}"), tok.clone());
             async move {
@@ -260,6 +324,7 @@ pub fn show(
     let msgs: Vec<Msg> = st.mailbox.lock().unwrap().drain(..).collect();
     for m in msgs {
         st.busy = false;
+        st.busy_label.clear();
         match m {
             Msg::Paired(t) => {
                 st.token = t;
@@ -381,6 +446,9 @@ fn page(
                 ui.spinner();
             }
         });
+        if st.busy && !st.busy_label.is_empty() {
+            ui.label(RichText::new(&st.busy_label).color(p.dim));
+        }
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             if controls::switch(ui, &mut st.encrypt).changed() {
@@ -407,8 +475,20 @@ fn page(
                     st.show_pass = !st.show_pass;
                 }
             });
+            let mut changed = false;
+            ui.horizontal(|ui| {
+                changed |= controls::switch(ui, &mut st.remember).changed();
+                ui.label("Remember for this tab")
+                    .on_hover_text("Keeps the passphrase in this tab's session storage so a reload does not ask again. It is erased when the tab is closed and never leaves this browser.");
+            });
+            if changed
+                || (st.remember && session_get(K_PASS).as_deref() != Some(st.passphrase.as_str()))
+            {
+                session_set(K_REMEMBER, if st.remember { "1" } else { "" });
+                session_set(K_PASS, if st.remember { &st.passphrase } else { "" });
+            }
             ui.label(
-                RichText::new("Not saved anywhere: type it again after reloading the page. Lose it and encrypted projects cannot be recovered. Opening and saving take a moment (key derivation).")
+                RichText::new("Not saved anywhere unless you turn on \"Remember for this tab\": otherwise type it again after reloading the page. Lose it and encrypted projects cannot be recovered. Opening and saving take a moment (key derivation, done in the background).")
                     .small()
                     .color(p.dim),
             );

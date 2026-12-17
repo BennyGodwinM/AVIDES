@@ -1,0 +1,14 @@
+[package]
+name = "acd-crypto-wasm"
+description = "Browser Web Worker module: sync encryption (Argon2id + XChaCha20-Poly1305) off the UI thread"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+acd-sync = { path = "../acd-sync" }
+wasm-bindgen = "0.2"
+serde_json.workspace = true

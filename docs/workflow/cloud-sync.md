@@ -49,7 +49,7 @@ removes it.
 encrypts every save and decrypts what it opens with the same format and passphrase as the desktop app
 (Argon2id + XChaCha20-Poly1305, done in the page itself, so the server only ever sees ciphertext). Opening an
 encrypted project without the passphrase, or with a wrong one, changes nothing and says so. The passphrase is
-never stored; type it again after reloading the page. Key derivation takes a moment on each open and save.
+never stored unless you switch on **Remember for this tab**, which keeps it in the tab's session storage until the tab is closed (a reload does not ask again). Key derivation runs in a background Web Worker, so the page stays responsive while it works and shows "Opening, decrypting if needed…" or "Encrypting…".
 A desktop folder that syncs encrypted refuses plain items from the server, so keep the switch the same on
 every device.
 
