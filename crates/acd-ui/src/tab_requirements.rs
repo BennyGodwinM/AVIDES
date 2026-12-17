@@ -571,7 +571,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Option<String> {
                 ui.add(
                     egui::Label::new(
                         RichText::new(
-                            "The specification fixes how each case is defined (50 ft obstacle, 1.10 Vs liftoff, rate of climb at the ceilings, braking friction). You supply the magnitudes. Switch a case on, enter its numbers and add the cases to the project; a case with the same name is replaced.",
+                            "The specification fixes how each case is defined (50 ft obstacle, 1.10 Vs liftoff, rate of climb at the ceilings, braking friction). You supply the magnitudes. Switch a case on, enter its numbers and add the cases to the project; existing takeoff and landing cases are replaced; other cases are replaced only if they have the same name.",
                         )
                         .weak(),
                     )
