@@ -77,6 +77,31 @@ enum SyncCmd {
     Pull(Common),
     /// Upload local changes (edits, deletions, new files). Nothing on the server is overwritten silently.
     Push(Common),
+    /// Trade a one-time pairing code for this device's own token (no SQL, no hand-made tokens).
+    Pair(PairArgs),
+    /// Show a one-time code (valid a few minutes) that adds another device. Needs a paired device.
+    Invite(InviteArgs),
+}
+
+#[derive(Args, Clone)]
+pub struct PairArgs {
+    /// Server base URL; defaults to the hosted AVIDES server.
+    #[arg(long)]
+    server: Option<String>,
+    /// The code shown by `acd sync invite` or the Sync window on a paired device, for example ABCD-2345.
+    #[arg(long)]
+    code: String,
+    /// Name of this device (stored with its token so it can be recognised and revoked).
+    #[arg(long, default_value = "acd-cli")]
+    device: String,
+}
+
+#[derive(Args, Clone)]
+pub struct InviteArgs {
+    #[arg(long)]
+    server: Option<String>,
+    #[arg(long)]
+    token: Option<String>,
 }
 
 #[cfg(not(feature = "sync"))]
@@ -87,11 +112,42 @@ pub fn run(_a: SyncArgs) -> Result<(), String> {
 #[cfg(feature = "sync")]
 pub fn run(a: SyncArgs) -> Result<(), String> {
     use acd_sync::http::HttpTransport;
+    use acd_sync::http::DEFAULT_SERVER_URL;
     use acd_sync::{Outcome, Workspace};
+    match &a.cmd {
+        SyncCmd::Pair(p) => {
+            let server = p.server.as_deref().unwrap_or(DEFAULT_SERVER_URL);
+            let got = acd_sync::http::pair_claim(server, &p.code, &p.device)
+                .map_err(|e| e.to_string())?;
+            println!("Paired. This device's token id is {}.", got.token_id);
+            println!("Keep this token private; set it for later commands:");
+            println!("ACD_SYNC_TOKEN={}", got.token);
+            return Ok(());
+        }
+        SyncCmd::Invite(i) => {
+            let server = i.server.as_deref().unwrap_or(DEFAULT_SERVER_URL);
+            let token = i
+                .token
+                .clone()
+                .or_else(|| std::env::var("ACD_SYNC_TOKEN").ok())
+                .ok_or("no token: pass --token or set ACD_SYNC_TOKEN")?;
+            let inv = HttpTransport::new(server, &token)
+                .pair_start()
+                .map_err(|e| e.to_string())?;
+            println!(
+                "Pairing code: {} (one use, expires in {} minutes)",
+                inv.code,
+                inv.expires_in_secs / 60
+            );
+            return Ok(());
+        }
+        _ => {}
+    }
     let (common, which) = match &a.cmd {
         SyncCmd::Status(c) => (c.clone(), 0),
         SyncCmd::Pull(c) => (c.clone(), 1),
         SyncCmd::Push(c) => (c.clone(), 2),
+        SyncCmd::Pair(_) | SyncCmd::Invite(_) => unreachable!("handled above"),
     };
     let token = common
         .token

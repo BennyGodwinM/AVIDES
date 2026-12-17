@@ -14,14 +14,20 @@ Sign-in by email is not built.
 
 ## Hosted option: Supabase (free tier)
 
-Instead of running `acd-sync-server`, the same protocol can run on a free Supabase project: a Postgres table
-plus one Edge Function (`supabase/functions/sync`, schema in `supabase/migrations`). Point the Server URL at
-`https://<project-ref>.supabase.co/functions/v1/sync` and use a device token as before. Tokens are stored as
-SHA-256 hashes in the `sync_tokens` table; add one with
-`insert into sync_tokens(id,label,sha256) values ('abcd1234','laptop', encode(digest('avs_<your token>','sha256'),'hex'))`
-(generate the token yourself, for example `avs_` plus 64 random hex characters; never commit it).
-Everything is private: row level security is on with no public policy, and only the Edge Function (service
-role) touches the data.
+Instead of running `acd-sync-server`, the same protocol can run on a free Supabase project: a Postgres schema
+plus one Edge Function (`supabase/functions/sync`, schema in `supabase/migrations`). The Sync window opens with
+this hosted server already filled in, so there is no address or token to type.
+
+**Adding a device (pairing).** On a device that already syncs, press **Add another device** in the Sync window
+(or run `acd sync invite`): it shows a one-time code such as `ABCD-2345`, valid for ten minutes. On the new
+device open the Sync window, type the code and press **Pair this device** (or run
+`acd sync pair --code ABCD-2345`). The new device gets its own token, kept only on that device, so you never
+copy a token by hand. A code works once; ten wrong codes in ten minutes lock pairing for ten minutes.
+The very first device needs one code minted by the server's owner (`select sync_pair_start(60);` in the
+Supabase SQL editor); after that, everything is done from the app.
+
+Under the hood the Edge Function stores only SHA-256 hashes of tokens and codes, row level security is on with
+no public policy, and only the Edge Function (service role) touches the data.
 
 Free tier limits (Supabase docs, December 2026): 500 MB database (read-only beyond that), 5 GB egress a
 month, 500,000 Edge Function calls a month, two active free projects per account. A project file is tens of

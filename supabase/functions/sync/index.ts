@@ -8,8 +8,15 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
   auth: { persistSession: false },
 });
 
+// CORS so the browser build (a different origin) can call this endpoint with fetch.
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, content-type",
+  "Access-Control-Allow-Methods": "GET, PUT, POST, DELETE, OPTIONS",
+  "Access-Control-Max-Age": "86400",
+};
 const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...cors } });
 
 async function rpc(fn: string, args: Record<string, unknown>) {
   const { data, error } = await db.rpc(fn, args);
@@ -18,6 +25,14 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 }
 
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  const pathname = new URL(req.url).pathname;
+  // Pairing: claiming a code needs no token (the code is the credential: one-time, 10 minutes, rate limited).
+  if (pathname.endsWith("/v1/pair/claim") && req.method === "POST") {
+    let b: { code?: string; label?: string };
+    try { b = await req.json(); } catch { return json(400, { error: "bad body" }); }
+    return rpc("sync_pair_claim", { p_code: String(b.code ?? ""), p_label: String(b.label ?? "") });
+  }
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   if (!token) return json(401, { error: "missing or unknown device token" });
@@ -56,6 +71,7 @@ Deno.serve(async (req) => {
     }
     return json(405, { error: "method not allowed" });
   }
+  if (path === "/v1/pair/start" && m === "POST") return rpc("sync_pair_start", { p_minutes: 10 });
   if (path === "/v1/auth/device") return json(501, { error: "device sign-in is not implemented; ask the owner for a token" });
   return json(404, { error: "unknown path" });
 });
