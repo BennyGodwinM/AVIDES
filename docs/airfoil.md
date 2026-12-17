@@ -169,7 +169,7 @@ The design runs on a background thread (a few seconds). The window shows the sta
 start and design numbers, a table of every constraint with its limit and whether the start and the design
 meet it (a violated start is amber, a violated design is red), the stated accuracy of the model, and
 **Export .dat** (Selig coordinates; desktop: a file path field, Windows and macOS a save dialog; browser: a
-download). Successive constraint release (`--scr`) is only in the command line. The in-app help topic is
+download). The **Successive constraint release** switch (steps 3, 5, 8 or 12; the command line's `--scr`) sweeps the moment floor from 0 toward the chosen floor and adds a table of every floor tried; the sweep stops when `cd~` stops falling, so the design can end with a floor above the one you typed. The in-app help topic is
 "Airfoil design (screening model)".
 
 ## Not included (first slice)
