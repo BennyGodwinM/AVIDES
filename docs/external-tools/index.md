@@ -84,7 +84,9 @@ chord_elements = 24
 # macOS: path = "/opt/homebrew/bin/SU2_CFD", helper_path = "/opt/homebrew/bin/gmsh"
 ```
 
-Limits: wing only (no fuselage, tail, nacelles), inviscid Euler (no boundary layer, so friction is estimated), and the first version has not been run against a real SU2 build in the project's test environment.
+Limits: wing only (no fuselage, tail, nacelles) and inviscid Euler (no boundary layer, so friction is estimated).
+
+**Verified against a real SU2 8.1 and Gmsh 4.15 run (December 2026), and what it showed.** The default mesh (`chord_elements = 16`, about 70 000 tetrahedra, 2 minutes for three angles on one core, 0.3 GB of memory) converges (density residual about 10^-3 to 10^-4 in 150 iterations) but gives a **negative** zero-lift drag (CD about -0.10) and a fitted Oswald efficiency of 0.15. An independent integration of the surface pressures confirmed the solver's force, and a 2D foil test found the cause: the round leading edge is far smaller than the surface cells, so total pressure is lost just ahead of the nose and the wing is pushed forward. Roe, JST, first order, no limiter, a lower CFL, a larger far field and a 1.3 million cell mesh (7 s per iteration, 2.5 GB) all left the error at -0.06 to -0.10. In 2D the error only fell to about -0.002 when the nose cells were about 0.2 % of the chord, which in 3D means several million cells (more than 15 GB to mesh), so it is out of reach on a desktop. For that reason the tool now checks every fitted polar: a negative CD0 or an Oswald efficiency outside 0.4 to 1.3 marks the run as rejected (`polar_rejected`), the Tools tab and `acd tools run` do not produce an `[aero_cfd]` block, and the raw numbers are kept as `cd0_raw`, `k1_raw` and `cl_alpha_per_deg`. Sizing then keeps its `[aero]` or `[aero_buildup]` drag. Treat a passing polar as a screening estimate and compare it with `[aero_buildup]` before relying on it.
 
 ### Using the CFD polar for sizing
 

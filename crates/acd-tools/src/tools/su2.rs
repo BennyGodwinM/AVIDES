@@ -566,25 +566,54 @@ fn parse_polar(dir: &Path, m: &AircraftModel, cfd: &CfdOptions) -> Result<ToolRe
     match fit_polar(&pts) {
         Some((cd0_p, k, cla, cl0)) => {
             r.extra.insert("cd0_pressure".into(), cd0_p);
-            r.extra.insert("k1".into(), k);
             r.extra.insert("cl_alpha_per_deg".into(), cla);
             r.extra.insert("cl_at_alpha0".into(), cl0);
-            if cd0_p.is_finite() && k > 0.0 && m.aspect_ratio > 0.0 {
-                r.extra.insert(
-                    "oswald_e".into(),
-                    1.0 / (std::f64::consts::PI * m.aspect_ratio * k),
-                );
-            }
+            let e = if cd0_p.is_finite() && k > 0.0 && m.aspect_ratio > 0.0 {
+                let e = 1.0 / (std::f64::consts::PI * m.aspect_ratio * k);
+                r.extra.insert("oswald_e".into(), e);
+                Some(e)
+            } else {
+                None
+            };
             let fr = if cfd.add_friction {
                 friction_cd0(m, mach_n)
             } else {
                 0.0
             };
             r.extra.insert("cd0_friction_estimate".into(), fr);
-            r.extra.insert("cd0".into(), cd0_p + fr);
-            r.notes.push(
-                "CD0 = Euler pressure drag at zero lift (includes numerical dissipation) plus an estimated wing skin friction; k1 is the fitted induced-drag factor of the CFD polar".into(),
-            );
+            // A closed body in steady Euler flow has no drag at zero lift; a real run on a coarse
+            // mesh showed that unresolved leading-edge cells lose total pressure ahead of the nose
+            // and give negative drag (CD0 = -0.10, e = 0.15 for a light-aircraft wing). Such a
+            // polar must never reach the sizing, so the usable `cd0` and `k1` keys are only
+            // written when the fit passes basic physical checks.
+            let mut why = vec![];
+            if !cd0_p.is_finite() || cd0_p < -0.0005 {
+                why.push(format!(
+                    "the zero-lift pressure drag is negative ({cd0_p:.4}); an Euler solution cannot have thrust"
+                ));
+            }
+            match e {
+                Some(e) if (0.4..=1.3).contains(&e) => {}
+                Some(e) => why.push(format!(
+                    "the fitted Oswald efficiency e = {e:.2} is outside 0.4 to 1.3"
+                )),
+                None => why.push("the fitted k1 is not positive".into()),
+            }
+            if why.is_empty() {
+                r.extra.insert("k1".into(), k);
+                r.extra.insert("cd0".into(), cd0_p + fr);
+                r.notes.push(
+                    "CD0 = Euler pressure drag at zero lift (includes numerical dissipation) plus an estimated wing skin friction; k1 is the fitted induced-drag factor of the CFD polar".into(),
+                );
+            } else {
+                r.extra.insert("k1_raw".into(), k);
+                r.extra.insert("cd0_raw".into(), cd0_p + fr);
+                r.extra.insert("polar_rejected".into(), 1.0);
+                r.notes.push(format!(
+                    "CFD polar NOT used: {}. The mesh is too coarse at the leading edge for an Euler drag (nose cells need to be about 0.2 % of the chord, which a desktop run cannot afford). The lift slope and the raw values are kept as cl_alpha_per_deg, cd0_raw and k1_raw, but no [aero_cfd] block is produced; keep the [aero_buildup] drag, or refine the mesh with [tools.cfd] chord_elements and check again",
+                    why.join("; ")
+                ));
+            }
         }
         None => r.notes.push(
             "fewer than 2 usable angles of attack, so no polar was fitted; CL and CD are the last point".into(),
@@ -652,6 +681,63 @@ mod tests {
             .any(|(n, t)| n == GEO && t.contains("ThruSections")));
         let cfg = &d.files.iter().find(|(n, _)| n.ends_with(".cfg")).unwrap().1;
         assert!(cfg.contains("MARKER_EULER= ( wing )") && cfg.contains("REF_AREA= 8.0"));
+    }
+
+    /// Writes SU2-style history files for the three default-ish angles and returns the parse.
+    fn parse_with(points: &[(f64, f64, f64)]) -> ToolResult {
+        let dir = std::env::temp_dir().join(format!(
+            "acd-su2-gate-{}-{}",
+            std::process::id(),
+            points[0].2.to_bits()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfd = CfdOptions {
+            alphas_deg: points.iter().map(|p| p.0).collect(),
+            ..Default::default()
+        };
+        for (a, cl, cd) in points {
+            let csv = format!(
+                "\"Inner_Iter\",\"rms[Rho]\",\"CL\",\"CD\"\n0,-1.0,0.0,0.0\n1,-6.5,{cl},{cd}\n"
+            );
+            std::fs::write(dir.join(format!("history_{}.csv", alpha_tag(*a))), csv).unwrap();
+        }
+        let m = crate::model::tests::sample();
+        let r = parse_polar(&dir, &m, &cfd).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        r
+    }
+
+    #[test]
+    fn negative_euler_drag_polar_is_rejected() {
+        // Values from the first real SU2 8.1 run of the light-aircraft wing on a coarse mesh:
+        // CD0 = -0.108 and k1 = 0.27, i.e. spurious thrust from the unresolved nose.
+        let r = parse_with(&[
+            (0.0, -0.012029, -0.107967),
+            (2.0, 0.115524, -0.103886),
+            (4.0, 0.247552, -0.090462),
+        ]);
+        assert_eq!(r.extra.get("polar_rejected"), Some(&1.0));
+        assert!(!r.extra.contains_key("cd0") && !r.extra.contains_key("k1"));
+        assert!(r.extra.contains_key("cl_alpha_per_deg") && r.extra.contains_key("cd0_raw"));
+        assert!(r.notes.iter().any(|n| n.contains("NOT used")));
+    }
+
+    #[test]
+    fn plausible_polar_is_accepted() {
+        let m = crate::model::tests::sample();
+        let k = 1.0 / (std::f64::consts::PI * m.aspect_ratio * 0.85);
+        let pts: Vec<(f64, f64, f64)> = [0.0, 2.0, 4.0]
+            .iter()
+            .map(|&a| {
+                let cl = 0.09 * a;
+                (a, cl, 0.002 + k * cl * cl)
+            })
+            .collect();
+        let r = parse_with(&pts);
+        assert!(!r.extra.contains_key("polar_rejected"));
+        let cd0 = r.extra["cd0"];
+        assert!(cd0 > 0.0 && (r.extra["k1"] - k).abs() < 1e-9, "{cd0}");
+        assert!((r.extra["oswald_e"] - 0.85).abs() < 1e-9);
     }
 
     #[test]
