@@ -55,6 +55,8 @@ wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlCanvasElement", "Storage", "Navigator", "Request", "RequestInit", "RequestMode", "Response", "Headers"] }
 js-sys = "0.3"
+# Opens and seals encrypted projects in the browser (pure Rust: Argon2id + XChaCha20-Poly1305).
+acd-sync = { path = "../acd-sync" }
 rfd = "0.15"
 
 # Desktop renderer (OpenGL). iOS has no glutin backend, so it uses wgpu via the `touch` feature.

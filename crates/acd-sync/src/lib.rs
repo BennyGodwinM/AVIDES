@@ -12,6 +12,7 @@
 pub mod crypto;
 pub mod engine;
 pub mod model;
+mod rand;
 pub mod settings;
 pub mod transport;
 
