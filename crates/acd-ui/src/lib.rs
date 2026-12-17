@@ -1828,6 +1828,9 @@ impl eframe::App for App {
                     // Then after a design run (hold here until the worker has finished).
                     if !self.airfoil.has_result() {
                         if !self.airfoil.is_running() {
+                            // ACD_UI_AIRFOIL_SCR=1: screenshot the sweep (docs, QA)
+                            self.airfoil.form.scr =
+                                std::env::var_os("ACD_UI_AIRFOIL_SCR").is_some();
                             self.airfoil.start(ctx);
                         }
                         *n = ((Tab::shown().len() + 2) * 8) as u32;
