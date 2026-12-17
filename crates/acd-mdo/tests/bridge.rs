@@ -1179,11 +1179,6 @@ fn native_doe_inside_parametric_matches_openmdao() {
 /// the statistical weight coefficients; and the elasticities agree.
 #[test]
 fn native_sensitivities_cover_derived_parameters() {
-/// Geometry design variables move the stall limit (sweep changes CLmax), so the W/S upper bound
-/// must not be frozen at the starting planform's cap: native reaches OpenMDAO's optimum on a
-/// light aircraft whose optimum sweeps to the lower bound.
-#[test]
-fn native_geometry_variables_reach_openmdao_optimum_on_light_aircraft() {
     if !engine_available() {
         return;
     }
@@ -1231,6 +1226,20 @@ fn native_geometry_variables_reach_openmdao_optimum_on_light_aircraft() {
             assert!(
                 (a - b).abs() <= 0.02 * a.abs().max(b.abs()).max(0.05),
                 "{name} {k}: OpenMDAO {a} vs native {b}"
+            );
+        }
+    }
+}
+
+/// Geometry design variables move the stall limit (sweep changes CLmax), so the W/S upper bound
+/// must not be frozen at the starting planform's cap: native reaches OpenMDAO's optimum on a
+/// light aircraft whose optimum sweeps to the lower bound.
+#[test]
+fn native_geometry_variables_reach_openmdao_optimum_on_light_aircraft() {
+    if !engine_available() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     for method in ["raymer", "nicolai"] {
         let text = format!(
             "method = \"{method}\"\n{}",
