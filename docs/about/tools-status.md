@@ -7,7 +7,7 @@ Each tool has a timeout (`timeout_s`, default 600 s) and can be cancelled; a fai
 | Tool | Windows installer | You install it | Licence note | Maturity |
 |---|---|---|---|---|
 | SU2, Gmsh | Bundled (optional feature) | Or point to your own | Each program's licence file sits beside its executable | Partly verified |
-| OpenFOAM (ESI), Gmsh | No | Yes (ESI `openfoam2512` package or your own build; Gmsh as for SU2) | GPL-3 (ESI OpenFOAM-v2512, package `copyright`); separate program, not redistributed | Partly verified (real runs on class_light; optional snappyHexMesh prism layers cut the wing y+ from 3268 to 313 on average; screening only) |
+| OpenFOAM (ESI), Gmsh | No | Yes (ESI `openfoam2512` package or your own build; Gmsh as for SU2) | GPL-3 (ESI OpenFOAM-v2512, package `copyright`); separate program, not redistributed | Partly verified (real runs on class_light; optional snappyHexMesh prism layers give a median wing y+ of 14 to 42; against NASA TMR NACA 0012 at Re 6e6 the drag is 63 % too high, so screening only) |
 | AVL, XFOIL | Bundled | Or point to your own | GPL v2 or later; sources are linked in `THIRD-PARTY-AVL-XFOIL.txt` | Verified against real runs |
 | OpenVSP | No | Yes | Own licence (NASA Open Source); not redistributed | Partly verified (script not run against the program) |
 | NASA Aviary | No | Yes (`pip install aviary`; turboprops also need pyOptSparse with IPOPT, see the [Aviary section](../external-tools/index.md)) | Apache-2.0 (aviary 1.0.1); not redistributed | Partly verified: jet converged once against Aviary 1.0.1; propeller projects run end to end on Aviary's shipped turboprop freighter, but the shipped mission converges only near its own design point and the shipped example project did not converge |

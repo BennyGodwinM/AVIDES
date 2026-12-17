@@ -791,11 +791,22 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
                 ui.spinner();
             }
         });
+        if matches!(id, ToolId::Su2 | ToolId::Openfoam) {
+            cfd_options(state, ui, id);
+        }
         if id == ToolId::Openfoam {
-            for line in [
-                "Screening only: steady RANS on the Gmsh tetrahedral mesh, which has no boundary layer.",
-                "Check the reported wing y+. Needs OpenFOAM (ESI, GPL-3, separate program) and Gmsh.",
-            ] {
+            let lines: [&str; 2] = if state.settings.cfd.boundary_layer {
+                [
+                    "Screening: steady RANS with snappyHexMesh prism layers on the full wing; edges and tip get few layers.",
+                    "Check the reported median y+ and layer coverage. Needs OpenFOAM (ESI, GPL-3, separate program) and Gmsh.",
+                ]
+            } else {
+                [
+                    "Screening only: steady RANS on the Gmsh tetrahedral mesh, which has no boundary layer.",
+                    "Turn on prism layers above for a controlled y+. Needs OpenFOAM (ESI, GPL-3, separate program) and Gmsh.",
+                ]
+            };
+            for line in lines {
                 ui.label(RichText::new(line).small().color(AMBER));
             }
         }
@@ -923,6 +934,60 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
                 }
             });
         }
+    });
+}
+
+/// Mesh and solver options of the CFD tools (`[tools.cfd]`): shared by SU2 and OpenFOAM, plus the
+/// OpenFOAM prism-layer settings.
+fn cfd_options(state: &mut State, ui: &mut egui::Ui, id: ToolId) {
+    let running = state.jobs[index(id)].running();
+    ui.add_enabled_ui(!running, |ui| {
+        egui::CollapsingHeader::new("Mesh and solver options")
+            .default_open(id == ToolId::Openfoam)
+            .id_salt(("cfd_opts", id.name()))
+            .show(ui, |ui| {
+                let c = &mut state.settings.cfd;
+                egui::Grid::new(("cfd_grid", id.name()))
+                    .num_columns(2)
+                    .spacing([8.0, 5.0])
+                    .show(ui, |ui| {
+                        ui.label("Iterations per angle");
+                        ui.add(egui::DragValue::new(&mut c.iterations).speed(10.0).range(1..=20000))
+                            .on_hover_text("Solver iteration limit; a few hundred are needed away from zero angle of attack");
+                        ui.end_row();
+                        ui.label("Chord elements");
+                        ui.add(egui::DragValue::new(&mut c.chord_elements).range(6..=400))
+                            .on_hover_text("Surface elements along the mean chord (mesh fineness); the layered OpenFOAM mesh rounds this to a power-of-two refinement level");
+                        ui.end_row();
+                        ui.label("Farfield (chords)");
+                        ui.add(egui::DragValue::new(&mut c.farfield_chords).speed(0.5).range(2.0..=100.0));
+                        ui.end_row();
+                        if id == ToolId::Openfoam {
+                            ui.label("Prism layers");
+                            ui.checkbox(&mut c.boundary_layer, "snappyHexMesh layers on the full wing")
+                                .on_hover_text("Off: Gmsh tetrahedra on a half wing, y+ is whatever the mesh gives. On: a hex-dominant mesh whose first cell is sized for the target y+");
+                            ui.end_row();
+                            ui.add_enabled_ui(c.boundary_layer, |ui| {
+                                ui.label("Target wall y+");
+                            });
+                            ui.add_enabled(
+                                c.boundary_layer,
+                                egui::DragValue::new(&mut c.target_y_plus).speed(1.0).range(0.5..=300.0),
+                            )
+                            .on_hover_text("30 suits wall functions; about 1 resolves the wall but needs many more layers");
+                            ui.end_row();
+                            ui.add_enabled_ui(c.boundary_layer, |ui| {
+                                ui.label("Edge refinement levels");
+                            });
+                            ui.add_enabled(
+                                c.boundary_layer,
+                                egui::DragValue::new(&mut c.curvature_levels).range(0..=4),
+                            )
+                            .on_hover_text("Extra halvings of the cell size on the leading edge and feature edges; each level multiplies the cell count");
+                            ui.end_row();
+                        }
+                    });
+            });
     });
 }
 
@@ -1064,6 +1129,34 @@ mod tests {
             Some(std::path::Path::new("/opt/mbdyn"))
         );
         assert!(t.dust.path.is_none());
+    }
+
+    #[test]
+    fn cfd_options_reach_the_openfoam_deck() {
+        let mut s = State::default();
+        s.settings.cfd.boundary_layer = true;
+        s.settings.cfd.target_y_plus = 60.0;
+        s.settings.cfd.curvature_levels = 3;
+        let t = s.settings_with_paths();
+        let m = AircraftModel::new(
+            "ui",
+            16.0,
+            1100.0,
+            &acd_tools::settings::ModelInputs::default(),
+        )
+        .unwrap();
+        let d = tool_for(ToolId::Openfoam)
+            .build_deck_with(&m, t.config(ToolId::Openfoam), &t.cfd)
+            .unwrap();
+        assert!(d.files.iter().any(|(n, _)| n == "wing_stl.geo"));
+        // Egui draws the option block without panicking, enabled and while a job runs.
+        let ctx = egui::Context::default();
+        for _ in 0..2 {
+            let _ = ctx.run(egui::RawInput::default(), |c| {
+                egui::CentralPanel::default()
+                    .show(c, |ui| cfd_options(&mut s, ui, ToolId::Openfoam));
+            });
+        }
     }
 
     #[test]
