@@ -8,7 +8,7 @@
   <a href="https://bennygodwinm.github.io/AVIDES/"><img alt="User guide" src="https://img.shields.io/badge/user%20guide-online-2b6cb0"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green"></a>
   <img alt="Rust" src="https://img.shields.io/badge/built%20with-Rust-b7410e">
-  <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20(in%20progress)-555">
+  <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Web%20(macOS%20and%20iPad%20in%20v1.1)-555">
 </p>
 
 # AVIDES: Air Vehicle Integrated DEsign Synthesis
@@ -31,7 +31,7 @@ one engine, and bundles a Python/OpenMDAO engine for gradient-based optimization
 
 ![Constraint diagram with the minimum-weight design point](docs/images/diagram.png)
 
-> **Status:** active development toward v1.0. See [`CHANGELOG.md`](CHANGELOG.md) for what each release
+> **Status:** active development toward v1.0, which covers the Windows app and the browser version. The Mac and iPad apps follow in v1.1. See [`CHANGELOG.md`](CHANGELOG.md) for what each release
 > contains and the [roadmap](#roadmap-and-releases) for what is next. Features marked *partly verified* in the
 > user guide are built from the published method but not yet checked against an independent reference.
 >
@@ -58,7 +58,7 @@ one engine, and bundles a Python/OpenMDAO engine for gradient-based optimization
 
 ## Project status and schedule
 
-Target: **v1.0.0 on 31 January 2027**, with v0.6.0 (external tools, CFD and rotorcraft) due 27 December, v0.7.0 on
+Target: **v1.0.0 on 31 January 2027** (Windows app and browser version; Mac and iPad move to v1.1), with v0.6.0 (external tools, CFD and rotorcraft) due 27 December, v0.7.0 on
 3 January, v0.8.0 on 17 January and v0.9.0 on 29 January. The block below is regenerated every hour from the
 GitHub milestones and releases, using the same progress numbers as the Gantt page (v0.6.0 is the average of the build tracks;
 v0.7.0 to v0.9.0 are the queued work waves, which start on 21 December); the full Gantt chart is on the

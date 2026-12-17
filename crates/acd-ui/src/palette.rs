@@ -8,6 +8,7 @@ pub enum Action {
     Goto(usize),
     Optimize,
     ToggleSidebar,
+    ToggleInspector,
     Guide,
     Accessibility,
     Sync,
@@ -47,6 +48,11 @@ pub fn show(ctx: &egui::Context, st: &mut Option<State>, tabs: &[&str]) -> Optio
     }
     entries.push(("Run optimizer".into(), "Action", Action::Optimize));
     entries.push(("Show or hide sidebar".into(), "View", Action::ToggleSidebar));
+    entries.push((
+        "Show or hide inspector".into(),
+        "View",
+        Action::ToggleInspector,
+    ));
     entries.push(("Open the guide".into(), "Help", Action::Guide));
     entries.push((
         "Accessibility settings".into(),

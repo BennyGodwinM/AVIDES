@@ -204,7 +204,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
 
     ui.columns(2, |cols| {
         let ui = &mut cols[0];
-        ui.label(RichText::new("Formats").strong());
+        crate::theme::card(ui, "Formats", |ui| {
         ui.checkbox(&mut state.sel.pdf_summary, "PDF summary (one page)");
         ui.checkbox(&mut state.sel.pdf_full, "PDF full buildup");
         ui.checkbox(&mut state.sel.xlsx, "Excel workbook");
@@ -213,17 +213,19 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         ui.checkbox(&mut state.sel.csv, "CSV (curve and surface)");
         ui.checkbox(&mut state.sel.full, "Full engineering design report (HTML, PDF, LaTeX, Excel data)")
             .on_hover_text("NASA-style conceptual design report: requirements, mission, constraint derivations, sizing, aero, propulsion, weights, stability, performance, loads, geometry, cost, MDO, trades, risk, references and appendices.");
-        ui.add_space(6.0);
-        ui.label(RichText::new("Output folder").strong());
-        ui.add(
-            egui::TextEdit::singleline(&mut state.dir).desired_width(ui.available_width() - 90.0),
-        );
+        });
+        ui.add_space(10.0);
+        crate::theme::card(ui, "Output", |ui| {
+        ui.horizontal(|ui| {
+            let w = ui.available_width() - 100.0;
+            crate::controls::text_field(ui, &mut state.dir, w, crate::controls::FieldState::Normal);
         #[cfg(any(windows, target_os = "macos"))]
         if ui.button("Browse…").clicked() {
             if let Some(p) = rfd::FileDialog::new().pick_folder() {
                 state.dir = p.display().to_string();
             }
         }
+        });
         ui.add_space(6.0);
         match &pareto {
             Some(p) => ui.label(format!(
@@ -238,7 +240,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         ui.horizontal(|ui| {
             let ok = state.sel.any() && !state.dir.trim().is_empty() && !busy;
             if ui
-                .add_enabled(ok, egui::Button::new("Write reports"))
+                .add_enabled(ok, egui::Button::new(RichText::new("Write reports").strong()))
                 .clicked()
             {
                 let (tx, rx) = mpsc::channel();
@@ -301,12 +303,13 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             }
             None => {}
         }
+        });
 
         crate::touch::companion_note(ui);
 
         // Live preview.
         let ui = &mut cols[1];
-        ui.label(RichText::new("Preview of headline numbers").strong());
+        crate::theme::card(ui, "Preview of headline numbers", |ui| {
         ui.label(format!(
             "{} ({}, {})",
             ctx.project.name,
@@ -359,6 +362,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                     });
             }
         }
+        });
     });
 }
 
