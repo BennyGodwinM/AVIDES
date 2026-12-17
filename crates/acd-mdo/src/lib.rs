@@ -251,12 +251,9 @@ pub fn run(
     let (native, note) = choose_engine(project, &mut options)?;
     if native {
         let mut result = native::run_native(project, &options, None)?;
+        let u = native_units(project, units);
+        result["summary_text"] = outputs::summary(&result, &project.name, u).into();
         if let Some(dir) = out {
-            let u = match units {
-                Some("imperial") => acd_core::units::UnitSystem::Imperial,
-                Some(_) => acd_core::units::UnitSystem::Si,
-                None => project.units,
-            };
             let names = outputs::write(&result, &project.name, u, dir)
                 .map_err(|e| MdoError::Output(format!("could not write {}: {e}", dir.display())))?;
             result["written"] = serde_json::json!(names);
@@ -264,6 +261,15 @@ pub fn run(
         return Ok(result);
     }
     run_python(project, options, reference, out, units, cfg).map(|v| with_note(v, note))
+}
+
+/// Display units of a native run: the `units` argument, else the project's own setting.
+pub(crate) fn native_units(project: &Project, units: Option<&str>) -> acd_core::units::UnitSystem {
+    match units {
+        Some("imperial") => acd_core::units::UnitSystem::Imperial,
+        Some(_) => acd_core::units::UnitSystem::Si,
+        None => project.units,
+    }
 }
 
 fn run_python(

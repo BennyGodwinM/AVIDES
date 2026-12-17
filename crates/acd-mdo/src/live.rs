@@ -113,7 +113,9 @@ pub fn run_live(
             });
             !cancel.load(Ordering::Relaxed)
         };
-        let r = crate::native::run_native(project, &options, Some(&mut cb))?;
+        let mut r = crate::native::run_native(project, &options, Some(&mut cb))?;
+        r["summary_text"] =
+            crate::outputs::summary(&r, &project.name, crate::native_units(project, units)).into();
         let d = &r["design"];
         on_event(Progress::Design {
             ws: d["ws"].as_f64().unwrap_or(0.0),
