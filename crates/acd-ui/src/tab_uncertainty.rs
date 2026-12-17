@@ -18,7 +18,7 @@ use egui_plot::{
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::sync::{mpsc, Arc, Mutex};
-use std::time::{Duration, Instant};
+use web_time::{Duration, Instant};
 
 static LAST: Mutex<Option<Arc<StudyResult>>> = Mutex::new(None);
 

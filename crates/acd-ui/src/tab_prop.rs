@@ -10,7 +10,7 @@ use acd_prop::sweep::SweepRow;
 use eframe::egui::{self, Color32, RichText};
 use egui_plot::{Legend, Line, Plot, PlotPoints, Points, Polygon};
 use std::sync::mpsc;
-use std::time::Instant;
+use web_time::Instant;
 
 pub const EXAMPLE: &str = include_str!("../../../examples/propeller/light_single.toml");
 

@@ -222,6 +222,14 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
         if ((await frameHash(page)) === before) fail(`${label} (${vn}): opening it from the command bar changed nothing`);
         if (errs.length) { fail(`${label} (${vn}): ${errs[0]}`); break; }
       }
+      // Every other tab, opened from the command bar: none may panic (the Sensitivity and Trade study tabs
+      // used std::time::Instant, which panics in the browser).
+      for (const t of ["overview", "editor", "requirements", "learn", "diagram", "3d surface", "buildup", "loads and structures",
+                       "trade study", "sensitivity", "uncertainty", "openmdao", "tools", "propeller", "reports", "aircraft database", "versions"]) {
+        await tap(searchX, 30, 800); await page.keyboard.type(t); await page.waitForTimeout(400);
+        await page.keyboard.press("Enter"); await page.waitForTimeout(1500);
+        if (errs.length) { fail(`tab "${t}" (${vn}): ${errs[0]}`); break; }
+      }
       if (vn === "portrait") {
         // Browser snapshots: Ctrl+Shift+S keeps a quick version in localStorage, which survives a reload.
         await page.keyboard.press("Control+Shift+S"); await page.waitForTimeout(1500);

@@ -17,7 +17,7 @@ use eframe::egui::{self, Color32, RichText};
 use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::mpsc;
-use std::time::{Duration, Instant};
+use web_time::{Duration, Instant};
 
 const GREEN: Color32 = Color32::from_rgb(70, 170, 90);
 const RED: Color32 = Color32::from_rgb(225, 87, 89);
