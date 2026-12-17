@@ -1,0 +1,1 @@
+Design of experiments in the OpenMDAO tab and engine (`[mdo] doe = { method, samples }`): Latin hypercube, Sobol, random or grid sampling of the design space with a scatter plot, feasibility count and ranked main effects (#121).
