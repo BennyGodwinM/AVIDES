@@ -34,6 +34,10 @@ the timeline draws it in its own lane. Tags name one snapshot at a time, like gi
 A project that has never been saved to a file keeps its history in the per-user config folder (`unsaved.acd-snapshots`)
 until you give it a path.
 
+In the browser version there are no files, so the snapshots are kept in the browser's local storage for that site
+(`avides.versions`). They survive closing the tab but belong to that browser profile; clearing the site's data deletes
+them, so export the project file if the history matters.
+
 ### Automatic snapshots
 
 Before the app replaces many inputs at once it keeps your current state as an *automatic* snapshot, badged `auto` in the

@@ -7,8 +7,10 @@
 
 use crate::summary::{summarize, ResultSummary};
 use crate::time::now_unix;
+use crate::vfs;
 use acd_core::Project;
 use serde::{Deserialize, Serialize};
+#[cfg(test)]
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -135,7 +137,7 @@ impl Store {
     }
 
     pub fn exists(&self) -> bool {
-        self.dir.is_dir()
+        vfs::is_dir(&self.dir)
     }
 
     fn file(&self, id: &str) -> PathBuf {
@@ -143,10 +145,10 @@ impl Store {
     }
 
     fn write_atomic(&self, path: &Path, text: &str) -> Result<()> {
-        fs::create_dir_all(&self.dir).map_err(|e| io("cannot create", &self.dir, e))?;
+        vfs::create_dir_all(&self.dir).map_err(|e| io("cannot create", &self.dir, e))?;
         let tmp = path.with_extension("tmp");
-        fs::write(&tmp, text).map_err(|e| io("cannot write", &tmp, e))?;
-        fs::rename(&tmp, path).map_err(|e| io("cannot write", path, e))
+        vfs::write(&tmp, text).map_err(|e| io("cannot write", &tmp, e))?;
+        vfs::rename(&tmp, path).map_err(|e| io("cannot write", path, e))
     }
 
     fn write(&self, s: &Snapshot) -> Result<()> {
@@ -156,14 +158,13 @@ impl Store {
 
     /// All snapshots, oldest first. Unreadable files are skipped.
     pub fn list(&self) -> Result<Vec<Snapshot>> {
-        let Ok(rd) = fs::read_dir(&self.dir) else {
+        let Ok(rd) = vfs::list_dir(&self.dir) else {
             return Ok(Vec::new());
         };
         let mut v: Vec<Snapshot> = rd
-            .filter_map(|e| e.ok())
-            .map(|e| e.path())
+            .into_iter()
             .filter(|p| p.extension().is_some_and(|x| x == "json"))
-            .filter_map(|p| fs::read_to_string(p).ok())
+            .filter_map(|p| vfs::read_to_string(&p).ok())
             .filter_map(|t| serde_json::from_str(&t).ok())
             .collect();
         v.sort_by(|a, b| (a.created, &a.id).cmp(&(b.created, &b.id)));
@@ -172,11 +173,11 @@ impl Store {
 
     /// Id of the snapshot the working copy descends from.
     pub fn head(&self) -> Option<String> {
-        let id = fs::read_to_string(self.dir.join("HEAD"))
+        let id = vfs::read_to_string(&self.dir.join("HEAD"))
             .ok()?
             .trim()
             .to_string();
-        (!id.is_empty() && self.file(&id).exists()).then_some(id)
+        (!id.is_empty() && vfs::exists(&self.file(&id))).then_some(id)
     }
 
     fn set_head(&self, id: &str) -> Result<()> {
@@ -396,11 +397,12 @@ impl Store {
             match &s.parent {
                 Some(p) => self.set_head(p)?,
                 None => {
-                    let _ = fs::remove_file(self.dir.join("HEAD"));
+                    let _ = vfs::remove_file(&self.dir.join("HEAD"));
                 }
             }
         }
-        fs::remove_file(self.file(&s.id)).map_err(|e| io("cannot delete", &self.file(&s.id), e))?;
+        vfs::remove_file(&self.file(&s.id))
+            .map_err(|e| io("cannot delete", &self.file(&s.id), e))?;
         Ok(s)
     }
 
@@ -416,16 +418,16 @@ impl Store {
     /// snapshot (unless it equals HEAD), so a restore never loses anything.
     pub fn restore_to_file(&self, spec: &str, project_file: &Path) -> Result<Snapshot> {
         let s = self.get(spec)?;
-        if let Ok(cur) = fs::read_to_string(project_file) {
+        if let Ok(cur) = std::fs::read_to_string(project_file) {
             if !same_project(&cur, &s.toml) {
                 // The current text may not parse; keep it anyway as a plain file beside the store.
                 if self.auto_snapshot(&cur, AutoReason::Restore).is_err() {
                     let bak = project_file.with_extension("toml.bak");
-                    fs::write(&bak, &cur).map_err(|e| io("cannot write", &bak, e))?;
+                    std::fs::write(&bak, &cur).map_err(|e| io("cannot write", &bak, e))?;
                 }
             }
         }
-        fs::write(project_file, &s.toml).map_err(|e| io("cannot write", project_file, e))?;
+        std::fs::write(project_file, &s.toml).map_err(|e| io("cannot write", project_file, e))?;
         self.set_head(&s.id)?;
         Ok(s)
     }
