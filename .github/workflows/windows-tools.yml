@@ -52,26 +52,21 @@ jobs:
           Write-Host $out
           if ($LASTEXITCODE -ne 0) { throw "ccblade run failed" }
           if ($out -notmatch "(?i)thrust") { throw "no thrust comparison in the CCBlade output" }
+          # The static point differs by -26 percent because of the Du-Selig augmentation, which only AVIDES has.
+          # Against AVIDES without it, CCBlade must agree in thrust at every point (measured 1.0 to 3.2 percent).
+          $m = [regex]::Matches($out, "CCBlade differs by ([+-]?[0-9.]+) percent in thrust")
+          if ($m.Count -lt 4) { throw "expected the without-augmentation comparison at 4 points, found $($m.Count)" }
+          foreach ($x in $m) { if ([math]::Abs([double]$x.Groups[1].Value) -gt 4.0) { throw "CCBlade vs AVIDES without augmentation: $($x.Groups[1].Value) percent in thrust" } }
       - name: SU2 meshed CFD polar
         shell: pwsh
         run: |
           $out = acd tools run su2 examples/aero_cfd_fighter.toml --verbose | Out-String
           Write-Host $out
           if ($LASTEXITCODE -ne 0) { throw "su2 run failed" }
-          # The three-angle Euler polar on the default desktop mesh is rejected by the physical checks (expected:
-          # "No [aero_cfd] block was produced"); what must hold is that SU2 really ran all three angles and the fit reported a lift slope.
+          # The default is the hybrid polar (induced drag from the CFD span loading, CD0 from the buildup). It must be
+          # produced on the Windows SU2 build too, and pass the physical checks (no "No [aero_cfd] block" message).
           if ($out -notmatch "cl_a4p00") { throw "SU2 did not run the third angle" }
-          if ($out -notmatch "cl_alpha_per_deg") { throw "no fitted lift slope in the SU2 output" }
-      - name: SU2 work folder (diagnostics)
-        if: always()
-        shell: pwsh
-        run: |
-          Get-ChildItem $env:TEMP -Directory -Filter "*su2*" | ForEach-Object {
-            Write-Host "== $($_.FullName)"
-            Get-ChildItem $_.FullName | Select-Object Name, Length | Format-Table | Out-String | Write-Host
-            $s = Get-ChildItem $_.FullName -Filter "surface_*.csv" | Select-Object -First 1
-            if ($s) { Get-Content $s.FullName -TotalCount 3 | Write-Host }
-            $m = Join-Path $_.FullName "wing.su2"
-            if (Test-Path $m) { Select-String -Path $m -Pattern "NPOIN|MARKER_TAG|MARKER_ELEMS" | Select-Object -First 8 | ForEach-Object { Write-Host ($_.Line.Replace("`r","<CR>")) } }
-            Select-String -Path (Join-Path $_.FullName "wing_*.cfg") -Pattern "FREESTREAM_PRESSURE|SURFACE_FILENAME|OUTPUT_FILES" | Select-Object -First 6 | ForEach-Object { Write-Host $_.Line }
-          }
+          if ($out -match "no usable span loading") { throw "hybrid polar not built: no usable span loading" }
+          if ($out -match "No \[aero_cfd\] block") { throw "SU2 polar failed the physical checks" }
+          if ($out -notmatch "(?i)hybrid polar") { throw "the output does not report a hybrid polar" }
+          if ($out -notmatch "\[aero_cfd\]") { throw "no [aero_cfd] block in the SU2 output" }
