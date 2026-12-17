@@ -1,0 +1,1 @@
+The OpenMDAO tab in the browser lists only SLSQP as selectable (COBYLA and trust-constr are marked desktop-only and never sent to the native engine), and the engine and optimizer hints say which optimizers need OpenMDAO.
