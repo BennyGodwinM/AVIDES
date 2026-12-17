@@ -264,9 +264,27 @@ pub fn apply_program(
         toml::from_str(&text).map_err(|e| RequirementsError::Library(e.to_string()))?;
     let mut out = Applied::default();
     for e in emitted.constraints {
-        if let Some(i) = p.constraints.iter().position(|c| c.name == e.name) {
-            p.constraints.remove(i);
-            out.replaced.push(e.name.clone());
+        // A project has one takeoff and one landing requirement: the program's replaces them, so
+        // the diagram does not show two takeoff curves. Other cases are replaced by name only.
+        let same_kind = |c: &Constraint| {
+            matches!(
+                (&c.kind, &e.kind),
+                (
+                    ConstraintKind::TakeoffRoll { .. },
+                    ConstraintKind::TakeoffRoll { .. }
+                ) | (
+                    ConstraintKind::LandingRoll { .. },
+                    ConstraintKind::LandingRoll { .. }
+                )
+            ) && !c.name.contains("hot day")
+                && !e.name.contains("hot day")
+        };
+        while let Some(i) = p
+            .constraints
+            .iter()
+            .position(|c| c.name == e.name || same_kind(c))
+        {
+            out.replaced.push(p.constraints.remove(i).name);
         }
         out.added.push(e.name.clone());
         p.constraints.push(e);
@@ -711,5 +729,11 @@ mod program_tests {
         let b = apply_program(&mut p, "fighter", &prog).unwrap();
         assert_eq!(b.replaced.len(), b.added.len());
         assert_eq!(p.constraints.len(), n);
+        let takeoffs = p
+            .constraints
+            .iter()
+            .filter(|c| matches!(c.kind, ConstraintKind::TakeoffRoll { .. }))
+            .count();
+        assert_eq!(takeoffs, 1, "old takeoff case must be replaced");
     }
 }
