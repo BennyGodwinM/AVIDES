@@ -1334,6 +1334,7 @@ pub fn run_native(
         "kkt": ana.kkt,
         "objective_scale": ana.objective_scale,
         "loading_ref": prob.loading_ref,
+        "axis_label": if prob.propeller { "P/W (W/N)" } else { "T/W" },
         "sensitivities": ana.sensitivities.unwrap_or(json!([])),
         "parametric": study_out,
         "doe": doe_out,

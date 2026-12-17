@@ -14,6 +14,7 @@
 pub mod cli;
 pub mod live;
 pub mod native;
+pub mod outputs;
 
 pub use live::{run_live, Progress};
 
@@ -249,7 +250,18 @@ pub fn run(
     let mut options = options;
     let (native, note) = choose_engine(project, &mut options)?;
     if native {
-        return native::run_native(project, &options, None);
+        let mut result = native::run_native(project, &options, None)?;
+        if let Some(dir) = out {
+            let u = match units {
+                Some("imperial") => acd_core::units::UnitSystem::Imperial,
+                Some(_) => acd_core::units::UnitSystem::Si,
+                None => project.units,
+            };
+            let names = outputs::write(&result, &project.name, u, dir)
+                .map_err(|e| MdoError::Output(format!("could not write {}: {e}", dir.display())))?;
+            result["written"] = serde_json::json!(names);
+        }
+        return Ok(result);
     }
     run_python(project, options, reference, out, units, cfg).map(|v| with_note(v, note))
 }
