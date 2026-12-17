@@ -66,16 +66,16 @@ impl Section {
         });
         self
     }
-    pub fn table(
+    pub fn table<S: AsRef<str>>(
         &mut self,
         caption: &str,
-        header: &[&str],
+        header: &[S],
         rows: Vec<Vec<String>>,
         note: &str,
     ) -> &mut Self {
         self.blocks.push(Block::Table(Table {
             caption: caption.into(),
-            header: header.iter().map(|s| s.to_string()).collect(),
+            header: header.iter().map(|s| s.as_ref().to_string()).collect(),
             rows,
             note: note.into(),
         }));

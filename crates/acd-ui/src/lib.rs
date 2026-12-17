@@ -1745,6 +1745,17 @@ fn note_overflow(tab: &str, content_w: f32, avail_w: f32) {
 }
 
 impl eframe::App for App {
+    /// Test aid: ACD_UI_HOVER=x,y keeps the pointer at that point (screenshots of hover states).
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if let Some(pos) = std::env::var("ACD_UI_HOVER").ok().and_then(|s| {
+            let (x, y) = s.split_once(',')?;
+            Some(Pos2::new(x.trim().parse().ok()?, y.trim().parse().ok()?))
+        }) {
+            raw.events.push(egui::Event::PointerMoved(pos));
+            ctx.request_repaint();
+        }
+    }
+
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
         let c = theme::palette(self.dark).bg;
         egui::Rgba::from(c).to_array()
@@ -1828,6 +1839,9 @@ impl eframe::App for App {
                     // Then after a design run (hold here until the worker has finished).
                     if !self.airfoil.has_result() {
                         if !self.airfoil.is_running() {
+                            // ACD_UI_AIRFOIL_SCR=1: screenshot the sweep (docs, QA)
+                            self.airfoil.form.scr =
+                                std::env::var_os("ACD_UI_AIRFOIL_SCR").is_some();
                             self.airfoil.start(ctx);
                         }
                         *n = ((Tab::shown().len() + 2) * 8) as u32;
@@ -1964,6 +1978,8 @@ impl eframe::App for App {
             && self.sidebar_open
             && self.tab.uses_sidebar()
             && !touch::compact(ctx)
+            && !touch::is_touch()
+            && ctx.content_rect().width() >= 1100.0
         {
             inspector::panel(ctx);
         }
@@ -2145,6 +2161,28 @@ impl eframe::App for App {
                 }
                 self.dirty = true;
             }
+        }
+        if let Some((class, prog)) = self.requirements.take_pending() {
+            self.versions.auto_snapshot(
+                &self.project,
+                self.units,
+                &self.path_text,
+                acd_versions::AutoReason::BulkEdit,
+            );
+            let mut q = self.project.clone();
+            self.status = match acd_core::requirements::apply_program(&mut q, &class, &prog) {
+                Ok(a) => {
+                    self.project = q;
+                    self.dirty = true;
+                    a.warning.unwrap_or_else(|| {
+                        format!(
+                            "Added {} program case(s) for {class}; see Editor, Constraints.",
+                            a.added.len()
+                        )
+                    })
+                }
+                Err(e) => e.to_string(),
+            };
         }
         if let Some(oml) = oml_apply {
             self.project.oml = oml;

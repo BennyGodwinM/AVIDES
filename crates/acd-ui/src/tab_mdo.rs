@@ -85,6 +85,9 @@ pub struct State {
     pareto_a: usize,
     pareto_b: usize,
     pareto_points: u32,
+    doe: bool,
+    doe_method: usize,
+    doe_samples: u32,
     study: bool,
     study_preset: usize,
     study_lower: f64,
@@ -146,6 +149,9 @@ impl Default for State {
             pareto_a: 0,
             pareto_b: 4,
             pareto_points: 7,
+            doe: std::env::var_os("ACD_UI_DOE").is_some(),
+            doe_method: 0,
+            doe_samples: 60,
             study: false,
             study_preset: 0,
             study_lower: PARAM_PRESETS[0].2,
@@ -203,6 +209,10 @@ impl State {
                 "objectives": [OBJECTIVES[self.pareto_a].0, OBJECTIVES[self.pareto_b].0],
                 "points": self.pareto_points,
             });
+        }
+        if self.doe {
+            o["doe"] =
+                json!({"method": DOE_METHODS[self.doe_method].0, "samples": self.doe_samples});
         }
         if self.study {
             o["parametric"] = json!([{
@@ -617,6 +627,24 @@ fn options_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             ui.colored_label(AMBER, "Pick two different objectives.");
         }
     }
+    ui.checkbox(
+        &mut state.doe,
+        "Design of experiments (sample the design space)",
+    );
+    if state.doe {
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_id_salt("doe_method")
+                .selected_text(DOE_METHODS[state.doe_method].1)
+                .show_ui(ui, |ui| {
+                    for (i, m) in DOE_METHODS.iter().enumerate() {
+                        ui.selectable_value(&mut state.doe_method, i, m.1);
+                    }
+                });
+            ui.add(egui::DragValue::new(&mut state.doe_samples).range(4..=2000).suffix(" samples"));
+        })
+        .response
+        .on_hover_text("Evaluates the model (no optimization) at sampled wing loadings, thrust/power loadings and design variables, then ranks which variables move the objective. Needs the OpenMDAO engine.");
+    }
     ui.checkbox(&mut state.study, "Parametric study");
     if state.study {
         let before = state.study_preset;
@@ -839,6 +867,7 @@ fn result_view(r: &Value, state: &State, ui: &mut egui::Ui, u: UnitSystem) {
     multistart_view(r, ui);
     pareto_view(r, ui, u, &axis);
     parametric_view(r, ui, u, &axis);
+    doe_view(r, ui, u);
 }
 
 /// Collapsible plain-words explanation of the result (deterministic, no external AI).
@@ -1184,6 +1213,84 @@ fn pareto_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
         });
 }
 
+const DOE_METHODS: [(&str, &str); 4] = [
+    ("lhs", "Latin hypercube"),
+    ("sobol", "Sobol sequence"),
+    ("random", "Random"),
+    ("grid", "Full grid"),
+];
+
+/// Design-of-experiments results: scatter of objective against wing loading, ranked main effects, best sample.
+fn doe_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem) {
+    let Some(d) = r.get("doe") else { return };
+    let rows = d.get("rows").and_then(Value::as_array);
+    let Some(rows) = rows.filter(|a| !a.is_empty()) else {
+        return;
+    };
+    ui.separator();
+    ui.label(RichText::new("Design of experiments").strong());
+    ui.label(format!(
+        "{} samples ({}), {} feasible",
+        rows.len(),
+        d.get("method").and_then(Value::as_str).unwrap_or(""),
+        d.get("feasible").and_then(Value::as_u64).unwrap_or(0)
+    ));
+    let pts = |feasible: bool| -> Vec<[f64; 2]> {
+        rows.iter()
+            .filter(|x| x.get("feasible").and_then(Value::as_bool) == Some(feasible))
+            .filter_map(|x| {
+                let ws = x.get("x")?.get("ws")?.as_f64()?;
+                Some([
+                    u.show(Dim::WingLoading, ws).0,
+                    x.get("w0")?.as_f64()? / 1000.0,
+                ])
+            })
+            .collect()
+    };
+    crate::touch::plot_nav(Plot::new("mdo_doe_plot"), ui.ctx(), true)
+        .height(220.0)
+        .x_axis_label("Wing loading")
+        .y_axis_label("Takeoff weight (t)")
+        .show(ui, |pu| {
+            crate::touch::plot_pan(pu);
+            pu.points(
+                Points::new("feasible", PlotPoints::from(pts(true)))
+                    .radius(3.5_f32)
+                    .color(BLUE),
+            );
+            pu.points(
+                Points::new("infeasible", PlotPoints::from(pts(false)))
+                    .radius(2.5_f32)
+                    .color(AMBER),
+            );
+        });
+    if let Some(eff) = d
+        .get("effects")
+        .and_then(Value::as_array)
+        .filter(|e| !e.is_empty())
+    {
+        ui.label(
+            RichText::new("Main effects on the objective (standardized, largest first)").strong(),
+        );
+        egui::Grid::new("doe_effects")
+            .striped(true)
+            .spacing([16.0, 3.0])
+            .show(ui, |ui| {
+                for e in eff {
+                    let name = e.get("param").and_then(Value::as_str).unwrap_or("");
+                    let v = num(e, "standardized_effect").unwrap_or(0.0);
+                    ui.label(name);
+                    ui.add(
+                        egui::ProgressBar::new(v.abs().min(1.0) as f32)
+                            .desired_width(160.0)
+                            .text(format!("{v:+.2}")),
+                    );
+                    ui.end_row();
+                }
+            });
+    }
+}
+
 fn parametric_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
     let Some(studies) = r.get("parametric").and_then(Value::as_array) else {
         return;
@@ -1254,7 +1361,13 @@ mod tests {
         assert_eq!(s.options_json()["engine"], "native");
         s.engine_mode = 0;
         assert_eq!(o["multistart"], 0);
-        assert!(o.get("pareto").is_none() && o.get("parametric").is_none());
+        assert!(
+            o.get("pareto").is_none() && o.get("parametric").is_none() && o.get("doe").is_none()
+        );
+        s.doe = true;
+        s.doe_method = 1;
+        assert_eq!(s.options_json()["doe"]["method"], "sobol");
+        s.doe = false;
         s.pareto = true;
         s.study = true;
         s.optimizer = 1;
@@ -1266,6 +1379,18 @@ mod tests {
         assert_eq!(o["parametric"][0]["param"], "aero.cd0");
         s.pareto_b = s.pareto_a;
         assert!(s.options_json().get("pareto").is_none());
+    }
+
+    #[test]
+    fn doe_view_renders_real_engine_output() {
+        let r = json!({"doe": {"method": "lhs", "feasible": 1, "rows": [
+            {"x": {"ws": 3000.0, "loading": 0.8}, "w0": 9000.0, "feasible": true},
+            {"x": {"ws": 5000.0, "loading": 0.5}, "w0": null, "feasible": false}],
+            "effects": [{"param": "ws", "standardized_effect": -0.6, "correlation": -0.6}]}});
+        let ctx = egui::Context::default();
+        let _ = ctx.run(Default::default(), |c| {
+            egui::CentralPanel::default().show(c, |ui| doe_view(&r, ui, UnitSystem::Si));
+        });
     }
 
     #[test]

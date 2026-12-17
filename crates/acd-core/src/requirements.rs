@@ -9,7 +9,8 @@
 use crate::atmosphere::isa;
 use crate::constraints::{Constraint, ConstraintKind};
 use crate::project::Project;
-use acd_requirements::{Library, Point, Program};
+use acd_requirements::Library;
+pub use acd_requirements::{Point, Program};
 
 const FT: f64 = 0.3048;
 
@@ -232,6 +233,44 @@ pub fn apply_mil3013(p: &mut Project, class: &str) -> Result<Applied, Requiremen
         p.constraints.remove(i);
     }
     p.constraints.extend(new_c);
+    p.validate()
+        .map_err(|e| RequirementsError::Library(e.to_string()))?;
+    if !solvable(p) {
+        out.warning = Some(diagnose(p));
+    }
+    Ok(out)
+}
+
+/// Add the cases the class's MIL-STD-3013 requirements define from the program's own magnitudes
+/// (`prog`), whether or not the project has matching cases. Same-named cases are replaced; others stay.
+pub fn apply_program(
+    p: &mut Project,
+    class: &str,
+    prog: &Program,
+) -> Result<Applied, RequirementsError> {
+    let lib = Library::bundled().map_err(|e| RequirementsError::Library(e.to_string()))?;
+    if lib.class(class).is_none() {
+        return Err(RequirementsError::NoClass(class.to_string()));
+    }
+    let text = lib
+        .constraints_for(class, prog)
+        .map_err(|e| RequirementsError::Library(e.to_string()))?;
+    #[derive(serde::Deserialize)]
+    struct Wrap {
+        #[serde(default)]
+        constraints: Vec<Constraint>,
+    }
+    let emitted: Wrap =
+        toml::from_str(&text).map_err(|e| RequirementsError::Library(e.to_string()))?;
+    let mut out = Applied::default();
+    for e in emitted.constraints {
+        if let Some(i) = p.constraints.iter().position(|c| c.name == e.name) {
+            p.constraints.remove(i);
+            out.replaced.push(e.name.clone());
+        }
+        out.added.push(e.name.clone());
+        p.constraints.push(e);
+    }
     p.validate()
         .map_err(|e| RequirementsError::Library(e.to_string()))?;
     if !solvable(p) {
@@ -648,5 +687,29 @@ mod tests {
             relax_takeoff_to_feasible(&mut p).is_none(),
             "already solves"
         );
+    }
+}
+
+#[cfg(test)]
+mod program_tests {
+    use super::*;
+
+    #[test]
+    fn program_cases_are_added_and_replaced() {
+        let mut p = crate::library::instantiate_by_id("fighter", &Default::default()).unwrap();
+        let prog = Program {
+            takeoff_distance_ft: Some(1500.0),
+            service_ceiling: Some(Point {
+                altitude_ft: 50000.0,
+                mach: 0.9,
+            }),
+            ..Default::default()
+        };
+        let a = apply_program(&mut p, "fighter", &prog).unwrap();
+        assert!(a.added.len() >= 2, "{a:?}");
+        let n = p.constraints.len();
+        let b = apply_program(&mut p, "fighter", &prog).unwrap();
+        assert_eq!(b.replaced.len(), b.added.len());
+        assert_eq!(p.constraints.len(), n);
     }
 }

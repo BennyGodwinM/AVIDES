@@ -64,6 +64,16 @@ Pareto front, sensitivities and Monte Carlo uncertainty, risk register, verifica
 appendices with every input, an atmosphere table and the assumptions. Every value carries a unit and a
 source or method. Symbols follow aerospace convention (subscripted coefficients such as C_D0 (C with subscript D0), Greek letters for angles and ratios) from one table in `acd_core::symbols`, with a nomenclature table at the front. Add `--pareto w0,cost` to use your own trade-study objectives.
 
+**Units.** `--units imperial` (or `units = "imperial"` in the project) puts every computed value, table
+column header, figure axis and unit column of the full report in ft, kt, lb, lbf, psf, ft/min, nmi and
+slug/ft3 (propeller power loading in hp/lbf). Where the SI report prints a second column in ft or
+ft/min next to the m or m/s one, the Imperial report shows that quantity once. Some text stays SI on
+purpose: the nomenclature table (its Unit column is the symbol's SI unit), the "All project inputs"
+listing (headed "Value (SI)", it is the raw project data), temperatures in kelvin, the emission
+indices per km or per tonne-km, electrical, thermal and noise quantities (W, VA, K, dB), and any
+requirement name you typed yourself, such as "Takeoff 1500 m". Specific fuel consumption is printed
+as 1/h in both systems, which is numerically the same as lb/(lbf h). The SI output is unchanged.
+
 Sections for modules that are still being built (OML three-view, loads, rotorcraft, compliance,
 review packages, CFD polars) show a dashed "pending module" note and fill in when the data exists.
 The LaTeX file needs a TeX installation (TeX Live or MiKTeX) with `pgfplots`; the HTML, PDF and Excel

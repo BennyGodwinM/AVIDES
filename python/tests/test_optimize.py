@@ -234,3 +234,20 @@ def test_version_lists_capabilities(capsys):
 
     assert main(["--version"]) == 0
     assert "SLSQP" in json.loads(capsys.readouterr().out)["capabilities"]["optimizers"]
+
+
+def test_doe_samples_design_space(fighter):
+    r = run(fighter, {"check_totals": False, "sensitivities": False, "doe": {"method": "lhs", "samples": 24}})
+    d = r["doe"]
+    assert d["samples"] == 24 and len(d["rows"]) == 24
+    assert d["feasible"] > 0 and d["best"]["feasible"]
+    assert {e["param"] for e in d["effects"]} == {"ws", "loading"}
+    for m in ("grid", "sobol", "random"):
+        assert run(fighter, {"check_totals": False, "sensitivities": False, "doe": {"method": m, "samples": 16}})["doe"]["samples"] >= 9
+
+
+def test_doe_rejects_bad_method(fighter):
+    from acd_mdo.project import ProjectError
+
+    with pytest.raises(ProjectError):
+        run(fighter, {"doe": {"method": "nope"}})

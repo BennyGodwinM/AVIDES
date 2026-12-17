@@ -59,6 +59,10 @@ def summary(r: dict, units: str | None = None) -> str:
     if "multistart" in r:
         m = r["multistart"]
         lines.append(f"  multistart     {m['feasible']}/{m['starts']} feasible, {m['distinct_optima']} distinct optima")
+    if "doe" in r:
+        d = r["doe"]
+        eff = "; ".join(f"{e['param']} {e['standardized_effect']:+.2f}" for e in d["effects"][:4])
+        lines.append(f"  doe            {d['feasible']}/{d['samples']} feasible ({d['method']}); main effects: {eff}")
     if "baseline" in r and r["baseline"]["improvement"] is not None:
         b = r["baseline"]["improvement"]
         lines.append(f"  vs start geom. objective {100 * abs(b):.2f}% {'lower (better)' if b >= 0 else 'higher (worse)'} than the {r['baseline']['label']}")

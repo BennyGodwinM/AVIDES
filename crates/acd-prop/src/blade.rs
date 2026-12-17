@@ -36,6 +36,14 @@ pub struct Propeller {
     pub polar: Polar,
     #[serde(default)]
     pub pitch_offset_deg: f64,
+    /// Du-Selig rotational augmentation of the section lift and drag (default on). Switched off
+    /// only to compare against a blade-element code without a rotation correction (CCBlade).
+    #[serde(default = "default_true")]
+    pub rotational_augmentation: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Blade {

@@ -821,3 +821,31 @@ fn airfoil_generate_and_analyse() {
     let r = acd(&["airfoil", "generate", "--naca", "99"]);
     assert!(!r.status.success());
 }
+
+#[test]
+fn airfoil_inverse_recovers_a_naca_section() {
+    let d = tmp("airfoil-inverse");
+    let r = acd(&[
+        "airfoil",
+        "inverse",
+        "--demo-naca",
+        "4412",
+        "--alpha",
+        "2",
+        "--out",
+        d.to_str().unwrap(),
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let out = String::from_utf8_lossy(&r.stdout);
+    assert!(out.contains("Cp mismatch (rms)"), "{out}");
+    // the designed section is the 12 percent cambered one that made the target
+    assert!(out.contains("t/c 0.12"), "{out}");
+    let csv = std::fs::read_to_string(d.join("inverse_cp.csv")).unwrap();
+    assert!(csv.starts_with("surface,x,cp_target,cp_design"));
+    assert!(d.join("designed.dat").exists());
+    // a bad target file is an error, not a panic
+    let bad = d.join("bad.csv");
+    std::fs::write(&bad, "0.1,1\n").unwrap();
+    let r = acd(&["airfoil", "inverse", bad.to_str().unwrap()]);
+    assert!(!r.status.success());
+}

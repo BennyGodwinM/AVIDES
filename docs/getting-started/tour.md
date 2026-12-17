@@ -209,7 +209,7 @@ the comparison with the Rust solution, and the Lagrange multipliers.
 :::
 
 Runs the Python/OpenMDAO engine on the current project: choose the optimizer (SLSQP, COBYLA,
-trust-constr), the objective, multistart count, tolerance, optional Pareto front and parametric study, and
+trust-constr), the objective, multistart count, tolerance, optional Pareto front, design of experiments (sample the design space and rank which variables move the objective) and parametric study, and
 press **Run optimizer**. The result lists the optimum against the Rust solution, KKT status,
 derivative check, the active constraints with their multipliers, and the post-optimal sensitivities.
 **Engine** shows whether Python with OpenMDAO was found ("ready: Python 3.13, OpenMDAO 3.45") and
@@ -298,8 +298,8 @@ The in-app guide is a searchable, linked reference of short topics: for each inp
 the equation, what each symbol means, how it changes the design, and where it goes wrong. Every
 topic also links to the matching page of this manual (the `help-*` anchors in the
 [parameter glossary](../reference/parameters.md) and the [help map](../reference/help-map.md)). The first
-time you start the app a **Quick tour** walks through seven steps; tick *Don't show again* to
-dismiss it, or reopen it from the Guide window.
+time you start the app (desktop or browser) a **Quick tour** walks through seven steps. It appears once:
+*Skip*, *Done* or *Don't show again* all dismiss it for good, and you can reopen it from the Guide window.
 
 :::{figure} /_static/screenshots/ui-overview-light.png
 :alt: The Overview tab in the light theme

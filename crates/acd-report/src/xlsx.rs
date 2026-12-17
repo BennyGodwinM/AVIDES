@@ -470,7 +470,7 @@ pub fn workbook(r: &ReportInput) -> Result<Vec<u8>, ReportError> {
 
     // ---- Loads, structures, subsystems, installation, environment, aeroelastics
     if let Some(dp) = &s.depth {
-        for (title, sheet, tables) in dp.groups() {
+        for (title, sheet, tables) in dp.groups_in(r.units) {
             let sh = wb.add_worksheet();
             sh.set_name(sheet)?;
             sh.write_with_format(

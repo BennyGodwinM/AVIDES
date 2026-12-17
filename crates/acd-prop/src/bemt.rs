@@ -125,15 +125,25 @@ fn element(inp: &Inputs, r: f64, dr: f64, chord: f64, beta: f64, tc: f64) -> Ele
             let (a0, al0) = inp.prop.polar.linear_lift();
             let cl_inv = a0 * (alpha - al0);
             // Rotational augmentation (Du and Selig, 1998): spanwise flow delays stall near the root
-            // and lowers drag. f_L and f_D depend on c/r and Lambda = Omega R / sqrt(V^2 + (Omega R)^2).
+            // and lowers drag. f_L and f_D depend on c/r, R/r and Lambda = Omega R / sqrt(V^2 + (Omega R)^2).
             let lam = inp.omega * rt / (c.v * c.v + (inp.omega * rt).powi(2)).sqrt();
             let cr = (chord / r).max(1e-6);
             let fac = |p: f64| {
                 let x = cr.powf(p);
                 ((1.6 * cr / 0.1267) * (1.0 - x) / (1.0 + x) - 1.0) / (2.0 * PI)
             };
-            let fl = fac(lam * rt / r).max(0.0);
-            let fd = fac(lam * rt / r / 2.0).max(0.0);
+            // Exponents d R / (Lambda r) for lift and d R / (2 Lambda r) for drag, d = 1.
+            let aug = inp.prop.rotational_augmentation;
+            let fl = if aug {
+                fac(rt / (lam * r)).max(0.0)
+            } else {
+                0.0
+            };
+            let fd = if aug {
+                fac(rt / (lam * r) / 2.0).max(0.0)
+            } else {
+                0.0
+            };
             if cl_inv > cl && cl_inv > 0.0 {
                 cl += fl * (cl_inv - cl);
             }

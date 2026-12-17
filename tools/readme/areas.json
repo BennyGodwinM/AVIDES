@@ -71,13 +71,18 @@
   },
   {
     "area": "macOS app",
-    "status": "in progress",
-    "notes": "native build; hands-on testing in January"
+    "status": "planned",
+    "notes": "moved to v1.1; the native build exists, signing and hands-on testing come after v1.0"
   },
   {
-    "area": "iPad app and browser version",
+    "area": "Browser version",
     "status": "in progress",
-    "notes": "iPad app in progress; native parametric and Pareto studies run in the browser engine; hands-on testing in January"
+    "notes": "part of v1.0; native parametric and Pareto studies run in the browser engine"
+  },
+  {
+    "area": "iPad app",
+    "status": "planned",
+    "notes": "moved to v1.1 (TestFlight and hands-on testing after v1.0)"
   },
   {
     "area": "User guide, README and roadmap",

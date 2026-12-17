@@ -646,9 +646,9 @@ pub fn vn_svg(v: &crate::loads::VnDiagram) -> String {
 }
 
 /// Loads, structures, subsystems, installation, environment and aeroelastics sections.
-fn depth_html(d: &crate::depth::Depth) -> String {
+fn depth_html(d: &crate::depth::Depth, u: UnitSystem) -> String {
     let mut h = String::new();
-    for (title, _, tables) in d.groups() {
+    for (title, _, tables) in d.groups_in(u) {
         let _ = write!(h, "<h2>{}</h2>", esc(title));
         if title.starts_with("Flight loads") {
             if let Some(v) = &d.loads {
@@ -1321,7 +1321,7 @@ pub fn html_with(
                 h.push_str(&stability_html(st));
             }
             if let Some(dp) = &s.depth {
-                h.push_str(&depth_html(dp));
+                h.push_str(&depth_html(dp, u));
             }
             if let Some(perf) = &s.performance {
                 h.push_str(&performance_html(perf));

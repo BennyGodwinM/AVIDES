@@ -169,11 +169,36 @@ The design runs on a background thread (a few seconds). The window shows the sta
 start and design numbers, a table of every constraint with its limit and whether the start and the design
 meet it (a violated start is amber, a violated design is red), the stated accuracy of the model, and
 **Export .dat** (Selig coordinates; desktop: a file path field, Windows and macOS a save dialog; browser: a
-download). Successive constraint release (`--scr`) is only in the command line. The in-app help topic is
+download). The **Successive constraint release** switch (steps 3, 5, 8 or 12; the command line's `--scr`) sweeps the moment floor from 0 toward the chosen floor and adds a table of every floor tried; the sweep stops when `cd~` stops falling, so the design can end with a floor above the one you typed. The in-app help topic is
 "Airfoil design (screening model)".
+
+## Inverse design from a target pressure distribution
+
+`acd airfoil inverse TARGET.csv --alpha 2 --out DIR` finds the section whose inviscid pressure distribution
+matches a target. The file has one `x, cp_upper, cp_lower` row per line (CSV, `#` comments and a header line
+allowed; at least 6 stations per surface, x/c from 0 to 1). `--fit-alpha` fits the angle of attack as well, `--order`
+and `--start` set the CST order and the NACA starting shape, and `--demo-naca 4412` makes the target from a known
+section so you can see it recovered. It writes `designed.dat` and `inverse_cp.csv` (target against design) and prints
+the rms and largest Cp mismatch.
+
+This keeps Campbell's idea (a target pressure distribution) but not his machinery: the shape is a CST vector, the
+analysis is the incompressible panel method, and the fit is damped least squares (Levenberg-Marquardt) on the Cp
+mismatch. It is not DISC, and it is incompressible and inviscid (no transonic or viscous targets). A target that no
+section can produce, for example one that does not close or has the wrong circulation, is fitted as closely as
+possible and the mismatch tells you how well.
+
+Checked against the exact flow past a Joukowski airfoil (conformal map of the flow past a circle, Kutta condition at the
+cusp; the numbers come from the map, nothing is tabulated). Run from the NACA 0012 start with the exact Cp at 2 degrees
+as the target (`cargo test -p acd-airfoil inverse -- --nocapture`): the Cp mismatch falls from 0.26 rms to 0.006 rms,
+the recovered surface heights agree with the exact section to 0.002 chord, and with the angle of attack fitted from a
+start 2.5 degrees off at a true 3 degrees it returned 2.74. The panel method alone on the exact outline differs from
+the exact Cp by about 0.03 to 0.05 rms, a nearly uniform offset, because the exact section has a zero-angle cusp
+that a panel outline can only approximate. The target in that check is the same model's own kind of flow, so it shows
+that the inversion works and how far the panel method is from an exact solution, not that a design performs in a
+wind tunnel.
 
 ## Not included (first slice)
 
-Wave drag and transonic design, the pressure-target machinery above, glove and local-thickness
+Wave drag and transonic design, DISC and the Euler/boundary-layer pressure-target machinery above (the inverse above is an incompressible panel-method least-squares fit), glove and local-thickness
 constraints, reflexed NACA 5-digit and 6-series sections, laminar-bucket and transition prediction,
 post-stall behaviour, and wiring the designed section into a project or a propeller file (export the `.dat` and use `acd prop-polars --dat`). These are follow-ups for issue 188.

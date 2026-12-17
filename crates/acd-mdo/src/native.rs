@@ -42,6 +42,7 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
     };
     for (k, why) in [
         ("cost", "cost options passed outside the project"),
+        ("doe", "design-of-experiments sampling"),
         ("ws_bounds", "custom wing-loading bounds"),
         ("loading_bounds", "custom loading bounds"),
     ] {

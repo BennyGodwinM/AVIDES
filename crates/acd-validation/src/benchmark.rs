@@ -36,6 +36,9 @@ pub const TOL_FUEL: f64 = 0.20;
 pub enum Status {
     /// Printed in a book under `/mnt/project-files/aircraft-app/books/` and read from it.
     Book,
+    /// Read from a public manufacturer or government web page (named in the source with its fetch
+    /// date). Not a recalled figure.
+    Web,
     /// Standard public manufacturer or Jane's figure written from memory; not checked against the
     /// document in this repository. Treat as unverified until someone does.
     Unverified,
@@ -45,6 +48,7 @@ impl Status {
     pub fn label(self) -> &'static str {
         match self {
             Status::Book => "book",
+            Status::Web => "web",
             Status::Unverified => "unverified",
         }
     }
@@ -152,13 +156,16 @@ const fn publ(quantity: Quantity, value: f64, source: &'static str, status: Stat
 }
 
 use Quantity as Q;
-use Status::{Book, Unverified};
+use Status::{Book, Unverified, Web};
 
 const C172_SRC: &str = "Textron Aviation Cessna 172S Skyhawk SP specification (recalled)";
+const C172_PP: &str = "Plane & Pilot, 2006 Cessna 172S Skyhawk SP, planeandpilotmag.com/?p=10557 (fetched 2026-12-17)";
 const B737_SRC: &str = "Boeing 737-800 airport planning data (recalled)";
 const F16_SRC: &str = "Jane's All the World's Aircraft, F-16A (recalled)";
 const B777_SPEC: &str = "Nicolai and Carichner, Fundamentals of Aircraft and Airship Design Vol. 2, Case Study 3, Table CS3.1, p. 606";
 const T46_SRC: &str = "Nicolai and Carichner Vol. 2, Case Study 8, Table CS8.1 (T-46A and T-37B performance comparison), p. 836";
+const MQ9_AF: &str = "US Air Force MQ-9 Reaper fact sheet, af.mil/About-Us/Fact-Sheets/Display/Article/104470 (fetched 2026-12-17)";
+const MQ9_GA: &str = "General Atomics Aeronautical MQ-9A page, ga-asi.com/remotely-piloted-aircraft/mq-9a (fetched 2026-12-17)";
 const CLASS_DEFAULT: &str = "class default of examples/class_*.toml, not a published figure";
 
 pub const CASES: &[Case] = &[
@@ -170,11 +177,11 @@ pub const CASES: &[Case] = &[
         weight_area_tol: TOL_WEIGHT_AREA,
         requirements: &[
             req("Range", "640 nmi, 45 min reserve", C172_SRC, Unverified),
-            req("Cruise", "124 kt at 8000 ft", C172_SRC, Unverified),
-            req("Takeoff ground roll", "960 ft", C172_SRC, Unverified),
-            req("Landing ground roll", "575 ft", C172_SRC, Unverified),
+            req("Cruise", "124 kt at 8000 ft", "Plane & Pilot prints 124 kt at 75 percent power at 8500 ft (fetched 2026-12-17); the project file uses 8000 ft", Web),
+            req("Takeoff ground roll", "960 ft", C172_PP, Web),
+            req("Landing ground roll", "575 ft", C172_PP, Web),
             req("Stall, flaps up", "53 kt", C172_SRC, Unverified),
-            req("Rate of climb", "730 ft/min at sea level", C172_SRC, Unverified),
+            req("Rate of climb", "730 ft/min at sea level", C172_PP, Web),
             req("Service ceiling", "14000 ft", C172_SRC, Unverified),
             req(
                 "Payload",
@@ -185,11 +192,11 @@ pub const CASES: &[Case] = &[
         ],
         known_misses: &[],
         published: &[
-            publ(Q::Mtow, 2_550.0, C172_SRC, Unverified),
-            publ(Q::Oew, 1_663.0, "same, standard empty weight (varies with equipment)", Unverified),
-            publ(Q::WingArea, 174.0, C172_SRC, Unverified),
-            publ(Q::Power, 180.0, "same, Lycoming IO-360-L2A 180 hp", Unverified),
-            publ(Q::Fuel, 318.0, "same, 53 US gal usable at 6.0 lb/gal", Unverified),
+            publ(Q::Mtow, 2_550.0, C172_PP, Web),
+            publ(Q::Oew, 1_663.0, "same, standard empty weight (varies with equipment)", Web),
+            publ(Q::WingArea, 174.0, C172_PP, Web),
+            publ(Q::Power, 180.0, "same, Lycoming IO-360-L2A 180 hp", Web),
+            publ(Q::Fuel, 318.0, "same, 53 US gal usable at 6.0 lb/gal", Web),
         ],
         not_compared: &[],
     },
@@ -211,11 +218,11 @@ pub const CASES: &[Case] = &[
         ],
         known_misses: &[],
         published: &[
-            publ(Q::Mtow, 174_200.0, B737_SRC, Unverified),
-            publ(Q::Oew, 91_300.0, "same, typical operating empty weight", Unverified),
+            publ(Q::Mtow, 174_200.0, "Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, maximum design takeoff weight option (155,500 lb is the baseline; fetched 2026-12-17)", Web),
+            publ(Q::Oew, 91_300.0, "Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, baseline operating empty weight (fetched 2026-12-17)", Web),
             publ(Q::WingArea, 1_341.0, "same, 124.6 m2", Unverified),
             publ(Q::Thrust, 52_600.0, "same, 2 x CFM56-7B26 at 26300 lbf (B24 to B27 ratings are offered)", Unverified),
-            publ(Q::Fuel, 46_063.0, "same, 6875 US gal at 6.7 lb/gal tank capacity", Unverified),
+            publ(Q::Fuel, 46_062.0, "Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, usable fuel 6,875 US gal = 46,062 lb (fetched 2026-12-17)", Web),
         ],
         not_compared: &[],
     },
@@ -237,11 +244,11 @@ pub const CASES: &[Case] = &[
         ],
         known_misses: &[],
         published: &[
-            publ(Q::Mtow, 174_200.0, B737_SRC, Unverified),
-            publ(Q::Oew, 91_300.0, "same, typical operating empty weight", Unverified),
+            publ(Q::Mtow, 174_200.0, "Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, maximum design takeoff weight option (155,500 lb is the baseline; fetched 2026-12-17)", Web),
+            publ(Q::Oew, 91_300.0, "Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, baseline operating empty weight (fetched 2026-12-17)", Web),
             publ(Q::WingArea, 1_341.0, "same, 124.6 m2", Unverified),
             publ(Q::Thrust, 52_600.0, "same, 2 x CFM56-7B26 at 26300 lbf (B24 to B27 ratings are offered)", Unverified),
-            publ(Q::Fuel, 46_063.0, "same, 6875 US gal at 6.7 lb/gal tank capacity", Unverified),
+            publ(Q::Fuel, 46_062.0, "Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, usable fuel 6,875 US gal = 46,062 lb (fetched 2026-12-17)", Web),
         ],
         not_compared: &[],
     },
@@ -351,6 +358,29 @@ pub const CASES: &[Case] = &[
             ("Wing area", "not printed in the project library for the T-46A"),
             ("Thrust", "the F109-GA-100 rating is not printed in the project library (Case Study 8 gives only its 0.41 sea-level TSFC)"),
         ],
+    },
+    Case {
+        id: "mq9",
+        name: "General Atomics MQ-9A Reaper (MALE UAS, turboprop)",
+        project: include_str!("../benchmarks/mq9.toml"),
+        note: "Simple weight closure (class_uas_male defaults). Root cause of the power miss: the ceiling is the active constraint, and it sets both wing loading and power, because no published stall or field requirement binds (the 5000 ft runway needs only a third of the power). The published ceiling is ambiguous (50000 ft on the General Atomics page, 45000 ft on its Block 5 datasheet, none on the Air Force sheet), and the sized aircraft swings with it: see the sensitivity table below the results. The model is not at fault: the required power follows from L/D, propeller efficiency and the turboprop lapse at that altitude; the benchmark input is under-determined. The 50000 ft figure (the page the endurance and speed come from) is used, at 0.65 W0, the end-of-mission weight of the sized mission. Runway is 5000 ft (Wikipedia, citing the Air Force). Payload is derived from the Air Force fact sheet weights (MTOW less empty weight less fuel), as in the Cessna 172S case, so weights are partly constrained by it. The fact sheets print no wing area, so only weights, power and fuel are compared.",
+        weight_area_tol: TOL_WEIGHT_AREA,
+        requirements: &[
+            req("Payload", "726 kg (1600 lb), derived: 10500 - 4900 - 4000 lb", MQ9_AF, Web),
+            req("Endurance", "27 h total (23 h loiter after 300 nmi out and back)", MQ9_GA, Web),
+            req("Maximum speed", "240 KTAS", MQ9_GA, Web),
+            req("Ceiling", "50000 ft", MQ9_GA, Web),
+            req("Takeoff and landing", "5000 ft runway", "Wikipedia, General Atomics MQ-9 Reaper, runway length, citing the Air Force (fetched 2026-12-14 stored copy)", Web),
+            req("Ceiling weight", "0.65 W0", "assumption: end-of-mission weight", Unverified),
+        ],
+        known_misses: &[Q::Power],
+        published: &[
+            publ(Q::Mtow, 10_500.0, MQ9_AF, Web),
+            publ(Q::Oew, 4_900.0, "same, empty weight", Web),
+            publ(Q::Power, 900.0, "same, Honeywell TPE331-10GD, 900 shaft horsepower maximum", Web),
+            publ(Q::Fuel, 4_000.0, "same, fuel capacity 4,000 lb (602 gal)", Web),
+        ],
+        not_compared: &[("Wing area", "not printed on the Air Force or manufacturer fact sheets")],
     },
 ];
 

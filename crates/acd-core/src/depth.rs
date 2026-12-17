@@ -6,6 +6,7 @@
 use crate::atmosphere::G0;
 use crate::project::Project;
 use crate::solve::Solution;
+use crate::units::{Dim, UnitSystem};
 use serde::Serialize;
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -137,10 +138,10 @@ impl DepthTable {
             notes: notes.to_vec(),
         }
     }
-    fn grid(title: &str, header: &[&str], rows: Vec<Vec<String>>) -> Self {
+    fn grid<S: AsRef<str>>(title: &str, header: &[S], rows: Vec<Vec<String>>) -> Self {
         DepthTable {
             title: title.into(),
-            header: header.iter().map(|s| s.to_string()).collect(),
+            header: header.iter().map(|s| s.as_ref().to_string()).collect(),
             rows,
             notes: Vec::new(),
         }
@@ -151,63 +152,108 @@ fn r(k: &str, v: String) -> (String, String) {
     (k.to_string(), v)
 }
 
+/// `value unit` in the display units, `prec` decimals.
+fn q(u: UnitSystem, dim: Dim, si: f64, prec: usize) -> String {
+    format!("{:.prec$} {}", u.show(dim, si).0, u.ascii(dim))
+}
+
+/// A thickness given in mm: mm in SI, inches in Imperial.
+fn mm(u: UnitSystem, mm: f64, prec: usize) -> String {
+    match u {
+        UnitSystem::Si => format!("{mm:.prec$} mm"),
+        UnitSystem::Imperial => format!("{:.prec$} in", mm / 25.4),
+    }
+}
+
+/// Number only, in the display units.
+fn n(u: UnitSystem, dim: Dim, si: f64, prec: usize) -> String {
+    format!("{:.prec$}", u.show(dim, si).0)
+}
+
+/// Unit label.
+fn l(u: UnitSystem, dim: Dim) -> &'static str {
+    u.ascii(dim)
+}
+
 impl Depth {
     /// (title, worksheet name, tables) in report order, with the tables of each: loads, structures, subsystems,
     /// installation, environment, aeroelastics.
     pub fn groups(&self) -> Vec<(&'static str, &'static str, Vec<DepthTable>)> {
+        self.groups_in(UnitSystem::Si)
+    }
+
+    /// As [`Depth::groups`], with lengths, masses, forces, speeds and areas in the display
+    /// units. Electrical, thermal, hydraulic and acoustic quantities (W, VA, K, L/min, dB) and
+    /// the per-kilometre emission indices keep their conventional units in both systems.
+    pub fn groups_in(&self, u: UnitSystem) -> Vec<(&'static str, &'static str, Vec<DepthTable>)> {
         let mut g = Vec::new();
         if let Some(v) = &self.loads {
-            g.push(("Flight loads (V-n diagram)", "Loads", loads_tables(v)));
+            g.push(("Flight loads (V-n diagram)", "Loads", loads_tables(v, u)));
         }
         if let Some(s) = &self.structures {
             g.push((
                 "Structures (wing box and fuselage shell)",
                 "Structures",
-                structures_tables(s),
+                structures_tables(s, u),
             ));
         }
         if let Some(s) = &self.subsystems {
-            g.push(("Subsystems", "Subsystems", subsystems_tables(s)));
+            g.push(("Subsystems", "Subsystems", subsystems_tables(s, u)));
         }
         if let Some(i) = &self.installation {
-            g.push(("Propulsion installation", "Installation", install_tables(i)));
+            g.push((
+                "Propulsion installation",
+                "Installation",
+                install_tables(i, u),
+            ));
         }
         if let Some(e) = &self.environment {
             g.push((
                 "Environment (noise and emissions)",
                 "Environment",
-                env_tables(e),
+                env_tables(e, u),
             ));
         }
         if let Some(a) = &self.aeroelastics {
             g.push((
                 "Aeroelastics (first look)",
                 "Aeroelastics",
-                aeroelastics_tables(a),
+                aeroelastics_tables(a, u),
             ));
         }
         g
     }
 }
 
-fn loads_tables(v: &crate::loads::VnDiagram) -> Vec<DepthTable> {
+fn loads_tables(v: &crate::loads::VnDiagram, u: UnitSystem) -> Vec<DepthTable> {
     vec![DepthTable::kv(
         "Design loads and speeds",
         vec![
-            r("Weight", format!("{:.0} N", v.weight_n)),
-            r("Wing loading", format!("{:.0} N/m2", v.wing_loading)),
+            r("Weight", q(u, Dim::Weight, v.weight_n, 0)),
+            r("Wing loading", q(u, Dim::WingLoading, v.wing_loading, 0)),
             r(
                 "Design limit load factors",
                 format!("{:+.2} / {:+.2}", v.n_max, v.n_min),
             ),
             r(
                 "Stall speed, positive / negative",
-                format!("{:.1} / {:.1} m/s EAS", v.vs1, v.vs_neg),
+                format!(
+                    "{} / {} {} EAS",
+                    n(u, Dim::Speed, v.vs1, 1),
+                    n(u, Dim::Speed, v.vs_neg, 1),
+                    l(u, Dim::Speed)
+                ),
             ),
-            r("VA (maneuver)", format!("{:.1} m/s EAS", v.va)),
-            r("VB (rough air)", format!("{:.1} m/s EAS", v.vb)),
-            r("VC (cruise)", format!("{:.1} m/s EAS", v.vc)),
-            r("VD (dive)", format!("{:.1} m/s EAS", v.vd)),
+            r(
+                "VA (maneuver)",
+                format!("{} EAS", q(u, Dim::Speed, v.va, 1)),
+            ),
+            r(
+                "VB (rough air)",
+                format!("{} EAS", q(u, Dim::Speed, v.vb, 1)),
+            ),
+            r("VC (cruise)", format!("{} EAS", q(u, Dim::Speed, v.vc, 1))),
+            r("VD (dive)", format!("{} EAS", q(u, Dim::Speed, v.vd, 1))),
             r(
                 "Gust alleviation factor Kg / mass ratio",
                 format!("{:.3} / {:.2}", v.kg, v.mass_ratio),
@@ -236,66 +282,66 @@ fn loads_tables(v: &crate::loads::VnDiagram) -> Vec<DepthTable> {
     )]
 }
 
-fn structures_tables(s: &crate::structures::StructuresResult) -> Vec<DepthTable> {
+fn structures_tables(s: &crate::structures::StructuresResult, u: UnitSystem) -> Vec<DepthTable> {
     let w = &s.wing;
     let mut rows = vec![
         r("Limit load factor", format!("{:.2}", w.n_limit)),
-        r("Span", format!("{:.2} m", w.span_m)),
-        r("Root chord", format!("{:.2} m", w.root_chord_m)),
+        r("Span", q(u, Dim::Length, w.span_m, 2)),
+        r("Root chord", q(u, Dim::Length, w.root_chord_m, 2)),
         r(
             "Root bending moment (limit)",
-            format!("{:.0} N m", w.root_moment_limit_nm),
+            q(u, Dim::MomentNm, w.root_moment_limit_nm, 0),
         ),
         r(
             "Root cap area, each cap",
-            format!("{:.1} cm2", w.root_cap_area_m2 * 1.0e4),
+            q(u, Dim::SmallArea, w.root_cap_area_m2, 1),
         ),
         r(
             "Bending material",
-            format!("{:.1} kg", w.bending_material_kg),
+            q(u, Dim::Mass, w.bending_material_kg, 1),
         ),
-        r("Wing box", format!("{:.1} kg", w.box_kg)),
+        r("Wing box", q(u, Dim::Mass, w.box_kg, 1)),
     ];
     if let Some(f) = &s.fuselage {
         rows.push(r(
             "Fuselage shell thickness, bending",
-            format!("{:.2} mm", f.t_bending_mm),
+            mm(u, f.t_bending_mm, 2),
         ));
         rows.push(r(
             "Fuselage shell thickness, pressure",
-            format!("{:.2} mm", f.t_pressure_mm),
+            mm(u, f.t_pressure_mm, 2),
         ));
         rows.push(r(
             "Fuselage shell thickness used",
-            format!("{:.2} mm ({})", f.t_used_mm, f.governs),
+            format!("{} ({})", mm(u, f.t_used_mm, 2), f.governs),
         ));
-        rows.push(r("Fuselage shell", format!("{:.1} kg", f.shell_kg)));
+        rows.push(r("Fuselage shell", q(u, Dim::Mass, f.shell_kg, 1)));
     }
     rows.push(r(
         "Structural weight (box + shell)",
-        format!("{:.1} kg", s.total_kg),
+        q(u, Dim::Mass, s.total_kg, 1),
     ));
     let mut out = vec![DepthTable::kv("Structural sizing", rows, &s.notes)];
     if !w.stations.is_empty() {
         out.push(DepthTable::grid(
             "Wing stations",
             &[
-                "y (m)",
-                "Chord (m)",
-                "Shear (N)",
-                "Moment (N m)",
-                "Cap area (cm2)",
-                "Governs",
+                format!("y ({})", l(u, Dim::Length)),
+                format!("Chord ({})", l(u, Dim::Length)),
+                format!("Shear ({})", l(u, Dim::Weight)),
+                format!("Moment ({})", l(u, Dim::MomentNm)),
+                format!("Cap area ({})", l(u, Dim::SmallArea)),
+                "Governs".to_string(),
             ],
             w.stations
                 .iter()
                 .map(|t| {
                     vec![
-                        format!("{:.2}", t.y),
-                        format!("{:.2}", t.chord),
-                        format!("{:.0}", t.shear_n),
-                        format!("{:.0}", t.moment_nm),
-                        format!("{:.1}", t.cap_area_m2 * 1.0e4),
+                        n(u, Dim::Length, t.y, 2),
+                        n(u, Dim::Length, t.chord, 2),
+                        n(u, Dim::Weight, t.shear_n, 0),
+                        n(u, Dim::MomentNm, t.moment_nm, 0),
+                        n(u, Dim::SmallArea, t.cap_area_m2, 1),
                         if t.yield_governs { "yield" } else { "ultimate" }.to_string(),
                     ]
                 })
@@ -305,13 +351,21 @@ fn structures_tables(s: &crate::structures::StructuresResult) -> Vec<DepthTable>
     out
 }
 
-fn weights_rows(w: &[(String, f64)]) -> Vec<Vec<String>> {
+fn weights_rows(w: &[(String, f64)], u: UnitSystem) -> Vec<Vec<String>> {
     w.iter()
-        .map(|(k, v)| vec![k.clone(), format!("{v:.1}")])
+        .map(|(k, v)| vec![k.clone(), n(u, Dim::Mass, *v, 1)])
         .collect()
 }
 
-fn subsystems_tables(s: &crate::subsystems::SubsystemsReport) -> Vec<DepthTable> {
+/// Header of the two-column weight-estimate tables.
+fn weight_head(u: UnitSystem) -> [String; 2] {
+    [
+        "Method".to_string(),
+        format!("Weight ({})", l(u, Dim::Mass)),
+    ]
+}
+
+fn subsystems_tables(s: &crate::subsystems::SubsystemsReport, u: UnitSystem) -> Vec<DepthTable> {
     let mut out = Vec::new();
     if let Some(f) = &s.fuel {
         out.push(DepthTable::kv(
@@ -320,26 +374,36 @@ fn subsystems_tables(s: &crate::subsystems::SubsystemsReport) -> Vec<DepthTable>
                 r(
                     "Fuel",
                     format!(
-                        "{:.1} kg at {:.0} kg/m3 = {:.3} m3",
-                        f.fuel_kg, f.density_kg_m3, f.fuel_volume_m3
+                        "{} at {} = {}",
+                        q(u, Dim::Mass, f.fuel_kg, 1),
+                        q(u, Dim::Density, f.density_kg_m3, 0),
+                        q(u, Dim::Volume, f.fuel_volume_m3, 3)
                     ),
                 ),
                 r(
                     "Trapped / burnable",
-                    format!("{:.1} / {:.1} kg", f.trapped_kg, f.burnable_kg),
+                    format!(
+                        "{} / {}",
+                        n(u, Dim::Mass, f.trapped_kg, 1),
+                        q(u, Dim::Mass, f.burnable_kg, 1)
+                    ),
                 ),
                 r(
                     "Usable volume required (with expansion)",
-                    format!("{:.3} m3", f.required_usable_m3),
+                    q(u, Dim::Volume, f.required_usable_m3, 3),
                 ),
                 r(
                     "Usable volume available",
-                    format!("{:.3} m3", f.available_usable_m3),
+                    q(u, Dim::Volume, f.available_usable_m3, 3),
                 ),
                 r("Volume margin", format!("{:.2}", f.volume_margin)),
                 r(
                     "Fuel CG range",
-                    format!("{:.3} to {:.3} m", f.cg_min_m, f.cg_max_m),
+                    format!(
+                        "{} to {}",
+                        n(u, Dim::Length, f.cg_min_m, 3),
+                        q(u, Dim::Length, f.cg_max_m, 3)
+                    ),
                 ),
             ],
             &f.notes,
@@ -348,22 +412,22 @@ fn subsystems_tables(s: &crate::subsystems::SubsystemsReport) -> Vec<DepthTable>
             out.push(DepthTable::grid(
                 "Fuel tanks",
                 &[
-                    "Tank",
-                    "Volume (m3)",
-                    "Usable",
-                    "Capacity (kg)",
-                    "x_cg (m)",
-                    "Burn group",
+                    "Tank".to_string(),
+                    format!("Volume ({})", l(u, Dim::Volume)),
+                    "Usable".to_string(),
+                    format!("Capacity ({})", l(u, Dim::Mass)),
+                    format!("x_cg ({})", l(u, Dim::Length)),
+                    "Burn group".to_string(),
                 ],
                 f.tanks
                     .iter()
                     .map(|t| {
                         vec![
                             t.name.clone(),
-                            format!("{:.3}", t.volume_m3),
+                            n(u, Dim::Volume, t.volume_m3, 3),
                             format!("{:.0}%", t.usable_fraction * 100.0),
-                            format!("{:.1}", t.capacity_kg),
-                            format!("{:.3}", t.x_cg_m),
+                            n(u, Dim::Mass, t.capacity_kg, 1),
+                            n(u, Dim::Length, t.x_cg_m, 3),
                             t.burn_group.to_string(),
                         ]
                     })
@@ -373,8 +437,8 @@ fn subsystems_tables(s: &crate::subsystems::SubsystemsReport) -> Vec<DepthTable>
         if !f.weights.is_empty() {
             out.push(DepthTable::grid(
                 "Fuel system weight estimates",
-                &["Method", "Weight (kg)"],
-                weights_rows(&f.weights),
+                &weight_head(u),
+                weights_rows(&f.weights, u),
             ));
         }
     }
@@ -407,7 +471,11 @@ fn subsystems_tables(s: &crate::subsystems::SubsystemsReport) -> Vec<DepthTable>
                 ),
                 r(
                     "Battery",
-                    format!("{:.0} Wh, {:.1} kg", e.battery_wh, e.battery_kg),
+                    format!(
+                        "{:.0} Wh, {}",
+                        e.battery_wh,
+                        q(u, Dim::Mass, e.battery_kg, 1)
+                    ),
                 ),
             ],
             &e.notes,
@@ -415,8 +483,8 @@ fn subsystems_tables(s: &crate::subsystems::SubsystemsReport) -> Vec<DepthTable>
         if !e.weights.is_empty() {
             out.push(DepthTable::grid(
                 "Electrical weight estimates",
-                &["Method", "Weight (kg)"],
-                weights_rows(&e.weights),
+                &weight_head(u),
+                weights_rows(&e.weights, u),
             ));
         }
     }
@@ -447,8 +515,8 @@ fn subsystems_tables(s: &crate::subsystems::SubsystemsReport) -> Vec<DepthTable>
         if !h.weights.is_empty() {
             out.push(DepthTable::grid(
                 "Hydraulic weight estimates",
-                &["Method", "Weight (kg)"],
-                weights_rows(&h.weights),
+                &weight_head(u),
+                weights_rows(&h.weights, u),
             ));
         }
     }
@@ -460,20 +528,24 @@ fn subsystems_tables(s: &crate::subsystems::SubsystemsReport) -> Vec<DepthTable>
                 format!("{:.1} / {:.1} K", t.air_static_k, t.air_total_k),
             ),
             r("Coolant temperature", format!("{:.1} K", t.coolant_k)),
-            r("Air mass flow", format!("{:.3} kg/s", t.air_mass_flow_kg_s)),
+            r(
+                "Air mass flow",
+                q(u, Dim::MassFlow, t.air_mass_flow_kg_s, 3),
+            ),
             r("Heat exchanger UA", format!("{:.1} W/K", t.ua_w_k)),
-            r("Face area", format!("{:.4} m2", t.face_area_m2)),
+            r("Face area", q(u, Dim::Area, t.face_area_m2, 4)),
             r(
                 "Cooling drag",
                 format!(
-                    "{:.1} N ({:.0} W)",
-                    t.cooling_drag_n, t.cooling_drag_power_w
+                    "{} ({:.0} W)",
+                    q(u, Dim::Weight, t.cooling_drag_n, 1),
+                    t.cooling_drag_power_w
                 ),
             ),
             r("Fan power without ram", format!("{:.0} W", t.fan_power_w)),
         ];
         if let Some(a) = t.capture_area_m2 {
-            rows.push(r("Inlet capture area", format!("{a:.4} m2")));
+            rows.push(r("Inlet capture area", q(u, Dim::Area, a, 4)));
         }
         if let (Some(k), Some(s)) = (t.pack_rise_k, t.pack_time_to_limit_s) {
             rows.push(r(
@@ -496,30 +568,30 @@ fn subsystems_tables(s: &crate::subsystems::SubsystemsReport) -> Vec<DepthTable>
     out
 }
 
-fn install_tables(i: &crate::propulsion_install::Report) -> Vec<DepthTable> {
+fn install_tables(i: &crate::propulsion_install::Report, u: UnitSystem) -> Vec<DepthTable> {
     let mut out = vec![DepthTable::grid(
         "Installed thrust by condition",
         &[
-            "Condition",
-            "Alt (m)",
-            "Mach",
-            "Recovery",
-            "Installed / uninstalled",
-            "Installed (kN)",
-            "Nozzle drag (N)",
-            "SFC ratio",
+            "Condition".to_string(),
+            format!("Alt ({})", l(u, Dim::Length)),
+            "Mach".to_string(),
+            "Recovery".to_string(),
+            "Installed / uninstalled".to_string(),
+            format!("Installed ({})", l(u, Dim::Force)),
+            format!("Nozzle drag ({})", l(u, Dim::Weight)),
+            "SFC ratio".to_string(),
         ],
         i.conditions
             .iter()
             .map(|c| {
                 vec![
                     c.name.clone(),
-                    format!("{:.0}", c.altitude_m),
+                    n(u, Dim::Length, c.altitude_m, 0),
                     format!("{:.2}", c.mach),
                     format!("{:.3}", c.recovery),
                     format!("{:.3}", c.installed_fraction),
-                    format!("{:.2}", c.installed_thrust_n / 1000.0),
-                    format!("{:.0}", c.nozzle_drag_n),
+                    n(u, Dim::Force, c.installed_thrust_n, 2),
+                    n(u, Dim::Weight, c.nozzle_drag_n, 0),
                     format!("{:.3}", c.sfc_ratio),
                 ]
             })
@@ -530,7 +602,7 @@ fn install_tables(i: &crate::propulsion_install::Report) -> Vec<DepthTable> {
         r("Engines", format!("{:.0}", i.engines)),
         r(
             "Sea-level static thrust per engine",
-            format!("{:.2} kN", i.thrust_per_engine_n / 1000.0),
+            q(u, Dim::Force, i.thrust_per_engine_n, 2),
         ),
     ];
     if let Some(e) = &i.rubber {
@@ -539,38 +611,50 @@ fn install_tables(i: &crate::propulsion_install::Report) -> Vec<DepthTable> {
         rows.push(r(
             "Engine mass / length / diameter",
             format!(
-                "{:.0} kg / {:.2} m / {:.2} m",
-                e.mass_kg, e.length_m, e.diameter_m
+                "{} / {} / {}",
+                q(u, Dim::Mass, e.mass_kg, 0),
+                q(u, Dim::Length, e.length_m, 2),
+                q(u, Dim::Length, e.diameter_m, 2)
             ),
         ));
-        rows.push(r("SFC", format!("{:.2} mg/(N s)", e.sfc_mg_per_ns)));
+        rows.push(r("SFC", q(u, Dim::SfcMass, e.sfc_mg_per_ns, 2)));
         rows.push(r(
             "Mass flow / thrust-to-weight",
-            format!("{:.1} kg/s / {:.2}", e.mass_flow_kg_s, e.thrust_to_weight),
+            format!(
+                "{} / {:.2}",
+                q(u, Dim::MassFlow, e.mass_flow_kg_s, 1),
+                e.thrust_to_weight
+            ),
         ));
     }
     if let Some(n) = &i.inlet {
         rows.push(r(
             "Inlet design point",
-            format!("Mach {:.2} at {:.0} m", n.design_mach, n.design_altitude_m),
+            format!(
+                "Mach {:.2} at {}",
+                n.design_mach,
+                q(u, Dim::Length, n.design_altitude_m, 0)
+            ),
         ));
         rows.push(r(
             "Total mass flow",
-            format!("{:.1} kg/s", n.total_mass_flow_kg_s),
+            q(u, Dim::MassFlow, n.total_mass_flow_kg_s, 1),
         ));
         rows.push(r(
             "Capture area / diameter",
             format!(
-                "{:.3} m2 / {:.3} m",
-                n.capture_area_m2, n.capture_diameter_m
+                "{} / {}",
+                q(u, Dim::Area, n.capture_area_m2, 3),
+                q(u, Dim::Length, n.capture_diameter_m, 3)
             ),
         ));
-        rows.push(r("Face area", format!("{:.3} m2", n.face_area_m2)));
+        rows.push(r("Face area", q(u, Dim::Area, n.face_area_m2, 3)));
         rows.push(r(
             "Nozzle exit area / diameter",
             format!(
-                "{:.3} m2 / {:.3} m",
-                n.nozzle_exit_area_m2, n.nozzle_exit_diameter_m
+                "{} / {}",
+                q(u, Dim::Area, n.nozzle_exit_area_m2, 3),
+                q(u, Dim::Length, n.nozzle_exit_diameter_m, 3)
             ),
         ));
     }
@@ -578,14 +662,15 @@ fn install_tables(i: &crate::propulsion_install::Report) -> Vec<DepthTable> {
     out
 }
 
-fn env_tables(e: &crate::environment::EnvironmentReport) -> Vec<DepthTable> {
+fn env_tables(e: &crate::environment::EnvironmentReport, u: UnitSystem) -> Vec<DepthTable> {
     let m = &e.emissions;
     let opt = |v: Option<f64>| v.map_or("-".to_string(), |x| format!("{x:.3}"));
     let mut rows = vec![
-        r("Fuel burned", format!("{:.1} kg", m.fuel_burned_kg)),
-        r("CO2", format!("{:.1} kg", m.co2_kg)),
-        r("Range", format!("{:.0} km", m.range_m / 1000.0)),
-        r("Payload", format!("{:.0} kg", m.payload_kg)),
+        r("Fuel burned", q(u, Dim::Mass, m.fuel_burned_kg, 1)),
+        r("CO2", q(u, Dim::Mass, m.co2_kg, 1)),
+        r("Range", q(u, Dim::Range, m.range_m, 0)),
+        r("Payload", q(u, Dim::Mass, m.payload_kg, 0)),
+        // Per-distance indices stay in kg per km and kg per tonne-km (the emission-reporting convention).
         r("Fuel per km", format!("{:.3} kg/km", m.fuel_kg_per_km)),
         r(
             "Fuel per tonne-km",
@@ -595,7 +680,7 @@ fn env_tables(e: &crate::environment::EnvironmentReport) -> Vec<DepthTable> {
             "CO2 per tonne-km",
             format!("{} kg", opt(m.co2_kg_per_tonne_km)),
         ),
-        r("LTO cycle NOx", format!("{:.3} kg", e.lto_nox_kg)),
+        r("LTO cycle NOx", q(u, Dim::Mass, e.lto_nox_kg, 3)),
     ];
     if let Some(j) = &e.jet_noise {
         rows.push(r("Jet exit Mach", format!("{:.2}", j.exit_mach)));
@@ -614,12 +699,12 @@ fn env_tables(e: &crate::environment::EnvironmentReport) -> Vec<DepthTable> {
         out.push(DepthTable::grid(
             "LTO cycle",
             &[
-                "Mode",
-                "Minutes",
-                "Fuel flow (kg/s)",
-                "Fuel (kg)",
-                "EI NOx (g/kg)",
-                "NOx (kg)",
+                "Mode".to_string(),
+                "Minutes".to_string(),
+                format!("Fuel flow ({})", l(u, Dim::MassFlow)),
+                format!("Fuel ({})", l(u, Dim::Mass)),
+                "EI NOx (g/kg)".to_string(),
+                format!("NOx ({})", l(u, Dim::Mass)),
             ],
             e.lto
                 .iter()
@@ -627,10 +712,10 @@ fn env_tables(e: &crate::environment::EnvironmentReport) -> Vec<DepthTable> {
                     vec![
                         l.mode.clone(),
                         format!("{:.1}", l.minutes),
-                        format!("{:.3}", l.fuel_flow_kg_s),
-                        format!("{:.1}", l.fuel_kg),
+                        n(u, Dim::MassFlow, l.fuel_flow_kg_s, 3),
+                        n(u, Dim::Mass, l.fuel_kg, 1),
                         format!("{:.1}", l.ei_nox_g_per_kg),
-                        format!("{:.3}", l.nox_kg),
+                        n(u, Dim::Mass, l.nox_kg, 3),
                     ]
                 })
                 .collect(),
@@ -639,17 +724,24 @@ fn env_tables(e: &crate::environment::EnvironmentReport) -> Vec<DepthTable> {
     out
 }
 
-fn aeroelastics_tables(a: &crate::aeroelastics::AeroelasticsResult) -> Vec<DepthTable> {
+fn aeroelastics_tables(
+    a: &crate::aeroelastics::AeroelasticsResult,
+    u: UnitSystem,
+) -> Vec<DepthTable> {
     let mut rows = vec![
-        r("Span", format!("{:.2} m", a.span_m)),
+        r("Span", q(u, Dim::Length, a.span_m, 2)),
         r(
             "Root / tip chord",
-            format!("{:.2} / {:.2} m", a.root_chord_m, a.tip_chord_m),
+            format!(
+                "{} / {}",
+                n(u, Dim::Length, a.root_chord_m, 2),
+                q(u, Dim::Length, a.tip_chord_m, 2)
+            ),
         ),
-        r("VD", format!("{:.1} m/s EAS", a.vd_eas_ms)),
+        r("VD", format!("{} EAS", q(u, Dim::Speed, a.vd_eas_ms, 1))),
         r(
             "Required margin speed",
-            format!("{:.1} m/s EAS", a.required_eas_ms),
+            format!("{} EAS", q(u, Dim::Speed, a.required_eas_ms, 1)),
         ),
     ];
     if let Some(x) = a.frequency_ratio_bending_to_torsion {
@@ -658,13 +750,14 @@ fn aeroelastics_tables(a: &crate::aeroelastics::AeroelasticsResult) -> Vec<Depth
     if let Some(d) = &a.divergence {
         rows.push(r(
             "Divergence dynamic pressure",
-            format!("{:.0} Pa", d.q_divergence_pa),
+            q(u, Dim::Pressure, d.q_divergence_pa, 0),
         ));
         rows.push(r(
             "Divergence speed",
             format!(
-                "{:.1} m/s EAS = {:.2} x VD",
-                d.v_divergence_eas_ms, d.ratio_to_vd
+                "{} EAS = {:.2} x VD",
+                q(u, Dim::Speed, d.v_divergence_eas_ms, 1),
+                d.ratio_to_vd
             ),
         ));
         rows.push(r(
@@ -678,7 +771,10 @@ fn aeroelastics_tables(a: &crate::aeroelastics::AeroelasticsResult) -> Vec<Depth
         ));
     }
     if let Some(f) = &a.flutter {
-        rows.push(r("Root semichord", format!("{:.3} m", f.root_semichord_m)));
+        rows.push(r(
+            "Root semichord",
+            q(u, Dim::Length, f.root_semichord_m, 3),
+        ));
         rows.push(r(
             "Mass ratio at sea level",
             format!("{:.1}", f.mass_ratio_at_sea_level),
@@ -694,7 +790,10 @@ fn aeroelastics_tables(a: &crate::aeroelastics::AeroelasticsResult) -> Vec<Depth
             f.meets_requirement,
         ) {
             rows.push(r("Flutter speed index given", format!("{g:.3}")));
-            rows.push(r("Flutter speed", format!("{v:.1} m/s EAS = {x:.2} x VD")));
+            rows.push(r(
+                "Flutter speed",
+                format!("{} EAS = {x:.2} x VD", q(u, Dim::Speed, v, 1)),
+            ));
             rows.push(r(
                 "Flutter requirement",
                 if ok { "met" } else { "BELOW requirement" }.into(),

@@ -71,6 +71,18 @@ Pick a **Class** and one of four views:
 **Definitions**
 : The definitions the requirements follow, such as the takeoff weight, atmosphere and obstacle rules a distance is measured with.
 
+**Mission profiles**
+: The MIL-STD-3013 Appendix B mission profiles that apply to the chosen class. Each card gives the profile's summary, a
+  collapsible list of its segments (warm-up and takeoff, climb, cruise, loiter, combat, reserves and so on, with their
+  values and notes) and the figure it was transcribed from.
+
+**Program cases**
+: Builds the specification's cases from your numbers. Switch on a case (takeoff over the 50 ft obstacle, landing
+  ground roll, service, cruise or combat ceiling, maximum speed, sustained turn), enter its magnitudes and press
+  **Add cases to the project**. The definitions (obstacle height, liftoff speed, rates of climb, braking friction) come
+  from MIL-STD-3013; a case with the same name is replaced and the rest of the project is kept. The change is stored
+  as an automatic version first, so it can be undone from the Versions tab.
+
 **Typical values**
 : Textbook typical values for the class, with their source.
 

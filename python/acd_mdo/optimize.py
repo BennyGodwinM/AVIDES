@@ -109,8 +109,12 @@ DEFAULTS = {
     "design_variables": [],
     "pareto": None,
     "parametric": [],
+    "doe": None,
     "workers": 0,
 }
+
+
+DOE_METHODS = ("lhs", "sobol", "random", "grid")
 
 
 class MdoError(RuntimeError):
@@ -165,6 +169,15 @@ def resolve_options(p: dict, raw: dict) -> dict:
         if not (isinstance(objs, list) and len(objs) == 2 and all(k in OBJ_SOURCE for k in objs) and objs[0] != objs[1]):
             raise ProjectError("pareto.objectives must be two different objective names")
         o["pareto"] = {"objectives": objs, "points": int(pareto.get("points", 11))}
+    doe = o["doe"]
+    if doe:
+        method = str(doe.get("method", "lhs"))
+        if method not in DOE_METHODS:
+            raise ProjectError(f"doe.method must be one of {DOE_METHODS}")
+        n = int(doe.get("samples", 50))
+        if not 2 <= n <= 5000:
+            raise ProjectError("doe.samples must be between 2 and 5000")
+        o["doe"] = {"method": method, "samples": n}
     studies = []
     for s in o["parametric"]:
         path = s.get("param")
@@ -218,6 +231,87 @@ def check_requirements(p: dict) -> None:
                 raise MdoError(
                     f"constraint '{c['name']}': the engine model gives no thrust at this altitude and Mach (lapse {float(np.real(ev.detail['alpha'])):.3g})"
                 )
+
+
+def doe(p: dict, o: dict, prob: om.Problem, start: dict) -> dict:
+    """Design of experiments: evaluate the model (no optimization) at sampled design points.
+
+    Samples every design variable (wing loading, thrust/power loading and any extra
+    ``design_variables``) inside its bounds and records the objective, the worst constraint
+    violation and feasibility at each point, plus standardized linear main effects of every
+    variable on the objective (a quick screening of which variables matter).
+    """
+    spec = o["doe"]
+    n = spec["samples"]
+    dv_meta = prob.model.get_design_vars(recurse=True, use_prom_ivc=True)
+    names = list(dv_meta)
+    lo = np.array([float(np.ravel(dv_meta[k]["lower"])[0]) for k in names])
+    hi = np.array([float(np.ravel(dv_meta[k]["upper"])[0]) for k in names])
+    li = names.index("loading")
+    hi[li] = min(hi[li], 1.5 * start["max_required"])
+    d = len(names)
+    if spec["method"] == "grid":
+        per = max(2, int(round(n ** (1.0 / d))))
+        axes = [np.linspace(0.0, 1.0, per)] * d
+        U = np.array(np.meshgrid(*axes, indexing="ij")).reshape(d, -1).T
+    elif spec["method"] == "sobol":
+        U = qmc.Sobol(d=d, scramble=True, seed=o["seed"]).random(n)
+    elif spec["method"] == "random":
+        U = np.random.default_rng(o["seed"]).random((n, d))
+    else:
+        U = qmc.LatinHypercube(d=d, seed=o["seed"]).random(n)
+    X = qmc.scale(U, lo, hi)
+    keys = list(o["objective"])
+    state = {k: _val(prob, k) for k in names}
+    rows = []
+    for i, x in enumerate(X):
+        for k, v in zip(names, x):
+            prob.set_val(k, float(v))
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                prob.run_model()
+            viol = max_violation(prob, p)
+            row = {
+                "x": {k: float(v) for k, v in zip(names, x)},
+                "objective": _val(prob, "objective"),
+                "outputs": {k: _val(prob, OBJ_SOURCE[k]) for k in keys},
+                "w0": _val(prob, "w0"),
+                "violation": viol,
+                "feasible": viol < 1e-6,
+            }
+        except Exception:  # noqa: BLE001 - a sample outside the model's validity is recorded, not fatal
+            row = {"x": {k: float(v) for k, v in zip(names, x)}, "objective": None, "outputs": {}, "w0": None, "violation": None, "feasible": False}
+        rows.append(row)
+        progress.job_done(i + 1, len(X))
+    _restore(prob, state)
+    with contextlib.redirect_stdout(io.StringIO()):
+        prob.run_model()
+    ok = [r for r in rows if r["objective"] is not None and math.isfinite(r["objective"])]
+    effects = []
+    if len(ok) >= 3:
+        Xo = np.array([[r["x"][k] for k in names] for r in ok])
+        y = np.array([r["objective"] for r in ok])
+        ys = y.std()
+        for j, k in enumerate(names):
+            sd = Xo[:, j].std()
+            if sd > 0 and ys > 0:
+                c = float(np.corrcoef(Xo[:, j], y)[0, 1])
+                slope = float(np.polyfit(Xo[:, j], y, 1)[0] * sd / ys)
+            else:
+                c = slope = 0.0
+            effects.append({"param": k, "correlation": c, "standardized_effect": slope})
+        effects.sort(key=lambda e: -abs(e["standardized_effect"]))
+    feas = [r for r in ok if r["feasible"]]
+    best = min(feas, key=lambda r: r["objective"]) if feas else None
+    return {
+        "method": spec["method"],
+        "samples": len(rows),
+        "feasible": len(feas),
+        "variables": [{"param": k, "lower": float(a), "upper": float(b)} for k, a, b in zip(names, lo, hi)],
+        "best": best,
+        "effects": effects,
+        "rows": rows,
+    }
 
 
 def starting_point(p: dict, o: dict) -> dict:
@@ -914,7 +1008,7 @@ def run(p: dict, raw_options: dict | None = None, reference: dict | None = None)
         if cc:
             p = {**p, "check_constraints": cc}
     o = resolve_options(p, raw_options or {})
-    progress.set_total(2 + bool(o["multistart"] > 0) + bool(o["check_totals"]) + bool(o["parametric"]) + bool(o["pareto"]))
+    progress.set_total(2 + bool(o["multistart"] > 0) + bool(o["check_totals"]) + bool(o["parametric"]) + bool(o["pareto"]) + bool(o["doe"]))
     progress.stage("optimize")
     start = starting_point(p, o)
     prob = build(p, o, start)
@@ -963,6 +1057,9 @@ def run(p: dict, raw_options: dict | None = None, reference: dict | None = None)
     if o["pareto"]:
         progress.stage("pareto front")
         result["pareto"] = {"objectives": o["pareto"]["objectives"], "points": pareto(p, o, start)}
+    if o["doe"]:
+        progress.stage("design of experiments")
+        result["doe"] = doe(p, o, prob, start)
     ref = compare_reference(p, design, reference)
     if ref is not None:
         result["reference"] = ref

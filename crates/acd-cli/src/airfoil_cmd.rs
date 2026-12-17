@@ -34,6 +34,32 @@ pub enum AirfoilCmd {
     Design(DesignArgs),
     /// Screening model next to XFOIL (run as a separate program) for NACA sections: a comparison with another model, not validation.
     Compare(CompareArgs),
+    /// Inverse design: the section whose inviscid pressure distribution matches a target Cp.
+    Inverse(InverseArgs),
+}
+
+#[derive(Args)]
+pub struct InverseArgs {
+    /// Target Cp file: one `x, cp_upper, cp_lower` row per line (CSV, `#` comments, header allowed).
+    pub target: Option<PathBuf>,
+    /// Instead of a file, take the target from this NACA section (panel-method Cp at --alpha): a self-check, since the answer is known.
+    #[arg(long, conflicts_with = "target")]
+    pub demo_naca: Option<String>,
+    /// Angle of attack of the target (deg); the starting value with --fit-alpha.
+    #[arg(long, allow_negative_numbers = true, default_value_t = 0.0)]
+    pub alpha: f64,
+    /// Fit the angle of attack as well.
+    #[arg(long)]
+    pub fit_alpha: bool,
+    /// CST Bernstein order per surface.
+    #[arg(long, default_value_t = 7)]
+    pub order: usize,
+    /// NACA designation of the starting shape.
+    #[arg(long, default_value = "0012")]
+    pub start: String,
+    /// Output directory for designed.dat and inverse_cp.csv.
+    #[arg(long)]
+    pub out: Option<PathBuf>,
 }
 
 #[derive(Args)]
@@ -157,6 +183,7 @@ pub fn run(a: AirfoilArgs) -> Result<(), String> {
         AirfoilCmd::Analyse(g) => analyse(g),
         AirfoilCmd::Design(g) => design_cmd(g),
         AirfoilCmd::Compare(g) => compare_cmd(g),
+        AirfoilCmd::Inverse(g) => inverse_cmd(g),
     }
 }
 
@@ -499,4 +526,78 @@ impl DesignArgs {
     fn shape_points(&self) -> usize {
         100
     }
+}
+
+fn inverse_cmd(g: InverseArgs) -> Result<(), String> {
+    use acd_airfoil::inverse::{design_inverse, model_cp, InverseSpec, TargetCp};
+    let target = match (&g.target, &g.demo_naca) {
+        (Some(f), None) => {
+            let t = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
+            TargetCp::from_text(&t).map_err(|e| e.to_string())?
+        }
+        (None, Some(code)) => {
+            let af = naca(code, 120, true).map_err(|e| e.to_string())?;
+            let xs: Vec<f64> = acd_airfoil::geometry::cosine_stations(40)
+                .into_iter()
+                .filter(|&x| (0.01..=0.95).contains(&x))
+                .collect();
+            let mut t = TargetCp {
+                x_upper: xs.clone(),
+                cp_upper: vec![],
+                x_lower: xs,
+                cp_lower: vec![],
+            };
+            let (u, l) = model_cp(&af, g.alpha, &t).map_err(|e| e.to_string())?;
+            t.cp_upper = u;
+            t.cp_lower = l;
+            t
+        }
+        _ => return Err("give a target file or --demo-naca".into()),
+    };
+    let mut spec = InverseSpec::new(target, g.alpha);
+    spec.fit_alpha = g.fit_alpha;
+    spec.order = g.order;
+    spec.start = g.start.clone();
+    let r = design_inverse(&spec).map_err(|e| e.to_string())?;
+    println!(
+        "Inverse design: {} target points, start NACA {}, CST order {}",
+        spec.target.len(),
+        g.start,
+        g.order
+    );
+    println!(
+        "Cp mismatch (rms): start {:.4}, design {:.4}; largest {:.4}; {} iterations ({})",
+        r.rms_start,
+        r.rms,
+        r.max_err,
+        r.iterations,
+        if r.converged {
+            "converged"
+        } else {
+            "iteration limit"
+        }
+    );
+    println!("Angle of attack: {:.3} deg", r.alpha_deg);
+    let af = r
+        .cst
+        .to_airfoil("Inverse design", 100)
+        .map_err(|e| e.to_string())?;
+    let m = af.metrics();
+    println!("Designed section: t/c {:.4} at x/c {:.3}", m.t_c, m.x_t);
+    println!(
+        "Incompressible, inviscid (panel method); a target that no section produces is fitted as closely as possible, see the mismatch."
+    );
+    if let Some(d) = &g.out {
+        write(d, "designed.dat", &af.to_dat())?;
+        let t = &spec.target;
+        let mut csv = String::from("surface,x,cp_target,cp_design\n");
+        for (i, x) in t.x_upper.iter().enumerate() {
+            csv += &format!("upper,{x:.5},{:.5},{:.5}\n", t.cp_upper[i], r.cp_upper[i]);
+        }
+        for (i, x) in t.x_lower.iter().enumerate() {
+            csv += &format!("lower,{x:.5},{:.5},{:.5}\n", t.cp_lower[i], r.cp_lower[i]);
+        }
+        write(d, "inverse_cp.csv", &csv)?;
+    }
+    Ok(())
 }
