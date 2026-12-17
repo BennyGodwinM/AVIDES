@@ -3,7 +3,7 @@
 AVIDES can keep your projects, presets and settings in step across devices through a small sync server.
 It is opt-in and off by default: nothing is uploaded unless you turn it on and press Push (or run the
 commands below). The desktop app has a Sync settings page, and the `acd` command line can do the same; the
-browser version has no sync.
+browser version has its own simpler Sync window (see "Sync in the browser").
 
 ```{note}
 The server speaks plain HTTP. By default it keeps your files as readable text; turn on
@@ -34,6 +34,17 @@ month, 500,000 Edge Function calls a month, two active free projects per account
 kilobytes, so one user stays far below all of them. Free projects are **paused after about a week without
 activity**; restore from the Supabase dashboard (no data is lost). `.github/workflows/sync-keepalive.yml`
 pings the endpoint every few days to help avoid that.
+
+## Sync in the browser
+
+A browser has no folder, so the web version works on whole projects. Open **Sync** in the header, type a
+pairing code from a device that already syncs, and press **Pair this browser**. The window then lists the
+projects on the server: **Open** loads one into the app, and **Save to server** saves the open project (to the
+same item if you opened it from the list, otherwise under the project's name). If the server's copy changed
+since you opened it, your version is saved beside it as `<name> (conflict from web, <date>)`; nothing is
+overwritten. The browser keeps its token in this browser's localStorage only, and **Forget this browser**
+removes it. Projects that the desktop app encrypted cannot be opened in the browser (it has no passphrase
+support yet).
 
 ## Set up a server
 
