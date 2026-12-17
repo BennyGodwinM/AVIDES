@@ -92,6 +92,8 @@ pub struct State {
     doe: bool,
     doe_method: usize,
     doe_samples: u32,
+    /// Extra project parameters sampled by the DOE: (preset index, lower, upper).
+    doe_params: Vec<(usize, f64, f64)>,
     study: bool,
     study_preset: usize,
     study_lower: f64,
@@ -158,6 +160,7 @@ impl Default for State {
             doe: std::env::var_os("ACD_UI_DOE").is_some(),
             doe_method: 0,
             doe_samples: 60,
+            doe_params: Vec::new(),
             study: false,
             study_preset: 0,
             study_lower: PARAM_PRESETS[0].2,
@@ -234,8 +237,13 @@ impl State {
             });
         }
         if self.doe {
-            o["doe"] =
-                json!({"method": DOE_METHODS[self.doe_method].0, "samples": self.doe_samples});
+            let params: Vec<Value> = self
+                .doe_params
+                .iter()
+                .filter(|(_, lo, hi)| lo < hi)
+                .map(|(i, lo, hi)| json!({"param": PARAM_PRESETS[*i].0, "lower": lo, "upper": hi}))
+                .collect();
+            o["doe"] = json!({"method": DOE_METHODS[self.doe_method].0, "samples": self.doe_samples, "parameters": params});
         }
         if self.study {
             o["parametric"] = json!([{
@@ -546,8 +554,20 @@ fn engine_status(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                 );
             }
             Some(Err(e)) => {
+                // A Python traceback is not a message: show its last line and keep the rest behind a fold.
+                let last = e
+                    .lines()
+                    .rev()
+                    .map(str::trim)
+                    .find(|l| !l.is_empty())
+                    .unwrap_or("unknown error");
                 ui.colored_label(RED, "not available");
-                ui.label(e.as_str());
+                ui.label(last);
+                if e.lines().count() > 1 {
+                    egui::CollapsingHeader::new("Details").show(ui, |ui| {
+                        ui.label(RichText::new(e.as_str()).small().monospace());
+                    });
+                }
             }
             None => {}
         }
@@ -688,6 +708,44 @@ fn options_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         })
         .response
         .on_hover_text("Evaluates the model (no optimization) at sampled wing loadings, thrust/power loadings and design variables, then ranks which variables move the objective. Needs the OpenMDAO engine.");
+        let mut remove = None;
+        for (k, (i, lo, hi)) in state.doe_params.iter_mut().enumerate() {
+            ui.horizontal(|ui| {
+                let before = *i;
+                egui::ComboBox::from_id_salt(("doe_param", k))
+                    .width(120.0)
+                    .selected_text(PARAM_PRESETS[*i].1)
+                    .show_ui(ui, |ui| {
+                        for (j, p) in PARAM_PRESETS.iter().enumerate() {
+                            ui.selectable_value(i, j, p.1);
+                        }
+                    });
+                if before != *i {
+                    *lo = PARAM_PRESETS[*i].2;
+                    *hi = PARAM_PRESETS[*i].3;
+                }
+                ui.add(egui::DragValue::new(lo).speed(0.001));
+                ui.label("to");
+                ui.add(egui::DragValue::new(hi).speed(0.001));
+                if ui.small_button("×").clicked() {
+                    remove = Some(k);
+                }
+            });
+        }
+        if let Some(k) = remove {
+            state.doe_params.remove(k);
+        }
+        if state.doe_params.len() < PARAM_PRESETS.len()
+            && ui
+                .button("Also sample a parameter")
+                .on_hover_text("Adds a project parameter (such as CD0) to the sampled space so its effect is ranked with the others. The optimum itself does not change.")
+                .clicked()
+        {
+            let used: Vec<usize> = state.doe_params.iter().map(|p| p.0).collect();
+            if let Some(i) = (0..PARAM_PRESETS.len()).find(|i| !used.contains(i)) {
+                state.doe_params.push((i, PARAM_PRESETS[i].2, PARAM_PRESETS[i].3));
+            }
+        }
     }
     ui.checkbox(&mut state.study, "Parametric study");
     if state.study {
@@ -1332,11 +1390,8 @@ fn doe_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem) {
                     let name = e.get("param").and_then(Value::as_str).unwrap_or("");
                     let v = num(e, "standardized_effect").unwrap_or(0.0);
                     ui.label(name);
-                    ui.add(
-                        egui::ProgressBar::new(v.abs().min(1.0) as f32)
-                            .desired_width(160.0)
-                            .text(format!("{v:+.2}")),
-                    );
+                    ui.add(egui::ProgressBar::new(v.abs().min(1.0) as f32).desired_width(160.0));
+                    ui.label(format!("{v:+.2}"));
                     ui.end_row();
                 }
             });
@@ -1358,6 +1413,7 @@ fn parametric_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
         let Some(rows) = s.get("rows").and_then(Value::as_array) else {
             continue;
         };
+        let has_doe = rows.iter().any(|x| x.get("doe").is_some());
         egui::Grid::new(("param_tbl", si))
             .striped(true)
             .spacing([16.0, 3.0])
@@ -1371,6 +1427,10 @@ fn parametric_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
                     "feasible",
                 ] {
                     ui.label(RichText::new(h).strong());
+                }
+                if has_doe {
+                    ui.label(RichText::new("DOE feasible").strong());
+                    ui.label(RichText::new("DOE best").strong());
                 }
                 ui.end_row();
                 for x in rows {
@@ -1393,6 +1453,24 @@ fn parametric_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
                             "no"
                         },
                     );
+                    if has_doe {
+                        let d = x.get("doe");
+                        ui.label(d.map_or(String::new(), |d| {
+                            format!(
+                                "{}/{}",
+                                d.get("feasible").and_then(Value::as_u64).unwrap_or(0),
+                                d.get("samples").and_then(Value::as_u64).unwrap_or(0)
+                            )
+                        }));
+                        ui.label(
+                            d.and_then(|d| d.get("best"))
+                                .and_then(Value::as_object)
+                                .and_then(|m| m.iter().next())
+                                .map_or("none feasible".to_string(), |(k, v)| {
+                                    fmt_objective(k, v.as_f64().unwrap_or(f64::NAN), u, axis)
+                                }),
+                        );
+                    }
                     ui.end_row();
                 }
             });
@@ -1419,6 +1497,11 @@ mod tests {
         s.doe = true;
         s.doe_method = 1;
         assert_eq!(s.options_json()["doe"]["method"], "sobol");
+        s.doe_params.push((0, 0.02, 0.03));
+        assert_eq!(
+            s.options_json()["doe"]["parameters"][0]["param"],
+            "aero.cd0"
+        );
         s.doe = false;
         s.pareto = true;
         s.study = true;
@@ -1442,6 +1525,20 @@ mod tests {
         let ctx = egui::Context::default();
         let _ = ctx.run(Default::default(), |c| {
             egui::CentralPanel::default().show(c, |ui| doe_view(&r, ui, UnitSystem::Si));
+        });
+    }
+
+    #[test]
+    fn parametric_view_renders_doe_columns() {
+        let r = json!({"parametric": [{"param": "aero.cd0", "rows": [
+            {"value": 0.02, "objective": {"takeoff_weight": 9000.0}, "ws": 3000.0, "loading": 0.8,
+             "active": [], "feasible": true, "doe": {"samples": 12, "feasible": 4, "best": {"takeoff_weight": 9500.0}}},
+            {"value": 0.03, "objective": {"takeoff_weight": 9900.0}, "ws": 3000.0, "loading": 0.8,
+             "active": [], "feasible": true, "doe": {"samples": 12, "feasible": 0, "best": null}}]}]});
+        let ctx = egui::Context::default();
+        let _ = ctx.run(Default::default(), |c| {
+            egui::CentralPanel::default()
+                .show(c, |ui| parametric_view(&r, ui, UnitSystem::Si, "T/W"));
         });
     }
 

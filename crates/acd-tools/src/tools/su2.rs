@@ -510,6 +510,73 @@ pub fn friction_cd0(m: &AircraftModel, mach: f64) -> f64 {
     cf * ff * swet_ratio
 }
 
+/// Whole-aircraft zero-lift drag from the component buildup (Raymer ch. 12, `acd_core::aero_buildup`):
+/// wing, horizontal and vertical tail from the model, a fuselage sized from the tail arm
+/// (length = tail arm / 0.6, fineness 7, wetted area 0.75 pi D L), 5 % leakage and protuberance
+/// and 5 % miscellaneous drag. Returns (total CD0, wing-only CD0, rest).
+pub fn whole_aircraft_cd0(m: &AircraftModel, mach: f64) -> (f64, f64, f64) {
+    use acd_core::aero_buildup::{wing_wetted_area, DragBuildup, DragComponent, Shape};
+    let lifting = |tc: f64| Shape::Lifting {
+        tc,
+        xc_max: 0.3,
+        sweep_max_t_deg: m.sweep_le_deg,
+    };
+    let chord = |area: f64, ar: f64| (area / ar.max(1.0)).sqrt();
+    let mut comps = vec![DragComponent {
+        name: "wing".into(),
+        shape: lifting(m.thickness_ratio),
+        s_wet: wing_wetted_area(m.area, m.thickness_ratio, m.taper, 1.0),
+        length: m.mac,
+        q: 1.0,
+        laminar: 0.0,
+    }];
+    let mut push_tail = |name: &str, area: f64, ar: f64| {
+        if area > 0.0 {
+            comps.push(DragComponent {
+                name: name.into(),
+                shape: lifting(0.09),
+                s_wet: 2.0 * area * 1.02,
+                length: chord(area, ar),
+                q: 1.04,
+                laminar: 0.0,
+            });
+        }
+    };
+    push_tail("htail", m.htail_area, m.htail_aspect_ratio);
+    push_tail("vtail", m.vtail_area, m.vtail_aspect_ratio);
+    if m.tail_arm > 0.0 {
+        let l = m.tail_arm / 0.6;
+        let d = l / 7.0;
+        comps.push(DragComponent {
+            name: "fuselage".into(),
+            shape: Shape::Fuselage {
+                fineness: 7.0,
+                legacy_form_factor: false,
+            },
+            s_wet: 0.75 * std::f64::consts::PI * d * l,
+            length: l,
+            q: 1.0,
+            laminar: 0.0,
+        });
+    }
+    let mut b = DragBuildup {
+        components: comps,
+        misc_d_over_q: 0.0,
+        leakage_fraction: 0.05,
+        roughness: None,
+    };
+    let sum: f64 = b
+        .parasite(m.area, mach, m.altitude_m, 0.0)
+        .components
+        .iter()
+        .map(|c| c.cd0)
+        .sum();
+    b.misc_d_over_q = 0.05 * sum * m.area;
+    let total = b.parasite(m.area, mach, m.altitude_m, 0.0).cd0;
+    let wing = friction_cd0(m, mach);
+    (total, wing, total - wing)
+}
+
 /// Helmbold / DATCOM lift-curve slope (per degree) of a finite wing, as in Raymer, Aircraft
 /// Design: A Conceptual Approach, eq. 12.6, with section efficiency 0.95. `sweep_deg` is the
 /// sweep of the maximum-thickness line (the leading-edge sweep is used here as an approximation).
@@ -778,12 +845,13 @@ fn parse_polar(dir: &Path, m: &AircraftModel, cfd: &CfdOptions) -> Result<ToolRe
                 match e_load {
                     Some(e_l) if (0.5..=1.05).contains(&e_l) && m.aspect_ratio > 0.0 => {
                         let k_h = 1.0 / (std::f64::consts::PI * m.aspect_ratio * e_l);
-                        let cd0_h = friction_cd0(m, mach_n);
+                        let (cd0_h, cd0_wing, cd0_rest) = whole_aircraft_cd0(m, mach_n);
                         r.extra.insert("k1_raw".into(), k);
                         r.extra.insert("cd0_raw".into(), cd0_p + fr);
                         r.extra.insert("oswald_e".into(), e_l);
                         r.extra.insert("k1".into(), k_h);
                         r.extra.insert("cd0".into(), cd0_h);
+                        r.extra.insert("cd0_wing_only".into(), cd0_wing);
                         r.extra.insert("hybrid".into(), 1.0);
                         // The same under-resolved nose that spoils the Euler drag also costs
                         // lift (a real run gave -22 % against Helmbold), so the CFD slope is
@@ -800,7 +868,7 @@ fn parse_polar(dir: &Path, m: &AircraftModel, cfd: &CfdOptions) -> Result<ToolRe
                             ));
                         }
                         r.notes.push(format!(
-                            "HYBRID polar: induced drag k1 = {k_h:.4} (Oswald e = {e_l:.3}) from the Fourier fit of the CFD span loading, and CD0 = {cd0_h:.4} from the friction and form-factor buildup of the WING ONLY (a whole aircraft also has fuselage, tail, nacelle and interference drag, so this CD0 is optimistic: compare it with your [aero] cd0 before applying it). The Euler surface drag (cd0_raw, k1_raw) is kept for reference only because the nose is under-resolved on affordable meshes; set [tools.cfd] euler_drag = true to use it"
+                            "HYBRID polar: induced drag k1 = {k_h:.4} (Oswald e = {e_l:.3}) from the Fourier fit of the CFD span loading, and CD0 = {cd0_h:.4} for the whole aircraft from the component buildup (wing {cd0_wing:.4} plus tails, a fuselage sized from the tail arm, leakage and miscellaneous {cd0_rest:.4}; no nacelles or stores, so compare it with your [aero] cd0). The Euler surface drag (cd0_raw, k1_raw) is kept for reference only because the nose is under-resolved on affordable meshes; set [tools.cfd] euler_drag = true to use it"
                         ));
                         return finish_polar(r, dir, m, mach_n);
                     }
@@ -1008,6 +1076,14 @@ mod tests {
         // 0.0869 per deg incompressible; Helmbold with section efficiency 0.95 is within 6 %.
         let a = helmbold_cl_alpha_per_deg(8.0, 0.176, 0.0);
         assert!((a / 0.0869 - 1.0).abs() < 0.06, "{a}");
+    }
+
+    #[test]
+    fn whole_aircraft_cd0_exceeds_wing_and_is_plausible() {
+        let m = crate::model::tests::sample();
+        let (total, wing, rest) = whole_aircraft_cd0(&m, 0.2);
+        assert!(total > wing && rest > 0.0);
+        assert!(total > 0.012 && total < 0.06, "{total}");
     }
 
     #[test]

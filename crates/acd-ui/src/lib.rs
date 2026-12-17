@@ -3,6 +3,7 @@ mod files;
 mod gallery;
 mod help;
 mod inspector;
+mod layout;
 mod macmenu;
 mod notation;
 mod palette;
@@ -62,11 +63,18 @@ const EXAMPLE: &str = include_str!("../../../examples/fighter.toml");
 const SIDEBAR_W_DESKTOP: f32 = 310.0;
 const TAB_FADE_S: f64 = 0.14;
 
+use layout::{SIDEBAR_MAX_W, SIDEBAR_MIN_W};
+
 fn sidebar_w() -> f32 {
     if touch::is_touch() {
         360.0
     } else {
-        SIDEBAR_W_DESKTOP
+        let w = layout::sidebar_user_w();
+        if w >= SIDEBAR_MIN_W {
+            w.min(SIDEBAR_MAX_W)
+        } else {
+            SIDEBAR_W_DESKTOP
+        }
     }
 }
 
@@ -235,6 +243,9 @@ struct App {
     menu: Option<macmenu::Menu>,
     sidebar_open: bool,
     inspector_open: bool,
+    inspector_left: bool,
+    inspector_w: f32,
+    layout_saved: layout::Layout,
     /// Last frame's compact-layout state, to close the drawer when the window narrows.
     was_compact: Option<bool>,
     access_open: bool,
@@ -317,6 +328,8 @@ impl App {
             Tab::Overview
         };
         theme::set_access(theme::load_access());
+        let saved_layout = layout::load();
+        layout::set_sidebar_user_w(saved_layout.sidebar_w);
         theme::install_bundled_fonts(&cc.egui_ctx);
         theme::install_fonts_from_env(&cc.egui_ctx);
         theme::apply(&cc.egui_ctx, dark);
@@ -389,7 +402,10 @@ impl App {
                 .and_then(|q| palette::open_with(&q)),
             gallery: std::env::var_os("ACD_UI_SHEET").map(|_| gallery::State::default()),
             sidebar_open: std::env::var_os("ACD_NO_SIDEBAR").is_none(),
-            inspector_open: true,
+            inspector_open: saved_layout.inspector_open,
+            inspector_left: saved_layout.inspector_left,
+            inspector_w: saved_layout.inspector_w,
+            layout_saved: saved_layout,
             was_compact: None,
             tab_since: f64::NEG_INFINITY,
             solve_started: None,
@@ -1068,6 +1084,20 @@ impl App {
         }
     }
 
+    /// Save the panel layout once it changes and no drag is in progress.
+    fn persist_layout(&mut self, ctx: &egui::Context) {
+        let cur = layout::Layout {
+            sidebar_w: layout::sidebar_user_w(),
+            inspector_w: self.inspector_w,
+            inspector_left: self.inspector_left,
+            inspector_open: self.inspector_open,
+        };
+        if cur != self.layout_saved && !ctx.input(|i| i.pointer.any_down()) {
+            layout::save(&cur);
+            self.layout_saved = cur;
+        }
+    }
+
     fn goto(&mut self, t: Tab, now: f64) {
         if t != self.tab {
             self.tab = t;
@@ -1116,6 +1146,10 @@ impl App {
             }
             A::ToggleSidebar => self.sidebar_open = !self.sidebar_open,
             A::ToggleInspector => self.inspector_open = !self.inspector_open,
+            A::DockInspector(left) => {
+                self.inspector_left = left;
+                self.inspector_open = true;
+            }
             A::Guide => self.help.open = true,
             A::Accessibility => self.access_open = true,
             A::Sync => self.sync.open = true,
@@ -1726,6 +1760,26 @@ impl App {
                         self.controls(ui);
                         ui.add_space(12.0);
                     });
+                // Drag the right edge to resize (double-click resets).
+                if !touch::is_touch() && w >= sidebar_w() - 1.0 {
+                    let r = ui.max_rect();
+                    let edge = Rect::from_min_max(
+                        Pos2::new(r.right() - 2.0, r.top()),
+                        Pos2::new(r.right() + 4.0, r.bottom()),
+                    );
+                    let h = ui
+                        .interact(edge, Id::new("sidebar-resize"), Sense::click_and_drag())
+                        .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
+                    if h.dragged() {
+                        let nw =
+                            (sidebar_w() + h.drag_delta().x).clamp(SIDEBAR_MIN_W, SIDEBAR_MAX_W);
+                        layout::set_sidebar_user_w(nw);
+                        ctx.animate_value_with_time(Id::new("sidebar-w"), nw, 0.0);
+                    }
+                    if h.double_clicked() {
+                        layout::set_sidebar_user_w(0.0);
+                    }
+                }
             });
     }
 }
@@ -1795,6 +1849,8 @@ impl eframe::App for App {
             }
         }
         self.system_events(ctx);
+        // Ctrl+Shift+S (quick snapshot) must be read before Ctrl+S, which also matches it with Shift held.
+        let quick_snapshot = tab_versions::shortcut_pressed(ctx);
         self.shortcuts(ctx);
         let now = ctx.input(|i| i.time);
         self.poll_worker();
@@ -1940,7 +1996,7 @@ impl eframe::App for App {
         let busy = self
             .solve_started
             .is_some_and(|t| t.elapsed().as_millis() > 120);
-        if tab_versions::shortcut_pressed(ctx) {
+        if quick_snapshot {
             self.status = self
                 .versions
                 .quick_snapshot(&self.project, self.units, &self.path_text);
@@ -1990,8 +2046,9 @@ impl eframe::App for App {
             && !touch::is_touch()
             && ctx.content_rect().width() >= 1100.0
         {
-            inspector::panel(ctx);
+            self.inspector_w = inspector::panel(ctx, self.inspector_left, self.inspector_w);
         }
+        self.persist_layout(ctx);
         if let Some(b) = &mut self.browser {
             let cur = (!self.path_text.is_empty()).then(|| PathBuf::from(&self.path_text));
             if let Some(a) = b.show(ctx, cur.as_deref()) {

@@ -612,6 +612,12 @@ pub fn config_dir_from(
     Some(base.join("acd"))
 }
 
+/// A file next to the theme preference, for small persisted settings (layout, ...).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn config_sibling(name: &str) -> Option<PathBuf> {
+    config_file().map(|f| f.with_file_name(name))
+}
+
 fn config_file() -> Option<PathBuf> {
     let (a, x, h) = (
         std::env::var("APPDATA").ok(),

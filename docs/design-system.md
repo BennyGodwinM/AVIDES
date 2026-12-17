@@ -46,3 +46,7 @@ Selectable under **Aa**: Graphite (default OLED black and grey), Instrument (coc
 On the live tabs a right-hand panel explains the slider under the pointer: symbol, name, value, unit, range, a plain-language help summary with typical values and the source. Hide or show it from the command palette ("Show or hide inspector").
 
 The inspector is hidden on touch devices and in windows narrower than 1100 px, where it would squeeze the page.
+
+Both side panels resize: drag the sidebar edge (double-click resets) and the inspector edge.
+
+Panel sizes, the inspector side and its visibility are remembered between sessions (config folder on desktop, browser storage on the web). Dock the inspector left or right from the command palette.

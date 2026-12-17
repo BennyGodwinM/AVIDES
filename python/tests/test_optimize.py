@@ -251,3 +251,34 @@ def test_doe_rejects_bad_method(fighter):
 
     with pytest.raises(ProjectError):
         run(fighter, {"doe": {"method": "nope"}})
+
+
+def test_doe_over_project_parameters_and_csv(fighter):
+    from acd_mdo import report
+
+    spec = {"method": "lhs", "samples": 20, "parameters": [{"param": "aero.cd0", "lower": 0.02, "upper": 0.04}]}
+    r = run(fighter, {"check_totals": False, "sensitivities": False, "doe": spec})
+    d = r["doe"]
+    assert [v["param"] for v in d["variables"]] == ["ws", "loading", "aero.cd0"]
+    assert all(0.02 <= row["x"]["aero.cd0"] <= 0.04 for row in d["rows"])
+    # The sampled parameter is a real input: it changes the objective, so it has a nonzero effect.
+    assert abs(next(e for e in d["effects"] if e["param"] == "aero.cd0")["standardized_effect"]) > 0.01
+    # ...and the optimum itself is untouched by it.
+    base = run(fighter, {"check_totals": False, "sensitivities": False})
+    assert abs(r["design"]["w0"] - base["design"]["w0"]) < 1e-6
+    lines = report.doe_csv(r).strip().splitlines()
+    assert len(lines) == 21 and lines[0].startswith("ws,loading,aero.cd0,takeoff_weight")
+
+
+def test_doe_over_parametric_study(fighter):
+    spec = {"method": "lhs", "samples": 12}
+    r = run(
+        fighter, {"check_totals": False, "sensitivities": False, "doe": spec, "parametric": [{"param": "aero.cd0", "lower": 0.02, "upper": 0.03, "points": 3}]}
+    )
+    rows = r["parametric"][0]["rows"]
+    assert len(rows) == 3
+    assert all(isinstance(row["doe"]["best"], (dict, type(None))) for row in rows)
+    assert all(row["doe"]["samples"] == 12 and 0 <= row["doe"]["feasible"] <= 12 for row in rows)
+    # Without a DOE the rows carry none.
+    r2 = run(fighter, {"check_totals": False, "sensitivities": False, "parametric": [{"param": "aero.cd0", "lower": 0.02, "upper": 0.03, "points": 3}]})
+    assert all("doe" not in row for row in r2["parametric"][0]["rows"])

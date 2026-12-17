@@ -144,7 +144,14 @@ impl Default for State {
             load_error,
             class: "fighter".into(),
             filter: String::new(),
-            view: View::Compliance,
+            // ACD_UI_REQ_VIEW=profiles|program|definitions|requirements: screenshot and QA aid
+            view: match std::env::var("ACD_UI_REQ_VIEW").as_deref() {
+                Ok("profiles") => View::Profiles,
+                Ok("program") => View::Program,
+                Ok("definitions") => View::Definitions,
+                Ok("requirements") => View::Requirements,
+                _ => View::Compliance,
+            },
             form: ProgForm::default(),
             pending: None,
         }

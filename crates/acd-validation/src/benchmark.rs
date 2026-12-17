@@ -158,7 +158,7 @@ const fn publ(quantity: Quantity, value: f64, source: &'static str, status: Stat
 use Quantity as Q;
 use Status::{Book, Unverified, Web};
 
-const C172_SRC: &str = "Textron Aviation Cessna 172S Skyhawk SP specification (recalled)";
+const C172_TX: &str = "Textron Aviation Skyhawk page cessna.txtav.com/en/piston/cessna-skyhawk and product card (fetched 2026-12-17)";
 const C172_PP: &str = "Plane & Pilot, 2006 Cessna 172S Skyhawk SP, planeandpilotmag.com/?p=10557 (fetched 2026-12-17)";
 const B737_SRC: &str = "Boeing 737-800 airport planning data (recalled)";
 const F16_SRC: &str = "Jane's All the World's Aircraft, F-16A (recalled)";
@@ -166,6 +166,7 @@ const B777_SPEC: &str = "Nicolai and Carichner, Fundamentals of Aircraft and Air
 const T46_SRC: &str = "Nicolai and Carichner Vol. 2, Case Study 8, Table CS8.1 (T-46A and T-37B performance comparison), p. 836";
 const MQ9_AF: &str = "US Air Force MQ-9 Reaper fact sheet, af.mil/About-Us/Fact-Sheets/Display/Article/104470 (fetched 2026-12-17)";
 const MQ9_GA: &str = "General Atomics Aeronautical MQ-9A page, ga-asi.com/remotely-piloted-aircraft/mq-9a (fetched 2026-12-17)";
+const PC12_JTF: &str = "Pilatus PC-12 PRO Just the Facts 2025, pp. 10-11, pilatus-aircraft.com/assets/files/PC-12-PRO-Just-The-Facts-2025-web.pdf (fetched 2026-12-17)";
 const CLASS_DEFAULT: &str = "class default of examples/class_*.toml, not a published figure";
 
 pub const CASES: &[Case] = &[
@@ -173,30 +174,30 @@ pub const CASES: &[Case] = &[
         id: "c172",
         name: "Cessna 172S Skyhawk SP (piston single)",
         project: include_str!("../benchmarks/c172.toml"),
-        note: "Simple weight closure (class_light defaults); no statistical model, no fitted data.",
+        note: "Simple weight closure (class_light defaults); no statistical model, no fitted data. Corrected against the Textron page: an earlier version used a recalled 53 kt flaps-up stall and a full-power cruise constraint, which made the sizing look right for the wrong reasons. The published stall is 48 kcas (landing configuration) and the published 124 ktas cruise is at 75 percent power, so the stall sets the wing loading and the cruise constraint uses thrust_factor 0.75.",
         weight_area_tol: TOL_WEIGHT_AREA,
         requirements: &[
-            req("Range", "640 nmi, 45 min reserve", C172_SRC, Unverified),
-            req("Cruise", "124 kt at 8000 ft", "Plane & Pilot prints 124 kt at 75 percent power at 8500 ft (fetched 2026-12-17); the project file uses 8000 ft", Web),
-            req("Takeoff ground roll", "960 ft", C172_PP, Web),
-            req("Landing ground roll", "575 ft", C172_PP, Web),
-            req("Stall, flaps up", "53 kt", C172_SRC, Unverified),
-            req("Rate of climb", "730 ft/min at sea level", C172_PP, Web),
-            req("Service ceiling", "14000 ft", C172_SRC, Unverified),
+            req("Range", "640 nmi, 45 min reserve (Textron: ferry mission, one pilot, 45 percent power, IFR reserves; the payload here is the full useful load less fuel, so the range is a harder case than the published one)", C172_TX, Web),
+            req("Cruise", "124 kt at 8500 ft, at 75 percent power (the constraint uses thrust_factor 0.75)", "Textron prints 124 ktas; Plane & Pilot gives 75 percent power at 8500 ft (fetched 2026-12-17)", Web),
+            req("Takeoff ground roll", "960 ft", C172_TX, Web),
+            req("Landing ground roll", "575 ft", C172_TX, Web),
+            req("Stall speed", "48 KCAS, landing configuration (Textron prints 48 kcas without naming the flap setting; Plane & Pilot gives Vso 48 kt)", C172_TX, Web),
+            req("Rate of climb", "730 ft/min at sea level", C172_TX, Web),
+            req("Service ceiling", "14000 ft", C172_TX, Web),
             req(
                 "Payload",
-                "568 lb (useful load 887 lb less 318 lb usable fuel)",
+                "560 lb (Textron useful load 878 lb less 318 lb usable fuel)",
                 "derived from the figures in this table",
                 Unverified,
             ),
         ],
         known_misses: &[],
         published: &[
-            publ(Q::Mtow, 2_550.0, C172_PP, Web),
-            publ(Q::Oew, 1_663.0, "same, standard empty weight (varies with equipment)", Web),
+            publ(Q::Mtow, 2_550.0, C172_TX, Web),
+            publ(Q::Oew, 1_680.0, "Textron Skyhawk product card, basic empty weight 1,680 lb (Plane & Pilot prints 1,663 lb; varies with equipment)", Web),
             publ(Q::WingArea, 174.0, C172_PP, Web),
-            publ(Q::Power, 180.0, "same, Lycoming IO-360-L2A 180 hp", Web),
-            publ(Q::Fuel, 318.0, "same, 53 US gal usable at 6.0 lb/gal", Web),
+            publ(Q::Power, 180.0, "Plane & Pilot, Lycoming IO-360-L2A 180 hp", Web),
+            publ(Q::Fuel, 318.0, "Textron, 53 US gal usable, 318 lb", Web),
         ],
         not_compared: &[],
     },
@@ -220,8 +221,8 @@ pub const CASES: &[Case] = &[
         published: &[
             publ(Q::Mtow, 174_200.0, "Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, maximum design takeoff weight option (155,500 lb is the baseline; fetched 2026-12-17)", Web),
             publ(Q::Oew, 91_300.0, "Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, baseline operating empty weight (fetched 2026-12-17)", Web),
-            publ(Q::WingArea, 1_341.0, "same, 124.6 m2", Unverified),
-            publ(Q::Thrust, 52_600.0, "same, 2 x CFM56-7B26 at 26300 lbf (B24 to B27 ratings are offered)", Unverified),
+            publ(Q::WingArea, 1_341.0, "Jenkinson, Civil Jet Aircraft Design, Data A Table 2 (booksite.elsevier.com/9780340741528/appendices/data-a/table-2/table.htm), 737-800 wing area 124.60 m2 (fetched 2026-12-17)", Web),
+            publ(Q::Thrust, 52_600.0, "2 x CFM56-7B26 at 26300 lbf (Wikipedia, Boeing 737 Next Generation, line without a citation; fetched 2026-12-14 stored copy). Ratings of 24000 lbf (Jenkinson Data A Table 2, 7B24, 107.0 kN) to 27300 lbf are offered, so this figure is one point in a range", Web),
             publ(Q::Fuel, 46_062.0, "Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, usable fuel 6,875 US gal = 46,062 lb (fetched 2026-12-17)", Web),
         ],
         not_compared: &[],
@@ -246,8 +247,8 @@ pub const CASES: &[Case] = &[
         published: &[
             publ(Q::Mtow, 174_200.0, "Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, maximum design takeoff weight option (155,500 lb is the baseline; fetched 2026-12-17)", Web),
             publ(Q::Oew, 91_300.0, "Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, baseline operating empty weight (fetched 2026-12-17)", Web),
-            publ(Q::WingArea, 1_341.0, "same, 124.6 m2", Unverified),
-            publ(Q::Thrust, 52_600.0, "same, 2 x CFM56-7B26 at 26300 lbf (B24 to B27 ratings are offered)", Unverified),
+            publ(Q::WingArea, 1_341.0, "Jenkinson, Civil Jet Aircraft Design, Data A Table 2 (booksite.elsevier.com/9780340741528/appendices/data-a/table-2/table.htm), 737-800 wing area 124.60 m2 (fetched 2026-12-17)", Web),
+            publ(Q::Thrust, 52_600.0, "2 x CFM56-7B26 at 26300 lbf (Wikipedia, Boeing 737 Next Generation, line without a citation; fetched 2026-12-14 stored copy). Ratings of 24000 lbf (Jenkinson Data A Table 2, 7B24, 107.0 kN) to 27300 lbf are offered, so this figure is one point in a range", Web),
             publ(Q::Fuel, 46_062.0, "Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, usable fuel 6,875 US gal = 46,062 lb (fetched 2026-12-17)", Web),
         ],
         not_compared: &[],
@@ -272,7 +273,7 @@ pub const CASES: &[Case] = &[
             publ(Q::Mtow, 23_810.0, "Roskam Part I Table 2.11, clean takeoff weight", Book),
             publ(Q::Oew, 15_586.0, "Roskam Part I Table 2.11, empty weight", Book),
             publ(Q::WingArea, 300.0, F16_SRC, Unverified),
-            publ(Q::Thrust, 23_830.0, "same, Pratt & Whitney F100-PW-200 with afterburner", Unverified),
+            publ(Q::Thrust, 23_830.0, "Pratt & Whitney F100-PW-200 rated 23830 lbf (Wikipedia, General Dynamics F-16 Fighting Falcon, line without a citation; fetched 2026-12-14 stored copy). The Air Force fact sheet gives only 27000 lb for the F-16C/D engines", Web),
         ],
         not_compared: &[(
             "Fuel",
@@ -381,6 +382,32 @@ pub const CASES: &[Case] = &[
             publ(Q::Fuel, 4_000.0, "same, fuel capacity 4,000 lb (602 gal)", Web),
         ],
         not_compared: &[("Wing area", "not printed on the Air Force or manufacturer fact sheets")],
+    },
+    Case {
+        id: "pc12",
+        name: "Pilatus PC-12 PRO (pressurized turboprop single)",
+        project: include_str!("../benchmarks/pc12.toml"),
+        note: "Roskam Table 2.15 regional turboprop row, the nearest pressurized turboprop row (the table has no single-engine turboprop row). Chosen before any result was seen. Root cause of the empty-weight miss (-28 percent against the basic operating weight, about -22 percent against a plain empty weight of 6195 lb): the regional-turboprop fit is built from larger twin-engine aircraft and gives a 0.57 empty fraction against the PC-12 0.64 (equipment, pressurization and a 1200 shp engine on a small airframe); the MTOW miss follows because payload, fuel and empty weight must close. The Raymer Table 3.1 general aviation single-engine row, fitted to mostly piston aircraft, finds no feasible design for this mission: its empty-weight fraction plus the fuel fraction leave nothing for payload, so it is not a case here.",
+        weight_area_tol: TOL_WEIGHT_AREA,
+        requirements: &[
+            req("Range", "1765 nmi with 4 passengers, 45 min reserve (the 1850 nmi maximum is flown with almost no payload)", PC12_JTF, Web),
+            req("Cruise for the range", "250 kt at 25000 ft", "assumption: the document prints only the 290 KTAS maximum cruise, not the range-cruise speed", Unverified),
+            req("Takeoff", "2485 ft over a 50 ft obstacle", PC12_JTF, Web),
+            req("Stall speed", "67 KIAS, landing configuration, 0.95 W0", "speed from the same table; 0.95 W0 (maximum landing weight) is an assumption", Web),
+            req("Rate of climb", "1920 ft/min at sea level", PC12_JTF, Web),
+            req("Maximum altitude", "30000 ft (100 ft/min at 0.85 W0)", "altitude from the same table; the rate and weight are assumptions", Web),
+            req("Payload", "372 kg (820 lb): 4 passengers x (175 + 30) lb; the pilot is inside the published basic operating weight", "passenger count from the same table; weight per passenger Roskam Part I Table 2.18", Web),
+            req("Not modelled", "landing distance 2170 ft over 50 ft: the landing constraint is a ground roll, so the stall speed sets the wing loading instead", PC12_JTF, Web),
+        ],
+        known_misses: &[Q::Mtow, Q::Oew],
+        published: &[
+            publ(Q::Mtow, 10_450.0, PC12_JTF, Web),
+            publ(Q::Oew, 6_703.0, "same, basic operating weight (includes crew and fluids, so slightly above an empty weight)", Web),
+            publ(Q::WingArea, 277.8, "same, pp. 4-5", Web),
+            publ(Q::Power, 1_200.0, "same, PT6A-67P flat-rated 1200 shp (thermodynamic rating 1845 shp)", Web),
+            publ(Q::Fuel, 2_704.0, "same, usable fuel 402 US gal", Web),
+        ],
+        not_compared: &[],
     },
 ];
 
