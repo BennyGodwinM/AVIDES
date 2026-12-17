@@ -125,11 +125,13 @@ pub fn cfd_polar_from(r: &ToolResult) -> Option<acd_core::aero_cfd::AeroCfd> {
         k1,
         cl_alpha_per_deg: r.extra.get("cl_alpha_per_deg").copied(),
         source: format!(
-            "{} CFD polar, {:.0} s run",
+            "{} polar, {:.0} s run",
             if r.tool == ToolId::Openfoam {
-                "OpenFOAM RANS"
+                "OpenFOAM RANS CFD"
+            } else if r.extra.contains_key("hybrid") {
+                "SU2 hybrid (CFD lift and loading, buildup CD0)"
             } else {
-                "SU2"
+                "SU2 CFD"
             },
             r.elapsed_s
         ),

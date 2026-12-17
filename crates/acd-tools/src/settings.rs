@@ -81,6 +81,10 @@ pub struct CfdOptions {
     /// Add an estimated skin-friction drag (flat plate with form factor) to the inviscid
     /// pressure drag, because the Euler solution has no boundary layer.
     pub add_friction: bool,
+    /// SU2 only: take CD0 and k1 from the Euler surface pressures (needs a nose-resolving mesh;
+    /// gated against unphysical results). Default false: the hybrid polar takes CD0 from the
+    /// friction and form-factor buildup and k1 from the span loading of the CFD solution.
+    pub euler_drag: bool,
     /// OpenFOAM only: mesh with snappyHexMesh and grow prism layers on the wing whose first cell
     /// height gives `target_y_plus` (a hex-dominant mesh instead of the Gmsh tetrahedra).
     pub boundary_layer: bool,
@@ -97,6 +101,7 @@ impl Default for CfdOptions {
             chord_elements: 24,
             farfield_chords: 15.0,
             add_friction: true,
+            euler_drag: false,
             boundary_layer: false,
             target_y_plus: 30.0,
         }
