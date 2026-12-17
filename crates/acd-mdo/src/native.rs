@@ -40,21 +40,17 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
         Some(Value::Number(n)) => n.as_f64() != Some(0.0),
         _ => true,
     };
-    for (k, why) in [
-        ("cost", "cost options passed outside the project"),
-        ("doe", "design-of-experiments sampling"),
-        ("ws_bounds", "custom wing-loading bounds"),
-        ("loading_bounds", "custom loading bounds"),
-    ] {
-        if busy(k) {
-            return Some(format!("{why} still need the Python engine"));
-        }
+    if busy("doe") {
+        return Some("design-of-experiments sampling still needs the Python engine".into());
     }
     let pg = match with_geometry(p, opts) {
         Ok(pg) => pg,
         Err(why) => return Some(why),
     };
     let p = &pg;
+    if let Err(why) = loading_bounds(opts) {
+        return Some(why);
+    }
     if let Err(why) = parse_studies(p, opts) {
         return Some(why);
     }
@@ -108,7 +104,97 @@ const GEOMETRY_KEYS: [&str; 12] = [
 /// `normalise_geometry` in the Python engine). Errors say why the run needs OpenMDAO.
 fn with_geometry(p: &Project, opts: &Value) -> Result<Project, String> {
     let pg = with_geometry_only(p, opts)?;
-    with_checks(&pg, opts)
+    let pg = with_checks(&pg, opts)?;
+    let pg = with_cost(&pg, opts)?;
+    with_ws_bounds(&pg, opts)
+}
+
+/// `[mdo] cost` options replace the project's `[mdo.cost]` table, as `normalise_cost` does in the
+/// Python engine (unknown keys, negative numbers and a quantity or engine count below 1 are
+/// rejected, which sends the run to the Python engine to report the error).
+fn with_cost(p: &Project, opts: &Value) -> Result<Project, String> {
+    let Some(raw) = opts.get("cost").filter(|v| !v.is_null()) else {
+        return Ok(p.clone());
+    };
+    let Some(raw) = raw.as_object() else {
+        return Err("[mdo.cost] must be a table".into());
+    };
+    for (k, v) in raw {
+        match (k.as_str(), v) {
+            ("cargo", _) => {}
+            ("wrap_rates", Value::Object(w)) => {
+                if w.values().any(|x| !x.as_f64().is_some_and(|x| x >= 0.0)) {
+                    return Err("cost wrap_rates must be non-negative numbers".into());
+                }
+            }
+            (_, Value::Number(n)) if n.as_f64().is_some_and(|x| x >= 0.0) => {}
+            _ => return Err(format!("cost {k} is not a valid [mdo.cost] value")),
+        }
+    }
+    let n = |k: &str| raw.get(k).and_then(Value::as_f64);
+    if n("quantity").is_some_and(|q| q < 1.0) || n("engines").is_some_and(|q| q < 1.0) {
+        return Err("cost quantity and engines must be at least 1".into());
+    }
+    let tv = toml::Value::try_from(raw).map_err(|e| format!("[mdo.cost]: {e}"))?;
+    let mut out = p.clone();
+    match out
+        .mdo
+        .get_or_insert_with(|| toml::Value::Table(Default::default()))
+    {
+        toml::Value::Table(t) => {
+            t.insert("cost".into(), tv);
+        }
+        _ => return Err("[mdo] must be a table".into()),
+    }
+    out.cost_inputs().map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
+/// `[mdo] ws_bounds = [lo, hi]` (numbers in N/m2 or strings such as "70 psf") replace the
+/// project's `[sweep]` wing-loading range, the range the Python engine scans and bounds W/S to.
+fn with_ws_bounds(p: &Project, opts: &Value) -> Result<Project, String> {
+    let Some(raw) = opts.get("ws_bounds").filter(|v| !v.is_null()) else {
+        return Ok(p.clone());
+    };
+    let q = |v: &Value| -> Result<f64, String> {
+        match v {
+            Value::Number(n) => n.as_f64().ok_or_else(|| "ws_bounds must be numbers".into()),
+            Value::String(t) => {
+                acd_core::units::parse_quantity(t, acd_core::units::Dim::WingLoading)
+                    .map_err(|e| format!("ws_bounds: {e}"))
+            }
+            _ => Err("ws_bounds must be numbers or quantities".into()),
+        }
+    };
+    let Some([lo, hi]) = raw
+        .as_array()
+        .map(Vec::as_slice)
+        .and_then(|a| <&[Value; 2]>::try_from(a).ok())
+    else {
+        return Err("ws_bounds must be [lower, upper]".into());
+    };
+    let (lo, hi) = (q(lo)?, q(hi)?);
+    if !(lo > 0.0 && hi > lo && hi.is_finite()) {
+        return Err("ws_bounds needs 0 < lower < upper".into());
+    }
+    let mut out = p.clone();
+    out.sweep.ws_min = acd_core::units::Qty(lo);
+    out.sweep.ws_max = acd_core::units::Qty(hi);
+    Ok(out)
+}
+
+/// `[mdo] loading_bounds = [lo, hi]` (thrust or power loading, SI) when given.
+fn loading_bounds(opts: &Value) -> Result<Option<(f64, f64)>, String> {
+    let Some(raw) = opts.get("loading_bounds").filter(|v| !v.is_null()) else {
+        return Ok(None);
+    };
+    let v: Option<Vec<f64>> = raw
+        .as_array()
+        .map(|a| a.iter().filter_map(Value::as_f64).collect());
+    match v.as_deref() {
+        Some([lo, hi]) if *lo > 0.0 && hi > lo && hi.is_finite() => Ok(Some((*lo, *hi))),
+        _ => Err("loading_bounds must be two numbers with 0 < lower < upper".into()),
+    }
 }
 
 /// Design checks the optimizer treats as constraints (`[mdo.check_constraints]`, off by default):
@@ -601,6 +687,8 @@ struct Sizing<'a> {
     /// Epsilon constraint for Pareto fronts: objective `.0` (scaled by its reference) must stay below `.1`.
     cap: Option<(usize, f64)>,
     cost_in: acd_core::cost::CostInputs,
+    /// `[mdo] loading_bounds` (absolute), when given; else 0.01 to 20 times the starting loading.
+    loading_bounds: Option<(f64, f64)>,
     vmax: f64,
     mmax: f64,
     propeller: bool,
@@ -685,6 +773,7 @@ impl<'a> Sizing<'a> {
             cost_in: p
                 .cost_inputs()
                 .map_err(|e| MdoError::Options(e.to_string()))?,
+            loading_bounds: None,
             vmax: acd_core::cost::max_speed_kmh(&p.constraints),
             mmax: acd_core::cost::max_mach(&p.constraints),
             propeller: p.propulsion.is_propeller(),
@@ -882,8 +971,11 @@ impl Problem for Sizing<'_> {
     }
     fn bounds(&self) -> (Vec<f64>, Vec<f64>) {
         let k = self.dvs.len();
-        let mut lo = vec![self.p.sweep.ws_min.0, 0.01 * self.loading_ref];
-        let mut hi = vec![self.ws_hi, 20.0 * self.loading_ref];
+        let (l_lo, l_hi) = self
+            .loading_bounds
+            .unwrap_or((0.01 * self.loading_ref, 20.0 * self.loading_ref));
+        let mut lo = vec![self.p.sweep.ws_min.0, l_lo];
+        let mut hi = vec![self.ws_hi, l_hi];
         lo.extend(vec![0.0; k]);
         hi.extend(vec![1.0; k]);
         (lo, hi)
@@ -989,6 +1081,7 @@ pub fn run_native(
     let p = &p0;
     let mut prob = Sizing::build(p, w)?;
     prob.dvs = dvs.clone();
+    prob.loading_bounds = loading_bounds(opts).map_err(MdoError::Options)?;
     let (lo, hi) = (p.sweep.ws_min.0, prob.ws_hi);
     // Starting point: best sized design on the constraint envelope (200-point scan).
     let mut best: Option<(f64, f64, f64)> = None;

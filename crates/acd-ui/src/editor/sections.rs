@@ -2770,10 +2770,15 @@ pub fn weights(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                         format!("Empty-weight fraction at W0 = 10 000 kg: {f:.3}"),
                     );
                 }
-                hint(
-                    ui,
-                    "Error band: in the real-aircraft benchmarks the statistical fits came out 2 to 39 percent below the published empty weight, never above. Fits applied to the class they were built from (Roskam 737-800, Raymer F-16) were within 6 percent; mismatched classes or extrapolation (Raymer jet transport on a 737 or 777, a pressurized single turboprop on the Roskam regional turboprop row) were 20 to 40 percent low. Check the class against your aircraft; see the Benchmarks page of the user guide.",
-                );
+                ui.horizontal(|ui| {
+                    hint(
+                        ui,
+                        "Error band: benchmark empty weights came out 2 to 39 percent low, never high.",
+                    );
+                    ui.label(RichText::new("?").weak().small()).on_hover_text(
+                        "In the real-aircraft benchmarks the statistical fits came out 2 to 39 percent below the published empty weight, never above. Fits applied to the class they were built from (Roskam 737-800, Raymer F-16) were within 6 percent; mismatched classes or extrapolation (Raymer jet transport on a 737 or 777, a pressurized single turboprop on the Roskam regional turboprop row) were 20 to 40 percent low. Check the class against your aircraft; see the Benchmarks page of the user guide.",
+                    );
+                });
             }
             ch
         },

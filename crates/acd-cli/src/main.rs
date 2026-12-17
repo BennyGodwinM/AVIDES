@@ -1799,6 +1799,7 @@ fn update_cmd(install: bool, startup_check: Option<String>) -> Result<(), String
         println!("acd {cur} is up to date.");
         return Ok(());
     };
+    up::log_event(&format!("found {}", rel.tag_name));
     println!(
         "New version {} available (you have {cur}).\n\n{}\n",
         rel.tag_name,
@@ -1818,6 +1819,7 @@ fn update_cmd(install: bool, startup_check: Option<String>) -> Result<(), String
         }
     })
     .map_err(|e| e.to_string())?;
+    up::log_event("verified");
     println!("SHA-256 verified against the release's SHA256SUMS.txt. Installing and restarting...");
     up::apply(kind, &pkg).map_err(|e| e.to_string())
 }
