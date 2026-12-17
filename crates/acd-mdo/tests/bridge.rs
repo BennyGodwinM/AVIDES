@@ -799,23 +799,26 @@ fn geometry_coupling_reproduces_the_rust_solve_at_the_project_values() {
     }
 }
 
-/// Native refuses the coupled problem with a clear reason outside the mattingly method.
+/// The coupled geometry and structures problem runs natively with the raymer method too, and
+/// reaches the OpenMDAO optimum.
 #[test]
-fn native_refuses_geometry_with_structures_outside_mattingly() {
+fn native_geometry_with_structures_outside_mattingly_matches_openmdao() {
     if !engine_available() {
         return;
     }
     let text = format!("method = \"raymer\"\n{GEOMETRY_STRUCTURES}");
     let p = Project::from_toml(&text).unwrap();
-    let mut opts = options_from_toml(&text).unwrap();
-    opts["engine"] = serde_json::json!("native");
-    let r = run(&p, opts, None, None, None, &EngineConfig::default()).unwrap();
-    assert_eq!(r["engine"], "python");
-    assert!(
-        r["native_fallback"].as_str().unwrap().contains("mattingly"),
-        "{}",
-        r["native_fallback"]
+    let opts = options_from_toml(&text).unwrap();
+    let mut nat_opts = opts.clone();
+    nat_opts["engine"] = serde_json::json!("native");
+    let nat = run(&p, nat_opts, None, None, None, &EngineConfig::default()).unwrap();
+    assert_eq!(nat["engine"], "native", "{}", nat["native_fallback"]);
+    let py = run(&p, opts, None, None, None, &EngineConfig::default()).unwrap();
+    let (a, b) = (
+        nat["design"]["w0"].as_f64().unwrap(),
+        py["design"]["w0"].as_f64().unwrap(),
     );
+    assert!((a - b).abs() / b < 5e-3, "native W0 {a} vs OpenMDAO {b}");
 }
 
 /// `[mdo] cost` options, `ws_bounds` and `loading_bounds` no longer need OpenMDAO: the native
