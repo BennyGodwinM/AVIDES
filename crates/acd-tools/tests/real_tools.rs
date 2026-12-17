@@ -331,6 +331,7 @@ fn openfoam_layered_real_run() {
     s.openfoam.timeout_s = 3000;
     s.cfd.alphas_deg = vec![0.0, 4.0];
     s.cfd.chord_elements = 12;
+    s.cfd.curvature_levels = 0; // keeps the mesh near 50 000 cells so the test takes minutes
     s.cfd.farfield_chords = 5.0;
     s.cfd.iterations = 200;
     s.cfd.boundary_layer = true;

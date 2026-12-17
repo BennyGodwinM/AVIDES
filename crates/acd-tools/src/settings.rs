@@ -90,6 +90,9 @@ pub struct CfdOptions {
     pub boundary_layer: bool,
     /// Target wall y+ of the first prism cell (30 suits wall functions, about 1 resolves the wall).
     pub target_y_plus: f64,
+    /// Extra snappyHexMesh refinement levels (each halves the cell size) on highly curved wing
+    /// surface, i.e. the leading edge, and along its feature edges; 0 refines nothing extra.
+    pub curvature_levels: u32,
 }
 
 impl Default for CfdOptions {
@@ -104,6 +107,7 @@ impl Default for CfdOptions {
             euler_drag: false,
             boundary_layer: false,
             target_y_plus: 30.0,
+            curvature_levels: 2,
         }
     }
 }
