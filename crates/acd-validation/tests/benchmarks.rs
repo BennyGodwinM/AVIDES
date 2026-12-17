@@ -66,3 +66,25 @@ fn every_figure_from_the_library_names_book_table_and_page() {
         }
     }
 }
+
+#[test]
+fn mq9_power_and_weight_are_set_by_the_ceiling_requirement() {
+    // The documented root cause of the MQ-9 power miss: the published ceiling (50000 or 45000 ft)
+    // is the active constraint, and lowering it lowers the sized power and weight.
+    use acd_core::{solve::solve, Project};
+    let c = acd_validation::benchmark::find("mq9").unwrap();
+    let size = |toml: &str| {
+        let d = solve(&Project::from_toml(toml).unwrap()).design.unwrap();
+        (d.active.join(","), d.installed, d.sized.w0)
+    };
+    let (a50, p50, w50) = size(c.project);
+    let (a45, p45, w45) = size(&c.project.replace("50000 ft", "45000 ft"));
+    assert!(
+        a50.contains("Ceiling") && a45.contains("Ceiling"),
+        "{a50} / {a45}"
+    );
+    assert!(
+        p45 < 0.7 * p50 && w45 < 0.85 * w50,
+        "{p45} {p50} {w45} {w50}"
+    );
+}

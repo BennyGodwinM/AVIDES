@@ -228,7 +228,7 @@ Comparison:
 
 ### General Atomics MQ-9A Reaper (MALE UAS, turboprop)
 
-Project file: `crates/acd-validation/benchmarks/mq9.toml`. Simple weight closure (class_uas_male defaults). The 50000 ft ceiling (taken at 0.65 W0, an assumption) with the turboprop pressure-ratio lapse sets the installed power and overshoots the 900 shaft hp by a factor of two: the published ceiling is a light-weight, best-case figure, so the power miss is documented rather than tuned away. Runway is 5000 ft (Wikipedia, citing the Air Force). Payload is derived from the Air Force fact sheet weights (MTOW less empty weight less fuel), as in the Cessna 172S case, so weights are partly constrained by it. The fact sheets print no wing area, so only weights, power and fuel are compared.
+Project file: `crates/acd-validation/benchmarks/mq9.toml`. Simple weight closure (class_uas_male defaults). Root cause of the power miss: the ceiling is the active constraint, and it sets both wing loading and power, because no published stall or field requirement binds (the 5000 ft runway needs only a third of the power). The published ceiling is ambiguous (50000 ft on the General Atomics page, 45000 ft on its Block 5 datasheet, none on the Air Force sheet), and the sized aircraft swings with it: see the sensitivity table below the results. The model is not at fault: the required power follows from L/D, propeller efficiency and the turboprop lapse at that altitude; the benchmark input is under-determined. The 50000 ft figure (the page the endurance and speed come from) is used, at 0.65 W0, the end-of-mission weight of the sized mission. Runway is 5000 ft (Wikipedia, citing the Air Force). Payload is derived from the Air Force fact sheet weights (MTOW less empty weight less fuel), as in the Cessna 172S case, so weights are partly constrained by it. The fact sheets print no wing area, so only weights, power and fuel are compared.
 
 Requirements given to AVIDES:
 
@@ -257,9 +257,22 @@ Rows marked FAIL are real misses, not bugs in the table. `acd benchmark` exits w
 test lists the documented misses per case (`known_misses`) and fails if a new miss appears or a listed one starts to
 pass, so this page cannot drift from the code. No input was changed to hide a miss.
 
-- **MQ-9A Reaper** gets MTOW within 4 percent, empty weight within 2 percent and fuel within 11 percent from its endurance,
-  payload and 5000 ft runway. Installed power is 116 percent high: the 50000 ft ceiling, taken at 0.65 W0, drives it
-  through the turboprop pressure-ratio lapse. The published ceiling is a light-weight best case; the miss is documented, not tuned away.
+- **MQ-9A Reaper** gets MTOW within 4 percent, empty weight within 2 percent and fuel within 11 percent, but installed
+  power is 116 percent high. Root cause (checked by re-running the project with other ceilings): the ceiling requirement
+  is the active constraint and fixes both wing loading and power, because no published stall or field requirement
+  binds (the 5000 ft runway needs about a third of the power). The published ceiling is ambiguous, so the answer
+  swings with it:
+
+  | Ceiling (at 0.65 W0) | MTOW | Wing area | Power | Active constraint |
+  |---|---|---|---|---|
+  | 50000 ft (General Atomics MQ-9A page) | 10144 lb | 408 ft2 | 1941 hp | ceiling |
+  | 45000 ft (General Atomics Block 5 datasheet) | 7869 lb | 248 ft2 | 1186 hp | ceiling |
+  | 40000 ft | 6746 lb | 167 ft2 | 799 hp | ceiling |
+
+  Published: MTOW 10500 lb, power 900 hp. The MTOW closeness at 50000 ft is therefore partly a coincidence of the
+  ceiling choice, not evidence that the method is within 4 percent for this class. The model is consistent: the power
+  follows from L/D, propeller efficiency and the turboprop pressure-ratio lapse at that altitude. A fair test needs a
+  published wing area or stall speed, which neither the Air Force nor the manufacturer prints.
 - **777-200 with the Roskam fit** gets MTOW within 1 percent, empty weight 9 percent light and fuel within 2 percent,
   but wing area is 30 percent small and thrust 36 percent high. The published wing area is derived from span squared
   over aspect ratio (4598 ft2, 119 psf at the published MTOW); the sized wing loading is 171 psf, set by the
