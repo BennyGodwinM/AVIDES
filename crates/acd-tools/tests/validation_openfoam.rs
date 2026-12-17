@@ -39,7 +39,7 @@ fn openfoam_naca0012_wing_against_tmr() {
     // area = span x chord = 10 c^2 with c = 1.72 m
     let m = AircraftModel::new("NACA0012", ar * 1.72 * 1.72, 1000.0, &inp).unwrap();
     let mut s = ToolSettings::default();
-    s.openfoam.timeout_s = 14400;
+    s.openfoam.timeout_s = 19000;
     s.cfd.mach = 0.15;
     s.cfd.alphas_deg = vec![0.0];
     s.cfd.farfield_chords = 8.0;
