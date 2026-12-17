@@ -158,7 +158,7 @@ const fn publ(quantity: Quantity, value: f64, source: &'static str, status: Stat
 use Quantity as Q;
 use Status::{Book, Unverified, Web};
 
-const C172_SRC: &str = "Textron Aviation Cessna 172S Skyhawk SP specification (recalled)";
+const C172_TX: &str = "Textron Aviation Skyhawk page cessna.txtav.com/en/piston/cessna-skyhawk and product card (fetched 2026-12-17)";
 const C172_PP: &str = "Plane & Pilot, 2006 Cessna 172S Skyhawk SP, planeandpilotmag.com/?p=10557 (fetched 2026-12-17)";
 const B737_SRC: &str = "Boeing 737-800 airport planning data (recalled)";
 const F16_SRC: &str = "Jane's All the World's Aircraft, F-16A (recalled)";
@@ -174,30 +174,30 @@ pub const CASES: &[Case] = &[
         id: "c172",
         name: "Cessna 172S Skyhawk SP (piston single)",
         project: include_str!("../benchmarks/c172.toml"),
-        note: "Simple weight closure (class_light defaults); no statistical model, no fitted data.",
+        note: "Simple weight closure (class_light defaults); no statistical model, no fitted data. Corrected against the Textron page: an earlier version used a recalled 53 kt flaps-up stall and a full-power cruise constraint, which made the sizing look right for the wrong reasons. The published stall is 48 kcas (landing configuration) and the published 124 ktas cruise is at 75 percent power, so the stall sets the wing loading and the cruise constraint uses thrust_factor 0.75.",
         weight_area_tol: TOL_WEIGHT_AREA,
         requirements: &[
-            req("Range", "640 nmi, 45 min reserve", C172_SRC, Unverified),
-            req("Cruise", "124 kt at 8000 ft", "Plane & Pilot prints 124 kt at 75 percent power at 8500 ft (fetched 2026-12-17); the project file uses 8000 ft", Web),
-            req("Takeoff ground roll", "960 ft", C172_PP, Web),
-            req("Landing ground roll", "575 ft", C172_PP, Web),
-            req("Stall, flaps up", "53 kt", C172_SRC, Unverified),
-            req("Rate of climb", "730 ft/min at sea level", C172_PP, Web),
-            req("Service ceiling", "14000 ft", C172_SRC, Unverified),
+            req("Range", "640 nmi, 45 min reserve (Textron: ferry mission, one pilot, 45 percent power, IFR reserves; the payload here is the full useful load less fuel, so the range is a harder case than the published one)", C172_TX, Web),
+            req("Cruise", "124 kt at 8500 ft, at 75 percent power (the constraint uses thrust_factor 0.75)", "Textron prints 124 ktas; Plane & Pilot gives 75 percent power at 8500 ft (fetched 2026-12-17)", Web),
+            req("Takeoff ground roll", "960 ft", C172_TX, Web),
+            req("Landing ground roll", "575 ft", C172_TX, Web),
+            req("Stall speed", "48 KCAS, landing configuration (Textron prints 48 kcas without naming the flap setting; Plane & Pilot gives Vso 48 kt)", C172_TX, Web),
+            req("Rate of climb", "730 ft/min at sea level", C172_TX, Web),
+            req("Service ceiling", "14000 ft", C172_TX, Web),
             req(
                 "Payload",
-                "568 lb (useful load 887 lb less 318 lb usable fuel)",
+                "560 lb (Textron useful load 878 lb less 318 lb usable fuel)",
                 "derived from the figures in this table",
                 Unverified,
             ),
         ],
         known_misses: &[],
         published: &[
-            publ(Q::Mtow, 2_550.0, C172_PP, Web),
-            publ(Q::Oew, 1_663.0, "same, standard empty weight (varies with equipment)", Web),
+            publ(Q::Mtow, 2_550.0, C172_TX, Web),
+            publ(Q::Oew, 1_680.0, "Textron Skyhawk product card, basic empty weight 1,680 lb (Plane & Pilot prints 1,663 lb; varies with equipment)", Web),
             publ(Q::WingArea, 174.0, C172_PP, Web),
-            publ(Q::Power, 180.0, "same, Lycoming IO-360-L2A 180 hp", Web),
-            publ(Q::Fuel, 318.0, "same, 53 US gal usable at 6.0 lb/gal", Web),
+            publ(Q::Power, 180.0, "Plane & Pilot, Lycoming IO-360-L2A 180 hp", Web),
+            publ(Q::Fuel, 318.0, "Textron, 53 US gal usable, 318 lb", Web),
         ],
         not_compared: &[],
     },

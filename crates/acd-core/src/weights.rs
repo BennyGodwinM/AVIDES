@@ -131,10 +131,11 @@ impl RaymerClass {
 }
 
 /// Roskam Part I Table 2.15 rows whose A, B assignment could be read unambiguously and that
-/// reproduce the book's worked examples (twin-engine propeller, jet transport).
+/// reproduce the book's worked examples (twin-engine propeller, jet transport). The single-engine propeller row (A = -0.1440, B = 1.1162, Table 2.15 row 2) is added from the same table; its data (Table 2.4) are mostly piston aircraft with a few turboprops such as the Caravan 208 and the Cheyenne I.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum RoskamClass {
+    SingleEnginePropeller,
     TwinEnginePropeller,
     BusinessJet,
     RegionalTurboprop,
@@ -152,6 +153,7 @@ impl RoskamClass {
         use RoskamClass::*;
         &[
             TwinEnginePropeller,
+            SingleEnginePropeller,
             BusinessJet,
             RegionalTurboprop,
             TransportJet,
@@ -167,6 +169,7 @@ impl RoskamClass {
     pub fn label(self) -> &'static str {
         use RoskamClass::*;
         match self {
+            SingleEnginePropeller => "Single-engine propeller driven (piston and turboprop)",
             TwinEnginePropeller => "Twin-engine propeller driven",
             BusinessJet => "Business jet",
             RegionalTurboprop => "Regional turboprop",
@@ -184,6 +187,7 @@ impl RoskamClass {
     pub fn coefficients(self) -> (f64, f64) {
         use RoskamClass::*;
         match self {
+            SingleEnginePropeller => (-0.1440, 1.1162),
             TwinEnginePropeller => (0.0966, 1.0298),
             BusinessJet => (0.2678, 0.9979),
             RegionalTurboprop => (0.3774, 0.9647),
