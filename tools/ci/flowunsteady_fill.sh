@@ -12,4 +12,4 @@ sed -i \
   -e 's|^n_wing = 50; r_wing = 2.0; n_rotor = 15; r_rotor = 1/10|n_wing = 20; r_wing = 2.0; n_rotor = 8; r_rotor = 1/10|' \
   -e 's|^nrevs = 15; nsteps_per_rev = 36; p_per_step = 4|nrevs = 2; nsteps_per_rev = 24; p_per_step = 2|' \
   "$f"
-if grep -n '@@FILL@@' "$f"; then echo "unfilled markers remain" >&2; exit 1; fi
+if grep -v '^#' "$f" | grep -n '@@FILL@@'; then echo "unfilled markers remain" >&2; exit 1; fi
