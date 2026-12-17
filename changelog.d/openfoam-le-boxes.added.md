@@ -1,0 +1,1 @@
+OpenFOAM layered meshes accept `le_levels` to refine boxes along the leading edge, which cut the NACA 0012 wing drag error from 84 % to 34 % above the NASA 2D value, and a manual `OpenFOAM validation` workflow runs larger meshes on a hosted runner.
