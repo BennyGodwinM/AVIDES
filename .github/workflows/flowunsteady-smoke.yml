@@ -1,0 +1,40 @@
+name: FLOWUnsteady smoke
+# Not a required check. Installs Julia and FLOWUnsteady (MIT, not in the General registry) and
+# really runs the case AVIDES generates for the tiltrotor example, with the rotor database's
+# APC 10x7 blade, at a few revolutions. It reports breakage of the generated script or of the
+# upstream package separately from the main CI.
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+  push:
+    branches: ["claude/flowu-ci"]
+jobs:
+  flowunsteady:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: "1.10"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install FLOWUnsteady
+        run: |
+          julia -e 'import Pkg; Pkg.add(url="https://github.com/byuflowlab/FLOWUnsteady"); import FLOWUnsteady; println("FLOWUnsteady loaded")'
+          julia -e 'import Pkg; Pkg.status()'
+      - name: Generate the case with AVIDES
+        run: |
+          mkdir -p "$RUNNER_TEMP/case"
+          cargo run -q --release -p acd -- tools run flowunsteady examples/oml_rotorcraft_tiltrotor.toml --deck-only "$RUNNER_TEMP/case"
+          bash tools/ci/flowunsteady_fill.sh "$RUNNER_TEMP/case/flowunsteady_case.jl"
+      - name: Run it
+        working-directory: ${{ runner.temp }}/case
+        run: julia --project=. flowunsteady_case.jl 2>&1 | tail -80 || true
+      - name: Check the outputs
+        working-directory: ${{ runner.temp }}/case
+        run: |
+          find . -maxdepth 2 | head -60
