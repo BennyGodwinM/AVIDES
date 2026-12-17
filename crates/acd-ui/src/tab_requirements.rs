@@ -17,6 +17,7 @@ enum View {
     Compliance,
     Requirements,
     Definitions,
+    Profiles,
     Typical,
     Sources,
 }
@@ -331,6 +332,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Option<String> {
             (View::Compliance, "Compliance"),
             (View::Requirements, "Requirements"),
             (View::Definitions, "Definitions"),
+            (View::Profiles, "Mission profiles"),
             (View::Typical, "Typical values"),
             (View::Sources, "Sources"),
         ] {
@@ -411,6 +413,67 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Option<String> {
                 }
                 if shown == 0 {
                     ui.label("Nothing matches the filter.");
+                }
+            }
+            View::Profiles => {
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(
+                            "MIL-STD-3013 Appendix B mission profiles that apply to this class, segment by segment, with the figure each one was transcribed from.",
+                        )
+                        .weak(),
+                    )
+                    .wrap(),
+                );
+                ui.add_space(6.0);
+                let mut shown = 0;
+                for p in &lib.profiles {
+                    let applies = p.classes.is_empty() || p.classes.iter().any(|c| c == "all" || *c == state.class);
+                    if !applies
+                        || !matches_filter(&state.filter, &[&p.name, &p.category, &p.summary, &p.id])
+                    {
+                        continue;
+                    }
+                    crate::theme::card_frame(ctx.egui).show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new(&p.name).strong());
+                            badge(ui, p.basis);
+                            ui.label(RichText::new(&p.category).small().weak());
+                        });
+                        ui.add(egui::Label::new(&p.summary).wrap());
+                        egui::CollapsingHeader::new(
+                            RichText::new(format!("Segments ({})", p.segments.len())).small(),
+                        )
+                        .id_salt(format!("rq_ps_{}", p.id))
+                        .show(ui, |ui| {
+                            for seg in &p.segments {
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.label(RichText::new(format!("{}.", seg.id)).weak());
+                                    ui.label(RichText::new(&seg.name).strong());
+                                    ui.label(RichText::new(pretty_key(&seg.kind)).small().weak());
+                                });
+                                values_grid(ui, &format!("rq_pv_{}_{}", p.id, seg.id), &seg.values);
+                                if !seg.note.is_empty() {
+                                    ui.add(egui::Label::new(RichText::new(&seg.note).small().weak()).wrap());
+                                }
+                                ui.add_space(2.0);
+                            }
+                            for n in &p.notes {
+                                ui.add(egui::Label::new(RichText::new(format!("Note: {n}")).small()).wrap());
+                            }
+                        });
+                        egui::CollapsingHeader::new(
+                            RichText::new(format!("Source ({})", p.source.len())).small(),
+                        )
+                        .id_salt(format!("rq_pc_{}", p.id))
+                        .show(ui, |ui| citations(ui, lib, &p.source));
+                    });
+                    ui.add_space(6.0);
+                    shown += 1;
+                }
+                if shown == 0 {
+                    ui.label("No mission profiles for this class (or nothing matches the filter).");
                 }
             }
             View::Typical => {
