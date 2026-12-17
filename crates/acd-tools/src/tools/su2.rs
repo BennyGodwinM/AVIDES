@@ -413,6 +413,9 @@ pub struct PolarPoint {
     pub cmy: Option<f64>,
 }
 
+/// Zero-lift pressure drag below this (a clearly negative CD) marks a non-physical Euler run.
+pub const NEGATIVE_DRAG_LIMIT: f64 = -0.001;
+
 /// Fit CD = cd0 + k (CL - cl0)^2 and CL = cl0 + a (alpha - alpha0): returns
 /// (cd0, k, cl_alpha_per_deg, cl_at_alpha0). With two points the polar is taken symmetric
 /// about CL = 0; one point gives only the lift and drag values.
@@ -566,25 +569,34 @@ fn parse_polar(dir: &Path, m: &AircraftModel, cfd: &CfdOptions) -> Result<ToolRe
     match fit_polar(&pts) {
         Some((cd0_p, k, cla, cl0)) => {
             r.extra.insert("cd0_pressure".into(), cd0_p);
-            r.extra.insert("k1".into(), k);
             r.extra.insert("cl_alpha_per_deg".into(), cla);
             r.extra.insert("cl_at_alpha0".into(), cl0);
-            if cd0_p.is_finite() && k > 0.0 && m.aspect_ratio > 0.0 {
-                r.extra.insert(
-                    "oswald_e".into(),
-                    1.0 / (std::f64::consts::PI * m.aspect_ratio * k),
+            // An inviscid solution has no pressure drag at zero lift beyond numerical dissipation,
+            // so a clearly negative value (thrust) means the run is not physical. Do not offer it
+            // as a polar: withhold cd0, k1 and the Oswald factor so nothing downstream uses them.
+            if cd0_p < NEGATIVE_DRAG_LIMIT {
+                r.notes.push(format!(
+                    "NOT PHYSICAL: the fitted zero-lift pressure drag is {cd0_p:.4} (negative, i.e. thrust). The CFD polar (cd0, k1) is withheld and must not be used; CL and the lift slope may still be indicative. See docs/external-tools/index.md, SU2 CFD polar."
+                ));
+            } else {
+                r.extra.insert("k1".into(), k);
+                if cd0_p.is_finite() && k > 0.0 && m.aspect_ratio > 0.0 {
+                    r.extra.insert(
+                        "oswald_e".into(),
+                        1.0 / (std::f64::consts::PI * m.aspect_ratio * k),
+                    );
+                }
+                let fr = if cfd.add_friction {
+                    friction_cd0(m, mach_n)
+                } else {
+                    0.0
+                };
+                r.extra.insert("cd0_friction_estimate".into(), fr);
+                r.extra.insert("cd0".into(), cd0_p + fr);
+                r.notes.push(
+                    "CD0 = Euler pressure drag at zero lift (includes numerical dissipation) plus an estimated wing skin friction; k1 is the fitted induced-drag factor of the CFD polar".into(),
                 );
             }
-            let fr = if cfd.add_friction {
-                friction_cd0(m, mach_n)
-            } else {
-                0.0
-            };
-            r.extra.insert("cd0_friction_estimate".into(), fr);
-            r.extra.insert("cd0".into(), cd0_p + fr);
-            r.notes.push(
-                "CD0 = Euler pressure drag at zero lift (includes numerical dissipation) plus an estimated wing skin friction; k1 is the fitted induced-drag factor of the CFD polar".into(),
-            );
         }
         None => r.notes.push(
             "fewer than 2 usable angles of attack, so no polar was fitted; CL and CD are the last point".into(),

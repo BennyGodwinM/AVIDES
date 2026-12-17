@@ -84,7 +84,9 @@ chord_elements = 24
 # macOS: path = "/opt/homebrew/bin/SU2_CFD", helper_path = "/opt/homebrew/bin/gmsh"
 ```
 
-Limits: wing only (no fuselage, tail, nacelles), inviscid Euler (no boundary layer, so friction is estimated), and the first version has not been run against a real SU2 build in the project's test environment.
+Limits: wing only (no fuselage, tail, nacelles) and inviscid Euler (no boundary layer, so friction is estimated).
+
+**Real-run status.** The tool has been run end to end against SU2 8.1.0 (official Linux release) and Gmsh 4.x on `class_light` and the fighter example, 4 angles of attack, 12 chord elements. A run takes 1 to 5 minutes on 4 cores depending on mesh and iterations, the density residual did not reach 10^-4 at every angle, and **the fitted zero-lift pressure drag came out negative (about -0.11) on both projects**, which is not physical (an Euler wing has near-zero pressure drag at zero lift). The lift slope looks reasonable (about 0.062 per degree for aspect ratio 7.5). The cause has not been found, so the tool now withholds `cd0`, `k1` and the Oswald factor in that case, prints "NOT PHYSICAL", and does not offer an `[aero_cfd]` block. Until that is fixed, treat SU2 output here as a lift-slope screening aid only and do not size with it.
 
 ### Using the CFD polar for sizing
 

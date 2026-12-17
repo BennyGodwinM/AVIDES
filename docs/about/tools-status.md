@@ -6,7 +6,7 @@ Each tool has a timeout (`timeout_s`, default 600 s) and can be cancelled; a fai
 
 | Tool | Windows installer | You install it | Licence note | Maturity |
 |---|---|---|---|---|
-| SU2, Gmsh | Bundled (optional feature) | Or point to your own | Each program's licence file sits beside its executable | Partly verified |
+| SU2, Gmsh | Bundled (optional feature) | Or point to your own | Each program's licence file sits beside its executable | Partly verified (real SU2 8.1.0 runs complete; lift slope plausible, but the zero-lift drag comes out negative, so the CFD polar is withheld) |
 | OpenFOAM (ESI), Gmsh | No | Yes (ESI `openfoam2512` package or your own build; Gmsh as for SU2) | GPL-3 (ESI OpenFOAM-v2512, package `copyright`); separate program, not redistributed | Partly verified (real runs on class_light; optional snappyHexMesh prism layers cut the wing y+ from 3268 to 313 on average; screening only) |
 | AVL, XFOIL | Bundled | Or point to your own | GPL v2 or later; sources are linked in `THIRD-PARTY-AVL-XFOIL.txt` | Verified against real runs |
 | OpenVSP | No | Yes | Own licence (NASA Open Source); not redistributed | Partly verified (script not run against the program) |

@@ -476,6 +476,31 @@ awk -v a="$a" 'BEGIN{cl=0.1*a+0.05; cd=0.008+0.045*cl*cl;
     assert!(r.cl.is_some() && r.cd.is_some());
 }
 
+/// A real SU2 8.1.0 Euler run of examples/class_light.toml gave CD = -0.109 at CL = 0.005 (thrust,
+/// not physical). The tool must not offer such a polar for sizing.
+#[test]
+fn su2_withholds_a_negative_drag_polar() {
+    let dir = scratch("su2neg");
+    let gmsh = fake(&dir, "gmsh", "echo fake > wing.su2");
+    let exe = fake(
+        &dir,
+        "SU2_CFD",
+        r#"a=$(sed -n 's/^AOA= //p' "$1")
+tag=$(sed -n 's/^CONV_FILENAME= //p' "$1")
+awk -v a="$a" 'BEGIN{cl=0.0625*a; cd=-0.1094+0.28*cl*cl;
+ print "\"Inner_Iter\",\"rms[Rho]\",\"CL\",\"CD\",\"CMy\"";
+ printf "1,-8.0,%.8f,%.8f,-0.02\n", cl, cd}' > "$tag.csv""#,
+    );
+    let mut s = settings_with(ToolId::Su2, &exe, &dir);
+    s.su2.helper_path = Some(gmsh);
+    s.cfd.alphas_deg = vec![0.0, 2.0, 4.0, 6.0];
+    let r = run_blocking(ToolId::Su2, &model(), &s, &AtomicBool::new(false), |_| {}).unwrap();
+    assert!(r.extra["cd0_pressure"] < -0.05, "{:?}", r.extra);
+    assert!(!r.extra.contains_key("cd0") && !r.extra.contains_key("k1"));
+    assert!(r.notes.iter().any(|n| n.contains("NOT PHYSICAL")));
+    assert!(r.extra["cl_alpha_per_deg"] > 0.05);
+}
+
 #[test]
 fn openfoam_end_to_end_with_fake_programs() {
     let dir = scratch("openfoam");
