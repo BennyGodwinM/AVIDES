@@ -182,8 +182,9 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
                 model.cad = Some(acd_oml::export::cadquery::project_cad_case(&p, &sol)?);
             }
             if id == ToolId::Flowunsteady {
-                model.flowunsteady =
-                    Some(acd_oml::export::flowunsteady::project_flowu_case(&p, &sol)?);
+                let mut case = acd_oml::export::flowunsteady::project_flowu_case(&p, &sol)?;
+                case.transition = settings.inputs.flowunsteady_transition;
+                model.flowunsteady = Some(case);
             }
             if let Some(dir) = deck_only {
                 let deck = acd_tools::tool_for(id)

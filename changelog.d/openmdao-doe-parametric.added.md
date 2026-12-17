@@ -1,0 +1,1 @@
+When a design of experiments and a parametric study are both on, every parametric value also gets a sampled design-space check (feasible count and best sample), shown as extra columns. The DOE effect bars no longer overlap their value labels (#121).

@@ -59,6 +59,84 @@ impl HttpTransport {
     }
 }
 
+/// The hosted AVIDES sync server (a free Supabase project, see docs/workflow/cloud-sync.md). A public
+/// address, not a secret: it only answers to device tokens and one-time pairing codes.
+pub const DEFAULT_SERVER_URL: &str = "https://pseoxrwegsefwxmvlibp.supabase.co/functions/v1/sync";
+
+/// What a pairing code can be traded for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Paired {
+    pub token: String,
+    pub token_id: String,
+}
+
+/// A code shown on a paired device, good for one new device for a few minutes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Invite {
+    pub code: String,
+    pub expires_in_secs: u64,
+}
+
+fn error_text(r: ureq::Response) -> String {
+    r.into_json::<serde_json::Value>()
+        .ok()
+        .and_then(|v| v.get("error").and_then(|e| e.as_str()).map(str::to_string))
+        .unwrap_or_default()
+}
+
+/// Trade a pairing code for this device's own token. The code needs no token (it is the credential).
+pub fn pair_claim(base_url: &str, code: &str, device: &str) -> Result<Paired, SyncError> {
+    let agent = ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(30))
+        .build();
+    let url = format!("{}/v1/pair/claim", base_url.trim_end_matches('/'));
+    let res = agent
+        .post(&url)
+        .send_json(serde_json::json!({ "code": code, "label": device }));
+    match res {
+        Ok(r) => {
+            let v: serde_json::Value = r
+                .into_json()
+                .map_err(|e| SyncError::Transport(format!("bad response: {e}")))?;
+            match (v["token"].as_str(), v["token_id"].as_str()) {
+                (Some(t), Some(i)) => Ok(Paired {
+                    token: t.to_string(),
+                    token_id: i.to_string(),
+                }),
+                _ => Err(SyncError::Transport("pairing reply had no token".into())),
+            }
+        }
+        Err(ureq::Error::Status(403, _)) => Err(SyncError::Invalid(
+            "that pairing code is wrong or has expired".into(),
+        )),
+        Err(ureq::Error::Status(429, _)) => Err(SyncError::Invalid(
+            "too many wrong codes; wait ten minutes and try again".into(),
+        )),
+        Err(ureq::Error::Status(404 | 501, _)) => Err(SyncError::Invalid(
+            "this server does not support pairing; ask for a token instead".into(),
+        )),
+        Err(ureq::Error::Status(c, r)) => {
+            Err(SyncError::Transport(format!("HTTP {c}: {}", error_text(r))))
+        }
+        Err(e) => Err(SyncError::Transport(e.to_string())),
+    }
+}
+
+impl HttpTransport {
+    /// Ask the server for a one-time code that adds another device.
+    pub fn pair_start(&self) -> Result<Invite, SyncError> {
+        let r = Self::finish(self.req("POST", "/v1/pair/start").send_string(""))?;
+        let v: serde_json::Value = Self::json(r)?;
+        match (v["code"].as_str(), v["expires_in"].as_u64()) {
+            (Some(c), Some(n)) => Ok(Invite {
+                code: c.to_string(),
+                expires_in_secs: n,
+            }),
+            _ => Err(SyncError::Transport("invite reply had no code".into())),
+        }
+    }
+}
+
 impl Transport for HttpTransport {
     fn list(&self, since: u64) -> Result<ListResponse, SyncError> {
         Self::json(Self::finish(

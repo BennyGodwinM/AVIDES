@@ -9,6 +9,7 @@ pub enum Action {
     Optimize,
     ToggleSidebar,
     ToggleInspector,
+    DockInspector(bool),
     Guide,
     Accessibility,
     Sync,
@@ -52,6 +53,16 @@ pub fn show(ctx: &egui::Context, st: &mut Option<State>, tabs: &[&str]) -> Optio
         "Show or hide inspector".into(),
         "View",
         Action::ToggleInspector,
+    ));
+    entries.push((
+        "Dock inspector on the left".into(),
+        "View",
+        Action::DockInspector(true),
+    ));
+    entries.push((
+        "Dock inspector on the right".into(),
+        "View",
+        Action::DockInspector(false),
     ));
     entries.push(("Open the guide".into(), "Help", Action::Guide));
     entries.push((

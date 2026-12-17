@@ -2,6 +2,9 @@
 //! show: a plain-language headline, grouped change lists with one-line summaries, and helpers for
 //! sizes and time estimates.
 
+// The browser build compiles this file directly and uses only part of it.
+#![allow(dead_code)]
+
 /// One change: `summary` is the first sentence (short, markup removed), `full` the whole entry.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Change {
