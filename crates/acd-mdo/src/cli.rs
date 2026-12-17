@@ -117,6 +117,21 @@ pub fn run_analyze(a: AnalyzeArgs) -> Result<(), String> {
     Ok(())
 }
 
+/// Which optimizer produced a result, and why the native one was not used when it was asked for.
+pub fn engine_line(r: &serde_json::Value) -> String {
+    let engine = if r["engine"] == "native" {
+        "native Rust SLSQP"
+    } else {
+        "OpenMDAO (Python)"
+    };
+    match r["native_fallback"].as_str() {
+        Some(why) => {
+            format!("engine         {engine} (native optimizer requested but not used: {why})")
+        }
+        None => format!("engine         {engine}"),
+    }
+}
+
 /// Printable text for a tool result: a key/value view of the JSON. The Python `summary()` is
 /// only reachable through `python -m acd_mdo --tool`, so this stays generic for new tools.
 pub fn generic_summary(name: &str, r: &serde_json::Value) -> String {
@@ -228,6 +243,7 @@ pub fn run_mdo(a: MdoArgs) -> Result<(), String> {
         );
     } else {
         println!("{}", r["summary_text"].as_str().unwrap_or(""));
+        println!("{}", engine_line(&r));
         if let (Some(dir), Some(files)) = (&a.out, r["written"].as_array()) {
             let names: Vec<&str> = files.iter().filter_map(|f| f.as_str()).collect();
             println!("wrote {} to {}", names.join(", "), dir.display());
@@ -242,6 +258,22 @@ pub fn run_mdo(a: MdoArgs) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn engine_line_names_the_engine_and_the_fallback_reason() {
+        let n = serde_json::json!({"engine": "native"});
+        assert_eq!(engine_line(&n), "engine         native Rust SLSQP");
+        let p = serde_json::json!({"engine": "python", "native_fallback": "needs geometry"});
+        let l = engine_line(&p);
+        assert!(
+            l.contains("OpenMDAO") && l.contains("not used: needs geometry"),
+            "{l}"
+        );
+        assert_eq!(
+            engine_line(&serde_json::json!({})),
+            "engine         OpenMDAO (Python)"
+        );
+    }
 
     #[test]
     fn generic_summary_flattens_nested_results() {
