@@ -1,0 +1,60 @@
+name: FLOWUnsteady smoke
+# Not a required check. Installs Julia and FLOWUnsteady (MIT, not in the General registry) and
+# really runs the case AVIDES generates for the tiltrotor example, with the rotor database's
+# APC 10x7 blade, at a few revolutions. It reports breakage of the generated script or of the
+# upstream package separately from the main CI.
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+jobs:
+  flowunsteady:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: "1.10"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install FLOWUnsteady
+        run: |
+          python -m pip install matplotlib mpmath scipy
+          export PYTHON="$(which python)"
+          julia tools/ci/flowunsteady_install.jl
+          julia -e 'import Pkg; Pkg.status()'
+      - name: Generate the case with AVIDES
+        run: |
+          mkdir -p "$RUNNER_TEMP/case"
+          cargo run -q --release -p acd -- tools run flowunsteady examples/oml_rotorcraft_tiltrotor.toml --deck-only "$RUNNER_TEMP/case"
+          bash tools/ci/flowunsteady_fill.sh "$RUNNER_TEMP/case/flowunsteady_case.jl"
+      - name: Run it
+        working-directory: ${{ runner.temp }}/case
+        run: julia flowunsteady_case.jl 2>&1 | tail -40
+        shell: bash
+      - name: Check the outputs
+        working-directory: ${{ runner.temp }}/case
+        run: |
+          set -e
+          d=acd-flowunsteady
+          # last step of the 2-revolution run: particle field, wing and every blade surface
+          test -s $d/acd-flowunsteady_pfield.48.h5
+          test -s $d/acd-flowunsteady_Wing_vlm.48.vtk
+          for r in 1 2; do for b in 1 2 3; do test -s $d/acd-flowunsteady_Rotor${r}_Blade${b}_vlm.48.vtk; done; done
+          echo "non-field outputs:"; ls $d | grep -v -E '\.(h5|xmf|vtk)$' || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flowunsteady-case
+          path: |
+            ${{ runner.temp }}/case/flowunsteady_case.jl
+            ${{ runner.temp }}/case/acd-flowunsteady/*.csv
+            ${{ runner.temp }}/case/acd-flowunsteady/*.png
+            ${{ runner.temp }}/case/*.png
+          if-no-files-found: ignore
