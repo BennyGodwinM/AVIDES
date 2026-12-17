@@ -64,6 +64,26 @@ pub mod web {
         }
     }
 
+    fn session() -> Option<web_sys::Storage> {
+        web_sys::window()?.session_storage().ok()?
+    }
+
+    /// Read a value kept in sessionStorage (gone when the tab is closed).
+    pub fn session_get(key: &str) -> Option<String> {
+        session()?.get_item(key).ok()?
+    }
+
+    /// Keep a value in sessionStorage; an empty value removes it.
+    pub fn session_set(key: &str, value: &str) {
+        if let Some(s) = session() {
+            if value.is_empty() {
+                let _ = s.remove_item(key);
+            } else {
+                let _ = s.set_item(key, value);
+            }
+        }
+    }
+
     /// Hand `bytes` to the browser as a download called `name`.
     pub fn download(name: &str, bytes: Vec<u8>) {
         let name = name.to_string();
