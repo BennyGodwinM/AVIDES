@@ -303,6 +303,10 @@ pass, so this page cannot drift from the code. No input was changed to hide a mi
   ceiling choice, not evidence that the method is within 4 percent for this class. The model is consistent: the power
   follows from L/D, propeller efficiency and the turboprop pressure-ratio lapse at that altitude. A fair test needs a
   published wing area or stall speed, which neither the Air Force nor the manufacturer prints.
+- **Raymer 737-800 fuel (-21 percent)** is the weight model, not the fuel model. The sized fuel fraction is 0.263 of takeoff
+  weight, the published tank fraction 46,062/174,200 = 0.264, and the Roskam case gives 0.263 as well; the reserves and
+  the Breguet fractions are the same in both cases. The Raymer regression predicts a takeoff weight 21 percent low, and
+  fuel scales with it.
 - **Empty-weight error band.** Across the benchmarks the statistical empty-weight fits came out 2 to 39 percent below the
   published empty weight and never above it (Raymer F-16 -2 percent, Roskam 737-800 -5, Roskam 777 -9, Raymer 737 -24,
   PC-12 on the Roskam regional turboprop row -28, Raymer 777 -39). A fit applied to the class it was built from is within about
