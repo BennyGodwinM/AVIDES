@@ -1173,3 +1173,47 @@ fn native_doe_inside_parametric_matches_openmdao() {
         }
     }
 }
+
+/// Geometry design variables move the stall limit (sweep changes CLmax), so the W/S upper bound
+/// must not be frozen at the starting planform's cap: native reaches OpenMDAO's optimum on a
+/// light aircraft whose optimum sweeps to the lower bound.
+#[test]
+fn native_geometry_variables_reach_openmdao_optimum_on_light_aircraft() {
+    if !engine_available() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    for method in ["raymer", "nicolai"] {
+        let text = format!(
+            "method = \"{method}\"\n{}",
+            std::fs::read_to_string(dir.join("class_light.toml")).unwrap()
+        );
+        let p = Project::from_toml(&text).unwrap();
+        let extra = serde_json::json!({
+            "objective": "takeoff_weight",
+            "geometry": { "aspect_ratio": 8.0, "sweep": 25.0, "thickness": 0.12, "ar_exponent": 0.785 },
+            "design_variables": [
+                { "param": "geometry.aspect_ratio", "lower": 6.0, "upper": 10.0 },
+                { "param": "geometry.sweep", "lower": 0.0, "upper": 55.0 },
+                { "param": "geometry.thickness", "lower": 0.09, "upper": 0.15 } ]
+        });
+        let mut py_opts = extra.clone();
+        py_opts["check_totals"] = false.into();
+        py_opts["sensitivities"] = false.into();
+        let py = run(&p, py_opts, None, None, None, &EngineConfig::default()).unwrap();
+        let mut nat_opts = extra.clone();
+        nat_opts["engine"] = "native".into();
+        let nat = run(&p, nat_opts, None, None, None, &EngineConfig::default()).unwrap();
+        assert_eq!(nat["engine"], "native", "{}", nat["native_fallback"]);
+        for k in ["w0", "ws"] {
+            let (a, b) = (
+                nat["design"][k].as_f64().unwrap(),
+                py["design"][k].as_f64().unwrap(),
+            );
+            assert!(
+                (a - b).abs() / b < 1e-4,
+                "{method}: {k} native {a} vs OpenMDAO {b}"
+            );
+        }
+    }
+}

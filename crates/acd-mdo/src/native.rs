@@ -1146,7 +1146,15 @@ impl Problem for Sizing<'_> {
             .loading_bounds
             .unwrap_or((0.01 * self.loading_ref, 20.0 * self.loading_ref));
         let mut lo = vec![self.p.sweep.ws_min.0, l_lo];
-        let mut hi = vec![self.ws_hi, l_hi];
+        // With design variables the wing-loading cap moves with the planform (a lower sweep raises
+        // CLmax and the stall limit), so the cap stays a constraint and only the sweep range
+        // bounds W/S; a bound frozen at the starting planform's cap would pin the design there.
+        let ws_top = if self.dvs.is_empty() {
+            self.ws_hi
+        } else {
+            self.p.sweep.ws_max.0
+        };
+        let mut hi = vec![ws_top, l_hi];
         lo.extend(vec![0.0; k]);
         hi.extend(vec![1.0; k]);
         (lo, hi)
