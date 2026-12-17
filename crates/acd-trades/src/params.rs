@@ -582,6 +582,18 @@ fn dim_name(d: Option<Dim>) -> Option<&'static str> {
         Dim::Area => "area",
         Dim::WingLoading => "wing_loading",
         Dim::Sfc => "sfc",
+        Dim::Weight => "weight",
+        Dim::Density => "density",
+        Dim::Pressure => "pressure",
+        Dim::Moment | Dim::MomentNm => "moment",
+        Dim::Volume => "volume",
+        Dim::SmallArea => "area",
+        Dim::MassFlow => "mass_flow",
+        Dim::SfcMass => "sfc",
+        Dim::ArealDensity => "areal_density",
+        Dim::ClimbRate => "climb_rate",
+        Dim::Range => "range",
+        Dim::AltKilo => "altitude",
     })
 }
 

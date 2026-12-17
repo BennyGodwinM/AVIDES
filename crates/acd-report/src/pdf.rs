@@ -1064,8 +1064,13 @@ fn vn_figure(pg: &mut Page, v: &acd_core::loads::VnDiagram, x: f64, y: f64, w: f
 }
 
 /// Loads, structures, subsystems, installation, environment and aeroelastics sections.
-fn depth_pdf(b: &mut Builder, dp: &acd_core::depth::Depth, cw: f64) {
-    for (title, _, tables) in dp.groups() {
+fn depth_pdf(
+    b: &mut Builder,
+    dp: &acd_core::depth::Depth,
+    cw: f64,
+    units: acd_core::units::UnitSystem,
+) {
+    for (title, _, tables) in dp.groups_in(units) {
         if title.starts_with("Flight loads") && dp.loads.is_some() {
             b.ensure(310.0);
         }
@@ -1472,7 +1477,7 @@ pub fn buildup(r: &ReportInput) -> Vec<u8> {
         );
     }
     if let Some(dp) = &s.depth {
-        depth_pdf(&mut b, dp, cw);
+        depth_pdf(&mut b, dp, cw, r.units);
     }
     b.section("Constraint margins at the design point");
     b.table(
