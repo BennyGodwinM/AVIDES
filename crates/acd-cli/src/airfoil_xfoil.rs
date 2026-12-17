@@ -280,6 +280,56 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Real XFOIL (skipped unless `xfoil` is on PATH; the `tool smoke` workflow builds it from the
+    /// MIT-licensed source and runs this). Bounds are looser than the numbers in docs/airfoil.md
+    /// (alpha_L0 and cm_ac about 0.1 deg and 0.003, cl_alpha 3 percent, cl_max 9 to 11 percent low,
+    /// cd -3 to +42 percent) so a regression in either model fails but run-to-run drift does not.
+    #[test]
+    fn real_xfoil_agrees_with_the_screening_model() {
+        let on_path = acd_tools::tool::find_executable(
+            &["xfoil", "xfoil.exe"],
+            None,
+            &acd_tools::tool::path_dirs(),
+        )
+        .1
+        .is_some();
+        if !on_path {
+            eprintln!("xfoil not on PATH: skipped");
+            return;
+        }
+        let rows = compare(
+            &["0012".into(), "2412".into(), "23012".into()],
+            &[3.0e6, 6.0e6],
+            0.35,
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(rows.len(), 6);
+        for r in &rows {
+            let (m, x) = (&r.model, &r.xfoil);
+            let tag = format!("NACA {} Re {:.0e}", r.naca, r.re);
+            assert!(
+                (m.alpha_l0_deg - x.alpha_l0_deg).abs() < 0.3,
+                "{tag}: {m:?} {x:?}"
+            );
+            assert!((m.cm_ac - x.cm_ac).abs() < 0.01, "{tag}: {m:?} {x:?}");
+            assert!(
+                (m.cl_alpha_per_deg / x.cl_alpha_per_deg - 1.0).abs() < 0.06,
+                "{tag}: {m:?} {x:?}"
+            );
+            assert!(
+                m.cl_max < x.cl_max * 1.05 && m.cl_max > x.cl_max * 0.8,
+                "{tag}: {m:?} {x:?}"
+            );
+            for k in 0..2 {
+                if let (Some(a), Some(b)) = (m.cd_at[k], x.cd_at[k]) {
+                    assert!(a / b > 0.85 && a / b < 1.6, "{tag} cd[{k}]: {a} vs {b}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn missing_xfoil_is_a_clear_error() {
         let e = compare(
