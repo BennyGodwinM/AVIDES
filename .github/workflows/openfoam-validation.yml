@@ -5,8 +5,8 @@ on:
   workflow_dispatch:
     inputs:
       chord_elements:
-        description: "chord_elements (power-of-two levels: 12 = level 4, 24 = level 5)"
-        default: "24"
+        description: "chord_elements (power-of-two levels: 8 = level 3, 12 = level 4; the solver runs on one core, so 12 with leading-edge boxes does not fit in 5 hours)"
+        default: "8"
       le_levels:
         description: "extra leading-edge refinement levels (0 = off)"
         default: "2"
@@ -24,7 +24,7 @@ permissions:
 jobs:
   tmr-wing:
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -46,7 +46,9 @@ jobs:
           AVIDES_VALIDATE_CURV: ${{ inputs.curvature_levels }}
           AVIDES_VALIDATE_YPLUS: ${{ inputs.target_y_plus }}
           AVIDES_VALIDATE_ITERS: ${{ inputs.iterations }}
+        shell: bash
         run: |
+          set -o pipefail
           D=/usr/lib/openfoam/openfoam2512
           export WM_PROJECT_DIR=$D
           export PATH=$D/platforms/linux64GccDPInt32Opt/bin:$PATH
