@@ -506,7 +506,7 @@ pub fn case_files(m: &AircraftModel, cfd: &CfdOptions, alpha_deg: f64) -> Vec<(S
     );
     let _ = write!(
         s,
-        "functions\n{{\n    forceCoeffs1\n    {{\n        type            forceCoeffs;\n        libs            (\"libforces.so\");\n        writeControl    timeStep;\n        writeInterval   1;\n        patches         (wingWall);\n        rho             rhoInf;\n        rhoInf          {:.6};\n        liftDir         ({:.8} 0 {:.8});\n        dragDir         ({:.8} 0 {:.8});\n        CofR            ({:.6} 0 0);\n        pitchAxis       (0 1 0);\n        magUInf         {:.6};\n        lRef            {:.6};\n        Aref            {:.6};\n    }}\n\n    yPlus1\n    {{\n        type            yPlus;\n        libs            (\"libfieldFunctionObjects.so\");\n        writeControl    writeTime;\n    }}\n}}\n",
+        "functions\n{{\n    forceCoeffs1\n    {{\n        type            forceCoeffs;\n        libs            (\"libforces.so\");\n        writeControl    timeStep;\n        writeInterval   1;\n        patches         (wingWall);\n        rho             rhoInf;\n        rhoInf          {:.6};\n        liftDir         ({:.8} 0 {:.8});\n        dragDir         ({:.8} 0 {:.8});\n        CofR            ({:.6} 0 0);\n        pitchAxis       (0 1 0);\n        magUInf         {:.6};\n        lRef            {:.6};\n        Aref            {:.6};\n    }}\n\n    yPlus1\n    {{\n        type            yPlus;\n        libs            (\"libfieldFunctionObjects.so\");\n        writeControl    writeTime;\n    }}\n\n    forces1\n    {{\n        type            forces;\n        libs            (\"libforces.so\");\n        writeControl    timeStep;\n        writeInterval   1;\n        patches         (wingWall);\n        rho             rhoInf;\n        rhoInf          {:.6};\n        CofR            ({:.6} 0 0);\n    }}\n}}\n",
         f.rho,
         -a.sin(),
         a.cos(),
@@ -521,7 +521,9 @@ pub fn case_files(m: &AircraftModel, cfd: &CfdOptions, alpha_deg: f64) -> Vec<(S
             m.area
         } else {
             m.area / 2.0
-        }
+        },
+        f.rho,
+        m.cg_x
     );
     files.push(("system/controlDict".to_string(), s));
 
@@ -740,6 +742,46 @@ fn find_force_coeffs(case: &Path) -> Option<PathBuf> {
     }
     found.sort_by(|a, b| a.0.total_cmp(&b.0));
     found.pop().map(|x| x.1)
+}
+
+/// Pressure and viscous drag coefficients from the `forces1` output (`force.dat`, last row):
+/// the x component of the pressure and viscous force divided by q Aref, where the drag direction
+/// is the freestream direction at zero angle of attack (so only meaningful at alpha 0).
+pub fn force_split_cd(case: &Path, q_aref: f64) -> Option<(f64, f64)> {
+    let root = case.join("postProcessing");
+    let mut best: Option<(f64, PathBuf)> = None;
+    for fo in std::fs::read_dir(&root).ok()?.flatten() {
+        if fo.file_name().to_string_lossy() != "forces1" {
+            continue;
+        }
+        for t in std::fs::read_dir(fo.path()).into_iter().flatten().flatten() {
+            let time = t
+                .file_name()
+                .to_string_lossy()
+                .parse::<f64>()
+                .unwrap_or(0.0);
+            let p = t.path().join("force.dat");
+            if p.is_file() && best.as_ref().is_none_or(|b| time > b.0) {
+                best = Some((time, p));
+            }
+        }
+    }
+    let text = std::fs::read_to_string(best?.1).ok()?;
+    let last = text
+        .lines()
+        .rev()
+        .find(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'))?;
+    // "Time (total) (pressure) (viscous)": older and newer ESI releases write the vectors with
+    // or without brackets, so strip them and read the numbers in order.
+    let v: Vec<f64> = last
+        .replace(['(', ')'], " ")
+        .split_whitespace()
+        .filter_map(|x| x.parse().ok())
+        .collect();
+    if v.len() < 10 || q_aref <= 0.0 {
+        return None;
+    }
+    Some((v[4] / q_aref, v[7] / q_aref))
 }
 
 /// Wall y+ of the `wing` patch from the `yPlus` function object's log lines:
@@ -964,6 +1006,23 @@ fn parse_polar(
         None => r.notes.push(
             "fewer than 2 usable angles of attack (3 or more fit a polar), so no polar was fitted; CL and CD are the last point".into(),
         ),
+    }
+    for &a in cfd.alphas_deg.iter().filter(|a| a.abs() < 1e-9) {
+        let f = freestream(m, cfd, 0.0);
+        let aref = if cfd.boundary_layer {
+            m.area
+        } else {
+            m.area / 2.0
+        };
+        let q_aref = 0.5 * f.rho * f.speed * f.speed * aref;
+        if let Some((cp, cv)) = force_split_cd(&dir.join(case_dir(&alpha_tag(a))), q_aref) {
+            r.extra.insert("cd_pressure_a0p00".into(), cp);
+            r.extra.insert("cd_viscous_a0p00".into(), cv);
+            r.notes.push(format!(
+                "drag split at alpha 0: pressure {cp:.5}, viscous {cv:.5} ({:.0} % viscous)",
+                100.0 * cv / (cp + cv)
+            ));
+        }
     }
     let wall_values: Vec<f64> = cfd
         .alphas_deg
@@ -1210,6 +1269,25 @@ mod tests {
         assert!((m["Cd"] - 0.105).abs() < 1e-12 && m["Time"] == 10.0);
         assert!((sp - 0.01 / 0.105).abs() < 1e-9);
         assert!(force_window_mean("# Time Cd\n", 0.2).is_none());
+    }
+
+    #[test]
+    fn pressure_and_viscous_drag_split_is_read() {
+        let dir = std::env::temp_dir().join(format!("acd-split-{}", std::process::id()));
+        let d = dir.join("postProcessing/forces1/0");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(
+            d.join("force.dat"),
+            "# Time total_x total_y total_z pressure_x pressure_y pressure_z viscous_x viscous_y viscous_z\n\
+             1 9 0 0 1 0 0 8 0 0\n\
+             2 1.033 0 0 0.177 0 0 0.856 0 0\n",
+        )
+        .unwrap();
+        let (cp, cv) = force_split_cd(&dir, 130.0).unwrap();
+        assert!((cp - 0.177 / 130.0).abs() < 1e-12 && (cv - 0.856 / 130.0).abs() < 1e-12);
+        assert!(force_split_cd(&dir, 0.0).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(force_split_cd(&dir, 130.0).is_none());
     }
 
     #[test]
