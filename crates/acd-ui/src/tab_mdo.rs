@@ -217,7 +217,8 @@ impl State {
     fn options_json(&self) -> Value {
         let mut o = json!({
             "engine": if self.engine_mode == 1 { "native" } else { "python" },
-            "optimizer": OPTIMIZERS[self.optimizer],
+            // The browser build has only the built-in SLSQP; COBYLA and trust-constr are SciPy.
+            "optimizer": OPTIMIZERS[if crate::plat::native_only() { 0 } else { self.optimizer }],
             "objective": self.objective_json(),
             "tol": 10f64.powf(self.tol_exp),
             "maxiter": self.maxiter,
@@ -609,14 +610,31 @@ fn options_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                 ui.selectable_value(&mut state.engine_mode, 1, "Native Rust (no Python)");
             })
             .response
-            .on_hover_text("Native: built-in SLSQP, starts instantly and needs no Python. Handles W/S, loading, weight/area/thrust/cost objectives, multistart and numeric design variables; anything else (Pareto, parametric, wing geometry, other optimizers) automatically runs on OpenMDAO.");
+            .on_hover_text("Native: built-in SLSQP, starts instantly and needs no Python. Handles every objective (weight, area, thrust, cost, blends), multistart, Pareto fronts, parametric studies, design of experiments, wing geometry with any method, drag buildup and CFD polars, and any numeric design variable. COBYLA, trust-constr and pyOptSparse optimizers run on OpenMDAO (desktop only).");
         ui.end_row();
         ui.label("Optimizer");
-        egui::ComboBox::from_id_salt("mdo_opt").selected_text(OPTIMIZERS[state.optimizer]).show_ui(ui, |ui| {
-            for (i, o) in OPTIMIZERS.iter().enumerate() {
-                ui.selectable_value(&mut state.optimizer, i, *o);
-            }
-        });
+        let web = crate::plat::native_only();
+        if web {
+            state.optimizer = 0;
+        }
+        egui::ComboBox::from_id_salt("mdo_opt")
+            .selected_text(OPTIMIZERS[state.optimizer])
+            .show_ui(ui, |ui| {
+                for (i, o) in OPTIMIZERS.iter().enumerate() {
+                    if web && i != 0 {
+                        // SciPy optimizers need the desktop app; shown, not selectable.
+                        ui.add_enabled(false, egui::Button::selectable(false, format!("{o} (desktop app only)")));
+                    } else {
+                        ui.selectable_value(&mut state.optimizer, i, *o);
+                    }
+                }
+            })
+            .response
+            .on_hover_text(if web {
+                "SLSQP, the built-in gradient optimizer. COBYLA and trust-constr are SciPy methods that run on OpenMDAO in the desktop app."
+            } else {
+                "SLSQP runs in either engine. COBYLA and trust-constr run on OpenMDAO (Python), so choosing one switches a native run over to it."
+            });
         ui.end_row();
         ui.label("Objective");
         egui::ComboBox::from_id_salt("mdo_obj").selected_text(OBJECTIVES[state.objective].1).show_ui(ui, |ui| {
@@ -1551,7 +1569,15 @@ mod tests {
         s.optimizer = 1;
         s.tol_exp = -8.0;
         let o = s.options_json();
-        assert_eq!(o["optimizer"], "COBYLA");
+        // Desktop tests: the browser build forces SLSQP (`native_only`).
+        assert_eq!(
+            o["optimizer"],
+            if crate::plat::native_only() {
+                "SLSQP"
+            } else {
+                "COBYLA"
+            }
+        );
         assert!((o["tol"].as_f64().unwrap() - 1e-8).abs() < 1e-20);
         assert_eq!(o["pareto"]["objectives"][1], "installed");
         assert_eq!(o["parametric"][0]["param"], "aero.cd0");
