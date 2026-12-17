@@ -92,6 +92,8 @@ pub struct State {
     doe: bool,
     doe_method: usize,
     doe_samples: u32,
+    /// Extra project parameters sampled by the DOE: (preset index, lower, upper).
+    doe_params: Vec<(usize, f64, f64)>,
     study: bool,
     study_preset: usize,
     study_lower: f64,
@@ -158,6 +160,7 @@ impl Default for State {
             doe: std::env::var_os("ACD_UI_DOE").is_some(),
             doe_method: 0,
             doe_samples: 60,
+            doe_params: Vec::new(),
             study: false,
             study_preset: 0,
             study_lower: PARAM_PRESETS[0].2,
@@ -234,8 +237,13 @@ impl State {
             });
         }
         if self.doe {
-            o["doe"] =
-                json!({"method": DOE_METHODS[self.doe_method].0, "samples": self.doe_samples});
+            let params: Vec<Value> = self
+                .doe_params
+                .iter()
+                .filter(|(_, lo, hi)| lo < hi)
+                .map(|(i, lo, hi)| json!({"param": PARAM_PRESETS[*i].0, "lower": lo, "upper": hi}))
+                .collect();
+            o["doe"] = json!({"method": DOE_METHODS[self.doe_method].0, "samples": self.doe_samples, "parameters": params});
         }
         if self.study {
             o["parametric"] = json!([{
@@ -688,6 +696,44 @@ fn options_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         })
         .response
         .on_hover_text("Evaluates the model (no optimization) at sampled wing loadings, thrust/power loadings and design variables, then ranks which variables move the objective. Needs the OpenMDAO engine.");
+        let mut remove = None;
+        for (k, (i, lo, hi)) in state.doe_params.iter_mut().enumerate() {
+            ui.horizontal(|ui| {
+                let before = *i;
+                egui::ComboBox::from_id_salt(("doe_param", k))
+                    .width(120.0)
+                    .selected_text(PARAM_PRESETS[*i].1)
+                    .show_ui(ui, |ui| {
+                        for (j, p) in PARAM_PRESETS.iter().enumerate() {
+                            ui.selectable_value(i, j, p.1);
+                        }
+                    });
+                if before != *i {
+                    *lo = PARAM_PRESETS[*i].2;
+                    *hi = PARAM_PRESETS[*i].3;
+                }
+                ui.add(egui::DragValue::new(lo).speed(0.001));
+                ui.label("to");
+                ui.add(egui::DragValue::new(hi).speed(0.001));
+                if ui.small_button("×").clicked() {
+                    remove = Some(k);
+                }
+            });
+        }
+        if let Some(k) = remove {
+            state.doe_params.remove(k);
+        }
+        if state.doe_params.len() < PARAM_PRESETS.len()
+            && ui
+                .button("Also sample a parameter")
+                .on_hover_text("Adds a project parameter (such as CD0) to the sampled space so its effect is ranked with the others. The optimum itself does not change.")
+                .clicked()
+        {
+            let used: Vec<usize> = state.doe_params.iter().map(|p| p.0).collect();
+            if let Some(i) = (0..PARAM_PRESETS.len()).find(|i| !used.contains(i)) {
+                state.doe_params.push((i, PARAM_PRESETS[i].2, PARAM_PRESETS[i].3));
+            }
+        }
     }
     ui.checkbox(&mut state.study, "Parametric study");
     if state.study {
@@ -1419,6 +1465,11 @@ mod tests {
         s.doe = true;
         s.doe_method = 1;
         assert_eq!(s.options_json()["doe"]["method"], "sobol");
+        s.doe_params.push((0, 0.02, 0.03));
+        assert_eq!(
+            s.options_json()["doe"]["parameters"][0]["param"],
+            "aero.cd0"
+        );
         s.doe = false;
         s.pareto = true;
         s.study = true;
