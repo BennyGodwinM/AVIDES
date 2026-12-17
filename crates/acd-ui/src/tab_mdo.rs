@@ -1512,11 +1512,17 @@ mod blend_tests {
         assert_eq!(s.objective_json(), json!("cost"), "no weights falls back");
         s.blend_weights[0] = 1.0;
         s.blend_weights[5] = 0.5;
-        assert_eq!(s.objective_json(), json!({"takeoff_weight": 1.0, "cost": 0.5}));
+        assert_eq!(
+            s.objective_json(),
+            json!({"takeoff_weight": 1.0, "cost": 0.5})
+        );
     }
 
     #[test]
     fn cost_is_shown_in_millions_of_dollars() {
-        assert_eq!(fmt_objective("cost", 45.5e6, UnitSystem::Imperial, "T/W"), "$45.50 M");
+        assert_eq!(
+            fmt_objective("cost", 45.5e6, UnitSystem::Imperial, "T/W"),
+            "$45.50 M"
+        );
     }
 }
