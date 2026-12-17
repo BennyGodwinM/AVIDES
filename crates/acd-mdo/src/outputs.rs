@@ -579,6 +579,131 @@ th{{background:#f6f6f6}}.ok{{color:#1a7f37}}.bad{{color:#b42318}}</style></head>
     h + "</body></html>"
 }
 
+/// The console summary of a result, in `u`, in the layout of the OpenMDAO engine's (`report.summary`).
+pub fn summary(r: &Value, project: &str, u: UnitSystem) -> String {
+    let d = &r["design"];
+    let axis = r["axis_label"].as_str().unwrap_or("T/W");
+    let n = |v: &Value, k: &str| v.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+    let engine = if r["engine"] == "native" {
+        "native SLSQP".to_string()
+    } else {
+        format!(
+            "OpenMDAO {}",
+            r.pointer("/engine/openmdao")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+        )
+    };
+    let mut l = vec![format!(
+        "{project}: {engine}, status {}",
+        r["status"].as_str().unwrap_or("").to_uppercase()
+    )];
+    let obj: Vec<String> = match r["objective"]["values"].as_array() {
+        Some(v) => v
+            .iter()
+            .filter_map(|q| Some((q["name"].as_str()?, q["value"].as_f64()?)))
+            .map(|(k, x)| format!("{} = {}", label(k), objective_text(k, x, u, axis)))
+            .collect(),
+        None => vec![],
+    };
+    if !obj.is_empty() {
+        l.push(format!("  objective      {}", obj.join(", ")));
+    }
+    l.push(format!(
+        "  W/S            {}",
+        u.fmt(Dim::WingLoading, n(d, "ws"))
+    ));
+    l.push(format!("  {axis:<14} {:.4}", n(d, "loading")));
+    l.push(format!("  takeoff weight {}", u.fmt(Dim::Mass, n(d, "w0"))));
+    l.push(format!(
+        "  wing area      {}",
+        u.fmt(Dim::Area, n(d, "wing_area"))
+    ));
+    l.push(format!(
+        "  buildup        fuel {} | wing {} | engine {} | other {}",
+        u.fmt(Dim::Mass, n(d, "fuel")),
+        u.fmt(Dim::Mass, n(d, "wing")),
+        u.fmt(Dim::Mass, n(d, "engine")),
+        u.fmt(Dim::Mass, n(d, "fixed"))
+    ));
+    for q in arr(r, "design_variables") {
+        if let (Some(k), Some(v)) = (q["param"].as_str(), q["value"].as_f64()) {
+            l.push(format!("  {k:<14} {v:.5}"));
+        }
+    }
+    let act: Vec<String> = arr(r, "constraints")
+        .iter()
+        .filter(|c| c["active"] == true)
+        .map(|c| {
+            format!(
+                "{} (λ={})",
+                c["name"].as_str().unwrap_or(""),
+                g(&c["multiplier"], 4)
+            )
+        })
+        .collect();
+    l.push(format!(
+        "  active         {}",
+        if act.is_empty() {
+            "none (unconstrained minimum)".to_string()
+        } else {
+            act.join(", ")
+        }
+    ));
+    let k = &r["kkt"];
+    l.push(format!(
+        "  KKT            stationarity {:.2e}, max violation {:.2e}",
+        n(k, "stationarity"),
+        n(k, "max_violation")
+    ));
+    if let Some(dc) = r.get("derivative_check").filter(|v| v.is_object()) {
+        l.push(format!(
+            "  derivatives    max rel. error {:.1e} over {} pairs ({})",
+            n(dc, "max_relative_error"),
+            dc["pairs"],
+            if dc["ok"] == true { "ok" } else { "CHECK" }
+        ));
+    }
+    let top: Vec<String> = arr(r, "sensitivities")
+        .iter()
+        .filter_map(|s| Some((s["label"].as_str()?, s["elasticity"].as_f64()?)))
+        .take(5)
+        .map(|(lab, e)| format!("{lab} e={e:+.3}"))
+        .collect();
+    if !top.is_empty() {
+        l.push(format!("  top drivers    {}", top.join("; ")));
+    }
+    if let Some(doe) = r.get("doe").filter(|d| d.is_object()) {
+        let eff: Vec<String> = arr(doe, "effects")
+            .iter()
+            .take(4)
+            .map(|e| {
+                format!(
+                    "{} {:+.2}",
+                    e["param"].as_str().unwrap_or(""),
+                    n(e, "standardized_effect")
+                )
+            })
+            .collect();
+        l.push(format!(
+            "  doe            {}/{} feasible ({}); main effects: {}",
+            doe["feasible"],
+            doe["samples"],
+            doc_method(doe),
+            eff.join("; ")
+        ));
+    }
+    l.push(format!(
+        "  time           {:.0} ms",
+        1000.0 * n(r, "seconds")
+    ));
+    l.join("\n")
+}
+
+fn doc_method(d: &Value) -> &str {
+    d["method"].as_str().unwrap_or("")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -602,6 +727,19 @@ mod tests {
                     "effects": [{"param": "ws", "standardized_effect": 0.5, "correlation": 0.4}],
                     "rows": [{"x": {"ws": 3.0}, "outputs": {"takeoff_weight": 1.0}, "w0": 1.0, "violation": 0.0, "feasible": true}] }
         })
+    }
+
+    #[test]
+    fn summary_follows_units() {
+        let si = summary(&sample(), "demo", UnitSystem::Si);
+        let im = summary(&sample(), "demo", UnitSystem::Imperial);
+        assert!(si.starts_with("demo: native SLSQP, status OPTIMAL"));
+        assert!(si.contains("takeoff weight") && si.contains("kg"));
+        assert!(
+            im.contains("lb") && im.contains("psf") && !im.contains("kg"),
+            "{im}"
+        );
+        assert!(im.contains("top drivers    A <x> e=+0.500"));
     }
 
     #[test]

@@ -959,6 +959,11 @@ fn native_run_writes_report_and_csv_tables() {
     )
     .unwrap();
     assert_eq!(r["engine"], "native");
+    let sum = r["summary_text"].as_str().unwrap();
+    assert!(
+        sum.contains(" lb") && sum.contains("psf") && !sum.contains(" kg"),
+        "{sum}"
+    );
     for f in [
         "mdo.json",
         "mdo_report.html",
