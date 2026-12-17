@@ -4,6 +4,9 @@
 //! The browser has no folder to sync, so it works on whole projects: list what the server holds, open one,
 //! save the open one. The wire format is the same `/v1/items` protocol the desktop uses.
 
+// Used by the wasm build; on other platforms only the unit tests compile this file.
+#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+
 use serde::Deserialize;
 
 /// The hosted AVIDES server (same address as `acd_sync::http::DEFAULT_SERVER_URL`; the browser build does
@@ -34,7 +37,7 @@ pub fn parse_projects(body: &str) -> Result<Vec<Item>, String> {
         .into_iter()
         .filter(|i| i.kind == "project" && !i.deleted)
         .collect();
-    v.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    v.sort_by_key(|a| a.name.to_lowercase());
     Ok(v)
 }
 
