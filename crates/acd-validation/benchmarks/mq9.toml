@@ -1,0 +1,102 @@
+# BENCHMARK: General Atomics MQ-9A Reaper-class MALE UAS, redesigned from public requirements only.
+# Requirements: 27 h total endurance (23 h loiter after 300 nmi out and back), 50000 ft ceiling, 240 KTAS (General
+# Atomics MQ-9A page; US Air Force fact sheet). Payload is derived (MTOW - empty - fuel) from the Air Force
+# fact sheet. No published MTOW, empty weight, wing area, power or fuel is an input.
+# Runway: 5000 ft minimum (Wikipedia MQ-9 article, citing the Air Force). No stall speed is published, so none is set.
+# Technology factors are the class_uas_male.toml defaults, not tuned to the aircraft.
+name = "Benchmark: MQ-9A Reaper-class MALE UAS"
+units = "si"
+objective = "takeoff_weight"
+
+[aero]
+cd0 = 0.022
+k1 = 0.028
+cl_max_clean = 1.4
+cl_max_takeoff = 1.8
+cl_max_landing = 2.0
+delta_cd0_takeoff = 0.010
+
+[propulsion]
+kind = "propeller"
+eta = 0.8
+lapse = "pressure_ratio"
+
+[masses]
+payload = "726 kg"          # 1600 lb: 10500 - 4900 - 4000 lb (USAF fact sheet)
+fixed_fraction = 0.30
+wing_mass_per_area = 12.0
+engine_specific = 350.0
+fuel_reserve_factor = 1.10
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.9800
+
+[[mission]]
+type = "fixed"
+name = "Climb"
+fraction = 0.985
+
+[[mission]]
+type = "cruise"
+name = "Transit to orbit"
+range = "300 nmi"
+altitude = "20000 ft"
+speed = "150 kt"
+sfc = "0.29 1/h"
+
+[[mission]]
+type = "loiter"
+name = "On-station loiter"
+endurance = "23 h"
+sfc = "0.23 1/h"
+
+[[mission]]
+type = "cruise"
+name = "Return"
+range = "300 nmi"
+altitude = "20000 ft"
+speed = "150 kt"
+sfc = "0.29 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing, shutdown"
+fraction = 0.9800
+
+[[constraints]]
+name = "Takeoff 5000 ft"
+type = "takeoff_roll"
+altitude = "0 m"
+distance = "1524 m"
+beta = 1.0
+
+[[constraints]]
+name = "Landing 5000 ft"
+type = "landing_roll"
+altitude = "0 m"
+distance = "1524 m"
+decel_g = 0.2
+beta = 0.7
+
+[[constraints]]
+name = "Maximum speed 240 kt at 20000 ft"
+type = "cruise"
+altitude = "20000 ft"
+speed = "240 kt"
+beta = 0.8
+
+[[constraints]]
+name = "Ceiling 50000 ft"
+type = "climb"
+altitude = "50000 ft"
+speed = "150 kt"
+rate = "100 ft/min"
+beta = 0.65  # end-of-mission weight, an assumption
+
+[sweep]
+ws_min = "400 N/m2"
+ws_max = "3000 N/m2"
+n_ws = 300
+n_loading = 100
