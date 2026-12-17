@@ -7,6 +7,7 @@
 //! the app. On Windows that is a PowerShell script (MSI for installed copies, zip extraction for
 //! portable ones); on macOS it is a shell script that mounts the release's disk image and replaces
 //! the `.app` bundle.
+pub mod notes;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -51,6 +52,10 @@ pub struct Release {
     pub html_url: String,
     #[serde(default)]
     pub assets: Vec<Asset>,
+    #[serde(default)]
+    pub draft: bool,
+    #[serde(default)]
+    pub prerelease: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,6 +89,14 @@ impl Release {
             Kind::Zip => "-windows-x64.zip",
             Kind::Dmg => dmg_suffix(arch),
         })
+    }
+    /// Parsed release notes (headline plus grouped changes).
+    pub fn parsed_notes(&self) -> notes::Notes {
+        notes::parse(self.body.as_deref().unwrap_or(""))
+    }
+    /// Size in bytes of the package this install would download.
+    pub fn download_size(&self, kind: Kind) -> Option<u64> {
+        self.asset_for(kind).map(|a| a.size).filter(|s| *s > 0)
     }
     pub fn sums(&self) -> Option<&Asset> {
         self.asset("SHA256SUMS.txt")
@@ -141,6 +154,30 @@ pub fn check(current: &str) -> Result<Option<Release>> {
     Ok(is_newer(&rel.tag_name, current).then_some(rel))
 }
 
+/// Every published release newer than `current`, newest first (so a user several versions behind
+/// can see everything that changed). Falls back to the latest release alone when the list is
+/// unavailable.
+pub fn check_all(current: &str) -> Result<Vec<Release>> {
+    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=30");
+    let list: std::result::Result<Vec<Release>, Error> = agent()
+        .get(&url)
+        .set("Accept", "application/vnd.github+json")
+        .call()
+        .map_err(|e| err("update check failed", e))
+        .and_then(|r| r.into_json().map_err(|e| err("bad release data", e)));
+    match list {
+        Ok(l) => Ok(newer_than(l, current)),
+        Err(_) => Ok(check(current)?.into_iter().collect()),
+    }
+}
+
+/// Keep published releases newer than `current`, newest first.
+pub fn newer_than(mut l: Vec<Release>, current: &str) -> Vec<Release> {
+    l.retain(|r| !r.draft && !r.prerelease && is_newer(&r.tag_name, current));
+    l.sort_by_key(|r| std::cmp::Reverse(r.version()));
+    l
+}
+
 /// Finds `name` in a `sha256sum`-style listing ("<hex>  <file>").
 pub fn find_hash(sums: &str, name: &str) -> Option<String> {
     sums.lines().find_map(|l| {
@@ -150,7 +187,12 @@ pub fn find_hash(sums: &str, name: &str) -> Option<String> {
 }
 
 /// Stream `url` to `dest`, returning the SHA-256 hex digest. `progress(done, total)` is optional.
-fn download(url: &str, dest: &Path, progress: &mut dyn FnMut(u64, u64)) -> Result<String> {
+fn download(
+    url: &str,
+    dest: &Path,
+    progress: &mut dyn FnMut(u64, u64),
+    cancel: &std::sync::atomic::AtomicBool,
+) -> Result<String> {
     let resp = agent()
         .get(url)
         .call()
@@ -165,6 +207,11 @@ fn download(url: &str, dest: &Path, progress: &mut dyn FnMut(u64, u64)) -> Resul
     let mut buf = vec![0u8; 256 * 1024];
     let mut done = 0u64;
     loop {
+        if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            drop(f);
+            let _ = fs::remove_file(dest);
+            return Err(Error("update cancelled".into()));
+        }
         let n = r
             .read(&mut buf)
             .map_err(|e| err("download interrupted", e))?;
@@ -187,6 +234,23 @@ pub fn download_verified(
     dir: &Path,
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<PathBuf> {
+    download_verified_cancel(
+        rel,
+        kind,
+        dir,
+        progress,
+        &std::sync::atomic::AtomicBool::new(false),
+    )
+}
+
+/// Like `download_verified`; setting `cancel` stops the download and deletes the partial file.
+pub fn download_verified_cancel(
+    rel: &Release,
+    kind: Kind,
+    dir: &Path,
+    progress: &mut dyn FnMut(u64, u64),
+    cancel: &std::sync::atomic::AtomicBool,
+) -> Result<PathBuf> {
     let asset = rel
         .asset_for(kind)
         .ok_or_else(|| Error(format!("release {} has no {:?} asset", rel.tag_name, kind)))?;
@@ -203,7 +267,7 @@ pub fn download_verified(
         .ok_or_else(|| Error(format!("{} is not listed in SHA256SUMS.txt", asset.name)))?;
     fs::create_dir_all(dir).map_err(|e| err("cannot create download folder", e))?;
     let dest = dir.join(&asset.name);
-    let got = download(&asset.browser_download_url, &dest, progress)?;
+    let got = download(&asset.browser_download_url, &dest, progress, cancel)?;
     if got != want {
         let _ = fs::remove_file(&dest);
         return Err(Error(format!(
@@ -393,12 +457,23 @@ pub struct Settings {
     /// A version the user chose to skip.
     #[serde(default)]
     pub skipped: Option<String>,
+    /// Release notes of an update the user accepted; shown once as "what's new" after restart.
+    #[serde(default)]
+    pub whats_new: Option<WhatsNew>,
+}
+
+/// Notes kept across the restart that installs an update.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct WhatsNew {
+    pub tag: String,
+    pub body: String,
 }
 impl Default for Settings {
     fn default() -> Self {
         Self {
             check_on_startup: true,
             skipped: None,
+            whats_new: None,
         }
     }
 }
@@ -436,6 +511,32 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn newer_than_filters_and_sorts() {
+        let mk = |t: &str, draft, pre| Release {
+            tag_name: t.into(),
+            name: None,
+            body: None,
+            published_at: None,
+            html_url: String::new(),
+            assets: vec![],
+            draft,
+            prerelease: pre,
+        };
+        let l = vec![
+            mk("v0.6.5", false, false),
+            mk("v0.7.0", false, false),
+            mk("v0.6.6", false, false),
+            mk("v0.8.0", true, false),
+            mk("v0.9.0-rc1", false, true),
+        ];
+        let v: Vec<_> = newer_than(l, "0.6.5")
+            .into_iter()
+            .map(|r| r.tag_name)
+            .collect();
+        assert_eq!(v, ["v0.7.0", "v0.6.6"]);
+    }
+
     #[test]
     fn versions() {
         assert_eq!(parse_version("v0.2.3"), Some((0, 2, 3)));
