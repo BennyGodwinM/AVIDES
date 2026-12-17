@@ -101,24 +101,36 @@ pub fn body(ui: &mut Ui) {
     }
 }
 
-/// Right-hand panel. Call before the central panel.
-pub fn panel(ctx: &Context) {
+/// Inspector panel docked left (next to the sidebar) or right; returns its current width.
+/// Call before the central panel.
+pub fn panel(ctx: &Context, left: bool, width: f32) -> f32 {
     let p = theme::pal(ctx);
-    egui::SidePanel::right("inspector")
-        .default_width(250.0)
-        .width_range(200.0..=420.0)
-        .resizable(true)
-        .frame(
-            egui::Frame::NONE
-                .fill(p.panel)
-                .inner_margin(egui::Margin::same(14))
-                .stroke(egui::Stroke::new(1.0_f32, p.border)),
-        )
-        .show(ctx, |ui| {
-            theme::card_title(ui, "Inspector");
-            ui.add_space(6.0);
-            egui::ScrollArea::vertical().show(ui, body);
-        });
+    let frame = egui::Frame::NONE
+        .fill(p.panel)
+        .inner_margin(egui::Margin::same(14))
+        .stroke(egui::Stroke::new(1.0_f32, p.border));
+    let add = |ui: &mut Ui| {
+        theme::card_title(ui, "Inspector");
+        ui.add_space(6.0);
+        egui::ScrollArea::vertical().show(ui, body);
+    };
+    let range = crate::layout::INSPECTOR_MIN_W..=crate::layout::INSPECTOR_MAX_W;
+    let r = if left {
+        egui::SidePanel::left("inspector")
+            .default_width(width)
+            .width_range(range)
+            .resizable(true)
+            .frame(frame)
+            .show(ctx, |ui| add(ui))
+    } else {
+        egui::SidePanel::right("inspector")
+            .default_width(width)
+            .width_range(range)
+            .resizable(true)
+            .frame(frame)
+            .show(ctx, |ui| add(ui))
+    };
+    r.response.rect.width()
 }
 
 #[cfg(test)]
