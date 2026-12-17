@@ -258,6 +258,21 @@ fn ccblade_real_run() {
     m.attach_propeller(&s).unwrap();
     let r = run_blocking(ToolId::Ccblade, &m, &s, &AtomicBool::new(false), |_| {}).unwrap();
     let x = &r.extra;
+    // CCBlade has no rotation correction, so it must agree with AVIDES switched to the same
+    // physics at every point including the static one (the Du-Selig augmentation adds +37 percent
+    // thrust there; see docs/external-tools/index.md).
+    for pt in ["design", "takeoff", "climb", "static"] {
+        for q in ["thrust_n", "power_w"] {
+            let (a, b) = (
+                x[&format!("avides_plain_{pt}_{q}")],
+                x[&format!("ccblade_{pt}_{q}")],
+            );
+            assert!(
+                (b / a - 1.0).abs() < 0.05,
+                "{pt} {q}: AVIDES without augmentation {a} CCBlade {b}"
+            );
+        }
+    }
     for pt in ["design", "takeoff", "climb"] {
         for q in ["thrust_n", "power_w", "eta"] {
             let (a, b) = (

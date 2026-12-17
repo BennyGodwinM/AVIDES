@@ -182,3 +182,37 @@ fn eta_curves_fixed_and_constant_speed() {
     let lo = (vd * 0.5 * 10.0).round() / 10.0;
     assert!(at(&a.eta_constant_speed, lo).unwrap() > at(&a.eta_fixed, lo).unwrap() + 0.1);
 }
+
+/// The Du-Selig rotational augmentation (AIAA-98-0021) raises the thrust and power of the stalled
+/// inboard sections, mostly at zero airspeed, and can be switched off to compare with a
+/// blade-element code that has no rotation correction.
+#[test]
+fn rotational_augmentation_switch_changes_static_thrust() {
+    use acd_prop::{bemt, config::PropFile};
+    let text = include_str!("../../../examples/propeller/light_single.toml");
+    let file = PropFile::from_toml(text).unwrap();
+    let a = acd_prop::analysis::analyze(&file, acd_prop::polar::Polar::default()).unwrap();
+    let on = a.design.propeller.clone();
+    let mut off = on.clone();
+    off.rotational_augmentation = false;
+    let c = file.points[0].condition();
+    let (t_on, t_off) = (
+        bemt::solve(&on, &c).unwrap().thrust,
+        bemt::solve(&off, &c).unwrap().thrust,
+    );
+    assert!(t_on > 1.1 * t_off, "static thrust {t_on} vs {t_off}");
+    let cr = Condition_cruise();
+    let (c_on, c_off) = (
+        bemt::solve(&on, &cr).unwrap().thrust,
+        bemt::solve(&off, &cr).unwrap().thrust,
+    );
+    assert!(
+        (c_on / c_off - 1.0).abs() < 0.02,
+        "cruise {c_on} vs {c_off}"
+    );
+
+    #[allow(non_snake_case)]
+    fn Condition_cruise() -> acd_prop::bemt::Condition {
+        acd_prop::bemt::Condition::isa(2000.0, 0.0, 60.0, 2400.0)
+    }
+}

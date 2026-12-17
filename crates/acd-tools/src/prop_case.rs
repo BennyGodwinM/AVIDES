@@ -71,6 +71,9 @@ pub struct PropPoint {
     pub mu: f64,
     pub sound_speed: f64,
     pub avides: PropPerf,
+    /// The same point solved with Du-Selig rotational augmentation switched off, which is what
+    /// CCBlade (no rotation correction) computes from the same polar.
+    pub avides_plain: PropPerf,
     pub stations: Vec<PropStation>,
 }
 
@@ -84,6 +87,19 @@ pub struct PropCase {
     pub alpha_deg: Vec<f64>,
     pub re_factors: Vec<f64>,
     pub points: Vec<PropPoint>,
+}
+
+fn perf_of(q: &acd_prop::bemt::Performance) -> PropPerf {
+    PropPerf {
+        thrust_n: q.thrust,
+        torque_nm: q.torque,
+        power_w: q.power,
+        ct: q.ct,
+        cp: q.cp,
+        eta: q.eta,
+        j: q.j,
+        converged: q.converged,
+    }
 }
 
 impl PropCase {
@@ -148,6 +164,11 @@ impl PropCase {
                     }
                 })
                 .collect();
+            let mut plain = a.design.propeller.clone();
+            plain.rotational_augmentation = false;
+            plain.pitch_offset_deg = r.pitch_offset_deg;
+            let qp = acd_prop::bemt::solve_n(&plain, &c, q.elements.len())
+                .map_err(|e| bad(format!("[tools.propeller]: {e}")))?;
             points.push(PropPoint {
                 name: p.name.clone(),
                 speed_ms: p.speed,
@@ -157,16 +178,8 @@ impl PropCase {
                 rho: c.rho,
                 mu: c.mu,
                 sound_speed: c.sound_speed,
-                avides: PropPerf {
-                    thrust_n: q.thrust,
-                    torque_nm: q.torque,
-                    power_w: q.power,
-                    ct: q.ct,
-                    cp: q.cp,
-                    eta: q.eta,
-                    j: q.j,
-                    converged: q.converged,
-                },
+                avides: perf_of(q),
+                avides_plain: perf_of(&qp),
                 stations,
             });
         }

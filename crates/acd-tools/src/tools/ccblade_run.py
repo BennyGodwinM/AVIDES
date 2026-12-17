@@ -37,7 +37,8 @@ def airfoil(st, alpha):
 
 
 def main():
-    case = json.load(open("ccblade_case.json"))
+    with open("ccblade_case.json") as f:
+        case = json.load(f)
     alpha = np.array(case["alpha_deg"])
     assert np.allclose(alpha, -alpha[::-1]), "alpha grid must be symmetric"
     global RE_FACTORS

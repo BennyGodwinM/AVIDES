@@ -111,6 +111,10 @@ impl Tool for Ccblade {
         std::fs::write(&cmp, &csv)
             .map_err(|e| ToolError::io(format!("writing {}", cmp.display()), e))?;
         let mut r = ToolResult::new(ToolId::Ccblade);
+        for p in &case.points {
+            r.set_named(&format!("point_{}_speed_ms", p.name), p.speed_ms);
+            r.set_named(&format!("point_{}_rpm", p.name), p.rpm);
+        }
         for row in &rows {
             r.set_named(&format!("avides_{}_{}", row.point, row.key), row.avides);
             r.set_named(&format!("ccblade_{}_{}", row.point, row.key), row.ccblade);
@@ -129,6 +133,24 @@ impl Tool for Ccblade {
             "differences to expect: AVIDES adds Du-Selig rotational augmentation, CCBlade smooths the polar with a spline and integrates the loads with its own end points"
                 .into(),
         );
+        for p in &case.points {
+            let Some(o) = out.points.iter().find(|o| o.name == p.name) else {
+                continue;
+            };
+            let (a, b, c) = (&p.avides, &p.avides_plain, coefficients(case, p, o));
+            r.set_named(&format!("avides_plain_{}_thrust_n", p.name), b.thrust_n);
+            r.set_named(&format!("avides_plain_{}_power_w", p.name), b.power_w / 1e3);
+            if a.thrust_n.abs() > 1e-9 && b.thrust_n.abs() > 1e-9 && b.power_w.abs() > 1e-9 {
+                r.notes.push(format!(
+                    "point '{}': Du-Selig rotational augmentation changes the AVIDES thrust by {:+.1} percent and power by {:+.1} percent; against AVIDES without it, CCBlade differs by {:+.1} percent in thrust and {:+.1} percent in power",
+                    p.name,
+                    100.0 * (a.thrust_n / b.thrust_n - 1.0),
+                    100.0 * (a.power_w / b.power_w - 1.0),
+                    100.0 * (c.thrust_n / b.thrust_n - 1.0),
+                    100.0 * (c.power_w / b.power_w - 1.0),
+                ));
+            }
+        }
         for o in &out.points {
             if o.evaluated_speed_ms
                 > case
@@ -290,6 +312,51 @@ pub fn table_text(r: &ToolResult, case: &PropCase) -> String {
         }
     }
     s
+}
+
+/// One operating point of a finished comparison, read back from a result's named values.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CmpPoint {
+    pub name: String,
+    pub speed_ms: f64,
+    pub rpm: f64,
+    /// (quantity, unit, AVIDES, CCBlade, AVIDES without rotational augmentation if solved)
+    pub rows: Vec<(&'static str, &'static str, f64, f64, Option<f64>)>,
+}
+
+/// The comparison of a finished run grouped by point (ascending airspeed), for the UI: the same
+/// numbers as [`table_text`] without needing the model.
+pub fn comparison_points(r: &ToolResult) -> Vec<CmpPoint> {
+    let mut pts: Vec<CmpPoint> = r
+        .extra
+        .keys()
+        .filter_map(|k| k.strip_prefix("point_")?.strip_suffix("_speed_ms"))
+        .map(|name| {
+            let get = |k: String| r.extra.get(&k).copied();
+            let rows = TABLE
+                .iter()
+                .filter_map(|(key, label, unit)| {
+                    let a = get(format!("avides_{name}_{key}"))?;
+                    let b = get(format!("ccblade_{name}_{key}"))?;
+                    Some((
+                        *label,
+                        *unit,
+                        a,
+                        b,
+                        get(format!("avides_plain_{name}_{key}")),
+                    ))
+                })
+                .collect();
+            CmpPoint {
+                name: name.to_string(),
+                speed_ms: r.extra[&format!("point_{name}_speed_ms")],
+                rpm: get(format!("point_{name}_rpm")).unwrap_or(0.0),
+                rows,
+            }
+        })
+        .collect();
+    pts.sort_by(|a, b| a.speed_ms.total_cmp(&b.speed_ms));
+    pts
 }
 
 const TABLE: [(&str, &str, &str); 6] = [
