@@ -38,8 +38,25 @@ jobs:
           bash tools/ci/flowunsteady_fill.sh "$RUNNER_TEMP/case/flowunsteady_case.jl"
       - name: Run it
         working-directory: ${{ runner.temp }}/case
-        run: julia --project=. flowunsteady_case.jl 2>&1 | tail -80 || true
+        run: julia flowunsteady_case.jl 2>&1 | tail -40
+        shell: bash
       - name: Check the outputs
         working-directory: ${{ runner.temp }}/case
         run: |
-          find . -maxdepth 2 | head -60
+          set -e
+          d=acd-flowunsteady
+          # last step of the 2-revolution run: particle field, wing and every blade surface
+          test -s $d/acd-flowunsteady_pfield.48.h5
+          test -s $d/acd-flowunsteady_Wing_vlm.48.vtk
+          for r in 1 2; do for b in 1 2 3; do test -s $d/acd-flowunsteady_Rotor${r}_Blade${b}_vlm.48.vtk; done; done
+          echo "non-field outputs:"; ls $d | grep -v -E '\.(h5|xmf|vtk)$' || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flowunsteady-case
+          path: |
+            ${{ runner.temp }}/case/flowunsteady_case.jl
+            ${{ runner.temp }}/case/acd-flowunsteady/*.csv
+            ${{ runner.temp }}/case/acd-flowunsteady/*.png
+            ${{ runner.temp }}/case/*.png
+          if-no-files-found: ignore
