@@ -66,34 +66,36 @@ v0.7.0 to v0.9.0 are the queued work waves, which start on 21 December); the ful
 
 <!-- status:start -->
 
-**Latest release:** [v0.2.4](https://github.com/BennyGodwinM/AVIDES/releases/tag/v0.2.4) (2026-12-13) · **Updated:** 2026-12-13 (UTC, regenerated hourly)
+**Latest release:** [v0.6.5](https://github.com/BennyGodwinM/AVIDES/releases/tag/v0.6.5) (2026-12-14) · **Updated:** 2026-12-17 (UTC, regenerated hourly)
 
 | Milestone | Due | Progress | Items |
 |---|---|---|---|
-| [v0.6.0 External tools, CFD and rotorcraft](https://github.com/BennyGodwinM/AVIDES/milestone/8) | 2026-12-27 | `█████████░░░` 76% | 0/8 issues closed |
-| [v0.7.0](https://github.com/BennyGodwinM/AVIDES/milestone/10) | 2027-01-03 | `░░░░░░░░░░░░` 0% | 0/10 issues closed |
-| [v0.8.0](https://github.com/BennyGodwinM/AVIDES/milestone/11) | 2027-01-17 | `░░░░░░░░░░░░` 0% | 0/16 issues closed |
-| [v0.9.0](https://github.com/BennyGodwinM/AVIDES/milestone/12) | 2027-01-29 | `░░░░░░░░░░░░` 0% | 0/9 issues closed |
-| [v1.0.0 Release and docs](https://github.com/BennyGodwinM/AVIDES/milestone/6) | 2027-01-31 | `████████░░░░` 67% | 4/6 issues closed |
+| [v0.6.0 External tools, CFD and rotorcraft](https://github.com/BennyGodwinM/AVIDES/milestone/8) | 2026-12-27 | `████████████` 100% | 8/8 issues closed |
+| [v0.7.0](https://github.com/BennyGodwinM/AVIDES/milestone/10) | 2027-01-03 | `████████████` 100% | 10/10 issues closed |
+| [v0.8.0](https://github.com/BennyGodwinM/AVIDES/milestone/11) | 2027-01-17 | `████████████` 100% | 16/16 issues closed |
+| [v0.9.0](https://github.com/BennyGodwinM/AVIDES/milestone/12) | 2027-01-29 | `█████████░░░` 78% | 7/9 issues closed |
+| [v1.0.0 Release and docs](https://github.com/BennyGodwinM/AVIDES/milestone/6) | 2027-01-31 | `██████████░░` 83% | 5/6 issues closed |
+| [v1.1.0 Mac and iPad](https://github.com/BennyGodwinM/AVIDES/milestone/13) | 2027-03-30 | `░░░░░░░░░░░░` 0% | 0/2 issues closed |
 
 | Area | Status | Notes |
 |---|---|---|
 | Constraint analysis and methods (Mattingly, Torenbeek, Raymer, Nicolai, Roskam) | ✅ done | FAR/CS climb gradients and balanced field included |
-| Sizing, mission and weight models | ✅ done | component buildups, mission segments, cost |
+| Sizing, mission and weight models | ✅ done | component buildups, mission segments, cost, high lift, multi-mission, materials, QFD, concepts, supersonic and solar first looks |
 | Requirements library and presets | ✅ done | MIL-STD-3013, JSSG-2001B, FAR/CS 23 and 25; rotorcraft sets partly verified |
 | OpenMDAO optimizer and trade studies | ✅ done | exact derivatives, multistart, Pareto |
 | Native Rust optimizer | 🚧 in progress | first version merged; wiring into the app and browser |
 | External tools: SU2, AVL, XFOIL, OpenVSP | 🚧 in progress | OpenVSP script and SU2 solver half not yet run end to end |
-| Stability and loads | 🚧 in progress | design-level static stability and V-n diagram merged; structures next |
+| Stability and loads | 🚧 in progress | static stability, control surfaces, V-n diagram, structures and thermal first looks merged |
 | Reports and review packages | ✅ done | PDF, Excel, HTML, JSON, CSV, PDR/CDR packages, traceability |
-| Rotorcraft and tilt-rotor | 🚧 in progress | sizing core merged; requirements and UI in progress |
-| Design through to the outer mold line | 🚧 in progress | three-view and STEP/IGES/.vsp3/STL export |
+| Rotorcraft and tilt-rotor | 🚧 in progress | sizing core, Vertical lift tab and blade-element check merged; more examples and requirements in progress |
+| Design through to the outer mold line | 🚧 in progress | 3-view SVG, OpenVSP script and more layouts merged; STEP/IGES export and guided mode next |
 | Aircraft database and uncertainty analysis | 🚧 in progress |  |
-| Compliance matrix, in-app learning | 🚧 in progress | compliance panel merged |
+| Compliance matrix, in-app learning | 🚧 in progress | compliance panel and Learn tab merged |
 | Propeller design and acoustics | 🚧 in progress | module merged, validation in progress |
 | Windows app, installer and auto-update | ✅ done | MSI and zip |
-| macOS app | 🚧 in progress | native build; hands-on testing in January |
-| iPad app and browser version | 🚧 in progress | hands-on testing in January |
+| macOS app | 🗓️ planned | moved to v1.1; the native build exists, signing and hands-on testing come after v1.0 |
+| Browser version | 🚧 in progress | part of v1.0; native parametric and Pareto studies run in the browser engine |
+| iPad app | 🗓️ planned | moved to v1.1 (TestFlight and hands-on testing after v1.0) |
 | User guide, README and roadmap | 🚧 in progress | kept current automatically; Docs gate on every PR |
 | Aeroelastics, ML surrogates, cloud sync | 🗓️ planned | queued after the current scope |
 
