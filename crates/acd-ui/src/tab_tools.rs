@@ -75,6 +75,8 @@ pub struct State {
     apply_on_finish: bool,
     /// A CFD polar waiting for the app to store it in the project (taken by `take_cfd_polar`).
     cfd_polar: Option<acd_core::aero_cfd::AeroCfd>,
+    /// The `[tools.cfd]` options were edited and wait to be stored in the project (taken by `take_cfd_options`).
+    cfd_edited: bool,
     /// The OpenMDAO analysis tools group (Python engine).
     analysis: crate::tab_analysis::State,
 }
@@ -108,6 +110,7 @@ impl Default for State {
             autorun_pending: std::env::var_os("ACD_UI_AUTORUN").is_some(),
             apply_on_finish: true,
             cfd_polar: None,
+            cfd_edited: false,
             analysis: Default::default(),
         }
     }
@@ -148,6 +151,17 @@ impl State {
     }
 
     /// A polar the user asked to apply; the app stores it in the project.
+    /// The project's `[tools]` table now holds the edited options: do not reload the other
+    /// unsaved Tools tab settings (model inputs) from it.
+    pub fn project_tools_stored(&mut self, project: &acd_core::project::Project) {
+        self.loaded_tools = project.tools.as_ref().map(|v| v.to_string());
+    }
+
+    /// The edited `[tools.cfd]` options, once, so the app can store them in the project file.
+    pub fn take_cfd_options(&mut self) -> Option<acd_tools::settings::CfdOptions> {
+        std::mem::take(&mut self.cfd_edited).then(|| self.settings.cfd.clone())
+    }
+
     pub fn take_cfd_polar(&mut self) -> Option<acd_core::aero_cfd::AeroCfd> {
         self.cfd_polar.take()
     }
@@ -948,6 +962,7 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
 /// OpenFOAM prism-layer settings.
 fn cfd_options(state: &mut State, ui: &mut egui::Ui, id: ToolId) {
     let running = state.jobs[index(id)].running();
+    let before = state.settings.cfd.clone();
     ui.add_enabled_ui(!running, |ui| {
         egui::CollapsingHeader::new("Mesh and solver options")
             .default_open(id == ToolId::Openfoam)
@@ -996,6 +1011,9 @@ fn cfd_options(state: &mut State, ui: &mut egui::Ui, id: ToolId) {
                     });
             });
     });
+    if state.settings.cfd != before {
+        state.cfd_edited = true;
+    }
 }
 
 fn log_panel(state: &mut State, ui: &mut egui::Ui) {
@@ -1152,6 +1170,42 @@ mod tests {
             Some(std::path::Path::new("/opt/mbdyn"))
         );
         assert!(t.dust.path.is_none());
+    }
+
+    #[test]
+    fn edited_cfd_options_are_handed_over_once() {
+        let mut s = State::default();
+        assert!(s.take_cfd_options().is_none());
+        let ctx = egui::Context::default();
+        let _ = ctx.run(egui::RawInput::default(), |c| {
+            egui::CentralPanel::default().show(c, |ui| cfd_options(&mut s, ui, ToolId::Su2));
+        });
+        assert!(
+            s.take_cfd_options().is_none(),
+            "drawing alone is not an edit"
+        );
+        s.settings.cfd.iterations = 123;
+        s.cfd_edited = true;
+        assert_eq!(s.take_cfd_options().unwrap().iterations, 123);
+        assert!(s.take_cfd_options().is_none());
+        // The stored table round-trips into the settings the Tools tab reads back.
+        let mut p = acd_core::project::Project::from_toml(include_str!(
+            "../../../examples/class_light.toml"
+        ))
+        .unwrap();
+        let mut tools = toml::map::Map::new();
+        s.settings.cfd.boundary_layer = true;
+        tools.insert(
+            "cfd".into(),
+            toml::Value::try_from(&s.settings.cfd).unwrap(),
+        );
+        p.tools = Some(toml::Value::Table(tools));
+        // ... and survive saving and reopening the project file.
+        let reopened =
+            acd_core::project::Project::from_toml(&toml::to_string(&p).unwrap()).unwrap();
+        let mut t = State::default();
+        t.sync_project_tools(&reopened);
+        assert!(t.settings.cfd.boundary_layer && t.settings.cfd.iterations == 123);
     }
 
     #[test]

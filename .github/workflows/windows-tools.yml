@@ -1,0 +1,64 @@
+name: windows tools
+# Runs the real SU2 (the build the Windows installer bundles) and CCBlade (pip install wisdem) through
+# `acd tools run` on a real Windows runner. Not a required check: it downloads SU2/Gmsh and a large
+# Python package, so it reports external breakage separately. release.yml's install test covers the
+# installed app; this covers what the tools actually compute.
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/windows-tools.yml"
+      - "crates/acd-tools/**"
+      - "packaging/windows/fetch-cfd-tools.ps1"
+      - "packaging/windows/cfd-tools.json"
+jobs:
+  su2-ccblade:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build acd
+        run: cargo build --release -p acd
+      - name: Fetch SU2 and Gmsh (the build the installer ships)
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          New-Item -ItemType Directory dist/acd | Out-Null
+          ./packaging/windows/fetch-cfd-tools.ps1 -Dest dist/acd
+          "$PWD\dist\acd\tools\su2" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          "$PWD\dist\acd\tools\gmsh" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          "$PWD\target\release" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: Install CCBlade (wisdem)
+        run: python -m pip install --upgrade pip wisdem
+      - name: Detect tools
+        shell: pwsh
+        run: |
+          $det = acd tools detect | Out-String
+          Write-Host $det
+          if ($det -notmatch "su2\s+found") { throw "SU2 not detected" }
+          if ($det -notmatch "ccblade\s+found") { throw "CCBlade not detected" }
+      - name: CCBlade propeller cross-check
+        shell: pwsh
+        run: |
+          $out = acd tools run ccblade examples/class_light_ccblade.toml | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) { throw "ccblade run failed" }
+          if ($out -notmatch "(?i)thrust") { throw "no thrust comparison in the CCBlade output" }
+      - name: SU2 meshed CFD polar
+        shell: pwsh
+        run: |
+          $out = acd tools run su2 examples/aero_cfd_fighter.toml --verbose | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) { throw "su2 run failed" }
+          # The three-angle Euler polar on the default desktop mesh is rejected by the physical checks (expected:
+          # "No [aero_cfd] block was produced"); what must hold is that SU2 really ran all three angles and the fit reported a lift slope.
+          if ($out -notmatch "cl_a4p00") { throw "SU2 did not run the third angle" }
+          if ($out -notmatch "cl_alpha_per_deg") { throw "no fitted lift slope in the SU2 output" }

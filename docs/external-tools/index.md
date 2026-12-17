@@ -148,7 +148,7 @@ target_y_plus = 30.0      # first prism cell height is sized for this wall y+
 curvature_levels = 2      # extra cell halvings on the leading edge and feature edges (0 = none)
 ```
 
-The same options (iterations, chord elements, farfield, prism layers, target y+, edge refinement levels) are in the Tools tab under **Mesh and solver options** on the SU2 and OpenFOAM cards; they apply to the next run in that session, and the project's `[tools.cfd]` table is where they are saved. After a run the Tools tab card offers **Apply the fitted polar to the project** exactly as for SU2 (source text "OpenFOAM RANS CFD polar"), and `acd tools run openfoam` prints the `[aero_cfd]` block.
+The same options (iterations, chord elements, farfield, prism layers, target y+, edge refinement levels) are in the Tools tab under **Mesh and solver options** on the SU2 and OpenFOAM cards; a change is stored in the project's `[tools.cfd]` table (the project is marked modified, so Save writes it) and applies to the next run. After a run the Tools tab card offers **Apply the fitted polar to the project** exactly as for SU2 (source text "OpenFOAM RANS CFD polar"), and `acd tools run openfoam` prints the `[aero_cfd]` block.
 
 ## NASA Aviary cross-check
 
