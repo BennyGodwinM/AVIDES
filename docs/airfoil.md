@@ -197,6 +197,16 @@ that a panel outline can only approximate. The target in that check is the same 
 that the inversion works and how far the panel method is from an exact solution, not that a design performs in a
 wind tunnel.
 
+## Checking against real XFOIL in CI
+
+The `tool smoke` workflow builds XFOIL 6.99 from the MIT-licensed source (`packaging/windows/build-avl-xfoil.sh`) and
+runs the screening-model-against-XFOIL comparison above (NACA 0012, 2412, 23012 at Re 3e6 and 6e6) as a test. It fails
+if `alpha_L0` or `cm_ac` differ by more than 0.3 deg or 0.01, `cl_alpha` by more than 6 percent, `cl_max` is not within
+about 20 percent below to 5 percent above XFOIL, or `cd` leaves 0.85 to 1.6 times XFOIL: bounds looser than the numbers
+reported above, so a regression fails and run-to-run drift does not. It runs weekly, on changes to the airfoil or tool
+code, and on demand; it is not a required check because it downloads the XFOIL source from web.mit.edu. The test skips
+when `xfoil` is not on the path.
+
 ## Not included (first slice)
 
 Wave drag and transonic design, DISC and the Euler/boundary-layer pressure-target machinery above (the inverse above is an incompressible panel-method least-squares fit), glove and local-thickness
