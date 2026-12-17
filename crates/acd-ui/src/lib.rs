@@ -1360,11 +1360,20 @@ impl App {
                         },
                     );
                     // Leave room for the buttons on the right; drop the name on very narrow screens.
-                    if ui.available_width() > 420.0 {
-                        ui.add(
-                            egui::Label::new(RichText::new(&self.project.name).color(p.dim))
-                                .truncate(),
-                        );
+                    // With the command bar showing, the name stops short of it instead of running underneath.
+                    let name_w = if wide_bar {
+                        bar.left() - ui.cursor().left() - 10.0
+                    } else {
+                        ui.available_width()
+                    };
+                    if ui.available_width() > 420.0 && name_w > 60.0 {
+                        ui.scope(|ui| {
+                            ui.set_max_width(name_w);
+                            ui.add(
+                                egui::Label::new(RichText::new(&self.project.name).color(p.dim))
+                                    .truncate(),
+                            );
+                        });
                     }
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         // The optimizer runs on the built-in Rust engine where Python is unavailable (iPad).
