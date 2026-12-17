@@ -1242,15 +1242,19 @@ fn doe_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem) {
                 let ws = x.get("x")?.get("ws")?.as_f64()?;
                 Some([
                     u.show(Dim::WingLoading, ws).0,
-                    x.get("w0")?.as_f64()? / 1000.0,
+                    u.show(Dim::Mass, x.get("w0")?.as_f64()?).0,
                 ])
             })
             .collect()
     };
     crate::touch::plot_nav(Plot::new("mdo_doe_plot"), ui.ctx(), true)
         .height(220.0)
-        .x_axis_label("Wing loading")
-        .y_axis_label("Takeoff weight (t)")
+        .legend(egui_plot::Legend::default())
+        .x_axis_label(format!(
+            "Wing loading ({})",
+            u.show(Dim::WingLoading, 1.0).1
+        ))
+        .y_axis_label(format!("Takeoff weight ({})", u.show(Dim::Mass, 1.0).1))
         .show(ui, |pu| {
             crate::touch::plot_pan(pu);
             pu.points(
@@ -1259,9 +1263,12 @@ fn doe_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem) {
                     .color(BLUE),
             );
             pu.points(
-                Points::new("infeasible", PlotPoints::from(pts(false)))
-                    .radius(2.5_f32)
-                    .color(AMBER),
+                Points::new(
+                    "infeasible (violates a constraint)",
+                    PlotPoints::from(pts(false)),
+                )
+                .radius(2.5_f32)
+                .color(AMBER),
             );
         });
     if let Some(eff) = d
