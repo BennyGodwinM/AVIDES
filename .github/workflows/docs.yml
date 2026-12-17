@@ -9,7 +9,7 @@ name: Docs
 
 on:
   pull_request:
-    paths: ["docs/**", "tools/roadmap/**", ".github/workflows/docs.yml", "crates/acd-ui/**", "tools/build-web.sh"]
+    paths: ["docs/**", "tools/roadmap/**", ".github/workflows/docs.yml", "crates/acd-ui/**", "crates/acd-crypto-wasm/**", "crates/acd-sync/**", "tools/build-web.sh"]
   push:
     branches: [main]
     tags: ["v*"]

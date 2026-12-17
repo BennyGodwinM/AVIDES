@@ -50,6 +50,23 @@
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
+  // Sync encryption runs in a Web Worker so key derivation (Argon2id, about a second) never freezes the page.
+  // Rust calls this and awaits the answer; if the worker cannot start, Rust falls back to doing it inline.
+  let worker = null, nextId = 0;
+  const pending = new Map();
+  const failAll = (m) => { for (const p of pending.values()) p.reject(new Error(m)); pending.clear(); worker = null; };
+  window.avidesCrypto = (op, text, pass) => new Promise((resolve, reject) => {
+    try {
+      if (!worker) {
+        worker = new Worker("./crypto-worker.js", { type: "module" });
+        worker.onmessage = (e) => { const p = pending.get(e.data.id); if (p) { pending.delete(e.data.id); p.resolve(e.data.out); } };
+        worker.onerror = () => failAll("crypto worker failed");
+      }
+      const id = ++nextId;
+      pending.set(id, { resolve, reject });
+      worker.postMessage({ id, op, text, pass });
+    } catch (err) { reject(err); }
+  });
   init().catch((e) => {
     document.getElementById("acd_loading").textContent = "Could not start: " + e;
   });

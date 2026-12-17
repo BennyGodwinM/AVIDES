@@ -6,7 +6,7 @@ self.addEventListener("install", (e) => {
   self.skipWaiting();
   e.waitUntil(
     caches.open(CACHE).then((c) =>
-      c.addAll(["./", "index.html", "acd-ui.js", "acd-ui_bg.wasm", "manifest.webmanifest", "favicon-32.png", "apple-touch-icon.png", "avides-stacked-dark.png"])
+      c.addAll(["./", "index.html", "acd-ui.js", "acd-ui_bg.wasm", "crypto-worker.js", "crypto.js", "crypto_bg.wasm", "manifest.webmanifest", "favicon-32.png", "apple-touch-icon.png", "avides-stacked-dark.png"])
     )
   );
 });
