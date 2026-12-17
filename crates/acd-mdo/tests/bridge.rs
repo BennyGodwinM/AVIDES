@@ -799,23 +799,26 @@ fn geometry_coupling_reproduces_the_rust_solve_at_the_project_values() {
     }
 }
 
-/// Native refuses the coupled problem with a clear reason outside the mattingly method.
+/// The coupled geometry and structures problem runs natively with the raymer method too, and
+/// reaches the OpenMDAO optimum.
 #[test]
-fn native_refuses_geometry_with_structures_outside_mattingly() {
+fn native_geometry_with_structures_outside_mattingly_matches_openmdao() {
     if !engine_available() {
         return;
     }
     let text = format!("method = \"raymer\"\n{GEOMETRY_STRUCTURES}");
     let p = Project::from_toml(&text).unwrap();
-    let mut opts = options_from_toml(&text).unwrap();
-    opts["engine"] = serde_json::json!("native");
-    let r = run(&p, opts, None, None, None, &EngineConfig::default()).unwrap();
-    assert_eq!(r["engine"], "python");
-    assert!(
-        r["native_fallback"].as_str().unwrap().contains("mattingly"),
-        "{}",
-        r["native_fallback"]
+    let opts = options_from_toml(&text).unwrap();
+    let mut nat_opts = opts.clone();
+    nat_opts["engine"] = serde_json::json!("native");
+    let nat = run(&p, nat_opts, None, None, None, &EngineConfig::default()).unwrap();
+    assert_eq!(nat["engine"], "native", "{}", nat["native_fallback"]);
+    let py = run(&p, opts, None, None, None, &EngineConfig::default()).unwrap();
+    let (a, b) = (
+        nat["design"]["w0"].as_f64().unwrap(),
+        py["design"]["w0"].as_f64().unwrap(),
     );
+    assert!((a - b).abs() / b < 5e-3, "native W0 {a} vs OpenMDAO {b}");
 }
 
 /// `[mdo] cost` options, `ws_bounds` and `loading_bounds` no longer need OpenMDAO: the native
@@ -975,4 +978,78 @@ fn native_run_writes_report_and_csv_tables() {
             && html.contains("Constraint analysis")
     );
     let _ = std::fs::remove_dir_all(out);
+}
+
+/// Wing geometry now runs natively with every method, a drag buildup and a CFD polar or response
+/// surface. Fixed planforms (with a reference planform that differs, so the scaling is active)
+/// must give the same optimum as OpenMDAO.
+#[test]
+fn native_geometry_with_methods_buildup_and_cfd_matches_openmdao() {
+    if !engine_available() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let load = |name: &str, method: Option<&str>| {
+        let mut t = std::fs::read_to_string(dir.join(name)).unwrap();
+        if let Some(m) = method {
+            t = format!("method = \"{m}\"\n{t}");
+        }
+        Project::from_toml(&t).unwrap()
+    };
+    let light = serde_json::json!({ "aspect_ratio": 8.0, "sweep": 25.0, "thickness": 0.12, "ref_aspect_ratio": 6.5, "ref_thickness": 0.14 });
+    let cases = [
+        (
+            "buildup",
+            load("aero_buildup_fighter.toml", None),
+            serde_json::json!({ "aspect_ratio": 3.0, "sweep": 35.0, "thickness": 0.05, "wave_drag": false }),
+        ),
+        (
+            "cfd polar",
+            load("aero_cfd_fighter.toml", None),
+            serde_json::json!({ "aspect_ratio": 3.0, "sweep": 35.0, "thickness": 0.05, "ref_aspect_ratio": 3.5, "ref_thickness": 0.06 }),
+        ),
+        (
+            "cfd surrogate",
+            load("aero_cfd_surrogate_fighter.toml", None),
+            serde_json::json!({ "aspect_ratio": 3.0, "sweep": 35.0, "thickness": 0.05 }),
+        ),
+        (
+            "nicolai",
+            load("class_light.toml", Some("nicolai")),
+            light.clone(),
+        ),
+        (
+            "torenbeek",
+            load("class_light.toml", Some("torenbeek")),
+            light.clone(),
+        ),
+        ("raymer", load("class_light.toml", Some("raymer")), light),
+    ];
+    for (name, p, geometry) in cases {
+        let extra = serde_json::json!({ "objective": "takeoff_weight", "geometry": geometry });
+        let mut py_opts = extra.clone();
+        py_opts["check_totals"] = false.into();
+        py_opts["sensitivities"] = false.into();
+        let py = run(&p, py_opts, None, None, None, &EngineConfig::default())
+            .unwrap_or_else(|e| panic!("{name}: OpenMDAO: {e}"));
+        let mut nat_opts = extra.clone();
+        nat_opts["engine"] = "native".into();
+        let nat = run(&p, nat_opts, None, None, None, &EngineConfig::default())
+            .unwrap_or_else(|e| panic!("{name}: native: {e}"));
+        assert_eq!(
+            nat["engine"], "native",
+            "{name}: fell back: {}",
+            nat["native_fallback"]
+        );
+        for k in ["w0", "ws"] {
+            let (a, b) = (
+                nat["design"][k].as_f64().unwrap(),
+                py["design"][k].as_f64().unwrap(),
+            );
+            assert!(
+                (a - b).abs() / b.abs() < 1e-6,
+                "{name}: {k} native {a} vs OpenMDAO {b}"
+            );
+        }
+    }
 }

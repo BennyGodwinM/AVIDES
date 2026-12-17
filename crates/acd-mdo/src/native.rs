@@ -89,7 +89,7 @@ pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
 
 /// Wing-geometry design space (`[mdo.geometry]`), carried in the project's `mdo` table so the
 /// design variables `geometry.aspect_ratio|sweep|thickness` are ordinary JSON paths.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct Geometry {
     ar: f64,
     sweep: f64,
@@ -102,6 +102,8 @@ struct Geometry {
     ar_exponent: f64,
     xcm: f64,
     wave: bool,
+    /// Lifting components of `[aero_buildup]` that take the planform (empty: the default pick).
+    wing_components: Vec<String>,
 }
 
 const GEOMETRY_KEYS: [&str; 12] = [
@@ -441,18 +443,28 @@ fn with_geometry_only(p: &Project, opts: &Value) -> Result<Project, String> {
     if let Some(k) = raw.keys().find(|k| !GEOMETRY_KEYS.contains(&k.as_str())) {
         return Err(format!("unsupported field '{k}' in [mdo.geometry]"));
     }
-    if p.method != acd_core::methods::Method::Mattingly {
-        return Err("geometry with a method other than mattingly needs the Python engine".into());
-    }
-    if p.aero_buildup.is_some() || p.aero_cfd.is_some() {
-        return Err("geometry with a drag buildup or CFD polar needs the Python engine".into());
-    }
-    if raw
-        .get("wing_components")
-        .and_then(Value::as_array)
-        .is_some_and(|a| !a.is_empty())
-    {
-        return Err("geometry wing_components need the Python engine".into());
+    let wing_components: Vec<Value> = match raw.get("wing_components") {
+        None | Some(Value::Null) => vec![],
+        Some(Value::Array(a)) if a.iter().all(Value::is_string) => a.clone(),
+        Some(_) => return Err("[mdo.geometry] wing_components must be a list of names".into()),
+    };
+    if let Some(b) = &p.aero_buildup {
+        let lifting: Vec<&str> = b
+            .buildup
+            .components
+            .iter()
+            .filter(|c| matches!(c.shape, acd_core::aero_buildup::Shape::Lifting { .. }))
+            .map(|c| c.name.as_str())
+            .collect();
+        if let Some(n) = wing_components
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|n| !lifting.contains(n))
+        {
+            return Err(format!(
+                "geometry.wing_components '{n}' is not a lifting component of [aero_buildup]"
+            ));
+        }
     }
     let num = |k: &str, d: Option<f64>| -> Result<f64, String> {
         match raw.get(k) {
@@ -475,6 +487,7 @@ fn with_geometry_only(p: &Project, opts: &Value) -> Result<Project, String> {
         "ar_exponent": num("ar_exponent", Some(0.5))?,
         "xcm": num("xcm", Some(0.3))?,
         "wave_drag": raw.get("wave_drag").and_then(Value::as_bool).unwrap_or(true),
+        "wing_components": wing_components,
     });
     let f = |k: &str| g[k].as_f64().unwrap_or(0.0);
     if !(0.05..=0.95).contains(&f("xcm")) {
@@ -521,6 +534,15 @@ fn geometry_of(p: &Project) -> Option<Geometry> {
         ar_exponent: f("ar_exponent")?,
         xcm: f("xcm")?,
         wave: g.get("wave_drag").and_then(|v| v.as_bool()).unwrap_or(true),
+        wing_components: g
+            .get("wing_components")
+            .and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|n| n.as_str().map(String::from))
+                    .collect()
+            })
+            .unwrap_or_default(),
     })
 }
 
@@ -552,6 +574,55 @@ impl Geometry {
                 / cs;
         (cs, k1, cd0, cs / cs0, wing_mass)
     }
+}
+
+/// The buildup with the wing components moved to the design planform (`aero_buildup.with_geometry`
+/// in the Python engine): thickness ratio, the sweep of maximum thickness following the leading
+/// edge, aspect ratio and leading-edge sweep. Default wing components: every lifting component
+/// with "wing" in its name, else the first lifting one.
+fn buildup_with_geometry(
+    b: &acd_core::aero_buildup::AeroBuildupSpec,
+    g: &Geometry,
+) -> acd_core::aero_buildup::AeroBuildupSpec {
+    use acd_core::aero_buildup::Shape;
+    let lifting: Vec<&str> = b
+        .buildup
+        .components
+        .iter()
+        .filter(|c| matches!(c.shape, Shape::Lifting { .. }))
+        .map(|c| c.name.as_str())
+        .collect();
+    let names: Vec<String> = if !g.wing_components.is_empty() {
+        g.wing_components.clone()
+    } else {
+        let w: Vec<String> = lifting
+            .iter()
+            .filter(|n| n.to_lowercase().contains("wing"))
+            .map(|n| n.to_string())
+            .collect();
+        if w.is_empty() {
+            lifting.iter().take(1).map(|n| n.to_string()).collect()
+        } else {
+            w
+        }
+    };
+    let mut out = b.clone();
+    for c in &mut out.buildup.components {
+        if let Shape::Lifting {
+            tc,
+            sweep_max_t_deg,
+            ..
+        } = &mut c.shape
+        {
+            if names.contains(&c.name) {
+                *tc = g.tc;
+                *sweep_max_t_deg += g.sweep - b.le_sweep_deg;
+            }
+        }
+    }
+    out.aspect_ratio = g.ar;
+    out.le_sweep_deg = g.sweep;
+    out
 }
 
 /// Where a design-variable path lives in the project JSON.
@@ -718,16 +789,48 @@ impl<'a> Sizing<'a> {
         let mut res = p.resolve();
         if let Some(g) = geometry_of(p) {
             let (cs, k1, cd0, cl_max, wing_mass) = g.scales();
-            res.aero.cd0 *= cd0;
-            res.aero.k1 *= k1;
+            let d = res.layout.deltas;
+            let surrogate = p.aero_cfd.as_ref().and_then(|c| c.surrogate.as_ref());
+            // The drag model that sees the planform (`effective_aero` in the Python engine): a CFD
+            // response surface gives cd0 and k1 directly (and already holds wave drag); a buildup
+            // rebuilds its wing components; a plain CFD polar or user polar is scaled analytically.
+            let mut scale_polar = true;
+            if let Some(sg) = surrogate {
+                let x: Vec<f64> = sg
+                    .vars
+                    .iter()
+                    .map(|v| match v.as_str() {
+                        "aspect_ratio" => g.ar,
+                        "sweep" => g.sweep,
+                        "thickness" => g.tc,
+                        _ => f64::NAN,
+                    })
+                    .collect();
+                let (c, k) = sg.eval(&x);
+                res.aero.cd0 = c * d.cd0_factor + d.delta_cd0;
+                res.aero.k1 = k * d.k1_factor;
+                scale_polar = false;
+            } else if p.aero_cfd.is_none() {
+                if let Some(b) = &p.aero_buildup {
+                    let pol = buildup_with_geometry(b, &g).polar();
+                    res.aero.cd0 = pol.cd0 * d.cd0_factor + d.delta_cd0;
+                    res.aero.k1 = pol.k1 * d.k1_factor;
+                    scale_polar = false;
+                }
+            }
+            if scale_polar {
+                res.aero.cd0 *= cd0;
+                res.aero.k1 *= k1;
+            }
             res.aero.cl_max_clean *= cl_max;
             res.aero.cl_max_takeoff *= cl_max;
             res.aero.cl_max_landing *= cl_max;
-            res.aero.wave = g.wave.then_some(acd_core::constraints::Wave {
-                kappa: g.kappa,
-                tc: g.tc,
-                cos_sweep: cs,
-            });
+            res.aero.wave =
+                (g.wave && surrogate.is_none()).then_some(acd_core::constraints::Wave {
+                    kappa: g.kappa,
+                    tc: g.tc,
+                    cos_sweep: cs,
+                });
             res.layout.deltas.wing_mass_factor *= wing_mass;
             // `[structures] use_in_sizing`: the design vector's planform drives the wing box
             // (aspect ratio, quarter-chord sweep, t/c; taper stays the [structures] value) and the
