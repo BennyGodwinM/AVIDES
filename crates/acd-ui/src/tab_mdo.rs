@@ -1050,7 +1050,23 @@ fn explain_section(r: &Value, ui: &mut egui::Ui) {
 fn design_parity(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
     let Some(d) = r.get("design") else { return };
     ui.separator();
-    ui.label(RichText::new("Optimum vs the Rust solution").strong());
+    // The native engine is the Rust solver, so there is nothing to compare it with.
+    let native = r.get("engine").and_then(Value::as_str) == Some("native");
+    ui.label(
+        RichText::new(if native {
+            "Optimum"
+        } else {
+            "Optimum vs the Rust solution"
+        })
+        .strong(),
+    );
+    let na = || -> String {
+        if native {
+            String::new()
+        } else {
+            "n/a".into()
+        }
+    };
     let rust = r.get("reference").and_then(|x| x.get("rust"));
     // Python reports `design.objective` as {name: value}; the native engine reports a blended
     // number there and lists the named values under `objective.values`.
@@ -1071,7 +1087,12 @@ fn design_parity(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
         .num_columns(4)
         .spacing([18.0, 4.0])
         .show(ui, |ui| {
-            for h in ["", "OpenMDAO", "Rust", "difference"] {
+            let heads = if native {
+                ["", "Native optimizer", "", ""]
+            } else {
+                ["", "OpenMDAO", "Rust", "difference"]
+            };
+            for h in heads {
                 ui.label(RichText::new(h).strong());
             }
             ui.end_row();
@@ -1083,19 +1104,19 @@ fn design_parity(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
             };
             ui.label(format!("Minimum {}", objective_label(obj_name)));
             ui.label(fmt_objective(obj_name, obj_val, u, axis));
-            ui.label(rust_obj.map_or("n/a".into(), |v| fmt_objective(obj_name, v, u, axis)));
+            ui.label(rust_obj.map_or(na(), |v| fmt_objective(obj_name, v, u, axis)));
             ui.label(rel(obj_val, rust_obj));
             ui.end_row();
             let rust_ws = rust.and_then(|x| num(x, "ws"));
             ui.label("Wing loading W/S");
             ui.label(u.fmt(Dim::WingLoading, ws));
-            ui.label(rust_ws.map_or("n/a".into(), |v| u.fmt(Dim::WingLoading, v)));
+            ui.label(rust_ws.map_or(na(), |v| u.fmt(Dim::WingLoading, v)));
             ui.label(rel(ws, rust_ws));
             ui.end_row();
             let rust_l = rust.and_then(|x| num(x, "loading"));
             ui.label(axis);
             ui.label(format!("{loading:.4}"));
-            ui.label(rust_l.map_or("n/a".into(), |v| format!("{v:.4}")));
+            ui.label(rust_l.map_or(na(), |v| format!("{v:.4}")));
             ui.label(rel(loading, rust_l));
             ui.end_row();
             for (label, key, dim) in [
