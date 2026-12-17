@@ -2772,7 +2772,7 @@ pub fn weights(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 }
                 hint(
                     ui,
-                    "Error band: in the real-aircraft benchmarks the statistical fits came out 1 to 39 percent below the published empty weight, never above. Fits applied to the class they were built from (Roskam 737-800, Raymer F-16) were within 3 percent; mismatched classes or extrapolation (Raymer jet transport on a 737 or 777, a pressurized single turboprop on the Roskam regional turboprop row) were 20 to 40 percent low. Check the class against your aircraft; see About > Benchmarks.",
+                    "Error band: in the real-aircraft benchmarks the statistical fits came out 2 to 39 percent below the published empty weight, never above. Fits applied to the class they were built from (Roskam 737-800, Raymer F-16) were within 6 percent; mismatched classes or extrapolation (Raymer jet transport on a 737 or 777, a pressurized single turboprop on the Roskam regional turboprop row) were 20 to 40 percent low. Check the class against your aircraft; see the Benchmarks page of the user guide.",
                 );
             }
             ch

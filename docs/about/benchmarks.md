@@ -20,13 +20,16 @@ tolerance. The same cases run in CI as `cargo test -p acd-validation --test benc
 - **Tolerance** is per quantity: MTOW, OEW and wing area 15 percent; installed thrust or power 25 percent (the generic
   lapse and the requirements that are not modelled, such as one-engine-out, move it most); fuel 20 percent. One case
   documents a wider band for weights and wing area (25 percent) because of a known bias of its weight model.
-- **Status** says how far each published figure has been checked. The 777-200 and T-46A figures come from the
-  Nicolai and Carichner case studies (Vol. 2, Table CS3.1, CS3.3 and CS8.1) with the page printed on the
-  page header. The library holds only a text layer for that book, there is no PDF to render with `pdftoppm`, so
-  those figures are `unverified` as well: the text was read, not compared with the page image. `book` means it was read from a book in the project
-  library (Roskam Part I Table 2.11). `web` means it was read from a public manufacturer, government or reference web page, which the source column names with the fetch date (the Textron Aviation Skyhawk page and Plane & Pilot for the Cessna 172S Skyhawk SP, the Boeing 737NG airport planning document, Jenkinson's Data A tables, the Pilatus PC-12 PRO fact document, the US Air Force and General Atomics MQ-9 pages, Wikipedia for two uncited engine thrust lines). `unverified` means a standard public manufacturer or Jane's figure written from
-  memory that has not been checked against the manufacturer document in this repository. Treat every `unverified` figure
-  as a claim to confirm before relying on it, and fix the table if one is wrong.
+- **Status** says where each figure comes from. `book` means it was read from a book in the project library: the 777-200
+  and T-46A figures from Nicolai and Carichner Vol. 2 (Tables CS3.1, CS3.3 and CS8.1; the library holds a text layer only,
+  so they were checked against that text, not a page image) and the F-16 weights from Roskam Part I Table 2.11. `web` means
+  it was read from a public manufacturer, government or reference page that the source column names with the fetch date
+  (Textron Skyhawk page, Plane & Pilot, Boeing 737NG airport planning document and page, Jenkinson Data A, the NASA F-16XL
+  history, Pilatus, the Air Force and General Atomics pages, and Wikipedia for lines it cites to Boeing or leaves uncited,
+  which the source column says). `assumed` is not a published figure: a class default, an assumption or a derived value, as the
+  source column states. `unverified` is a figure with no public source found; one remains (the 737-800 landing stall
+  speed). No figure is recalled from memory: a test rejects any source labelled "recalled". An audit on 2026-12-17 corrected
+  the Cessna 172S stall and cruise power, and the 737-800 seats, range and landing weight; the results moved accordingly.
 - **Fuel** is compared with the published usable or tank fuel, which is the design-range fuel only when the published range
   is the maximum-fuel range (Cessna 172S, 737-800). It is not compared for the fighter, whose internal fuel sets a ferry
   range that is not one of the requirements given.
@@ -52,7 +55,7 @@ Requirements given to AVIDES:
 | Stall speed | 48 KCAS, landing configuration (Textron prints 48 kcas without naming the flap setting; Plane & Pilot gives Vso 48 kt) | Textron Aviation Skyhawk page cessna.txtav.com/en/piston/cessna-skyhawk and product card (fetched 2026-12-17) | web |
 | Rate of climb | 730 ft/min at sea level | Textron Aviation Skyhawk page cessna.txtav.com/en/piston/cessna-skyhawk and product card (fetched 2026-12-17) | web |
 | Service ceiling | 14000 ft | Textron Aviation Skyhawk page cessna.txtav.com/en/piston/cessna-skyhawk and product card (fetched 2026-12-17) | web |
-| Payload | 560 lb (Textron useful load 878 lb less 318 lb usable fuel) | derived from the figures in this table | unverified |
+| Payload | 560 lb (Textron useful load 878 lb less 318 lb usable fuel) | derived from the Textron figures in this table | web |
 
 Comparison:
 
@@ -72,24 +75,24 @@ Requirements given to AVIDES:
 
 | Requirement | Value | Source | Status |
 |---|---|---|---|
-| Payload | 162 passengers x (175 + 30) lb = 33210 lb | Roskam Part I Table 2.18 passenger weight; 162-seat layout recalled from Boeing | unverified |
-| Range | 2935 nmi | Boeing 737-800 airport planning data (recalled) | unverified |
-| Cruise | Mach 0.785 at 35000 ft | Boeing 737-800 airport planning data (recalled) | unverified |
-| Service ceiling | 41000 ft, 300 ft/min at Mach 0.785, 0.8 W0 | ceiling recalled from Boeing; 0.8 W0 is an assumption | unverified |
-| Landing stall speed | 108 kt (approach 140 kt / 1.3), 0.84 W0 | recalled from Boeing; 0.84 W0 is MLW/MTOW recalled | unverified |
-| Takeoff roll | 7000 ft | class default of examples/class_*.toml, not a published figure | unverified |
-| Landing roll | 4500 ft | class default of examples/class_*.toml, not a published figure | unverified |
-| Initial climb | 2500 ft/min | class default of examples/class_*.toml, not a published figure | unverified |
+| Payload | 160 passengers x (175 + 30) lb = 32800 lb | 160 two-class seats: Boeing ACAP REV C section 2.1.3, p. 2-4; passenger weight Roskam Part I Table 2.18 | web |
+| Range | 2800 nmi | Boeing 737NG page: 737-800 range up to 2,800 nmi (fetched 2026-12-17); Wikipedia lists 2,935 nmi, the older figure for a 162-seat layout | web |
+| Cruise | Mach 0.785 at 35000 ft | Mach 0.785 from the Wikipedia 737NG fuel-burn passage (citing Boeing); 35000 ft is an assumption (the passage gives FL410) | web |
+| Service ceiling | 41000 ft, 300 ft/min at Mach 0.785, 0.8 W0 | 41000 ft: Wikipedia 737NG specifications citing Boeing (fetched 2026-12-14 stored copy); 300 ft/min and 0.8 W0 are assumptions | web |
+| Landing stall speed | 108 kt, 0.827 W0 | 0.827 W0 = maximum design landing weight 144,000 lb / 174,200 lb, Boeing ACAP REV C section 2.1.3, p. 2-4; the 108 kt stall (approach 140 kt / 1.3) is NOT found in any public document I could fetch | unverified |
+| Takeoff roll | 7000 ft | class default of examples/class_*.toml, not a published figure | assumed |
+| Landing roll | 4500 ft | class default of examples/class_*.toml, not a published figure | assumed |
+| Initial climb | 2500 ft/min | class default of examples/class_*.toml, not a published figure | assumed |
 
 Comparison:
 
 | Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
 |---|---|---|---|---|---|---|---|
-| MTOW | 174200 lb | 169860 lb | -2.5% | 15% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, maximum design takeoff weight option (155,500 lb is the baseline; fetched 2026-12-17) | web |
-| OEW | 91300 lb | 90561 lb | -0.8% | 15% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, baseline operating empty weight (fetched 2026-12-17) | web |
-| Wing area | 1341 ft2 | 1290 ft2 | -3.8% | 15% | pass | Jenkinson, Civil Jet Aircraft Design, Data A Table 2 (booksite.elsevier.com/9780340741528/appendices/data-a/table-2/table.htm), 737-800 wing area 124.60 m2 (fetched 2026-12-17) | web |
-| Thrust | 52600 lbf | 63129 lbf | +20.0% | 25% | pass | 2 x CFM56-7B26 at 26300 lbf (Wikipedia, Boeing 737 Next Generation, line without a citation; fetched 2026-12-14 stored copy). Ratings of 24000 lbf (Jenkinson Data A Table 2, 7B24, 107.0 kN) to 27300 lbf are offered, so this figure is one point in a range | web |
-| Fuel | 46062 lb | 46091 lb | +0.1% | 20% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, usable fuel 6,875 US gal = 46,062 lb (fetched 2026-12-17) | web |
+| MTOW | 174200 lb | 161658 lb | -7.2% | 15% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, maximum design takeoff weight option (155,500 lb is the baseline; fetched 2026-12-17) | web |
+| OEW | 91300 lb | 86345 lb | -5.4% | 15% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, baseline operating empty weight (fetched 2026-12-17) | web |
+| Wing area | 1341 ft2 | 1209 ft2 | -9.8% | 15% | pass | Jenkinson, Civil Jet Aircraft Design, Data A Table 2 (booksite.elsevier.com/9780340741528/appendices/data-a/table-2/table.htm), 737-800 wing area 124.60 m2 (fetched 2026-12-17) | web |
+| Thrust | 52600 lbf | 60030 lbf | +14.1% | 25% | pass | 2 x CFM56-7B26 at 26300 lbf (Wikipedia, Boeing 737 Next Generation, line without a citation; fetched 2026-12-14 stored copy). Ratings of 24000 lbf (Jenkinson Data A Table 2, 7B24, 107.0 kN) to 27300 lbf are offered, so this figure is one point in a range | web |
+| Fuel | 46062 lb | 42512 lb | -7.7% | 20% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, usable fuel 6,875 US gal = 46,062 lb (fetched 2026-12-17) | web |
 
 ### Boeing 737-800, Raymer empty weight (independent)
 
@@ -99,24 +102,24 @@ Requirements given to AVIDES:
 
 | Requirement | Value | Source | Status |
 |---|---|---|---|
-| Payload | 162 passengers x (175 + 30) lb = 33210 lb | Roskam Part I Table 2.18 passenger weight; 162-seat layout recalled from Boeing | unverified |
-| Range | 2935 nmi | Boeing 737-800 airport planning data (recalled) | unverified |
-| Cruise | Mach 0.785 at 35000 ft | Boeing 737-800 airport planning data (recalled) | unverified |
-| Service ceiling | 41000 ft, 300 ft/min at Mach 0.785, 0.8 W0 | ceiling recalled from Boeing; 0.8 W0 is an assumption | unverified |
-| Landing stall speed | 108 kt (approach 140 kt / 1.3), 0.84 W0 | recalled from Boeing; 0.84 W0 is MLW/MTOW recalled | unverified |
-| Takeoff roll | 7000 ft | class default of examples/class_*.toml, not a published figure | unverified |
-| Landing roll | 4500 ft | class default of examples/class_*.toml, not a published figure | unverified |
-| Initial climb | 2500 ft/min | class default of examples/class_*.toml, not a published figure | unverified |
+| Payload | 160 passengers x (175 + 30) lb = 32800 lb | 160 two-class seats: Boeing ACAP REV C section 2.1.3, p. 2-4; passenger weight Roskam Part I Table 2.18 | web |
+| Range | 2800 nmi | Boeing 737NG page: 737-800 range up to 2,800 nmi (fetched 2026-12-17); Wikipedia lists 2,935 nmi, the older figure for a 162-seat layout | web |
+| Cruise | Mach 0.785 at 35000 ft | Mach 0.785 from the Wikipedia 737NG fuel-burn passage (citing Boeing); 35000 ft is an assumption (the passage gives FL410) | web |
+| Service ceiling | 41000 ft, 300 ft/min at Mach 0.785, 0.8 W0 | 41000 ft: Wikipedia 737NG specifications citing Boeing (fetched 2026-12-14 stored copy); 300 ft/min and 0.8 W0 are assumptions | web |
+| Landing stall speed | 108 kt, 0.827 W0 | 0.827 W0 = maximum design landing weight 144,000 lb / 174,200 lb, Boeing ACAP REV C section 2.1.3, p. 2-4; the 108 kt stall (approach 140 kt / 1.3) is NOT found in any public document I could fetch | unverified |
+| Takeoff roll | 7000 ft | class default of examples/class_*.toml, not a published figure | assumed |
+| Landing roll | 4500 ft | class default of examples/class_*.toml, not a published figure | assumed |
+| Initial climb | 2500 ft/min | class default of examples/class_*.toml, not a published figure | assumed |
 
 Comparison:
 
 | Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
 |---|---|---|---|---|---|---|---|
-| MTOW | 174200 lb | 144385 lb | -17.1% | 25% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, maximum design takeoff weight option (155,500 lb is the baseline; fetched 2026-12-17) | web |
-| OEW | 91300 lb | 71998 lb | -21.1% | 25% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, baseline operating empty weight (fetched 2026-12-17) | web |
-| Wing area | 1341 ft2 | 1097 ft2 | -18.2% | 25% | pass | Jenkinson, Civil Jet Aircraft Design, Data A Table 2 (booksite.elsevier.com/9780340741528/appendices/data-a/table-2/table.htm), 737-800 wing area 124.60 m2 (fetched 2026-12-17) | web |
-| Thrust | 52600 lbf | 53661 lbf | +2.0% | 25% | pass | 2 x CFM56-7B26 at 26300 lbf (Wikipedia, Boeing 737 Next Generation, line without a citation; fetched 2026-12-14 stored copy). Ratings of 24000 lbf (Jenkinson Data A Table 2, 7B24, 107.0 kN) to 27300 lbf are offered, so this figure is one point in a range | web |
-| Fuel | 46062 lb | 39179 lb | -14.9% | 20% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, usable fuel 6,875 US gal = 46,062 lb (fetched 2026-12-17) | web |
+| MTOW | 174200 lb | 138346 lb | -20.6% | 25% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, maximum design takeoff weight option (155,500 lb is the baseline; fetched 2026-12-17) | web |
+| OEW | 91300 lb | 69164 lb | -24.2% | 25% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, baseline operating empty weight (fetched 2026-12-17) | web |
+| Wing area | 1341 ft2 | 1035 ft2 | -22.8% | 25% | pass | Jenkinson, Civil Jet Aircraft Design, Data A Table 2 (booksite.elsevier.com/9780340741528/appendices/data-a/table-2/table.htm), 737-800 wing area 124.60 m2 (fetched 2026-12-17) | web |
+| Thrust | 52600 lbf | 51374 lbf | -2.3% | 25% | pass | 2 x CFM56-7B26 at 26300 lbf (Wikipedia, Boeing 737 Next Generation, line without a citation; fetched 2026-12-14 stored copy). Ratings of 24000 lbf (Jenkinson Data A Table 2, 7B24, 107.0 kN) to 27300 lbf are offered, so this figure is one point in a range | web |
+| Fuel | 46062 lb | 36382 lb | -21.0% | 20% | FAIL | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, usable fuel 6,875 US gal = 46,062 lb (fetched 2026-12-17) | web |
 
 ### General Dynamics F-16A (fighter, clean)
 
@@ -126,13 +129,13 @@ Requirements given to AVIDES:
 
 | Requirement | Value | Source | Status |
 |---|---|---|---|
-| Maximum Mach | 2.0 at 40000 ft | Jane's All the World's Aircraft, F-16A (recalled) | unverified |
-| Service ceiling | 50000 ft | Jane's All the World's Aircraft, F-16A (recalled) | unverified |
-| Takeoff roll | 1500 ft | assumed typical clean takeoff roll, not a published figure | unverified |
-| Landing roll | 2500 ft | assumed | unverified |
-| Sustained turn | 5 g at Mach 0.9, 30000 ft | assumed class default of class_fighter.toml | unverified |
-| Mission | 250 nmi radius at Mach 0.85, 20 min reserve | assumed design radius; published radii depend on the loadout | unverified |
-| Payload | 1800 kg: pilot, M61 gun and ammunition, 2 AIM-9, 2 AIM-120 | rounded estimate of the stores weights | unverified |
+| Maximum Mach | 2.0 at 40000 ft | US Air Force F-16 fact sheet, af.mil/About-Us/Fact-Sheets/Display/Article/104505: Mach 2 at altitude (fetched 2026-12-17); 40000 ft is an assumption | web |
+| Service ceiling | 50000 ft | same fact sheet: ceiling above 50,000 ft | web |
+| Takeoff roll | 1500 ft | assumed typical clean takeoff roll, not a published figure | assumed |
+| Landing roll | 2500 ft | assumed | assumed |
+| Sustained turn | 5 g at Mach 0.9, 30000 ft | assumed class default of class_fighter.toml | assumed |
+| Mission | 250 nmi radius at Mach 0.85, 20 min reserve | assumed design radius; published radii depend on the loadout | assumed |
+| Payload | 1800 kg: pilot, M61 gun and ammunition, 2 AIM-9, 2 AIM-120 | rounded estimate of the stores weights | assumed |
 
 Comparison:
 
@@ -140,7 +143,7 @@ Comparison:
 |---|---|---|---|---|---|---|---|
 | MTOW | 23810 lb | 23570 lb | -1.0% | 15% | pass | Roskam Part I Table 2.11, clean takeoff weight | book |
 | OEW | 15586 lb | 15243 lb | -2.2% | 15% | pass | Roskam Part I Table 2.11, empty weight | book |
-| Wing area | 300 ft2 | 272 ft2 | -9.4% | 15% | pass | Jane's All the World's Aircraft, F-16A (recalled) | unverified |
+| Wing area | 300 ft2 | 272 ft2 | -9.4% | 15% | pass | NASA, Elegance in Flight (F-16XL history), Table 1 baseline F-16 wing area 300 sq ft, p. 8, nasa.gov/sites/default/files/atoms/files/elegance_in_flight.pdf (fetched 2026-12-17) | web |
 | Thrust | 23830 lbf | 26538 lbf | +11.4% | 25% | pass | Pratt & Whitney F100-PW-200 rated 23830 lbf (Wikipedia, General Dynamics F-16 Fighting Falcon, line without a citation; fetched 2026-12-14 stored copy). The Air Force fact sheet gives only 27000 lb for the F-16C/D engines | web |
 | Fuel | not compared | | | | | published internal fuel of about 6970 lb sets the ferry range, not the 250 nmi radius mission, so the comparison would test the radius assumption | |
 
@@ -152,24 +155,24 @@ Requirements given to AVIDES:
 
 | Requirement | Value | Source | Status |
 |---|---|---|---|
-| Payload | 305 passengers x (175 + 30) lb = 62525 lb | 305 three-class seats from Nicolai Vol. 2 Table CS3.1, p. 606; passenger weight Roskam Part I Table 2.18; that the maximum range is flown with this load is an assumption (text layer only, no PDF in the library to render) | unverified |
-| Range | 5235 nmi | Nicolai Vol. 2 Table CS3.3, 777-200 maximum range, p. 611 (Table CS3.1 prints 5200 nmi; text layer only, no PDF in the library to render) | unverified |
-| Cruise | Mach 0.84 at 35000 ft | Nicolai Vol. 2 Table CS3.1, p. 606 (text layer only, no PDF in the library to render) | unverified |
-| Takeoff roll | 7000 ft | class default of examples/class_*.toml, not a published figure | unverified |
-| Landing roll | 4500 ft | class default of examples/class_*.toml, not a published figure | unverified |
-| Landing stall speed | 120 kt, 0.8 W0 | class default of examples/class_*.toml, not a published figure | unverified |
-| Top of climb | 300 ft/min at 35000 ft, Mach 0.84, 0.9 W0 | class default of examples/class_transport.toml at the 777 cruise Mach | unverified |
-| Initial climb | 2500 ft/min | class default of examples/class_*.toml, not a published figure | unverified |
+| Payload | 305 passengers x (175 + 30) lb = 62525 lb | 305 three-class seats from Nicolai Vol. 2 Table CS3.1, p. 606; passenger weight Roskam Part I Table 2.18; that the maximum range is flown with this load is an assumption (text layer only, no PDF in the library to render) | assumed |
+| Range | 5235 nmi | Nicolai Vol. 2 Table CS3.3, 777-200 maximum range, p. 611 (Table CS3.1 prints 5200 nmi; text layer only, no PDF in the library to render) | book |
+| Cruise | Mach 0.84 at 35000 ft | Nicolai Vol. 2 Table CS3.1, p. 606 (text layer only, no PDF in the library to render) | book |
+| Takeoff roll | 7000 ft | class default of examples/class_*.toml, not a published figure | assumed |
+| Landing roll | 4500 ft | class default of examples/class_*.toml, not a published figure | assumed |
+| Landing stall speed | 120 kt, 0.8 W0 | class default of examples/class_*.toml, not a published figure | assumed |
+| Top of climb | 300 ft/min at 35000 ft, Mach 0.84, 0.9 W0 | class default of examples/class_transport.toml at the 777 cruise Mach | assumed |
+| Initial climb | 2500 ft/min | class default of examples/class_*.toml, not a published figure | assumed |
 
 Comparison:
 
 | Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
 |---|---|---|---|---|---|---|---|
-| MTOW | 545000 lb | 545974 lb | +0.2% | 15% | pass | Nicolai and Carichner, Fundamentals of Aircraft and Airship Design Vol. 2, Case Study 3, Table CS3.1, p. 606 | unverified |
-| OEW | 307000 lb | 278815 lb | -9.2% | 15% | pass | same, Empty weight (also Table CS3.3, p. 611) | unverified |
-| Wing area | 4598 ft2 | 3200 ft2 | -30.4% | 15% | FAIL | derived, not printed: span 200 ft (Table CS3.1) squared over aspect ratio 8.7 (text of Case Study 3, p. 608) | unverified |
-| Thrust | 154000 lbf | 209674 lbf | +36.2% | 25% | FAIL | same, 2 engines at 77,000 lb SLS each (PW 4077, RR 877, GE 90-77B) | unverified |
-| Fuel | 201500 lb | 204636 lb | +1.6% | 20% | pass | Nicolai Vol. 2 Table CS3.3, max fuel weight, 777-200, p. 611 (tank capacity; the OCR-like digits '201 ,500' are read as 201,500) | unverified |
+| MTOW | 545000 lb | 545974 lb | +0.2% | 15% | pass | Nicolai and Carichner, Fundamentals of Aircraft and Airship Design Vol. 2, Case Study 3, Table CS3.1, p. 606 | book |
+| OEW | 307000 lb | 278815 lb | -9.2% | 15% | pass | same, Empty weight (also Table CS3.3, p. 611) | book |
+| Wing area | 4598 ft2 | 3200 ft2 | -30.4% | 15% | FAIL | derived, not printed: span 200 ft (Table CS3.1) squared over aspect ratio 8.7 (text of Case Study 3, p. 608) | book |
+| Thrust | 154000 lbf | 209674 lbf | +36.2% | 25% | FAIL | same, 2 engines at 77,000 lb SLS each (PW 4077, RR 877, GE 90-77B) | book |
+| Fuel | 201500 lb | 204636 lb | +1.6% | 20% | pass | Nicolai Vol. 2 Table CS3.3, max fuel weight, 777-200, p. 611 (tank capacity; the OCR-like digits '201 ,500' are read as 201,500) | book |
 
 ### Boeing 777-200, Raymer empty weight
 
@@ -179,24 +182,24 @@ Requirements given to AVIDES:
 
 | Requirement | Value | Source | Status |
 |---|---|---|---|
-| Payload | 305 passengers x (175 + 30) lb = 62525 lb | 305 three-class seats from Nicolai Vol. 2 Table CS3.1, p. 606; passenger weight Roskam Part I Table 2.18; that the maximum range is flown with this load is an assumption (text layer only, no PDF in the library to render) | unverified |
-| Range | 5235 nmi | Nicolai Vol. 2 Table CS3.3, 777-200 maximum range, p. 611 (Table CS3.1 prints 5200 nmi; text layer only, no PDF in the library to render) | unverified |
-| Cruise | Mach 0.84 at 35000 ft | Nicolai Vol. 2 Table CS3.1, p. 606 (text layer only, no PDF in the library to render) | unverified |
-| Takeoff roll | 7000 ft | class default of examples/class_*.toml, not a published figure | unverified |
-| Landing roll | 4500 ft | class default of examples/class_*.toml, not a published figure | unverified |
-| Landing stall speed | 120 kt, 0.8 W0 | class default of examples/class_*.toml, not a published figure | unverified |
-| Top of climb | 300 ft/min at 35000 ft, Mach 0.84, 0.9 W0 | class default of examples/class_transport.toml at the 777 cruise Mach | unverified |
-| Initial climb | 2500 ft/min | class default of examples/class_*.toml, not a published figure | unverified |
+| Payload | 305 passengers x (175 + 30) lb = 62525 lb | 305 three-class seats from Nicolai Vol. 2 Table CS3.1, p. 606; passenger weight Roskam Part I Table 2.18; that the maximum range is flown with this load is an assumption (text layer only, no PDF in the library to render) | assumed |
+| Range | 5235 nmi | Nicolai Vol. 2 Table CS3.3, 777-200 maximum range, p. 611 (Table CS3.1 prints 5200 nmi; text layer only, no PDF in the library to render) | book |
+| Cruise | Mach 0.84 at 35000 ft | Nicolai Vol. 2 Table CS3.1, p. 606 (text layer only, no PDF in the library to render) | book |
+| Takeoff roll | 7000 ft | class default of examples/class_*.toml, not a published figure | assumed |
+| Landing roll | 4500 ft | class default of examples/class_*.toml, not a published figure | assumed |
+| Landing stall speed | 120 kt, 0.8 W0 | class default of examples/class_*.toml, not a published figure | assumed |
+| Top of climb | 300 ft/min at 35000 ft, Mach 0.84, 0.9 W0 | class default of examples/class_transport.toml at the 777 cruise Mach | assumed |
+| Initial climb | 2500 ft/min | class default of examples/class_*.toml, not a published figure | assumed |
 
 Comparison:
 
 | Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
 |---|---|---|---|---|---|---|---|
-| MTOW | 545000 lb | 400429 lb | -26.5% | 15% | FAIL | Nicolai and Carichner, Fundamentals of Aircraft and Airship Design Vol. 2, Case Study 3, Table CS3.1, p. 606 | unverified |
-| OEW | 307000 lb | 187822 lb | -38.8% | 15% | FAIL | same, Empty weight (also Table CS3.3, p. 611) | unverified |
-| Wing area | 4598 ft2 | 2347 ft2 | -49.0% | 15% | FAIL | derived, not printed: span 200 ft (Table CS3.1) squared over aspect ratio 8.7 (text of Case Study 3, p. 608) | unverified |
-| Thrust | 154000 lbf | 153779 lbf | -0.1% | 25% | pass | same, 2 engines at 77,000 lb SLS each (PW 4077, RR 877, GE 90-77B) | unverified |
-| Fuel | 201500 lb | 150084 lb | -25.5% | 20% | FAIL | Nicolai Vol. 2 Table CS3.3, max fuel weight, 777-200, p. 611 (tank capacity; the OCR-like digits '201 ,500' are read as 201,500) | unverified |
+| MTOW | 545000 lb | 400429 lb | -26.5% | 15% | FAIL | Nicolai and Carichner, Fundamentals of Aircraft and Airship Design Vol. 2, Case Study 3, Table CS3.1, p. 606 | book |
+| OEW | 307000 lb | 187822 lb | -38.8% | 15% | FAIL | same, Empty weight (also Table CS3.3, p. 611) | book |
+| Wing area | 4598 ft2 | 2347 ft2 | -49.0% | 15% | FAIL | derived, not printed: span 200 ft (Table CS3.1) squared over aspect ratio 8.7 (text of Case Study 3, p. 608) | book |
+| Thrust | 154000 lbf | 153779 lbf | -0.1% | 25% | pass | same, 2 engines at 77,000 lb SLS each (PW 4077, RR 877, GE 90-77B) | book |
+| Fuel | 201500 lb | 150084 lb | -25.5% | 20% | FAIL | Nicolai Vol. 2 Table CS3.3, max fuel weight, 777-200, p. 611 (tank capacity; the OCR-like digits '201 ,500' are read as 201,500) | book |
 
 ### Fairchild Republic T-46A (jet trainer)
 
@@ -206,23 +209,23 @@ Requirements given to AVIDES:
 
 | Requirement | Value | Source | Status |
 |---|---|---|---|
-| Payload | 503 lb (two crew), derived: 7262 - 5562 - 1197 lb | derived from Table CS8.1 figures below | unverified |
-| Range | 1160 nmi ferry range, plus 30 min reserve | Nicolai Vol. 2 Table CS8.1, p. 836 (the ferry range of the T-46A, not an RFP item; reserve is an assumption) | unverified |
-| Critical field length | 5000 ft (used as the takeoff roll) | Table CS8.1 RFP column, p. 836; a balanced field length is longer than a ground roll, so the constraint is easier than the RFP | unverified |
-| Normal landing distance | 5000 ft (used as the landing roll) | Table CS8.1 RFP column, p. 836 | unverified |
-| Approach speed | 100 KIAS (RFP 90 to 100), stall 77 kt at 1.3 | Table CS8.1 RFP column, p. 836; 1.3 factor assumed | unverified |
-| Cruise speed | 300 KTAS at 25000 ft (Mach 0.50), cruise at 35000 ft | Table CS8.1 RFP column, p. 836 | unverified |
-| Rate of climb | 2000 ft/min at 25000 ft | Table CS8.1 RFP column, p. 836 | unverified |
-| Sustained load factor | 2.5 g at 25000 ft | Table CS8.1 RFP column, p. 836 | unverified |
-| Not modelled | engine-out takeoff climb gradient 3.5 percent and go-around gradient 2.0 percent | Table CS8.1 RFP column; the constraint model has no engine count | unverified |
+| Payload | 503 lb (two crew), derived: 7262 - 5562 - 1197 lb | derived from Table CS8.1 figures below | book |
+| Range | 1160 nmi ferry range, plus 30 min reserve | Nicolai Vol. 2 Table CS8.1, p. 836 (the ferry range of the T-46A, not an RFP item; reserve is an assumption) | book |
+| Critical field length | 5000 ft (used as the takeoff roll) | Table CS8.1 RFP column, p. 836; a balanced field length is longer than a ground roll, so the constraint is easier than the RFP | book |
+| Normal landing distance | 5000 ft (used as the landing roll) | Table CS8.1 RFP column, p. 836 | book |
+| Approach speed | 100 KIAS (RFP 90 to 100), stall 77 kt at 1.3 | Table CS8.1 RFP column, p. 836; 1.3 factor assumed | book |
+| Cruise speed | 300 KTAS at 25000 ft (Mach 0.50), cruise at 35000 ft | Table CS8.1 RFP column, p. 836 | book |
+| Rate of climb | 2000 ft/min at 25000 ft | Table CS8.1 RFP column, p. 836 | book |
+| Sustained load factor | 2.5 g at 25000 ft | Table CS8.1 RFP column, p. 836 | book |
+| Not modelled | engine-out takeoff climb gradient 3.5 percent and go-around gradient 2.0 percent | Table CS8.1 RFP column; the constraint model has no engine count | assumed |
 
 Comparison:
 
 | Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
 |---|---|---|---|---|---|---|---|
-| MTOW | 7262 lb | 4523 lb | -37.7% | 15% | FAIL | Nicolai and Carichner Vol. 2, Case Study 8, Table CS8.1 (T-46A and T-37B performance comparison), p. 836 | unverified |
-| OEW | 5562 lb | 2905 lb | -47.8% | 15% | FAIL | same, Empty weight (also Figure CS8.1, p. 834) | unverified |
-| Fuel | 1197 lb | 1115 lb | -6.8% | 20% | pass | same, Fuel (Figure CS8.1 prints 1,200 lb) | unverified |
+| MTOW | 7262 lb | 4523 lb | -37.7% | 15% | FAIL | Nicolai and Carichner Vol. 2, Case Study 8, Table CS8.1 (T-46A and T-37B performance comparison), p. 836 | book |
+| OEW | 5562 lb | 2905 lb | -47.8% | 15% | FAIL | same, Empty weight (also Figure CS8.1, p. 834) | book |
+| Fuel | 1197 lb | 1115 lb | -6.8% | 20% | pass | same, Fuel (Figure CS8.1 prints 1,200 lb) | book |
 | Wing area | not compared | | | | | not printed in the project library for the T-46A | |
 | Thrust | not compared | | | | | the F109-GA-100 rating is not printed in the project library (Case Study 8 gives only its 0.41 sea-level TSFC) | |
 
@@ -239,7 +242,7 @@ Requirements given to AVIDES:
 | Maximum speed | 240 KTAS | General Atomics Aeronautical MQ-9A page, ga-asi.com/remotely-piloted-aircraft/mq-9a (fetched 2026-12-17) | web |
 | Ceiling | 50000 ft | General Atomics Aeronautical MQ-9A page, ga-asi.com/remotely-piloted-aircraft/mq-9a (fetched 2026-12-17) | web |
 | Takeoff and landing | 5000 ft runway | Wikipedia, General Atomics MQ-9 Reaper, runway length, citing the Air Force (fetched 2026-12-14 stored copy) | web |
-| Ceiling weight | 0.65 W0 | assumption: end-of-mission weight | unverified |
+| Ceiling weight | 0.65 W0 | assumption: end-of-mission weight | assumed |
 
 Comparison:
 
@@ -260,7 +263,7 @@ Requirements given to AVIDES:
 | Requirement | Value | Source | Status |
 |---|---|---|---|
 | Range | 1765 nmi with 4 passengers, 45 min reserve (the 1850 nmi maximum is flown with almost no payload) | Pilatus PC-12 PRO Just the Facts 2025, pp. 10-11, pilatus-aircraft.com/assets/files/PC-12-PRO-Just-The-Facts-2025-web.pdf (fetched 2026-12-17) | web |
-| Cruise for the range | 250 kt at 25000 ft | assumption: the document prints only the 290 KTAS maximum cruise, not the range-cruise speed | unverified |
+| Cruise for the range | 250 kt at 25000 ft | assumption: the document prints only the 290 KTAS maximum cruise, not the range-cruise speed | assumed |
 | Takeoff | 2485 ft over a 50 ft obstacle | Pilatus PC-12 PRO Just the Facts 2025, pp. 10-11, pilatus-aircraft.com/assets/files/PC-12-PRO-Just-The-Facts-2025-web.pdf (fetched 2026-12-17) | web |
 | Stall speed | 67 KIAS, landing configuration, 0.95 W0 | speed from the same table; 0.95 W0 (maximum landing weight) is an assumption | web |
 | Rate of climb | 1920 ft/min at sea level | Pilatus PC-12 PRO Just the Facts 2025, pp. 10-11, pilatus-aircraft.com/assets/files/PC-12-PRO-Just-The-Facts-2025-web.pdf (fetched 2026-12-17) | web |
@@ -300,10 +303,10 @@ pass, so this page cannot drift from the code. No input was changed to hide a mi
   ceiling choice, not evidence that the method is within 4 percent for this class. The model is consistent: the power
   follows from L/D, propeller efficiency and the turboprop pressure-ratio lapse at that altitude. A fair test needs a
   published wing area or stall speed, which neither the Air Force nor the manufacturer prints.
-- **Empty-weight error band.** Across the benchmarks the statistical empty-weight fits came out 1 to 39 percent below the
-  published empty weight and never above it (Roskam 737-800 -1 percent, Raymer F-16 -2, Roskam 777 -9, Raymer 737 -21,
+- **Empty-weight error band.** Across the benchmarks the statistical empty-weight fits came out 2 to 39 percent below the
+  published empty weight and never above it (Raymer F-16 -2 percent, Roskam 737-800 -5, Roskam 777 -9, Raymer 737 -24,
   PC-12 on the Roskam regional turboprop row -28, Raymer 777 -39). A fit applied to the class it was built from is within about
-  10 percent; a mismatched class or an extrapolation is 20 to 40 percent low. The editor states this band beside the weight model picker.
+  10 percent (6 percent for the 737-800 and F-16); a mismatched class or an extrapolation is 20 to 40 percent low. The editor states this band beside the weight model picker.
   Roskam's single-engine propeller row (Table 2.15, row 2) is available for piston and light turboprop aircraft; on the
   PC-12 it is 37 percent low on MTOW, worse than the regional turboprop row, because the PC-12 is heavier (pressurized, nine seats)
   than any row's data.
@@ -336,13 +339,17 @@ pass, so this page cannot drift from the code. No input was changed to hide a mi
 
 Earlier findings:
 
-- The piston single and the fighter land within about 10 percent on weights, with power or thrust 11 to 15 percent away
+- The piston single (Cessna 172S, after the Textron correction: MTOW -5, empty weight -9, wing area -11 percent) and the fighter land within about 10 percent on weights, with power or thrust 4 to 11 percent away
   (the sized power is the sea-level shaft power the constraints demand; the real engine is chosen from a catalog).
-- The 737-800 with the Roskam fit closes within 4 percent on weights and area. With the independent Raymer regression
-  it is 17 to 21 percent light, the same direction as the -10 percent that Raymer shows for the 737-300 in
-  [validation](validation.md), amplified through the sizing loop. Use the Roskam model, or calibrate, for transports.
-- The 737 thrust is 20 percent high with the Roskam fit and within 2 percent with Raymer: thrust follows the 41,000 ft
-  ceiling requirement, so it scales with the takeoff weight that each weight model predicts.
+- The 737-800 with the Roskam fit closes within 10 percent on weights and area (MTOW -7, empty weight -5, wing area
+  -10 percent), thrust 14 percent high. With the independent Raymer regression it is 21 to 24 percent light on weights
+  and area and fuel is 21 percent low, a documented miss (the 20 percent fuel tolerance), the same direction as the -10
+  percent that Raymer shows for the 737-300 in [validation](validation.md), amplified through the sizing loop. Use the
+  Roskam model, or calibrate, for transports. The audit of 2026-12-17 replaced the recalled 162 seats and 2935 nmi with the
+  Boeing figures of 160 seats and 2800 nmi, and the 0.84 landing weight fraction with 144,000/174,200 = 0.827; this moved the
+  Roskam weights from within 4 percent to within 10 percent.
+- The 737 thrust follows the 41,000 ft ceiling requirement, so it scales with the takeoff weight that each weight model
+  predicts (Raymer: 2 percent low, Roskam: 14 percent high).
 - The fighter payload (1800 kg) and the 250 nmi radius are assumptions. A smaller payload or a longer radius does not
   close with the Raymer fighter regression, which is a known property of statistical empty-weight closure at fighter
   fuel fractions.
@@ -353,6 +360,7 @@ Earlier findings:
 
 1. Write `crates/acd-validation/benchmarks/<id>.toml` with public requirements only. Do not change inputs after a
    miss to make it pass; list the miss in `known_misses` and explain it on this page.
-2. Add a `Case` to `crates/acd-validation/src/benchmark.rs` with each published figure, its source and status. Prefer
-   figures printed in the books under the project library; mark everything else `Unverified`.
+2. Add a `Case` to `crates/acd-validation/src/benchmark.rs` with each published figure, its source and status. Cite every figure: a book
+   page (`book`), a public page with its URL and fetch date (`web`), or label it `assumed`. Never write a figure from memory;
+   a test rejects "recalled" sources.
 3. Run `acd benchmark <id>` and paste the Markdown into this page.

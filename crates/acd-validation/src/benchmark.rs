@@ -39,6 +39,8 @@ pub enum Status {
     /// Read from a public manufacturer or government web page (named in the source with its fetch
     /// date). Not a recalled figure.
     Web,
+    /// Not a published figure: a class default, an assumption or a derived value, labelled as such.
+    Assumed,
     /// Standard public manufacturer or Jane's figure written from memory; not checked against the
     /// document in this repository. Treat as unverified until someone does.
     Unverified,
@@ -49,6 +51,7 @@ impl Status {
         match self {
             Status::Book => "book",
             Status::Web => "web",
+            Status::Assumed => "assumed",
             Status::Unverified => "unverified",
         }
     }
@@ -156,12 +159,10 @@ const fn publ(quantity: Quantity, value: f64, source: &'static str, status: Stat
 }
 
 use Quantity as Q;
-use Status::{Book, Unverified, Web};
+use Status::{Assumed, Book, Unverified, Web};
 
 const C172_TX: &str = "Textron Aviation Skyhawk page cessna.txtav.com/en/piston/cessna-skyhawk and product card (fetched 2026-12-17)";
 const C172_PP: &str = "Plane & Pilot, 2006 Cessna 172S Skyhawk SP, planeandpilotmag.com/?p=10557 (fetched 2026-12-17)";
-const B737_SRC: &str = "Boeing 737-800 airport planning data (recalled)";
-const F16_SRC: &str = "Jane's All the World's Aircraft, F-16A (recalled)";
 const B777_SPEC: &str = "Nicolai and Carichner, Fundamentals of Aircraft and Airship Design Vol. 2, Case Study 3, Table CS3.1, p. 606";
 const T46_SRC: &str = "Nicolai and Carichner Vol. 2, Case Study 8, Table CS8.1 (T-46A and T-37B performance comparison), p. 836";
 const MQ9_AF: &str = "US Air Force MQ-9 Reaper fact sheet, af.mil/About-Us/Fact-Sheets/Display/Article/104470 (fetched 2026-12-17)";
@@ -187,8 +188,8 @@ pub const CASES: &[Case] = &[
             req(
                 "Payload",
                 "560 lb (Textron useful load 878 lb less 318 lb usable fuel)",
-                "derived from the figures in this table",
-                Unverified,
+                "derived from the Textron figures in this table",
+                Web,
             ),
         ],
         known_misses: &[],
@@ -208,14 +209,14 @@ pub const CASES: &[Case] = &[
         note: "Roskam Table 2.15 was fitted to data that include the 737-300, so the empty weight is a fit check, not independent.",
         weight_area_tol: TOL_WEIGHT_AREA,
         requirements: &[
-            req("Payload", "162 passengers x (175 + 30) lb = 33210 lb", "Roskam Part I Table 2.18 passenger weight; 162-seat layout recalled from Boeing", Unverified),
-            req("Range", "2935 nmi", B737_SRC, Unverified),
-            req("Cruise", "Mach 0.785 at 35000 ft", B737_SRC, Unverified),
-            req("Service ceiling", "41000 ft, 300 ft/min at Mach 0.785, 0.8 W0", "ceiling recalled from Boeing; 0.8 W0 is an assumption", Unverified),
-            req("Landing stall speed", "108 kt (approach 140 kt / 1.3), 0.84 W0", "recalled from Boeing; 0.84 W0 is MLW/MTOW recalled", Unverified),
-            req("Takeoff roll", "7000 ft", CLASS_DEFAULT, Unverified),
-            req("Landing roll", "4500 ft", CLASS_DEFAULT, Unverified),
-            req("Initial climb", "2500 ft/min", CLASS_DEFAULT, Unverified),
+            req("Payload", "160 passengers x (175 + 30) lb = 32800 lb", "160 two-class seats: Boeing ACAP REV C section 2.1.3, p. 2-4; passenger weight Roskam Part I Table 2.18", Web),
+            req("Range", "2800 nmi", "Boeing 737NG page: 737-800 range up to 2,800 nmi (fetched 2026-12-17); Wikipedia lists 2,935 nmi, the older figure for a 162-seat layout", Web),
+            req("Cruise", "Mach 0.785 at 35000 ft", "Mach 0.785 from the Wikipedia 737NG fuel-burn passage (citing Boeing); 35000 ft is an assumption (the passage gives FL410)", Web),
+            req("Service ceiling", "41000 ft, 300 ft/min at Mach 0.785, 0.8 W0", "41000 ft: Wikipedia 737NG specifications citing Boeing (fetched 2026-12-14 stored copy); 300 ft/min and 0.8 W0 are assumptions", Web),
+            req("Landing stall speed", "108 kt, 0.827 W0", "0.827 W0 = maximum design landing weight 144,000 lb / 174,200 lb, Boeing ACAP REV C section 2.1.3, p. 2-4; the 108 kt stall (approach 140 kt / 1.3) is NOT found in any public document I could fetch", Unverified),
+            req("Takeoff roll", "7000 ft", CLASS_DEFAULT, Assumed),
+            req("Landing roll", "4500 ft", CLASS_DEFAULT, Assumed),
+            req("Initial climb", "2500 ft/min", CLASS_DEFAULT, Assumed),
         ],
         known_misses: &[],
         published: &[
@@ -234,16 +235,16 @@ pub const CASES: &[Case] = &[
         note: "Raymer Table 3.1 comes from a different data set than Roskam's, so this is the external check. It under-predicts transport empty weight (the residuals in docs/about/validation.md show -10 percent for the 737-300), and that bias carries into MTOW and wing area, so this case uses 25 percent for weights and wing area instead of 15 percent.",
         weight_area_tol: 0.25,
         requirements: &[
-            req("Payload", "162 passengers x (175 + 30) lb = 33210 lb", "Roskam Part I Table 2.18 passenger weight; 162-seat layout recalled from Boeing", Unverified),
-            req("Range", "2935 nmi", B737_SRC, Unverified),
-            req("Cruise", "Mach 0.785 at 35000 ft", B737_SRC, Unverified),
-            req("Service ceiling", "41000 ft, 300 ft/min at Mach 0.785, 0.8 W0", "ceiling recalled from Boeing; 0.8 W0 is an assumption", Unverified),
-            req("Landing stall speed", "108 kt (approach 140 kt / 1.3), 0.84 W0", "recalled from Boeing; 0.84 W0 is MLW/MTOW recalled", Unverified),
-            req("Takeoff roll", "7000 ft", CLASS_DEFAULT, Unverified),
-            req("Landing roll", "4500 ft", CLASS_DEFAULT, Unverified),
-            req("Initial climb", "2500 ft/min", CLASS_DEFAULT, Unverified),
+            req("Payload", "160 passengers x (175 + 30) lb = 32800 lb", "160 two-class seats: Boeing ACAP REV C section 2.1.3, p. 2-4; passenger weight Roskam Part I Table 2.18", Web),
+            req("Range", "2800 nmi", "Boeing 737NG page: 737-800 range up to 2,800 nmi (fetched 2026-12-17); Wikipedia lists 2,935 nmi, the older figure for a 162-seat layout", Web),
+            req("Cruise", "Mach 0.785 at 35000 ft", "Mach 0.785 from the Wikipedia 737NG fuel-burn passage (citing Boeing); 35000 ft is an assumption (the passage gives FL410)", Web),
+            req("Service ceiling", "41000 ft, 300 ft/min at Mach 0.785, 0.8 W0", "41000 ft: Wikipedia 737NG specifications citing Boeing (fetched 2026-12-14 stored copy); 300 ft/min and 0.8 W0 are assumptions", Web),
+            req("Landing stall speed", "108 kt, 0.827 W0", "0.827 W0 = maximum design landing weight 144,000 lb / 174,200 lb, Boeing ACAP REV C section 2.1.3, p. 2-4; the 108 kt stall (approach 140 kt / 1.3) is NOT found in any public document I could fetch", Unverified),
+            req("Takeoff roll", "7000 ft", CLASS_DEFAULT, Assumed),
+            req("Landing roll", "4500 ft", CLASS_DEFAULT, Assumed),
+            req("Initial climb", "2500 ft/min", CLASS_DEFAULT, Assumed),
         ],
-        known_misses: &[],
+        known_misses: &[Q::Fuel],
         published: &[
             publ(Q::Mtow, 174_200.0, "Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, maximum design takeoff weight option (155,500 lb is the baseline; fetched 2026-12-17)", Web),
             publ(Q::Oew, 91_300.0, "Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, baseline operating empty weight (fetched 2026-12-17)", Web),
@@ -260,19 +261,19 @@ pub const CASES: &[Case] = &[
         note: "Raymer Table 3.1 jet-fighter empty weight (a different data set than the Roskam table the weights come from).",
         weight_area_tol: TOL_WEIGHT_AREA,
         requirements: &[
-            req("Maximum Mach", "2.0 at 40000 ft", F16_SRC, Unverified),
-            req("Service ceiling", "50000 ft", F16_SRC, Unverified),
-            req("Takeoff roll", "1500 ft", "assumed typical clean takeoff roll, not a published figure", Unverified),
-            req("Landing roll", "2500 ft", "assumed", Unverified),
-            req("Sustained turn", "5 g at Mach 0.9, 30000 ft", "assumed class default of class_fighter.toml", Unverified),
-            req("Mission", "250 nmi radius at Mach 0.85, 20 min reserve", "assumed design radius; published radii depend on the loadout", Unverified),
-            req("Payload", "1800 kg: pilot, M61 gun and ammunition, 2 AIM-9, 2 AIM-120", "rounded estimate of the stores weights", Unverified),
+            req("Maximum Mach", "2.0 at 40000 ft", "US Air Force F-16 fact sheet, af.mil/About-Us/Fact-Sheets/Display/Article/104505: Mach 2 at altitude (fetched 2026-12-17); 40000 ft is an assumption", Web),
+            req("Service ceiling", "50000 ft", "same fact sheet: ceiling above 50,000 ft", Web),
+            req("Takeoff roll", "1500 ft", "assumed typical clean takeoff roll, not a published figure", Assumed),
+            req("Landing roll", "2500 ft", "assumed", Assumed),
+            req("Sustained turn", "5 g at Mach 0.9, 30000 ft", "assumed class default of class_fighter.toml", Assumed),
+            req("Mission", "250 nmi radius at Mach 0.85, 20 min reserve", "assumed design radius; published radii depend on the loadout", Assumed),
+            req("Payload", "1800 kg: pilot, M61 gun and ammunition, 2 AIM-9, 2 AIM-120", "rounded estimate of the stores weights", Assumed),
         ],
         known_misses: &[],
         published: &[
             publ(Q::Mtow, 23_810.0, "Roskam Part I Table 2.11, clean takeoff weight", Book),
             publ(Q::Oew, 15_586.0, "Roskam Part I Table 2.11, empty weight", Book),
-            publ(Q::WingArea, 300.0, F16_SRC, Unverified),
+            publ(Q::WingArea, 300.0, "NASA, Elegance in Flight (F-16XL history), Table 1 baseline F-16 wing area 300 sq ft, p. 8, nasa.gov/sites/default/files/atoms/files/elegance_in_flight.pdf (fetched 2026-12-17)", Web),
             publ(Q::Thrust, 23_830.0, "Pratt & Whitney F100-PW-200 rated 23830 lbf (Wikipedia, General Dynamics F-16 Fighting Falcon, line without a citation; fetched 2026-12-14 stored copy). The Air Force fact sheet gives only 27000 lb for the F-16C/D engines", Web),
         ],
         not_compared: &[(
@@ -287,22 +288,22 @@ pub const CASES: &[Case] = &[
         note: "Roskam Table 2.15 jet transport empty weight; the 777 is far larger than the data behind the fit, so this is an extrapolation. Wing area is derived from span and aspect ratio, the only way the library gives it.",
         weight_area_tol: TOL_WEIGHT_AREA,
         requirements: &[
-            req("Payload", "305 passengers x (175 + 30) lb = 62525 lb", "305 three-class seats from Nicolai Vol. 2 Table CS3.1, p. 606; passenger weight Roskam Part I Table 2.18; that the maximum range is flown with this load is an assumption (text layer only, no PDF in the library to render)", Unverified),
-            req("Range", "5235 nmi", "Nicolai Vol. 2 Table CS3.3, 777-200 maximum range, p. 611 (Table CS3.1 prints 5200 nmi; text layer only, no PDF in the library to render)", Unverified),
-            req("Cruise", "Mach 0.84 at 35000 ft", "Nicolai Vol. 2 Table CS3.1, p. 606 (text layer only, no PDF in the library to render)", Unverified),
-            req("Takeoff roll", "7000 ft", CLASS_DEFAULT, Unverified),
-            req("Landing roll", "4500 ft", CLASS_DEFAULT, Unverified),
-            req("Landing stall speed", "120 kt, 0.8 W0", CLASS_DEFAULT, Unverified),
-            req("Top of climb", "300 ft/min at 35000 ft, Mach 0.84, 0.9 W0", "class default of examples/class_transport.toml at the 777 cruise Mach", Unverified),
-            req("Initial climb", "2500 ft/min", CLASS_DEFAULT, Unverified),
+            req("Payload", "305 passengers x (175 + 30) lb = 62525 lb", "305 three-class seats from Nicolai Vol. 2 Table CS3.1, p. 606; passenger weight Roskam Part I Table 2.18; that the maximum range is flown with this load is an assumption (text layer only, no PDF in the library to render)", Assumed),
+            req("Range", "5235 nmi", "Nicolai Vol. 2 Table CS3.3, 777-200 maximum range, p. 611 (Table CS3.1 prints 5200 nmi; text layer only, no PDF in the library to render)", Book),
+            req("Cruise", "Mach 0.84 at 35000 ft", "Nicolai Vol. 2 Table CS3.1, p. 606 (text layer only, no PDF in the library to render)", Book),
+            req("Takeoff roll", "7000 ft", CLASS_DEFAULT, Assumed),
+            req("Landing roll", "4500 ft", CLASS_DEFAULT, Assumed),
+            req("Landing stall speed", "120 kt, 0.8 W0", CLASS_DEFAULT, Assumed),
+            req("Top of climb", "300 ft/min at 35000 ft, Mach 0.84, 0.9 W0", "class default of examples/class_transport.toml at the 777 cruise Mach", Assumed),
+            req("Initial climb", "2500 ft/min", CLASS_DEFAULT, Assumed),
         ],
         known_misses: &[Q::WingArea, Q::Thrust],
         published: &[
-            publ(Q::Mtow, 545_000.0, B777_SPEC, Unverified),
-            publ(Q::Oew, 307_000.0, "same, Empty weight (also Table CS3.3, p. 611)", Unverified),
-            publ(Q::WingArea, 4_598.0, "derived, not printed: span 200 ft (Table CS3.1) squared over aspect ratio 8.7 (text of Case Study 3, p. 608)", Unverified),
-            publ(Q::Thrust, 154_000.0, "same, 2 engines at 77,000 lb SLS each (PW 4077, RR 877, GE 90-77B)", Unverified),
-            publ(Q::Fuel, 201_500.0, "Nicolai Vol. 2 Table CS3.3, max fuel weight, 777-200, p. 611 (tank capacity; the OCR-like digits '201 ,500' are read as 201,500)", Unverified),
+            publ(Q::Mtow, 545_000.0, B777_SPEC, Book),
+            publ(Q::Oew, 307_000.0, "same, Empty weight (also Table CS3.3, p. 611)", Book),
+            publ(Q::WingArea, 4_598.0, "derived, not printed: span 200 ft (Table CS3.1) squared over aspect ratio 8.7 (text of Case Study 3, p. 608)", Book),
+            publ(Q::Thrust, 154_000.0, "same, 2 engines at 77,000 lb SLS each (PW 4077, RR 877, GE 90-77B)", Book),
+            publ(Q::Fuel, 201_500.0, "Nicolai Vol. 2 Table CS3.3, max fuel weight, 777-200, p. 611 (tank capacity; the OCR-like digits '201 ,500' are read as 201,500)", Book),
         ],
         not_compared: &[],
     },
@@ -313,22 +314,22 @@ pub const CASES: &[Case] = &[
         note: "Raymer Table 3.1 jet transport empty weight, the data set that under-predicts transport empty weight by about 10 percent (see the 737-800 case); the tolerance stays at 15 percent so that any bias shows as a miss.",
         weight_area_tol: TOL_WEIGHT_AREA,
         requirements: &[
-            req("Payload", "305 passengers x (175 + 30) lb = 62525 lb", "305 three-class seats from Nicolai Vol. 2 Table CS3.1, p. 606; passenger weight Roskam Part I Table 2.18; that the maximum range is flown with this load is an assumption (text layer only, no PDF in the library to render)", Unverified),
-            req("Range", "5235 nmi", "Nicolai Vol. 2 Table CS3.3, 777-200 maximum range, p. 611 (Table CS3.1 prints 5200 nmi; text layer only, no PDF in the library to render)", Unverified),
-            req("Cruise", "Mach 0.84 at 35000 ft", "Nicolai Vol. 2 Table CS3.1, p. 606 (text layer only, no PDF in the library to render)", Unverified),
-            req("Takeoff roll", "7000 ft", CLASS_DEFAULT, Unverified),
-            req("Landing roll", "4500 ft", CLASS_DEFAULT, Unverified),
-            req("Landing stall speed", "120 kt, 0.8 W0", CLASS_DEFAULT, Unverified),
-            req("Top of climb", "300 ft/min at 35000 ft, Mach 0.84, 0.9 W0", "class default of examples/class_transport.toml at the 777 cruise Mach", Unverified),
-            req("Initial climb", "2500 ft/min", CLASS_DEFAULT, Unverified),
+            req("Payload", "305 passengers x (175 + 30) lb = 62525 lb", "305 three-class seats from Nicolai Vol. 2 Table CS3.1, p. 606; passenger weight Roskam Part I Table 2.18; that the maximum range is flown with this load is an assumption (text layer only, no PDF in the library to render)", Assumed),
+            req("Range", "5235 nmi", "Nicolai Vol. 2 Table CS3.3, 777-200 maximum range, p. 611 (Table CS3.1 prints 5200 nmi; text layer only, no PDF in the library to render)", Book),
+            req("Cruise", "Mach 0.84 at 35000 ft", "Nicolai Vol. 2 Table CS3.1, p. 606 (text layer only, no PDF in the library to render)", Book),
+            req("Takeoff roll", "7000 ft", CLASS_DEFAULT, Assumed),
+            req("Landing roll", "4500 ft", CLASS_DEFAULT, Assumed),
+            req("Landing stall speed", "120 kt, 0.8 W0", CLASS_DEFAULT, Assumed),
+            req("Top of climb", "300 ft/min at 35000 ft, Mach 0.84, 0.9 W0", "class default of examples/class_transport.toml at the 777 cruise Mach", Assumed),
+            req("Initial climb", "2500 ft/min", CLASS_DEFAULT, Assumed),
         ],
         known_misses: &[Q::Mtow, Q::Oew, Q::WingArea, Q::Fuel],
         published: &[
-            publ(Q::Mtow, 545_000.0, B777_SPEC, Unverified),
-            publ(Q::Oew, 307_000.0, "same, Empty weight (also Table CS3.3, p. 611)", Unverified),
-            publ(Q::WingArea, 4_598.0, "derived, not printed: span 200 ft (Table CS3.1) squared over aspect ratio 8.7 (text of Case Study 3, p. 608)", Unverified),
-            publ(Q::Thrust, 154_000.0, "same, 2 engines at 77,000 lb SLS each (PW 4077, RR 877, GE 90-77B)", Unverified),
-            publ(Q::Fuel, 201_500.0, "Nicolai Vol. 2 Table CS3.3, max fuel weight, 777-200, p. 611 (tank capacity; the OCR-like digits '201 ,500' are read as 201,500)", Unverified),
+            publ(Q::Mtow, 545_000.0, B777_SPEC, Book),
+            publ(Q::Oew, 307_000.0, "same, Empty weight (also Table CS3.3, p. 611)", Book),
+            publ(Q::WingArea, 4_598.0, "derived, not printed: span 200 ft (Table CS3.1) squared over aspect ratio 8.7 (text of Case Study 3, p. 608)", Book),
+            publ(Q::Thrust, 154_000.0, "same, 2 engines at 77,000 lb SLS each (PW 4077, RR 877, GE 90-77B)", Book),
+            publ(Q::Fuel, 201_500.0, "Nicolai Vol. 2 Table CS3.3, max fuel weight, 777-200, p. 611 (tank capacity; the OCR-like digits '201 ,500' are read as 201,500)", Book),
         ],
         not_compared: &[],
     },
@@ -339,21 +340,21 @@ pub const CASES: &[Case] = &[
         note: "Simple weight closure (class_trainer defaults). The Raymer Table 3.1 jet-trainer empty weight was tried first and finds no takeoff weight with a payload left at the 1160 nmi ferry range, so the benchmark uses the class closure. The requirements are the USAF Next Generation Trainer RFP column of Table CS8.1. The book gives no wing area or thrust for the T-46A, so only weights and fuel are compared. Payload is derived from the published weights (MTOW less empty weight less fuel), as in the Cessna 172S case.",
         weight_area_tol: TOL_WEIGHT_AREA,
         requirements: &[
-            req("Payload", "503 lb (two crew), derived: 7262 - 5562 - 1197 lb", "derived from Table CS8.1 figures below", Unverified),
-            req("Range", "1160 nmi ferry range, plus 30 min reserve", "Nicolai Vol. 2 Table CS8.1, p. 836 (the ferry range of the T-46A, not an RFP item; reserve is an assumption)", Unverified),
-            req("Critical field length", "5000 ft (used as the takeoff roll)", "Table CS8.1 RFP column, p. 836; a balanced field length is longer than a ground roll, so the constraint is easier than the RFP", Unverified),
-            req("Normal landing distance", "5000 ft (used as the landing roll)", "Table CS8.1 RFP column, p. 836", Unverified),
-            req("Approach speed", "100 KIAS (RFP 90 to 100), stall 77 kt at 1.3", "Table CS8.1 RFP column, p. 836; 1.3 factor assumed", Unverified),
-            req("Cruise speed", "300 KTAS at 25000 ft (Mach 0.50), cruise at 35000 ft", "Table CS8.1 RFP column, p. 836", Unverified),
-            req("Rate of climb", "2000 ft/min at 25000 ft", "Table CS8.1 RFP column, p. 836", Unverified),
-            req("Sustained load factor", "2.5 g at 25000 ft", "Table CS8.1 RFP column, p. 836", Unverified),
-            req("Not modelled", "engine-out takeoff climb gradient 3.5 percent and go-around gradient 2.0 percent", "Table CS8.1 RFP column; the constraint model has no engine count", Unverified),
+            req("Payload", "503 lb (two crew), derived: 7262 - 5562 - 1197 lb", "derived from Table CS8.1 figures below", Book),
+            req("Range", "1160 nmi ferry range, plus 30 min reserve", "Nicolai Vol. 2 Table CS8.1, p. 836 (the ferry range of the T-46A, not an RFP item; reserve is an assumption)", Book),
+            req("Critical field length", "5000 ft (used as the takeoff roll)", "Table CS8.1 RFP column, p. 836; a balanced field length is longer than a ground roll, so the constraint is easier than the RFP", Book),
+            req("Normal landing distance", "5000 ft (used as the landing roll)", "Table CS8.1 RFP column, p. 836", Book),
+            req("Approach speed", "100 KIAS (RFP 90 to 100), stall 77 kt at 1.3", "Table CS8.1 RFP column, p. 836; 1.3 factor assumed", Book),
+            req("Cruise speed", "300 KTAS at 25000 ft (Mach 0.50), cruise at 35000 ft", "Table CS8.1 RFP column, p. 836", Book),
+            req("Rate of climb", "2000 ft/min at 25000 ft", "Table CS8.1 RFP column, p. 836", Book),
+            req("Sustained load factor", "2.5 g at 25000 ft", "Table CS8.1 RFP column, p. 836", Book),
+            req("Not modelled", "engine-out takeoff climb gradient 3.5 percent and go-around gradient 2.0 percent", "Table CS8.1 RFP column; the constraint model has no engine count", Assumed),
         ],
         known_misses: &[Q::Mtow, Q::Oew],
         published: &[
-            publ(Q::Mtow, 7_262.0, T46_SRC, Unverified),
-            publ(Q::Oew, 5_562.0, "same, Empty weight (also Figure CS8.1, p. 834)", Unverified),
-            publ(Q::Fuel, 1_197.0, "same, Fuel (Figure CS8.1 prints 1,200 lb)", Unverified),
+            publ(Q::Mtow, 7_262.0, T46_SRC, Book),
+            publ(Q::Oew, 5_562.0, "same, Empty weight (also Figure CS8.1, p. 834)", Book),
+            publ(Q::Fuel, 1_197.0, "same, Fuel (Figure CS8.1 prints 1,200 lb)", Book),
         ],
         not_compared: &[
             ("Wing area", "not printed in the project library for the T-46A"),
@@ -372,7 +373,7 @@ pub const CASES: &[Case] = &[
             req("Maximum speed", "240 KTAS", MQ9_GA, Web),
             req("Ceiling", "50000 ft", MQ9_GA, Web),
             req("Takeoff and landing", "5000 ft runway", "Wikipedia, General Atomics MQ-9 Reaper, runway length, citing the Air Force (fetched 2026-12-14 stored copy)", Web),
-            req("Ceiling weight", "0.65 W0", "assumption: end-of-mission weight", Unverified),
+            req("Ceiling weight", "0.65 W0", "assumption: end-of-mission weight", Assumed),
         ],
         known_misses: &[Q::Power],
         published: &[
@@ -391,7 +392,7 @@ pub const CASES: &[Case] = &[
         weight_area_tol: TOL_WEIGHT_AREA,
         requirements: &[
             req("Range", "1765 nmi with 4 passengers, 45 min reserve (the 1850 nmi maximum is flown with almost no payload)", PC12_JTF, Web),
-            req("Cruise for the range", "250 kt at 25000 ft", "assumption: the document prints only the 290 KTAS maximum cruise, not the range-cruise speed", Unverified),
+            req("Cruise for the range", "250 kt at 25000 ft", "assumption: the document prints only the 290 KTAS maximum cruise, not the range-cruise speed", Assumed),
             req("Takeoff", "2485 ft over a 50 ft obstacle", PC12_JTF, Web),
             req("Stall speed", "67 KIAS, landing configuration, 0.95 W0", "speed from the same table; 0.95 W0 (maximum landing weight) is an assumption", Web),
             req("Rate of climb", "1920 ft/min at sea level", PC12_JTF, Web),
