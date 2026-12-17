@@ -18,12 +18,13 @@ use std::sync::mpsc;
 use web_time::Instant;
 
 const OPTIMIZERS: [&str; 3] = ["SLSQP", "COBYLA", "trust-constr"];
-const OBJECTIVES: [(&str, &str); 5] = [
+const OBJECTIVES: [(&str, &str); 6] = [
     ("takeoff_weight", "takeoff weight"),
     ("empty_weight", "empty weight"),
     ("fuel_weight", "fuel weight"),
     ("wing_area", "wing area"),
     ("installed", "installed thrust / power"),
+    ("cost", "program cost per aircraft"),
 ];
 /// (path, label, lower, upper) presets for a one-parameter study (values in SI).
 const PARAM_PRESETS: [(&str, &str, f64, f64); 4] = [
@@ -74,6 +75,9 @@ pub struct State {
     /// 0 = OpenMDAO (Python), 1 = native Rust optimizer (falls back to Python when it cannot run the problem).
     engine_mode: usize,
     objective: usize,
+    /// Blend several objectives into one weighted sum (each divided by its starting value).
+    blend: bool,
+    blend_weights: [f64; OBJECTIVES.len()],
     multistart: u32,
     tol_exp: f64,
     maxiter: u32,
@@ -138,6 +142,8 @@ impl Default for State {
             optimizer: 0,
             engine_mode: usize::from(crate::plat::native_only()),
             objective: 0,
+            blend: false,
+            blend_weights: [0.0; OBJECTIVES.len()],
             multistart: 0,
             tol_exp: -10.0,
             maxiter: 300,
@@ -187,12 +193,29 @@ impl State {
         }
     }
 
+    /// A single objective name, or a `{name: weight}` table when blending is on and at least one
+    /// weight is positive.
+    fn objective_json(&self) -> Value {
+        if self.blend {
+            let m: serde_json::Map<String, Value> = OBJECTIVES
+                .iter()
+                .zip(self.blend_weights)
+                .filter(|(_, w)| *w > 0.0)
+                .map(|((k, _), w)| ((*k).to_string(), json!(w)))
+                .collect();
+            if !m.is_empty() {
+                return Value::Object(m);
+            }
+        }
+        json!(OBJECTIVES[self.objective].0)
+    }
+
     /// The `[mdo]` options object sent to the engine (only keys the engine knows).
     fn options_json(&self) -> Value {
         let mut o = json!({
             "engine": if self.engine_mode == 1 { "native" } else { "python" },
             "optimizer": OPTIMIZERS[self.optimizer],
-            "objective": OBJECTIVES[self.objective].0,
+            "objective": self.objective_json(),
             "tol": 10f64.powf(self.tol_exp),
             "maxiter": self.maxiter,
             "multistart": self.multistart,
@@ -379,11 +402,16 @@ fn objective_dim(name: &str) -> Option<Dim> {
     match name {
         "takeoff_weight" | "empty_weight" | "fuel_weight" => Some(Dim::Mass),
         "wing_area" => Some(Dim::Area),
+        "cost" => None,
         _ => None,
     }
 }
 
 fn fmt_objective(name: &str, si: f64, units: UnitSystem, axis_label: &str) -> String {
+    if name == "cost" {
+        // USD per aircraft (Raymer DAPCA IV, escalated); money has no unit system.
+        return format!("${:.2} M", si / 1.0e6);
+    }
     if let Some(d) = objective_dim(name) {
         return units.fmt(d, si);
     }
@@ -577,6 +605,22 @@ fn options_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             }
         });
         ui.end_row();
+        ui.label("Blend objectives");
+        ui.checkbox(&mut state.blend, "weighted sum")
+            .on_hover_text("Minimise a weighted sum of several objectives, each divided by its value at the starting design so the weights are comparable. Weights of 0 leave an objective out. With a blend, result tables show the first objective of the blend.");
+        ui.end_row();
+        if state.blend {
+            for (i, (_, l)) in OBJECTIVES.iter().enumerate() {
+                ui.label(format!("  weight: {l}"));
+                ui.add(egui::DragValue::new(&mut state.blend_weights[i]).range(0.0..=100.0).speed(0.05).fixed_decimals(2));
+                ui.end_row();
+            }
+            if state.blend_weights.iter().all(|w| *w <= 0.0) {
+                ui.label("");
+                ui.colored_label(AMBER, "Set at least one weight above 0; until then the single objective above is used.");
+                ui.end_row();
+            }
+        }
         ui.label("Multistart");
         ui.add(egui::DragValue::new(&mut state.multistart).range(0..=256).suffix(" starts")).on_hover_text("Latin-hypercube starting points; 0 = single start. Runs in a process pool.");
         ui.end_row();
@@ -1156,6 +1200,7 @@ fn pareto_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
         let disp = |k: &str, v: f64| -> f64 {
             match objective_dim(k) {
                 Some(d) => u.show(d, v).0,
+                None if k == "cost" => v / 1.0e6,
                 None if axis.starts_with('T') => u.show(Dim::Force, v).0,
                 None => v / 1000.0,
             }
@@ -1458,5 +1503,35 @@ mod tests {
         assert!(!s.running && matches!(s.result, Some(Err(_))));
         s.cancel();
         assert_eq!(s.generation, 3);
+    }
+}
+
+#[cfg(test)]
+mod blend_tests {
+    use super::*;
+
+    #[test]
+    fn single_objective_by_default_and_blend_when_weighted() {
+        let mut s = State {
+            objective: 5,
+            ..State::default()
+        };
+        assert_eq!(s.objective_json(), json!("cost"));
+        s.blend = true;
+        assert_eq!(s.objective_json(), json!("cost"), "no weights falls back");
+        s.blend_weights[0] = 1.0;
+        s.blend_weights[5] = 0.5;
+        assert_eq!(
+            s.objective_json(),
+            json!({"takeoff_weight": 1.0, "cost": 0.5})
+        );
+    }
+
+    #[test]
+    fn cost_is_shown_in_millions_of_dollars() {
+        assert_eq!(
+            fmt_objective("cost", 45.5e6, UnitSystem::Imperial, "T/W"),
+            "$45.50 M"
+        );
     }
 }
