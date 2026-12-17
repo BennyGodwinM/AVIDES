@@ -461,10 +461,9 @@ impl State {
             )?);
         }
         if id == ToolId::Flowunsteady {
-            m.flowunsteady = Some(acd_oml::export::flowunsteady::project_flowu_case(
-                ctx.project,
-                sol,
-            )?);
+            let mut case = acd_oml::export::flowunsteady::project_flowu_case(ctx.project, sol)?;
+            case.transition = self.settings.inputs.flowunsteady_transition;
+            m.flowunsteady = Some(case);
         }
         Ok(m)
     }

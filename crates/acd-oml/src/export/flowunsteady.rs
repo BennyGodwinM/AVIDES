@@ -114,6 +114,7 @@ pub fn flowu_case(
         twist_root_deg: tw0,
         twist_tip_deg: tw1,
         rotors,
+        transition: false,
         notes,
     })
 }
