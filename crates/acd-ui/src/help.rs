@@ -479,6 +479,8 @@ fn show_tour(ctx: &egui::Context, state: &mut State) {
                         next = Some(step - 1);
                     }
                     if ui.button("Skip").clicked() {
+                        // A first-run tour is shown once: skipping it counts. The Guide reopens it.
+                        state.tour_dont_show = true;
                         close = true;
                     }
                 });

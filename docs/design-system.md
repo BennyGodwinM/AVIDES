@@ -40,3 +40,9 @@ Selectable under **Aa**: Graphite (default OLED black and grey), Instrument (coc
 - Engineering notation: `acd_core::symbols` (from the reports work) is the single table of symbols: a key, TeX-style markup and metadata, rendered by the UI and every report format. The UI rewrites ASCII labels such as `CD0` or `CLmax` into subscripted notation automatically (`notation::label`); add new symbols to the table, never per tab.
 - Controls (`controls.rs`): Nuxt UI-style outline buttons with a hairline ring, soft pill badges, pill tab selection, 2 px accent focus ring; text and number inputs use the underline style (`controls::underlined`, switchable to Filled or Outlined under Aa).
 - A live component gallery is under Aa, Component gallery.
+
+## Inspector
+
+On the live tabs a right-hand panel explains the slider under the pointer: symbol, name, value, unit, range, a plain-language help summary with typical values and the source. Hide or show it from the command palette ("Show or hide inspector").
+
+The inspector is hidden on touch devices and in windows narrower than 1100 px, where it would squeeze the page.

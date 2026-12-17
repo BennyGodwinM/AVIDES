@@ -1,0 +1,1 @@
+Quick tour: it now appears once. Skip counts as dismissing it, and in the browser the choice is remembered (it used to show on every load). Step 1 now points to Project > New from class instead of a left panel.
