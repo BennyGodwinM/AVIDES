@@ -8,6 +8,10 @@ source_defaults:
   - [172, 215, "Benny's queued asks 2026-12-12 9:43-9:51 PM PT"]
   - [216, 9999, "Derived need"]
 
+overrides:
+  489:
+    why_removed: "Closed as a duplicate: the negative zero-lift drag finding was handled in PR 480 (issue comment, 2026-12-17)."
+
 consumers:
   - name: ALDER
     role: "Unknown as of 2026-12-13 (Benny's other tool). Role to be filled in when Benny answers."
@@ -172,10 +176,10 @@ contracts:
     source: "Benny 2026-12-10 (Windows only), 2026-12-12 9:33 PM PT (Mac), 2026-12-12 evening (browser, iPad)"
     status: in progress
     priority: P2
-    milestone: "v0.8.0"
-    issues: []
+    milestone: "v1.0.0 (Windows and browser); Mac and iPad in v1.1.0 Mac and iPad (2027-03-30)"
+    issues: [462, 463]
     prs: [131, 133, 140, 143, 156, 252]
-    why: "Windows only was the first decision; Benny later asked for Mac native and an iPad option. Mac signing, TestFlight and hands-on tests wait until Benny has a Mac in January; the iPad needs an Apple Developer account (not bought)."
+    why: "Windows and the browser version ship in v1.0. Mac native and iPad were moved to v1.1.0 on 2026-12-17 (Benny) because they need a Mac, an Apple Developer account and TestFlight, none available before January. Windows only was the first decision; Benny later asked for Mac native and an iPad option. Mac signing, TestFlight and hands-on tests wait until Benny has a Mac in January; the iPad needs an Apple Developer account (not bought)."
   - id: CON-007
     title: Military specs first, FAR/CS 23/25 later
     area: specs
@@ -258,4 +262,6 @@ changelog:
   - {date: "2026-12-12", id: CON-009, change: "SYNAPSE rejected, AVIDES chosen", why: "Name clashes."}
   - {date: "2026-12-13", id: IF-002, change: "Versioned JSON Schemas added (avides-solution/1, avides-mdo/1)", why: "Benny asked for contracts consuming tools can rely on; schemas make the output shape explicit and testable."}
   - {date: "2026-12-16", id: IF-004, change: "CLI subcommand list expanded (surrogate, trades, uncertainty, structures, aeroelastics, decisions, benchmark, snapshot/diff/sync, fleet, oml, airfoil, analyze and more)", why: "Features merged since 2026-12-13; consumers should discover commands with `acd --help` and treat new ones as experimental until documented in docs/reference/cli.md."}
+  - {date: "2026-12-17", id: CON-006, change: "Mac native and iPad moved from v1.0 to v1.1.0 (due 2027-03-30); v1.0 is Windows plus browser", why: "Benny's decision 2026-12-17: needs Mac hardware, Apple Developer signing and TestFlight, unavailable before January."}
+  - {date: "2026-12-17", id: REQ-489, change: "Dropped (closed not planned)", why: "Duplicate of work done in PR 480."}
   - {date: "2026-12-13", id: CON-014, change: "Added; first as a requirements tracker, then redefined as interface contracts for ALDER and ORION", why: "Benny's correction at 00:02 PT."}
