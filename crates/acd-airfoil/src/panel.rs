@@ -166,6 +166,22 @@ impl PanelSolution {
         }
     }
 
+    /// Pressure coefficient on each surface at `alpha`, as `(x, cp)` pairs from the leading edge to
+    /// the trailing edge: `(upper, lower)`. Values are at panel midpoints; the surfaces are split
+    /// at the panel whose midpoint is furthest forward (Selig order runs over the upper surface
+    /// first).
+    #[allow(clippy::type_complexity)]
+    pub fn cp_surfaces(&self, alpha_deg: f64) -> (Vec<(f64, f64)>, Vec<(f64, f64)>) {
+        let cp = self.cp(alpha_deg);
+        let le = (0..cp.len())
+            .min_by(|&a, &b| self.mid[a][0].partial_cmp(&self.mid[b][0]).unwrap())
+            .unwrap_or(0);
+        let mut upper: Vec<(f64, f64)> = (0..le).map(|i| (self.mid[i][0], cp[i])).collect();
+        upper.reverse();
+        let lower: Vec<(f64, f64)> = (le..cp.len()).map(|i| (self.mid[i][0], cp[i])).collect();
+        (upper, lower)
+    }
+
     /// Pressure-integrated lift, used as a cross-check of the circulation lift.
     pub fn cl_pressure(&self, alpha_deg: f64) -> f64 {
         let a = alpha_deg.to_radians();
