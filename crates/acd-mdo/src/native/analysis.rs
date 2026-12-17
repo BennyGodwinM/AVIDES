@@ -221,9 +221,83 @@ fn parameters(p: &Project) -> Vec<(String, f64)> {
             walk(c, sec, &mut out);
         }
     }
-    out.into_iter()
+    let mut out: Vec<(String, f64)> = out
+        .into_iter()
         .map(|(k, x)| (k.trim_start_matches('.').to_string(), x))
-        .collect()
+        .collect();
+    // Values the OpenMDAO engine also exposes although the project file leaves them unset: the
+    // resolved layout factors, landing-roll options at their defaults, and the geometry table.
+    let mut extra: Vec<String> = [
+        "cd0_factor",
+        "k1_factor",
+        "cl_max_clean_factor",
+        "cl_max_takeoff_factor",
+        "cl_max_landing_factor",
+        "delta_cd0",
+        "fixed_fraction_factor",
+        "wing_mass_factor",
+        "empty_weight_factor",
+    ]
+    .iter()
+    .map(|k| format!("layout.{k}"))
+    .collect();
+    // Lift + cruise derives the fraction from hover power; the other systems hold a number.
+    if v["layout"]["lift_system"] != "lift_plus_cruise" {
+        extra.push("layout.lift_system_fraction".into());
+    }
+    if let Some(cs) = v.get("constraints").and_then(Value::as_array) {
+        for (i, c) in cs.iter().enumerate() {
+            let keys: &[&str] = match c["type"].as_str() {
+                Some("takeoff_roll") => &[
+                    "altitude",
+                    "beta",
+                    "cdr",
+                    "liftoff_speed_factor",
+                    "mu",
+                    "rotation_time",
+                ],
+                Some("landing_roll") => &[
+                    "altitude",
+                    "beta",
+                    "cdr",
+                    "touchdown_speed_factor",
+                    "decel_g",
+                    "free_roll_time",
+                    "braking_mu",
+                    "reverse_thrust",
+                    "chute_cd",
+                ],
+                Some("hover_floor") => &["beta", "cdr"],
+                _ => &[],
+            };
+            extra.extend(keys.iter().map(|k| format!("constraints.{i}.{k}")));
+        }
+    }
+    extra.extend(["weight_model.a", "weight_model.b", "weight_model.c"].map(String::from));
+    if v["mdo"].get("geometry").is_some() {
+        for k in [
+            "aspect_ratio",
+            "sweep",
+            "thickness",
+            "wing_cd0_share",
+            "kappa",
+            "ar_exponent",
+            "xcm",
+        ] {
+            extra.push(format!("geometry.{k}"));
+        }
+    }
+    out.retain(|(k, _)| k != "layout.stol_distance");
+    let mut base = v.clone();
+    for path in extra {
+        if out.iter().any(|(k, _)| *k == path) {
+            continue;
+        }
+        if let Some(x) = super::param_start(&mut base, p, &path) {
+            out.push((path, x));
+        }
+    }
+    out
 }
 
 fn label(p: &Project, path: &str) -> String {

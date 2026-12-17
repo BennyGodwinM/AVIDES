@@ -695,7 +695,7 @@ fn param_dim(path: &str) -> Option<acd_core::units::Dim> {
 /// one of the derived values the OpenMDAO engine also exposes: the resolved layout factors
 /// (`layout.cd0_factor`, ..., `layout.lift_system_fraction`) and the Mattingly landing-roll
 /// fields a constraint leaves at their defaults.
-fn param_start(base: &mut Value, p: &Project, path: &str) -> Option<f64> {
+pub(super) fn param_start(base: &mut Value, p: &Project, path: &str) -> Option<f64> {
     if let Some(x) = json_slot(base, &dv_slot_path(path)).and_then(|v| v.as_f64()) {
         return Some(x);
     }
@@ -717,25 +717,77 @@ fn param_start(base: &mut Value, p: &Project, path: &str) -> Option<f64> {
         };
     }
     let parts: Vec<&str> = path.split('.').collect();
+    if let ["weight_model", k @ ("a" | "b" | "c")] = parts[..] {
+        // A class preset stands for its table coefficients (the OpenMDAO engine normalises it so).
+        use acd_core::weights::WeightModel;
+        return match (&p.weight_model, k) {
+            (WeightModel::Raymer { class, .. }, "a") => Some(class.coefficients().1),
+            (WeightModel::Raymer { class, .. }, "c") => Some(class.coefficients().2),
+            (WeightModel::Roskam { class, .. }, "a") => Some(class.coefficients().0),
+            (WeightModel::Roskam { class, .. }, "b") => Some(class.coefficients().1),
+            _ => None,
+        };
+    }
     if let ["constraints", i, k] = parts[..] {
         let i: usize = i.parse().ok()?;
-        let landing =
-            base.get("constraints")?.get(i)?.get("type")?.as_str() == Some("landing_roll");
-        if landing {
-            return match k {
-                "free_roll_time" => Some(3.0),
-                "braking_mu" => Some(0.4),
-                "reverse_thrust" | "chute_cd" => Some(0.0),
-                _ => None,
-            };
-        }
+        let ty = base
+            .get("constraints")?
+            .get(i)?
+            .get("type")?
+            .as_str()?
+            .to_string();
+        // Defaults the project file leaves out of a constraint (the serialised form skips them).
+        let d = match (ty.as_str(), k) {
+            ("takeoff_roll" | "landing_roll" | "hover_floor", "beta") => 1.0,
+            ("takeoff_roll" | "landing_roll" | "hover_floor", "cdr") => 0.0,
+            ("takeoff_roll" | "landing_roll", "altitude") => 0.0,
+            ("takeoff_roll", "liftoff_speed_factor") => 1.2,
+            ("takeoff_roll", "mu") => 0.04,
+            ("takeoff_roll", "rotation_time") => 1.0,
+            ("landing_roll", "touchdown_speed_factor") => 1.15,
+            ("landing_roll", "decel_g") => 0.4,
+            ("landing_roll", "free_roll_time") => 3.0,
+            ("landing_roll", "braking_mu") => 0.4,
+            ("landing_roll", "reverse_thrust" | "chute_cd") => 0.0,
+            _ => return None,
+        };
+        return Some(d);
     }
     None
+}
+
+/// Turn a class-preset statistical weight model into its `*_custom` form with the class's table
+/// coefficients, so that `a`, `b` or `c` can be set; custom models pass through.
+fn to_custom_weight_model(v: &mut Value, key: &str) -> Option<()> {
+    use acd_core::weights::{RaymerClass, RoskamClass};
+    let w = v.get_mut("weight_model")?.as_object_mut()?;
+    let kind = w.get("kind")?.as_str()?.to_string();
+    match kind.as_str() {
+        "raymer" => {
+            let class: RaymerClass = serde_json::from_value(w.remove("class")?).ok()?;
+            let (_, a, c) = class.coefficients();
+            w.insert("kind".into(), json!("raymer_custom"));
+            w.insert("a".into(), json!(a));
+            w.insert("c".into(), json!(c));
+        }
+        "roskam" => {
+            let class: RoskamClass = serde_json::from_value(w.remove("class")?).ok()?;
+            let (a, b) = class.coefficients();
+            w.insert("kind".into(), json!("roskam_custom"));
+            w.insert("a".into(), json!(a));
+            w.insert("b".into(), json!(b));
+        }
+        _ => {}
+    }
+    w.contains_key(key).then_some(())
 }
 
 /// Set a numeric parameter in the project JSON, adding the key when the parent is an object that
 /// does not hold it yet (an unset layout override or landing-roll option).
 fn json_set(v: &mut Value, path: &str, x: f64) -> Option<()> {
+    if matches!(path, "weight_model.a" | "weight_model.b" | "weight_model.c") {
+        to_custom_weight_model(v, path.rsplit('.').next()?)?;
+    }
     let (parent, key) = match path.rsplit_once('.') {
         Some((a, b)) => (json_slot(v, a)?, b),
         None => (&mut *v, path),

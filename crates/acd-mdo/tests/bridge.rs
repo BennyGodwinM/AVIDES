@@ -1173,3 +1173,60 @@ fn native_doe_inside_parametric_matches_openmdao() {
         }
     }
 }
+
+/// Post-optimal sensitivities cover the same parameters as OpenMDAO's, including the ones a
+/// project file leaves implicit: resolved layout factors, takeoff and landing-roll defaults and
+/// the statistical weight coefficients; and the elasticities agree.
+#[test]
+fn native_sensitivities_cover_derived_parameters() {
+    if !engine_available() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    for name in [
+        "class_light",
+        "weights_raymer",
+        "weights_roskam",
+        "mdo_geometry_fighter",
+    ] {
+        let p =
+            Project::from_toml(&std::fs::read_to_string(dir.join(format!("{name}.toml"))).unwrap())
+                .unwrap();
+        let sens = |engine: &str| {
+            let opts = serde_json::json!({ "engine": engine, "check_totals": false });
+            let r = run(&p, opts, None, None, None, &EngineConfig::default()).unwrap();
+            assert_eq!(
+                engine == "native",
+                r["engine"] == "native",
+                "{name}: {}",
+                r["native_fallback"]
+            );
+            r["sensitivities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|s| {
+                    (
+                        s["param"].as_str().unwrap().to_string(),
+                        s["elasticity"].as_f64(),
+                    )
+                })
+                .collect::<std::collections::BTreeMap<_, _>>()
+        };
+        let (py, nat) = (sens("python"), sens("native"));
+        let missing: Vec<&String> = py.keys().filter(|k| !nat.contains_key(*k)).collect();
+        assert!(missing.is_empty(), "{name}: native lacks {missing:?}");
+        for (k, e) in &py {
+            let (Some(a), Some(Some(b))) = (e, nat.get(k)) else {
+                continue;
+            };
+            if a.abs() < 1e-3 && b.abs() < 1e-3 {
+                continue;
+            }
+            assert!(
+                (a - b).abs() <= 0.02 * a.abs().max(b.abs()).max(0.05),
+                "{name} {k}: OpenMDAO {a} vs native {b}"
+            );
+        }
+    }
+}

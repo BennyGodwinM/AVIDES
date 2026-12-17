@@ -1,0 +1,1 @@
+Native post-optimal sensitivities now cover resolved layout factors, takeoff and landing-roll defaults, statistical weight coefficients (Raymer a and c, Roskam a and b) and the geometry values, matching the OpenMDAO parameter list and elasticities.
