@@ -64,6 +64,13 @@ jobs:
           test "$n" -eq 6
           if [ "${{ matrix.mode }}" = transition ]; then
             python "$GITHUB_WORKSPACE/tools/ci/flowunsteady_wake_check.py" $d acd-flowunsteady 8 "$last" 3.07
+            python - <<'PY'
+          import csv
+          rows = list(csv.DictReader(open("acd-flowunsteady/acd-flowunsteady-rotors_convergence.csv")))
+          r0, r1 = float(rows[0]["RPM_1"]), float(rows[-1]["RPM_1"])
+          print(f"rotor rpm {r0:.1f} -> {r1:.1f} (ratio {r1 / r0:.3f})")
+          assert abs(r1 / r0 - 0.85) < 0.03, "rpm does not follow the 0.85 cruise ratio"
+          PY
           fi
           echo "non-field outputs:"; ls $d | grep -v -E '\.(h5|xmf|vtk)$' || true
       - uses: actions/upload-artifact@v4
