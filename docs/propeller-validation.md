@@ -96,8 +96,7 @@ sign. Tolerances sit just above the observed errors, they were not tuned.
   GA data set with geometry and a polar was found within this task; NACA TR 640 / TR 530 style
   Hamilton Standard tables would be the next addition. The 10x6 and 14x13 data are model-scale
   (Re << 1e6), so Mach and compressibility paths are not exercised at all.
-- Static thrust (J = 0) is not compared (UIUC static files give CT, CP versus rpm only; the 10x6
-  static CT of about 0.11 could be added but the solver is in the same stalled regime).
+- Static thrust (J = 0) is compared in the section "Static thrust" below (APC Sport 10x6 and 14x13 only).
 - The polar is a generic model, not measured sections. Absolute agreement is therefore a statement
   about the whole model (polar plus BEMT), not about the BEMT alone.
 
@@ -167,3 +166,57 @@ clean XFOIL section (Ncrit 9) has lower drag than a real blade with a finish, a 
 the slipstream. On the APC Sport blades the Clark Y set is worse at J 0.4 to 0.7 (10x6: thrust 21%,
 power 24%) than the NACA 4412 set above, as expected since those blades are much thinner. Use XFOIL
 polars when you know the section, and expect peak efficiency to be optimistic by a few percent.
+
+
+## Static thrust (J = 0), with and without the Du-Selig augmentation
+
+Measured static CT and CP versus rpm of the two APC Sport propellers (UIUC Propeller Data Site,
+Vol. 1, Brandt, Deters, Ananda, Dantsker and Selig; files `apcsp_10x6_static_pg0802.txt`, 16 rpm
+from 2023 to 6489, and `apcsp_14x13_static_jb1048.txt`, 16 rpm from 1502 to 3501) against the
+same blade solved at zero airspeed with the same generic polar as above. Test:
+`static_thrust_with_and_without_augmentation`.
+
+| Propeller | measured CT | AVIDES CT, augmentation on | AVIDES CT, off | measured CP | AVIDES CP, on |
+|---|---|---|---|---|---|
+| APC Sport 10x6 | 0.095 to 0.116 | 0.105 (-9 to +11 percent) | 0.090 (-5 to -22 percent) | 0.049 to 0.055 | 0.039 to 0.040 (-27 to -20 percent) |
+| APC Sport 14x13 | 0.107 to 0.117 | 0.092 to 0.093 (-13 to -21 percent) | 0.064 (-40 to -45 percent) | 0.082 to 0.088 | 0.0445 (-49 to -46 percent) |
+
+What this supports. The rotational augmentation moves static thrust toward the measurements: it is
+closer at 15 of 16 rpm for the 10x6 (not at the lowest rpm, where it is 11 percent high and the
+unaugmented value 5 percent low) and at 16 of 16 for the 14x13, and without it static thrust is 5
+to 45 percent low. This is the only measured evidence for the augmentation at zero airspeed, and it is
+two small model propellers at Reynolds numbers far below 1e6, so it says nothing about a full-size
+propeller. What it does not support: static power is under-predicted by 20 to 50 percent with or
+without the augmentation (the generic polar's drag at these Reynolds numbers is the likely cause,
+not checked), so static power, and therefore static efficiency-like quantities, should not be
+trusted from AVIDES. Static thrust of the larger propeller is still 13 to 21 percent low with the
+augmentation, so the augmented static thrust is the better estimate but not an upper bound.
+
+### Why static power is low, and what was tried
+
+Static power (J = 0) is 20 to 50 percent low with the generic parametric polar. Tried, on the same
+two propellers (test `static_thrust_and_power_with_xfoil_set`, plus sweeps run once and not kept):
+
+- **Reynolds-number-dependent section data.** The static elements run at Re 1e4 to 7e4, below where
+  the generic polar (cd0 0.02 at Re 1e5, exponent -0.3) is meaningful. Using the XFOIL NACA 4412
+  polar set already in the repository (Re 6e4 to 1.2e6, `[airfoil] polar_files`) instead, static
+  power of the 10x6 is 6 to 13 percent low (was 20 to 27) with thrust 3 to 22 percent high, and
+  of the 14x13 27 to 31 percent low (was 46 to 49) with thrust 15 to 25 percent high. With the
+  Clark Y set the figures are similar. Forward-flight agreement with the XFOIL set is unchanged
+  by this (it is the existing `xfoil_polar_set_on_apc_sport` test, within 18 percent).
+- **Raising the parametric drag** (cd0 0.02 to 0.04, Reynolds exponent -0.3 to -0.7): the 10x6
+  static power error falls from -24 to -10 percent but forward-flight efficiency errors grow
+  (up to 13 percent), and the 14x13 static power stays 43 to 47 percent low. Not adopted.
+- **Post-stall drag** (Viterna maximum drag coefficient 1.5 and 2 times): the 14x13 static power
+  error moves only from -29 to -23 percent. **Drag relief of the augmentation switched off:** no
+  visible change. **A Cl cap of 0.25 on the augmentation** (as WISDEM does): thrust gets worse
+  (10x6 -12 percent, 14x13 -33 percent).
+
+Conclusion. For the 10x6 the missing static power is mostly section drag at Reynolds numbers below
+1e5, and the existing XFOIL polar-set path fixes most of it; use `polar_files` for small, slow or
+static propellers. For the 14x13 (13 inch pitch, so the blade is stalled at 15 to 30 degrees over
+most of the span at J = 0) no drag change tried closes the gap, so the remaining 27 to 31 percent
+is a model-form limit of blade-element theory on a stalled blade (separated, three-dimensional
+flow), not a polar choice. The thrust of the augmented solution is then 15 to 25 percent high,
+which means the stalled blade is modelled too efficient. Static power and static figure of merit
+for high-pitch propellers should therefore be read as a lower bound on power.
