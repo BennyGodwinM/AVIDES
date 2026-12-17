@@ -77,4 +77,11 @@ jobs:
             ${{ runner.temp }}/case/acd-flowunsteady/*.csv
             ${{ runner.temp }}/case/acd-flowunsteady/*.png
             ${{ runner.temp }}/case/*.png
+            ${{ runner.temp }}/case/acd-flowunsteady/*Blade1_vlm.0.vtk
+            ${{ runner.temp }}/case/acd-flowunsteady/*Blade1_vlm.8.vtk
+            ${{ runner.temp }}/case/acd-flowunsteady/*Blade2_vlm.8.vtk
+            ${{ runner.temp }}/case/acd-flowunsteady/*Blade1_vlm.48.vtk
+            ${{ runner.temp }}/case/acd-flowunsteady/*Blade2_vlm.48.vtk
+            ${{ runner.temp }}/case/acd-flowunsteady/*pfield.8.h5
+            ${{ runner.temp }}/case/acd-flowunsteady/*pfield.48.h5
           if-no-files-found: ignore
