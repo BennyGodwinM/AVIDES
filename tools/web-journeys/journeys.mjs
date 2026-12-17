@@ -14,7 +14,7 @@ const OUT = arg("out", "web-journeys-out");
 const ENGINE = arg("engine", "chromium");
 fs.mkdirSync(OUT, { recursive: true });
 
-const ONLY = arg("only", "");   // "", "theme", "flows" or "tabs" to run one section
+const ONLY = arg("only", "");   // "", "theme", "flows", "tabs" or "optimizer" to run one section
 const VIEWPORTS = ONLY ? {} : {
   "ipad-portrait": [820, 1180], "ipad-landscape": [1180, 820],
   "ipad-split-half": [507, 1180], "ipad-slide-over": [320, 1180], "desktop": [1440, 900],
@@ -245,6 +245,50 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
       }
       await ctx.close();
     }
+  }
+  // 8. OpenMDAO tab on iPad landscape: the optimizer dropdown offers only SLSQP (the SciPy ones are desktop-only and
+  // disabled), a run finishes with the native optimizer, and each Save button downloads its file.
+  if (!ONLY || ONLY === "optimizer") {
+    console.log("== optimizer tab");
+    const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 1, hasTouch: true, acceptDownloads: true });
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on("pageerror", (e) => errs.push(e.message.split("\n")[0]));
+    page.on("console", (m) => { if (/panicked/.test(m.text())) errs.push(m.text().split("\n").slice(0, 2).join(" ")); });
+    await page.goto(URL_, { waitUntil: "load" }); await page.waitForTimeout(ENGINE === "webkit" ? 20000 : 10000);
+    const tap = async (x, y, w = 800) => { await page.touchscreen.tap(x, y); await page.waitForTimeout(w); };
+    await tap(1080, 5); await tap(620, 742, 900);   // wake the page, skip the tour
+    await tap(590, 30); await page.keyboard.type("openmdao"); await page.waitForTimeout(400);
+    await page.keyboard.press("Enter"); await page.waitForTimeout(1500);
+    const closed = await frameHash(page);
+    await tap(230, 330, 900);                        // the Optimizer dropdown
+    await page.screenshot({ path: `${OUT}/${ENGINE}-optimizer-dropdown.png` });
+    const open = await frameHash(page);
+    if (open === closed) fail("Optimizer dropdown did not open");
+    await tap(230, 435, 700);                        // COBYLA: disabled on the web, must not change the choice
+    await tap(600, 600, 500);
+    await tap(1110, 30, 7000);                       // header Optimize button runs the native optimizer
+    await page.screenshot({ path: `${OUT}/${ENGINE}-optimizer-result.png` });
+    for (const [name, x, y, ext, min] of [["Results (JSON)", 605, 258, "json", 1000], ["Report (HTML)", 756, 258, "html", 3000],
+                                          ["constraints (CSV)", 916, 258, "csv", 100], ["sensitivities (CSV)", 565, 312, "csv", 100]]) {
+      await tap(x, y, 1500);
+      const link = await page.waitForSelector("#rfd-output", { timeout: 15000 }).catch(() => null);
+      if (!link) { fail(`Optimizer Save: ${name} produced no download link`); break; }
+      const dl = page.waitForEvent("download", { timeout: 10000 }).catch(() => null);
+      await link.click();
+      const d = await dl;
+      if (!d) fail(`Optimizer Save: ${name} link did not download`);
+      else {
+        const size = fs.statSync(await d.path()).size;
+        if (!d.suggestedFilename().endsWith("." + ext)) fail(`Optimizer Save: ${name} file is ${d.suggestedFilename()}`);
+        if (size < min) fail(`Optimizer Save: ${name} is only ${size} bytes`);
+      }
+      await page.click("#rfd-card .rfd-button >> nth=0").catch(() => {});
+      await page.waitForTimeout(500);
+      if (errs.length) { fail(`Optimizer Save: ${name}: ${errs[0]}`); break; }
+    }
+    if (errs.length && !fails.some((f) => f.includes(errs[0]))) fail(`optimizer tab: ${errs[0]}`);
+    await ctx.close();
   }
   await browser.close();
   console.log(fails.length ? `${fails.length} FAILED` : "ALL JOURNEYS OK");
