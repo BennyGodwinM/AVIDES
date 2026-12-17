@@ -88,3 +88,34 @@ fn mq9_power_and_weight_are_set_by_the_ceiling_requirement() {
         "{p45} {p50} {w45} {w50}"
     );
 }
+
+#[test]
+fn no_figure_is_recalled_from_memory() {
+    // Every requirement and published figure is a book/web citation, a labelled assumption or a
+    // flagged unverified figure with no pretended source. "(recalled)" is not a citation.
+    for c in CASES {
+        let srcs = c
+            .requirements
+            .iter()
+            .map(|r| r.source)
+            .chain(c.published.iter().map(|p| p.source));
+        for s in srcs {
+            assert!(!s.contains("recalled"), "{}: {s}", c.id);
+        }
+        let unverified = c
+            .requirements
+            .iter()
+            .filter(|r| r.status == acd_validation::benchmark::Status::Unverified)
+            .count()
+            + c.published
+                .iter()
+                .filter(|p| p.status == acd_validation::benchmark::Status::Unverified)
+                .count();
+        // The only figure left without a public source is the 737 landing stall speed.
+        assert!(
+            unverified == 0 || c.id.starts_with("b737"),
+            "{}: {unverified} unverified",
+            c.id
+        );
+    }
+}

@@ -26,7 +26,7 @@ kind = "high_bypass"        # Mattingly Eq. (2.52)
 throttle_ratio = 1.07
 
 [masses]
-payload = "15063 kg"        # 162 x (175 + 30) lb, Roskam Part I Table 2.18
+payload = "14878 kg"        # 160 x (175 + 30) lb: 160 two-class seats (Boeing ACAP), Roskam Part I Table 2.18
 fixed_fraction = 0.30       # class default
 wing_mass_per_area = 40.0   # class default kg/m2
 engine_specific = 5.5       # class default installed engine T/W
@@ -45,7 +45,7 @@ fraction = 0.980            # Roskam Table 2.1
 [[mission]]
 type = "cruise"
 name = "Cruise"
-range = "2935 nmi"
+range = "2800 nmi"
 altitude = "35000 ft"
 mach = 0.785
 sfc = "0.5 1/h"            # Raymer Table 3.3 high-bypass turbofan, cruise
@@ -82,7 +82,7 @@ type = "stall"
 configuration = "landing"
 altitude = "0 ft"
 speed = "108 kt"
-beta = 0.84
+beta = 0.827
 
 [[constraints]]
 name = "Cruise M0.785 at 35 kft"
