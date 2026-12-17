@@ -2149,6 +2149,28 @@ impl eframe::App for App {
                 self.dirty = true;
             }
         }
+        if let Some((class, prog)) = self.requirements.take_pending() {
+            self.versions.auto_snapshot(
+                &self.project,
+                self.units,
+                &self.path_text,
+                acd_versions::AutoReason::BulkEdit,
+            );
+            let mut q = self.project.clone();
+            self.status = match acd_core::requirements::apply_program(&mut q, &class, &prog) {
+                Ok(a) => {
+                    self.project = q;
+                    self.dirty = true;
+                    a.warning.unwrap_or_else(|| {
+                        format!(
+                            "Added {} program case(s) for {class}; see Editor, Constraints.",
+                            a.added.len()
+                        )
+                    })
+                }
+                Err(e) => e.to_string(),
+            };
+        }
         if let Some(oml) = oml_apply {
             self.project.oml = oml;
             self.dirty = true;

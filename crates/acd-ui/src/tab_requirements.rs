@@ -18,6 +18,7 @@ enum View {
     Requirements,
     Definitions,
     Profiles,
+    Program,
     Typical,
     Sources,
 }
@@ -32,6 +33,90 @@ enum Chip {
     Basis(&'static str),
 }
 
+/// Editable program magnitudes (feet, Mach) with a switch for each optional case.
+#[derive(Clone)]
+struct ProgForm {
+    takeoff: bool,
+    takeoff_ft: f64,
+    field_ft: f64,
+    hot_day: bool,
+    landing: bool,
+    landing_ft: f64,
+    landing_beta: f64,
+    antiskid: bool,
+    service: bool,
+    service_pt: [f64; 2],
+    cruise: bool,
+    cruise_pt: [f64; 2],
+    combat: bool,
+    combat_pt: [f64; 2],
+    vmax: bool,
+    vmax_pt: [f64; 2],
+    turn: bool,
+    turn_pt: [f64; 2],
+    turn_n: f64,
+}
+
+impl Default for ProgForm {
+    fn default() -> Self {
+        ProgForm {
+            takeoff: true,
+            takeoff_ft: 2000.0,
+            field_ft: 0.0,
+            hot_day: false,
+            landing: true,
+            landing_ft: 1800.0,
+            landing_beta: 0.8,
+            antiskid: true,
+            service: true,
+            service_pt: [50000.0, 0.9],
+            cruise: false,
+            cruise_pt: [35000.0, 0.85],
+            combat: false,
+            combat_pt: [30000.0, 0.9],
+            vmax: true,
+            vmax_pt: [36000.0, 1.6],
+            turn: true,
+            turn_pt: [15000.0, 0.9],
+            turn_n: 4.0,
+        }
+    }
+}
+
+impl ProgForm {
+    fn program(&self) -> acd_core::requirements::Program {
+        use acd_core::requirements::{Point, Program};
+        let pt = |on: bool, v: [f64; 2]| {
+            on.then_some(Point {
+                altitude_ft: v[0],
+                mach: v[1],
+            })
+        };
+        Program {
+            takeoff_distance_ft: self.takeoff.then_some(self.takeoff_ft),
+            field_elevation_ft: self.field_ft,
+            hot_day: self.hot_day,
+            landing_roll_ft: self.landing.then_some(self.landing_ft),
+            landing_beta: self.landing.then_some(self.landing_beta),
+            antiskid: self.antiskid,
+            service_ceiling: pt(self.service, self.service_pt),
+            cruise_ceiling: pt(self.cruise, self.cruise_pt),
+            combat_ceiling: pt(self.combat, self.combat_pt),
+            max_speed: pt(self.vmax, self.vmax_pt),
+            sustained_turn: self
+                .turn
+                .then(|| (pt(true, self.turn_pt).unwrap(), self.turn_n)),
+        }
+    }
+}
+
+impl State {
+    /// The program-case set to add to the project, if the user pressed the button.
+    pub fn take_pending(&mut self) -> Option<(String, acd_core::requirements::Program)> {
+        self.pending.take()
+    }
+}
+
 pub struct State {
     chip: Chip,
     /// List the tightest margin first.
@@ -41,6 +126,9 @@ pub struct State {
     class: String,
     filter: String,
     view: View,
+    form: ProgForm,
+    /// A program-case set the user asked to add to the project; the app takes it after drawing.
+    pending: Option<(String, acd_core::requirements::Program)>,
 }
 
 impl Default for State {
@@ -57,6 +145,8 @@ impl Default for State {
             class: "fighter".into(),
             filter: String::new(),
             view: View::Compliance,
+            form: ProgForm::default(),
+            pending: None,
         }
     }
 }
@@ -333,6 +423,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Option<String> {
             (View::Requirements, "Requirements"),
             (View::Definitions, "Definitions"),
             (View::Profiles, "Mission profiles"),
+            (View::Program, "Program cases"),
             (View::Typical, "Typical values"),
             (View::Sources, "Sources"),
         ] {
@@ -474,6 +565,119 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Option<String> {
                 }
                 if shown == 0 {
                     ui.label("No mission profiles for this class (or nothing matches the filter).");
+                }
+            }
+            View::Program => {
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(
+                            "The specification fixes how each case is defined (50 ft obstacle, 1.10 Vs liftoff, rate of climb at the ceilings, braking friction). You supply the magnitudes. Switch a case on, enter its numbers and add the cases to the project; a case with the same name is replaced.",
+                        )
+                        .weak(),
+                    )
+                    .wrap(),
+                );
+                ui.add_space(6.0);
+                let f = &mut state.form;
+                let row = |ui: &mut egui::Ui, on: &mut bool, label: &str| {
+                    ui.horizontal(|ui| {
+                        crate::controls::switch(ui, on);
+                        ui.label(RichText::new(label).strong());
+                    });
+                };
+                crate::theme::card_frame(ctx.egui).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    row(ui, &mut f.takeoff, "Takeoff over a 50 ft obstacle");
+                    if f.takeoff {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label("Total distance");
+                            crate::controls::num_field(ui, &mut f.takeoff_ft, "ft", 100.0..=30000.0);
+                            ui.label("Field elevation");
+                            crate::controls::num_field(ui, &mut f.field_ft, "ft", -1000.0..=15000.0);
+                            ui.label("Also hot day");
+                            crate::controls::switch(ui, &mut f.hot_day);
+                        });
+                    }
+                    ui.add_space(4.0);
+                    row(ui, &mut f.landing, "Landing ground roll");
+                    if f.landing {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label("Roll");
+                            crate::controls::num_field(ui, &mut f.landing_ft, "ft", 100.0..=30000.0);
+                            ui.label("Landing weight / takeoff weight");
+                            crate::controls::num_field(ui, &mut f.landing_beta, "", 0.3..=1.0);
+                            ui.label("Anti-skid brakes");
+                            crate::controls::switch(ui, &mut f.antiskid);
+                        });
+                    }
+                    for (on, pt, label) in [
+                        (&mut f.service, &mut f.service_pt, "Service ceiling"),
+                        (&mut f.cruise, &mut f.cruise_pt, "Cruise ceiling"),
+                        (&mut f.combat, &mut f.combat_pt, "Combat ceiling"),
+                        (&mut f.vmax, &mut f.vmax_pt, "Maximum speed"),
+                    ] {
+                        ui.add_space(4.0);
+                        row(ui, on, label);
+                        if *on {
+                            ui.horizontal_wrapped(|ui| {
+                                ui.label("Altitude");
+                                crate::controls::num_field(ui, &mut pt[0], "ft", 0.0..=100000.0);
+                                ui.label("Mach");
+                                crate::controls::num_field(ui, &mut pt[1], "", 0.05..=5.0);
+                            });
+                        }
+                    }
+                    ui.add_space(4.0);
+                    row(ui, &mut f.turn, "Sustained turn");
+                    if f.turn {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label("Altitude");
+                            crate::controls::num_field(ui, &mut f.turn_pt[0], "ft", 0.0..=100000.0);
+                            ui.label("Mach");
+                            crate::controls::num_field(ui, &mut f.turn_pt[1], "", 0.05..=5.0);
+                            ui.label("Load factor");
+                            crate::controls::num_field(ui, &mut f.turn_n, "g", 1.0..=12.0);
+                        });
+                    }
+                });
+                ui.add_space(6.0);
+                let prog = f.program();
+                match lib.constraints_for(&state.class, &prog) {
+                    Ok(text) => {
+                        let names: Vec<&str> = text
+                            .lines()
+                            .filter_map(|l| l.strip_prefix("name = \""))
+                            .map(|l| l.trim_end_matches('"'))
+                            .collect();
+                        ui.label(
+                            RichText::new(format!(
+                                "{} case(s) for {}:",
+                                names.len(),
+                                state.class
+                            ))
+                            .strong(),
+                        );
+                        for n in &names {
+                            ui.label(RichText::new(format!("\u{2022} {n}")).small());
+                        }
+                        if names.is_empty() {
+                            ui.label(
+                                RichText::new("This class has no requirement for the cases switched on.")
+                                    .weak(),
+                            );
+                        } else if crate::controls::button(
+                            ui,
+                            "Add cases to the project",
+                            crate::controls::Kind::Primary,
+                        )
+                        .clicked()
+                        {
+                            state.pending = Some((state.class.clone(), prog));
+                        }
+                    }
+                    Err(e) => {
+                        ui.label(RichText::new(e.to_string()).color(Color32::from_rgb(225, 87, 89)));
+                    }
                 }
             }
             View::Typical => {
