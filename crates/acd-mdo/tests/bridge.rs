@@ -817,3 +817,62 @@ fn native_refuses_geometry_with_structures_outside_mattingly() {
         r["native_fallback"]
     );
 }
+
+/// `[mdo] cost` options, `ws_bounds` and `loading_bounds` no longer need OpenMDAO: the native
+/// optimizer reaches the same optimum as OpenMDAO with them, and reports engine = native.
+#[test]
+fn native_cost_options_and_bounds_match_openmdao() {
+    if !engine_available() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let p = Project::from_toml(&std::fs::read_to_string(dir.join("class_fighter.toml")).unwrap())
+        .unwrap();
+    let base = solve(&p).design.expect("class_fighter is feasible");
+    let cases = [
+        (
+            "cost override",
+            serde_json::json!({ "objective": "cost", "cost": { "quantity": 500.0, "material_factor": 1.3, "flight_test_aircraft": 6.0 } }),
+        ),
+        (
+            "blend with cost override",
+            serde_json::json!({ "objective": { "takeoff_weight": 1.0, "cost": 0.5 }, "cost": { "quantity": 120.0 } }),
+        ),
+        (
+            "ws_bounds as quantities",
+            serde_json::json!({ "objective": "takeoff_weight", "ws_bounds": ["40 psf", "120 psf"] }),
+        ),
+        (
+            "ws_bounds as numbers",
+            serde_json::json!({ "objective": "takeoff_weight", "ws_bounds": [2000.0, 5500.0] }),
+        ),
+        (
+            "loading_bounds",
+            serde_json::json!({ "objective": "takeoff_weight", "loading_bounds": [0.1 * base.loading, 3.0 * base.loading] }),
+        ),
+    ];
+    for (name, extra) in cases {
+        let mut py_opts = extra.clone();
+        py_opts["check_totals"] = false.into();
+        py_opts["sensitivities"] = false.into();
+        let py = run(&p, py_opts, None, None, None, &EngineConfig::default())
+            .unwrap_or_else(|e| panic!("{name}: OpenMDAO: {e}"));
+        let mut nat_opts = extra.clone();
+        nat_opts["engine"] = "native".into();
+        let nat = run(&p, nat_opts, None, None, None, &EngineConfig::default())
+            .unwrap_or_else(|e| panic!("{name}: native: {e}"));
+        assert_eq!(
+            nat["engine"], "native",
+            "{name}: fell back: {}",
+            nat["native_fallback"]
+        );
+        let get = |r: &serde_json::Value, k: &str| r["design"][k].as_f64().unwrap();
+        for k in ["w0", "ws"] {
+            let (a, b) = (get(&nat, k), get(&py, k));
+            assert!(
+                (a - b).abs() / b.abs() < 2e-3,
+                "{name}: {k} native {a} vs OpenMDAO {b}"
+            );
+        }
+    }
+}
