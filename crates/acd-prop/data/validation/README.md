@@ -11,6 +11,8 @@ Engineering, <https://m-selig.ae.illinois.edu/props/propDB.html> (retrieved 2026
 | apcsp_10x6_5021rpm.csv | apcsp_10x6_pg0804_5021.txt |
 | apcsp_14x13_geom.csv | apcsp_14x13_geom.txt |
 | apcsp_14x13_2998rpm.csv | apcsp_14x13_jb1052_2998.txt |
+| apcsp_10x6_static.csv | apcsp_10x6_static_pg0802.txt (RPM, CT, CP at J = 0) |
+| apcsp_14x13_static.csv | apcsp_14x13_static_jb1048.txt (RPM, CT, CP at J = 0) |
 
 Columns are unchanged (J, CT, CP, eta; r/R, c/R, beta in degrees); the files are only converted to
 CSV. Propellers: APC Sport 10x6 and 14x13 (two blades). The rpm in the file name is the nominal

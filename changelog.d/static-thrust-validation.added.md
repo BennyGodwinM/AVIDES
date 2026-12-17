@@ -1,0 +1,1 @@
+Propeller validation: static thrust and power of the APC Sport 10x6 and 14x13 (UIUC Propeller Data Site) are compared with the blade-element solution with and without the Du-Selig augmentation. The augmentation brings static thrust closer to the measurements at every rpm; static power is 20 to 50 percent low either way.
