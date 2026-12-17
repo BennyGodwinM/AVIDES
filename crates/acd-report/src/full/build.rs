@@ -13,7 +13,7 @@ use acd_core::mission::Segment;
 use acd_core::pareto::Metric;
 use acd_core::propulsion::Propulsion;
 use acd_core::solve::{solve, DesignPoint};
-use acd_core::units::Dim;
+use acd_core::units::{Dim, UnitSystem};
 use acd_core::weights::{roskam_we_kg, RaymerClass, RoskamClass, WeightModel};
 use acd_core::{Project, Solution};
 
@@ -58,6 +58,84 @@ impl<'a> Cx<'a> {
     fn u(&self, dim: Dim, si: f64) -> (String, &'static str) {
         let (v, u) = self.r.units.show(dim, si);
         (g(v), u)
+    }
+    /// Item-table row whose value and unit follow the display units.
+    fn iu(&self, name: &str, sym: &str, dim: Dim, si: f64, src: &str) -> Vec<String> {
+        item(name, sym, self.v(dim, si), self.lab(dim), src)
+    }
+    /// Value in the display units, formatted like every other table cell.
+    fn v(&self, dim: Dim, si: f64) -> String {
+        g(self.r.units.show(dim, si).0)
+    }
+    fn si(&self) -> bool {
+        self.r.units == UnitSystem::Si
+    }
+    /// ASCII unit label for table headers and unit columns (`m2`, `N/m2` and `kg/m3` are
+    /// turned into superscripts by the notation pass).
+    fn lab(&self, dim: Dim) -> &'static str {
+        self.r.units.ascii(dim)
+    }
+    /// Expand unit placeholders in a header or caption: `{L}` length, `{V}` speed, `{M}` mass,
+    /// `{F}` force (kN), `{W}` weight (N), `{A}` area, `{WS}` wing loading, `{RHO}` density,
+    /// `{P}` pressure, `{MO}` moment, `{ROC}` climb rate, `{R}` range, `{AK}` altitude in
+    /// thousands, `{SFC}` specific fuel consumption. SI text is unchanged by the expansion.
+    fn x(&self, s: &str) -> String {
+        const K: [(&str, Dim); 15] = [
+            ("{WS}", Dim::WingLoading),
+            ("{RHO}", Dim::Density),
+            ("{AD}", Dim::ArealDensity),
+            ("{ROC}", Dim::ClimbRate),
+            ("{SFC}", Dim::Sfc),
+            ("{AK}", Dim::AltKilo),
+            ("{MO}", Dim::Moment),
+            ("{L}", Dim::Length),
+            ("{V}", Dim::Speed),
+            ("{M}", Dim::Mass),
+            ("{F}", Dim::Force),
+            ("{W}", Dim::Weight),
+            ("{A}", Dim::Area),
+            ("{P}", Dim::Pressure),
+            ("{R}", Dim::Range),
+        ];
+        let mut o = s.to_string();
+        for (k, d) in K {
+            if o.contains(k) {
+                o = o.replace(k, self.lab(d));
+            }
+        }
+        o
+    }
+    /// Header row with unit placeholders expanded.
+    fn hd(&self, h: &[&str]) -> Vec<String> {
+        h.iter().map(|s| self.x(s)).collect()
+    }
+    /// Factor from the stored loading to the display loading: power loading W/N becomes hp/lbf
+    /// for propeller aircraft in Imperial; thrust loading is dimensionless.
+    fn ld_f(&self) -> f64 {
+        if self.prop() && !self.si() {
+            4.4482216152605 / 745.699_872
+        } else {
+            1.0
+        }
+    }
+    fn ld(&self, x: f64) -> String {
+        g(x * self.ld_f())
+    }
+    /// Unit of the loading (`-` for thrust loading).
+    fn ldu(&self) -> &'static str {
+        match (self.prop(), self.si()) {
+            (false, _) => "-",
+            (true, true) => "W/N",
+            (true, false) => "hp/lbf",
+        }
+    }
+    /// Axis or table label of the loading, e.g. `P/W (W/N)`.
+    fn axis(&self) -> String {
+        if self.prop() && !self.si() {
+            self.s.axis_label.replace("(W/N)", "(hp/lbf)")
+        } else {
+            self.s.axis_label.clone()
+        }
     }
     fn prop(&self) -> bool {
         self.p.propulsion.is_propeller()
@@ -107,6 +185,12 @@ impl<'a> Cx<'a> {
     }
 }
 
+/// `value unit` text in the display units with `prec` decimals.
+fn qty(us: UnitSystem, dim: Dim, si: f64, prec: usize) -> String {
+    let (v, u) = us.show(dim, si);
+    format!("{v:.prec$} {u}")
+}
+
 fn kind_name(k: &K) -> &'static str {
     match k {
         K::Cruise { .. } => "Cruise",
@@ -122,7 +206,7 @@ fn kind_name(k: &K) -> &'static str {
 }
 
 /// (altitude m, mach, speed m/s, n, description)
-fn kind_cond(k: &K, a_sound: f64) -> (f64, Option<f64>, Option<f64>, f64, String) {
+fn kind_cond(k: &K, a_sound: f64, us: UnitSystem) -> (f64, Option<f64>, Option<f64>, f64, String) {
     let ms = |m: &Option<f64>, s: &Option<acd_core::units::Speed>| match (m, s) {
         (Some(m), _) => (Some(*m), Some(m * a_sound)),
         (None, Some(v)) => (Some(v.0 / a_sound), Some(v.0)),
@@ -170,7 +254,7 @@ fn kind_cond(k: &K, a_sound: f64) -> (f64, Option<f64>, Option<f64>, f64, String
                 m,
                 v,
                 1.0,
-                format!("Steady climb at {:.2} m/s", rate.0),
+                format!("Steady climb at {}", qty(us, Dim::ClimbRate, rate.0, 2)),
             )
         }
         K::SpecificExcessPower {
@@ -186,7 +270,10 @@ fn kind_cond(k: &K, a_sound: f64) -> (f64, Option<f64>, Option<f64>, f64, String
                 m,
                 v,
                 *n,
-                format!("Specific excess power {:.1} m/s at n = {n}", ps.0),
+                format!(
+                    "Specific excess power {} at n = {n}",
+                    qty(us, Dim::ClimbRate, ps.0, 1)
+                ),
             )
         }
         K::ClimbGradient {
@@ -217,8 +304,8 @@ fn kind_cond(k: &K, a_sound: f64) -> (f64, Option<f64>, Option<f64>, f64, String
             None,
             1.0,
             format!(
-                "Balanced field length {:.0} m, {engines} engines",
-                distance.0
+                "Balanced field length {}, {engines} engines",
+                qty(us, Dim::Length, distance.0, 0)
             ),
         ),
         K::TakeoffRoll {
@@ -231,7 +318,10 @@ fn kind_cond(k: &K, a_sound: f64) -> (f64, Option<f64>, Option<f64>, f64, String
             None,
             None,
             1.0,
-            format!("Ground roll {:.0} m, rolling friction {mu}", distance.0),
+            format!(
+                "Ground roll {}, rolling friction {mu}",
+                qty(us, Dim::Length, distance.0, 0)
+            ),
         ),
         K::LandingRoll {
             altitude, distance, ..
@@ -240,7 +330,7 @@ fn kind_cond(k: &K, a_sound: f64) -> (f64, Option<f64>, Option<f64>, f64, String
             None,
             None,
             1.0,
-            format!("Landing roll {:.0} m", distance.0),
+            format!("Landing roll {}", qty(us, Dim::Length, distance.0, 0)),
         ),
         K::Stall {
             altitude,
@@ -251,7 +341,11 @@ fn kind_cond(k: &K, a_sound: f64) -> (f64, Option<f64>, Option<f64>, f64, String
             None,
             Some(speed.0),
             1.0,
-            format!("Stall speed {:.1} m/s ({})", speed.0, cfg(*configuration)),
+            format!(
+                "Stall speed {} ({})",
+                qty(us, Dim::Speed, speed.0, 1),
+                cfg(*configuration)
+            ),
         ),
     }
 }
@@ -263,7 +357,7 @@ fn cfg(c: StallConfig) -> &'static str {
     }
 }
 
-fn seg_desc(s: &Segment) -> (String, String) {
+fn seg_desc(s: &Segment, us: UnitSystem) -> (String, String) {
     match s {
         Segment::Fixed { name, fraction } => (name.clone(), format!("Fixed fraction {fraction}")),
         Segment::Cruise {
@@ -276,15 +370,15 @@ fn seg_desc(s: &Segment) -> (String, String) {
         } => (
             name.clone(),
             format!(
-                "Breguet cruise {:.0} km at {:.0} m, {}, sfc {:.3} 1/h",
-                range.0 / 1000.0,
-                altitude.0,
+                "Breguet cruise {} at {}, {}, sfc {}",
+                qty(us, Dim::Range, range.0, 0),
+                qty(us, Dim::Length, altitude.0, 0),
                 match (mach, speed) {
                     (Some(m), _) => format!("M {m}"),
-                    (_, Some(v)) => format!("{:.0} m/s", v.0),
+                    (_, Some(v)) => qty(us, Dim::Speed, v.0, 0),
                     _ => "-".into(),
                 },
-                sfc.0 * 3600.0
+                qty(us, Dim::Sfc, sfc.0, 3)
             ),
         ),
         Segment::Loiter {
@@ -294,9 +388,9 @@ fn seg_desc(s: &Segment) -> (String, String) {
         } => (
             name.clone(),
             format!(
-                "Loiter {:.2} h at best endurance, sfc {:.3} 1/h",
+                "Loiter {:.2} h at best endurance, sfc {}",
                 endurance.0 / 3600.0,
-                sfc.0 * 3600.0
+                qty(us, Dim::Sfc, sfc.0, 3)
             ),
         ),
         Segment::Climb { name, mach } => (
@@ -311,9 +405,9 @@ fn seg_desc(s: &Segment) -> (String, String) {
         } => (
             name.clone(),
             format!(
-                "Combat {:.1} min at T/W {thrust_ratio}, sfc {:.3} 1/h",
+                "Combat {:.1} min at T/W {thrust_ratio}, sfc {}",
                 duration.0 / 60.0,
-                sfc.0 * 3600.0
+                qty(us, Dim::Sfc, sfc.0, 3)
             ),
         ),
         Segment::Hover {
@@ -324,9 +418,9 @@ fn seg_desc(s: &Segment) -> (String, String) {
         } => (
             name.clone(),
             format!(
-                "Hover {:.1} min at T/W {thrust_ratio}, sfc {:.3} 1/h",
+                "Hover {:.1} min at T/W {thrust_ratio}, sfc {}",
                 duration.0 / 60.0,
-                sfc.0 * 3600.0
+                qty(us, Dim::Sfc, sfc.0, 3)
             ),
         ),
     }
@@ -441,10 +535,10 @@ fn exec_summary(c: &Cx) -> Section {
         sec.p("No feasible design point was found for this project: no (W/S, loading) pair satisfies every constraint and closes the weight. The tables that follow still document the inputs, the constraint curves and the requirements, so the limiting requirement can be identified.");
         sec.table(
             "Wing-loading ceilings",
-            &["Constraint", "Max W/S (N/m2)"],
+            &c.hd(&["Constraint", "Max W/S ({WS})"]),
             c.s.wing_loading_limits
                 .iter()
-                .map(|(n, v)| vec![n.clone(), g(*v)])
+                .map(|(n, v)| vec![n.clone(), c.v(Dim::WingLoading, *v)])
                 .collect(),
             "Upper limits on W/S from stall and landing requirements.",
         );
@@ -483,28 +577,30 @@ fn exec_summary(c: &Cx) -> Section {
         "minimum-objective design point",
     ));
     rows.push(item(
-        &c.s.axis_label,
+        &c.axis(),
         if c.prop() { "P/W" } else { "T/W" },
-        g(d.loading),
-        if c.prop() { "W/N" } else { "-" },
+        c.ld(d.loading),
+        c.ldu(),
         "constraint envelope at W/S",
     ));
     let (a, au) = c.u(Dim::Area, d.wing_area);
     rows.push(item("Wing area", "S", a, au, "W0 g / (W/S)"));
     if c.prop() {
+        let (pv, pu) = c.r.installed(d.installed);
         rows.push(item(
             "Installed power (SL static)",
             "P_SL",
-            g(d.installed / 1000.0),
-            "kW",
+            g(pv),
+            pu,
             "loading x W0 g",
         ));
     } else {
+        let (tv, tu) = c.r.installed(d.installed);
         rows.push(item(
             "Installed thrust (SL static)",
             "T_SL",
-            g(d.installed / 1000.0),
-            "kN",
+            g(tv),
+            tu,
             "loading x W0 g",
         ));
     }
@@ -640,15 +736,15 @@ fn requirements(c: &Cx) -> Section {
     let sound = isa(0.0).sound_speed;
     for (i, k) in c.res.constraints.iter().enumerate() {
         let id = format!("REQ-{:03}", i + 1);
-        let (h, m, v, n, desc) = kind_cond(&k.kind, sound);
+        let (h, m, v, n, desc) = kind_cond(&k.kind, sound, c.r.units);
         reqs.push(vec![
             id.clone(),
             k.name.clone(),
             kind_name(&k.kind).into(),
             desc,
-            g(h),
+            c.v(Dim::Length, h),
             m.map(g).unwrap_or("-".into()),
-            v.map(g).unwrap_or("-".into()),
+            v.map(|v| c.v(Dim::Speed, v)).unwrap_or("-".into()),
             g(n),
             g(k.beta),
             g(k.delta_isa),
@@ -670,7 +766,7 @@ fn requirements(c: &Cx) -> Section {
                 (
                     if marg >= -1e-6 { "met" } else { "NOT MET" },
                     g(marg),
-                    g(rq),
+                    c.ld(rq),
                 )
             }
             (Some(d), _) if k.is_wing_loading_limit() => {
@@ -693,7 +789,7 @@ fn requirements(c: &Cx) -> Section {
                             "NOT MET"
                         },
                         g((l - d.ws) / l * 100.0),
-                        format!("W/S <= {}", g(l)),
+                        format!("W/S <= {}", c.v(Dim::WingLoading, l)),
                     ),
                     None => ("-", "-".into(), "-".into()),
                 }
@@ -704,7 +800,7 @@ fn requirements(c: &Cx) -> Section {
             id.clone(),
             k.name.clone(),
             rq,
-            c.d.map(|d| g(d.loading)).unwrap_or("-".into()),
+            c.d.map(|d| c.ld(d.loading)).unwrap_or("-".into()),
             marg,
             status.into(),
         ]);
@@ -717,7 +813,7 @@ fn requirements(c: &Cx) -> Section {
             "Mission/constraint file".into(),
         ]);
     }
-    sec.table("Design requirements", &["ID", "Name", "Type", "Statement", "Altitude (m)", "Mach", "Speed (m/s)", "n", "$\\beta$", "$\\Delta T_{ISA}$ (K)", "State"], reqs, "Derived from the `[[constraints]]` entries of the project file after layout-generated requirements are applied.");
+    sec.table("Design requirements", &c.hd(&["ID", "Name", "Type", "Statement", "Altitude ({L})", "Mach", "Speed ({V})", "n", "$\\beta$", "$\\Delta T_{ISA}$ (K)", "State"]), reqs, "Derived from the `[[constraints]]` entries of the project file after layout-generated requirements are applied.");
     let mut comp = Section::new("Compliance matrix");
     comp.table("Compliance matrix", &["ID", "Requirement", "Required loading at W/S", "Design loading", "Margin (%)", "Status"], matrix, "Margin = (design loading - required) / design loading. Wing-loading ceilings show the ceiling and margin on W/S.");
     sec.sub(comp);
@@ -731,7 +827,7 @@ fn requirements(c: &Cx) -> Section {
         c.s.objective_label
     )];
     for sgm in &c.p.mission {
-        let (n, d) = seg_desc(sgm);
+        let (n, d) = seg_desc(sgm, c.r.units);
         lines.push(format!("{n}: {d}."));
     }
     co.list(lines);
@@ -756,7 +852,7 @@ fn mission(c: &Cx) -> Section {
         let desc =
             c.p.mission
                 .get(i)
-                .map(|x| seg_desc(x).1)
+                .map(|x| seg_desc(x, c.r.units).1)
                 .unwrap_or_default();
         let w_start = beta * d.sized.w0;
         beta *= seg.fraction;
@@ -768,13 +864,13 @@ fn mission(c: &Cx) -> Section {
             desc,
             g(seg.fraction),
             seg.l_over_d.map(g).unwrap_or("-".into()),
-            g(w_start),
-            g(w_end),
-            g(w_start - w_end),
+            c.v(Dim::Mass, w_start),
+            c.v(Dim::Mass, w_end),
+            c.v(Dim::Mass, w_start - w_end),
             g(beta),
         ]);
     }
-    sec.table("Mission segment weight history", &["#", "Segment", "Definition", "$W_{i+1}/W_i$", "L/D", "Start mass (kg)", "End mass (kg)", "Burned (kg)", "$W/W_0$ end"], rows, "Burned fuel excludes the reserve factor; the reserve is added to the fuel mass in the weight closure.");
+    sec.table("Mission segment weight history", &c.hd(&["#", "Segment", "Definition", "$W_{i+1}/W_i$", "L/D", "Start mass ({M})", "End mass ({M})", "Burned ({M})", "$W/W_0$ end"]), rows, "Burned fuel excludes the reserve factor; the reserve is added to the fuel mass in the weight closure.");
     sec.fig(Figure {
         caption: "Weight fraction through the mission".into(),
         x_label: "Segment boundary".into(),
@@ -873,11 +969,11 @@ fn configuration(c: &Cx) -> Section {
         al.push(match &s2.design {
             Some(d2) => vec![
                 k.label().into(),
-                g(d2.sized.w0),
-                g(d2.sized.empty),
-                g(d2.sized.fuel),
-                g(d2.ws),
-                g(d2.loading),
+                c.v(Dim::Mass, d2.sized.w0),
+                c.v(Dim::Mass, d2.sized.empty),
+                c.v(Dim::Mass, d2.sized.fuel),
+                c.v(Dim::WingLoading, d2.ws),
+                c.ld(d2.loading),
                 g(d2.sized.w0 / c.d.map(|d| d.sized.w0).unwrap_or(d2.sized.w0) - 1.0),
             ],
             None => vec![
@@ -896,16 +992,16 @@ fn configuration(c: &Cx) -> Section {
             0,
             vec![
                 format!("{} (selected)", l.kind.label()),
-                g(d.sized.w0),
-                g(d.sized.empty),
-                g(d.sized.fuel),
-                g(d.ws),
-                g(d.loading),
+                c.v(Dim::Mass, d.sized.w0),
+                c.v(Dim::Mass, d.sized.empty),
+                c.v(Dim::Mass, d.sized.fuel),
+                c.v(Dim::WingLoading, d.ws),
+                c.ld(d.loading),
                 "0".into(),
             ],
         );
     }
-    sec.table("Configuration trade: same requirements, every arrangement", &["Arrangement", "$W_0$ (kg)", "$W_e$ (kg)", "$W_f$ (kg)", "W/S (N/m2)", "Loading", "W0 vs selected"], al, "Each arrangement re-solved with the project's requirements and mission; this is the quantitative basis for the selection.");
+    sec.table("Configuration trade: same requirements, every arrangement", &c.hd(&["Arrangement", "$W_0$ ({M})", "$W_e$ ({M})", "$W_f$ ({M})", "W/S ({WS})", "Loading", "W0 vs selected"]), al, "Each arrangement re-solved with the project's requirements and mission; this is the quantitative basis for the selection.");
     sec.hook("3-view, OML station layout and inboard profile from the OML design module; rotorcraft and tilt-rotor arrangements from the rotorcraft module.");
     sec
 }
@@ -939,11 +1035,12 @@ fn constraint_analysis(c: &Cx) -> Section {
                 .iter()
                 .map(|p| {
                     (
-                        p.ws,
+                        c.r.units.show(Dim::WingLoading, p.ws).0,
                         p.per_constraint
                             .get(j)
                             .copied()
                             .flatten()
+                            .map(|x| x * c.ld_f())
                             .unwrap_or(f64::NAN),
                     )
                 })
@@ -957,59 +1054,77 @@ fn constraint_analysis(c: &Cx) -> Section {
             .s
             .curve
             .iter()
-            .map(|p| (p.ws, p.required.unwrap_or(f64::NAN)))
+            .map(|p| {
+                (
+                    c.r.units.show(Dim::WingLoading, p.ws).0,
+                    p.required.map(|x| x * c.ld_f()).unwrap_or(f64::NAN),
+                )
+            })
             .collect(),
         marker: false,
     });
     if let Some(d) = c.d {
         series.push(Series {
             name: "Design point".into(),
-            pts: vec![(d.ws, d.loading)],
+            pts: vec![(
+                c.r.units.show(Dim::WingLoading, d.ws).0,
+                d.loading * c.ld_f(),
+            )],
             marker: true,
         });
     }
-    sec.fig(Figure { caption: format!("Constraint diagram ({})", c.p.method.label()), x_label: "W/S (N/m2)".into(), y_label: c.s.axis_label.clone(), series, note: "Curves of constraints that are not drawn are wing-loading ceilings (see the next table).".into() });
+    sec.fig(Figure { caption: format!("Constraint diagram ({})", c.p.method.label()), x_label: c.x("W/S ({WS})"), y_label: c.axis(), series, note: "Curves of constraints that are not drawn are wing-loading ceilings (see the next table).".into() });
+    // The SI column is the stored value; in Imperial it would only repeat the display column.
+    let si = c.si();
     sec.table(
         "Wing-loading ceilings",
-        &[
-            "Constraint",
-            "Max W/S (N/m2)",
-            "Max W/S (display)",
-            "Display unit",
-        ],
+        &if si {
+            vec![
+                "Constraint",
+                "Max W/S (N/m2)",
+                "Max W/S (display)",
+                "Display unit",
+            ]
+        } else {
+            vec!["Constraint", "Max W/S (display)", "Display unit"]
+        },
         c.s.wing_loading_limits
             .iter()
             .map(|(n, v)| {
                 let (x, u) = c.u(Dim::WingLoading, *v);
-                vec![n.clone(), g(*v), x, u.into()]
+                if si {
+                    vec![n.clone(), g(*v), x, u.into()]
+                } else {
+                    vec![n.clone(), x, u.into()]
+                }
             })
             .collect(),
         "Stall and landing requirements limit wing loading from above.",
     );
     // Sampled curve table.
     let step = (c.s.curve.len() / 24).max(1);
-    let mut head = vec!["W/S (N/m2)".to_string()];
+    let mut head = vec![c.x("W/S ({WS})")];
     head.extend(c.s.constraint_names.iter().cloned());
     head.push("Envelope".into());
     head.push("Driver".into());
-    head.push("Objective (kg)".into());
+    head.push(c.x("Objective ({M})"));
     let rows: Rows =
         c.s.curve
             .iter()
             .step_by(step)
             .map(|p| {
-                let mut r = vec![g(p.ws)];
+                let mut r = vec![c.v(Dim::WingLoading, p.ws)];
                 r.extend(c.s.constraint_names.iter().enumerate().map(|(j, _)| {
                     p.per_constraint
                         .get(j)
                         .copied()
                         .flatten()
-                        .map(g)
+                        .map(|x| c.ld(x))
                         .unwrap_or("-".into())
                 }));
-                r.push(p.required.map(g).unwrap_or("-".into()));
+                r.push(p.required.map(|x| c.ld(x)).unwrap_or("-".into()));
                 r.push(p.driver.clone().unwrap_or("-".into()));
-                r.push(p.objective.map(g).unwrap_or("-".into()));
+                r.push(p.objective.map(|x| c.v(Dim::Mass, x)).unwrap_or("-".into()));
                 r
             })
             .collect();
@@ -1032,20 +1147,25 @@ fn constraint_analysis(c: &Cx) -> Section {
             pts: so
                 .curve
                 .iter()
-                .map(|p| (p.ws, p.required.unwrap_or(f64::NAN)))
+                .map(|p| {
+                    (
+                        c.r.units.show(Dim::WingLoading, p.ws).0,
+                        p.required.map(|x| x * c.ld_f()).unwrap_or(f64::NAN),
+                    )
+                })
                 .collect(),
             marker: false,
         });
         rows.push(match &so.design {
             Some(d) => vec![
                 meth.label().into(),
-                g(d.ws),
-                g(d.loading),
-                g(d.sized.w0),
-                g(d.sized.empty),
-                g(d.sized.fuel),
-                g(d.wing_area),
-                g(d.installed / 1000.0),
+                c.v(Dim::WingLoading, d.ws),
+                c.ld(d.loading),
+                c.v(Dim::Mass, d.sized.w0),
+                c.v(Dim::Mass, d.sized.empty),
+                c.v(Dim::Mass, d.sized.fuel),
+                c.v(Dim::Area, d.wing_area),
+                g(c.r.installed(d.installed).0),
                 d.active.join(", "),
                 meth.citation().into(),
             ],
@@ -1065,39 +1185,47 @@ fn constraint_analysis(c: &Cx) -> Section {
     }
     m.fig(Figure {
         caption: "Required loading envelope under each textbook method".into(),
-        x_label: "W/S (N/m2)".into(),
-        y_label: c.s.axis_label.clone(),
+        x_label: c.x("W/S ({WS})"),
+        y_label: c.axis(),
         series,
         note: "Same aircraft and requirements, different takeoff, landing and climb formulations."
             .into(),
     });
     m.table(
         "Design point under each method",
-        &[
+        &c.hd(&[
             "Method",
-            "W/S (N/m2)",
+            "W/S ({WS})",
             "Loading",
-            "$W_0$ (kg)",
-            "$W_e$ (kg)",
-            "$W_f$ (kg)",
-            "S (m2)",
-            "Installed (kN or kW)",
+            "$W_0$ ({M})",
+            "$W_e$ ({M})",
+            "$W_f$ ({M})",
+            "S ({A})",
+            if c.si() {
+                "Installed (kN or kW)"
+            } else {
+                "Installed (lbf or hp)"
+            },
             "Active",
             "Reference",
-        ],
+        ]),
         rows,
-        "Installed value is kN for jets and kW for propeller aircraft.",
+        if c.si() {
+            "Installed value is kN for jets and kW for propeller aircraft."
+        } else {
+            "Installed value is lbf for jets and hp for propeller aircraft."
+        },
     );
     sec.sub(m);
 
     // Per-constraint derivations at the design wing loading.
     let mut dv = Section::new("Per-requirement derivations at the design point");
     if let Some(d) = c.d {
-        dv.p(format!("Each table evaluates one requirement at the design wing loading W/S = {} N/m2 using the {} formulation.", g(d.ws), c.p.method.label()));
+        dv.p(format!("Each table evaluates one requirement at the design wing loading W/S = {} {} using the {} formulation.", c.v(Dim::WingLoading, d.ws), c.lab(Dim::WingLoading), c.p.method.label()));
         let aero = &c.res.aero;
         for (i, k) in c.res.constraints.iter().enumerate() {
             let atm = isa_offset(k.altitude_m(), k.delta_isa);
-            let (h, mach, v, n, desc) = kind_cond(&k.kind, atm.sound_speed);
+            let (h, mach, v, n, desc) = kind_cond(&k.kind, atm.sound_speed, c.r.units);
             let lim = methods::evaluate(c.p.method, k, aero, &c.p.propulsion, d.ws);
             let src = c.p.method.citation();
             let mut rows: Rows = vec![
@@ -1109,7 +1237,7 @@ fn constraint_analysis(c: &Cx) -> Section {
                     "project file",
                 ),
                 item("Statement", "-", desc, "-", "project file"),
-                item("Altitude", "h", g(h), "m", "project file"),
+                c.iu("Altitude", "h", Dim::Length, h, "project file"),
                 item(
                     "ISA temperature offset",
                     "dISA",
@@ -1118,9 +1246,9 @@ fn constraint_analysis(c: &Cx) -> Section {
                     "project file",
                 ),
                 item("Temperature", "T", g(atm.temperature), "K", "ISA"),
-                item("Pressure", "p", g(atm.pressure), "Pa", "ISA"),
-                item("Density", "rho", g(atm.density), "kg/m3", "ISA"),
-                item("Speed of sound", "a", g(atm.sound_speed), "m/s", "ISA"),
+                c.iu("Pressure", "p", Dim::Pressure, atm.pressure, "ISA"),
+                c.iu("Density", "rho", Dim::Density, atm.density, "ISA"),
+                c.iu("Speed of sound", "a", Dim::Speed, atm.sound_speed, "ISA"),
                 item("Weight fraction", "beta", g(k.beta), "-", "project file"),
                 item("Extra drag", "CDR", g(k.cdr), "-", "project file"),
                 item(
@@ -1145,10 +1273,16 @@ fn constraint_analysis(c: &Cx) -> Section {
                 let tw = acd_core::constraints::thrust_to_weight_inst(aero, q, v, w, n, ps, k.cdr);
                 rows.extend([
                     item("Mach number", "M", g(m), "-", "project file"),
-                    item("True airspeed", "V", g(v), "m/s", "M x a"),
-                    item("Dynamic pressure", "q", g(q), "Pa", "0.5 rho V^2"),
+                    c.iu("True airspeed", "V", Dim::Speed, v, "M x a"),
+                    c.iu("Dynamic pressure", "q", Dim::Pressure, q, "0.5 rho V^2"),
                     item("Load factor", "n", g(n), "-", "project file"),
-                    item("Specific excess power", "Ps", g(ps), "m/s", "project file"),
+                    c.iu(
+                        "Specific excess power",
+                        "Ps",
+                        Dim::ClimbRate,
+                        ps,
+                        "project file",
+                    ),
                     item("Lift coefficient", "CL", g(cl), "-", "n beta (W/S) / q"),
                     item(
                         "Drag coefficient",
@@ -1161,16 +1295,16 @@ fn constraint_analysis(c: &Cx) -> Section {
                     item(
                         "Instantaneous T/W",
                         "T/W|inst",
-                        g(tw),
-                        "-",
+                        c.ld(tw),
+                        if c.si() { "-" } else { c.ldu() },
                         "master equation bracket",
                     ),
                     item("Lapse", "alpha", g(alpha), "-", "Mattingly lapse model"),
                     item(
                         "Required sea-level T/W",
                         "T_SL/W0",
-                        g(beta_over(k.beta, alpha, tw)),
-                        "-",
+                        c.ld(beta_over(k.beta, alpha, tw)),
+                        if c.si() { "-" } else { c.ldu() },
                         "(beta / alpha) x T/W|inst",
                     ),
                 ]);
@@ -1179,11 +1313,11 @@ fn constraint_analysis(c: &Cx) -> Section {
                 "Method result",
                 if c.prop() { "P/W" } else { "T/W" },
                 match lim {
-                    Limit::Loading(x) => g(x),
-                    Limit::MaxWingLoading(x) => format!("W/S <= {}", g(x)),
+                    Limit::Loading(x) => c.ld(x),
+                    Limit::MaxWingLoading(x) => format!("W/S <= {}", c.v(Dim::WingLoading, x)),
                     Limit::Impossible => "impossible".into(),
                 },
-                if c.prop() { "W/N" } else { "-" },
+                c.ldu(),
                 src,
             ));
             rows.push(item(
@@ -1221,7 +1355,7 @@ trait ConstraintAlt {
 }
 impl ConstraintAlt for acd_core::constraints::Constraint {
     fn altitude_m(&self) -> f64 {
-        kind_cond(&self.kind, 340.0).0
+        kind_cond(&self.kind, 340.0, UnitSystem::Si).0
     }
 }
 
@@ -1238,11 +1372,11 @@ fn sizing(c: &Cx) -> Section {
         "Mass model inputs",
         &ITEM_H,
         vec![
-            item(
+            c.iu(
                 "Payload and crew",
                 "Wp",
-                g(m.payload.0),
-                "kg",
+                Dim::Mass,
+                m.payload.0,
                 "project file",
             ),
             item(
@@ -1252,20 +1386,38 @@ fn sizing(c: &Cx) -> Section {
                 "-",
                 "project file (simple model)",
             ),
-            item(
+            c.iu(
                 "Wing mass per area",
                 "cw",
-                g(m.wing_mass_per_area),
-                "kg/m2",
+                Dim::ArealDensity,
+                m.wing_mass_per_area,
                 "project file",
             ),
-            item(
-                "Engine specific mass",
-                "-",
-                g(m.engine_specific),
-                "(N/kg or W/kg)",
-                "project file",
-            ),
+            // Thrust per unit mass (jets, N/kg) or power per unit mass (propellers, W/kg).
+            match (c.si(), c.prop()) {
+                (true, _) => item(
+                    "Engine specific mass",
+                    "-",
+                    g(m.engine_specific),
+                    "(N/kg or W/kg)",
+                    "project file",
+                ),
+                // 1 lbf/lb = 9.80665 N/kg; 1 hp/lb = 745.699872 / 0.45359237 W/kg.
+                (false, false) => item(
+                    "Engine specific mass",
+                    "-",
+                    g(m.engine_specific / G0),
+                    "lbf/lb",
+                    "project file",
+                ),
+                (false, true) => item(
+                    "Engine specific mass",
+                    "-",
+                    g(m.engine_specific * 0.45359237 / 745.699_872),
+                    "hp/lb",
+                    "project file",
+                ),
+            },
             item(
                 "Fuel reserve factor",
                 "-",
@@ -1307,10 +1459,10 @@ fn sizing(c: &Cx) -> Section {
         };
         hist.push(vec![
             format!("{k}"),
-            g(w),
+            c.v(Dim::Mass, w),
             g(ef(w)),
             g(wf),
-            g(next),
+            c.v(Dim::Mass, next),
             g((next - w).abs() / w),
         ]);
         if (next - w).abs() < 1e-10 * w || !next.is_finite() {
@@ -1320,14 +1472,14 @@ fn sizing(c: &Cx) -> Section {
     }
     sec.table(
         "Weight closure iteration history",
-        &[
+        &c.hd(&[
             "Iteration",
-            "$W_0$ in (kg)",
+            "$W_0$ in ({M})",
             "We/W0",
             "Wf/W0",
-            "$W_0$ out (kg)",
+            "$W_0$ out ({M})",
             "Relative change",
-        ],
+        ]),
         hist,
         "Fixed-point iteration starting at 2 x payload; converges to the design W0.",
     );
@@ -1353,19 +1505,19 @@ fn sizing(c: &Cx) -> Section {
             val,
             unit.into(),
             g(v / z.w0),
-            g(v * G0),
+            c.v(Dim::Weight, v * G0),
         ]);
     }
     sec.table(
         "Closed mass breakdown",
-        &[
+        &c.hd(&[
             "Group",
             "Symbol",
             "Mass",
             "Unit",
             "Fraction of $W_0$",
-            "Weight (N)",
-        ],
+            "Weight ({W})",
+        ]),
         rows,
         "Sum of payload, fuel and empty equals W0 to numerical precision.",
     );
@@ -1373,19 +1525,24 @@ fn sizing(c: &Cx) -> Section {
         "Closure check",
         &ITEM_H,
         vec![
-            item(
+            c.iu(
                 "Sum of parts",
                 "-",
-                g(z.payload + z.fuel + z.empty),
-                "kg",
+                Dim::Mass,
+                z.payload + z.fuel + z.empty,
                 "Wp + Wf + We",
             ),
-            item("Takeoff mass", "W0", g(z.w0), "kg", "closure"),
+            c.iu("Takeoff mass", "W0", Dim::Mass, z.w0, "closure"),
             item(
                 "Residual",
                 "-",
-                format!("{:.2e}", z.payload + z.fuel + z.empty - z.w0),
-                "kg",
+                format!(
+                    "{:.2e}",
+                    c.r.units
+                        .show(Dim::Mass, z.payload + z.fuel + z.empty - z.w0)
+                        .0
+                ),
+                c.lab(Dim::Mass),
                 "numerical",
             ),
         ],
@@ -1533,18 +1690,52 @@ fn aerodynamics(c: &Cx) -> Section {
         ] {
             let vs = (2.0 * w / d.wing_area / (isa(0.0).density * cl)).sqrt();
             let (vv, vu) = c.u(Dim::Speed, vs);
-            rows.push(vec![
-                nm.into(),
-                g(cl),
-                g(cl - a.cl_max_clean),
-                g(vs),
-                vv,
-                vu.into(),
-                g(1.2 * vs),
-                g(1.3 * vs),
-            ]);
+            // The SI table repeats Vs in the display unit; in Imperial the display unit is the
+            // only speed column.
+            rows.push(if c.si() {
+                vec![
+                    nm.into(),
+                    g(cl),
+                    g(cl - a.cl_max_clean),
+                    g(vs),
+                    vv,
+                    vu.into(),
+                    g(1.2 * vs),
+                    g(1.3 * vs),
+                ]
+            } else {
+                vec![
+                    nm.into(),
+                    g(cl),
+                    g(cl - a.cl_max_clean),
+                    vv,
+                    c.v(Dim::Speed, 1.2 * vs),
+                    c.v(Dim::Speed, 1.3 * vs),
+                ]
+            });
         }
-        sec.table("High-lift requirement and stall speeds at W0, sea level", &["Configuration", "$C_{L_{max}}$", "Increment over clean", "$V_s$ (m/s)", "Vs (display)", "Unit", "1.2 Vs (m/s)", "1.3 Vs (m/s)"], rows, "Vs = sqrt(2 W / (rho S CLmax)). The increment over clean is the delta CLmax the flap system must supply.");
+        let head: &[&str] = if c.si() {
+            &[
+                "Configuration",
+                "$C_{L_{max}}$",
+                "Increment over clean",
+                "$V_s$ (m/s)",
+                "Vs (display)",
+                "Unit",
+                "1.2 Vs (m/s)",
+                "1.3 Vs (m/s)",
+            ]
+        } else {
+            &[
+                "Configuration",
+                "$C_{L_{max}}$",
+                "Increment over clean",
+                "$V_s$ ({V})",
+                "1.2 Vs ({V})",
+                "1.3 Vs ({V})",
+            ]
+        };
+        sec.table("High-lift requirement and stall speeds at W0, sea level", &c.hd(head), rows, "Vs = sqrt(2 W / (rho S CLmax)). The increment over clean is the delta CLmax the flap system must supply.");
     }
     // Component buildup.
     if let Some(b) = &c.p.aero_buildup {
@@ -1590,7 +1781,7 @@ fn aerodynamics(c: &Cx) -> Section {
                 format!("{:.5}", pd.cd0),
                 "100".into(),
             ]);
-            s.table(&format!("Component drag at M {} and {} m", b.mach, g(b.altitude_m)), &["Component", "Re", "$C_f$", "Form factor", "$C_{D_0}$ contribution", "Share (%)"], rows, "Flat-plate skin friction with form factors and interference (Raymer ch. 12, Nicolai ch. 13).");
+            s.table(&format!("Component drag at M {} and {} {}", b.mach, c.v(Dim::Length, b.altitude_m), c.lab(Dim::Length)), &["Component", "Re", "$C_f$", "Form factor", "$C_{D_0}$ contribution", "Share (%)"], rows, "Flat-plate skin friction with form factors and interference (Raymer ch. 12, Nicolai ch. 13).");
             sec.sub(s);
         }
     }
@@ -1650,13 +1841,13 @@ fn propulsion(c: &Cx) -> Section {
     sec.p(format!("Propulsion model: {}. The lapse alpha is the installed thrust (power) at flight conditions divided by the sea-level static value.", prop_label(&c.p.propulsion)));
     let alts = [0.0, 3000.0, 6000.0, 9000.0, 12000.0, 15000.0];
     let machs = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.6, 2.0];
-    let mut head = vec!["Altitude (m)".to_string()];
+    let mut head = vec![c.x("Altitude ({L})")];
     head.extend(machs.iter().map(|m| format!("M {m}")));
     let hs: Vec<&str> = head.iter().map(|s| s.as_str()).collect();
     let rows: Rows = alts
         .iter()
         .map(|h| {
-            let mut r = vec![g(*h)];
+            let mut r = vec![c.v(Dim::Length, *h)];
             r.extend(machs.iter().map(|m| g(c.p.propulsion.alpha(*h, *m))));
             r
         })
@@ -1671,7 +1862,7 @@ fn propulsion(c: &Cx) -> Section {
         .iter()
         .take(5)
         .map(|h| Series {
-            name: format!("{h:.0} m"),
+            name: qty(c.r.units, Dim::Length, *h, 0),
             pts: (0..=40)
                 .map(|i| {
                     let m = 2.0 * i as f64 / 40.0;
@@ -1693,8 +1884,8 @@ fn propulsion(c: &Cx) -> Section {
             item(
                 "Installed loading",
                 if c.prop() { "P/W" } else { "T/W" },
-                g(d.loading),
-                if c.prop() { "W/N" } else { "-" },
+                c.ld(d.loading),
+                c.ldu(),
                 "design point",
             ),
             item(
@@ -1704,12 +1895,14 @@ fn propulsion(c: &Cx) -> Section {
                     "Installed thrust SL static"
                 },
                 if c.prop() { "P_SL" } else { "T_SL" },
-                g(d.installed / 1000.0),
-                if c.prop() { "kW" } else { "kN" },
+                g(c.r.installed(d.installed).0),
+                c.r.installed(d.installed).1,
                 "loading x W0 g",
             ),
         ];
-        if c.prop() {
+        // The SI table repeats the installed value in hp or lbf; Imperial shows it once.
+        if !c.si() {
+        } else if c.prop() {
             rows.push(item(
                 "Propeller efficiency",
                 "eta",
@@ -1736,8 +1929,8 @@ fn propulsion(c: &Cx) -> Section {
         rows.push(item(
             "Engine mass (specific-mass model)",
             "Weng",
-            g(d.sized.engine),
-            "kg",
+            c.v(Dim::Mass, d.sized.engine),
+            c.lab(Dim::Mass),
             "loading / engine_specific",
         ));
         for sg in &c.p.mission {
@@ -1769,25 +1962,28 @@ fn propulsion(c: &Cx) -> Section {
             for i in 0..=60 {
                 let v = vs + (v_hi - vs) * i as f64 / 60.0;
                 if let Some((t, dd, _)) = c.thrust_drag(h, v) {
-                    ta.push((v, t / 1000.0));
-                    dr.push((v, dd / 1000.0));
+                    let (vx, ft) = (c.r.units.show(Dim::Speed, v).0, |x: f64| {
+                        c.r.units.show(Dim::Force, x).0
+                    });
+                    ta.push((vx, ft(t)));
+                    dr.push((vx, ft(dd)));
                 }
             }
             series.push(Series {
-                name: format!("Available {h:.0} m"),
+                name: format!("Available {}", qty(c.r.units, Dim::Length, h, 0)),
                 pts: ta,
                 marker: false,
             });
             series.push(Series {
-                name: format!("Required {h:.0} m"),
+                name: format!("Required {}", qty(c.r.units, Dim::Length, h, 0)),
                 pts: dr,
                 marker: false,
             });
         }
         sa.fig(Figure {
             caption: "Thrust available and required (at W0)".into(),
-            x_label: "True airspeed (m/s)".into(),
-            y_label: "Force (kN)".into(),
+            x_label: c.x("True airspeed ({V})"),
+            y_label: c.x("Force ({F})"),
             series,
             note: "Solid pairs share an altitude; intersections are maximum level speed.".into(),
         });
@@ -1826,7 +2022,7 @@ fn weights(c: &Cx) -> Section {
                 g(a),
                 g(cc),
                 g(f),
-                g(f * z.w0),
+                c.v(Dim::Mass, f * z.w0),
                 g((f * z.w0 - z.empty) / z.empty * 100.0),
             ]);
         }
@@ -1840,11 +2036,11 @@ fn weights(c: &Cx) -> Section {
             g(a),
             g(b),
             g(we / z.w0),
-            g(we),
+            c.v(Dim::Mass, we),
             g((we - z.empty) / z.empty * 100.0),
         ]);
     }
-    sec.table("Statistical empty-weight fraction by textbook class", &["Source", "Class", "A", "C or B", "We/W0", "$W_e$ (kg)", "Difference from sized We (%)"], rows, "Raymer: We/W0 = A W0^C (W0 in kg). Roskam: log10 W0 = A + B log10 We (lb). The sized We is the design-point value.");
+    sec.table("Statistical empty-weight fraction by textbook class", &c.hd(&["Source", "Class", "A", "C or B", "We/W0", "$W_e$ ({M})", "Difference from sized We (%)"]), rows, "Raymer: We/W0 = A W0^C (W0 in kg). Roskam: log10 W0 = A + B log10 We (lb). The sized We is the design-point value.");
     // Loading conditions.
     let rf = c.p.masses.fuel_reserve_factor;
     let burned = z.fuel / rf;
@@ -1863,21 +2059,21 @@ fn weights(c: &Cx) -> Section {
             n.into(),
             v,
             u.into(),
-            g(w * G0),
+            c.v(Dim::Weight, w * G0),
             g(w / z.w0),
-            g(w * G0 / d.wing_area),
+            c.v(Dim::WingLoading, w * G0 / d.wing_area),
         ]);
     }
     sec.table(
         "Loading conditions",
-        &[
+        &c.hd(&[
             "Condition",
             "Mass",
             "Unit",
-            "Weight (N)",
+            "Weight ({W})",
             "Fraction of $W_0$",
-            "Wing loading (N/m2)",
-        ],
+            "Wing loading ({WS})",
+        ]),
         cases,
         "Mission fuel burned excludes the reserve; landing weight keeps the reserve on board.",
     );
@@ -1887,62 +2083,67 @@ fn weights(c: &Cx) -> Section {
         for gr in b.grouped() {
             let sub: f64 = gr.rows.iter().map(|x| x.lb).sum();
             for cm in &gr.rows {
-                rows.push(vec![
-                    gr.label.into(),
-                    cm.name.clone(),
-                    g(cm.lb),
-                    g(cm.lb * 0.45359237),
-                    g(cm.lb / total * 100.0),
-                    cm.source.clone(),
-                ]);
+                let mut row = vec![gr.label.into(), cm.name.clone(), g(cm.lb)];
+                if c.si() {
+                    row.push(g(cm.lb * 0.45359237));
+                }
+                row.push(g(cm.lb / total * 100.0));
+                row.push(cm.source.clone());
+                rows.push(row);
             }
-            rows.push(vec![
-                format!("{} subtotal", gr.label),
-                "".into(),
-                g(sub),
-                g(sub * 0.45359237),
-                g(sub / total * 100.0),
-                "sum".into(),
-            ]);
+            let mut row = vec![format!("{} subtotal", gr.label), "".into(), g(sub)];
+            if c.si() {
+                row.push(g(sub * 0.45359237));
+            }
+            row.push(g(sub / total * 100.0));
+            row.push("sum".into());
+            rows.push(row);
         }
-        rows.push(vec![
-            "Total".into(),
-            b.method.clone(),
-            g(total),
-            g(total * 0.45359237),
-            "100".into(),
-            "sum".into(),
-        ]);
+        let mut row = vec!["Total".into(), b.method.clone(), g(total)];
+        if c.si() {
+            row.push(g(total * 0.45359237));
+        }
+        row.push("100".into());
+        row.push("sum".into());
+        rows.push(row);
         let mut s = Section::new("Class II component buildup");
         s.table(
             &format!("Component weights ({})", b.method),
-            &[
-                "Group",
-                "Component",
-                "Mass (lb)",
-                "Mass (kg)",
-                "Share (%)",
-                "Source",
-            ],
+            &if c.si() {
+                vec![
+                    "Group",
+                    "Component",
+                    "Mass (lb)",
+                    "Mass (kg)",
+                    "Share (%)",
+                    "Source",
+                ]
+            } else {
+                vec!["Group", "Component", "Mass (lb)", "Share (%)", "Source"]
+            },
             rows,
-            &format!("Compare with sized empty mass {} kg.", g(z.empty)),
+            &format!(
+                "Compare with sized empty mass {} {}.",
+                c.v(Dim::Mass, z.empty),
+                c.lab(Dim::Mass)
+            ),
         );
         s.table(
             "Class II versus Class I",
             &ITEM_H,
             vec![
-                item(
+                c.iu(
                     "Class II total",
                     "We,II",
-                    g(total * 0.45359237),
-                    "kg",
+                    Dim::Mass,
+                    total * 0.45359237,
                     &b.method,
                 ),
-                item(
+                c.iu(
                     "Class I sized empty",
                     "We,I",
-                    g(z.empty),
-                    "kg",
+                    Dim::Mass,
+                    z.empty,
                     "weight closure",
                 ),
                 item(
@@ -2011,34 +2212,34 @@ fn stability(c: &Cx) -> Section {
     sec.p("Design-level static stability: neutral point from wing and tail lift slopes and downwash, static margin against the class band, and tail sizing from volume coefficients. VSPAERO or AVL derivatives replace these estimates when the tools are run.");
     sec.eq("x_{np}=\\frac{x_{ac,w}+\\frac{C_{L\\alpha,t}}{C_{L\\alpha,w}}\\left(1-\\frac{d\\varepsilon}{d\\alpha}\\right)\\eta_t\\frac{S_t}{S}x_{ac,t}}{1+\\frac{C_{L\\alpha,t}}{C_{L\\alpha,w}}\\left(1-\\frac{d\\varepsilon}{d\\alpha}\\right)\\eta_t\\frac{S_t}{S}},\\qquad SM=\\frac{x_{np}-x_{cg}}{\\bar c}", "x_np = [x_acw + (CLa_t/CLa_w)(1 - de/da) eta_t (St/S) x_act] / [1 + (CLa_t/CLa_w)(1 - de/da) eta_t (St/S)]\nSM = (x_np - x_cg) / MAC");
     let mut rows: Rows = vec![
-        item("Wing area", "S", g(st.wing_area), "m2", "design point"),
-        item("Span", "b", g(st.span), "m", "sqrt(AR S)"),
-        item(
+        c.iu("Wing area", "S", Dim::Area, st.wing_area, "design point"),
+        c.iu("Span", "b", Dim::Length, st.span, "sqrt(AR S)"),
+        c.iu(
             "Mean aerodynamic chord",
             "MAC",
-            g(st.mac),
-            "m",
+            Dim::Length,
+            st.mac,
             "taper and area",
         ),
-        item(
+        c.iu(
             "Tail arm",
             "lt",
-            g(st.tail_arm),
-            "m",
+            Dim::Length,
+            st.tail_arm,
             "fuselage length fraction",
         ),
-        item(
+        c.iu(
             "Horizontal tail area",
             "St",
-            g(st.htail_area),
-            "m2",
+            Dim::Area,
+            st.htail_area,
             "Vh S MAC / lt",
         ),
-        item(
+        c.iu(
             "Vertical tail area",
             "Sv",
-            g(st.vtail_area),
-            "m2",
+            Dim::Area,
+            st.vtail_area,
             "Vv S b / lt",
         ),
         item(
@@ -2202,20 +2403,20 @@ fn performance(c: &Cx) -> Section {
         rows.push(vec![
             nm.into(),
             g(cl),
-            g(vs),
-            g(f * vs),
-            g(rho0 * (f * vs).powi(2) / 2.0),
+            c.v(Dim::Speed, vs),
+            c.v(Dim::Speed, f * vs),
+            c.v(Dim::Pressure, rho0 * (f * vs).powi(2) / 2.0),
         ]);
     }
     sec.table(
         "Reference speeds, sea level, W0",
-        &[
+        &c.hd(&[
             "Configuration",
             "CLmax",
-            "$V_s$ (m/s)",
-            "Reference speed (m/s)",
-            "q at reference (Pa)",
-        ],
+            "$V_s$ ({V})",
+            "Reference speed ({V})",
+            "q at reference ({P})",
+        ]),
         rows,
         "Reference factor 1.2 Vs (takeoff), 1.3 Vs (approach).",
     );
@@ -2231,14 +2432,18 @@ fn performance(c: &Cx) -> Section {
             | K::BalancedField {
                 distance, altitude, ..
             } => {
-                fl.push(vec![
+                let mut row = vec![
                     format!("REQ-{:03}", i + 1),
                     k.name.clone(),
                     kind_name(&k.kind).into(),
-                    g(altitude.0),
-                    g(distance.0),
-                    g(distance.0 / 0.3048),
-                ]);
+                    c.v(Dim::Length, altitude.0),
+                    c.v(Dim::Length, distance.0),
+                ];
+                // The SI table adds the distance in ft; Imperial already shows it there.
+                if c.si() {
+                    row.push(g(distance.0 / 0.3048));
+                }
+                fl.push(row);
             }
             _ => {}
         }
@@ -2246,14 +2451,24 @@ fn performance(c: &Cx) -> Section {
     if !fl.is_empty() {
         sec.table(
             "Field-length requirements",
-            &[
-                "ID",
-                "Requirement",
-                "Type",
-                "Altitude (m)",
-                "Distance (m)",
-                "Distance (ft)",
-            ],
+            &c.hd(if c.si() {
+                &[
+                    "ID",
+                    "Requirement",
+                    "Type",
+                    "Altitude ({L})",
+                    "Distance ({L})",
+                    "Distance (ft)",
+                ][..]
+            } else {
+                &[
+                    "ID",
+                    "Requirement",
+                    "Type",
+                    "Altitude ({L})",
+                    "Distance ({L})",
+                ][..]
+            }),
             fl,
             "Constraint distances are met by the sized design (see compliance matrix).",
         );
@@ -2273,37 +2488,52 @@ fn performance(c: &Cx) -> Section {
             }
             if (h as i64) % 2000 == 0 {
                 let a = isa(h);
-                rows.push(vec![
-                    g(h),
-                    g(h / 0.3048),
-                    g(roc),
-                    g(roc / 0.00508),
-                    g(v),
-                    g(v / a.sound_speed),
-                ]);
+                // The SI table adds ft and ft/min columns; Imperial shows those as the main ones.
+                rows.push(if c.si() {
+                    vec![
+                        g(h),
+                        g(h / 0.3048),
+                        g(roc),
+                        g(roc / 0.00508),
+                        g(v),
+                        g(v / a.sound_speed),
+                    ]
+                } else {
+                    vec![
+                        c.v(Dim::Length, h),
+                        c.v(Dim::ClimbRate, roc),
+                        c.v(Dim::Speed, v),
+                        g(v / a.sound_speed),
+                    ]
+                });
             }
-            rocs.push((roc, h / 1000.0));
-            vbest.push((v, h / 1000.0));
+            let alt_k = c.r.units.show(Dim::AltKilo, h).0;
+            rocs.push((c.r.units.show(Dim::ClimbRate, roc).0, alt_k));
+            vbest.push((c.r.units.show(Dim::Speed, v).0, alt_k));
         }
         h += 250.0;
     }
     sec.table(
         "Best rate of climb versus altitude",
-        &[
-            "Altitude (m)",
-            "Altitude (ft)",
-            "Max ROC (m/s)",
-            "Max ROC (ft/min)",
-            "Speed (m/s)",
-            "Mach",
-        ],
+        &c.hd(if c.si() {
+            &[
+                "Altitude ({L})",
+                "Altitude (ft)",
+                "Max ROC ({ROC})",
+                "Max ROC (ft/min)",
+                "Speed ({V})",
+                "Mach",
+            ][..]
+        } else {
+            &["Altitude ({L})", "Max ROC ({ROC})", "Speed ({V})", "Mach"][..]
+        }),
         rows,
         "ROC = (T - D) V / W maximised over speed, at W0 and clean configuration.",
     );
     sec.fig(Figure {
         caption: "Maximum rate of climb versus altitude".into(),
-        x_label: "ROC (m/s)".into(),
-        y_label: "Altitude (km)".into(),
+        x_label: c.x("ROC ({ROC})"),
+        y_label: c.x("Altitude ({AK})"),
         series: vec![Series {
             name: "Max ROC".into(),
             pts: rocs,
@@ -2315,22 +2545,29 @@ fn performance(c: &Cx) -> Section {
         "Ceilings",
         &ITEM_H,
         vec![
-            item(
-                "Service ceiling (ROC 0.508 m/s)",
+            c.iu(
+                &format!(
+                    "Service ceiling (ROC {})",
+                    qty(c.r.units, Dim::ClimbRate, 0.508, if c.si() { 3 } else { 0 })
+                ),
                 "h_serv",
-                g(svc_ceil.unwrap_or(f64::NAN)),
-                "m",
-                "250 m scan",
+                Dim::Length,
+                svc_ceil.unwrap_or(f64::NAN),
+                &format!("{} scan", qty(c.r.units, Dim::Length, 250.0, 0)),
             ),
-            item(
+            c.iu(
                 "Absolute ceiling (ROC > 0)",
                 "h_abs",
-                g(abs_ceil.unwrap_or(f64::NAN)),
-                "m",
-                "250 m scan",
+                Dim::Length,
+                abs_ceil.unwrap_or(f64::NAN),
+                &format!("{} scan", qty(c.r.units, Dim::Length, 250.0, 0)),
             ),
         ],
-        "Scan stops at 22 km; the ISA model clamps above 32 km.",
+        &format!(
+            "Scan stops at {}; the ISA model clamps above {}.",
+            qty(c.r.units, Dim::AltKilo, 22000.0, 0),
+            qty(c.r.units, Dim::AltKilo, 32000.0, 0)
+        ),
     );
     // Maximum speed.
     let mut rows: Rows = vec![];
@@ -2345,30 +2582,42 @@ fn performance(c: &Cx) -> Section {
                 }
             }
         }
-        rows.push(vec![g(h), g(vmax), g(vmax / a.sound_speed), g(vmax * 3.6)]);
+        rows.push(if c.si() {
+            vec![g(h), g(vmax), g(vmax / a.sound_speed), g(vmax * 3.6)]
+        } else {
+            vec![
+                c.v(Dim::Length, h),
+                c.v(Dim::Speed, vmax),
+                g(vmax / a.sound_speed),
+            ]
+        });
     }
     sec.table(
         "Maximum level speed (full power)",
-        &["Altitude (m)", "Vmax (m/s)", "Mach", "Vmax (km/h)"],
+        &c.hd(if c.si() {
+            &["Altitude ({L})", "Vmax ({V})", "Mach", "Vmax (km/h)"][..]
+        } else {
+            &["Altitude ({L})", "Vmax ({V})", "Mach"][..]
+        }),
         rows,
         "Largest speed where thrust available exceeds drag at W0; scan limited to Mach 2.5.",
     );
     // Ps map and envelope.
     let machs = [0.2, 0.4, 0.6, 0.8, 0.9, 1.0, 1.2, 1.5, 2.0];
     let alts = [0.0, 3000.0, 6000.0, 9000.0, 12000.0, 15000.0];
-    let mut head = vec!["Altitude (m)".to_string()];
+    let mut head = vec![c.x("Altitude ({L})")];
     head.extend(machs.iter().map(|m| format!("M {m}")));
     let hs: Vec<&str> = head.iter().map(|s| s.as_str()).collect();
     let rows: Rows = alts
         .iter()
         .map(|h| {
             let at = isa(*h);
-            let mut r = vec![g(*h)];
+            let mut r = vec![c.v(Dim::Length, *h)];
             r.extend(
                 machs
                     .iter()
                     .map(|m| match c.thrust_drag(*h, m * at.sound_speed) {
-                        Some((t, dr, _)) => g((t - dr) * m * at.sound_speed / w),
+                        Some((t, dr, _)) => c.v(Dim::ClimbRate, (t - dr) * m * at.sound_speed / w),
                         None => "-".into(),
                     }),
             );
@@ -2376,7 +2625,7 @@ fn performance(c: &Cx) -> Section {
         })
         .collect();
     sec.table(
-        "Specific excess power Ps (m/s) at n = 1, W0",
+        &c.x("Specific excess power Ps ({ROC}) at n = 1, W0"),
         &hs,
         rows,
         "Energy-maneuverability map input; negative values are outside the sustained envelope.",
@@ -2386,14 +2635,18 @@ fn performance(c: &Cx) -> Section {
         .map(|h| {
             let at = isa(*h);
             Series {
-                name: format!("Ps at {h:.0} m"),
+                name: format!("Ps at {}", qty(c.r.units, Dim::Length, *h, 0)),
                 pts: (0..=40)
                     .map(|i| {
                         let m = 0.2 + 1.8 * i as f64 / 40.0;
                         (
                             m,
                             c.thrust_drag(*h, m * at.sound_speed)
-                                .map(|(t, dr, _)| (t - dr) * m * at.sound_speed / w)
+                                .map(|(t, dr, _)| {
+                                    c.r.units
+                                        .show(Dim::ClimbRate, (t - dr) * m * at.sound_speed / w)
+                                        .0
+                                })
                                 .unwrap_or(f64::NAN),
                         )
                     })
@@ -2405,7 +2658,7 @@ fn performance(c: &Cx) -> Section {
     sec.fig(Figure {
         caption: "Specific excess power versus Mach".into(),
         x_label: "Mach".into(),
-        y_label: "$P_s$ (m/s)".into(),
+        y_label: c.x("$P_s$ ({ROC})"),
         series,
         note: String::new(),
     });
@@ -2423,13 +2676,13 @@ fn performance(c: &Cx) -> Section {
                 }
                 h += 250.0;
             }
-            (m, top / 1000.0)
+            (m, c.r.units.show(Dim::AltKilo, top).0)
         })
         .collect();
     sec.fig(Figure {
         caption: "Level-flight envelope (Ps = 0 boundary, clean CLmax limit)".into(),
         x_label: "Mach".into(),
-        y_label: "Altitude (km)".into(),
+        y_label: c.x("Altitude ({AK})"),
         series: vec![Series {
             name: "Envelope".into(),
             pts: env,
@@ -2468,11 +2721,11 @@ fn performance(c: &Cx) -> Section {
             }
             rows.push(vec![
                 name.clone(),
-                g(range.0 / 1000.0),
-                g(v),
+                c.v(Dim::Range, range.0),
+                c.v(Dim::Speed, v),
                 g(ld),
-                g(sfc.0 * 3600.0),
-                g(v * ld / sfc.0 / 1000.0),
+                c.v(Dim::Sfc, sfc.0),
+                c.v(Dim::Range, v * ld / sfc.0),
             ]);
         }
     }
@@ -2481,12 +2734,13 @@ fn performance(c: &Cx) -> Section {
             "Cruise segments",
             &[
                 "Segment",
-                "Range (km)",
-                "V (m/s)",
+                "Range ({R})",
+                "V ({V})",
                 "L/D",
-                "sfc (1/h)",
-                "Breguet range factor V L/D / c (km)",
-            ],
+                "sfc ({SFC})",
+                "Breguet range factor V L/D / c ({R})",
+            ]
+            .map(|h| c.x(h)),
             rows,
             "",
         );
@@ -2499,15 +2753,24 @@ fn performance(c: &Cx) -> Section {
         for f in [1.0, 0.75, 0.5, 0.25, 0.0] {
             let pay = z.payload * f;
             let fuel = z.fuel + (z.payload - pay);
-            let range = v * ld / cc * (z.w0 / (z.w0 - burn(fuel))).ln() / 1000.0;
-            pr.push(vec![g(f * 100.0), g(pay), g(fuel), g(z.w0), g(range)]);
-            pts.push((range, pay));
+            let range = v * ld / cc * (z.w0 / (z.w0 - burn(fuel))).ln();
+            pr.push(vec![
+                g(f * 100.0),
+                c.v(Dim::Mass, pay),
+                c.v(Dim::Mass, fuel),
+                c.v(Dim::Mass, z.w0),
+                c.v(Dim::Range, range),
+            ]);
+            pts.push((
+                c.r.units.show(Dim::Range, range).0,
+                c.r.units.show(Dim::Mass, pay).0,
+            ));
         }
-        sec.table("Payload-range (cruise-only Breguet, W0 held at design value)", &["Payload (%)", "Payload (kg)", "Fuel (kg)", "$W_0$ (kg)", "Range (km)"], pr, "Trading payload for fuel at constant W0. Climb, descent and reserve segments are not subtracted, so ranges are an upper bound.");
+        sec.table("Payload-range (cruise-only Breguet, W0 held at design value)", &c.hd(&["Payload (%)", "Payload ({M})", "Fuel ({M})", "$W_0$ ({M})", "Range ({R})"]), pr, "Trading payload for fuel at constant W0. Climb, descent and reserve segments are not subtracted, so ranges are an upper bound.");
         sec.fig(Figure {
             caption: "Payload-range diagram".into(),
-            x_label: "Range (km)".into(),
-            y_label: "Payload (kg)".into(),
+            x_label: c.x("Range ({R})"),
+            y_label: c.x("Payload ({M})"),
             series: vec![Series {
                 name: "Payload-range".into(),
                 pts,
@@ -2523,13 +2786,13 @@ fn performance(c: &Cx) -> Section {
 /// environment, aeroelastics) the project has tables for. `sheet` selects the module.
 fn depth_sub(c: &Cx, sheet: &str) -> Option<Section> {
     let dp = c.s.depth.as_ref()?;
-    let (title, _, tables) = dp.groups().into_iter().find(|g| g.1 == sheet)?;
+    let (title, _, tables) = dp.groups_in(c.r.units).into_iter().find(|g| g.1 == sheet)?;
     let mut sub = Section::new(title);
     if let (Some(v), "Loads") = (&dp.loads, sheet) {
         let pts = |l: &[acd_core::loads::VnPoint]| l.iter().map(|p| (p.v, p.n)).collect::<Vec<_>>();
         sub.fig(Figure {
             caption: "V-n diagram".into(),
-            x_label: "Equivalent airspeed (m/s)".into(),
+            x_label: c.x("Equivalent airspeed ({V})"),
             y_label: "Load factor n".into(),
             series: vec![
                 Series {
@@ -2610,8 +2873,8 @@ fn structures(c: &Cx) -> Section {
         .constraints
         .iter()
         .filter_map(|k| {
-            let at = isa(kind_cond(&k.kind, 340.0).0);
-            kind_cond(&k.kind, at.sound_speed).2
+            let at = isa(kind_cond(&k.kind, 340.0, UnitSystem::Si).0);
+            kind_cond(&k.kind, at.sound_speed, UnitSystem::Si).2
         })
         .fold(vs * 1.8, f64::max);
     let va = vs * n_lim.sqrt();
@@ -2649,34 +2912,28 @@ fn structures(c: &Cx) -> Section {
                 "-",
                 "factor of safety 1.5",
             ),
-            item(
+            c.iu(
                 "Stall speed, clean, SL",
                 "Vs1",
-                g(vs),
-                "m/s",
+                Dim::Speed,
+                vs,
                 "sqrt(2 W/(rho S CLmax))",
             ),
-            item("Maneuver speed", "VA", g(va), "m/s", "Vs sqrt(n_lim)"),
-            item(
+            c.iu("Maneuver speed", "VA", Dim::Speed, va, "Vs sqrt(n_lim)"),
+            c.iu(
                 "Design cruise speed",
                 "VC",
-                g(vc),
-                "m/s",
+                Dim::Speed,
+                vc,
                 "fastest requirement",
             ),
-            item("Design dive speed", "VD", g(vd), "m/s", "1.25 VC"),
-            item(
-                "Limit load",
-                "n_lim W",
-                g(n_lim * w / 1000.0),
-                "kN",
-                "n_lim W0 g",
-            ),
-            item(
+            c.iu("Design dive speed", "VD", Dim::Speed, vd, "1.25 VC"),
+            c.iu("Limit load", "n_lim W", Dim::Force, n_lim * w, "n_lim W0 g"),
+            c.iu(
                 "Ultimate load",
                 "n_ult W",
-                g(1.5 * n_lim * w / 1000.0),
-                "kN",
+                Dim::Force,
+                1.5 * n_lim * w,
                 "1.5 n_lim W0 g",
             ),
         ],
@@ -2684,18 +2941,19 @@ fn structures(c: &Cx) -> Section {
     );
     let mut pos = vec![];
     let mut neg = vec![];
+    let vx = |v: f64| c.r.units.show(Dim::Speed, v).0;
     for i in 0..=30 {
         let v = va * i as f64 / 30.0;
-        pos.push((v, (v / vs).powi(2).min(n_lim)));
-        neg.push((v, -((v / vs).powi(2) * 0.5).min(0.4 * n_lim)));
+        pos.push((vx(v), (v / vs).powi(2).min(n_lim)));
+        neg.push((vx(v), -((v / vs).powi(2) * 0.5).min(0.4 * n_lim)));
     }
-    pos.push((vd, n_lim));
-    pos.push((vd, 0.0));
-    neg.push((vd, -0.4 * n_lim));
-    neg.push((vd, 0.0));
+    pos.push((vx(vd), n_lim));
+    pos.push((vx(vd), 0.0));
+    neg.push((vx(vd), -0.4 * n_lim));
+    neg.push((vx(vd), 0.0));
     sec.fig(Figure {
         caption: "V-n maneuver envelope".into(),
-        x_label: "Equivalent airspeed (m/s)".into(),
+        x_label: c.x("Equivalent airspeed ({V})"),
         y_label: "Load factor n".into(),
         series: vec![
             Series {
@@ -2730,19 +2988,19 @@ fn structures(c: &Cx) -> Section {
                     "-",
                     "stability or drag-buildup input",
                 ),
-                item("Span", "b", g(b), "m", "sqrt(AR S)"),
-                item(
+                c.iu("Span", "b", Dim::Length, b, "sqrt(AR S)"),
+                c.iu(
                     "Limit root bending moment",
                     "M_root",
-                    g(m / 1000.0),
-                    "kN m",
+                    Dim::Moment,
+                    m,
                     "elliptical lift, n W b / (3 pi), no inertia relief",
                 ),
-                item(
+                c.iu(
                     "Ultimate root bending moment",
                     "M_ult",
-                    g(1.5 * m / 1000.0),
-                    "kN m",
+                    Dim::Moment,
+                    1.5 * m,
                     "1.5 x limit",
                 ),
             ],
@@ -2773,42 +3031,50 @@ fn geometry(c: &Cx) -> Section {
     let mut rows: Rows = vec![];
     let (a, au) = c.u(Dim::Area, d.wing_area);
     rows.push(item("Wing reference area", "S", a, au, "W0 g / (W/S)"));
-    rows.push(item(
-        "Wing reference area",
-        "S",
-        g(d.wing_area),
-        "m2",
-        "same, SI",
-    ));
+    if c.si() {
+        rows.push(c.iu(
+            "Wing reference area",
+            "S",
+            Dim::Area,
+            d.wing_area,
+            "same, SI",
+        ));
+    }
     if let Some(st) = &c.s.stability {
         let ar = st.span * st.span / st.wing_area;
         let taper = c.p.stability.as_ref().map(|i| i.taper).unwrap_or(1.0);
         let cr = 2.0 * st.wing_area / (st.span * (1.0 + taper));
         rows.extend([
-            item("Span", "b", g(st.span), "m", "sqrt(AR S)"),
+            c.iu("Span", "b", Dim::Length, st.span, "sqrt(AR S)"),
             item("Aspect ratio", "AR", g(ar), "-", "input"),
             item("Taper ratio", "lambda", g(taper), "-", "input"),
-            item("Root chord", "c_r", g(cr), "m", "2 S / (b (1 + lambda))"),
-            item("Tip chord", "c_t", g(cr * taper), "m", "lambda c_r"),
-            item(
+            c.iu(
+                "Root chord",
+                "c_r",
+                Dim::Length,
+                cr,
+                "2 S / (b (1 + lambda))",
+            ),
+            c.iu("Tip chord", "c_t", Dim::Length, cr * taper, "lambda c_r"),
+            c.iu(
                 "Mean aerodynamic chord",
                 "MAC",
-                g(st.mac),
-                "m",
+                Dim::Length,
+                st.mac,
                 "stability analysis",
             ),
-            item(
+            c.iu(
                 "Horizontal tail area",
                 "St",
-                g(st.htail_area),
-                "m2",
+                Dim::Area,
+                st.htail_area,
                 "tail sizing",
             ),
-            item(
+            c.iu(
                 "Vertical tail area",
                 "Sv",
-                g(st.vtail_area),
-                "m2",
+                Dim::Area,
+                st.vtail_area,
                 "tail sizing",
             ),
         ]);
@@ -2822,18 +3088,18 @@ fn geometry(c: &Cx) -> Section {
                     "input",
                 ),
                 item("Dihedral", "Gamma", g(i.dihedral_deg), "deg", "input"),
-                item(
+                c.iu(
                     "Fuselage length",
                     "l_f",
-                    g(i.fuselage_length_m),
-                    "m",
+                    Dim::Length,
+                    i.fuselage_length_m,
                     "input",
                 ),
-                item(
+                c.iu(
                     "Fuselage diameter",
                     "d_f",
-                    g(i.fuselage_diameter_m),
-                    "m",
+                    Dim::Length,
+                    i.fuselage_diameter_m,
                     "input",
                 ),
                 item(
@@ -2854,7 +3120,7 @@ fn geometry(c: &Cx) -> Section {
             "-",
             "drag buildup input",
         ));
-        rows.push(item("Span", "b", g(bspan), "m", "sqrt(AR S)"));
+        rows.push(c.iu("Span", "b", Dim::Length, bspan, "sqrt(AR S)"));
         rows.push(item(
             "Leading-edge sweep",
             "Lambda_LE",
@@ -2862,11 +3128,11 @@ fn geometry(c: &Cx) -> Section {
             "deg",
             "drag buildup input",
         ));
-        rows.push(item(
+        rows.push(c.iu(
             "Mean chord",
             "c_bar",
-            g(d.wing_area / bspan),
-            "m",
+            Dim::Length,
+            d.wing_area / bspan,
             "S / b",
         ));
     }
@@ -2881,24 +3147,26 @@ fn geometry(c: &Cx) -> Section {
     } else {
         800.0
     };
-    rows.push(item(
+    rows.push(c.iu(
         "Fuel density assumed",
         "rho_f",
-        g(rho_f),
-        "kg/m3",
+        Dim::Density,
+        rho_f,
         if rho_f < 750.0 {
             "avgas"
         } else {
             "Jet A / JP-8"
         },
     ));
-    rows.push(item(
-        "Fuel volume required",
-        "V_f",
-        g(d.sized.fuel / rho_f),
-        "m3",
-        "Wf / rho_f",
-    ));
+    if c.si() {
+        rows.push(item(
+            "Fuel volume required",
+            "V_f",
+            g(d.sized.fuel / rho_f),
+            "m3",
+            "Wf / rho_f",
+        ));
+    }
     rows.push(item(
         "Fuel volume required",
         "V_f",
@@ -2906,7 +3174,13 @@ fn geometry(c: &Cx) -> Section {
         "US gal",
         "unit conversion",
     ));
-    rows.push(item("Wing loading", "W/S", g(d.ws), "N/m2", "design point"));
+    rows.push(c.iu(
+        "Wing loading",
+        "W/S",
+        Dim::WingLoading,
+        d.ws,
+        "design point",
+    ));
     sec.table("Dimensions and volumes", &ITEM_H, rows, "");
     if let Some(b) = &c.p.aero_buildup {
         let rows: Rows = b
@@ -2917,8 +3191,8 @@ fn geometry(c: &Cx) -> Section {
                 vec![
                     x.name.clone(),
                     g(x.s_wet),
-                    g(x.s_wet * d.wing_area),
-                    g(x.length),
+                    c.v(Dim::Area, x.s_wet * d.wing_area),
+                    c.v(Dim::Length, x.length),
                     g(x.q),
                     g(x.laminar),
                 ]
@@ -2926,14 +3200,14 @@ fn geometry(c: &Cx) -> Section {
             .collect();
         sec.table(
             "Component wetted areas (from the drag buildup)",
-            &[
+            &c.hd(&[
                 "Component",
                 "Swet/S",
-                "Swet (m2)",
-                "Length (m)",
+                "Swet ({A})",
+                "Length ({L})",
                 "Interference q",
                 "Laminar fraction",
-            ],
+            ]),
             rows,
             "Wetted areas are ratios to the wing area in the project file.",
         );
@@ -2952,21 +3226,27 @@ fn subsystems(c: &Cx) -> Section {
             "Subsystem-related masses",
             &ITEM_H,
             vec![
-                item(
+                c.iu(
                     "Fixed equipment, structure and other empty",
                     "Wfix",
-                    g(z.fixed),
-                    "kg",
+                    Dim::Mass,
+                    z.fixed,
                     "weight closure",
                 ),
-                item(
+                c.iu(
                     "Lift-system hardware (VTOL / STOL)",
                     "Wlift",
-                    g(z.lift_system),
-                    "kg",
+                    Dim::Mass,
+                    z.lift_system,
                     "layout",
                 ),
-                item("Engine group", "Weng", g(z.engine), "kg", "weight closure"),
+                c.iu(
+                    "Engine group",
+                    "Weng",
+                    Dim::Mass,
+                    z.engine,
+                    "weight closure",
+                ),
             ],
             "",
         );
@@ -3046,13 +3326,23 @@ fn cost(c: &Cx) -> Section {
                 "-",
                 "project file or default",
             ),
-            item(
-                "Fastest requirement speed",
-                "Vmax",
-                g(acd_core::cost::max_speed_kmh(cons)),
-                "km/h",
-                "constraints",
-            ),
+            if c.si() {
+                item(
+                    "Fastest requirement speed",
+                    "Vmax",
+                    g(acd_core::cost::max_speed_kmh(cons)),
+                    "km/h",
+                    "constraints",
+                )
+            } else {
+                c.iu(
+                    "Fastest requirement speed",
+                    "Vmax",
+                    Dim::Speed,
+                    acd_core::cost::max_speed_kmh(cons) / 3.6,
+                    "constraints",
+                )
+            },
         ],
         "",
     );
@@ -3116,8 +3406,12 @@ fn mdo(c: &Cx) -> Section {
             item(
                 "Design variable 1",
                 "W/S",
-                format!("{} to {}", g(c.p.sweep.ws_min.0), g(c.p.sweep.ws_max.0)),
-                "N/m2",
+                format!(
+                    "{} to {}",
+                    c.v(Dim::WingLoading, c.p.sweep.ws_min.0),
+                    c.v(Dim::WingLoading, c.p.sweep.ws_max.0)
+                ),
+                c.lab(Dim::WingLoading),
                 "sweep",
             ),
             item(
@@ -3173,13 +3467,13 @@ fn mdo(c: &Cx) -> Section {
             .step_by((pf.front.len() / 25).max(1))
             .map(|f| {
                 vec![
-                    g(f.candidate.ws),
-                    g(f.candidate.loading),
-                    g(m(f.candidate.w0)),
-                    g(f.candidate.empty),
-                    g(f.candidate.fuel),
-                    g(f.candidate.wing_area),
-                    g(f.candidate.installed / 1000.0),
+                    c.v(Dim::WingLoading, f.candidate.ws),
+                    c.ld(f.candidate.loading),
+                    c.v(Dim::Mass, m(f.candidate.w0)),
+                    c.v(Dim::Mass, f.candidate.empty),
+                    c.v(Dim::Mass, f.candidate.fuel),
+                    c.v(Dim::Area, f.candidate.wing_area),
+                    g(c.r.installed(f.candidate.installed).0),
                     g(f.candidate.cost / 1.0e6),
                 ]
             })
@@ -3190,16 +3484,20 @@ fn mdo(c: &Cx) -> Section {
                 "Non-dominated designs ({} evaluated)",
                 pf.candidates_evaluated
             ),
-            &[
-                "W/S (N/m2)",
+            &c.hd(&[
+                "W/S ({WS})",
                 "Loading",
-                "$W_0$ (kg)",
-                "$W_e$ (kg)",
-                "$W_f$ (kg)",
-                "S (m2)",
-                "Installed (kN or kW)",
+                "$W_0$ ({M})",
+                "$W_e$ ({M})",
+                "$W_f$ ({M})",
+                "S ({A})",
+                if c.si() {
+                    "Installed (kN or kW)"
+                } else {
+                    "Installed (lbf or hp)"
+                },
                 "Cost (USD million)",
-            ],
+            ]),
             rows,
             &format!(
                 "Objectives: {}.",
@@ -3213,11 +3511,16 @@ fn mdo(c: &Cx) -> Section {
         let pts: Vec<(f64, f64)> = pf
             .front
             .iter()
-            .map(|f| (f.candidate.w0, f.candidate.cost / 1.0e6))
+            .map(|f| {
+                (
+                    c.r.units.show(Dim::Mass, f.candidate.w0).0,
+                    f.candidate.cost / 1.0e6,
+                )
+            })
             .collect();
         s.fig(Figure {
             caption: "Pareto front, takeoff mass versus cost".into(),
-            x_label: "$W_0$ (kg)".into(),
+            x_label: c.x("$W_0$ ({M})"),
             y_label: "Cost per aircraft (USD million)".into(),
             series: vec![Series {
                 name: "Front".into(),
@@ -3232,15 +3535,27 @@ fn mdo(c: &Cx) -> Section {
             "Optimum design",
             &ITEM_H,
             vec![
-                item(
+                c.iu(
                     "Minimum objective",
                     "J*",
-                    g(d.objective),
-                    "kg",
+                    Dim::Mass,
+                    d.objective,
                     &c.s.objective_label,
                 ),
-                item("Wing loading", "W/S*", g(d.ws), "N/m2", "design point"),
-                item("Loading", "T/W*", g(d.loading), "-", "design point"),
+                c.iu(
+                    "Wing loading",
+                    "W/S*",
+                    Dim::WingLoading,
+                    d.ws,
+                    "design point",
+                ),
+                item(
+                    "Loading",
+                    "T/W*",
+                    c.ld(d.loading),
+                    if c.si() { "-" } else { c.ldu() },
+                    "design point",
+                ),
                 item(
                     "Active constraints",
                     "-",
@@ -3314,15 +3629,15 @@ fn trades(c: &Cx) -> Section {
         let (a, b) = (w0_of(&lo), w0_of(&hi));
         rows.push(vec![
             n.to_string(),
-            a.map(g).unwrap_or("infeasible".into()),
-            g(base),
-            b.map(g).unwrap_or("infeasible".into()),
+            a.map(|x| c.v(Dim::Mass, x)).unwrap_or("infeasible".into()),
+            c.v(Dim::Mass, base),
+            b.map(|x| c.v(Dim::Mass, x)).unwrap_or("infeasible".into()),
             match (a, b) {
                 (Some(a), Some(b)) => g((b - a) / base * 100.0 / 0.2),
                 _ => "-".into(),
             },
             match (a, b) {
-                (Some(a), Some(b)) => g((b - a).abs()),
+                (Some(a), Some(b)) => c.v(Dim::Mass, (b - a).abs()),
                 _ => "-".into(),
             },
         ]);
@@ -3332,14 +3647,14 @@ fn trades(c: &Cx) -> Section {
     }
     sec.table(
         "Takeoff mass sensitivity to +-10 % input changes",
-        &[
+        &c.hd(&[
             "Input",
-            "W0 at -10 % (kg)",
-            "W0 base (kg)",
-            "W0 at +10 % (kg)",
+            "W0 at -10 % ({M})",
+            "W0 base ({M})",
+            "W0 at +10 % ({M})",
             "Elasticity (% W0 per % input)",
-            "Swing (kg)",
-        ],
+            "Swing ({M})",
+        ]),
         rows,
         "Elasticity from the central difference. Layout multipliers apply on top.",
     );
@@ -3391,11 +3706,11 @@ fn trades(c: &Cx) -> Section {
                     "-",
                     "xorshift64, fixed seed",
                 ),
-                item("Mean", "mu", g(mean), "kg", "sample"),
-                item("Standard deviation", "sigma_sd", g(sd), "kg", "sample"),
-                item("5th percentile", "P05", g(pc(0.05)), "kg", "sample"),
-                item("Median", "P50", g(pc(0.5)), "kg", "sample"),
-                item("95th percentile", "P95", g(pc(0.95)), "kg", "sample"),
+                c.iu("Mean", "mu", Dim::Mass, mean, "sample"),
+                c.iu("Standard deviation", "sigma_sd", Dim::Mass, sd, "sample"),
+                c.iu("5th percentile", "P05", Dim::Mass, pc(0.05), "sample"),
+                c.iu("Median", "P50", Dim::Mass, pc(0.5), "sample"),
+                c.iu("95th percentile", "P95", Dim::Mass, pc(0.95), "sample"),
                 item(
                     "Coefficient of variation",
                     "CV",
@@ -3403,7 +3718,7 @@ fn trades(c: &Cx) -> Section {
                     "%",
                     "sigma / mu",
                 ),
-                item("Base design", "-", g(base), "kg", "deterministic"),
+                c.iu("Base design", "-", Dim::Mass, base, "deterministic"),
             ],
             "Every adjustable mass and aero input is varied independently and uniformly.",
         );
@@ -3415,14 +3730,21 @@ fn trades(c: &Cx) -> Section {
         }
         u.fig(Figure {
             caption: "Distribution of takeoff mass".into(),
-            x_label: "$W_0$ (kg)".into(),
+            x_label: c.x("$W_0$ ({M})"),
             y_label: "Samples".into(),
             series: vec![Series {
                 name: "Histogram".into(),
                 pts: hist
                     .iter()
                     .enumerate()
-                    .map(|(i, h)| (lo + (hi - lo) * (i as f64 + 0.5) / nb as f64, *h))
+                    .map(|(i, h)| {
+                        (
+                            c.r.units
+                                .show(Dim::Mass, lo + (hi - lo) * (i as f64 + 0.5) / nb as f64)
+                                .0,
+                            *h,
+                        )
+                    })
                     .collect(),
                 marker: false,
             }],
@@ -3438,16 +3760,16 @@ fn trades(c: &Cx) -> Section {
         q.masses.payload.0 *= f;
         rows.push(match solve(&q).design {
             Some(x) => vec![
-                g(f * c.p.masses.payload.0),
-                g(x.sized.w0),
-                g(x.sized.empty),
-                g(x.sized.fuel),
-                g(x.ws),
-                g(x.loading),
+                c.v(Dim::Mass, f * c.p.masses.payload.0),
+                c.v(Dim::Mass, x.sized.w0),
+                c.v(Dim::Mass, x.sized.empty),
+                c.v(Dim::Mass, x.sized.fuel),
+                c.v(Dim::WingLoading, x.ws),
+                c.ld(x.loading),
                 g(x.sized.w0 / x.sized.payload),
             ],
             None => vec![
-                g(f * c.p.masses.payload.0),
+                c.v(Dim::Mass, f * c.p.masses.payload.0),
                 "infeasible".into(),
                 "-".into(),
                 "-".into(),
@@ -3459,15 +3781,15 @@ fn trades(c: &Cx) -> Section {
     }
     t.table(
         "Growth with payload",
-        &[
-            "Payload (kg)",
-            "$W_0$ (kg)",
-            "$W_e$ (kg)",
-            "$W_f$ (kg)",
-            "W/S (N/m2)",
+        &c.hd(&[
+            "Payload ({M})",
+            "$W_0$ ({M})",
+            "$W_e$ ({M})",
+            "$W_f$ ({M})",
+            "W/S ({WS})",
             "Loading",
             "W0 / payload",
-        ],
+        ]),
         rows,
         "Same requirements and mission, payload scaled.",
     );
@@ -3530,7 +3852,10 @@ fn risk(c: &Cx) -> Section {
                 "medium".into()
             },
             "high".into(),
-            "Each kg of empty mass grows W0 by this factor".into(),
+            format!(
+                "Each {} of empty mass grows W0 by this factor",
+                c.lab(Dim::Mass)
+            ),
         ]);
     }
     if let Some(st) = &c.s.stability {
@@ -3682,40 +4007,61 @@ fn app_inputs(c: &Cx) -> Section {
     sec
 }
 
-fn app_atmosphere(_c: &Cx) -> Section {
+fn app_atmosphere(c: &Cx) -> Section {
     let mut sec = Section::new("Atmosphere table");
     let rows: Rows = (0..=20)
         .map(|i| {
             let h = i as f64 * 1000.0;
             let a = isa(h);
-            vec![
-                g(h),
-                g(h / 0.3048),
+            // The SI table lists the altitude in ft as well; Imperial lists it once.
+            let mut r = vec![c.v(Dim::Length, h)];
+            if c.si() {
+                r.push(g(h / 0.3048));
+            }
+            r.extend([
                 g(a.temperature),
-                g(a.pressure),
-                g(a.density),
-                g(a.sound_speed),
+                c.v(Dim::Pressure, a.pressure),
+                c.v(Dim::Density, a.density),
+                c.v(Dim::Speed, a.sound_speed),
                 g(a.theta),
                 g(a.delta),
                 g(a.sigma),
-            ]
+            ]);
+            r
         })
         .collect();
     sec.table(
         "International Standard Atmosphere",
-        &[
-            "Altitude (m)",
-            "Altitude (ft)",
-            "T (K)",
-            "p (Pa)",
-            "rho (kg/m3)",
-            "a (m/s)",
-            "theta",
-            "delta",
-            "sigma",
-        ],
+        &c.hd(if c.si() {
+            &[
+                "Altitude ({L})",
+                "Altitude (ft)",
+                "T (K)",
+                "p ({P})",
+                "rho ({RHO})",
+                "a ({V})",
+                "theta",
+                "delta",
+                "sigma",
+            ][..]
+        } else {
+            &[
+                "Altitude ({L})",
+                "T (K)",
+                "p ({P})",
+                "rho ({RHO})",
+                "a ({V})",
+                "theta",
+                "delta",
+                "sigma",
+            ][..]
+        }),
         rows,
-        "ICAO / ISO 2533.",
+        if c.si() {
+            "ICAO / ISO 2533."
+        } else {
+            "ICAO / ISO 2533. Temperature stays in kelvin."
+        },
     );
     sec
 }
