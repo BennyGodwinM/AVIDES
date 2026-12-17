@@ -1,0 +1,1 @@
+The Tools tab no longer discards the tool path set in the project file (`[tools.su2] path` and the others): an empty Path override box used to overwrite it, so a tool configured in the project showed as not installed.
