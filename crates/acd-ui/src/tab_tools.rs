@@ -676,6 +676,11 @@ fn inputs_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             ui.label("Beam stations");
             ui.add(egui::DragValue::new(&mut i.n_elements).range(2..=200));
             ui.end_row();
+            ui.label("FLOWUnsteady transition");
+            crate::controls::switch(ui, &mut i.flowunsteady_transition).on_hover_text(
+                "On: the FLOWUnsteady case flies hover to cruise (rotors tilt from vertical to forward, wind ramps from rest). Off: steady forward flight.",
+            );
+            ui.end_row();
         });
     ui.separator();
     ui.label(RichText::new("Material").strong());
