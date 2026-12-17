@@ -269,7 +269,7 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
         "blade_file      = \"{fill}\"   # blade geometry CSV in the FLOWUnsteady rotor database format"
     );
     let _ = writeln!(s, "data_path       = uns.def_data_path");
-    let _ = writeln!(s, "pitch           = {fill}   # (deg) collective pitch");
+    let _ = writeln!(s, "pitch           = \"{fill}\"   # (deg) collective pitch");
     let _ = writeln!(
         s,
         "xfoil           = true    # run XFOIL for the blade polars (example value)"
@@ -337,7 +337,7 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
             );
         }
         None => {
-            let _ = writeln!(s, "RPM             = {fill}   # rotor speed");
+            let _ = writeln!(s, "RPM             = \"{fill}\"   # rotor speed");
         }
     }
     let _ = writeln!(s, "J               = magVvehicle/(RPM/60*2*R)");
@@ -587,7 +587,7 @@ mod tests {
         assert!(t.contains("spanpos         = [-0.90000, 0.90000]"));
         assert!(t.contains("uns.UVLMVehicle(system;"));
         assert!(t.contains("RPM             = 1000.00"));
-        assert!(t.contains("pitch           = @@FILL@@"));
+        assert!(t.contains("pitch           = \"@@FILL@@\""));
     }
 
     #[test]
@@ -603,6 +603,6 @@ mod tests {
         c.rotors[0].rpm = None;
         m.flowunsteady = Some(c);
         let d = Flowunsteady.build_deck(&m, &ToolConfig::default()).unwrap();
-        assert!(d.files[0].1.contains("RPM             = @@FILL@@"));
+        assert!(d.files[0].1.contains("RPM             = \"@@FILL@@\""));
     }
 }
