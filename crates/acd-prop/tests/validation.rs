@@ -499,3 +499,66 @@ fn static_thrust_with_and_without_augmentation() {
         }
     }
 }
+
+/// Static CT and CP over all 16 UIUC rpm with the XFOIL NACA 4412 polar set (Reynolds-number
+/// dependent section data) instead of the generic parametric polar.
+#[test]
+fn static_thrust_and_power_with_xfoil_set() {
+    let mut worst = [(0.0_f64, 0.0_f64); 2];
+    for (k, (name, g, stat, d)) in [
+        (
+            "10x6",
+            G10,
+            include_str!("../data/validation/apcsp_10x6_static.csv"),
+            10.0,
+        ),
+        (
+            "14x13",
+            G14,
+            include_str!("../data/validation/apcsp_14x13_static.csv"),
+            14.0,
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let p = prop(g, d, xfoil_set());
+        let (mut ct_e, mut cp_e) = (vec![], vec![]);
+        for r in parse(stat) {
+            let s = solve(&p, &Condition::isa(0.0, 0.0, 0.0, r[0])).unwrap();
+            ct_e.push(100.0 * (s.ct / r[1] - 1.0));
+            cp_e.push(100.0 * (s.cp / r[2] - 1.0));
+        }
+        let rng = |v: &[f64]| {
+            (
+                v.iter().cloned().fold(f64::MAX, f64::min),
+                v.iter().cloned().fold(f64::MIN, f64::max),
+            )
+        };
+        println!(
+            "XFOIL set {name} static: CT {:?} CP {:?} percent",
+            rng(&ct_e),
+            rng(&cp_e)
+        );
+        worst[k] = (
+            ct_e.iter().fold(0.0, |a: f64, x| a.max(x.abs())),
+            cp_e.iter().fold(0.0, |a: f64, x| a.max(x.abs())),
+        );
+        assert!(
+            cp_e.iter().all(|e| *e < 0.0),
+            "{name}: static power should stay low"
+        );
+    }
+    // 10x6: thrust within 12 percent, power within 20 percent. 14x13: thrust within 25 percent,
+    // power still 20 to 45 percent low (the remaining gap is not section drag).
+    assert!(
+        worst[0].0 < 12.0 && worst[0].1 < 20.0,
+        "10x6 {:?}",
+        worst[0]
+    );
+    assert!(
+        worst[1].0 < 25.0 && worst[1].1 < 45.0,
+        "14x13 {:?}",
+        worst[1]
+    );
+}
