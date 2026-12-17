@@ -2,7 +2,7 @@
 
 Experimental thrust, torque and efficiency at J = 0.40 (APC Thin-Electric 10x7, 9200 rpm) are the
 values FLOWUnsteady's examples/propeller/propeller_postprocessing.jl takes from McCrink and
-Gregory (2015, "Blade Element Momentum Modeling of Low-Reynolds Electric Propulsion Systems",
+Gregory (2017, "Blade Element Momentum Modeling of Low-Reynolds Electric Propulsion Systems",
 J. Aircraft, Figs. 16 and 20): CT 0.0923, CQ 0.00912, eta 0.656. The simulated values are the means
 over the last revolution of the rotor monitor's convergence file.
 Usage: flowunsteady_apc_check.py CSV TOLERANCE
