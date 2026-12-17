@@ -405,6 +405,44 @@ fn layered_deck(m: &AircraftModel, cfd: &CfdOptions) -> Deck {
     Deck { files, steps }
 }
 
+/// Leading-edge refinement: a row of boxes following the swept leading edge, each refined
+/// `le_levels` levels beyond the curved-surface level, covering 3 % of the root chord ahead of
+/// and 8 % behind the edge and the section thickness. Empty when `le_levels` is 0.
+fn le_boxes(m: &AircraftModel, cfd: &CfdOptions, level_max: i32) -> (String, String) {
+    if cfd.le_levels == 0 {
+        return (String::new(), String::new());
+    }
+    let half = m.span / 2.0;
+    let tan_le = m.sweep_le_deg.to_radians().tan();
+    let level = (level_max + cfd.le_levels as i32).min(9);
+    let n = 12;
+    let (mut geom, mut regions) = (String::new(), String::new());
+    for k in 0..n {
+        let y0 = -half + m.span * k as f64 / n as f64;
+        let y1 = y0 + m.span / n as f64;
+        let (xa, xb) = if y0 >= 0.0 {
+            (y0 * tan_le, y1 * tan_le)
+        } else {
+            (-y1 * tan_le, -y0 * tan_le)
+        };
+        let (xlo, xhi) = (
+            xa.min(xb) - 0.03 * m.root_chord,
+            xa.max(xb) + 0.08 * m.root_chord,
+        );
+        let z = 0.08 * m.root_chord;
+        let _ = write!(
+            geom,
+            "    le{k}\n    {{\n        type searchableBox;\n        min ({xlo:.5} {y0:.5} {:.5});\n        max ({xhi:.5} {y1:.5} {z:.5});\n    }}\n",
+            -z
+        );
+        let _ = write!(
+            regions,
+            "        le{k}\n        {{\n            mode inside;\n            levels ((1e15 {level}));\n        }}\n"
+        );
+    }
+    (geom, regions)
+}
+
 /// `system/blockMeshDict` and `system/snappyHexMeshDict` of the layered mesh: a background box
 /// (symmetry plane at y = 0, farfield elsewhere) refined towards the wing STL, with prism layers
 /// on the `wing` patch sized for the target y+.
@@ -427,6 +465,7 @@ fn snappy_files(m: &AircraftModel, cfd: &CfdOptions) -> Vec<(String, String)> {
     let h1 = first_cell_height(m, cfd);
     let ratio = 1.3;
     let layers = layer_count(m, cfd, h1, ratio);
+    let (le_geom, le_regions) = le_boxes(m, cfd, level_max);
     let mut b = header("dictionary", "blockMeshDict", "system");
     let _ = write!(
         b,
@@ -437,7 +476,7 @@ fn snappy_files(m: &AircraftModel, cfd: &CfdOptions) -> Vec<(String, String)> {
     let loc = (x0 + 0.137 * (x1 - x0), 0.531 * y1, 0.419 * far);
     let _ = write!(
         s,
-        "castellatedMesh true;\nsnap            true;\naddLayers       true;\n\ngeometry\n{{\n    wing.stl\n    {{\n        type triSurfaceMesh;\n        name wing;\n        regions {{ wing {{ name wingWall; }} }}\n    }}\n}}\n\ncastellatedMeshControls\n{{\n    maxLocalCells 2000000;\n    maxGlobalCells 4000000;\n    minRefinementCells 10;\n    maxLoadUnbalance 0.2;\n    nCellsBetweenLevels 3;\n    features ( {{ file \"wing.extendedFeatureEdgeMesh\"; level {level_max}; }} );\n    refinementSurfaces\n    {{\n        wing\n        {{\n            level ({level} {level_max});\n            patchInfo {{ type wall; inGroups (wingGroup); }}\n        }}\n    }}\n    resolveFeatureAngle 30;\n    refinementRegions\n    {{\n        wing\n        {{\n            mode distance;\n            levels (({:.5} {}) ({:.5} {}));\n        }}\n    }}\n    locationInMesh ({:.5} {:.5} {:.5});\n    allowFreeStandingZoneFaces true;\n}}\n\nsnapControls\n{{\n    nSmoothPatch 3;\n    tolerance 2.0;\n    nSolveIter 100;\n    nRelaxIter 5;\n    nFeatureSnapIter 15;\n    implicitFeatureSnap false;\n    explicitFeatureSnap true;\n}}\n\naddLayersControls\n{{\n    relativeSizes false;\n    layers\n    {{\n        wingWall {{ nSurfaceLayers {layers}; }}\n    }}\n    expansionRatio {ratio};\n    firstLayerThickness {h1:.6e};\n    minThickness {:.6e};\n    nGrow 0;\n    featureAngle 60;\n    slipFeatureAngle 30;\n    nRelaxIter 5;\n    nSmoothSurfaceNormals 20;\n    nSmoothNormals 3;\n    nSmoothThickness 10;\n    maxFaceThicknessRatio 2;\n    maxThicknessToMedialRatio 0.3;\n    minMedialAxisAngle 90;\n    nBufferCellsNoExtrude 0;\n    nLayerIter 50;\n    nRelaxedIter 20;\n}}\n\nmeshQualityControls\n{{\n    maxNonOrtho 85;\n    maxBoundarySkewness 50;\n    maxInternalSkewness 10;\n    maxConcave 80;\n    minVol 1e-13;\n    minTetQuality -1e30;\n    minArea -1;\n    minTwist -1;\n    minDeterminant 1e-6;\n    minFaceWeight 0.0001;\n    minVolRatio 0;\n    minTriangleTwist -1;\n    nSmoothScale 4;\n    errorReduction 0.75;\n    relaxed\n    {{\n        maxNonOrtho 90;\n    }}\n}}\n\nmergeTolerance 1e-6;\n",
+        "castellatedMesh true;\nsnap            true;\naddLayers       true;\n\ngeometry\n{{\n    wing.stl\n    {{\n        type triSurfaceMesh;\n        name wing;\n        regions {{ wing {{ name wingWall; }} }}\n    }}\n{le_geom}}}\n\ncastellatedMeshControls\n{{\n    maxLocalCells 2000000;\n    maxGlobalCells 4000000;\n    minRefinementCells 10;\n    maxLoadUnbalance 0.2;\n    nCellsBetweenLevels 3;\n    features ( {{ file \"wing.extendedFeatureEdgeMesh\"; level {level_max}; }} );\n    refinementSurfaces\n    {{\n        wing\n        {{\n            level ({level} {level_max});\n            patchInfo {{ type wall; inGroups (wingGroup); }}\n        }}\n    }}\n    resolveFeatureAngle 30;\n    refinementRegions\n    {{\n        wing\n        {{\n            mode distance;\n            levels (({:.5} {}) ({:.5} {}));\n        }}\n{le_regions}    }}\n    locationInMesh ({:.5} {:.5} {:.5});\n    allowFreeStandingZoneFaces true;\n}}\n\nsnapControls\n{{\n    nSmoothPatch 3;\n    tolerance 2.0;\n    nSolveIter 100;\n    nRelaxIter 5;\n    nFeatureSnapIter 15;\n    implicitFeatureSnap false;\n    explicitFeatureSnap true;\n}}\n\naddLayersControls\n{{\n    relativeSizes false;\n    layers\n    {{\n        wingWall {{ nSurfaceLayers {layers}; }}\n    }}\n    expansionRatio {ratio};\n    firstLayerThickness {h1:.6e};\n    minThickness {:.6e};\n    nGrow 0;\n    featureAngle 60;\n    slipFeatureAngle 30;\n    nRelaxIter 5;\n    nSmoothSurfaceNormals 20;\n    nSmoothNormals 3;\n    nSmoothThickness 10;\n    maxFaceThicknessRatio 2;\n    maxThicknessToMedialRatio 0.3;\n    minMedialAxisAngle 90;\n    nBufferCellsNoExtrude 0;\n    nLayerIter 50;\n    nRelaxedIter 20;\n}}\n\nmeshQualityControls\n{{\n    maxNonOrtho 85;\n    maxBoundarySkewness 50;\n    maxInternalSkewness 10;\n    maxConcave 80;\n    minVol 1e-13;\n    minTetQuality -1e30;\n    minArea -1;\n    minTwist -1;\n    minDeterminant 1e-6;\n    minFaceWeight 0.0001;\n    minVolRatio 0;\n    minTriangleTwist -1;\n    nSmoothScale 4;\n    errorReduction 0.75;\n    relaxed\n    {{\n        maxNonOrtho 90;\n    }}\n}}\n\nmergeTolerance 1e-6;\n",
         0.25 * m.mac,
         level - 1,
         1.0 * m.mac,

@@ -93,6 +93,8 @@ pub struct CfdOptions {
     /// Extra snappyHexMesh refinement levels (each halves the cell size) on highly curved wing
     /// surface, i.e. the leading edge, and along its feature edges; 0 refines nothing extra.
     pub curvature_levels: u32,
+    /// Extra refinement levels in boxes along the leading edge (layered OpenFOAM mesh), 0 = off.
+    pub le_levels: u32,
 }
 
 impl Default for CfdOptions {
@@ -108,6 +110,7 @@ impl Default for CfdOptions {
             boundary_layer: false,
             target_y_plus: 30.0,
             curvature_levels: 2,
+            le_levels: 0,
         }
     }
 }
