@@ -12,7 +12,7 @@ pub struct Step {
 pub const STEPS: &[Step] = &[
     Step {
         title: "1  Pick a preset",
-        text: "Start from an aircraft-class preset (fighter, trainer, transport, bomber, patrol, UAS, light) with \"New from class\" in the left panel. Every value is an editable starting point, so change anything you like.",
+        text: "Start from an aircraft-class preset (fighter, trainer, transport, bomber, patrol, UAS, light) with Project > New from class. Every value is an editable starting point, so change anything you like.",
         topic: "guide.workflow",
     },
     Step {
@@ -71,10 +71,16 @@ fn marker() -> Option<PathBuf> {
 }
 
 pub fn is_dismissed() -> bool {
+    // The browser has no config folder, so the marker lives in localStorage (it used to show on every load).
+    #[cfg(target_arch = "wasm32")]
+    return crate::plat::web::local_get("avides.tour_done").is_some();
+    #[cfg(not(target_arch = "wasm32"))]
     marker().is_some_and(|m| m.exists())
 }
 
 pub fn dismiss() {
+    #[cfg(target_arch = "wasm32")]
+    crate::plat::web::local_set("avides.tour_done", "1");
     if let Some(m) = marker() {
         if let Some(dir) = m.parent() {
             let _ = std::fs::create_dir_all(dir);
