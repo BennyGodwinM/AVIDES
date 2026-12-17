@@ -22,8 +22,12 @@ fn openfoam_naca0012_wing_against_tmr() {
     {
         return;
     }
+    let ar: f64 = std::env::var("AVIDES_VALIDATE_AR")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(10.0);
     let inp = ModelInputs {
-        aspect_ratio: 10.0,
+        aspect_ratio: ar,
         taper: 1.0,
         sweep_le_deg: 0.0,
         thickness_ratio: 0.12,
@@ -33,7 +37,7 @@ fn openfoam_naca0012_wing_against_tmr() {
         ..Default::default()
     };
     // area = span x chord = 10 c^2 with c = 1.72 m
-    let m = AircraftModel::new("NACA0012 AR10", 10.0 * 1.72 * 1.72, 1000.0, &inp).unwrap();
+    let m = AircraftModel::new("NACA0012", ar * 1.72 * 1.72, 1000.0, &inp).unwrap();
     let mut s = ToolSettings::default();
     s.openfoam.timeout_s = 14400;
     s.cfd.mach = 0.15;
@@ -70,7 +74,8 @@ fn openfoam_naca0012_wing_against_tmr() {
     // 600 000 cells, 3 500 s): CD 0.01317, 63 % above the 2D reference 0.00809 (CL 0.0004,
     // forces steady to 0.07 %). The tool over-predicts drag at this mesh size, so this test
     // guards the recorded level (and a gross regression either way), it does not claim agreement.
-    if std::env::var("AVIDES_VALIDATE_YPLUS").is_ok() {
+    if std::env::var("AVIDES_VALIDATE_YPLUS").is_ok() || std::env::var("AVIDES_VALIDATE_AR").is_ok()
+    {
         return; // exploratory run: the guard below is for the default settings
     }
     assert!(cd > 0.0081 && cd < 0.0150, "CD {cd}");
