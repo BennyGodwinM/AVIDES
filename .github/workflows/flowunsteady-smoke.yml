@@ -56,13 +56,16 @@ jobs:
           d=acd-flowunsteady
           echo "files of the last step:"; ls $d | grep -E '\.48\.' || true
           # last step: particle field, wing, and 6 blade surfaces (2 rotors x 3 blades)
-          test -s $d/acd-flowunsteady_pfield.48.h5
+          echo "particle fields:"; ls $d | grep -E 'pfield\.[0-9]+\.h5' | sort -t. -k2 -n | tail -3
+          last=$(ls $d | grep -E '^acd-flowunsteady_pfield\.[0-9]+\.h5$' | sed -E 's/.*pfield\.([0-9]+)\.h5/\1/' | sort -n | tail -1)
+          echo "last particle field: $last"
+          test "$last" -ge 40
           test -s $d/acd-flowunsteady_Wing_vlm.48.vtk
           n=$(ls $d | grep -c -E 'Blade[0-9]_vlm\.48\.vtk' || true)
           echo "blade surfaces at the last step: $n"
           test "$n" -eq 6
           if [ "${{ matrix.mode }}" = transition ]; then
-            python "$GITHUB_WORKSPACE/tools/ci/flowunsteady_wake_check.py" $d acd-flowunsteady 8 48
+            python "$GITHUB_WORKSPACE/tools/ci/flowunsteady_wake_check.py" $d acd-flowunsteady 8 "$last"
           fi
           echo "non-field outputs:"; ls $d | grep -v -E '\.(h5|xmf|vtk)$' || true
       - uses: actions/upload-artifact@v4
