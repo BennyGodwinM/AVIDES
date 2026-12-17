@@ -2384,6 +2384,11 @@ pub fn run_native() -> eframe::Result {
 pub fn run_web() {
     use eframe::wasm_bindgen::JsCast as _;
     touch::init();
+    // Version snapshots are files in the desktop app; in the browser they are kept in localStorage.
+    acd_versions::vfs::set_persist(
+        || plat::web::local_get("avides.versions"),
+        |t| plat::web::local_set("avides.versions", t),
+    );
     let window = web_sys::window().expect("window");
     let canvas = window
         .document()
