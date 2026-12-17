@@ -1842,6 +1842,15 @@ impl eframe::App for App {
                             // ACD_UI_AIRFOIL_SCR=1: screenshot the sweep (docs, QA)
                             self.airfoil.form.scr =
                                 std::env::var_os("ACD_UI_AIRFOIL_SCR").is_some();
+                            // ACD_UI_AIRFOIL_INVERSE=1: the inverse mode with a NACA 4412 target
+                            if std::env::var_os("ACD_UI_AIRFOIL_INVERSE").is_some() {
+                                self.airfoil.form.inverse = true;
+                                self.airfoil.form.inv_target = airfoil_ui::demo_target_text(
+                                    "4412",
+                                    self.airfoil.form.inv_alpha,
+                                )
+                                .unwrap_or_default();
+                            }
                             self.airfoil.start(ctx);
                         }
                         *n = ((Tab::shown().len() + 2) * 8) as u32;

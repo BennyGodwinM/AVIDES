@@ -169,7 +169,7 @@ The design runs on a background thread (a few seconds). The window shows the sta
 start and design numbers, a table of every constraint with its limit and whether the start and the design
 meet it (a violated start is amber, a violated design is red), the stated accuracy of the model, and
 **Export .dat** (Selig coordinates; desktop: a file path field, Windows and macOS a save dialog; browser: a
-download). The **Successive constraint release** switch (steps 3, 5, 8 or 12; the command line's `--scr`) sweeps the moment floor from 0 toward the chosen floor and adds a table of every floor tried; the sweep stops when `cd~` stops falling, so the design can end with a floor above the one you typed. The in-app help topic is
+download). The **Successive constraint release** switch (steps 3, 5, 8 or 12; the command line's `--scr`) sweeps the moment floor from 0 toward the chosen floor and adds a table of every floor tried; the sweep stops when `cd~` stops falling, so the design can end with a floor above the one you typed. The **Method** switch at the top changes to **Inverse (target Cp)**: paste a target (rows of `x/c, Cp upper, Cp lower`) or press **Fill** to make one from a NACA section at the angle of attack below it, optionally fit the angle of attack too, and press **Run inverse design**. The window draws the fitted section, the design Cp as thin lines on the wider target curves (-Cp up), the rms and largest mismatch, and **Export .dat**. The in-app help topic is
 "Airfoil design (screening model)".
 
 ## Inverse design from a target pressure distribution

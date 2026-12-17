@@ -12,7 +12,8 @@
 use crate::controls::{self, Kind};
 use crate::theme;
 use acd_airfoil::design::{design_from, scr_sweep_from, DesignResult, DesignSpec, ScrRow};
-use acd_airfoil::geometry::{naca, Cst};
+use acd_airfoil::geometry::{cosine_stations, naca, Cst};
+use acd_airfoil::inverse::{design_inverse, model_cp, InverseSpec, TargetCp};
 use acd_airfoil::model::ACCURACY;
 use eframe::egui::{self, RichText};
 use egui_plot::{Legend, Line, Plot, PlotPoints};
@@ -41,6 +42,12 @@ pub struct Form {
     /// Successive constraint release: sweep the moment floor from 0 to `cm_min` in `scr_steps`.
     pub scr: bool,
     pub scr_steps: usize,
+    /// Inverse design (target pressure distribution) instead of the constrained design.
+    pub inverse: bool,
+    /// Target Cp text: one `x, cp_upper, cp_lower` row per line.
+    pub inv_target: String,
+    pub inv_alpha: f64,
+    pub inv_fit_alpha: bool,
 }
 
 impl Default for Form {
@@ -59,6 +66,10 @@ impl Default for Form {
             x_t_max: s.x_t_max,
             scr: false,
             scr_steps: 5,
+            inverse: false,
+            inv_target: String::new(),
+            inv_alpha: 2.0,
+            inv_fit_alpha: false,
         }
     }
 }
@@ -270,6 +281,85 @@ pub fn run_design(req: &Request) -> Result<Outcome, String> {
     })
 }
 
+/// Target Cp text made from a NACA section's panel-method pressure distribution (a self-check:
+/// the answer is known).
+pub fn demo_target_text(code: &str, alpha_deg: f64) -> Result<String, String> {
+    let af = naca(code.trim(), 120, true).map_err(|e| e.to_string())?;
+    let xs: Vec<f64> = cosine_stations(40)
+        .into_iter()
+        .filter(|&x| (0.01..=0.95).contains(&x))
+        .collect();
+    let t = TargetCp {
+        x_upper: xs.clone(),
+        cp_upper: vec![],
+        x_lower: xs.clone(),
+        cp_lower: vec![],
+    };
+    let (u, l) = model_cp(&af, alpha_deg, &t).map_err(|e| e.to_string())?;
+    let mut s = String::from("# x, cp_upper, cp_lower\n");
+    for (i, x) in xs.iter().enumerate() {
+        s += &format!("{x:.5}, {:.5}, {:.5}\n", u[i], l[i]);
+    }
+    Ok(s)
+}
+
+#[derive(Clone, Debug)]
+pub struct InvOutcome {
+    pub rms_start: f64,
+    pub rms: f64,
+    pub max_err: f64,
+    pub alpha_deg: f64,
+    pub iterations: usize,
+    pub converged: bool,
+    pub t_c: f64,
+    pub x_t: f64,
+    /// Cp curves `[x, cp]` (target and design, upper and lower).
+    pub target_u: Vec<[f64; 2]>,
+    pub target_l: Vec<[f64; 2]>,
+    pub design_u: Vec<[f64; 2]>,
+    pub design_l: Vec<[f64; 2]>,
+    pub shape: Vec<[f64; 2]>,
+    pub dat: String,
+}
+
+/// Run the inverse design (blocking; the window calls this on a worker thread).
+pub fn run_inverse(f: &Form) -> Result<InvOutcome, String> {
+    if !(-10.0..=20.0).contains(&f.inv_alpha) {
+        return Err("Angle of attack is out of range (-10 to 20 deg)".into());
+    }
+    let target = TargetCp::from_text(&f.inv_target).map_err(|e| {
+        format!("Target Cp: {e}. Paste rows of `x, cp_upper, cp_lower`, or press Fill from a NACA section.")
+    })?;
+    let mut spec = InverseSpec::new(target, f.inv_alpha);
+    spec.fit_alpha = f.inv_fit_alpha;
+    let r = design_inverse(&spec).map_err(|e| e.to_string())?;
+    let af = r
+        .cst
+        .to_airfoil("Inverse design", 100)
+        .map_err(|e| e.to_string())?;
+    let m = af.metrics();
+    let t = &spec.target;
+    let pair = |x: &[f64], c: &[f64]| -> Vec<[f64; 2]> {
+        x.iter().zip(c).map(|(a, b)| [*a, *b]).collect()
+    };
+    Ok(InvOutcome {
+        rms_start: r.rms_start,
+        rms: r.rms,
+        max_err: r.max_err,
+        alpha_deg: r.alpha_deg,
+        iterations: r.iterations,
+        converged: r.converged,
+        t_c: m.t_c,
+        x_t: m.x_t,
+        target_u: pair(&t.x_upper, &t.cp_upper),
+        target_l: pair(&t.x_lower, &t.cp_lower),
+        design_u: pair(&t.x_upper, &r.cp_upper),
+        design_l: pair(&t.x_lower, &r.cp_lower),
+        shape: af.x.iter().zip(&af.y).map(|(x, y)| [*x, *y]).collect(),
+        dat: af.to_dat(),
+    })
+}
+
 pub struct State {
     pub open: bool,
     pub form: Form,
@@ -277,6 +367,10 @@ pub struct State {
     running: bool,
     tx: Sender<Result<Box<Outcome>, String>>,
     rx: Receiver<Result<Box<Outcome>, String>>,
+    inv_outcome: Option<Result<Box<InvOutcome>, String>>,
+    inv_tx: Sender<Result<Box<InvOutcome>, String>>,
+    inv_rx: Receiver<Result<Box<InvOutcome>, String>>,
+    demo_naca: String,
     export_path: String,
     status: String,
     content_h: f32,
@@ -286,6 +380,7 @@ pub struct State {
 impl Default for State {
     fn default() -> Self {
         let (tx, rx) = channel();
+        let (inv_tx, inv_rx) = channel();
         State {
             open: false,
             form: Form::default(),
@@ -293,6 +388,10 @@ impl Default for State {
             running: false,
             tx,
             rx,
+            inv_outcome: None,
+            inv_tx,
+            inv_rx,
+            demo_naca: "4412".into(),
             export_path: default_export_path(),
             status: String::new(),
             content_h: 0.0,
@@ -319,7 +418,11 @@ impl State {
     }
 
     pub fn has_result(&self) -> bool {
-        matches!(self.outcome, Some(Ok(_)))
+        if self.form.inverse {
+            matches!(self.inv_outcome, Some(Ok(_)))
+        } else {
+            matches!(self.outcome, Some(Ok(_)))
+        }
     }
 
     fn poll(&mut self) {
@@ -327,10 +430,23 @@ impl State {
             self.outcome = Some(r);
             self.running = false;
         }
+        while let Ok(r) = self.inv_rx.try_recv() {
+            self.inv_outcome = Some(r);
+            self.running = false;
+        }
     }
 
     /// Validate the form and start the design on a worker thread.
     pub fn start(&mut self, ctx: &egui::Context) {
+        if self.form.inverse {
+            self.running = true;
+            let (tx, c, f) = (self.inv_tx.clone(), ctx.clone(), self.form.clone());
+            crate::plat::spawn("airfoil-inverse", move || {
+                let _ = tx.send(run_inverse(&f).map(Box::new));
+                c.request_repaint();
+            });
+            return;
+        }
         match self.form.build() {
             Err(e) => self.outcome = Some(Err(e)),
             Ok(req) => {
@@ -345,10 +461,20 @@ impl State {
     }
 
     fn export(&mut self) {
-        let Some(Ok(o)) = &self.outcome else { return };
+        let dat = if self.form.inverse {
+            match &self.inv_outcome {
+                Some(Ok(o)) => o.dat.clone(),
+                _ => return,
+            }
+        } else {
+            match &self.outcome {
+                Some(Ok(o)) => o.dat.clone(),
+                _ => return,
+            }
+        };
         #[cfg(target_arch = "wasm32")]
         {
-            crate::plat::web::download("designed_airfoil.dat", o.dat.clone().into_bytes());
+            crate::plat::web::download("designed_airfoil.dat", dat.clone().into_bytes());
             self.status = "Downloaded designed_airfoil.dat".into();
         }
         #[cfg(not(target_arch = "wasm32"))]
@@ -363,7 +489,7 @@ impl State {
             } else {
                 return;
             }
-            self.status = match std::fs::write(&self.export_path, &o.dat) {
+            self.status = match std::fs::write(&self.export_path, &dat) {
                 Ok(()) => format!("Wrote {}", self.export_path),
                 Err(e) => format!("Could not write {}: {e}", self.export_path),
             };
@@ -422,13 +548,22 @@ fn page(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut State) {
     let p = theme::pal(ctx);
     ui.set_max_width(ui.available_width());
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Constrained section design").strong());
+        let title = if st.form.inverse {
+            "Inverse section design"
+        } else {
+            "Constrained section design"
+        };
+        ui.label(RichText::new(title).strong());
         crate::help::tip(ui, "aero.airfoil");
     });
     ui.label(
-        RichText::new("Start from a NACA section or a CST definition; the optimizer meets the lift, thickness and moment constraints with the lowest estimated drag. Screening model, not validated.")
-            .small()
-            .color(p.dim),
+        RichText::new(if st.form.inverse {
+            "Fits a section to a target pressure distribution with the same panel method (least squares over CST). Incompressible and inviscid; not Campbell's DISC. Screening model, not validated."
+        } else {
+            "Start from a NACA section or a CST definition; the optimizer meets the lift, thickness and moment constraints with the lowest estimated drag. Screening model, not validated."
+        })
+        .small()
+        .color(p.dim),
     );
     ui.separator();
     // Wide window: inputs left, results right (so the plot and tables are visible without scrolling).
@@ -464,7 +599,181 @@ fn page(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut State) {
     ui.label(RichText::new(ACCURACY).small().color(p.dim));
 }
 
+fn inverse_inputs(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut State, p: theme::Pal) {
+    ui.label(
+        RichText::new("Target pressure distribution: one row per station, x/c, Cp on the upper surface, Cp on the lower (comma separated).")
+            .small()
+            .color(p.dim),
+    );
+    egui::ScrollArea::vertical()
+        .id_salt("airfoil-inv-target")
+        .max_height(120.0)
+        .show(ui, |ui| {
+            ui.add(
+                egui::TextEdit::multiline(&mut st.form.inv_target)
+                    .desired_rows(5)
+                    .desired_width(f32::INFINITY)
+                    .code_editor(),
+            );
+        });
+    ui.horizontal(|ui| {
+        ui.label("Fill from NACA");
+        controls::text_field(ui, &mut st.demo_naca, 70.0, controls::FieldState::Normal);
+        if controls::button(ui, "Fill", Kind::Secondary)
+            .on_hover_text("Write the panel-method Cp of this NACA section at the angle below: a target whose answer is known")
+            .clicked()
+        {
+            match demo_target_text(&st.demo_naca, st.form.inv_alpha) {
+                Ok(t) => st.form.inv_target = t,
+                Err(e) => st.inv_outcome = Some(Err(e)),
+            }
+        }
+    });
+    egui::Grid::new("airfoil-inv-fields")
+        .num_columns(2)
+        .spacing([10.0, 6.0])
+        .show(ui, |ui| {
+            row_num(
+                ui,
+                "Angle of attack (deg)",
+                &mut st.form.inv_alpha,
+                -10.0..=20.0,
+            );
+        });
+    ui.horizontal(|ui| {
+        controls::switch(ui, &mut st.form.inv_fit_alpha);
+        ui.label("Fit the angle of attack too");
+    });
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        let go = ui.add_enabled(
+            !st.running && !st.form.inv_target.trim().is_empty(),
+            egui::Button::new(RichText::new("Run inverse design").strong()),
+        );
+        if go.clicked() {
+            st.start(ctx);
+        }
+        if st.running {
+            ui.spinner();
+            ui.label(RichText::new("fitting, a few seconds").small().color(p.dim));
+        }
+    });
+}
+
+fn inverse_view(ui: &mut egui::Ui, st: &mut State, p: theme::Pal) {
+    let Some(res) = &st.inv_outcome else {
+        ui.label(RichText::new("Paste a target (or press Fill) and run. The fitted shape, the Cp curves against the target and the mismatch appear here.").color(p.dim));
+        return;
+    };
+    let o = match res {
+        Err(e) => {
+            ui.colored_label(p.bad, e.as_str());
+            return;
+        }
+        Ok(o) => o.clone(),
+    };
+    ui.horizontal(|ui| {
+        let (txt, col) = if o.rms < 0.02 {
+            ("Target matched", p.good)
+        } else {
+            ("Target fitted, not matched: see the mismatch", p.warn)
+        };
+        controls::badge(ui, txt, col);
+        ui.label(
+            RichText::new(format!(
+                "Cp rms {:.4} (start {:.4}), largest {:.3}; alpha {:.2} deg; {} iterations ({})",
+                o.rms,
+                o.rms_start,
+                o.max_err,
+                o.alpha_deg,
+                o.iterations,
+                if o.converged {
+                    "converged"
+                } else {
+                    "iteration limit"
+                }
+            ))
+            .small()
+            .color(p.dim),
+        );
+    });
+    theme::plot_scope(ui, |ui| {
+        Plot::new("airfoil_inv_shape")
+            .height(120.0)
+            .data_aspect(1.0)
+            .x_axis_label("x/c")
+            .y_axis_label("y/c")
+            .show(ui, |pu| {
+                pu.line(
+                    Line::new("Fitted section", PlotPoints::from(o.shape.clone()))
+                        .color(p.accent)
+                        .width(2.0_f32),
+                );
+            });
+    });
+    theme::plot_scope(ui, |ui| {
+        // -Cp up, the usual way to draw a pressure distribution
+        let flip =
+            |v: &Vec<[f64; 2]>| -> Vec<[f64; 2]> { v.iter().map(|q| [q[0], -q[1]]).collect() };
+        Plot::new("airfoil_inv_cp")
+            .height(170.0)
+            .legend(Legend::default())
+            .x_axis_label("x/c")
+            .y_axis_label("-Cp")
+            .show(ui, |pu| {
+                // the target is drawn wider underneath so a good match shows as a thin line on a band
+                for t in [&o.target_u, &o.target_l] {
+                    pu.line(
+                        Line::new("Target", PlotPoints::from(flip(t)))
+                            .color(p.dim)
+                            .width(4.0_f32),
+                    );
+                }
+                for d in [&o.design_u, &o.design_l] {
+                    pu.line(
+                        Line::new("Design", PlotPoints::from(flip(d)))
+                            .color(p.accent)
+                            .width(1.6_f32),
+                    );
+                }
+            });
+    });
+    ui.label(
+        RichText::new(format!(
+            "Fitted section: t/c {:.4} at x/c {:.3}. Incompressible, inviscid panel method.",
+            o.t_c, o.x_t
+        ))
+        .small()
+        .color(p.dim),
+    );
+    ui.horizontal_wrapped(|ui| {
+        #[cfg(not(any(target_arch = "wasm32", windows, target_os = "macos")))]
+        {
+            ui.label("File");
+            controls::text_field(ui, &mut st.export_path, 260.0, controls::FieldState::Normal);
+        }
+        if controls::button(ui, "Export .dat", Kind::Secondary).clicked() {
+            st.export();
+        }
+    });
+    if !st.status.is_empty() {
+        ui.label(RichText::new(&st.status).small().color(p.dim));
+    }
+}
+
 fn inputs(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut State, p: theme::Pal) {
+    let mut mode = usize::from(st.form.inverse);
+    ui.horizontal(|ui| {
+        ui.label("Method");
+        if controls::segmented(ui, &mut mode, &["Constrained", "Inverse (target Cp)"]) {
+            st.form.inverse = mode == 1;
+        }
+    });
+    ui.add_space(4.0);
+    if st.form.inverse {
+        inverse_inputs(ctx, ui, st, p);
+        return;
+    }
     let f = &mut st.form;
     let mut kind = usize::from(f.start == StartKind::Cst);
     ui.horizontal(|ui| {
@@ -566,6 +875,10 @@ fn inputs(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut State, p: theme::Pal)
 }
 
 fn outcome_view(ui: &mut egui::Ui, st: &mut State, p: theme::Pal) {
+    if st.form.inverse {
+        inverse_view(ui, st, p);
+        return;
+    }
     match &st.outcome {
         None => {
             ui.label(RichText::new("Press Run design. The shape plot, the start and design numbers and the constraint table appear here.").color(p.dim));
@@ -807,6 +1120,32 @@ mod tests {
             .unwrap()
             .scr
             .is_none());
+    }
+
+    #[test]
+    fn inverse_from_a_naca_target_recovers_the_section() {
+        let f = Form {
+            inverse: true,
+            inv_alpha: 2.0,
+            inv_target: demo_target_text("4412", 2.0).unwrap(),
+            ..Form::default()
+        };
+        let o = run_inverse(&f).unwrap();
+        assert!(o.rms < 0.01 && o.rms < 0.2 * o.rms_start, "{o:?}");
+        assert!((o.t_c - 0.12).abs() < 0.005, "{}", o.t_c);
+        assert!(acd_airfoil::geometry::Airfoil::from_dat(&o.dat).is_ok());
+        // bad input is a message, not a panic
+        let bad = Form {
+            inv_target: "0.1, x".into(),
+            ..f.clone()
+        };
+        assert!(run_inverse(&bad).is_err());
+        assert!(run_inverse(&Form {
+            inv_alpha: 90.0,
+            ..f
+        })
+        .is_err());
+        assert!(demo_target_text("99", 0.0).is_err());
     }
 
     #[test]
