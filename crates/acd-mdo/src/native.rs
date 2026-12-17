@@ -34,22 +34,10 @@ const KNOWN: [&str; 7] = [
 /// Why this run cannot use the native engine, or `None` when it can.
 pub fn unsupported(p: &Project, opts: &Value) -> Option<String> {
     let o = opts.as_object()?;
-    let busy = |k: &str| match o.get(k) {
-        None | Some(Value::Null) => false,
-        Some(Value::Array(a)) => !a.is_empty(),
-        Some(Value::Object(m)) => !m.is_empty(),
-        Some(Value::Number(n)) => n.as_f64() != Some(0.0),
-        _ => true,
-    };
     let doe_spec = match doe::parse(opts) {
         Ok(s) => s,
         Err(why) => return Some(why),
     };
-    if doe_spec.is_some() && busy("parametric") {
-        return Some(
-            "a design of experiments inside a parametric study needs the Python engine".into(),
-        );
-    }
     let pg = match with_geometry(p, opts) {
         Ok(pg) => pg,
         Err(why) => return Some(why),
@@ -1373,6 +1361,10 @@ pub fn run_native(
             &t_start,
             &out.x,
             &options,
+            doe::parse(opts)
+                .map_err(MdoError::Options)?
+                .as_ref()
+                .map(|d| (d, opts.get("seed").and_then(Value::as_u64).unwrap_or(0))),
             &mut progress,
         )?)
     };
@@ -1395,7 +1387,7 @@ pub fn run_native(
         Some(spec) => {
             let all = doe::all_dvs(p, opts, &spec).map_err(MdoError::Options)?;
             let seed = opts.get("seed").and_then(Value::as_u64).unwrap_or(0);
-            Some(doe::run(&prob, &spec, &all, seed, &mut progress)?)
+            Some(doe::run(&prob, &spec, &all, seed, None, &mut progress)?)
         }
         None => None,
     };
@@ -1708,6 +1700,7 @@ fn study_rows(
     t_start: &[f64],
     x_opt: &[f64],
     options: &Options,
+    doe: Option<(&doe::Spec, u64)>,
     progress: &mut Option<&mut dyn FnMut(usize, f64, f64, f64) -> bool>,
 ) -> Result<Vec<Value>, MdoError> {
     let mut out = Vec::new();
@@ -1750,12 +1743,42 @@ fn study_rows(
                 .collect();
             let feasible = o.violation < 1e-6;
             let w0 = pr.raw(o.x[0], o.x[1]).map(|(s, _)| s.w0);
-            rows.push(json!({
+            // Design-space sampling at every parametric value (wing loading and loading only):
+            // how much of the space is feasible, and the best sample there. The sampled box is
+            // the baseline's at every value, as in the OpenMDAO engine, so counts are comparable.
+            let doe_row = match doe {
+                Some((spec, seed)) => {
+                    let mut dp = Sizing::build(&pv, base.w.clone())?;
+                    dp.refs = base.refs.clone();
+                    dp.loading_ref = base.loading_ref;
+                    dp.ws_ref = base.ws_ref;
+                    dp.n_g = base.n_g;
+                    let d = doe::run(
+                        &dp,
+                        spec,
+                        &[],
+                        seed,
+                        Some(doe::loading_range(base)),
+                        &mut None,
+                    )?;
+                    Some(json!({
+                        "samples": d["samples"],
+                        "feasible": d["feasible"],
+                        "best": d["best"].get("outputs").cloned().unwrap_or(Value::Null),
+                    }))
+                }
+                None => None,
+            };
+            let mut row = json!({
                 "value": v,
                 "objective": base.w.iter().zip(vals.as_deref().unwrap_or(&[])).map(|((k, _), x)| (k.to_string(), json!(x))).collect::<serde_json::Map<_, _>>(),
                 "w0": w0, "ws": o.x[0], "loading": o.x[1], "active": active,
                 "feasible": feasible, "success": feasible && o.status == Status::Converged,
-            }));
+            });
+            if let Some(d) = doe_row {
+                row["doe"] = d;
+            }
+            rows.push(row);
         }
         out.push(json!({"param": st.path, "label": st.path, "dim": Value::Null, "rows": rows}));
     }
