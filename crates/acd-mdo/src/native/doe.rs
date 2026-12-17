@@ -130,6 +130,16 @@ fn unit_samples(method: &str, n: usize, d: usize, seed: u64) -> Result<Vec<Vec<f
     })
 }
 
+/// The sampled loading range: `loading_bounds`, else 0.001 to 3 times the largest required loading
+/// on the constraint envelope, with the top capped at 1.5 times that (as the OpenMDAO engine does).
+pub(super) fn loading_range(prob: &Sizing) -> (f64, f64) {
+    let max_req = max_required(prob, prob.p.sweep.ws_min.0, prob.ws_hi);
+    let (l_lo, l_hi) = prob
+        .loading_bounds
+        .unwrap_or((1e-3 * max_req, 3.0 * max_req));
+    (l_lo, l_hi.min(1.5 * max_req))
+}
+
 /// Run the DOE on `prob` (the main sizing problem, refs and loading reference already set).
 /// `dvs` are the design variables plus the extra parameters, in that order.
 pub(super) fn run(
@@ -137,16 +147,13 @@ pub(super) fn run(
     spec: &Spec,
     dvs: &[Dv],
     seed: u64,
+    range: Option<(f64, f64)>,
     progress: &mut Option<&mut dyn FnMut(usize, f64, f64, f64) -> bool>,
 ) -> Result<Value, MdoError> {
     let p = prob.p;
     let (ws_lo, ws_hi) = (p.sweep.ws_min.0, p.sweep.ws_max.0);
     // The loading range comes from the envelope scan, which stops at the wing-loading cap.
-    let max_req = max_required(prob, ws_lo, prob.ws_hi);
-    let (l_lo, l_hi) = prob
-        .loading_bounds
-        .unwrap_or((1e-3 * max_req, 3.0 * max_req));
-    let l_hi = l_hi.min(1.5 * max_req);
+    let (l_lo, l_hi) = range.unwrap_or_else(|| loading_range(prob));
     let mut lo = vec![ws_lo, l_lo];
     let mut hi = vec![ws_hi, l_hi];
     for d in dvs {

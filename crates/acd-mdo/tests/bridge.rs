@@ -1120,3 +1120,51 @@ fn native_derived_parameters_and_unit_values_match_openmdao() {
         }
     }
 }
+
+/// A DOE inside a parametric study runs natively: per parameter value, the same grid is sampled
+/// and the feasible count and best sample match OpenMDAO.
+#[test]
+fn native_doe_inside_parametric_matches_openmdao() {
+    if !engine_available() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let p = Project::from_toml(&std::fs::read_to_string(dir.join("class_fighter.toml")).unwrap())
+        .unwrap();
+    let cd0 = p.aero.cd0;
+    let extra = serde_json::json!({
+        "objective": "takeoff_weight",
+        "parametric": [{ "param": "aero.cd0", "values": [0.9 * cd0, cd0, 1.1 * cd0] }],
+        "doe": { "method": "grid", "samples": 36 }
+    });
+    let mut py_opts = extra.clone();
+    py_opts["check_totals"] = false.into();
+    py_opts["sensitivities"] = false.into();
+    let py = run(&p, py_opts, None, None, None, &EngineConfig::default()).unwrap();
+    let mut nat_opts = extra.clone();
+    nat_opts["engine"] = "native".into();
+    let nat = run(&p, nat_opts, None, None, None, &EngineConfig::default()).unwrap();
+    assert_eq!(
+        nat["engine"], "native",
+        "fell back: {}",
+        nat["native_fallback"]
+    );
+    let (nr, pr) = (
+        nat["parametric"][0]["rows"].as_array().unwrap(),
+        py["parametric"][0]["rows"].as_array().unwrap(),
+    );
+    assert_eq!(nr.len(), 3);
+    for (a, b) in nr.iter().zip(pr) {
+        assert_eq!(a["doe"]["samples"], b["doe"]["samples"]);
+        assert_eq!(a["doe"]["feasible"], b["doe"]["feasible"], "feasible count");
+        let (x, y) = (
+            a["doe"]["best"]["takeoff_weight"].as_f64(),
+            b["doe"]["best"]["takeoff_weight"].as_f64(),
+        );
+        match (x, y) {
+            (Some(x), Some(y)) => assert!((x - y).abs() / y < 1e-6, "best {x} vs {y}"),
+            (None, None) => {}
+            other => panic!("best differs: {other:?}"),
+        }
+    }
+}
