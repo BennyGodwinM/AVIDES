@@ -8,6 +8,8 @@ on:
   pull_request:
     paths:
       - "crates/acd-tools/**"
+      - "crates/acd-airfoil/**"
+      - "crates/acd-cli/src/airfoil_xfoil.rs"
       - "packaging/windows/build-avl-xfoil.sh"
       - ".github/workflows/tool-smoke.yml"
 jobs:
@@ -28,3 +30,5 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Real-tool tests
         run: cargo test -p acd-tools --test real_tools -- --nocapture
+      - name: Screening model against real XFOIL (acd airfoil compare bounds)
+        run: cargo test -p acd real_xfoil_agrees -- --nocapture
