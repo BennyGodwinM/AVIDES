@@ -146,6 +146,9 @@ pub struct ModelInputs {
     pub dihedral_deg: f64,
     /// Wing section: four-digit NACA code ("2412"); empty derives "00tt" from thickness_ratio.
     pub airfoil_naca: String,
+    /// FLOWUnsteady only: write a hover-to-cruise transition (tilting rotors, vehicle accelerating
+    /// from rest) instead of steady forward flight.
+    pub flowunsteady_transition: bool,
 }
 
 impl Default for ModelInputs {
@@ -174,6 +177,7 @@ impl Default for ModelInputs {
             cg_frac_mac: 0.25,
             dihedral_deg: 0.0,
             airfoil_naca: String::new(),
+            flowunsteady_transition: false,
         }
     }
 }

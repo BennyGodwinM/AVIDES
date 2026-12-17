@@ -390,41 +390,47 @@ fn flowunsteady_skeleton_parses_in_real_julia() {
     let Some(julia) = find_executable(&["julia", "julia.exe"], None, &path_dirs()).1 else {
         return;
     };
-    let mut m = model();
-    m.flowunsteady = Some(FlowuCase {
-        wing_span_m: 12.0,
-        wing_area_m2: 16.0,
-        root_chord_m: 1.6,
-        tip_chord_m: 1.0,
-        rotors: vec![FlowuRotor {
-            name: "r".into(),
-            radius_m: 1.0,
-            blades: 3,
-            spanpos: 0.5,
-            xpos: -0.5,
-            zpos: 0.0,
-            rpm: None,
-            tip_speed_ms: None,
-        }],
-        ..Default::default()
-    });
-    let deck = tool_for(ToolId::Flowunsteady)
-        .build_deck(&m, &ToolConfig::default())
-        .unwrap();
-    let dir = std::env::temp_dir().join(format!("acd-flowu-parse-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join("case.jl");
-    std::fs::write(&file, &deck.files[0].1).unwrap();
-    let out = std::process::Command::new(julia)
+    for transition in [false, true] {
+        let mut m = model();
+        m.flowunsteady = Some(FlowuCase {
+            transition,
+            wing_span_m: 12.0,
+            wing_area_m2: 16.0,
+            root_chord_m: 1.6,
+            tip_chord_m: 1.0,
+            rotors: vec![FlowuRotor {
+                name: "r".into(),
+                radius_m: 1.0,
+                blades: 3,
+                spanpos: 0.5,
+                xpos: -0.5,
+                zpos: 0.0,
+                rpm: None,
+                tip_speed_ms: None,
+            }],
+            ..Default::default()
+        });
+        let deck = tool_for(ToolId::Flowunsteady)
+            .build_deck(&m, &ToolConfig::default())
+            .unwrap();
+        let dir = std::env::temp_dir().join(format!(
+            "acd-flowu-parse-{}-{transition}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("case.jl");
+        std::fs::write(&file, &deck.files[0].1).unwrap();
+        let out = std::process::Command::new(&julia)
         .args(["--startup-file=no", "-e"])
         .arg("ex = Meta.parseall(read(ARGS[1], String)); bad = [e for e in ex.args if e isa Expr && e.head in (:error, :incomplete)]; isempty(bad) || (println(first(bad)); exit(1))")
         .arg(&file)
         .output()
         .unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stdout)
-    );
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
 }

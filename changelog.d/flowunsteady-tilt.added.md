@@ -1,0 +1,1 @@
+FLOWUnsteady case: `[tools.inputs] flowunsteady_transition = true` writes a hover-to-cruise transition (each rotor in its own tilting system pivoting about its hub, vehicle accelerating from rest, illustrative schedule) instead of steady forward flight. The weekly CI smoke runs both modes and checks the wake leaves down in hover and aft in cruise.

@@ -7,8 +7,14 @@ on:
   schedule:
     - cron: "0 7 * * 1"
   workflow_dispatch:
+  push:
+    branches: ["claude/flowu-tilt"]
 jobs:
   flowunsteady:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [cruise, transition]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -32,26 +38,34 @@ jobs:
       - name: Generate the case with AVIDES
         run: |
           mkdir -p "$RUNNER_TEMP/case"
-          cargo run -q --release -p acd -- tools run flowunsteady examples/oml_rotorcraft_tiltrotor.toml --deck-only "$RUNNER_TEMP/case"
+          cp examples/oml_rotorcraft_tiltrotor.toml "$RUNNER_TEMP/project.toml"
+          if [ "${{ matrix.mode }}" = transition ]; then
+            printf '\n[tools.inputs]\nflowunsteady_transition = true\n' >> "$RUNNER_TEMP/project.toml"
+          fi
+          cargo run -q --release -p acd -- tools run flowunsteady "$RUNNER_TEMP/project.toml" --deck-only "$RUNNER_TEMP/case"
           bash tools/ci/flowunsteady_fill.sh "$RUNNER_TEMP/case/flowunsteady_case.jl"
       - name: Run it
         working-directory: ${{ runner.temp }}/case
-        run: julia flowunsteady_case.jl 2>&1 | tail -40
+        run: set -o pipefail; julia flowunsteady_case.jl 2>&1 | tail -40
         shell: bash
       - name: Check the outputs
         working-directory: ${{ runner.temp }}/case
         run: |
           set -e
+          pip install h5py numpy
           d=acd-flowunsteady
           # last step of the 2-revolution run: particle field, wing and every blade surface
           test -s $d/acd-flowunsteady_pfield.48.h5
           test -s $d/acd-flowunsteady_Wing_vlm.48.vtk
           for r in 1 2; do for b in 1 2 3; do test -s $d/acd-flowunsteady_Rotor${r}_Blade${b}_vlm.48.vtk; done; done
+          if [ "${{ matrix.mode }}" = transition ]; then
+            python "$GITHUB_WORKSPACE/tools/ci/flowunsteady_wake_check.py" $d acd-flowunsteady 8 48
+          fi
           echo "non-field outputs:"; ls $d | grep -v -E '\.(h5|xmf|vtk)$' || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: flowunsteady-case
+          name: flowunsteady-case-${{ matrix.mode }}
           path: |
             ${{ runner.temp }}/case/flowunsteady_case.jl
             ${{ runner.temp }}/case/acd-flowunsteady/*.csv

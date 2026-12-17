@@ -66,6 +66,10 @@ pub struct FlowuCase {
     pub twist_root_deg: f64,
     pub twist_tip_deg: f64,
     pub rotors: Vec<FlowuRotor>,
+    /// Write a hover-to-cruise transition (rotors tilted from vertical to forward while the
+    /// vehicle accelerates from rest) instead of steady forward flight.
+    #[serde(default)]
+    pub transition: bool,
     /// Things the user should know (rotors left out, assumptions).
     pub notes: Vec<String>,
 }
@@ -324,10 +328,15 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
     );
     let _ = writeln!(s, "speedofsound    = {a:.3}  # (m/s) ISA");
     let _ = writeln!(s, "magVinf         = 1e-8");
-    let _ = writeln!(
-        s,
-        "Vinf(X, t)      = t==0 ? magVvehicle*[1,0,0] : magVinf*[1,0,0]"
-    );
+    if c.transition {
+        // the vehicle starts at rest: no initial freestream impulse
+        let _ = writeln!(s, "Vinf(X, t)      = magVinf*[1,0,0]");
+    } else {
+        let _ = writeln!(
+            s,
+            "Vinf(X, t)      = t==0 ? magVvehicle*[1,0,0] : magVinf*[1,0,0]"
+        );
+    }
     match r0.rpm {
         Some(rpm) => {
             let _ = writeln!(
@@ -347,7 +356,18 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
         "# ----------------- SOLVER SETTINGS (blownwing.jl, mid-low fidelity) ----------"
     );
     let _ = writeln!(s, "n_wing = 50; r_wing = 2.0; n_rotor = 15; r_rotor = 1/10");
-    let _ = writeln!(s, "nrevs = 15; nsteps_per_rev = 36; p_per_step = 4");
+    if c.transition {
+        let _ = writeln!(
+            s,
+            "t_transition = 10.0   # (s) duration of the transition: replace with your schedule"
+        );
+        let _ = writeln!(
+            s,
+            "nrevs = ceil(Int, t_transition*RPM/60); nsteps_per_rev = 36; p_per_step = 4"
+        );
+    } else {
+        let _ = writeln!(s, "nrevs = 15; nsteps_per_rev = 36; p_per_step = 4");
+    }
     let _ = writeln!(s, "nsteps          = nrevs*nsteps_per_rev");
     let _ = writeln!(s, "ttot            = nsteps/nsteps_per_rev / (RPM/60)");
     let _ = writeln!(s, "vpm_integration = vpm.rungekutta3");
@@ -382,6 +402,17 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
         "vlm.setcoordsystem(wing, [0.0, 0.0, 0.0], uns.gt.rotation_matrix2(0, -AOAwing, 0))"
     );
     let _ = writeln!(s, "rotors = vlm.Rotor[]");
+    if c.transition {
+        let _ = writeln!(s, "tilts = vlm.WingSystem[]");
+        let _ = writeln!(
+            s,
+            "tilt_hover_deg = 90.0   # (deg) rotor axis vertical in hover, 0 forward in cruise"
+        );
+        let _ = writeln!(
+            s,
+            "tilt_hover_sign = 1     # sign of the pivot rotation that points the rotor up"
+        );
+    }
     let _ = writeln!(s, "for ri in 1:nrotors");
     let _ = writeln!(
         s,
@@ -405,44 +436,101 @@ fn skeleton(m: &AircraftModel) -> Option<String> {
     let _ = writeln!(s, "    nrm = sqrt(x^2 + z^2)");
     let _ = writeln!(s, "    x = (x==0 ? 1 : sign(x))*nrm*cosd(AOAwing)");
     let _ = writeln!(s, "    z = -(z==0 ? 1 : sign(z))*nrm*sind(AOAwing)");
-    let _ = writeln!(
-        s,
-        "    vlm.setcoordsystem(rotor, [x, y, z], uns.gt.rotation_matrix2(0, 0, 180))"
-    );
+    if c.transition {
+        // each rotor sits in its own tilting system whose origin is the hub, so it pivots about
+        // the hub (examples/vahana: a tilting system holds the rotor, its angle is a maneuver input)
+        let _ = writeln!(
+            s,
+            "    vlm.setcoordsystem(rotor, [0.0, 0.0, 0.0], uns.gt.rotation_matrix2(0, 0, 180))"
+        );
+        let _ = writeln!(s, "    tilt = vlm.WingSystem()");
+        let _ = writeln!(s, "    vlm.addwing(tilt, \"Rotor\", rotor)");
+        let _ = writeln!(
+            s,
+            "    vlm.setcoordsystem(tilt, [x, y, z], uns.gt.rotation_matrix(0, tilt_hover_sign*tilt_hover_deg, 0))"
+        );
+        let _ = writeln!(s, "    push!(tilts, tilt)");
+    } else {
+        let _ = writeln!(
+            s,
+            "    vlm.setcoordsystem(rotor, [x, y, z], uns.gt.rotation_matrix2(0, 0, 180))"
+        );
+    }
     let _ = writeln!(s, "    push!(rotors, rotor)");
     let _ = writeln!(s, "end");
     let _ = writeln!(s);
     let _ = writeln!(s, "system = vlm.WingSystem()");
     let _ = writeln!(s, "vlm.addwing(system, \"Wing\", wing)");
-    let _ = writeln!(
-        s,
-        "for (ri, rotor) in enumerate(rotors); vlm.addwing(system, \"Rotor$(ri)\", rotor); end"
-    );
+    if c.transition {
+        let _ = writeln!(
+            s,
+            "for (ri, tilt) in enumerate(tilts); vlm.addwing(system, \"Tilt$(ri)\", tilt); end"
+        );
+    } else {
+        let _ = writeln!(
+            s,
+            "for (ri, rotor) in enumerate(rotors); vlm.addwing(system, \"Rotor$(ri)\", rotor); end"
+        );
+    }
     let _ = writeln!(s, "vlm_system = vlm.WingSystem()");
     let _ = writeln!(s, "vlm.addwing(vlm_system, \"Wing\", wing)");
     let _ = writeln!(s, "rotor_systems = (rotors, )");
     let _ = writeln!(s, "wake_system = vlm.WingSystem()");
     let _ = writeln!(s, "vlm.addwing(wake_system, \"Wing\", wing)");
-    let _ = writeln!(
-        s,
-        "for (ri, rotor) in enumerate(rotors); vlm.addwing(wake_system, \"Rotor$(ri)\", rotor); end"
-    );
-    let _ = writeln!(
-        s,
-        "vehicle = uns.UVLMVehicle(system; vlm_system=vlm_system, rotor_systems=rotor_systems, wake_system=wake_system)"
-    );
+    if c.transition {
+        let _ = writeln!(
+            s,
+            "for (ri, tilt) in enumerate(tilts); vlm.addwing(wake_system, \"Tilt$(ri)\", tilt); end"
+        );
+        let _ = writeln!(
+            s,
+            "vehicle = uns.UVLMVehicle(system; tilting_systems=Tuple(tilts), vlm_system=vlm_system, rotor_systems=rotor_systems, wake_system=wake_system)"
+        );
+    } else {
+        let _ = writeln!(
+            s,
+            "for (ri, rotor) in enumerate(rotors); vlm.addwing(wake_system, \"Rotor$(ri)\", rotor); end"
+        );
+        let _ = writeln!(
+            s,
+            "vehicle = uns.UVLMVehicle(system; vlm_system=vlm_system, rotor_systems=rotor_systems, wake_system=wake_system)"
+        );
+    }
     let _ = writeln!(s);
-    let _ = writeln!(
-        s,
-        "# ----------------- 2) MANEUVER (steady forward flight, -x) ----------------------"
-    );
-    let _ = writeln!(s, "Vvehicle(t)     = [-1, 0, 0]");
-    let _ = writeln!(s, "anglevehicle(t) = zeros(3)");
-    let _ = writeln!(s, "RPMcontrol(t)   = 1.0");
-    let _ = writeln!(
-        s,
-        "maneuver = uns.KinematicManeuver((), (RPMcontrol, ), Vvehicle, anglevehicle)"
-    );
+    if c.transition {
+        let _ = writeln!(
+            s,
+            "# ----------------- 2) MANEUVER (hover to cruise, accelerating along -x) ----------------------"
+        );
+        let _ = writeln!(
+            s,
+            "# t is the time over ttot, 0 to 1. ILLUSTRATIVE schedule, not an optimised corridor: replace it."
+        );
+        let _ = writeln!(s, "smooth(u) = (u = clamp(u, 0.0, 1.0); u*u*(3 - 2*u))");
+        let _ = writeln!(s, "Vvehicle(t)     = [-smooth(t/0.9), 0, 0]   # speed ramps from rest to the cruise speed");
+        let _ = writeln!(s, "anglevehicle(t) = zeros(3)");
+        let _ = writeln!(
+            s,
+            "tilt_angle(t)   = [0, -tilt_hover_sign*tilt_hover_deg*(1 - smooth((t - 0.1)/0.8)), 0]   # tilt from hover to cruise between 10% and 90% of the time"
+        );
+        let _ = writeln!(s, "RPMcontrol(t)   = 1.0   # constant rpm: a real schedule lowers it as the rotors tilt forward");
+        let _ = writeln!(
+            s,
+            "maneuver = uns.KinematicManeuver(Tuple(tilt_angle for _ in tilts), (RPMcontrol, ), Vvehicle, anglevehicle)"
+        );
+    } else {
+        let _ = writeln!(
+            s,
+            "# ----------------- 2) MANEUVER (steady forward flight, -x) ----------------------"
+        );
+        let _ = writeln!(s, "Vvehicle(t)     = [-1, 0, 0]");
+        let _ = writeln!(s, "anglevehicle(t) = zeros(3)");
+        let _ = writeln!(s, "RPMcontrol(t)   = 1.0");
+        let _ = writeln!(
+            s,
+            "maneuver = uns.KinematicManeuver((), (RPMcontrol, ), Vvehicle, anglevehicle)"
+        );
+    }
     let _ = writeln!(s);
     let _ = writeln!(
         s,
@@ -572,8 +660,30 @@ mod tests {
                     tip_speed_ms: Some(209.4),
                 },
             ],
+            transition: false,
             notes: vec![],
         }
+    }
+
+    #[test]
+    fn transition_mode_tilts_each_rotor_about_its_hub() {
+        let mut m = crate::model::tests::sample();
+        let mut c = case();
+        c.transition = true;
+        m.flowunsteady = Some(c);
+        let d = Flowunsteady.build_deck(&m, &ToolConfig::default()).unwrap();
+        let t = &d.files[0].1;
+        assert!(t.contains("tilting_systems=Tuple(tilts)"));
+        assert!(t.contains("vlm.setcoordsystem(tilt, [x, y, z]"));
+        assert!(t.contains("tilt_angle(t)"));
+        assert!(t.contains("t_transition"));
+        assert!(t.contains("Vinf(X, t)      = magVinf*[1,0,0]"));
+        assert!(t.contains("uns.KinematicManeuver(Tuple(tilt_angle for _ in tilts)"));
+        // steady mode has none of it
+        let mut m = crate::model::tests::sample();
+        m.flowunsteady = Some(case());
+        let d = Flowunsteady.build_deck(&m, &ToolConfig::default()).unwrap();
+        assert!(!d.files[0].1.contains("tilting_systems"));
     }
 
     #[test]
