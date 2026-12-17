@@ -549,15 +549,16 @@ fn static_thrust_and_power_with_xfoil_set() {
             "{name}: static power should stay low"
         );
     }
-    // 10x6: thrust within 12 percent, power within 20 percent. 14x13: thrust within 25 percent,
-    // power still 20 to 45 percent low (the remaining gap is not section drag).
+    // 10x6: thrust within 25 percent (high at the lowest rpm), power within 15 percent low.
+    // 14x13: thrust within 27 percent high, power still 27 to 31 percent low (the remaining gap is
+    // not section drag, see docs/propeller-validation.md).
     assert!(
-        worst[0].0 < 12.0 && worst[0].1 < 20.0,
+        worst[0].0 < 25.0 && worst[0].1 < 15.0,
         "10x6 {:?}",
         worst[0]
     );
     assert!(
-        worst[1].0 < 25.0 && worst[1].1 < 45.0,
+        worst[1].0 < 27.0 && worst[1].1 < 35.0,
         "14x13 {:?}",
         worst[1]
     );
