@@ -1505,8 +1505,10 @@ mod blend_tests {
 
     #[test]
     fn single_objective_by_default_and_blend_when_weighted() {
-        let mut s = State::default();
-        s.objective = 5;
+        let mut s = State {
+            objective: 5,
+            ..State::default()
+        };
         assert_eq!(s.objective_json(), json!("cost"));
         s.blend = true;
         assert_eq!(s.objective_json(), json!("cost"), "no weights falls back");
