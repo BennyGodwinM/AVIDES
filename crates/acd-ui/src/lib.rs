@@ -1849,6 +1849,8 @@ impl eframe::App for App {
             }
         }
         self.system_events(ctx);
+        // Ctrl+Shift+S (quick snapshot) must be read before Ctrl+S, which also matches it with Shift held.
+        let quick_snapshot = tab_versions::shortcut_pressed(ctx);
         self.shortcuts(ctx);
         let now = ctx.input(|i| i.time);
         self.poll_worker();
@@ -1994,7 +1996,7 @@ impl eframe::App for App {
         let busy = self
             .solve_started
             .is_some_and(|t| t.elapsed().as_millis() > 120);
-        if tab_versions::shortcut_pressed(ctx) {
+        if quick_snapshot {
             self.status = self
                 .versions
                 .quick_snapshot(&self.project, self.units, &self.path_text);
