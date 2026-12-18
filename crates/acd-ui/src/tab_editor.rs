@@ -375,6 +375,7 @@ pub fn show(
             edited |= sections::stores(ui, &cx, project);
             edited |= sections::solar(ui, &cx, project);
             edited |= sections::powertrain(ui, &cx, project);
+            edited |= sections::aeroelastics(ui, &cx, project);
             ui.add_space(20.0);
         });
         if let Some(e) = cx.parse_err.borrow_mut().take() {
