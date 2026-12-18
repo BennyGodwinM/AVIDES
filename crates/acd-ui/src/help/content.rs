@@ -1861,7 +1861,7 @@ pub const TOPICS: &[Topic] = &[
         effect: "Launch rows give the stall, required launch and liftoff speed, the catapult launch airspeed with its margin over stall and the end speed needed at the wind over deck. Landing rows give the approach and engaging speed, sink rate and the vertical energy with the stroke rule. Ground roll rows give the deck-run and unprepared-surface distances and the tire flotation check. Design checks are listed with their limits.",
         pitfalls: "Catapult end speed, the arresting-gear limit chart (Raymer Figs. 5.5 and 5.6), glideslope, landing mass fraction and the CBR pressure factor are PLACEHOLDERs unless you replace them. Ground roll uses one averaged thrust and no thrust reversal.",
         source: "Raymer ch. 5 as implemented in acd-core carrier.rs.",
-        related: &["studies.overview"],
+        related: &["studies.overview", "studies.carrier_inputs"],
         doc: "workflow/carrier.md",
         ..E
     },
@@ -1872,7 +1872,29 @@ pub const TOPICS: &[Topic] = &[
         effect: "The table gives watts per steradian from each source in each detector band and the detection range with and without atmospheric extinction. The bar chart stacks plume, tailpipe and skin per band. Checks warn when a band is detected from farther than max_detection_range_km.",
         pitfalls: "A first look only: grey-body sources, one aspect angle, a single extinction coefficient per band and no sky or ground radiance model. Emissivities, temperature fractions and extinction are PLACEHOLDERs; the plume is not grey in the 3 to 5 um band.",
         source: "docs/workflow/ir-signature.md and acd-core ir_signature.rs.",
-        related: &["studies.overview"],
+        related: &["studies.overview", "studies.ir_inputs"],
+        doc: "workflow/ir-signature.md",
+        ..E
+    },
+    Topic {
+        key: "studies.carrier_inputs",
+        title: "Carrier inputs",
+        summary: "Editable [carrier] table: launch, landing and ground-roll inputs in the app's unit system.",
+        effect: "Open Inputs on the carrier card and change any value; the report below re-solves live. Optional inputs have a checkbox: unchecked, the solver uses the value shown as auto (wind over deck is ship speed plus headwind, sink rate 6 m/s). The arresting-gear limit needs both a landing mass and an engaging speed. Typed units such as 25 kt are accepted.",
+        pitfalls: "Values outside the solver's range turn red and the report shows the solver's message instead of numbers. Catapult speed, thrust gain, landing mass fraction, glideslope, rolling friction and the CBR pressure factor are PLACEHOLDERs until you replace them. Edits change the open project only; save it to keep them, and note that the Editor tab's undo history restarts after an edit made here.",
+        source: "Raymer ch. 5 and 17; limits from CarrierInputs::check in acd-core carrier.rs.",
+        related: &["studies.carrier"],
+        doc: "workflow/carrier.md",
+        ..E
+    },
+    Topic {
+        key: "studies.ir_inputs",
+        title: "IR signature inputs",
+        summary: "Editable [ir_signature] table: source temperatures, emissivities, flight condition and detector bands.",
+        effect: "Open Inputs on the infrared card and change any value; the report below re-solves live. Optional inputs have a checkbox; unchecked, the solver takes the flight condition from the first cruise segment, the engine count from the installation and the background from the ambient air. Each detector band has a name, a wavelength window in um, the noise-equivalent irradiance, the required SNR and the extinction; use Add band, Duplicate and Remove.",
+        pitfalls: "At least one band is required, with 0 < min < max wavelength and a positive NEI. Emissivities, temperature fractions, recovery factor and extinction are PLACEHOLDERs. Edits change the open project only; save it to keep them, and note that the Editor tab's undo history restarts after an edit made here.",
+        source: "docs/workflow/ir-signature.md; limits from IrSignatureInputs::check in acd-core ir_signature.rs.",
+        related: &["studies.ir"],
         doc: "workflow/ir-signature.md",
         ..E
     },

@@ -25,7 +25,7 @@
 //! presets.picker presets.user presets.diff presets.import_export
 
 #[path = "editor/mod.rs"]
-mod editor;
+pub(crate) mod editor;
 #[path = "presets.rs"]
 mod presets;
 

@@ -18,3 +18,5 @@ Not modelled: catapult force and bridle, arresting-gear energy and cable dynamic
 Example: `examples/carrier_trainer.toml`. Output: `carrier.csv` with speeds, distances, flotation numbers and checks.
 
 In the desktop and web app the **Design studies** tab (`acd-ui studies`) shows this report and adds a starter `[carrier]` table with one click; see [the UI reference](../reference/ui.md#design-studies-tab).
+
+In the app, every `[carrier]` input is editable in place: open **Inputs** on the carrier card of the Design studies tab and the report re-solves as you type.
