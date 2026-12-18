@@ -66,6 +66,12 @@ fn openfoam_naca0012_wing_against_tmr() {
     {
         s.cfd.le_levels = c;
     }
+    if let Some(c) = std::env::var("AVIDES_VALIDATE_TE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+    {
+        s.cfd.te_levels = c;
+    }
     if let Some(c) = std::env::var("AVIDES_VALIDATE_MPI")
         .ok()
         .and_then(|v| v.parse().ok())

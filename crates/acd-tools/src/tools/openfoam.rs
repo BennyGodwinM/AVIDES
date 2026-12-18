@@ -449,40 +449,52 @@ fn layered_deck(m: &AircraftModel, cfd: &CfdOptions) -> Deck {
     Deck { files, steps }
 }
 
-/// Leading-edge refinement: a row of boxes following the swept leading edge, each refined
-/// `le_levels` levels beyond the curved-surface level, covering 3 % of the root chord ahead of
-/// and 8 % behind the edge and the section thickness. Empty when `le_levels` is 0.
+/// Leading- and trailing-edge refinement: rows of boxes following the swept edges, each refined
+/// `le_levels` / `te_levels` levels beyond the curved-surface level. The leading-edge boxes cover
+/// 3 % of the root chord ahead of and 8 % behind the edge; the trailing-edge boxes cover 10 %
+/// ahead of and 30 % behind it (the near wake). Empty when both are 0.
 fn le_boxes(m: &AircraftModel, cfd: &CfdOptions, level_max: i32) -> (String, String) {
-    if cfd.le_levels == 0 {
-        return (String::new(), String::new());
-    }
     let half = m.span / 2.0;
     let tan_le = m.sweep_le_deg.to_radians().tan();
-    let level = (level_max + cfd.le_levels as i32).min(9);
     let n = 12;
     let (mut geom, mut regions) = (String::new(), String::new());
-    for k in 0..n {
-        let y0 = -half + m.span * k as f64 / n as f64;
-        let y1 = y0 + m.span / n as f64;
-        let (xa, xb) = if y0 >= 0.0 {
-            (y0 * tan_le, y1 * tan_le)
-        } else {
-            (-y1 * tan_le, -y0 * tan_le)
-        };
-        let (xlo, xhi) = (
-            xa.min(xb) - 0.03 * m.root_chord,
-            xa.max(xb) + 0.08 * m.root_chord,
-        );
-        let z = 0.08 * m.root_chord;
-        let _ = write!(
-            geom,
-            "    le{k}\n    {{\n        type searchableBox;\n        min ({xlo:.5} {y0:.5} {:.5});\n        max ({xhi:.5} {y1:.5} {z:.5});\n    }}\n",
-            -z
-        );
-        let _ = write!(
-            regions,
-            "        le{k}\n        {{\n            mode inside;\n            levels ((1e15 {level}));\n        }}\n"
-        );
+    for (tag, extra) in [("le", cfd.le_levels), ("te", cfd.te_levels)] {
+        if extra == 0 {
+            continue;
+        }
+        let level = (level_max + extra as i32).min(9);
+        for k in 0..n {
+            let y0 = -half + m.span * k as f64 / n as f64;
+            let y1 = y0 + m.span / n as f64;
+            let edge = |y: f64| {
+                let le = y.abs() * tan_le;
+                if tag == "le" {
+                    le
+                } else {
+                    le + m.root_chord + (m.tip_chord - m.root_chord) * y.abs() / half
+                }
+            };
+            let (xa, xb) = (edge(y0), edge(y1));
+            let (ahead, behind) = if tag == "le" {
+                (0.03, 0.08)
+            } else {
+                (0.10, 0.30)
+            };
+            let (xlo, xhi) = (
+                xa.min(xb) - ahead * m.root_chord,
+                xa.max(xb) + behind * m.root_chord,
+            );
+            let z = if tag == "le" { 0.08 } else { 0.06 } * m.root_chord;
+            let _ = write!(
+                geom,
+                "    {tag}{k}\n    {{\n        type searchableBox;\n        min ({xlo:.5} {y0:.5} {:.5});\n        max ({xhi:.5} {y1:.5} {z:.5});\n    }}\n",
+                -z
+            );
+            let _ = write!(
+                regions,
+                "        {tag}{k}\n        {{\n            mode inside;\n            levels ((1e15 {level}));\n        }}\n"
+            );
+        }
     }
     (geom, regions)
 }
@@ -1288,6 +1300,37 @@ mod tests {
             .files
             .iter()
             .any(|(n, t)| n.ends_with("decomposeParDict") && t.contains("numberOfSubdomains 4")));
+    }
+
+    #[test]
+    fn edge_refinement_boxes_follow_both_edges() {
+        let m = crate::model::tests::sample();
+        let cfd = CfdOptions {
+            le_levels: 1,
+            te_levels: 2,
+            ..layered()
+        };
+        let d = Openfoam
+            .build_deck_with(&m, &ToolConfig::default(), &cfd)
+            .unwrap();
+        let snappy = &d
+            .files
+            .iter()
+            .find(|(n, _)| n == "case_a0p00/system/snappyHexMeshDict")
+            .unwrap()
+            .1;
+        assert!(snappy.contains("le0") && snappy.contains("te11"));
+        assert!(snappy.contains("searchableBox") && snappy.contains("mode inside"));
+        let off = Openfoam
+            .build_deck_with(&m, &ToolConfig::default(), &layered())
+            .unwrap();
+        let plain = &off
+            .files
+            .iter()
+            .find(|(n, _)| n == "case_a0p00/system/snappyHexMeshDict")
+            .unwrap()
+            .1;
+        assert!(!plain.contains("searchableBox"));
     }
 
     #[test]
