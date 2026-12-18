@@ -9,7 +9,7 @@ The [tour](../getting-started/tour.md) explains the window; this page is the com
 | Menu button (top left) | Show or hide the sidebar |
 | **? Guide** (top right) | Open the in-app guide (search, topics, equations, **Quick tour**) |
 | Moon / sun icon | Switch dark and light theme (remembered) |
-| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Trade study, Sensitivity, Uncertainty, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
+| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Performance, Trade study, Sensitivity, Uncertainty, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
 | Status bar | Messages and the solve time ("solved in 1.2 ms on 4 threads") |
 
 ## Appearance and navigation
@@ -102,6 +102,19 @@ The first argument is either a project file (`acd-ui path/to/project.toml`) or s
 * **What each tab runs.** Diagram, 3D surface, Buildup and Overview use the Rust engine; Trade study and Sensitivity use the Rust solver in
   parallel (Sensitivity recomputes in the background and can be cancelled); OpenMDAO runs the Python engine on request; Tools runs external programs only when you press a button; Reports writes files only when you press **Write reports**.
 * **Preferences** (theme, the "tour done" marker, your presets) live in `acd` under `%APPDATA%` on Windows.
+
+## Performance tab
+
+Report-only results that compare the sized design with itself under other conditions (the same numbers as the payload-range and Ps charts of `acd run --out`, `[[alt_mission]]` and `[family]` in the reports).
+
+| Card | What it shows |
+|---|---|
+| Payload-range | The payload-range diagram with the zero-range, maximum-payload, maximum-fuel and ferry points, and a table of range, payload, fuel and takeoff mass. The max-fuel and ferry points assume tank capacity above the sized fuel (placeholder factor) until the project sets its own tank capacity. |
+| Specific excess power | A heat map of Ps over Mach and altitude at takeoff mass and 1 g: blue for surplus power, amber for deficit, blank above the lift limit. Hover a cell for its Ps; the footer gives the peak and the altitude where Ps stays positive. |
+| Multiple missions | The takeoff mass, fuel, payload and empty mass of the primary mission and every `[[alt_mission]]`, and which one sets the design. |
+| Aircraft family | Each `[family.variant]` against the base: takeoff mass, fuel, wing area, commonality, penalty against a dedicated design and whether the wing-loading and thrust checks pass. |
+
+The multi-mission and family cards show **Add starter** buttons when the table is absent (the values of `examples/multimission_trainer.toml` and `examples/family_utility.toml`; most are PLACEHOLDERs) and **Remove section** when it is present. They change the open project only; save it to keep them. Help topics: `buildup.performance`, `buildup.multimission`, `buildup.family`.
 
 ## Loads and structures tab
 
