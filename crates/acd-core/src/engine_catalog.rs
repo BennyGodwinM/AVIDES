@@ -467,6 +467,24 @@ mod tests {
         }
     }
 
+    #[test]
+    fn catalog_covers_every_engine_kind() {
+        let c = catalog();
+        assert!(c.len() >= 30, "catalog has only {} engines", c.len());
+        for kind in [
+            EngineKind::HighBypassTurbofan,
+            EngineKind::LowBypassTurbofan,
+            EngineKind::Turbojet,
+            EngineKind::Turboprop,
+            EngineKind::Piston,
+        ] {
+            assert!(
+                c.iter().any(|e| e.kind == kind),
+                "no engine of kind {kind:?}"
+            );
+        }
+    }
+
     fn hb() -> Propulsion {
         Propulsion::HighBypass {
             throttle_ratio: 1.07,
