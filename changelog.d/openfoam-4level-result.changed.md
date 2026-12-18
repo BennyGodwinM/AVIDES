@@ -1,0 +1,1 @@
+The OpenFOAM docs record the 4-level leading-edge validation run on 4 cores: NACA 0012 wing CD 0.01014 against 0.00809, no better than the 3-level result (0.00902), so the path stays marked not validated.
