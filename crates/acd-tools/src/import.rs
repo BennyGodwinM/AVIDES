@@ -1809,7 +1809,7 @@ fn oml_table(s: &mut String, m: &ImportedModel) {
 
 /// Starter project text: sizing part copied from `examples/class_light.toml` (all PLACEHOLDER),
 /// `[tools.inputs]` and `[stability]` from the imported geometry.
-pub fn to_project_toml(m: &ImportedModel) -> String {
+fn light_project_toml(m: &ImportedModel) -> String {
     let mut s = String::new();
     let _ = writeln!(
         s,
@@ -1916,12 +1916,148 @@ pub fn to_project_toml(m: &ImportedModel) -> String {
     s
 }
 
+/// The aircraft-class preset that best fits the imported planform (a rule of thumb on wing area,
+/// aspect ratio and leading-edge sweep: PLACEHOLDER thresholds, stated in the starter's header).
+pub fn suggest_class(m: &ImportedModel) -> acd_core::library::AircraftClass {
+    use acd_core::library::AircraftClass as C;
+    let (s, ar, sw) = (m.ref_area, m.aspect_ratio, m.sweep_le_deg.abs());
+    if ar >= 16.0 {
+        C::UasHale
+    } else if ar >= 11.0 && s < 60.0 {
+        C::UasMale
+    } else if sw >= 24.0 && ar <= 4.5 {
+        if s < 75.0 {
+            C::Fighter
+        } else {
+            C::Bomber
+        }
+    } else if s >= 90.0 && sw >= 18.0 {
+        C::Transport
+    } else if s >= 60.0 && ar >= 7.0 {
+        C::Patrol
+    } else if sw >= 20.0 && s < 90.0 && ar <= 6.5 {
+        C::Trainer
+    } else if s < 8.0 && ar >= 8.0 {
+        C::UasTactical
+    } else {
+        C::Light
+    }
+}
+
+/// Starter project text. The sizing part comes from the aircraft-class preset that fits the model
+/// ([`suggest_class`]) with its payload scaled until the sized wing area is close to the imported
+/// one (every value a PLACEHOLDER); `[tools.inputs]`, `[oml]` and `[stability]` come from the
+/// imported geometry.
+pub fn to_project_toml(m: &ImportedModel) -> String {
+    use acd_core::library::{self, Params};
+    let base = light_project_toml(m);
+    let class = suggest_class(m);
+    let Ok(geo) = base.parse::<toml::Table>() else {
+        return base;
+    };
+    let build = |payload_kg: Option<f64>| {
+        let params = Params {
+            payload_kg,
+            ..Default::default()
+        };
+        library::instantiate(class, &params)
+    };
+    let Ok(preset) = build(None) else {
+        return base;
+    };
+    // Scale the payload so the sized wing area matches the imported one (W0 is nearly proportional
+    // to payload for a fixed class); a few fixed-point steps are enough.
+    let mut payload = preset.masses.payload.0;
+    let mut matched = false;
+    for _ in 0..8 {
+        let Ok(p) = build(Some(payload)) else { break };
+        let sol = acd_core::solve::solve(&p);
+        let Some(d) = sol.design else { break };
+        let r = m.ref_area / d.wing_area;
+        if (r - 1.0).abs() < 0.005 {
+            matched = true;
+            break;
+        }
+        payload *= r;
+    }
+    let Ok(mut p) = build(Some(payload)) else {
+        return base;
+    };
+    p.name = format!("{} (imported)", m.name);
+    let Ok(text) = toml::to_string(&p) else {
+        return base;
+    };
+    let Ok(mut t) = text.parse::<toml::Table>() else {
+        return base;
+    };
+    for k in ["tools", "oml"] {
+        if let Some(v) = geo.get(k) {
+            t.insert(k.into(), v.clone());
+        }
+    }
+    if let (Some(toml::Value::Table(g)), true) = (geo.get("stability"), t.contains_key("stability"))
+    {
+        if let Some(toml::Value::Table(c)) = t.get_mut("stability") {
+            for (k, v) in g {
+                if k != "class" {
+                    c.insert(k.clone(), v.clone());
+                }
+            }
+        }
+    } else if let Some(v) = geo.get("stability") {
+        t.insert("stability".into(), v.clone());
+    }
+    let mut out = format!(
+        "# STARTER PROJECT imported from a {} model{}.\n# Class preset chosen from the planform: {} (S = {:.1} m2, AR {:.1}, LE sweep {:.0} deg; a rule of thumb, change it with `acd new --class`).\n# The sizing part (aero, masses, mission, constraints) is that preset with every value a PLACEHOLDER; the payload was scaled to {:.0} kg so the sized wing area {} the imported {:.2} m2.\n# The geometry sections ([tools.inputs], [oml], [stability]) come from the imported model. SI numbers below.\n",
+        m.format.label(),
+        if m.experimental { " (EXPERIMENTAL importer)" } else { "" },
+        class.label(),
+        m.ref_area,
+        m.aspect_ratio,
+        m.sweep_le_deg.abs(),
+        payload,
+        if matched { "matches" } else { "approaches (did not converge to)" },
+        m.ref_area
+    );
+    for n in &m.notes {
+        let _ = writeln!(out, "# NOTE: {}", n.replace('\n', " "));
+    }
+    out.push_str(&toml::to_string(&t).unwrap_or_default());
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn approx(a: f64, b: f64, tol: f64) {
         assert!((a - b).abs() <= tol, "{a} vs {b}");
+    }
+
+    fn planform(area: f64, ar: f64, sweep: f64) -> ImportedModel {
+        let mut m = parse_avl(include_str!("../tests/data/trainer.avl")).expect("fixture");
+        m.ref_area = area;
+        m.aspect_ratio = ar;
+        m.sweep_le_deg = sweep;
+        m
+    }
+
+    #[test]
+    fn class_follows_the_planform_and_the_sized_wing_matches() {
+        use acd_core::library::AircraftClass as C;
+        for (s, ar, sw, want) in [
+            (122.0, 9.5, 27.0, C::Transport),
+            (28.0, 3.2, 42.0, C::Fighter),
+            (16.0, 7.0, 3.0, C::Light),
+            (120.0, 7.5, 3.0, C::Patrol),
+            (40.0, 20.0, 5.0, C::UasHale),
+        ] {
+            let m = planform(s, ar, sw);
+            assert_eq!(suggest_class(&m), want, "S {s} AR {ar} sweep {sw}");
+            let p = acd_core::project::Project::from_toml(&to_project_toml(&m)).expect("loads");
+            let d = acd_core::solve::solve(&p).design.expect("feasible");
+            approx(d.wing_area, s, 0.05 * s);
+        }
     }
 
     #[test]
