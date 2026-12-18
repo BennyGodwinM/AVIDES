@@ -105,6 +105,9 @@ pub struct Project {
     /// Layout and drag assumptions for the stores.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub store_options: Option<crate::stores::StoreOptions>,
+    /// Payload-range chart inputs, e.g. the usable tank capacity (`[performance]`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub performance: Option<crate::performance::PerformanceSpec>,
     /// Technology factors and weight-growth margin applied inside sizing (`[technology]`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub technology: Option<crate::technology::Technology>,
@@ -197,6 +200,7 @@ pub const KNOWN_SECTIONS: &[&str] = &[
     "stores",
     "store_options",
     "technology",
+    "performance",
     "balance",
     "solar",
     "powertrain",
@@ -333,6 +337,9 @@ impl Project {
         }
         if let Some(t) = &p.technology {
             t.check().map_err(ProjectError::Invalid)?;
+        }
+        if let Some(pf) = &p.performance {
+            pf.check().map_err(ProjectError::Invalid)?;
         }
         if let Some(ss) = &p.subsystems {
             ss.check().map_err(ProjectError::Invalid)?;

@@ -20,6 +20,10 @@ The array (`array_mass_per_area` times area) and the battery are compared with t
 
 Energy margin over 24 h, night endurance against the night length, required cell coverage at most 1, energy-system mass at most the sized fuel, cruise CL at most 0.9 CLmax, and the worst-day margin of the year (a warning only).
 
+## Night speed and validation
+
+Set `night_speed` to fly slower after sunset, as Solar Impulse 2 did (90 km/h by day, 60 km/h at night); the night load and the battery shrink with the power needed at the lower speed. `crates/acd-validation/tests/solar_impulse2.rs` checks the model against the published Solar Impulse 2 hardware (66 kW array, 633 kg and 154 kWh battery, four 13 kW motors; sources in the test header). The array rating matches to 2 percent. The model's night battery comes out 1.0 to 1.5 times the real pack, because it counts every deficit hour and has no glide descent; the drag polar is an assumption, since none is published.
+
 ## Limits
 
 Steady level cruise at constant mass, altitude and speed. Horizontal array, direct beam only: no diffuse light, albedo, clouds or cell temperature derate, and no array ageing (Raymer: more than 1 percent efficiency per year). The battery is sized for energy, not for power or cycle life. No climb to altitude, no station-keeping wind margin, no fuel-cell option. All defaults are placeholders; Raymer warns that the Sec. 20.8 and Table 20.1 values are 2018 numbers.

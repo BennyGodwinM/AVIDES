@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 acd-core = { path = "../acd-core" }
+acd-vehicle = { path = "../acd-vehicle" }
 toml.workspace = true
 serde_json.workspace = true
 rayon.workspace = true
