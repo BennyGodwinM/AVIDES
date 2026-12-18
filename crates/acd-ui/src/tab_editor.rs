@@ -204,7 +204,7 @@ pub fn show(
     }
 
     let mut action = SideAction::None;
-    if ui.available_width() < 760.0 {
+    if ui.available_width() < 980.0 {
         // Narrow window (iPad split view, Slide Over): a side panel would squeeze the editor to a
         // sliver, so presets, import/export and history sit in a collapsed section on top.
         egui::TopBottomPanel::top("editor_side_narrow").show_inside(ui, |ui| {
