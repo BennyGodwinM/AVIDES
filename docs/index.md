@@ -150,6 +150,7 @@ ios-python
 propeller
 propeller-validation
 airfoil
+vlm
 ```
 
 ```{toctree}

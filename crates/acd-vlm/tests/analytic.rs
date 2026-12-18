@@ -1,0 +1,141 @@
+//! Checks against closed-form results.
+//!
+//! References: Anderson, *Fundamentals of Aerodynamics*, Sec. 5.3 (elliptic wing: induced drag
+//! CDi = CL^2/(pi AR), lift slope a = a0/(1 + a0/(pi AR)) with a0 = 2 pi); Katz & Plotkin,
+//! *Low-Speed Aerodynamics*, Sec. 12 (VLM reproduces these within a few percent).
+
+use acd_vlm::*;
+use std::f64::consts::PI;
+
+fn elliptic(ar: f64, n_sections: usize) -> (Surface, Condition) {
+    let b = 10.0;
+    let c0 = 4.0 * b / (PI * ar); // root chord of an ellipse: S = pi b c0 / 4
+    let mut secs = Vec::new();
+    for i in 0..n_sections {
+        let t = i as f64 / (n_sections - 1) as f64 * 0.995; // stop just short of the tip
+        let y = t * b / 2.0;
+        let c = c0 * (1.0 - (2.0 * y / b).powi(2)).sqrt();
+        // straight quarter-chord line: leading edge at x = c0/4 - c/4
+        secs.push(Section {
+            xle: c0 / 4.0 - c / 4.0,
+            y,
+            z: 0.0,
+            chord: c,
+            twist_deg: 0.0,
+        });
+    }
+    let s = Surface {
+        name: "w".into(),
+        sections: secs,
+        symmetric: true,
+        n_chord: 4,
+        n_span: 40,
+    };
+    let sref = PI * b * c0 / 4.0;
+    let cond = Condition {
+        alpha_deg: 3.0,
+        sref,
+        cref: c0 * 2.0 / 3.0 * 4.0 / PI * 0.0 + sref / b,
+        bref: b,
+        xref: [c0 / 4.0, 0.0, 0.0],
+    };
+    (s, cond)
+}
+
+#[test]
+fn elliptic_wing_induced_drag_and_lift_slope() {
+    let ar = 8.0;
+    let (s, cond) = elliptic(ar, 25);
+    let r = solve(&[s.clone()], &cond).unwrap();
+    // CDi = CL^2 / (pi AR) for an elliptic loading
+    let cdi_ref = r.cl * r.cl / (PI * ar);
+    assert!(
+        (r.cdi - cdi_ref).abs() / cdi_ref < 0.04,
+        "CDi {} vs {}",
+        r.cdi,
+        cdi_ref
+    );
+    let st = stability(&[s], &cond).unwrap();
+    let a_ref = 2.0 * PI / (1.0 + 2.0 / ar);
+    assert!(
+        (st.cl_alpha - a_ref).abs() / a_ref < 0.04,
+        "CLa {} vs {}",
+        st.cl_alpha,
+        a_ref
+    );
+}
+
+#[test]
+fn neutral_point_of_unswept_wing_is_quarter_chord() {
+    let mut w = Surface::trapezoid("w", 10.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    w.n_chord = 6;
+    let cond = Condition {
+        alpha_deg: 2.0,
+        sref: 10.0,
+        cref: 1.0,
+        bref: 10.0,
+        xref: [0.5, 0.0, 0.0],
+    };
+    let st = stability(&[w], &cond).unwrap();
+    assert!((st.x_np - 0.25).abs() < 0.02, "x_np {}", st.x_np);
+    assert!(st.static_margin < 0.0 || st.x_np < 0.5);
+}
+
+#[test]
+fn symmetric_flight_has_no_side_force_and_lift_is_linear() {
+    let w = Surface::trapezoid("w", 10.0, 1.4, 0.7, 20.0, 3.0, -2.0, 0.0, 0.0);
+    let mk = |a| Condition {
+        alpha_deg: a,
+        sref: w.area(),
+        cref: w.mac().0,
+        bref: 10.0,
+        xref: [1.0, 0.0, 0.0],
+    };
+    let r2 = solve(&[w.clone()], &mk(2.0)).unwrap();
+    let r4 = solve(&[w.clone()], &mk(4.0)).unwrap();
+    let r0 = solve(&[w.clone()], &mk(0.0)).unwrap();
+    assert!(((r4.cl - r0.cl) - 2.0 * (r2.cl - r0.cl)).abs() < 1e-3 * r4.cl.abs());
+    assert!(r2.cl > 0.0 && r2.cdi > 0.0 && r2.span_efficiency > 0.8 && r2.span_efficiency < 1.05);
+}
+
+#[test]
+fn tail_behind_cg_stabilises() {
+    let w = Surface::trapezoid("w", 10.0, 1.2, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0);
+    let mut t = Surface::trapezoid("t", 3.5, 0.7, 0.5, 0.0, 0.0, 0.0, 4.5, 0.0);
+    t.n_span = 8;
+    let sref = w.area();
+    let cond = Condition {
+        alpha_deg: 2.0,
+        sref,
+        cref: w.mac().0,
+        bref: 10.0,
+        xref: [0.4, 0.0, 0.0],
+    };
+    let wing_only = stability(&[w.clone()], &cond).unwrap();
+    let with_tail = stability(&[w, t], &cond).unwrap();
+    assert!(with_tail.x_np > wing_only.x_np);
+    assert!(
+        with_tail.static_margin > 0.05,
+        "SM {}",
+        with_tail.static_margin
+    );
+}
+
+#[test]
+fn grid_converges() {
+    let mk = |nc, ns| {
+        let mut w = Surface::trapezoid("w", 12.0, 1.5, 0.9, 10.0, 0.0, 0.0, 0.0, 0.0);
+        w.n_chord = nc;
+        w.n_span = ns;
+        let cond = Condition {
+            alpha_deg: 4.0,
+            sref: w.area(),
+            cref: w.mac().0,
+            bref: 12.0,
+            xref: [0.4, 0.0, 0.0],
+        };
+        solve(&[w], &cond).unwrap().cl
+    };
+    let (c, f) = (mk(4, 12), mk(8, 28));
+    assert!((c - f).abs() / f < 0.04);
+}
