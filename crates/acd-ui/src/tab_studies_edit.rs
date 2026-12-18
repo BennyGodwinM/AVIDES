@@ -104,7 +104,7 @@ fn opt_note(
     fields::opt_num_note(ui, cx, path, v, default, s, Some(note))
 }
 
-fn form(ui: &mut Ui, id: impl std::hash::Hash, add: impl FnOnce(&mut Ui)) {
+pub(crate) fn form(ui: &mut Ui, id: impl std::hash::Hash, add: impl FnOnce(&mut Ui)) {
     egui::Grid::new(id)
         .num_columns(2)
         .spacing([14.0, 5.0])
@@ -113,7 +113,7 @@ fn form(ui: &mut Ui, id: impl std::hash::Hash, add: impl FnOnce(&mut Ui)) {
 }
 
 /// Shared frame: header, intro, the validation message and the parse error line.
-fn area(
+pub(crate) fn area(
     ui: &mut Ui,
     title: &str,
     topic: &str,

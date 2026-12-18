@@ -41,9 +41,9 @@ const DEFAULT_MAX_CONCEPTS: usize = 500;
 const HARD_MAX_CONCEPTS: usize = 10_000;
 /// Stop scanning combinations after this many, whatever the exclusions (deterministic bound).
 const SCAN_LIMIT: u64 = 2_000_000;
-const MAX_FUNCTIONS: usize = 12;
-const MAX_OPTIONS: usize = 12;
-const MAX_CRITERIA: usize = 10;
+pub const MAX_FUNCTIONS: usize = 12;
+pub const MAX_OPTIONS: usize = 12;
+pub const MAX_CRITERIA: usize = 10;
 /// Saaty random consistency index for n = 1..=10 (Saaty 1980).
 const RANDOM_INDEX: [f64; 10] = [0.0, 0.0, 0.58, 0.90, 1.12, 1.24, 1.32, 1.41, 1.45, 1.49];
 /// Saaty's acceptable consistency ratio.

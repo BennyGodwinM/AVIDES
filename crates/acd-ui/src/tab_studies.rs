@@ -6,7 +6,8 @@
 //! The reports are computed by the solver and read from the [`Solution`]; this tab only formats
 //! them, so there is nothing to cache and no worker thread. Its edits are the one-click
 //! starter tables of the empty state, removing a section and the collapsible Inputs area of the
-//! carrier and IR cards (see `tab_studies_edit`).
+//! carrier, IR, concepts and QFD cards (see `tab_studies_edit`, `tab_studies_edit_concepts` and
+//! `tab_studies_edit_qfd`).
 //!
 //! Every starter table is parsed from the matching `examples/*.toml`, so the inputs are exactly
 //! the documented example values (many of them PLACEHOLDERs, which the cards say so).
@@ -42,6 +43,10 @@ pub enum Action {
     EditCarrier(Box<CarrierInputs>),
     /// The Inputs area of the IR card changed a value (also adding or removing a band).
     EditIrSignature(Box<IrSignatureInputs>),
+    /// The Inputs area of the concepts card changed something.
+    EditConcepts(Box<ConceptsInputs>),
+    /// The Inputs area of the QFD card changed something.
+    EditQfd(Box<QfdInputs>),
     Remove(Study),
 }
 
@@ -104,6 +109,14 @@ pub fn apply(project: &mut Project, action: Action) -> String {
         Action::EditIrSignature(s) => {
             project.ir_signature = Some(*s);
             format!("Edited the [ir_signature] inputs ({KEEP}).")
+        }
+        Action::EditConcepts(s) => {
+            project.concepts = Some(*s);
+            format!("Edited the [concepts] inputs ({KEEP}).")
+        }
+        Action::EditQfd(s) => {
+            project.qfd = Some(*s);
+            format!("Edited the [qfd] inputs ({KEEP}).")
         }
         Action::Remove(which) => {
             let name = match which {
@@ -613,6 +626,12 @@ fn concepts_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             }
             return;
         }
+        if let Some(inp) = &c.project.concepts {
+            if let Some(a) = crate::tab_studies_edit_concepts::concepts_inputs(ui, c.units, inp) {
+                *action = Some(a);
+            }
+            ui.add_space(4.0);
+        }
         match c.solution.and_then(|s| s.concepts.as_ref()) {
             Some(r) => concepts_body(ui, r),
             None => missing_report(ui, c, "Concept down-select", "[concepts]"),
@@ -727,6 +746,12 @@ fn qfd_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
                 *action = Some(Action::AddQfd(Box::new(starter_qfd())));
             }
             return;
+        }
+        if let Some(inp) = &c.project.qfd {
+            if let Some(a) = crate::tab_studies_edit_qfd::qfd_inputs(ui, c.units, inp) {
+                *action = Some(a);
+            }
+            ui.add_space(4.0);
         }
         match c.solution.and_then(|s| s.qfd.as_ref()) {
             Some(r) => qfd_body(ui, r),
