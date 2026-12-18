@@ -1324,7 +1324,7 @@ pub const TOPICS: &[Topic] = &[
         ],
         typical: "Add a [supersonic] section with a [[supersonic.section]] station and area table. See examples/supersonic_fighter.toml. Typical supersonic aircraft have a wave drag about twice the Sears-Haack value.",
         effect: "Reports the Sears-Haack comparison (same length and volume), the area-rule deviation and bump count, the wave drag and CD0 against Mach and checks on E_WD and the distribution. It does not change the sizing.",
-        pitfalls: "One normal-cut area table is the Mach 1 view; the Mach-plane cuts above Mach 1 (Raymer Fig. 12.28) are not modelled. Linear theory is not valid transonically, so Mach 0.8 to 1.2 follows Raymer's rule-of-thumb sketch (Fig. 12.32) with simplified fairings. Check thresholds other than E_WD are placeholders. No wave drag due to lift, base drag or spillage.",
+        pitfalls: "One normal-cut area table is the Mach 1 view; the Mach-plane cuts above Mach 1 (Raymer Fig. 12.28) are not modelled. Linear theory is not valid transonically, so Mach 0.8 to 1.2 follows Raymer's rule-of-thumb sketch (Fig. 12.32) with simplified fairings. Check thresholds other than E_WD are placeholders. No wave drag due to lift, base drag or spillage. [supersonic.optimize] reshapes the body at fixed wing, volume and length with the von Karman Mach 1 integral; it cannot beat the same-volume Sears-Haack drag.",
         source: "Raymer Secs. 12.5.9 and 12.5.10, Eqs. 12.41 to 12.45 (6th ed.), Figs. 12.28 and 12.32; Sec. 8.2 area rule (Figs. 8.4 and 8.5); docs/workflow/supersonic.md.",
         related: &["buildup.landing_gear"],
         doc: "workflow/supersonic.md",

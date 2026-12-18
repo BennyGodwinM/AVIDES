@@ -85,7 +85,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Decision log (`[[decision]]`, `acd decisions`) and design-space summary (`acd run --pareto`) | {bdg-success}`available` report only; see [Decision log](../workflow/decisions.md) |
 | Concept generation and down-select (`acd concepts`: morphological, Pugh, AHP) | {bdg-success}`available` report only; see [Concepts](../workflow/concepts.md) |
 | Multi-mission sizing envelope (`[[alt_mission]]`) | {bdg-success}`available` report only; see [Multi-mission](../workflow/multi-mission.md) |
-| Supersonic first look (`[supersonic]`: wave drag, area rule) | {bdg-info}`partial` report only; see [Supersonic](../workflow/supersonic.md) |
+| Supersonic first look (`[supersonic]`: wave drag, area rule) | {bdg-info}`partial` report only, with area-rule optimization of the body; see [Supersonic](../workflow/supersonic.md) |
 | Solar and HALE energy balance (`[solar]`) | {bdg-info}`partial` report only; see [Solar](../workflow/solar.md) |
 | Vertical-lift tab in the app and blade-element rotor check (`acd vtol --bemt`) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
 | Learn tab (`acd learn`: textbook examples with live checks, guided tutorial) | {bdg-success}`available` |
