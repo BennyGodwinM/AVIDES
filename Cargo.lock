@@ -339,6 +339,7 @@ dependencies = [
  "acd-atmosphere",
  "acd-structures",
  "acd-units",
+ "acd-vlm",
  "serde",
  "serde_json",
  "thiserror 1.0.69",

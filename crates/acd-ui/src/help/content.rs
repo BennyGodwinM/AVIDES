@@ -1151,7 +1151,7 @@ pub const TOPICS: &[Topic] = &[
         ],
         typical: "Add a [stability] section. See examples/stability_light.toml. Transports 5 to 10 % margin, light aircraft up to about 19 %.",
         effect: "Reported only: it does not change the constraint diagram or the optimizer. A negative margin, Cn_beta <= 0 or Cl_beta >= 0 is a failure; other values outside the textbook range are flagged.",
-        pitfalls: "Power-off and rigid. Propeller, inlet, flap and ground effects are not included, so leave extra margin. Cl_beta has the dihedral term only: run the AVL tool for a vortex-lattice check of the same geometry. Control surfaces are handbook ratios plus a strip-integral aileron effectiveness (viscous factor 0.8 is a placeholder; no adverse yaw, reversal, engine-out or rotation sizing).",
+        pitfalls: "Power-off and rigid. Propeller, inlet, flap and ground effects are not included, so leave extra margin. Cl_beta has the dihedral term only. The Vortex-lattice cross-check below it is the native VLM of the same wing, tail and fin (lifting surfaces only, no fuselage, and the fin sees the end-plate effect of the tail, so its Cn_beta is higher than the handbook value); AVL gives the same check with more detail. Control surfaces are handbook ratios plus a strip-integral aileron effectiveness (viscous factor 0.8 is a placeholder; no adverse yaw, reversal, engine-out or rotation sizing).",
         source: "Raymer Ch. 6 (Sec. 6.6, Table 6.5, Fig. 6.3) and 16; Roskam Part II Table 8.3b; Nicolai Ch. 21 and 23; Nelson, Flight Stability and Automatic Control, Ch. 2, 3 and 5; docs/workflow/stability.md.",
         related: &["buildup.components", "tools.verified"],
         doc: "workflow/stability.md",

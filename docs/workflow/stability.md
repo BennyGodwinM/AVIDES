@@ -34,3 +34,9 @@ Each value is compared with a textbook range: tail volumes within 30 % of the cl
 ## Limits
 
 Power-off, rigid, subsonic. Propeller and inlet forces (Raymer: about 2 % of margin per MAC of propeller ahead of the CG), flaps and ground effect are not included; leave margin for them. The Cl_beta estimate has the dihedral term only (no sweep, wing height or fuselage interference): prefer AVL for it.
+
+## Vortex-lattice cross-check
+
+When a `[stability]` section is present, the report also runs the native vortex-lattice solver ([Vortex-lattice screening](../vlm.md)) on the same wing, horizontal tail and fin. The tail and fin are sized from the volume coefficients as above, with the tail quarter chord at the tail arm behind the wing quarter-MAC. The Stability card (Diagram tab) and every report format show the VLM neutral point next to the handbook one without its fuselage term, the VLM static margin at your CG, $C_{L_\alpha}$, $C_{m_\alpha}$, $C_{n_\beta}$ of the fin, $C_{l_\beta}$ and $C_{Y_\beta}$.
+
+Read the two columns as a check, not a replacement. The lattice has no fuselage, so the Munk destabilising term and wing-body interference are missing from the VLM numbers. The VLM fin also sees the horizontal tail as an end plate, so its $C_{n_\beta}$ runs higher than the handbook value (about 50 % for a large tail on a small fin). For the example fighter, `examples/aero_buildup_fighter.toml`, the lifting-surface neutral point is 47.6 % MAC (VLM) against 39.8 % (handbook).

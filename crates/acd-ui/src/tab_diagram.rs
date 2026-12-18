@@ -490,6 +490,29 @@ fn stability_card(ui: &mut egui::Ui, s: &acd_core::stability::StabilityReport, p
                 row("Rudder, engine out", format!("{d:.1} deg"));
             }
         });
+        if let Some(v) = &s.vlm {
+            ui.add_space(6.0);
+            theme::card_title(ui, "Vortex-lattice cross-check");
+            theme::caption(
+                ui,
+                "Native VLM of the sized wing, tail and fin: lifting surfaces only (no fuselage). The fin includes the end-plate effect of the tail.",
+                "buildup.stability",
+            );
+            egui::Grid::new("stability_vlm").num_columns(3).spacing([16.0, 5.0]).show(ui, |ui| {
+                let mut row = |k: &str, a: String, b: String| {
+                    ui.label(k);
+                    ui.label(a);
+                    ui.label(egui::RichText::new(b).weak());
+                    ui.end_row();
+                };
+                row("", "VLM".into(), "handbook".into());
+                row("Neutral point", format!("{:.1}% MAC", 100.0 * v.neutral_point_mac), format!("{:.1}% MAC", 100.0 * v.handbook_np_surfaces_mac));
+                row("Static margin", format!("{:.1}% MAC", 100.0 * v.static_margin), "-".into());
+                row("CL_alpha / Cm_alpha", format!("{:.2} / {:.3}", v.cl_alpha, v.cm_alpha), format!("{:.2}", s.cl_alpha_total));
+                row("Cn_beta (fin)", format!("{:.3}", v.cn_beta), format!("{:.3}", v.handbook_cn_beta_fin));
+                row("Cl_beta / CY_beta", format!("{:.3} / {:.3}", v.cl_beta, v.cy_beta), "-".into());
+            });
+        }
         ui.add_space(4.0);
         for c in &s.checks {
             let (mark, col) = match c.status {
