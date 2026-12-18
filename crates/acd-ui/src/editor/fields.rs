@@ -98,6 +98,8 @@ pub enum Rule {
     /// 0 < x <= 1.2 (what `Project::validate` accepts for beta)
     Beta,
     Min(f64),
+    /// lo <= x <= hi
+    Range(f64, f64),
 }
 
 pub fn check(rule: Rule, v: f64) -> Option<&'static str> {
@@ -111,6 +113,7 @@ pub fn check(rule: Rule, v: f64) -> Option<&'static str> {
         Rule::Frac if !(v > 0.0 && v <= 1.0) => Some("must be in (0, 1]"),
         Rule::Beta if !(v > 0.0 && v <= 1.2) => Some("must be in (0, 1.2]"),
         Rule::Min(m) if v < m => Some("below the minimum allowed"),
+        Rule::Range(lo, hi) if !(lo..=hi).contains(&v) => Some("outside the allowed range"),
         _ => None,
     }
 }

@@ -4,8 +4,9 @@
 //! ranking) and `[qfd]` (house of quality).
 //!
 //! The reports are computed by the solver and read from the [`Solution`]; this tab only formats
-//! them, so there is nothing to cache and no worker thread. The only edits it makes are the
-//! one-click starter tables of the empty state and removing a section.
+//! them, so there is nothing to cache and no worker thread. Its edits are the one-click
+//! starter tables of the empty state, removing a section and the collapsible Inputs area of the
+//! carrier and IR cards (see `tab_studies_edit`).
 //!
 //! Every starter table is parsed from the matching `examples/*.toml`, so the inputs are exactly
 //! the documented example values (many of them PLACEHOLDERs, which the cards say so).
@@ -37,6 +38,10 @@ pub enum Action {
     AddIrSignature(Box<IrSignatureInputs>),
     AddConcepts(Box<ConceptsInputs>),
     AddQfd(Box<QfdInputs>),
+    /// The Inputs area of the carrier card changed a value.
+    EditCarrier(Box<CarrierInputs>),
+    /// The Inputs area of the IR card changed a value (also adding or removing a band).
+    EditIrSignature(Box<IrSignatureInputs>),
     Remove(Study),
 }
 
@@ -91,6 +96,14 @@ pub fn apply(project: &mut Project, action: Action) -> String {
         Action::AddQfd(s) => {
             project.qfd = Some(*s);
             format!("Added a starter [qfd] table ({KEEP}).")
+        }
+        Action::EditCarrier(s) => {
+            project.carrier = Some(*s);
+            format!("Edited the [carrier] inputs ({KEEP}).")
+        }
+        Action::EditIrSignature(s) => {
+            project.ir_signature = Some(*s);
+            format!("Edited the [ir_signature] inputs ({KEEP}).")
         }
         Action::Remove(which) => {
             let name = match which {
@@ -271,6 +284,12 @@ fn carrier_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             }
             return;
         }
+        if let Some(inp) = &c.project.carrier {
+            if let Some(a) = crate::tab_studies_edit::carrier_inputs(ui, c.units, inp) {
+                *action = Some(a);
+            }
+            ui.add_space(4.0);
+        }
         match c.solution.and_then(|s| s.carrier.as_ref()) {
             Some(r) => carrier_body(ui, c.units, r),
             None => missing_report(ui, c, "Carrier operations", "[carrier]"),
@@ -418,6 +437,12 @@ fn ir_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
                 *action = Some(Action::AddIrSignature(Box::new(starter_ir())));
             }
             return;
+        }
+        if let Some(inp) = &c.project.ir_signature {
+            if let Some(a) = crate::tab_studies_edit::ir_inputs(ui, c.units, inp) {
+                *action = Some(a);
+            }
+            ui.add_space(4.0);
         }
         match c.solution.and_then(|s| s.ir_signature.as_ref()) {
             Some(r) => ir_body(ui, r),

@@ -28,6 +28,7 @@ mod tab_oml;
 mod tab_oml_view;
 mod tab_overview;
 mod tab_studies;
+mod tab_studies_edit;
 /// Key under which the editor leaves the project as it was before a requirements import (see `editor::sections`).
 pub(crate) const PRE_IMPORT: &str = "pre_requirements_import_project";
 mod airfoil_ui;
