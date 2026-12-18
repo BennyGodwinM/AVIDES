@@ -378,6 +378,8 @@ pub fn show(
             edited |= sections::aeroelastics(ui, &cx, project);
             edited |= sections::performance(ui, &cx, project);
             edited |= sections::landing_gear(ui, &cx, project);
+            edited |= sections::supersonic(ui, &cx, project);
+            edited |= sections::installation(ui, &cx, project);
             edited |= sections::materials(ui, &cx, project);
             edited |= sections::environment(ui, &cx, project);
             ui.add_space(20.0);
