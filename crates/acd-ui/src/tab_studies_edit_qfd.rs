@@ -290,6 +290,7 @@ fn cell(ui: &mut Ui, text: &str, fill: egui::Color32, tip: String, enabled: bool
 }
 
 /// The Inputs area of the QFD card. Returns the edit action when something changed.
+#[allow(clippy::needless_range_loop)] // the index also names the row in edit paths and ops
 pub fn qfd_inputs(ui: &mut Ui, units: UnitSystem, inp: &QfdInputs) -> Option<Action> {
     let mut q = inp.clone();
     let ch = area(
@@ -424,6 +425,7 @@ fn add_button(ui: &mut Ui, text: &str, full: bool, why: &str) -> bool {
     .clicked()
 }
 
+#[allow(clippy::needless_range_loop)] // the index also names the row in edit paths and ops
 fn matrix(ui: &mut Ui, q: &mut QfdInputs) -> bool {
     let p = theme::pal(ui.ctx());
     let mut ch = false;
@@ -475,6 +477,7 @@ fn matrix(ui: &mut Ui, q: &mut QfdInputs) -> bool {
     ch
 }
 
+#[allow(clippy::needless_range_loop)] // the index also names the row in edit paths and ops
 fn roof(ui: &mut Ui, q: &mut QfdInputs) -> bool {
     let p = theme::pal(ui.ctx());
     let mut ch = false;

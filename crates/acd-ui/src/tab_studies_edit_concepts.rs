@@ -630,6 +630,7 @@ fn functions_editor(ui: &mut Ui, c: &mut ConceptsInputs) -> bool {
     ch
 }
 
+#[allow(clippy::needless_range_loop)] // the index also names the row in edit paths and ops
 fn criteria_editor(ui: &mut Ui, cx: &fields::Cx, c: &mut ConceptsInputs) -> bool {
     let mut ch = false;
     let ahp = !c.compare.is_empty();
