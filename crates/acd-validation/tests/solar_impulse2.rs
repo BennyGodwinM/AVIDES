@@ -81,3 +81,20 @@ fn summer_day_energy_balance_is_consistent_with_published_hardware() {
     let ratio = r.battery_mass_needed / 633.0;
     assert!((1.0..1.5).contains(&ratio), "needed/published = {ratio:.2}");
 }
+
+#[test]
+fn glide_descent_brings_night_battery_to_the_published_pack() {
+    // Solar Impulse 1 descended from 28,500 ft to 4,500 ft overnight (AvWeb, "Solar Powered
+    // Aircraft's Night Flight", 2010); SI2 flew the same day-climb, night-glide pattern from its
+    // 8,500 m ceiling. 7,000 m of descent is an assumption of this test, not a published SI2 figure.
+    let (mut inp, ctx) = inputs(172, 35.0);
+    inp.night_descent = Some(Qty(7_000.0));
+    let r = analyse(&inp, &ctx).unwrap();
+    let ratio = r.battery_mass_needed / 633.0;
+    println!(
+        "with descent: needed/published = {ratio:.2}, margin {:.2}",
+        r.margin
+    );
+    assert!((0.5..1.1).contains(&ratio), "needed/published = {ratio:.2}");
+    assert!(r.margin > 1.05);
+}

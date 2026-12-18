@@ -222,6 +222,7 @@ Solar and HALE UAV energy balance at cruise power, report only (CLI, HTML report
 |---|---|
 | `latitude_deg`, `day_of_year` | Sun position (default 0 deg, day 172) |
 | `altitude`, `speed` | Cruise altitude (default 20 km) and true airspeed (required) |
+| `night_descent` | Optional height glided away overnight and climbed back by day (default none) |
 | `night_speed` | Optional true airspeed with the sun below the horizon (default: same as `speed`) |
 | `wing_area_m2`, `mass` | Override the sized wing area and takeoff mass |
 | `cell_coverage`, `cell_efficiency`, `array_efficiency` | Cells over wing area (0.75), cell efficiency at 1000 W/m2 (0.22), wiring and tracker efficiency (0.92) |
@@ -248,6 +249,7 @@ Electric and hybrid powertrain sizing over the primary mission, report only (CLI
 | `propeller_efficiency` | Omitted: `[propulsion] eta` at each leg speed |
 | `engine_thermal_efficiency`, `fuel_specific_energy` | 0.30 and 11900 Wh/kg |
 | `battery_energy_fraction`, `battery_power_fraction` | Hybrids: battery share of mission energy and of peak power (0.30, 0.30) |
+| `battery_mass` | Fitted pack mass for the swap (drop-in) case; omitted: what is left of the baseline takeoff mass |
 
 ## `[[alt_mission]]` (optional)
 

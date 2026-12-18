@@ -82,6 +82,7 @@
    "drive_efficiency": 0.72,
    "latitude_deg": 35.0,
    "mass": null,
+   "night_descent": null,
    "night_speed": null,
    "payload_power_w": 40.0,
    "required_margin": 1.05,

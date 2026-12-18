@@ -1357,6 +1357,7 @@ pub const TOPICS: &[Topic] = &[
             ("motor_specific_power, inverter_specific_power, generator_specific_power, cooling_mass_per_kw", "machine kW/kg and cooling kg per kW of machine loss at peak power"),
             ("inverter_efficiency, motor_efficiency, gearbox_efficiency", "battery to shaft efficiency eta_b2s is their product (Raymer Ch. 20.10: about 98 %, 95 %, 98 %)"),
             ("engine_thermal_efficiency, fuel_specific_energy, generator_efficiency", "fuel energy to shaft or generator output for the hybrids; also converts the baseline fuel burn of fixed and climb legs into shaft energy"),
+            ("battery_mass", "fitted pack mass for the swap case (checking a known aircraft)"),
             ("battery_energy_fraction, battery_power_fraction", "hybrids: share of mission shaft energy from the battery, and share of peak shaft power from the electric machine"),
             ("propeller_efficiency", "none uses [propulsion] eta (or its curve) at each leg speed"),
         ],

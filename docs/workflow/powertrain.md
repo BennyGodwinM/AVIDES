@@ -15,6 +15,10 @@ Add a `[powertrain]` table (see [project file](../reference/project-file.md)) an
 
 Takeoff mass over baseline for each architecture, battery mass fraction at most 0.5 (a placeholder limit), hybrid engine load (largest average leg power over the engine rating) at most 1, and swap range over the mission cruise range at least 1. All are warnings: a heavier electric aircraft is information, not an error.
 
+## Checking a known aircraft
+
+Set `battery_mass` to fit the real pack in the swap case; the report then gives its range and endurance. `crates/acd-validation/tests/velis_electro.rs` does this for the Pipistrel Velis Electro (140 kg pack, 20 kWh, 170 km/h): the cruise endurance comes out at about 45 minutes against the published 50 minutes, which include climb and circuits. The drag polar, propeller efficiency and motor mass are assumptions because Pipistrel does not publish them; sources are in the test header.
+
 ## Sources and limits
 
 Raymer Ch. 20 equations and typical drive efficiencies are from the project library; Hepperle's electric-aircraft range equation is not, so nothing is cited to it (Eq. 20.4 is the same level-flight form). Every other number is a placeholder: edit it. Limits: steady level legs, no state-of-charge control or cell limits, no cycle life, no thermal model beyond a cooling mass per kW, no propulsion-airframe integration or distributed-propulsion gains, no drag change from the larger fuselage volume.
