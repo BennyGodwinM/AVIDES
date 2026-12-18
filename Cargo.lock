@@ -37,6 +37,7 @@ dependencies = [
  "acd-update",
  "acd-validation",
  "acd-versions",
+ "acd-vlm",
  "clap",
  "serde_json",
  "toml",
@@ -355,6 +356,13 @@ dependencies = [
  "thiserror 1.0.69",
  "toml",
  "web-time",
+]
+
+[[package]]
+name = "acd-vlm"
+version = "1.0.0"
+dependencies = [
+ "thiserror 1.0.69",
 ]
 
 [[package]]

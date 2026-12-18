@@ -32,3 +32,4 @@ acd-uncertainty = { path = "../acd-uncertainty" }
 acd-prop = { path = "../acd-prop" }
 acd-opt = { path = "../acd-opt" }
 acd-airfoil = { path = "../acd-airfoil" }
+acd-vlm = { path = "../acd-vlm" }
