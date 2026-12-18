@@ -1973,7 +1973,6 @@ pub const TOPICS: &[Topic] = &[
         source: "acd-structures aeroelastics.rs; docs/reference/ui.md, Loads and structures tab.",
         related: &["loads.vn"],
         doc: "reference/ui.md",
-        ..E
     },
     Topic {
         key: "loads.vn",
