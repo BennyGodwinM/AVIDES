@@ -3621,6 +3621,17 @@ pub fn solar(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 spec(SPD, Rule::Pos),
                 "same as by day",
             );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Night descent",
+                "/solar/night_descent",
+                &mut s.night_descent,
+                5000.0,
+                spec(LEN, Rule::Pos),
+                "holds altitude",
+            );
             *ch |= row(ui, "Wing area", t, |ui| {
                 opt_num_note(
                     ui,
