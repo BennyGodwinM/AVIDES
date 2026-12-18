@@ -1,0 +1,1 @@
+Energy tab: the solar card warns when the project is a jet design and shows power in kW or MW. Vehicle studies: the landing gear starter fills a placeholder CG range when the project has no balance table; narrow windows stack the label/value tables instead of clipping them. Stale "edit in the project file" hints now point to the Editor sections.
