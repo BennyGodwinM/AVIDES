@@ -17,9 +17,8 @@
 //!   and 0.28 for half-span flaps (linear in between). Reported only: the constraint polar
 //!   carries `delta_cd0_takeoff`, not a flap-dependent K1.
 //!
-//! Eq. 12.61 and 12.62 are image-only in the library's text layer and the page PDF is not in
-//! the library, so their forms are from memory of the book (the constants and the flap
-//! deflections quoted around them are in the text and match). Typical optimum flap angles and
+//! Eq. 12.61 and 12.62 were checked against the rendered page (printed p. 452, PDF page 482 of
+//! the 6th edition file): both forms and the constants match. Typical optimum flap angles and
 //! the takeoff deflection scaling `sqrt(min(delta/delta_opt, 1))` (which lands in Raymer's
 //! 60 to 80 % band for ordinary takeoff settings) are placeholders, not book values.
 
