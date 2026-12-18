@@ -2115,7 +2115,7 @@ pub fn stability(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                             cx,
                             "/stability/aileron_chord_ratio",
                             &mut s.aileron_chord_ratio,
-                            spec(U::None, Rule::NonNeg).typ(0.15, 0.30),
+                            spec(U::None, Rule::NonNeg),
                         )
                     });
                     ch |= row(ui, "Elevator chord ratio", "buildup.stability", |ui| {
@@ -2124,7 +2124,7 @@ pub fn stability(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                             cx,
                             "/stability/elevator_chord_ratio",
                             &mut s.elevator_chord_ratio,
-                            spec(U::None, Rule::NonNeg).typ(0.25, 0.50),
+                            spec(U::None, Rule::NonNeg),
                         )
                     });
                     ch |= row(ui, "Rudder chord ratio", "buildup.stability", |ui| {
@@ -2133,10 +2133,10 @@ pub fn stability(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                             cx,
                             "/stability/rudder_chord_ratio",
                             &mut s.rudder_chord_ratio,
-                            spec(U::None, Rule::NonNeg).typ(0.25, 0.50),
+                            spec(U::None, Rule::NonNeg),
                         )
                     });
-                    ch |= row(ui, "Engine-out thrust (N)", "buildup.stability", |ui| {
+                    ch |= row(ui, "Engine-out thrust", "buildup.stability", |ui| {
                         num(
                             ui,
                             cx,
@@ -2145,7 +2145,7 @@ pub fn stability(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                             spec(U::Label("N"), Rule::NonNeg),
                         )
                     });
-                    ch |= row(ui, "Engine arm (m)", "buildup.stability", |ui| {
+                    ch |= row(ui, "Engine arm", "buildup.stability", |ui| {
                         num(
                             ui,
                             cx,
@@ -2154,7 +2154,7 @@ pub fn stability(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                             spec(U::Label("m"), Rule::NonNeg),
                         )
                     });
-                    ch |= row(ui, "Check speed (m/s)", "buildup.stability", |ui| {
+                    ch |= row(ui, "Check speed", "buildup.stability", |ui| {
                         num(
                             ui,
                             cx,
