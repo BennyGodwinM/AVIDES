@@ -24,4 +24,6 @@ With `feed_constraints = true`, the Mach drag table adds its wave-drag coefficie
 
 Placeholders are marked: `ewd`, `mach_dd`, the friction and miscellaneous terms and the geometry of the example. `mach_dd` comes from Raymer Eq. 12.46 and Figs. 12.29 and 12.30, which are not digitised here. One normal-cut area table is the Mach 1 view; at higher Mach the cuts are Mach planes at different roll angles and the Harris wave drag code averages them (Raymer Fig. 12.28). Linear theory is not valid transonically, so the Mach 0.8 to 1.2 range is a rule-of-thumb sketch. Wave drag due to lift, base drag and inlet spillage are not modelled. The constraint diagram uses it only with `feed_constraints`; the Python MDO engine does not use it yet.
 
+The full design report (`acd run --full`, chapter 8 Aerodynamics) carries the same results as section 8.1 with the Mach drag and area-distribution plots.
+
 Example: `examples/supersonic_fighter.toml`. Output: `supersonic.csv` with the geometry, area-rule table, Sears-Haack drag, Mach table and checks.
