@@ -15,3 +15,5 @@ Every score and comparison is your judgement; the numbers in the example are PLA
 Example: `examples/concepts_light.toml`. Output: `concepts.csv` with every ranked concept, its options, ratings, Pugh counts and weighted totals; the HTML report shows the top 25.
 
 In the desktop and web app the **Design studies** tab (`acd-ui studies`) shows this report and adds a starter `[concepts]` table with one click; see [the UI reference](../reference/ui.md#design-studies-tab).
+
+In the app, every `[concepts]` input is editable in place: open **Inputs** on the concepts card of the Design studies tab to add, remove, rename and reorder functions and options, set the datum, enter the Saaty judgements (reciprocals stay consistent) and the -2 to 2 scores, and the ranking re-solves as you edit.

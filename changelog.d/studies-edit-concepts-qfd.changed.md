@@ -1,0 +1,1 @@
+The Design studies tab now edits the concepts and QFD tables in place: a collapsible Inputs area on each card edits functions, options, datum, scores, criteria and Saaty AHP judgements, and needs, characteristics, the 0/1/3/9 matrix and the correlation roof (removals keep every reference consistent), and the report re-solves live.

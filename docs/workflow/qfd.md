@@ -17,3 +17,5 @@ The method is the house of quality of Ullman, *The Mechanical Design Process*, C
 Every weight and cell is expert judgement; the numbers in the example are PLACEHOLDERS. Raymer (*Aircraft Design*, ch. 3) warns that the House of Quality can become "little more than a consolidation of guesswork" and take time better spent on layout and trade studies, so treat the ranking as a prompt for discussion. Competitor benchmarking and target setting (Ullman steps 4 and 7) are not done here.
 
 In the desktop and web app the **Design studies** tab (`acd-ui studies`) shows this report and adds a starter `[qfd]` table with one click; see [the UI reference](../reference/ui.md#design-studies-tab).
+
+In the app, every `[qfd]` input is editable in place: open **Inputs** on the QFD card of the Design studies tab to edit needs, weights and characteristics, click the 0/1/3/9 matrix and the correlation roof, and the ranking re-solves as you edit (removing a need or characteristic also removes its matrix cells).

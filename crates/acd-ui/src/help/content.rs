@@ -1905,7 +1905,18 @@ pub const TOPICS: &[Topic] = &[
         effect: "The ranking table lists the best concepts with their weighted score and the count of criteria better, worse and equal to the datum. Criterion weights come from the pairwise comparisons; a consistency ratio above 0.10 means the comparisons contradict each other and should be revisited.",
         pitfalls: "Option scores are your judgments (-2 to 2), not computed. The list is capped at max_concepts and the notes say when the datum was added outside the cap.",
         source: "Ullman, The Mechanical Design Process, and Saaty AHP as implemented in acd-core concepts.rs.",
-        related: &["studies.overview"],
+        related: &["studies.overview", "studies.concepts_inputs"],
+        doc: "workflow/concepts.md",
+        ..E
+    },
+    Topic {
+        key: "studies.concepts_inputs",
+        title: "Concept inputs",
+        summary: "Editable [concepts] table: functions, options, scores against the datum, criteria and AHP judgements.",
+        effect: "Open Inputs on the concepts card. Each function has options (the radio marks the datum, the baseline every concept is scored against) and a score per criterion from -2 (poor) to 2 (good); type a value or drag. With Pairwise comparisons on, pick each judgement from the Saaty list in the upper triangle (N means the row criterion is N times as important as the column, 1/N the reverse); the lower triangle is the reciprocal and always consistent. Off, each criterion has a weight. Incompatible pairs remove combinations. The ranking and weights below update live.",
+        pitfalls: "Removing a function, option or criterion also removes its scores, comparisons, datum entry and incompatible pairs; the last function, option and criterion cannot be removed, and a name another item already has is refused. Moving or removing the datum option keeps or moves the baseline explicitly. Judgements already in a file between the Saaty steps (such as 1.5) are shown as they are until you pick another. Every score and judgement is a PLACEHOLDER; save the project to keep edits.",
+        source: "Ullman Sec. 8.5 and Saaty (1980); limits from ConceptsInputs::check in acd-core concepts.rs.",
+        related: &["studies.concepts"],
         doc: "workflow/concepts.md",
         ..E
     },
@@ -1916,7 +1927,18 @@ pub const TOPICS: &[Topic] = &[
         effect: "Characteristics are ranked by absolute importance, the sum over needs of need weight times the 0, 1, 3 or 9 relationship; the bar shows each share of the total. Negative roof correlations are listed as trade-off conflicts.",
         pitfalls: "Need weights, relationships and targets are your judgments; the starter values are PLACEHOLDERs. The roof scale is a convention, not a book value, and the maps-to text is a label that is not checked.",
         source: "Ullman, The Mechanical Design Process, Ch. 6, as implemented in acd-core qfd.rs.",
-        related: &["studies.overview"],
+        related: &["studies.overview", "studies.qfd_inputs"],
+        doc: "workflow/qfd.md",
+        ..E
+    },
+    Topic {
+        key: "studies.qfd_inputs",
+        title: "QFD inputs",
+        summary: "Editable [qfd] table: needs with weights, characteristics, the 0/1/3/9 matrix and the correlation roof.",
+        effect: "Open Inputs on the QFD card. Edit need names and importance weights, and each characteristic's name, unit, direction of improvement, target text and the link text naming the sizing parameter it maps to. Click a matrix cell to cycle none, 1, 3, 9 (right-click goes back); click a roof cell to cycle none, +, ++, -, --. The characteristic ranking below updates live.",
+        pitfalls: "Removing a need or characteristic also removes its matrix row or column and its roof entries, so no cell is left pointing at nothing; the last need and characteristic cannot be removed, and a name another item already has is refused. Weights must be positive. Weights and every cell are PLACEHOLDER judgements; save the project to keep edits.",
+        source: "Ullman Ch. 6; limits from QfdInputs::check in acd-core qfd.rs.",
+        related: &["studies.qfd"],
         doc: "workflow/qfd.md",
         ..E
     },
