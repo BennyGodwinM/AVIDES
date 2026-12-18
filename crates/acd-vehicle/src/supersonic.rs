@@ -138,6 +138,12 @@ pub struct OptimizedStation {
 pub struct SupersonicInputs {
     /// Area-rule optimization of the body distribution; absent: not run.
     pub optimize: Option<OptimizeInputs>,
+    /// Add the Mach-dependent wave drag (the table below) to the drag of every cruise, turn,
+    /// climb and specific-excess-power constraint, at that constraint's Mach, with the wing area
+    /// iterated to the sized design. Default off (report only).
+    pub feed_constraints: bool,
+    /// With `feed_constraints`: use the optimized body's `E_WD` instead of the table's `ewd`.
+    pub feed_optimized: bool,
     /// Cross-section distribution, nose to tail, at least 5 stations.
     pub section: Vec<Section>,
     /// Inlet capture area, subtracted from the maximum area (Raymer Sec. 12.5.9).
@@ -167,6 +173,8 @@ impl Default for SupersonicInputs {
     fn default() -> Self {
         SupersonicInputs {
             optimize: None,
+            feed_constraints: false,
+            feed_optimized: false,
             section: vec![],
             inlet_capture_area: Qty(0.0),
             sweep_le_deg: None,
@@ -208,6 +216,9 @@ impl SupersonicInputs {
             {
                 return bad("section wing and min_body must not be negative and must fit within the section area");
             }
+        }
+        if self.feed_optimized && !(self.feed_constraints && self.optimize.is_some()) {
+            return bad("feed_optimized needs feed_constraints and [supersonic.optimize]");
         }
         if let Some(o) = &self.optimize {
             if !(4..=24).contains(&o.terms) {

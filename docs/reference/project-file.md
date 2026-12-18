@@ -325,6 +325,7 @@ Supersonic first look, report only (CLI, HTML report, JSON, `supersonic.csv`). S
 | Key | Meaning |
 |---|---|
 | `[[supersonic.section]]` | Cross-section distribution, nose to tail, at least 5 rows: `station` (length) and total `area` (wing, tails, nacelles and body); optional `wing` (the part of `area` that is wing, tails, nacelles and stays fixed) and `min_body` (smallest body area the optimizer may leave) |
+| `feed_constraints`, `feed_optimized` | Default false (report only). With `feed_constraints = true` the Mach-dependent wave drag of the table is added to the drag of every cruise, turn, climb and Ps constraint at its own Mach, with the wing area iterated to the sized design; `feed_optimized` uses the optimized body's E_WD (needs `[supersonic.optimize]`) |
 | `[supersonic.optimize]` | Presence turns on the area-rule optimization; `terms` = Fourier terms 4 to 24 (default 10) |
 | `sweep_le_deg` | Required wing leading-edge sweep for Raymer Eq. 12.45 |
 | `ewd` | Wave-drag efficiency factor E_WD (1.0 is a Sears-Haack body; default 2.0, PLACEHOLDER) |

@@ -132,8 +132,89 @@ pub fn solve_methods(p: &Project, methods: &[Method]) -> Vec<(Method, Solution)>
     methods.par_iter().map(|&m| (m, solve_with(p, m))).collect()
 }
 
-/// Solve under an explicit method (ignoring `p.method`).
+/// Solve under an explicit method (ignoring `p.method`). With `[supersonic] feed_constraints`
+/// the wave drag of the area distribution is added to the high-speed constraints and the wing
+/// area is iterated (see `solve_fed`).
 pub fn solve_with(p: &Project, method: Method) -> Solution {
+    match p.supersonic.as_ref().filter(|s| s.feed_constraints) {
+        Some(s) => solve_fed(p, method, s),
+        None => solve_core(p, method),
+    }
+}
+
+/// Fixed-point loop for `[supersonic] feed_constraints`: the wave-drag coefficient is the drag
+/// area `D/q` over the wing area, and the wing area comes from the sized design, so solve,
+/// evaluate `CD_wave(M)` of every Mach-bearing constraint on that wing area, add it to the
+/// constraint's `cdr` and solve again until the wing area settles.
+fn solve_fed(p: &Project, method: Method, s: &crate::supersonic::SupersonicInputs) -> Solution {
+    let mut sol = solve_core(p, method);
+    let mut applied: Vec<(String, f64, f64)> = vec![];
+    let mut settled = false;
+    let mut last_area = sol.design.as_ref().map(|d| d.wing_area);
+    for _ in 0..8 {
+        let Some(area) = last_area else { break };
+        let mut full = s.clone();
+        full.ref_area = Some(crate::units::Qty(area));
+        // One analysis for the optimized-to-input E_WD ratio; the Mach points come from `mach`.
+        let ratio = if s.feed_optimized {
+            match crate::supersonic::analyse(
+                &full,
+                &crate::supersonic::SupersonicContext { wing_area: area },
+            ) {
+                Ok(r) => r.optimization.map_or(1.0, |o| o.ewd_optimized / s.ewd),
+                Err(_) => 1.0,
+            }
+        } else {
+            1.0
+        };
+        let mut q = p.clone();
+        applied.clear();
+        for c in q.constraints.iter_mut().filter(|c| c.enabled) {
+            let Some(m) = c.flight_mach() else { continue };
+            let mut one = s.clone();
+            one.optimize = None;
+            one.feed_optimized = false;
+            one.mach = vec![m];
+            one.ref_area = Some(crate::units::Qty(area));
+            let Ok(r) = crate::supersonic::analyse(
+                &one,
+                &crate::supersonic::SupersonicContext { wing_area: area },
+            ) else {
+                break;
+            };
+            let cd = r.mach_table.first().map_or(0.0, |t| t.cd_wave) * ratio;
+            if cd > 0.0 {
+                c.cdr += cd;
+                applied.push((c.name.clone(), m, cd));
+            }
+        }
+        sol = solve_core(&q, method);
+        let new_area = sol.design.as_ref().map(|d| d.wing_area);
+        settled = matches!((new_area, last_area), (Some(a), Some(b)) if (a - b).abs() <= 1e-4 * b);
+        last_area = new_area;
+        if settled || new_area.is_none() {
+            break;
+        }
+    }
+    if applied.is_empty() {
+        sol.notes.push("Supersonic feed: no constraint has a Mach number with wave drag, so the diagram is unchanged.".into());
+    } else {
+        let list: Vec<String> = applied
+            .iter()
+            .map(|(n, m, cd)| format!("{n} (Mach {m:.2}, +{cd:.4})"))
+            .collect();
+        sol.notes.push(format!(
+            "Supersonic wave drag added to the drag of {} constraint(s) at the sized wing area{}: {}.{}",
+            applied.len(),
+            if s.feed_optimized { ", with the optimized body's E_WD" } else { "" },
+            list.join("; "),
+            if settled { "" } else { " The wing area did not settle within 8 passes." }
+        ));
+    }
+    sol
+}
+
+fn solve_core(p: &Project, method: Method) -> Solution {
     // Layout applied once: effective aero, constraints (+ STOL rolls) and weight deltas.
     let res = p.resolve();
     let (aero, cons, lay) = (&res.aero, &res.constraints, &res.layout);
