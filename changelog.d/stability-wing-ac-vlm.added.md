@@ -1,0 +1,1 @@
+Stability report: the vortex-lattice cross-check now shows the aerodynamic centre of the isolated wing and why the lattice and handbook neutral points differ (wing aerodynamic centre of swept, low-aspect-ratio wings). New `[stability] wing_ac_from_vlm` option (and editor switch) feeds the lattice value into the handbook estimate.

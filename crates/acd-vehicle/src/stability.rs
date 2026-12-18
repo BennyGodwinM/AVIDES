@@ -162,6 +162,9 @@ pub struct StabilityInputs {
     pub tail_arm_fuselage_frac: f64,
     /// Wing aerodynamic centre, fraction of MAC.
     pub wing_ac_mac: f64,
+    /// Use the lattice (acd-vlm) aerodynamic centre of the isolated wing instead of `wing_ac_mac`
+    /// in the handbook neutral point. Better for swept, low-aspect-ratio wings.
+    pub wing_ac_from_vlm: bool,
     /// CG of the aircraft as a fraction of the MAC (from the MAC leading edge).
     pub cg_mac: f64,
     /// Aileron chord over local wing chord; zero takes the class value.
@@ -210,6 +213,7 @@ impl Default for StabilityInputs {
             fuselage_diameter_m: 0.0,
             tail_arm_fuselage_frac: 0.6,
             wing_ac_mac: 0.25,
+            wing_ac_from_vlm: false,
             cg_mac: 0.25,
             aileron_chord_ratio: 0.0,
             aileron_span_inner: 0.5,
@@ -373,28 +377,38 @@ pub struct VlmCheck {
     pub cl_beta: f64,
     pub cn_beta: f64,
     pub span_efficiency: f64,
+    /// Aerodynamic centre of the isolated wing from the lattice (fraction of the MAC).
+    #[serde(default)]
+    pub wing_ac_mac: f64,
+    /// Wing aerodynamic centre the handbook neutral point used (input or the lattice value).
+    #[serde(default)]
+    pub wing_ac_used_mac: f64,
     /// Handbook neutral point without the Munk fuselage term (fraction of the MAC).
     pub handbook_np_surfaces_mac: f64,
     /// Handbook Cn_beta of the fin alone.
     pub handbook_cn_beta_fin: f64,
 }
 
-/// Build the wing, tail and fin from the sized geometry and run the lattice. `None` if the
-/// solver rejects the geometry.
+/// Wing, horizontal tail and fin of the sized design as lattice surfaces, plus the x of the
+/// MAC leading edge (from the wing root leading edge).
+struct VlmGeometry {
+    surfs: [acd_vlm::Surface; 3],
+    x_le_mac: f64,
+}
+
+/// Build the wing, tail and fin from the sized geometry: the tail and fin quarter chords sit
+/// one tail arm behind the wing quarter-MAC, all surfaces in the plane z = 0.
 #[allow(clippy::too_many_arguments)]
-fn vlm_check(
+fn vlm_geometry(
     inp: &StabilityInputs,
-    s: f64,
     b: f64,
     cr: f64,
     mac: f64,
     arm: f64,
     sh: f64,
     sv: f64,
-    np_surfaces: f64,
-    cn_v: f64,
-) -> Option<VlmCheck> {
-    use acd_vlm::{lateral, solve, stability as vlm_stab, Condition, Surface};
+) -> VlmGeometry {
+    use acd_vlm::Surface;
     let le_sweep = |quarter_deg: f64, root: f64, tip: f64, half: f64| -> f64 {
         ((half * quarter_deg.to_radians().tan() + 0.25 * (root - tip)) / half)
             .atan()
@@ -439,8 +453,44 @@ fn vlm_check(
     let cv = 2.0 * sv / (hv * (1.0 + lt));
     let sw_v = le_sweep(inp.tail_sweep_quarter_deg, cv, lt * cv, hv);
     let fin = Surface::fin("fin", hv, cv, lt * cv, sw_v, x_q - 0.25 * cv, 0.0);
-    let surfs = [wing, tail, fin];
-    let x_cg = x_le_mac + inp.cg_mac * mac;
+    VlmGeometry {
+        surfs: [wing, tail, fin],
+        x_le_mac,
+    }
+}
+
+/// Aerodynamic centre of the wing alone from the lattice, fraction of the MAC from its leading
+/// edge (the neutral point of the isolated wing). Raymer Sec. 16.4: the 25 % MAC default holds
+/// for high-aspect-ratio wings, and the centre moves aft with sweep and low aspect ratio.
+fn vlm_wing_ac(g: &VlmGeometry, s: f64, b: f64, mac: f64) -> Option<f64> {
+    use acd_vlm::{stability as vlm_stab, Condition};
+    let cond = Condition {
+        alpha_deg: 2.0,
+        sref: s,
+        cref: mac,
+        bref: b,
+        xref: [g.x_le_mac + 0.25 * mac, 0.0, 0.0],
+    };
+    let st = vlm_stab(&g.surfs[..1], &cond).ok()?;
+    let ac = (st.x_np - g.x_le_mac) / mac;
+    ac.is_finite().then_some(ac)
+}
+
+/// Run the lattice on the geometry. `None` if the solver rejects it.
+#[allow(clippy::too_many_arguments)]
+fn vlm_check(
+    inp: &StabilityInputs,
+    g: &VlmGeometry,
+    s: f64,
+    b: f64,
+    mac: f64,
+    wing_ac: Option<f64>,
+    wing_ac_used: f64,
+    np_surfaces: f64,
+    cn_v: f64,
+) -> Option<VlmCheck> {
+    use acd_vlm::{lateral, solve, stability as vlm_stab, Condition};
+    let x_cg = g.x_le_mac + inp.cg_mac * mac;
     let cond = Condition {
         alpha_deg: 2.0,
         sref: s,
@@ -448,18 +498,20 @@ fn vlm_check(
         bref: b,
         xref: [x_cg, 0.0, 0.0],
     };
-    let st = vlm_stab(&surfs, &cond).ok()?;
-    let la = lateral(&surfs, &cond).ok()?;
-    let r = solve(&surfs, &cond).ok()?;
+    let st = vlm_stab(&g.surfs, &cond).ok()?;
+    let la = lateral(&g.surfs, &cond).ok()?;
+    let r = solve(&g.surfs, &cond).ok()?;
     let v = VlmCheck {
         cl_alpha: st.cl_alpha,
-        neutral_point_mac: (st.x_np - x_le_mac) / mac,
+        neutral_point_mac: (st.x_np - g.x_le_mac) / mac,
         static_margin: st.static_margin,
         cm_alpha: st.cm_alpha,
         cy_beta: la.cy_beta,
         cl_beta: la.cl_beta,
         cn_beta: la.cn_beta,
         span_efficiency: r.span_efficiency,
+        wing_ac_mac: wing_ac?,
+        wing_ac_used_mac: wing_ac_used,
         handbook_np_surfaces_mac: np_surfaces,
         handbook_cn_beta_fin: cn_v,
     };
@@ -544,6 +596,14 @@ impl StabilityReport {
                     "{} (handbook {})",
                     pc(v.neutral_point_mac),
                     pc(v.handbook_np_surfaces_mac)
+                ),
+            ));
+            rows.push((
+                "VLM wing aerodynamic centre".into(),
+                format!(
+                    "{} (handbook uses {})",
+                    pc(v.wing_ac_mac),
+                    pc(v.wing_ac_used_mac)
                 ),
             ));
             rows.push((
@@ -715,8 +775,14 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
     let v_fus = 0.6 * pi / 4.0 * df * df * lf;
     let cm_a_fus = 2.0 * 0.9 * v_fus / (s * mac);
     let x_ac_h = 0.25 + arm / mac;
-    let x_np = (a_w * inp.wing_ac_mac + tail_term * x_ac_h - cm_a_fus) / a_total;
-    let np_surfaces = (a_w * inp.wing_ac_mac + tail_term * x_ac_h) / a_total;
+    let geo = vlm_geometry(inp, b, cr, mac, arm, sh, sv);
+    let wing_ac_vlm = vlm_wing_ac(&geo, s, b, mac);
+    let x_ac_w = match (inp.wing_ac_from_vlm, wing_ac_vlm) {
+        (true, Some(ac)) => ac,
+        _ => inp.wing_ac_mac,
+    };
+    let x_np = (a_w * x_ac_w + tail_term * x_ac_h - cm_a_fus) / a_total;
+    let np_surfaces = (a_w * x_ac_w + tail_term * x_ac_h) / a_total;
     let sm = x_np - inp.cg_mac;
     let cm_alpha = -a_total * sm;
     let (sm_lo, sm_hi) = inp.class.static_margin_limits();
@@ -907,7 +973,7 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
         "Control surfaces are sized from handbook ratios and a strip-integral aileron effectiveness (rigid, no sweep, adverse yaw or reversal). Rotation elevator and the military roll-time requirements are not evaluated (engine-out rudder only when `engine_out_*` is given); final sizing needs dynamic analysis (Raymer Sec. 6.6).".to_string(),
         "Dihedral-only Cl_beta and a Munk fuselage term are estimates; run the AVL tool for a vortex-lattice check of the same geometry.".to_string(),
     ];
-    let vlm = vlm_check(inp, s, b, cr, mac, arm, sh, sv, np_surfaces, cn_v);
+    let vlm = vlm_check(inp, &geo, s, b, mac, wing_ac_vlm, x_ac_w, np_surfaces, cn_v);
     Ok(StabilityReport {
         wing_area: s,
         span: b,
@@ -1050,6 +1116,39 @@ mod tests {
                 .iter()
                 .any(|(k, _)| k.starts_with("VLM neutral point")));
         }
+    }
+
+    #[test]
+    fn lattice_wing_centre_moves_aft_for_swept_low_aspect_ratio_and_closes_the_gap() {
+        let base = StabilityInputs {
+            class: TailClass::JetFighter,
+            aspect_ratio: 3.2,
+            taper: 0.25,
+            sweep_quarter_deg: 40.0,
+            cg_mac: 0.29,
+            ..Default::default()
+        };
+        let a = analyse(&base, 12.4).unwrap();
+        let v = a.vlm.as_ref().unwrap();
+        // Raymer Sec. 16.4: aerodynamic centre aft of 25 % MAC for swept, low-AR wings
+        assert!(
+            v.wing_ac_mac > 0.28 && v.wing_ac_mac < 0.40,
+            "{}",
+            v.wing_ac_mac
+        );
+        assert!((v.wing_ac_used_mac - 0.25).abs() < 1e-12);
+        let b = analyse(
+            &StabilityInputs {
+                wing_ac_from_vlm: true,
+                ..base
+            },
+            12.4,
+        )
+        .unwrap();
+        let w = b.vlm.as_ref().unwrap();
+        assert!((w.wing_ac_used_mac - v.wing_ac_mac).abs() < 1e-9);
+        let gap = |r: &VlmCheck| (r.neutral_point_mac - r.handbook_np_surfaces_mac).abs();
+        assert!(gap(w) < gap(v) * 0.5, "gap {} -> {}", gap(v), gap(w));
     }
 
     #[test]
