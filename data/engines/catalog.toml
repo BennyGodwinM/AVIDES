@@ -141,20 +141,21 @@ source = "Wikipedia article 'General Electric F110' (CC BY-SA 4.0), rounded"
 approximate = ["sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
 
 [[engine]]
-id = "f404-ge-400"
-name = "General Electric F404-GE-400"
+id = "f404-ge-402"
+name = "General Electric F404-GE-402"
 manufacturer = "General Electric"
 kind = "low_bypass_turbofan"
-thrust_kn = 71.2
+thrust_kn = 78.7
 thrust_dry_kn = 48.9
 sfc_mg_per_ns = 49.3
 sfc_dry_mg_per_ns = 23.0
-mass_kg = 1036
+mass_kg = 1035
 length_m = 3.91
 diameter_m = 0.89
 bypass_ratio = 0.34
 source = "Wikipedia article 'General Electric F404' (CC BY-SA 4.0), rounded"
 approximate = ["sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+notes = "Variant F404-GE-402 (11,000 lbf military, 17,700 lbf maximum), the one the source tabulates."
 
 [[engine]]
 id = "ej200"
@@ -203,19 +204,6 @@ source = "Wikipedia article 'General Electric J79' (CC BY-SA 4.0), rounded"
 approximate = ["sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
 
 [[engine]]
-id = "pt6a-34"
-name = "Pratt & Whitney Canada PT6A-34"
-manufacturer = "Pratt & Whitney Canada"
-kind = "turboprop"
-power_kw = 559
-psfc_kg_per_kwh = 0.36
-mass_kg = 150
-length_m = 1.6
-diameter_m = 0.48
-source = "Wikipedia article 'Pratt & Whitney Canada PT6' (CC BY-SA 4.0), rounded"
-approximate = ["psfc_kg_per_kwh", "mass_kg", "length_m", "diameter_m"]
-
-[[engine]]
 id = "t56-a-15"
 name = "Allison T56-A-15"
 manufacturer = "Allison Engine Company"
@@ -236,9 +224,10 @@ manufacturer = "Lycoming"
 kind = "piston"
 power_kw = 134
 psfc_kg_per_kwh = 0.27
-mass_kg = 125
+mass_kg = 117
 source = "Wikipedia article 'Lycoming O-360' (CC BY-SA 4.0), rounded"
 approximate = ["psfc_kg_per_kwh", "mass_kg"]
+notes = "Power 180 hp and mass 258 lb are for the O-360-A1A in the source; the article gives no fuel consumption, so the SFC is class-typical."
 
 [[engine]]
 id = "io-550-b"
@@ -256,8 +245,323 @@ id = "rotax-912-uls"
 name = "Rotax 912 ULS"
 manufacturer = "BRP-Rotax"
 kind = "piston"
-power_kw = 73.5
+power_kw = 74.6
 psfc_kg_per_kwh = 0.285
 mass_kg = 60
 source = "Wikipedia article 'Rotax 912' (CC BY-SA 4.0), rounded"
 approximate = ["psfc_kg_per_kwh", "mass_kg"]
+notes = "Source gives 100 hp for the 912 ULS. Mass (60 kg) and SFC (285 g/(kW h) at 5,500 rpm, maximum continuous) are the source's figures for the 912 UL/A/F (80 hp) and are used here as approximations."
+
+[[engine]]
+id = "f414-ge-400"
+name = "General Electric F414-GE-400"
+manufacturer = "General Electric"
+kind = "low_bypass_turbofan"
+thrust_kn = 97.86
+thrust_dry_kn = 57.83
+sfc_mg_per_ns = 49.3
+sfc_dry_mg_per_ns = 23.9
+mass_kg = 1109.0
+length_m = 3.912
+diameter_m = 0.889
+bypass_ratio = 0.25
+source = "Wikipedia article 'General Electric F414' (CC BY-SA 4.0), F414-GE-400 specifications, converted and rounded"
+approximate = ["sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+notes = "Mass is the maximum weight quoted by the source. The SFC pair carries a 'citation needed' tag in the source and is the least certain figure here."
+
+[[engine]]
+id = "al-31f"
+name = "Saturn AL-31F"
+manufacturer = "Saturn (NPO Saturn)"
+kind = "low_bypass_turbofan"
+thrust_kn = 122.6
+thrust_dry_kn = 76.5
+sfc_mg_per_ns = 55.5
+sfc_dry_mg_per_ns = 22.1
+mass_kg = 1520
+length_m = 4.945
+diameter_m = 1.28
+bypass_ratio = 0.56
+source = "Wikipedia article 'Saturn AL-31' (CC BY-SA 4.0), AL-31F specifications; thrust given as 12.5 tf / 7.8 tf converted with 9.80665 N/kgf"
+approximate = ["thrust_kn", "thrust_dry_kn", "sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+notes = "Diameter is the maximum external diameter (1.28 m); the inlet is 0.905 m. The plain AL-31F, not the thrust-vectoring AL-31FP or the uprated AL-31FM variants."
+
+[[engine]]
+id = "rd-33"
+name = "Klimov RD-33"
+manufacturer = "Klimov"
+kind = "low_bypass_turbofan"
+thrust_kn = 81.3
+thrust_dry_kn = 50.0
+sfc_mg_per_ns = 52.2
+sfc_dry_mg_per_ns = 20.8
+mass_kg = 1055
+length_m = 4.229
+diameter_m = 1.04
+bypass_ratio = 0.49
+source = "Wikipedia article 'Klimov RD-33' (CC BY-SA 4.0), RD-33 specifications; SFC given as 188.1 and 75 kg/(kN h), divided by 3.6"
+approximate = ["sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+notes = "Baseline RD-33 (MiG-29), not the RD-33MK. Diameter is the maximum (1.04 m); the inlet is 0.73 m."
+
+[[engine]]
+id = "m88-2"
+name = "Safran (Snecma) M88-2"
+manufacturer = "Snecma"
+kind = "low_bypass_turbofan"
+thrust_kn = 75.0
+thrust_dry_kn = 50.0
+sfc_mg_per_ns = 47.11
+sfc_dry_mg_per_ns = 22.14
+mass_kg = 897
+length_m = 3.538
+diameter_m = 0.696
+bypass_ratio = 0.3
+source = "Wikipedia article 'Snecma M88' (CC BY-SA 4.0), M88-2 specifications"
+approximate = ["sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m", "bypass_ratio"]
+
+[[engine]]
+id = "f101-ge-102"
+name = "General Electric F101-GE-102"
+manufacturer = "General Electric"
+kind = "low_bypass_turbofan"
+thrust_kn = 136.9
+thrust_dry_kn = 77.35
+sfc_mg_per_ns = 69.7
+sfc_dry_mg_per_ns = 15.9
+mass_kg = 1988.0
+length_m = 4.597
+diameter_m = 1.397
+bypass_ratio = 2.1
+source = "Wikipedia article 'General Electric F101' (CC BY-SA 4.0), F101-GE-102 specifications, converted and rounded"
+approximate = ["sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+notes = "Bypass ratio 2.1 is high for the low-bypass class; the afterburning lapse is class-typical, not specific to this engine."
+
+[[engine]]
+id = "conway-rco12"
+name = "Rolls-Royce Conway RCo.12"
+manufacturer = "Rolls-Royce"
+kind = "low_bypass_turbofan"
+thrust_kn = 77.84
+sfc_mg_per_ns = 20.5
+mass_kg = 2061.0
+length_m = 3.363
+diameter_m = 1.067
+bypass_ratio = 0.3
+source = "Wikipedia article 'Rolls-Royce Conway' (CC BY-SA 4.0), Conway RCo.12 specifications, converted and rounded"
+approximate = ["sfc_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+notes = "Early bypass turbojet (bypass ratio 0.30) in the low-bypass class. SFC is the source's 'at sea level rating' value; the typical cruise value is higher."
+
+[[engine]]
+id = "spey-mk202"
+name = "Rolls-Royce Spey Mk 202"
+manufacturer = "Rolls-Royce"
+kind = "low_bypass_turbofan"
+thrust_kn = 91.19
+thrust_dry_kn = 54.0
+sfc_mg_per_ns = 55.2
+sfc_dry_mg_per_ns = 17.8
+mass_kg = 1857.0
+length_m = 5.204
+diameter_m = 1.092
+source = "Wikipedia article 'Rolls-Royce Spey' (CC BY-SA 4.0), Spey Mk 202 specifications, converted and rounded"
+approximate = ["sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+notes = "Military reheated variant (Phantom FG.1 in UK service). The source gives no bypass ratio, so none is listed. The SFC pair is the source's military-thrust and afterburner values."
+
+[[engine]]
+id = "viper-asv12"
+name = "Armstrong Siddeley Viper ASV.12"
+manufacturer = "Armstrong Siddeley"
+kind = "turbojet"
+thrust_kn = 12.01
+sfc_mg_per_ns = 30.9
+mass_kg = 249.0
+length_m = 1.626
+diameter_m = 0.624
+source = "Wikipedia article 'Armstrong Siddeley Viper' (CC BY-SA 4.0), Viper ASV.12 specifications, converted and rounded"
+approximate = ["sfc_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+notes = "Early ASV.12 variant, 2,700 lbf at 13,800 rpm. The later Viper Mk 632 has no figures in the source and is not catalogued."
+
+[[engine]]
+id = "avon-301r"
+name = "Rolls-Royce Avon 301R (RB.146)"
+manufacturer = "Rolls-Royce"
+kind = "turbojet"
+thrust_kn = 72.77
+thrust_dry_kn = 56.45
+sfc_mg_per_ns = 52.5
+sfc_dry_mg_per_ns = 26.4
+mass_kg = 1311.0
+length_m = 3.2
+diameter_m = 0.907
+source = "Wikipedia article 'Rolls-Royce Avon' (CC BY-SA 4.0), Avon 301R specifications, converted and rounded"
+approximate = ["sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+notes = "Reheated military Avon (English Electric Lightning). The source's specification box gives 16,360 lbf wet, while its variant list gives 17,110 lbf wet for the Mk 301; the specification box value (with its SFC pair) is used here."
+
+[[engine]]
+id = "j93-ge-3"
+name = "General Electric J93-GE-3"
+manufacturer = "General Electric"
+kind = "turbojet"
+thrust_kn = 133.4
+thrust_dry_kn = 97.86
+sfc_mg_per_ns = 51.0
+sfc_dry_mg_per_ns = 19.8
+mass_kg = 2268.0
+length_m = 6.02
+diameter_m = 1.333
+source = "Wikipedia article 'General Electric YJ93' (CC BY-SA 4.0), J93-GE-3 specifications, converted and rounded"
+approximate = ["sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+notes = "Big afterburning turbojet of the XB-70 Valkyrie; the source article is titled YJ93 and tabulates the J93-GE-3."
+
+[[engine]]
+id = "d-36-series1"
+name = "Lotarev D-36 series 1"
+manufacturer = "Ivchenko-Progress (Lotarev)"
+kind = "high_bypass_turbofan"
+thrust_kn = 63.74
+sfc_mg_per_ns = 10.2
+mass_kg = 1109
+length_m = 3.47
+diameter_m = 1.333
+bypass_ratio = 6.3
+source = "Wikipedia article 'Lotarev D-36' (CC BY-SA 4.0), D-36 specifications (static sea level thrust 63,743 N)"
+approximate = ["sfc_mg_per_ns", "mass_kg", "length_m", "diameter_m", "bypass_ratio"]
+notes = "Three-shaft turbofan of the Yak-42 and An-72/74 (series 1). The source's SFC is the 'static sea level' value, taken as lb/(lbf h)."
+
+[[engine]]
+id = "jt15d-5d"
+name = "Pratt & Whitney Canada JT15D-5D"
+manufacturer = "Pratt & Whitney Canada"
+kind = "high_bypass_turbofan"
+thrust_kn = 13.57
+sfc_mg_per_ns = 15.9
+mass_kg = 285.8
+length_m = 1.532
+diameter_m = 0.686
+bypass_ratio = 3.3
+source = "Wikipedia article 'Pratt & Whitney Canada JT15D' (CC BY-SA 4.0), JT15D-5D specifications, converted and rounded"
+approximate = ["sfc_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+notes = "SFC 0.562 lb/(lbf h) is quoted at maximum thrust. The source's variant table lists 292.6 kg for the -5D; the 630 lb of the specification box is used here. Business-jet class; bypass ratio 3.3 is below the high-bypass class."
+
+[[engine]]
+id = "pw306b"
+name = "Pratt & Whitney Canada PW306B"
+manufacturer = "Pratt & Whitney Canada"
+kind = "high_bypass_turbofan"
+thrust_kn = 23.24
+sfc_mg_per_ns = 11.5
+mass_kg = 450
+length_m = 2.062
+diameter_m = 0.97
+bypass_ratio = 4.5
+source = "Wikipedia article 'Pratt & Whitney Canada PW300' (CC BY-SA 4.0), PW306B specifications (SFC 0.407 lb/(lbf h) at take-off)"
+approximate = ["thrust_kn", "sfc_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
+notes = "Take-off thrust 23.24 kN (flat-rated 21.13 kN up to 25 C). The source gives the mass as 450 kg installed, not bare dry mass."
+
+[[engine]]
+id = "pt6a-42"
+name = "Pratt & Whitney Canada PT6A-42"
+manufacturer = "Pratt & Whitney Canada"
+kind = "turboprop"
+power_kw = 633.8
+psfc_kg_per_kwh = 0.366
+mass_kg = 182.8
+length_m = 1.699
+diameter_m = 0.483
+source = "Wikipedia article 'Pratt & Whitney Canada PT6' (CC BY-SA 4.0), PT6A-42 row of the gas-turbine table, converted and rounded"
+approximate = ["psfc_kg_per_kwh", "mass_kg", "length_m", "diameter_m"]
+notes = "Table lists 850 hp and 0.601 lb/(hp h); the rating at which the SFC applies is not stated, and the diameter is the 19 in shared by the PT6A-21 to PT6A-68B rows."
+
+[[engine]]
+id = "pt6a-67b"
+name = "Pratt & Whitney Canada PT6A-67B"
+manufacturer = "Pratt & Whitney Canada"
+kind = "turboprop"
+power_kw = 894.8
+psfc_kg_per_kwh = 0.332
+mass_kg = 240.4
+length_m = 1.88
+diameter_m = 0.483
+source = "Wikipedia article 'Pratt & Whitney Canada PT6' (CC BY-SA 4.0), PT6A-67B row of the gas-turbine table, converted and rounded"
+approximate = ["psfc_kg_per_kwh", "mass_kg", "length_m", "diameter_m"]
+notes = "Table lists 1,200 hp and 0.546 lb/(hp h); the rating at which the SFC applies is not stated, and the diameter is the 19 in shared by the PT6A-21 to PT6A-68B rows."
+
+[[engine]]
+id = "ae2100d3"
+name = "Rolls-Royce AE 2100D3"
+manufacturer = "Rolls-Royce (Allison)"
+kind = "turboprop"
+power_kw = 3458.0
+psfc_kg_per_kwh = 0.28
+mass_kg = 789.3
+length_m = 3.153
+diameter_m = 0.729
+source = "Wikipedia article 'Rolls-Royce AE 2100' (CC BY-SA 4.0), AE 2100D3 specifications (FAA type certificate TE1CH), converted and rounded"
+approximate = ["psfc_kg_per_kwh", "mass_kg", "length_m", "diameter_m"]
+notes = "Take-off power 4,637 shp; SFC is the source's take-off value (0.460 lb/(hp h))."
+
+[[engine]]
+id = "m601"
+name = "Walter M601"
+manufacturer = "Walter (GE Aviation Czech)"
+kind = "turboprop"
+power_kw = 544
+psfc_kg_per_kwh = 0.377
+mass_kg = 197
+length_m = 1.675
+diameter_m = 0.59
+source = "Wikipedia article 'Walter M601' (CC BY-SA 4.0), M601 specifications"
+approximate = ["psfc_kg_per_kwh", "mass_kg", "length_m", "diameter_m"]
+notes = "The source does not name the M601 sub-variant: 544 kW take-off, 490 kW continuous; SFC 377 g/(kW h), rating not stated."
+
+[[engine]]
+id = "pw127"
+name = "Pratt & Whitney Canada PW127"
+manufacturer = "Pratt & Whitney Canada"
+kind = "turboprop"
+power_kw = 2051.0
+psfc_kg_per_kwh = 0.279
+mass_kg = 480.8
+length_m = 2.134
+diameter_m = 0.838
+source = "Wikipedia article 'Pratt & Whitney Canada PW100' (CC BY-SA 4.0), PW127 row of the PW100/150 table, BSFC at sea-level take-off, converted and rounded"
+approximate = ["psfc_kg_per_kwh", "mass_kg", "length_m", "diameter_m"]
+notes = "Power is the mechanical (propeller) rating of 2,750 hp; the thermodynamic rating is 3,200 hp. Diameter is the larger of the table's 33 in height and 26 in width."
+
+[[engine]]
+id = "pw120"
+name = "Pratt & Whitney Canada PW120"
+manufacturer = "Pratt & Whitney Canada"
+kind = "turboprop"
+power_kw = 1566.0
+psfc_kg_per_kwh = 0.295
+mass_kg = 417.8
+length_m = 2.134
+diameter_m = 0.787
+source = "Wikipedia article 'Pratt & Whitney Canada PW100' (CC BY-SA 4.0), PW120 row of the PW100/150 table, BSFC at sea-level take-off, converted and rounded"
+approximate = ["psfc_kg_per_kwh", "mass_kg", "length_m", "diameter_m"]
+notes = "Power is the mechanical (propeller) rating of 2,100 hp; the thermodynamic rating is 2,400 hp. Diameter is the larger of the table's 31 in height and 25 in width."
+
+[[engine]]
+id = "r-3350-c18-ba"
+name = "Wright R-3350-C18-BA Duplex-Cyclone"
+manufacturer = "Wright Aeronautical"
+kind = "piston"
+power_kw = 1641.0
+psfc_kg_per_kwh = 0.231
+mass_kg = 1211.0
+source = "Wikipedia article 'Wright R-3350 Duplex-Cyclone' (CC BY-SA 4.0), R-3350-C18-BA specifications (take-off rating 2,200 hp at 2,800 rpm, take-off SFC), converted and rounded"
+approximate = ["psfc_kg_per_kwh", "mass_kg"]
+notes = "Large 18-cylinder radial; take-off power and take-off SFC (0.38 lb/(hp h))."
+
+[[engine]]
+id = "rotax-915-is"
+name = "Rotax 915 iS"
+manufacturer = "BRP-Rotax"
+kind = "piston"
+power_kw = 105.1
+psfc_kg_per_kwh = 0.295
+mass_kg = 84.6
+source = "Wikipedia article 'Rotax 915 iS' (CC BY-SA 4.0), 915 iS specifications, converted and rounded"
+approximate = ["power_kw", "psfc_kg_per_kwh"]
+notes = "Take-off power 141 hp (135 hp continuous); turbocharged. SFC is the midpoint of the source's 280 to 310 g/(kW h) range at 5,500 rpm."

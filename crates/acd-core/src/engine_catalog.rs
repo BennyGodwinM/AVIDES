@@ -467,6 +467,24 @@ mod tests {
         }
     }
 
+    #[test]
+    fn catalog_covers_every_engine_kind() {
+        let c = catalog();
+        assert!(c.len() >= 30, "catalog has only {} engines", c.len());
+        for kind in [
+            EngineKind::HighBypassTurbofan,
+            EngineKind::LowBypassTurbofan,
+            EngineKind::Turbojet,
+            EngineKind::Turboprop,
+            EngineKind::Piston,
+        ] {
+            assert!(
+                c.iter().any(|e| e.kind == kind),
+                "no engine of kind {kind:?}"
+            );
+        }
+    }
+
     fn hb() -> Propulsion {
         Propulsion::HighBypass {
             throttle_ratio: 1.07,
@@ -490,15 +508,15 @@ mod tests {
 
     #[test]
     fn shaft_engine_mass_is_linear() {
-        let e = find("pt6a-34").unwrap();
+        let e = find("m601").unwrap();
         let p = Propulsion::Propeller {
             eta: 0.8,
             lapse: crate::propulsion::PropLapse::PressureRatio,
-            engine: Some("pt6a-34".into()),
+            engine: Some("m601".into()),
             eta_curve: vec![],
         };
-        let r = scale(e, &p, 559.0 * 1.5, 1.0);
-        assert!((r.mass_kg - 150.0 * 1.5).abs() < 1e-9);
+        let r = scale(e, &p, 544.0 * 1.5, 1.0);
+        assert!((r.mass_kg - 197.0 * 1.5).abs() < 1e-9);
         assert!(
             r.notes.iter().any(|n| n.contains("outside")),
             "{:?}",

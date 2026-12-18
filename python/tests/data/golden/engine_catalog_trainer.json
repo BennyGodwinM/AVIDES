@@ -178,7 +178,7 @@
   "name": "Turboprop trainer (example)",
   "objective": "takeoff_weight",
   "propulsion": {
-   "engine": "pt6a-34",
+   "engine": "m601",
    "eta": 0.82,
    "kind": "propeller",
    "lapse": "pressure_ratio"
@@ -193,6 +193,10 @@
    "class": "homebuilt",
    "dihedral_deg": 3.0,
    "elevator_chord_ratio": 0.0,
+   "engine_out_arm_m": 0.0,
+   "engine_out_drag_frac": 0.1,
+   "engine_out_speed_ms": 0.0,
+   "engine_out_thrust_n": 0.0,
    "fuselage_diameter_m": 0.0,
    "fuselage_length_m": 0.0,
    "htail_aspect_ratio": 4.0,
@@ -225,10 +229,10 @@
  "design": {
   "ws": 1367.7189004441955,
   "loading": 40.1494725768744,
-  "objective": 2094.082002370217,
-  "w0": 2094.082002370217,
-  "empty": 1145.3848442431936,
-  "fuel": 498.69715812702356,
+  "objective": 2094.0820023702177,
+  "w0": 2094.0820023702177,
+  "empty": 1145.3848442431938,
+  "fuel": 498.69715812702367,
   "active": [
    "Cruise 280 kt at 15k"
   ]
@@ -259,7 +263,7 @@
     27.542229129709423,
     34.1229075009411
    ],
-   "objective": 8331.702766160013
+   "objective": 8331.70276616001
   },
   {
    "ws": 978.1622583454375,
@@ -292,7 +296,7 @@
     27.124505820542495,
     33.76548260300944
    ],
-   "objective": 5199.653831005434
+   "objective": 5199.653831005431
   },
   {
    "ws": 1039.8334945615998,
@@ -303,7 +307,7 @@
     26.99850143807675,
     33.678964560374666
    ],
-   "objective": 4661.729851043975
+   "objective": 4661.729851043979
   },
   {
    "ws": 1060.3905733003205,
@@ -314,7 +318,7 @@
     26.878473887411037,
     33.60717718375898
    ],
-   "objective": 4240.134102281679
+   "objective": 4240.134102281677
   },
   {
    "ws": 1080.9476520390413,
@@ -325,7 +329,7 @@
     26.764082172748683,
     33.54928004543029
    ],
-   "objective": 3900.833582964855
+   "objective": 3900.8335829648554
   },
   {
    "ws": 1101.504730777762,
@@ -336,7 +340,7 @@
     26.65501075393473,
     33.50449545633964
    ],
-   "objective": 3621.891270986352
+   "objective": 3621.891270986353
   },
   {
    "ws": 1122.0618095164828,
@@ -358,7 +362,7 @@
     26.451680182118626,
     33.451433000776575
    ],
-   "objective": 3190.4348932648286
+   "objective": 3190.4348932648295
   },
   {
    "ws": 1163.1759669939242,
@@ -380,7 +384,7 @@
     26.266384401742897,
     33.44281959419472
    ],
-   "objective": 2872.295799071753
+   "objective": 2872.295799071754
   },
   {
    "ws": 1204.2901244713657,
@@ -424,7 +428,7 @@
     25.94286870453766,
     33.541617264680546
    ],
-   "objective": 2434.721997248496
+   "objective": 2434.721997248497
   },
   {
    "ws": 1286.5184394262485,
@@ -435,7 +439,7 @@
     25.87070026733154,
     33.58778479125264
    ],
-   "objective": 2352.418314737584
+   "objective": 2352.4183147375834
   },
   {
    "ws": 1307.0755181649693,
@@ -457,7 +461,7 @@
     25.73568304184298,
     33.70308931054596
    ],
-   "objective": 2210.09349447852
+   "objective": 2210.0934944785204
   },
   {
    "ws": 1348.1896756424107,
@@ -468,15 +472,15 @@
     25.672550043170567,
     33.771525830429084
    ],
-   "objective": 2148.15593844491
+   "objective": 2148.1559384449097
   }
  ],
  "engine": {
-  "id": "pt6a-34",
-  "name": "Pratt & Whitney Canada PT6A-34",
-  "manufacturer": "Pratt & Whitney Canada",
+  "id": "m601",
+  "name": "Walter M601",
+  "manufacturer": "Walter (GE Aviation Czech)",
   "kind": "turboprop",
-  "source": "Wikipedia article 'Pratt & Whitney Canada PT6' (CC BY-SA 4.0), rounded",
+  "source": "Wikipedia article 'Walter M601' (CC BY-SA 4.0), M601 specifications",
   "approximate": [
    "psfc_kg_per_kwh",
    "mass_kg",
@@ -486,18 +490,19 @@
   "engines": 2.0,
   "rating_basis": "shaft power",
   "rating_unit": "kW",
-  "reference_rating": 559.0,
-  "required_rating": 412.2533645040176,
-  "scale_factor": 0.7374836574311585,
-  "mass_kg": 110.62254861467378,
+  "reference_rating": 544.0,
+  "required_rating": 412.25336450401767,
+  "scale_factor": 0.7578186847500324,
+  "mass_kg": 149.29028089575638,
   "mass_kg_nicolai": null,
-  "length_m": 1.3740298988827595,
-  "diameter_m": 0.4122089696648278,
-  "sfc": 0.36,
+  "length_m": 1.4581340978805104,
+  "diameter_m": 0.5136114135817917,
+  "sfc": 0.377,
   "sfc_unit": "kg/(kW h)",
-  "reference_mass_kg": 150.0,
+  "reference_mass_kg": 197.0,
   "notes": [
-   "Catalog values for Pratt & Whitney Canada PT6A-34 are approximate: psfc_kg_per_kwh, mass_kg, length_m, diameter_m."
+   "Catalog values for Walter M601 are approximate: psfc_kg_per_kwh, mass_kg, length_m, diameter_m.",
+   "The source does not name the M601 sub-variant: 544 kW take-off, 490 kW continuous; SFC 377 g/(kW h), rating not stated."
   ]
  }
 }
