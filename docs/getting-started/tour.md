@@ -1,7 +1,7 @@
 # A tour of the window
 
 The desktop app, `acd-ui.exe`, has one window: a **sidebar** on the left (the project and the
-inputs you change most often) and ten **tabs** across the top. It is built with
+inputs you change most often) and **tabs** across the top (twenty in all; this tour covers the main ones, and the [desktop app reference](../reference/ui.md) lists every tab, including Design studies, Performance, Energy, Vehicle studies and Propulsion). It is built with
 [egui](https://github.com/emilk/egui), draws everything itself, and looks the same on every
 machine. Anything that changes re-solves the project on a background thread, so the window never
 freezes; if you drag a slider faster than the solver can follow, stale results are dropped and
@@ -237,7 +237,7 @@ Empty-weight fraction against take-off mass for the fighter class: the fitted po
 prediction band, and the example project as a star, below the band's centre.
 :::
 
-About 450 historical aircraft to compare your design with. Filter by class, propulsion, first-flight years or name,
+About 1,900 historical aircraft to compare your design with. Filter by class, propulsion, first-flight years or name,
 plot any two quantities (log axes optional) with a fit and a 95 percent band, hover a point for its numbers and source,
 and read your design's percentile among its peers. See [Historical aircraft database](../workflow/aircraft-database.md).
 
