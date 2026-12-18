@@ -1,0 +1,1 @@
+Design studies tab: Undo and Redo for edits made on the tab (buttons and Ctrl+Z / Ctrl+Y, rapid edits join into one step, only the four study tables are restored so edits made on other tabs are never undone), and each card now scrolls sideways when a result table is wider than the window instead of running out of the card (iPad split view and slide-over).
