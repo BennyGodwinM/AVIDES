@@ -1429,9 +1429,15 @@ fn run(cli: Cli) -> Result<(), String> {
             if let Some(perf) = &s.performance {
                 if let Some(pr) = &perf.payload_range {
                     println!(
-                        "\nPayload-range (Breguet cruise at {:.1} km, {:.0} m/s; tank capacity is a placeholder)",
+                        "\nPayload-range (Breguet cruise at {:.1} km, {:.0} m/s; {})",
                         pr.altitude_m / 1000.0,
-                        pr.speed_ms
+                        pr.speed_ms,
+                        if pr.tank_is_placeholder {
+                            "tank capacity is a placeholder, set [performance] tank_capacity"
+                                .to_string()
+                        } else {
+                            format!("tank capacity {:.0} kg", pr.tank_kg)
+                        }
                     );
                     for l in pr.lines() {
                         println!("  {l}");

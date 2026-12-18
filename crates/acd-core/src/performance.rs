@@ -48,6 +48,10 @@ pub struct PayloadRange {
     pub empty_kg: f64,
     /// Fuel burned by the fixed and climb segments, as a fraction of takeoff weight.
     pub overhead_fraction: f64,
+    /// Usable fuel capacity behind the max-fuel and ferry points (kg).
+    pub tank_kg: f64,
+    /// True when the capacity is the placeholder factor, not `[performance] tank_capacity`.
+    pub tank_is_placeholder: bool,
     pub points: Vec<PayloadRangePoint>,
 }
 
@@ -149,6 +153,7 @@ fn payload_range(
     reserve: f64,
     aero: &Aero,
     d: &DesignPoint,
+    tank_capacity: Option<f64>,
     notes: &mut Vec<String>,
 ) -> Option<PayloadRange> {
     let Some((idx, seg)) = mission
@@ -188,7 +193,18 @@ fn payload_range(
         .map(|(_, r)| r.fraction)
         .product();
     let empty = sz.empty;
-    let tank = sz.fuel * TANK_CAPACITY_FACTOR;
+    let tank = match tank_capacity {
+        Some(t) if t >= sz.fuel => t,
+        Some(t) => {
+            notes.push(format!(
+                "Payload-range: performance.tank_capacity ({t:.0} kg) is below the sized fuel ({:.0} kg), so the sized fuel is used.",
+                sz.fuel
+            ));
+            sz.fuel
+        }
+        None => sz.fuel * TANK_CAPACITY_FACTOR,
+    };
+    let placeholder = tank_capacity.is_none();
     let point = |label: &str, payload: f64, fuel: f64| {
         let w_to = empty + payload + fuel;
         let burn_over = w_to * (1.0 - overhead);
@@ -214,8 +230,13 @@ fn payload_range(
     points.push(point("A: max payload", sz.payload, sz.fuel));
     points.push(point("B: max fuel", b_payload, tank));
     points.push(point("C: ferry", 0.0, tank));
+    let tank_note = if placeholder {
+        format!("Tank capacity is a placeholder of {TANK_CAPACITY_FACTOR} times the sized fuel; set [performance] tank_capacity.")
+    } else {
+        format!("Tank capacity {tank:.0} kg from [performance] tank_capacity.")
+    };
     notes.push(format!(
-        "Payload-range: Breguet cruise at the first cruise segment's altitude and speed with its sfc; all fuel beyond the fixed and climb segments flies that cruise. Tank capacity is a placeholder of {TANK_CAPACITY_FACTOR} times the sized fuel."
+        "Payload-range: Breguet cruise at the first cruise segment's altitude and speed with its sfc; all fuel beyond the fixed and climb segments flies that cruise. {tank_note}"
     ));
     Some(PayloadRange {
         altitude_m: altitude.0,
@@ -223,6 +244,8 @@ fn payload_range(
         sfc: sfc.0,
         empty_kg: empty,
         overhead_fraction: 1.0 - overhead,
+        tank_kg: tank,
+        tank_is_placeholder: placeholder,
         points,
     })
 }
@@ -273,6 +296,27 @@ fn ps_map(aero: &Aero, prop: &Propulsion, d: &DesignPoint) -> PsMap {
     }
 }
 
+/// `[performance]` project section (report only).
+#[derive(Clone, Copy, Debug, Default, Serialize, serde::Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct PerformanceSpec {
+    /// Usable fuel capacity of the tanks. Sets the max-fuel and ferry points of the
+    /// payload-range diagram; absent uses the placeholder factor times the sized fuel.
+    #[serde(default)]
+    pub tank_capacity: Option<crate::units::Mass>,
+}
+
+impl PerformanceSpec {
+    pub fn check(&self) -> Result<(), String> {
+        match self.tank_capacity {
+            Some(t) if !(t.0.is_finite() && t.0 > 0.0) => {
+                Err("performance.tank_capacity must be a positive mass".to_string())
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
 /// Charts for the design point; messages for skipped charts go to `notes`.
 pub fn analyse(
     mission: &[Segment],
@@ -280,10 +324,18 @@ pub fn analyse(
     aero: &Aero,
     prop: &Propulsion,
     d: &DesignPoint,
+    spec: Option<&PerformanceSpec>,
     notes: &mut Vec<String>,
 ) -> Performance {
     Performance {
-        payload_range: payload_range(mission, reserve, aero, d, notes),
+        payload_range: payload_range(
+            mission,
+            reserve,
+            aero,
+            d,
+            spec.and_then(|s| s.tank_capacity).map(|t| t.0),
+            notes,
+        ),
         ps_map: Some(ps_map(aero, prop, d)),
     }
 }
