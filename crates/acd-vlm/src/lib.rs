@@ -2,7 +2,7 @@
 //!
 //! Horseshoe-vortex lattice with the bound vortex at the panel quarter chord and the control
 //! point at the three-quarter chord (Katz & Plotkin, *Low-Speed Aerodynamics*, 2nd ed.,
-//! Sec. 12.4), trailing legs straight and parallel to the free stream (no wake roll-up).
+//! Sec. 12.4), trailing legs straight along the body x axis tilted by the angle of attack (the AVL convention; no wake roll-up and no wake skew in sideslip, which would give a straight wing a spurious dihedral effect).
 //! Lift and moments come from the Kutta-Joukowski force on every bound segment; induced drag
 //! comes from the Trefftz plane (Katz & Plotkin Sec. 12.5; Drela, *Flight Vehicle
 //! Aerodynamics*, Sec. 6.5), evaluated in the y-z plane, so it assumes moderate angles.
@@ -197,23 +197,24 @@ fn norm(a: V3) -> f64 {
 const CORE: f64 = 1e-12;
 
 /// Velocity at `p` per unit circulation from the finite segment a -> b (Biot-Savart).
-fn seg(p: V3, a: V3, b: V3) -> V3 {
+fn seg(p: V3, a: V3, b: V3, rc: f64) -> V3 {
     let (r1, r2) = (sub(p, a), sub(p, b));
     let c = cross(r1, r2);
-    let c2 = dot(c, c);
+    let r0 = sub(b, a);
+    // vortex core: keeps the velocity finite when a control point lies on or near the line
+    let c2 = dot(c, c) + rc * rc * dot(r0, r0);
     if c2 < CORE {
         return [0.0; 3];
     }
-    let r0 = sub(b, a);
     let k = dot(r0, sub(mul(r1, 1.0 / norm(r1)), mul(r2, 1.0 / norm(r2)))) / (4.0 * PI * c2);
     mul(c, k)
 }
 
 /// Semi-infinite leg from `a` along unit `d`; circulation runs along +d when `outward`.
-fn leg(p: V3, a: V3, d: V3, outward: bool) -> V3 {
+fn leg(p: V3, a: V3, d: V3, outward: bool, rc: f64) -> V3 {
     let r = sub(p, a);
     let c = cross(d, r);
-    let c2 = dot(c, c);
+    let c2 = dot(c, c) + rc * rc;
     if c2 < CORE {
         return [0.0; 3];
     }
@@ -226,8 +227,11 @@ fn leg(p: V3, a: V3, d: V3, outward: bool) -> V3 {
 }
 
 /// Horseshoe a -> b with trailing legs along `d`; velocity per unit circulation at `p`.
-fn horseshoe(p: V3, a: V3, b: V3, d: V3) -> V3 {
-    add(add(leg(p, a, d, false), seg(p, a, b)), leg(p, b, d, true))
+fn horseshoe(p: V3, a: V3, b: V3, d: V3, rc: f64) -> V3 {
+    add(
+        add(leg(p, a, d, false, rc), seg(p, a, b, rc)),
+        leg(p, b, d, true, rc),
+    )
 }
 
 struct Panel {
@@ -236,6 +240,40 @@ struct Panel {
     cp: V3,
     n: V3,
     surf: usize,
+    /// Panel corners: leading edge inboard, leading edge outboard, trailing edge outboard,
+    /// trailing edge inboard.
+    corners: [V3; 4],
+    /// Spanwise strip index (shared by the chordwise panels of one strip).
+    strip: usize,
+    /// Chordwise length of the panel (m).
+    chord_len: f64,
+}
+
+/// Per-panel result for plotting and VTK export.
+#[derive(Clone, Debug)]
+pub struct PanelOut {
+    pub surface: usize,
+    pub strip: usize,
+    /// Corners: leading edge inboard, leading edge outboard, trailing edge outboard, trailing
+    /// edge inboard (x aft, y starboard, z up).
+    pub corners: [[f64; 3]; 4],
+    /// Circulation per unit free-stream speed (m).
+    pub gamma: f64,
+    /// Pressure coefficient jump across the panel, `dp / q`.
+    pub dcp: f64,
+}
+
+/// Spanwise strip result: local section lift coefficient.
+#[derive(Clone, Debug)]
+pub struct StripOut {
+    pub surface: usize,
+    /// Spanwise station of the strip centre: y for wings, height z for fins.
+    pub station: f64,
+    /// Local chord (m) and strip width (m).
+    pub chord: f64,
+    pub width: f64,
+    /// Section lift coefficient `cl` (strip lift over q c dy).
+    pub cl: f64,
 }
 
 fn cosine_stations(a: f64, b: f64, n: usize) -> Vec<f64> {
@@ -246,6 +284,7 @@ fn cosine_stations(a: f64, b: f64, n: usize) -> Vec<f64> {
 
 fn build_panels(surfs: &[Surface]) -> Result<Vec<Panel>, VlmError> {
     let mut out = Vec::new();
+    let mut n_strips = 0usize;
     for (si, s) in surfs.iter().enumerate() {
         if s.sections.len() < 2 {
             return Err(VlmError::TooFewSections);
@@ -291,7 +330,9 @@ fn build_panels(surfs: &[Surface]) -> Result<Vec<Panel>, VlmError> {
         };
         let mirrors: &[f64] = if s.symmetric { &[1.0, -1.0] } else { &[1.0] };
         for &m in mirrors {
-            for jw in ys.windows(2) {
+            let strip_base = n_strips;
+            n_strips += ys.len() - 1;
+            for (jstrip, jw) in ys.windows(2).enumerate() {
                 let (y1, y2) = (jw[0], jw[1]);
                 for ic in 0..s.n_chord {
                     let f0 = ic as f64 / s.n_chord as f64;
@@ -314,12 +355,17 @@ fn build_panels(surfs: &[Surface]) -> Result<Vec<Panel>, VlmError> {
                     let n = mul(n, (if n[2] < 0.0 { -1.0 } else { 1.0 }) / norm(n));
                     // bound vortex runs toward +y so that positive circulation gives lift
                     let (a, b) = if m > 0.0 { (qa, qb) } else { (qb, qa) };
+                    let corners = [pt(y1, f0), pt(y2, f0), pt(y2, f1), pt(y1, f1)];
+                    let (_, _, cmid, _) = interp(0.5 * (y1 + y2));
                     out.push(Panel {
                         a,
                         b,
                         cp,
                         n,
                         surf: si,
+                        corners,
+                        strip: strip_base + jstrip,
+                        chord_len: (f1 - f0) * cmid,
                     });
                 }
             }
@@ -362,6 +408,10 @@ pub struct VlmResult {
     /// Span efficiency e = CL^2 / (pi AR CDi) with AR = bref^2 / sref.
     pub span_efficiency: f64,
     pub panels: usize,
+    /// Panel circulation and pressure jump (for plots and VTK export).
+    pub detail: Vec<PanelOut>,
+    /// Spanwise section lift coefficients.
+    pub strips: Vec<StripOut>,
 }
 
 /// Solve the lattice for the given surfaces and condition.
@@ -382,12 +432,19 @@ pub fn solve_beta(
     let al = cond.alpha_deg.to_radians();
     let be = beta_deg.to_radians();
     let vinf: V3 = [al.cos() * be.cos(), -be.sin(), al.sin() * be.cos()];
+    let vleg: V3 = [al.cos(), 0.0, al.sin()];
+    // core radius: a tenth of the smallest panel chord
+    let core = 0.1
+        * panels
+            .iter()
+            .map(|p| p.chord_len)
+            .fold(f64::INFINITY, f64::min);
     let mut a = vec![0.0; n * n];
     let mut rhs = vec![0.0; n];
     for i in 0..n {
         for j in 0..n {
             a[i * n + j] = dot(
-                horseshoe(panels[i].cp, panels[j].a, panels[j].b, vinf),
+                horseshoe(panels[i].cp, panels[j].a, panels[j].b, vleg, core),
                 panels[i].n,
             );
         }
@@ -440,6 +497,55 @@ pub fn solve_beta(
         }
         d_s[p.surf] += -0.5 * g[i] * (wy * (-dl[2]) + wz * dl[1] + cross_flux);
     }
+    // Per-panel and per-strip output. Normal force per panel (per rho V^2) is Gamma (V x l) . n;
+    // dp/q = 2 F_n / area; strip cl = 2 sum(lift) / (chord dy).
+    let mut detail = Vec::with_capacity(n);
+    let n_strips = panels.iter().map(|p| p.strip + 1).max().unwrap_or(0);
+    let mut strip_l = vec![0.0; n_strips];
+    let mut strip_c = vec![0.0; n_strips];
+    let mut strip_w = vec![0.0; n_strips];
+    let mut strip_y = vec![0.0; n_strips];
+    let mut strip_s = vec![0usize; n_strips];
+    for (i, p) in panels.iter().enumerate() {
+        let dl = sub(p.b, p.a);
+        let f = mul(cross(vinf, dl), g[i]);
+        let width = dl[1].hypot(dl[2]);
+        let area = (p.chord_len * width).max(1e-30);
+        detail.push(PanelOut {
+            surface: p.surf,
+            strip: p.strip,
+            corners: p.corners,
+            gamma: g[i],
+            dcp: 2.0
+                * dot(
+                    f,
+                    if surfs[p.surf].vertical {
+                        [0.0, 1.0, 0.0]
+                    } else {
+                        p.n
+                    },
+                )
+                / area,
+        });
+        strip_l[p.strip] += dot(f, lift_dir);
+        strip_c[p.strip] += p.chord_len;
+        strip_w[p.strip] = width;
+        strip_y[p.strip] = if surfs[p.surf].vertical {
+            0.5 * (p.a[2] + p.b[2])
+        } else {
+            0.5 * (p.a[1] + p.b[1])
+        };
+        strip_s[p.strip] = p.surf;
+    }
+    let strips = (0..n_strips)
+        .map(|k| StripOut {
+            surface: strip_s[k],
+            station: strip_y[k],
+            chord: strip_c[k],
+            width: strip_w[k],
+            cl: 2.0 * strip_l[k] / (strip_c[k] * strip_w[k]).max(1e-30),
+        })
+        .collect();
     let ar = cond.bref * cond.bref / cond.sref;
     let k = 2.0 / cond.sref;
     let cl = k * l_s.iter().sum::<f64>();
@@ -468,6 +574,8 @@ pub fn solve_beta(
             f64::NAN
         },
         panels: n,
+        detail,
+        strips,
     })
 }
 
@@ -564,4 +672,38 @@ pub fn stability(surfs: &[Surface], cond: &Condition) -> Result<Stability, VlmEr
         static_margin: (x_np - cond.xref[0]) / cond.cref,
         span_efficiency: mid.span_efficiency,
     })
+}
+
+/// Legacy ASCII VTK polydata of the lattice (one quad per panel, points not shared) with cell
+/// data `gamma`, `dcp` and `surface`, for ParaView or VisIt. Coordinates are x aft, y starboard,
+/// z up, in the units of the geometry.
+pub fn to_vtk(result: &VlmResult, title: &str) -> String {
+    use std::fmt::Write;
+    let n = result.detail.len();
+    let mut s = String::new();
+    let _ = writeln!(s, "# vtk DataFile Version 3.0");
+    let _ = writeln!(s, "{}", title.replace('\n', " "));
+    let _ = writeln!(s, "ASCII\nDATASET POLYDATA");
+    let _ = writeln!(s, "POINTS {} double", 4 * n);
+    for p in &result.detail {
+        for c in &p.corners {
+            let _ = writeln!(s, "{:.9e} {:.9e} {:.9e}", c[0], c[1], c[2]);
+        }
+    }
+    let _ = writeln!(s, "POLYGONS {} {}", n, 5 * n);
+    for i in 0..n {
+        let _ = writeln!(s, "4 {} {} {} {}", 4 * i, 4 * i + 1, 4 * i + 2, 4 * i + 3);
+    }
+    let _ = writeln!(s, "CELL_DATA {n}");
+    for (name, f) in [
+        ("gamma", (|p: &PanelOut| p.gamma) as fn(&PanelOut) -> f64),
+        ("dcp", |p: &PanelOut| p.dcp),
+        ("surface", |p: &PanelOut| p.surface as f64),
+    ] {
+        let _ = writeln!(s, "SCALARS {name} double 1\nLOOKUP_TABLE default");
+        for p in &result.detail {
+            let _ = writeln!(s, "{:.9e}", f(p));
+        }
+    }
+    s
 }
