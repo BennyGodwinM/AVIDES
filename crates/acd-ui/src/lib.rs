@@ -36,6 +36,7 @@ mod tab_studies_edit;
 mod tab_studies_edit_concepts;
 mod tab_studies_edit_qfd;
 mod tab_vehicle;
+mod tab_vlm;
 /// Key under which the editor leaves the project as it was before a requirements import (see `editor::sections`).
 pub(crate) const PRE_IMPORT: &str = "pre_requirements_import_project";
 mod airfoil_ui;
@@ -261,6 +262,7 @@ struct App {
     oml: tab_oml::State,
     requirements: tab_requirements::State,
     loads: tab_loads::State,
+    vehicle: tab_vehicle::State,
     studies_hist: tab_studies::History,
     overview: tab_overview::State,
     editor: tab_editor::State,
@@ -416,6 +418,7 @@ impl App {
             oml: Default::default(),
             requirements: Default::default(),
             loads: Default::default(),
+            vehicle: Default::default(),
             studies_hist: Default::default(),
             overview: Default::default(),
             editor: Default::default(),
@@ -2290,7 +2293,7 @@ impl eframe::App for App {
                         Tab::Loads => loads_action = tab_loads::show(&mut self.loads, ui, &c),
                         Tab::Performance => perf_action = tab_perf::show(ui, &c),
                         Tab::Energy => energy_action = tab_energy::show(ui, &c),
-                        Tab::Vehicle => vehicle_action = tab_vehicle::show(ui, &c),
+                        Tab::Vehicle => vehicle_action = tab_vehicle::show(&mut self.vehicle, ui, &c),
                         Tab::PropEnv => propenv_action = tab_propenv::show(ui, &c),
                         Tab::Studies => studies_action = tab_studies::show(ui, &c, &self.studies_hist),
                         Tab::Requirements => {

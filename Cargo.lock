@@ -275,6 +275,7 @@ dependencies = [
  "acd-uncertainty",
  "acd-update",
  "acd-versions",
+ "acd-vlm",
  "eframe",
  "egui_plot",
  "image",
