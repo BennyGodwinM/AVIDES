@@ -2061,6 +2061,138 @@ pub fn high_lift(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     })
 }
 
+// --------------------------------------------------------------- stability
+
+/// `[stability]`: tail sizing, CG, control surfaces and the engine-out rudder case.
+pub fn stability(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    use acd_core::stability::EngineOutType;
+    let sum = match &p.stability {
+        Some(s) => format!(
+            "CG {:.0}% MAC{}",
+            100.0 * s.cg_mac,
+            if s.engine_out_thrust_n > 0.0 {
+                " · engine-out check"
+            } else {
+                ""
+            }
+        ),
+        None => "off".to_string(),
+    };
+    card(
+        ui,
+        "sec_stability",
+        "Stability and control",
+        &sum,
+        false,
+        |ui| {
+            let mut ch = false;
+            if p.stability.is_none() {
+                hint(
+                ui,
+                "Size the tails and control surfaces and check static margin, roll and rudder power (Raymer Ch. 6 and 16). Report only.",
+            );
+                if ui.button("Add stability and control").clicked() {
+                    p.stability = Some(Default::default());
+                    ch = true;
+                }
+                return ch;
+            }
+            let mut remove = false;
+            if let Some(s) = p.stability.as_mut() {
+                grid(ui, "g_stability", |ui| {
+                    ch |= row(ui, "CG (fraction of MAC)", "buildup.stability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/stability/cg_mac",
+                            &mut s.cg_mac,
+                            spec(U::None, Rule::Frac).typ(0.15, 0.40),
+                        )
+                    });
+                    ch |= row(ui, "Aileron chord ratio", "buildup.stability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/stability/aileron_chord_ratio",
+                            &mut s.aileron_chord_ratio,
+                            spec(U::None, Rule::NonNeg).typ(0.15, 0.30),
+                        )
+                    });
+                    ch |= row(ui, "Elevator chord ratio", "buildup.stability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/stability/elevator_chord_ratio",
+                            &mut s.elevator_chord_ratio,
+                            spec(U::None, Rule::NonNeg).typ(0.25, 0.50),
+                        )
+                    });
+                    ch |= row(ui, "Rudder chord ratio", "buildup.stability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/stability/rudder_chord_ratio",
+                            &mut s.rudder_chord_ratio,
+                            spec(U::None, Rule::NonNeg).typ(0.25, 0.50),
+                        )
+                    });
+                    ch |= row(ui, "Engine-out thrust (N)", "buildup.stability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/stability/engine_out_thrust_n",
+                            &mut s.engine_out_thrust_n,
+                            spec(U::Label("N"), Rule::NonNeg),
+                        )
+                    });
+                    ch |= row(ui, "Engine arm (m)", "buildup.stability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/stability/engine_out_arm_m",
+                            &mut s.engine_out_arm_m,
+                            spec(U::Label("m"), Rule::NonNeg),
+                        )
+                    });
+                    ch |= row(ui, "Check speed (m/s)", "buildup.stability", |ui| {
+                        num(
+                            ui,
+                            cx,
+                            "/stability/engine_out_speed_ms",
+                            &mut s.engine_out_speed_ms,
+                            spec(U::Label("m/s"), Rule::NonNeg),
+                        )
+                    });
+                    ch |= row(ui, "Failed engine", "buildup.stability", |ui| {
+                        pick(
+                            ui,
+                            "st_eo",
+                            &mut s.engine_out_type,
+                            &[
+                                (EngineOutType::FixedPitchProp, "fixed-pitch propeller"),
+                                (EngineOutType::VariablePitchProp, "variable-pitch propeller"),
+                                (EngineOutType::JetLowBypass, "jet, low bypass"),
+                                (EngineOutType::JetHighBypass, "jet, high bypass"),
+                            ],
+                            170.0,
+                        )
+                    });
+                });
+                hint(
+                ui,
+                "Chord ratios of 0 take the class value (Raymer Table 6.5). Engine-out check: thrust, arm and speed above 0 turn it on (Raymer Sec. 16.5; speed 1.1 times stall).",
+            );
+                remove = ui.button("Remove stability and control").clicked();
+            }
+            if remove {
+                p.stability = None;
+                ch = true;
+            }
+            ch
+        },
+    )
+}
+
 // -------------------------------------------------------------------- cost
 
 /// `[mdo.cost]`: inputs of the Raymer DAPCA IV program-cost estimate (Ch. 18).
