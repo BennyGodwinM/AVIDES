@@ -60,6 +60,7 @@ use crate::constraints::Aero;
 use crate::mission::{MissionResult, Segment};
 use crate::propulsion::Propulsion;
 use crate::stability::{Check, Status};
+use crate::units::Mass;
 use serde::{Deserialize, Serialize};
 
 const J_PER_WH: f64 = 3600.0;
@@ -99,6 +100,9 @@ pub struct PowertrainInputs {
     pub battery_energy_fraction: f64,
     /// Share of the peak shaft power that the electric machine delivers in the hybrids. PLACEHOLDER.
     pub battery_power_fraction: f64,
+    /// Fitted pack mass for the swap (drop-in) case; none uses what is left of the baseline
+    /// takeoff mass after payload, structure and machines. Use it to check a known aircraft.
+    pub battery_mass: Option<Mass>,
 }
 
 impl Default for PowertrainInputs {
@@ -120,6 +124,7 @@ impl Default for PowertrainInputs {
             fuel_specific_energy: 11_900.0,
             battery_energy_fraction: 0.30,
             battery_power_fraction: 0.30,
+            battery_mass: None,
         }
     }
 }
@@ -172,6 +177,12 @@ impl PowertrainInputs {
             if !(0.0..=1.0).contains(&v) {
                 return bad(&format!("{n} must be in [0, 1]"));
             }
+        }
+        if self
+            .battery_mass
+            .is_some_and(|m| !(m.0 > 0.0 && m.0.is_finite()))
+        {
+            return bad("battery_mass must be positive");
         }
         Ok(())
     }
@@ -645,7 +656,10 @@ fn drop_in(ctx: &PowertrainContext, inp: &PowertrainInputs) -> Option<DropIn> {
     let cooling = inv_w * (1.0 - inp.inverter_efficiency * inp.motor_efficiency) / 1000.0
         * inp.cooling_mass_per_kw;
     let structure = ctx.empty_kg - ctx.engine_kg;
-    let battery = w0 - ctx.payload_kg - structure - motor - inverter - cooling;
+    let battery = inp.battery_mass.map_or(
+        w0 - ctx.payload_kg - structure - motor - inverter - cooling,
+        |m| m.0,
+    );
     let area = w0 * G0 / ctx.ws;
     // Reference cruise: the first cruise leg, else the best L/D speed at sea level.
     let (v, alt) = ctx

@@ -248,6 +248,7 @@ Electric and hybrid powertrain sizing over the primary mission, report only (CLI
 | `propeller_efficiency` | Omitted: `[propulsion] eta` at each leg speed |
 | `engine_thermal_efficiency`, `fuel_specific_energy` | 0.30 and 11900 Wh/kg |
 | `battery_energy_fraction`, `battery_power_fraction` | Hybrids: battery share of mission energy and of peak power (0.30, 0.30) |
+| `battery_mass` | Fitted pack mass for the swap (drop-in) case; omitted: what is left of the baseline takeoff mass |
 
 ## `[[alt_mission]]` (optional)
 
