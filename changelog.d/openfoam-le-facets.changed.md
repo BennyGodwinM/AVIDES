@@ -1,0 +1,1 @@
+The OpenFOAM wing surface file now has fine facets at the leading edge, and the docs record the checks that rule out tips, far field, schemes and repeatability as the cause of the remaining drag gap (CD about 24 % above the NASA 2D value).

@@ -335,7 +335,12 @@ pub fn wing_stl_geo(m: &AircraftModel, cfd: &CfdOptions) -> String {
     );
     let h = m.mac / cfd.chord_elements as f64;
     let _ = writeln!(s, "Mesh.MeshSizeMax = {h:.6};");
-    let _ = writeln!(s, "Mesh.MeshSizeMin = {:.6};", h / 6.0);
+    // The leading edge needs facets well below its radius (about 1.1 t^2 of the chord): at
+    // h/6 the NACA 0012 nose was a polygon with edges twice the nose radius, and no snappy
+    // refinement can recover the lost shape.
+    let r_le =
+        1.1019 * m.thickness_ratio * m.thickness_ratio * m.root_chord.min(m.mac.max(m.tip_chord));
+    let _ = writeln!(s, "Mesh.MeshSizeMin = {:.6};", (h / 6.0).min(r_le / 5.0));
     let _ = writeln!(s, "Mesh.MeshSizeFromCurvature = 40;");
     let _ = writeln!(s, "Mesh.StlOneSolidPerSurface = 2;");
     s
