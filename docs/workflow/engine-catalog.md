@@ -16,7 +16,7 @@ engines = 2                  # the sized thrust is split between the engines (de
 
 `acd engines` lists the catalog (`acd engines --json` for scripts). In the app, the Propulsion section of the editor has a Catalog engine picker that lists only the engines that suit the chosen engine type. A high-bypass project takes turbofans, the low-bypass types take low-bypass turbofans, the turbojet type takes turbojets, and the propeller type takes turboprop and piston engines. A mismatch or an unknown id is an error when the project loads.
 
-`acd run` and the HTML report then show the engine, the scale factor, the scaled mass, length and diameter, and the SFC. Examples: `examples/engine_catalog_transport.toml` (CFM56-7B27, scale factor 1.05) and `examples/engine_catalog_trainer.toml` (PT6A-34, scale factor 0.74).
+`acd run` and the HTML report then show the engine, the scale factor, the scaled mass, length and diameter, and the SFC. Examples: `examples/engine_catalog_transport.toml` (CFM56-7B27, scale factor 1.05) and `examples/engine_catalog_trainer.toml` (Walter M601, scale factor 0.76).
 
 ## The scaling laws
 
@@ -46,3 +46,7 @@ The scale factor is flagged when it is outside 0.7 to 1.4. That range is a rule 
 * Report only. The sizing still uses the lapse models and the `engine_specific` mass input; it does not use the catalog engine's own mass or lapse.
 * Installed performance is not modelled here; see `acd install` and its `[installation.engine]` rubber engine for inlet and nozzle sizing.
 * One engine model per project, and all engines are the same size.
+
+## What is in the catalog
+
+The catalog holds 37 engines: high-bypass and low-bypass turbofans, turbojets, turboprops and piston engines, from light aircraft to transport and fighter classes (run `acd engines` for the list). Each entry cites the article its figures were read from and lists the fields that are rounded or uncertain. An engine is only listed when its source gives a sea-level static rating, a mass and a fuel consumption at a stated rating; engines whose sources give only cruise fuel consumption or ranges (CF34, LEAP, CF6, F135 and others) are left out rather than guessed. The PT6A-34 was removed because no source we could read (Wikipedia's PT6 table, the EASA data sheets for the PT6A-41, -67 and PT6T series) gives its mass or fuel consumption; the PT6A-42 and PT6A-67B are listed instead.

@@ -204,19 +204,6 @@ source = "Wikipedia article 'General Electric J79' (CC BY-SA 4.0), rounded"
 approximate = ["sfc_mg_per_ns", "sfc_dry_mg_per_ns", "mass_kg", "length_m", "diameter_m"]
 
 [[engine]]
-id = "pt6a-34"
-name = "Pratt & Whitney Canada PT6A-34"
-manufacturer = "Pratt & Whitney Canada"
-kind = "turboprop"
-power_kw = 559
-psfc_kg_per_kwh = 0.36
-mass_kg = 150
-length_m = 1.6
-diameter_m = 0.48
-source = "Wikipedia article 'Pratt & Whitney Canada PT6' (CC BY-SA 4.0), rounded"
-approximate = ["psfc_kg_per_kwh", "mass_kg", "length_m", "diameter_m"]
-
-[[engine]]
 id = "t56-a-15"
 name = "Allison T56-A-15"
 manufacturer = "Allison Engine Company"
