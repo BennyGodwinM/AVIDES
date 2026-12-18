@@ -8,6 +8,7 @@
 //! The only edit this tab makes is the one-click starter `[loads]` table of the empty state.
 
 use crate::{theme, Ctx};
+use acd_core::aeroelastics::{AeroelasticsResult, AeroelasticsSpec};
 use acd_core::loads::{LoadCategory, LoadsSpec, VnDiagram};
 use acd_core::solve::Solution;
 use acd_core::structures::{StructuresResult, StructuresSpec};
@@ -24,6 +25,10 @@ pub enum Action {
     AddLoads(Box<LoadsSpec>),
     /// Add an empty (all defaults) `[structures]` table.
     AddStructures,
+    /// Add this `[aeroelastics]` table.
+    AddAeroelastics(Box<AeroelasticsSpec>),
+    /// Remove the `[aeroelastics]` table.
+    RemoveAeroelastics,
 }
 
 /// Everything the tab shows, computed from the project and the sized design point.
@@ -33,6 +38,7 @@ pub struct Computed {
     pub vn: Option<Result<VnDiagram, String>>,
     pub structures: Option<Result<StructuresResult, String>>,
     pub subsystems: Option<Result<SubsystemsReport, String>>,
+    pub aeroelastics: Option<Result<AeroelasticsResult, String>>,
     /// Why nothing could be computed (no feasible design point).
     pub no_design: bool,
 }
@@ -67,12 +73,23 @@ pub fn compute(p: &Project, sol: Option<&Solution>) -> Computed {
             fuel_kg: design.map(|d| d.sized.fuel),
         })
     });
+    let aeroelastics = match (&p.aeroelastics, design) {
+        (Some(a), Some(_)) => {
+            let vd = match &vn {
+                Some(Ok(v)) => Some(v.vd),
+                _ => None,
+            };
+            Some(a.evaluate(w0_kg, s_m2, vd))
+        }
+        _ => None,
+    };
     Computed {
         w0_kg,
         wing_area_m2: s_m2,
         vn,
         structures,
         subsystems,
+        aeroelastics,
         no_design: design.is_none(),
     }
 }
@@ -106,13 +123,14 @@ pub struct State {
 fn cache_key(p: &Project, sol: Option<&Solution>) -> String {
     let d = sol.and_then(|s| s.design.as_ref());
     format!(
-        "{:?}|{:?}|{:?}|{:?}|{:?}|{}",
+        "{:?}|{:?}|{:?}|{:?}|{:?}|{}|{:?}",
         p.loads,
         p.structures,
         p.subsystems,
         d.map(|d| (d.sized.w0, d.wing_area, d.sized.fuel)),
         p.propulsion.is_propeller(),
-        p.aero.cl_max_clean
+        p.aero.cl_max_clean,
+        p.aeroelastics
     )
 }
 
@@ -498,6 +516,129 @@ fn side_sections(ui: &mut egui::Ui, c: &Ctx, comp: &Computed, action: &mut Optio
             );
         }),
     }
+    ui.add_space(8.0);
+    aeroelastics_card(ui, c, comp, action);
+}
+
+/// Starter `[aeroelastics]`: `examples/aeroelastics_light.toml`.
+pub fn starter_aeroelastics() -> AeroelasticsSpec {
+    Project::from_toml(include_str!("../../../examples/aeroelastics_light.toml"))
+        .expect("bundled example is valid")
+        .aeroelastics
+        .expect("example has [aeroelastics]")
+}
+
+fn aeroelastics_card(ui: &mut egui::Ui, c: &Ctx, comp: &Computed, action: &mut Option<Action>) {
+    card(ui, "Aeroelastics (first look)", |ui| {
+        let p = theme::pal(ui.ctx());
+        if c.project.aeroelastics.is_none() {
+            ui.label(
+                RichText::new("Wing divergence and flutter-speed margin against the dive speed VD, from the first torsion frequency and a typical section. A first look, not an aeroelastic analysis.")
+                    .small()
+                    .weak(),
+            );
+            ui.add_space(4.0);
+            if crate::controls::button(
+                ui,
+                "Add starter [aeroelastics] table",
+                crate::controls::Kind::Primary,
+            )
+            .clicked()
+            {
+                *action = Some(Action::AddAeroelastics(Box::new(starter_aeroelastics())));
+            }
+            ui.add_space(2.0);
+            ui.label(RichText::new("Starter: examples/aeroelastics_light.toml; every number is a PLACEHOLDER (replace with ground vibration or FE values). Edit the inputs in the Editor tab.").small().weak());
+            return;
+        }
+        match &comp.aeroelastics {
+            Some(Err(e)) => error_line(ui, e),
+            None => {
+                ui.label(
+                    RichText::new("No feasible design point, so no aeroelastics yet.").color(p.dim),
+                );
+            }
+            Some(Ok(r)) => {
+                ui.label(
+                    RichText::new(format!(
+                        "Dive speed VD {} EAS, required {} EAS. Span {:.2} m, root chord {:.2} m, tip chord {:.2} m.",
+                        spd(c.units, r.vd_eas_ms),
+                        spd(c.units, r.required_eas_ms),
+                        r.span_m,
+                        r.root_chord_m,
+                        r.tip_chord_m
+                    ))
+                    .small()
+                    .weak(),
+                );
+                ui.add_space(4.0);
+                let verdict = |ui: &mut egui::Ui, name: &str, ok: Option<bool>, text: String| {
+                    ui.horizontal(|ui| {
+                        match ok {
+                            Some(true) => crate::controls::badge(ui, "ok", p.good),
+                            Some(false) => crate::controls::badge(ui, "below requirement", p.bad),
+                            None => crate::controls::badge(ui, "n/a", p.dim),
+                        }
+                        ui.label(RichText::new(name).strong());
+                        ui.label(text);
+                    });
+                };
+                if let Some(d) = &r.divergence {
+                    verdict(
+                        ui,
+                        "Divergence",
+                        Some(d.meets_requirement),
+                        format!(
+                            "{} EAS = {:.2} x VD (q = {:.0} Pa)",
+                            spd(c.units, d.v_divergence_eas_ms),
+                            d.ratio_to_vd,
+                            d.q_divergence_pa
+                        ),
+                    );
+                } else {
+                    ui.label(
+                        RichText::new(
+                            "Divergence needs ea_offset_chords and radius_of_gyration_chords.",
+                        )
+                        .small()
+                        .weak(),
+                    );
+                }
+                if let Some(f) = &r.flutter {
+                    let t = match (f.v_flutter_eas_ms, f.ratio_to_vd) {
+                        (Some(v), Some(x)) => format!("{} EAS = {:.2} x VD (index {:.2}, needs {:.2})", spd(c.units, v), x, f.fsi_given.unwrap_or(f64::NAN), f.fsi_required),
+                        _ => format!("needs a flutter speed index of {:.2} or more (mass ratio {:.0}); give flutter_speed_index to check", f.fsi_required, f.mass_ratio_at_sea_level),
+                    };
+                    verdict(ui, "Flutter", f.meets_requirement, t);
+                }
+                if let Some(x) = r.frequency_ratio_bending_to_torsion {
+                    ui.label(
+                        RichText::new(format!("Bending to torsion frequency ratio {x:.2}"))
+                            .small()
+                            .weak(),
+                    );
+                }
+                if let Some(e) = &r.external {
+                    ui.label(
+                        RichText::new(format!(
+                            "External solver ({}): flutter {}, divergence {}",
+                            e.source,
+                            e.v_flutter_eas_ms.map_or("n/a".into(), |v| spd(c.units, v)),
+                            e.v_divergence_eas_ms
+                                .map_or("n/a".into(), |v| spd(c.units, v))
+                        ))
+                        .small()
+                        .weak(),
+                    );
+                }
+                note_lines(ui, &r.notes);
+            }
+        }
+        ui.add_space(4.0);
+        if crate::controls::button(ui, "Remove section", crate::controls::Kind::Danger).clicked() {
+            *action = Some(Action::RemoveAeroelastics);
+        }
+    });
 }
 
 fn structures_body(ui: &mut egui::Ui, c: &Ctx, comp: &Computed, r: &StructuresResult) {
@@ -691,6 +832,14 @@ pub fn apply(project: &mut Project, action: Action) -> String {
             project.loads = Some(*spec);
             "Added a starter [loads] table (save the project to keep it).".into()
         }
+        Action::AddAeroelastics(a) => {
+            project.aeroelastics = Some(*a);
+            "Added a starter [aeroelastics] table (save the project to keep it).".into()
+        }
+        Action::RemoveAeroelastics => {
+            project.aeroelastics = None;
+            "Removed the [aeroelastics] table (save the project to keep it).".into()
+        }
         Action::AddStructures => {
             project.structures = Some(StructuresSpec::default());
             "Added a [structures] table with defaults (save the project to keep it).".into()
@@ -754,5 +903,32 @@ mod tests {
         let p = project();
         let c = compute(&p, None);
         assert!(c.no_design && c.vn.is_none());
+    }
+}
+
+#[cfg(test)]
+mod aeroelastics_tests {
+    use super::*;
+
+    #[test]
+    fn starter_aeroelastics_evaluates_and_actions_round_trip() {
+        let mut p =
+            Project::from_toml(include_str!("../../../examples/aeroelastics_light.toml")).unwrap();
+        let sol = acd_core::solve(&p);
+        let comp = compute(&p, Some(&sol));
+        assert!(
+            matches!(comp.aeroelastics, Some(Ok(_))),
+            "{:?}",
+            comp.aeroelastics
+                .as_ref()
+                .map(|r| r.as_ref().err().cloned())
+        );
+        apply(&mut p, Action::RemoveAeroelastics);
+        assert!(p.aeroelastics.is_none());
+        apply(
+            &mut p,
+            Action::AddAeroelastics(Box::new(starter_aeroelastics())),
+        );
+        assert!(p.aeroelastics.is_some());
     }
 }
