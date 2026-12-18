@@ -420,6 +420,11 @@ fn supersonic_example_writes_csv_and_html() {
     assert!(html(&r).contains("Supersonic first look"));
     assert!(csv.contains("optimization,\"(D/q) optimized\"") && csv.contains("optimized_area,"));
     assert!(html(&r).contains("Area-rule optimization"));
+    let full = acd_report::full::html(&r);
+    assert!(
+        full.contains("Supersonic wave drag and area rule")
+            && full.contains("Optimized body area distribution")
+    );
 }
 
 #[test]
