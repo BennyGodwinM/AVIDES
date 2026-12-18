@@ -95,6 +95,7 @@
   "objective": "takeoff_weight",
   "powertrain": {
    "battery_energy_fraction": 0.3,
+   "battery_mass": null,
    "battery_power_fraction": 0.4,
    "battery_specific_energy": 300.0,
    "battery_specific_power": 1500.0,

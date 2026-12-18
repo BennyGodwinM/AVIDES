@@ -75,6 +75,10 @@ pub struct SolarInputs {
     /// True airspeed while the sun is below the horizon; none keeps `speed` all day. Slowing
     /// down at night (Solar Impulse 2 flew 90 km/h by day and 60 km/h at night) cuts the battery.
     pub night_speed: Option<Speed>,
+    /// Height lost gliding down through the night and climbed back by day; none holds altitude.
+    /// Gravity supplies `m g dh` of the night thrust energy and the climb costs the same thrust
+    /// energy from the array by day (Solar Impulse 1 flew 28,500 ft down to 4,500 ft overnight).
+    pub night_descent: Option<Length>,
     /// Fraction of the wing area covered with cells.
     pub cell_coverage: f64,
     /// Cell efficiency at standard test condition. PLACEHOLDER.
@@ -114,6 +118,7 @@ impl Default for SolarInputs {
             wing_area_m2: None,
             mass: None,
             night_speed: None,
+            night_descent: None,
             cell_coverage: 0.75,
             cell_efficiency: 0.22,
             array_efficiency: 0.92,
@@ -154,6 +159,12 @@ impl SolarInputs {
             .is_some_and(|v| !(v.0 > 0.0 && v.0.is_finite()))
         {
             return bad("night_speed must be positive");
+        }
+        if self
+            .night_descent
+            .is_some_and(|h| !(h.0 >= 0.0 && h.0 <= self.altitude.0))
+        {
+            return bad("night_descent must be between 0 and the cruise altitude");
         }
         if self.mass.is_some_and(|m| !(m.0 > 0.0)) {
             return bad("mass must be positive");
@@ -555,8 +566,21 @@ pub fn analyse(inp: &SolarInputs, ctx: &SolarContext) -> Result<SolarReport, Str
         }
         None => load_w,
     };
+    // Glide descent: the potential energy m g dh replaces thrust energy over the dark hours and
+    // is bought back by climbing in the sun (same thrust energy, over the daylight hours).
+    let day_len_h = day_length_h(inp.latitude_deg, declination_deg(inp.day_of_year as f64));
+    let (mut day_w, mut night_w) = (load_w, night_w);
+    if let Some(dh) = inp.night_descent {
+        let e_j = w * dh.0;
+        let fixed = inp.payload_power_w + inp.avionics_power_w;
+        if day_len_h < 24.0 && day_len_h > 0.0 {
+            night_w =
+                (night_w - e_j / ((24.0 - day_len_h) * 3600.0) / inp.drive_efficiency).max(fixed);
+            day_w += e_j / (day_len_h * 3600.0) / inp.drive_efficiency;
+        }
+    }
     let load = Load {
-        day: load_w,
+        day: day_w,
         night: night_w,
     };
 
@@ -689,7 +713,7 @@ pub fn analyse(inp: &SolarInputs, ctx: &SolarContext) -> Result<SolarReport, Str
         cl_cruise: cl,
         l_over_d,
         aero_power_w: aero_w,
-        load_w,
+        load_w: day_w,
         solar_wh: day.solar_wh,
         load_24h_wh: day.load_wh,
         night_load_w: night_w,
@@ -827,6 +851,26 @@ mod tests {
         assert!(r1.battery_mass_needed < r0.battery_mass_needed);
         assert!(r1.load_24h_wh < r0.load_24h_wh);
         inp.night_speed = Some(Qty(0.0));
+        assert!(analyse(&inp, &ctx).is_err());
+    }
+
+    #[test]
+    fn glide_descent_moves_energy_from_night_to_day() {
+        let (mut inp, ctx) = base();
+        inp.speed = Qty(25.0);
+        let r0 = analyse(&inp, &ctx).unwrap();
+        inp.night_descent = Some(Qty(8_000.0));
+        let r1 = analyse(&inp, &ctx).unwrap();
+        assert!(r1.night_load_w < r0.night_load_w);
+        assert!(r1.load_w > r0.load_w);
+        assert!(r1.battery_mass_needed < r0.battery_mass_needed);
+        // Energy bookkeeping: night drop times night hours equals m g dh over the drive efficiency
+        // (unless the load hits the fixed floor).
+        let floor = inp.payload_power_w + inp.avionics_power_w;
+        let drop_wh = (r0.night_load_w - r1.night_load_w) * r1.night_length_h;
+        let expect = 100.0 * G0 * 8_000.0 / 3600.0 / inp.drive_efficiency;
+        assert!(r1.night_load_w <= floor + 1e-9 || (drop_wh - expect).abs() < 1e-6 * expect);
+        inp.night_descent = Some(Qty(30_000.0));
         assert!(analyse(&inp, &ctx).is_err());
     }
 

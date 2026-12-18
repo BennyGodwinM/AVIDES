@@ -48,6 +48,9 @@ pub struct Surface {
     pub name: String,
     pub sections: Vec<Section>,
     pub symmetric: bool,
+    /// Vertical surface (fin): section `y` is the height above the section `z` (base), and the
+    /// surface lies in the plane y = 0. Use with `symmetric = false`.
+    pub vertical: bool,
     pub n_chord: usize,
     /// Spanwise panels per half (whole, if not symmetric), cosine-spaced within each segment.
     pub n_span: usize,
@@ -86,8 +89,43 @@ impl Surface {
             name: name.into(),
             sections: vec![root, tip],
             symmetric: true,
+            vertical: false,
             n_chord: 6,
             n_span: 16,
+        }
+    }
+
+    /// Vertical fin on the centreline: `height` above `z_base`, leading-edge sweep, root at `xle_root`.
+    pub fn fin(
+        name: &str,
+        height: f64,
+        root_chord: f64,
+        tip_chord: f64,
+        sweep_le_deg: f64,
+        xle_root: f64,
+        z_base: f64,
+    ) -> Self {
+        let root = Section {
+            xle: xle_root,
+            y: 0.0,
+            z: z_base,
+            chord: root_chord,
+            twist_deg: 0.0,
+        };
+        let tip = Section {
+            xle: xle_root + height * sweep_le_deg.to_radians().tan(),
+            y: height,
+            z: z_base,
+            chord: tip_chord,
+            twist_deg: 0.0,
+        };
+        Surface {
+            name: name.into(),
+            sections: vec![root, tip],
+            symmetric: false,
+            vertical: true,
+            n_chord: 4,
+            n_span: 8,
         }
     }
 
@@ -260,7 +298,11 @@ fn build_panels(surfs: &[Surface]) -> Result<Vec<Panel>, VlmError> {
                     let f1 = (ic + 1) as f64 / s.n_chord as f64;
                     let pt = |y: f64, f: f64| -> V3 {
                         let (xle, z, c, tw) = interp(y);
-                        [xle + f * c * tw.cos(), m * y, z - f * c * tw.sin()]
+                        if s.vertical {
+                            [xle + f * c * tw.cos(), f * c * tw.sin(), z + y]
+                        } else {
+                            [xle + f * c * tw.cos(), m * y, z - f * c * tw.sin()]
+                        }
                     };
                     let fq = |q: f64| f0 + q * (f1 - f0);
                     let (qa, qb) = (pt(y1, fq(0.25)), pt(y2, fq(0.25)));
@@ -310,6 +352,12 @@ pub struct VlmResult {
     pub cdi: f64,
     /// Pitching moment about `xref`, nose-up positive.
     pub cm: f64,
+    /// Side force coefficient (positive toward starboard).
+    pub cy: f64,
+    /// Rolling moment coefficient about the x axis through `xref` (right wing down positive).
+    pub cl_roll: f64,
+    /// Yawing moment coefficient (nose right positive).
+    pub cn: f64,
     pub surfaces: Vec<SurfaceResult>,
     /// Span efficiency e = CL^2 / (pi AR CDi) with AR = bref^2 / sref.
     pub span_efficiency: f64,
@@ -318,10 +366,22 @@ pub struct VlmResult {
 
 /// Solve the lattice for the given surfaces and condition.
 pub fn solve(surfs: &[Surface], cond: &Condition) -> Result<VlmResult, VlmError> {
+    solve_beta(surfs, cond, 0.0)
+}
+
+/// As [`solve`] with a sideslip angle `beta_deg` (positive: wind from starboard, nose left of the
+/// relative wind). The side force and the rolling and yawing moments are in the usual aircraft
+/// sense (rolling moment right-wing-down positive, yawing moment nose-right positive).
+pub fn solve_beta(
+    surfs: &[Surface],
+    cond: &Condition,
+    beta_deg: f64,
+) -> Result<VlmResult, VlmError> {
     let panels = build_panels(surfs)?;
     let n = panels.len();
     let al = cond.alpha_deg.to_radians();
-    let vinf: V3 = [al.cos(), 0.0, al.sin()];
+    let be = beta_deg.to_radians();
+    let vinf: V3 = [al.cos() * be.cos(), -be.sin(), al.sin() * be.cos()];
     let mut a = vec![0.0; n * n];
     let mut rhs = vec![0.0; n];
     for i in 0..n {
@@ -341,19 +401,23 @@ pub fn solve(surfs: &[Surface], cond: &Condition) -> Result<VlmResult, VlmError>
     // The core is a fraction of the smallest panel width; it only softens near-coincident legs.
     let min_dy = panels
         .iter()
-        .map(|p| (p.b[1] - p.a[1]).abs())
+        .map(|p| (p.b[1] - p.a[1]).hypot(p.b[2] - p.a[2]))
         .fold(f64::INFINITY, f64::min);
     let rc2 = (0.5 * min_dy).powi(2);
     let mut l_s = vec![0.0; surfs.len()];
     let mut d_s = vec![0.0; surfs.len()];
     let mut m_tot = 0.0;
+    let (mut f_tot, mut mom_tot) = ([0.0; 3], [0.0; 3]);
     for (i, p) in panels.iter().enumerate() {
         let mid = mul(add(p.a, p.b), 0.5);
         let dl = sub(p.b, p.a);
         // force per (rho V^2) on the bound segment: Gamma (V x l)
         let f = mul(cross(vinf, dl), g[i]);
         l_s[p.surf] += dot(f, lift_dir);
-        m_tot += cross(sub(mid, cond.xref), f)[1];
+        let mv = cross(sub(mid, cond.xref), f);
+        m_tot += mv[1];
+        f_tot = add(f_tot, f);
+        mom_tot = add(mom_tot, mv);
         // Trefftz plane: flux of the wake wash through the segment's y-z projection (n ds =
         // (-dz, dy)). Legs of the same surface use the wash at the segment midpoint, which is
         // smooth along one sheet. Legs of another surface use the exact flux of a line vortex
@@ -393,6 +457,10 @@ pub fn solve(surfs: &[Surface], cond: &Condition) -> Result<VlmResult, VlmError>
         cl,
         cdi,
         cm: k * m_tot / cond.cref,
+        cy: k * f_tot[1],
+        // body frame here is x aft, z up: standard rolling/yawing moments change sign
+        cl_roll: -k * mom_tot[0] / cond.bref,
+        cn: -k * mom_tot[2] / cond.bref,
         surfaces,
         span_efficiency: if cdi.abs() > 1e-12 {
             cl * cl / (PI * ar * cdi)
@@ -447,6 +515,30 @@ pub struct Stability {
     /// Static margin (x_np - x_cg) / cref; positive is stable.
     pub static_margin: f64,
     pub span_efficiency: f64,
+}
+
+/// Sideslip derivatives per radian (stability-axis approximation: body axes at the trim alpha).
+#[derive(Clone, Debug)]
+pub struct Lateral {
+    /// dCY/dbeta, negative for a normal aircraft.
+    pub cy_beta: f64,
+    /// dCl/dbeta, negative (dihedral effect) is stable.
+    pub cl_beta: f64,
+    /// dCn/dbeta, positive (weathercock) is stable.
+    pub cn_beta: f64,
+}
+
+/// Central differences in sideslip about beta = 0. Surfaces carry no fuselage, so the result is
+/// the lifting-surface contribution only; fuselage and wing-body interference are not included.
+pub fn lateral(surfs: &[Surface], cond: &Condition) -> Result<Lateral, VlmError> {
+    let h = 2.0_f64;
+    let (p, m) = (solve_beta(surfs, cond, h)?, solve_beta(surfs, cond, -h)?);
+    let d = 2.0 * h.to_radians();
+    Ok(Lateral {
+        cy_beta: (p.cy - m.cy) / d,
+        cl_beta: (p.cl_roll - m.cl_roll) / d,
+        cn_beta: (p.cn - m.cn) / d,
+    })
 }
 
 pub fn stability(surfs: &[Surface], cond: &Condition) -> Result<Stability, VlmError> {

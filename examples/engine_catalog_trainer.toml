@@ -17,7 +17,7 @@ delta_cd0_takeoff = 0.015
 kind = "propeller"
 eta = 0.82
 lapse = "pressure_ratio"
-engine = "pt6a-34"            # catalog engine (acd engines)
+engine = "m601"            # catalog engine (acd engines)
 
 [installation]
 engines = 2                  # two engines share the sized power

@@ -26,6 +26,30 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Failed engine for the engine-out rudder check.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum EngineOutType {
+    FixedPitchProp,
+    #[default]
+    VariablePitchProp,
+    JetLowBypass,
+    JetHighBypass,
+}
+
+impl EngineOutType {
+    /// Drag-induced yawing moment as a fraction of the critical engine-out thrust moment:
+    /// Roskam, Airplane Design Part II, Sec. 11.3, Eq. 11.13 to 11.16 (0.25 fixed-pitch propeller,
+    /// 0.10 variable-pitch, 0.15 low bypass jet, 0.25 high bypass jet).
+    pub fn drag_moment_fraction(self) -> f64 {
+        match self {
+            EngineOutType::FixedPitchProp | EngineOutType::JetHighBypass => 0.25,
+            EngineOutType::VariablePitchProp => 0.10,
+            EngineOutType::JetLowBypass => 0.15,
+        }
+    }
+}
+
 /// Aircraft class for typical tail volume coefficients and static margin bands.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -161,9 +185,8 @@ pub struct StabilityInputs {
     pub engine_out_thrust_n: f64,
     /// Lateral distance of the failed engine from the centreline (m).
     pub engine_out_arm_m: f64,
-    /// Windmilling drag of the failed engine as a fraction of its thrust. PLACEHOLDER: 0.1 is an
-    /// engineering guess for a feathered or windmilling propeller or a jet, not a book value.
-    pub engine_out_drag_frac: f64,
+    /// Failed-engine type, which sets the yawing moment of its windmilling or stopped drag.
+    pub engine_out_type: EngineOutType,
     /// Speed of the check (m/s, true airspeed at sea level); Raymer: 1.1 times the stall speed.
     pub engine_out_speed_ms: f64,
 }
@@ -198,7 +221,7 @@ impl Default for StabilityInputs {
             tail_taper: 0.5,
             engine_out_thrust_n: 0.0,
             engine_out_arm_m: 0.0,
-            engine_out_drag_frac: 0.1,
+            engine_out_type: EngineOutType::VariablePitchProp,
             engine_out_speed_ms: 0.0,
         }
     }
@@ -234,7 +257,6 @@ impl StabilityInputs {
             && self.tail_taper <= 1.0
             && self.engine_out_thrust_n >= 0.0
             && self.engine_out_arm_m >= 0.0
-            && (0.0..=1.0).contains(&self.engine_out_drag_frac)
             && self.engine_out_speed_ms >= 0.0
             && (self.engine_out_thrust_n == 0.0
                 || (self.engine_out_arm_m > 0.0 && self.engine_out_speed_ms > 0.0));
@@ -603,7 +625,9 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
     // N = Cn_dr delta_r q S b (Raymer Sec. 16.5, Eq. 16.35/16.38 at beta = 0). Sea-level density.
     let rudder_eo = if inp.engine_out_thrust_n > 0.0 {
         let q = 0.5 * 1.225 * inp.engine_out_speed_ms * inp.engine_out_speed_ms;
-        let n = inp.engine_out_thrust_n * (1.0 + inp.engine_out_drag_frac) * inp.engine_out_arm_m;
+        let n = inp.engine_out_thrust_n
+            * (1.0 + inp.engine_out_type.drag_moment_fraction())
+            * inp.engine_out_arm_m;
         Some((n / (q * s * b * cn_dr)).to_degrees())
     } else {
         None
@@ -729,7 +753,7 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
             d,
             None,
             Some(20.0),
-            "Raymer Sec. 16.5: zero sideslip at 1.1 stall speed with one engine out at the aft CG, no more than 20 deg of rudder. Windmilling drag fraction and Cn_dr effectiveness are placeholders; propwash is ignored",
+            "Raymer Sec. 16.5: zero sideslip at 1.1 stall speed with one engine out at the aft CG, no more than 20 deg of rudder. Drag moment fraction from Roskam Part II Eq. 11.13 to 11.16; the Cn_dr effectiveness is a placeholder; propwash is ignored",
         );
         if !d.is_finite() || d < 0.0 {
             c.status = Status::Fail;

@@ -24,6 +24,8 @@ Energy margin over 24 h, night endurance against the night length, required cell
 
 Set `night_speed` to fly slower after sunset, as Solar Impulse 2 did (90 km/h by day, 60 km/h at night); the night load and the battery shrink with the power needed at the lower speed. `crates/acd-validation/tests/solar_impulse2.rs` checks the model against the published Solar Impulse 2 hardware (66 kW array, 633 kg and 154 kWh battery, four 13 kW motors; sources in the test header). The array rating matches to 2 percent. The model's night battery comes out 1.0 to 1.5 times the real pack, because it counts every deficit hour and has no glide descent; the drag polar is an assumption, since none is published.
 
+`night_descent` adds the glide: gravity supplies `m g dh` of the night thrust energy over the dark hours, and the climb costs the same thrust energy from the array by day (it is added to the daytime load). Solar Impulse 1 flew from 28,500 ft down to 4,500 ft overnight (AvWeb, "Solar Powered Aircraft's Night Flight"). With 7,000 m of assumed descent the Solar Impulse 2 test needs 0.99 times the real pack (without it, 1.0 to 1.5). The climb is energy only: no climb-rate or power limit is checked.
+
 ## Limits
 
 Steady level cruise at constant mass, altitude and speed. Horizontal array, direct beam only: no diffuse light, albedo, clouds or cell temperature derate, and no array ageing (Raymer: more than 1 percent efficiency per year). The battery is sized for energy, not for power or cycle life. No climb to altitude, no station-keeping wind margin, no fuel-cell option. All defaults are placeholders; Raymer warns that the Sec. 20.8 and Table 20.1 values are 2018 numbers.

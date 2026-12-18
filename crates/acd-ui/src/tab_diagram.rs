@@ -481,6 +481,14 @@ fn stability_card(ui: &mut egui::Ui, s: &acd_core::stability::StabilityReport, p
             row("Static margin", format!("{:.1}% MAC", 100.0 * s.static_margin));
             row("Aft CG limit", format!("{:.1}% MAC", 100.0 * s.aft_cg_limit_mac));
             row("Cm_alpha / Cn_beta / Cl_beta", format!("{:.3} / {:.3} / {:.3} per rad", s.cm_alpha, s.cn_beta, s.cl_beta));
+            row("Aileron (both)", format!("{:.2} m2, chord ratio {:.2}", s.aileron_area, s.aileron_chord_ratio));
+            row("Elevator", format!("{:.2} m2, chord ratio {:.2}", s.elevator_area, s.elevator_chord_ratio));
+            row("Rudder", format!("{:.2} m2, chord ratio {:.2}", s.rudder_area, s.rudder_chord_ratio));
+            row("Helix angle pb/2V", format!("{:.3} rad", s.helix_angle));
+            row("Rudder, 11.5 deg crosswind", format!("{:.1} deg", s.rudder_crosswind_deg));
+            if let Some(d) = s.rudder_engine_out_deg {
+                row("Rudder, engine out", format!("{d:.1} deg"));
+            }
         });
         ui.add_space(4.0);
         for c in &s.checks {
