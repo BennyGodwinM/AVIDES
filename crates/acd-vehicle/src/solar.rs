@@ -72,6 +72,9 @@ pub struct SolarInputs {
     pub wing_area_m2: Option<f64>,
     /// Aircraft mass at cruise; none takes the sized takeoff mass.
     pub mass: Option<Mass>,
+    /// True airspeed while the sun is below the horizon; none keeps `speed` all day. Slowing
+    /// down at night (Solar Impulse 2 flew 90 km/h by day and 60 km/h at night) cuts the battery.
+    pub night_speed: Option<Speed>,
     /// Fraction of the wing area covered with cells.
     pub cell_coverage: f64,
     /// Cell efficiency at standard test condition. PLACEHOLDER.
@@ -110,6 +113,7 @@ impl Default for SolarInputs {
             speed: Qty(0.0),
             wing_area_m2: None,
             mass: None,
+            night_speed: None,
             cell_coverage: 0.75,
             cell_efficiency: 0.22,
             array_efficiency: 0.92,
@@ -144,6 +148,12 @@ impl SolarInputs {
         }
         if self.wing_area_m2.is_some_and(|a| !(a > 0.0)) {
             return bad("wing_area_m2 must be positive");
+        }
+        if self
+            .night_speed
+            .is_some_and(|v| !(v.0 > 0.0 && v.0.is_finite()))
+        {
+            return bad("night_speed must be positive");
         }
         if self.mass.is_some_and(|m| !(m.0 > 0.0)) {
             return bad("mass must be positive");
@@ -245,6 +255,8 @@ pub struct SolarReport {
     pub aero_power_w: f64,
     /// Total electrical load, W.
     pub load_w: f64,
+    /// Electrical load with the sun below the horizon, W (equals `load_w` without `night_speed`).
+    pub night_load_w: f64,
     pub solar_wh: f64,
     pub load_24h_wh: f64,
     /// Solar energy delivered to the load directly, Wh.
@@ -413,6 +425,13 @@ fn irradiance(inp: &SolarInputs, n: f64, p_ratio: f64, i: usize) -> f64 {
     g_on(n) * inp.clear_sky_transmittance.powf(m * p_ratio) * cos_z
 }
 
+/// Electrical load in the sun and with the sun below the horizon, W.
+#[derive(Clone, Copy)]
+struct Load {
+    day: f64,
+    night: f64,
+}
+
 struct Day {
     solar_wh: f64,
     direct_wh: f64,
@@ -420,10 +439,11 @@ struct Day {
     discharge_wh: f64,
     insolation_wh_m2: f64,
     noon: f64,
+    load_wh: f64,
 }
 
 /// Integrate one day for an array of `area` m2 and a constant load.
-fn integrate(inp: &SolarInputs, day: u32, p_ratio: f64, area: f64, load_w: f64) -> Day {
+fn integrate(inp: &SolarInputs, day: u32, p_ratio: f64, area: f64, load: Load) -> Day {
     let n = day as f64;
     let k = area * inp.cell_efficiency * inp.array_efficiency;
     let dt = 1.0 / 60.0;
@@ -434,10 +454,13 @@ fn integrate(inp: &SolarInputs, day: u32, p_ratio: f64, area: f64, load_w: f64) 
         discharge_wh: 0.0,
         insolation_wh_m2: 0.0,
         noon: 0.0,
+        load_wh: 0.0,
     };
     for i in 0..MINUTES {
         let g = irradiance(inp, n, p_ratio, i);
+        let load_w = if g > 0.0 { load.day } else { load.night };
         let p = k * g;
+        d.load_wh += load_w * dt;
         d.solar_wh += p * dt;
         d.insolation_wh_m2 += g * dt;
         d.noon = d.noon.max(g);
@@ -461,9 +484,8 @@ fn margin_of(inp: &SolarInputs, d: &Day) -> f64 {
 }
 
 /// Smallest array area closing the balance at `required_margin`, m2; none if even 10 000 m2 fail.
-fn required_area(inp: &SolarInputs, day: u32, p_ratio: f64, load_w: f64) -> Option<f64> {
-    let ok =
-        |a: f64| margin_of(inp, &integrate(inp, day, p_ratio, a, load_w)) >= inp.required_margin;
+fn required_area(inp: &SolarInputs, day: u32, p_ratio: f64, load: Load) -> Option<f64> {
+    let ok = |a: f64| margin_of(inp, &integrate(inp, day, p_ratio, a, load)) >= inp.required_margin;
     let (mut lo, mut hi) = (0.0_f64, 10_000.0_f64);
     if !ok(hi) {
         return None;
@@ -507,19 +529,33 @@ pub fn analyse(inp: &SolarInputs, ctx: &SolarContext) -> Result<SolarReport, Str
     let atm = isa(inp.altitude.0);
     let v = inp.speed.0;
     let w = mass * G0;
-    let q = 0.5 * atm.density * v * v;
-    let cl = w / (q * area);
-    let cd = ctx.cd0 + ctx.k1 * cl * cl + ctx.k2 * cl;
-    if !(cd > 0.0) {
-        return Err("[solar] the drag polar gives a non-positive drag coefficient".into());
-    }
-    let l_over_d = cl / cd;
-    let aero_w = w / l_over_d * v;
+    let electrical = |v: f64| -> Result<(f64, f64, f64), String> {
+        let q = 0.5 * atm.density * v * v;
+        let cl = w / (q * area);
+        let cd = ctx.cd0 + ctx.k1 * cl * cl + ctx.k2 * cl;
+        if !(cd > 0.0) {
+            return Err("[solar] the drag polar gives a non-positive drag coefficient".into());
+        }
+        let ld = cl / cd;
+        let aero = w / ld * v;
+        Ok((cl, ld, aero))
+    };
+    let (cl, l_over_d, aero_w) = electrical(v)?;
     let load_w = aero_w / inp.drive_efficiency + inp.payload_power_w + inp.avionics_power_w;
+    let night_w = match inp.night_speed {
+        Some(vn) => {
+            electrical(vn.0)?.2 / inp.drive_efficiency + inp.payload_power_w + inp.avionics_power_w
+        }
+        None => load_w,
+    };
+    let load = Load {
+        day: load_w,
+        night: night_w,
+    };
 
     let p_ratio = atm.delta;
     let array_area = area * inp.cell_coverage;
-    let day = integrate(inp, inp.day_of_year, p_ratio, array_area, load_w);
+    let day = integrate(inp, inp.day_of_year, p_ratio, array_area, load);
     let n = inp.day_of_year as f64;
     let decl = declination_deg(n);
     let day_len = day_length_h(inp.latitude_deg, decl);
@@ -528,20 +564,20 @@ pub fn analyse(inp: &SolarInputs, ctx: &SolarContext) -> Result<SolarReport, Str
         day.discharge_wh / (inp.battery_specific_energy * inp.battery_usable_fraction);
     let battery_used = inp.battery_mass.map_or(battery_needed, |m| m.0);
     let night_endurance =
-        battery_used * inp.battery_specific_energy * inp.battery_usable_fraction / load_w;
+        battery_used * inp.battery_specific_energy * inp.battery_usable_fraction / night_w;
     let array_mass = array_area * inp.array_mass_per_area;
     let energy_mass = array_mass + battery_used;
     // The energy balance closes when the surplus recharges what the battery gave up and a fitted
     // battery is large enough to carry the longest stretch without sun.
     let battery_ok = battery_used >= battery_needed * (1.0 - 1.0e-9);
     let closes = margin >= inp.required_margin && battery_ok;
-    let req_area = required_area(inp, inp.day_of_year, p_ratio, load_w);
+    let req_area = required_area(inp, inp.day_of_year, p_ratio, load);
 
     let mut seasonal = Vec::new();
     for &d in &SEASON_DAYS {
-        let dd = integrate(inp, d, p_ratio, array_area, load_w);
+        let dd = integrate(inp, d, p_ratio, array_area, load);
         let m = margin_of(inp, &dd);
-        let ra = required_area(inp, d, p_ratio, load_w);
+        let ra = required_area(inp, d, p_ratio, load);
         seasonal.push(SeasonRow {
             day_of_year: d,
             day_length_h: day_length_h(inp.latitude_deg, declination_deg(d as f64)),
@@ -648,7 +684,8 @@ pub fn analyse(inp: &SolarInputs, ctx: &SolarContext) -> Result<SolarReport, Str
         aero_power_w: aero_w,
         load_w,
         solar_wh: day.solar_wh,
-        load_24h_wh: load_w * 24.0,
+        load_24h_wh: day.load_wh,
+        night_load_w: night_w,
         direct_wh: day.direct_wh,
         surplus_wh: day.surplus_wh,
         discharge_wh: day.discharge_wh,
@@ -767,6 +804,23 @@ mod tests {
         inp.day_of_year = 355;
         let r = analyse(&inp, &ctx).unwrap();
         assert!(!r.closes);
+    }
+
+    #[test]
+    fn slower_night_flight_needs_a_smaller_battery() {
+        let (mut inp, ctx) = base();
+        // Fast by day, slow (near minimum power speed, about 22 m/s here) at night.
+        inp.speed = Qty(35.0);
+        let r0 = analyse(&inp, &ctx).unwrap();
+        assert_eq!(r0.night_load_w, r0.load_w);
+        inp.night_speed = Some(Qty(22.0));
+        let r1 = analyse(&inp, &ctx).unwrap();
+        assert!(r1.night_load_w < r1.load_w);
+        assert_eq!(r1.load_w, r0.load_w);
+        assert!(r1.battery_mass_needed < r0.battery_mass_needed);
+        assert!(r1.load_24h_wh < r0.load_24h_wh);
+        inp.night_speed = Some(Qty(0.0));
+        assert!(analyse(&inp, &ctx).is_err());
     }
 
     #[test]

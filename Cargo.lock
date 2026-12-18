@@ -325,6 +325,7 @@ name = "acd-validation"
 version = "1.0.0"
 dependencies = [
  "acd-core",
+ "acd-vehicle",
  "rayon",
  "serde_json",
  "toml",

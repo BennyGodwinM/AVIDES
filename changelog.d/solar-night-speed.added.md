@@ -1,0 +1,1 @@
+The `[solar]` table has an optional `night_speed`, so the night load and battery follow a slower night cruise. A new validation test compares the solar model with the published Solar Impulse 2 array and battery.
