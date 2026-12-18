@@ -222,6 +222,7 @@ Solar and HALE UAV energy balance at cruise power, report only (CLI, HTML report
 |---|---|
 | `latitude_deg`, `day_of_year` | Sun position (default 0 deg, day 172) |
 | `altitude`, `speed` | Cruise altitude (default 20 km) and true airspeed (required) |
+| `night_descent` | Optional height glided away overnight and climbed back by day (default none) |
 | `night_speed` | Optional true airspeed with the sun below the horizon (default: same as `speed`) |
 | `wing_area_m2`, `mass` | Override the sized wing area and takeoff mass |
 | `cell_coverage`, `cell_efficiency`, `array_efficiency` | Cells over wing area (0.75), cell efficiency at 1000 W/m2 (0.22), wiring and tracker efficiency (0.92) |
