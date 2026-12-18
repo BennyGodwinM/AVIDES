@@ -21,7 +21,7 @@ fn feeding_wave_drag_raises_the_design_and_optimized_body_recovers_some() {
     };
     let off = solve(&base).design.expect("feasible");
 
-    let fed_text = example().replace("[supersonic]\n", "[supersonic]\nfeed_constraints = true\n");
+    let fed_text = example().replace("feed_constraints = false", "feed_constraints = true");
     let fed = solve(&Project::from_toml(&fed_text).unwrap());
     let on = fed.design.as_ref().expect("feasible with wave drag");
     // Takeoff drives this design; the Mach 1.2 and 0.9 conditions need clearly more thrust.
@@ -35,10 +35,7 @@ fn feeding_wave_drag_raises_the_design_and_optimized_body_recovers_some() {
         fed.notes
     );
 
-    let opt_text = fed_text.replace(
-        "feed_constraints = true\n",
-        "feed_constraints = true\nfeed_optimized = true\n",
-    );
+    let opt_text = fed_text.replace("feed_optimized = false", "feed_optimized = true");
     let opt = solve(&Project::from_toml(&opt_text).unwrap());
     let o = opt.design.as_ref().expect("feasible, optimized body");
     // The optimized body (E_WD about 1.3 against 2.0) needs less thrust at Mach 1.2 than the
@@ -54,10 +51,8 @@ fn feeding_wave_drag_raises_the_design_and_optimized_body_recovers_some() {
 #[test]
 fn feed_optimized_needs_the_optimizer() {
     let text = example()
-        .replace(
-            "[supersonic]\n",
-            "[supersonic]\nfeed_constraints = true\nfeed_optimized = true\n",
-        )
+        .replace("feed_constraints = false", "feed_constraints = true")
+        .replace("feed_optimized = false", "feed_optimized = true")
         .replace("[supersonic.optimize]\nterms = 10\n", "");
     assert!(Project::from_toml(&text).is_err());
 }
