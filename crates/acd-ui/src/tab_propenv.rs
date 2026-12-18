@@ -272,7 +272,7 @@ fn environment_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
         };
         if !given {
             ui.label(
-                RichText::new("Showing the defaults (jet fuel, ICAO reference LTO cycle). Add an [environment] table to record them in the project; edit its values in the project file.")
+                RichText::new("Showing the defaults (jet fuel, ICAO reference LTO cycle). Add an [environment] table to record them in the project; edit its values in the Editor tab under Emissions and noise.")
                     .small()
                     .weak(),
             );

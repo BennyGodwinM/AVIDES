@@ -91,6 +91,16 @@ pub fn checks_list(ui: &mut egui::Ui, id: &str, checks: &[Check]) {
 
 /// Two-column label and value table.
 pub fn table(ui: &mut egui::Ui, id: &str, rows: &[(String, String)]) {
+    // On a narrow window a long value would run past the edge of its card, so stack each row:
+    // the label above, the value wrapping beneath it.
+    if ui.available_width() < 900.0 {
+        for (k, v) in rows {
+            ui.label(RichText::new(k).weak().small());
+            ui.add(egui::Label::new(v).wrap());
+            ui.add_space(4.0);
+        }
+        return;
+    }
     egui::Grid::new(id)
         .num_columns(2)
         .striped(true)

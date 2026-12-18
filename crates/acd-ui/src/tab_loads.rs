@@ -230,7 +230,7 @@ fn empty_state(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             ui.label(RichText::new("No flight loads yet").size(20.0).strong());
             ui.add_space(4.0);
             ui.label(
-                RichText::new("Add a [loads] table to see the V-n diagram of the sized design: maneuver envelope, gust lines, the speeds VA, VB, VC and VD, and the limit and ultimate load factors. With a [structures] table you also get the wing box and fuselage shell material, and with [subsystems] the fuel CG travel, power and heat budgets.")
+                RichText::new("Add a [loads] table to see the V-n diagram of the sized design: maneuver envelope, gust lines, the speeds VA, VB, VC and VD, and the limit and ultimate load factors. With a [structures] table you also get the wing box and fuselage shell material, and with [subsystems] the fuel CG travel, power and heat budgets. Divergence and flutter (aeroelastics) appear beside the diagram once the loads table exists.")
                     .color(p.dim),
             );
             ui.add_space(10.0);
