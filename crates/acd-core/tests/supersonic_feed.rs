@@ -7,6 +7,7 @@ fn example() -> String {
         "/../../examples/supersonic_fighter.toml"
     ))
     .unwrap()
+    .replace("\r\n", "\n") // Windows checkouts have CRLF
 }
 
 #[test]
