@@ -1957,6 +1957,25 @@ pub const TOPICS: &[Topic] = &[
     },
     // ---- Loads and structures --------------------------------------------------------
     Topic {
+        key: "loads.aeroelastics",
+        title: "Aeroelastics first look",
+        summary: "Wing divergence speed and flutter-speed margin against the dive speed, from the first torsion frequency.",
+        equation: "q_D = K_theta / (e S a) (typical section);  FSI = V_f / (b_s w_a sqrt(mu))",
+        symbols: &[
+            ("e", "elastic axis offset behind the aerodynamic centre"),
+            ("a", "wing lift-curve slope per radian"),
+            ("FSI", "flutter speed index from a test or solver (AGARD 445.6 style); b_s root semi-chord, w_a first torsion frequency, mu mass ratio"),
+            ("VD", "dive speed, EAS"),
+        ],
+        typical: "Divergence and flutter speeds at least 1.15 x VD (14 CFR 25.629(b)(1)).",
+        effect: "The card on the Loads and structures tab shows the divergence and flutter speeds as a multiple of VD and whether each meets the required factor. Without ea_offset_chords and radius_of_gyration_chords there is no divergence check; without flutter_speed_index the card says what index would be needed.",
+        pitfalls: "A first look only, with a typical-section model. The frequencies, offsets and flutter index are placeholders until you take them from a ground vibration test or a finite-element model. It does not replace a flutter analysis.",
+        source: "acd-structures aeroelastics.rs; docs/reference/ui.md, Loads and structures tab.",
+        related: &["loads.vn"],
+        doc: "reference/ui.md",
+        ..E
+    },
+    Topic {
         key: "loads.vn",
         title: "V-n diagram",
         summary: "The load factor the airframe may see at each equivalent airspeed.",

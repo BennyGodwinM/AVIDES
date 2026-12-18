@@ -4006,3 +4006,175 @@ pub fn powertrain(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     }
     false
 }
+
+/// `[aeroelastics]`: wing divergence and flutter-speed margin against VD (first look).
+pub fn aeroelastics(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    let mut on = p.aeroelastics.is_some();
+    let mut s = p
+        .aeroelastics
+        .clone()
+        .unwrap_or_else(crate::tab_loads::starter_aeroelastics);
+    let before = s.clone();
+    let sum = if on {
+        format!(
+            "torsion {:.1} Hz, AR {:.1}",
+            s.torsion_frequency_hz, s.aspect_ratio
+        )
+    } else {
+        "off".to_string()
+    };
+    let mut toggled = false;
+    card(ui, "sec_aeroelastics", "Aeroelastics", &sum, false, |ui| {
+        let ch = &mut false;
+        let t = "loads.aeroelastics";
+        if ui
+            .checkbox(&mut on, "Include an aeroelastics check ([aeroelastics])")
+            .changed()
+        {
+            toggled = true;
+            *ch = true;
+        }
+        if !on {
+            hint(
+                ui,
+                "Wing divergence speed and flutter-speed margin against 1.15 x VD from the first torsion frequency. Report only; it does not change the sizing. Shown on the Loads and structures tab.",
+            );
+            return *ch;
+        }
+        grid(ui, "g_aeroelastics", |ui| {
+            let hz = U::Label("Hz");
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Torsion frequency",
+                "/aeroelastics/torsion_frequency_hz",
+                &mut s.torsion_frequency_hz,
+                spec(hz, Rule::Pos),
+            );
+            *ch |= row(ui, "Bending frequency", t, |ui| {
+                opt_num_note(
+                    ui,
+                    cx,
+                    "/aeroelastics/bending_frequency_hz",
+                    &mut s.bending_frequency_hz,
+                    6.0,
+                    spec(hz, Rule::Pos),
+                    Some("not given"),
+                )
+            });
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Aspect ratio",
+                "/aeroelastics/aspect_ratio",
+                &mut s.aspect_ratio,
+                spec(U::None, Rule::Pos).typ(5.0, 12.0),
+            );
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Taper ratio",
+                "/aeroelastics/taper_ratio",
+                &mut s.taper_ratio,
+                spec(U::None, Rule::Frac).typ(0.3, 1.0),
+            );
+            *ch |= row(ui, "Wing mass", t, |ui| {
+                opt_num_note(
+                    ui,
+                    cx,
+                    "/aeroelastics/wing_mass_kg",
+                    &mut s.wing_mass_kg,
+                    300.0,
+                    spec(U::Dim(Dim::Mass), Rule::Pos),
+                    Some("use the fraction"),
+                )
+            });
+            *ch |= row(ui, "Wing mass fraction", t, |ui| {
+                opt_num_note(
+                    ui,
+                    cx,
+                    "/aeroelastics/wing_mass_fraction",
+                    &mut s.wing_mass_fraction,
+                    0.09,
+                    spec(U::None, Rule::Frac).typ(0.05, 0.15),
+                    Some("use the mass"),
+                )
+            });
+            *ch |= row(ui, "Elastic axis offset (e/c)", t, |ui| {
+                opt_num_note(
+                    ui,
+                    cx,
+                    "/aeroelastics/ea_offset_chords",
+                    &mut s.ea_offset_chords,
+                    0.1,
+                    spec(U::None, Rule::Any).typ(0.0, 0.25),
+                    Some("no divergence check"),
+                )
+            });
+            *ch |= row(ui, "Radius of gyration (chords)", t, |ui| {
+                opt_num_note(
+                    ui,
+                    cx,
+                    "/aeroelastics/radius_of_gyration_chords",
+                    &mut s.radius_of_gyration_chords,
+                    0.25,
+                    spec(U::None, Rule::Pos).typ(0.2, 0.35),
+                    Some("no divergence check"),
+                )
+            });
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Lift-curve slope (per rad)",
+                "/aeroelastics/cl_alpha_per_rad",
+                &mut s.cl_alpha_per_rad,
+                spec(U::None, Rule::Pos).typ(4.0, 6.0),
+            );
+            *ch |= row(ui, "Flutter speed index", t, |ui| {
+                opt_num_note(
+                    ui,
+                    cx,
+                    "/aeroelastics/flutter_speed_index",
+                    &mut s.flutter_speed_index,
+                    0.5,
+                    spec(U::None, Rule::Pos),
+                    Some("no flutter check"),
+                )
+            });
+            *ch |= row(ui, "Dive speed VD", t, |ui| {
+                opt_num_note(
+                    ui,
+                    cx,
+                    "/aeroelastics/vd_eas_ms",
+                    &mut s.vd_eas_ms,
+                    100.0,
+                    spec(SPD, Rule::Pos),
+                    Some("from [loads]"),
+                )
+            });
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Required factor on VD",
+                "/aeroelastics/margin_factor",
+                &mut s.margin_factor,
+                spec(U::None, Rule::Pos).typ(1.0, 1.3),
+            );
+        });
+        hint(
+            ui,
+            "Every value is a placeholder until you take it from a ground vibration test or a finite-element model. Stored as [aeroelastics].",
+        );
+        *ch
+    });
+    if toggled || (on && s != before) {
+        p.aeroelastics = on.then_some(s);
+        return true;
+    }
+    false
+}
