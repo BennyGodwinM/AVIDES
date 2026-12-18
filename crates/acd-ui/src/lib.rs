@@ -2246,6 +2246,9 @@ impl eframe::App for App {
         }
         if let Some(a) = perf_action {
             self.status = tab_perf::apply(&mut self.project, a);
+            // The cards read the solved report, so re-solve to show (or drop) the new section.
+            self.dirty = true;
+        }
         if let Some(a) = studies_action {
             self.status = tab_studies::apply(&mut self.project, a);
             // The cards read the solved report, so re-solve to show (or drop) the new section.
