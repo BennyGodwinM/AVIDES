@@ -9,7 +9,7 @@ The [tour](../getting-started/tour.md) explains the window; this page is the com
 | Menu button (top left) | Show or hide the sidebar |
 | **? Guide** (top right) | Open the in-app guide (search, topics, equations, **Quick tour**) |
 | Moon / sun icon | Switch dark and light theme (remembered) |
-| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Design studies, Performance, Energy, Vehicle studies, Trade study, Sensitivity, Uncertainty, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
+| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Design studies, Performance, Energy, Vehicle studies, Propulsion, Trade study, Sensitivity, Uncertainty, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
 | Status bar | Messages and the solve time ("solved in 1.2 ms on 4 threads") |
 
 ## Appearance and navigation
@@ -138,6 +138,17 @@ Report-only configuration studies of the sized design (the same numbers as the `
 | Structural materials | A bar chart of takeoff-mass change by material and a table of strength, wing box, fuselage and structure mass, change against the baseline, takeoff mass and cost index. |
 
 Each card shows an **Add starter** button when its table is absent (the values of `examples/landing_gear_light.toml`, `examples/supersonic_fighter.toml` and `examples/materials_light.toml`; most are PLACEHOLDERs) and **Remove section** when present. They change the open project only; save it to keep them. Edit the table values in the project file. Help topics: `vehicle.overview`, `buildup.landing_gear`, `buildup.supersonic`, `buildup.materials`.
+
+## Propulsion tab
+
+Report-only propulsion installation and environmental screening of the sized design (the same numbers as `acd install` and `acd environment`).
+
+| Card | What it shows |
+|---|---|
+| Installed propulsion | For each flight condition: inlet pressure recovery, ram, bleed, power-extraction and nozzle losses, installed over uninstalled thrust, net force and SFC ratio; then the rubber-engine scaling and the inlet and nozzle sizing when the table gives the data. Jet engines only; needs an `[installation]` table, with **Add starter** (the transport example) when absent. |
+| Environmental screening | Mission fuel and CO2, CO2 per tonne-km, the landing and takeoff cycle NOx and an indicative jet noise level. It works with defaults (jet fuel, ICAO reference cycle); **Add [environment] with defaults** records them in the project. NOx and noise need `lto_fuel_flow_kg_s`, `nox_ei` and `jet_velocity_ms` in the table, which you edit in the project file. |
+
+Changes affect the open project only; save it to keep them. Help topic: `propenv.overview`.
 
 ## Loads and structures tab
 
