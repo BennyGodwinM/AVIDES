@@ -49,6 +49,7 @@ pub const AREAS: &[(&str, &str)] = &[
     ("Reading the views", "loads"),
     ("Reading the views", "studies"),
     ("Reading the views", "vehicle"),
+    ("Reading the views", "propenv"),
     ("Constraints", "constraint"),
     ("Aerodynamics", "aero"),
     ("Propulsion", "propulsion"),
@@ -1841,6 +1842,18 @@ pub const TOPICS: &[Topic] = &[
         source: "docs/workflow/cloud-sync.md and docs/development/cloud-sync.md.",
         related: &["guide.workflow"],
         doc: "workflow/cloud-sync.md",
+        ..E
+    },
+    // ---- Propulsion and environment ---------------------------------------------------
+    Topic {
+        key: "propenv.overview",
+        title: "Propulsion and environment tab",
+        summary: "Installed-propulsion losses of a jet engine and the environmental screening (fuel, CO2, LTO NOx, jet noise) of the sized design.",
+        effect: "The installation card shows, for each flight condition, the inlet recovery and the ram, bleed, power-extraction and nozzle losses, the installed thrust against the uninstalled thrust and the SFC ratio, then the rubber-engine scaling and the inlet and nozzle sizing. The environment card shows mission fuel and CO2, the landing and takeoff cycle NOx and an indicative jet noise level; it works with defaults until you add an [environment] table.",
+        pitfalls: "Installation covers jet engines only. Everything is a screening estimate: the noise levels are indicative to within 5 to 10 dB and the LTO cycle is the ICAO reference one. Edit the table values in the project file; changes affect the open project only, so save it to keep them.",
+        source: "docs/reference/ui.md, Propulsion and environment tab; acd install and acd environment.",
+        related: &[],
+        doc: "reference/ui.md",
         ..E
     },
     // ---- Vehicle studies --------------------------------------------------------------
