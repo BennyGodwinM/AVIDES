@@ -395,6 +395,50 @@ fn layered_deck(m: &AircraftModel, cfd: &CfdOptions) -> Deck {
                 stdin: None,
             });
         }
+        let ranks = cfd.mpi_ranks.clamp(1, 256);
+        if ranks > 1 {
+            let mut d = header("dictionary", "decomposeParDict", "system");
+            let _ = write!(d, "numberOfSubdomains {ranks};\nmethod          scotch;\n");
+            files.push((format!("{case}/system/decomposeParDict"), d));
+            steps.push(Step {
+                label: format!("decomposePar ({tag})"),
+                program: Program::Sibling("decomposePar".into()),
+                args: vec!["-case".into(), case.clone(), "-force".into()],
+                stdin: None,
+            });
+            steps.push(Step {
+                label: format!("simpleFoam on {ranks} cores (alpha {a} deg)"),
+                program: Program::Named("mpirun".into()),
+                args: vec![
+                    "--allow-run-as-root".into(),
+                    "--oversubscribe".into(),
+                    "-x".into(),
+                    "WM_PROJECT_DIR".into(),
+                    "-np".into(),
+                    ranks.to_string(),
+                    "env".into(),
+                    "LD_LIBRARY_PATH={env}".into(),
+                    "{main}".into(),
+                    "-case".into(),
+                    case.clone(),
+                    "-parallel".into(),
+                ],
+                stdin: None,
+            });
+            steps.push(Step {
+                label: format!("reconstructPar ({tag})"),
+                program: Program::Sibling("reconstructPar".into()),
+                args: vec![
+                    "-case".into(),
+                    case,
+                    "-latestTime".into(),
+                    "-fields".into(),
+                    "(yPlus)".into(),
+                ],
+                stdin: None,
+            });
+            continue;
+        }
         steps.push(Step {
             label: format!("simpleFoam (alpha {a} deg)"),
             program: Program::Main,
@@ -1216,6 +1260,34 @@ mod tests {
         assert!(!get("case_a0p00/system/blockMeshDict").contains("symmetry"));
         // The relaxation that kept the thin layers stable in the real run.
         assert!(get("case_a0p00/system/fvSolution").contains("U               0.7;"));
+    }
+
+    #[test]
+    fn parallel_layered_deck_decomposes_runs_mpi_and_reconstructs() {
+        let m = crate::model::tests::sample();
+        let cfd = CfdOptions {
+            mpi_ranks: 4,
+            ..layered()
+        };
+        let d = Openfoam
+            .build_deck_with(&m, &ToolConfig::default(), &cfd)
+            .unwrap();
+        let labels: Vec<&str> = d.steps.iter().map(|s| s.label.as_str()).collect();
+        assert!(labels.iter().any(|l| l.starts_with("decomposePar")));
+        assert!(labels.iter().any(|l| l.starts_with("reconstructPar")));
+        let run = d
+            .steps
+            .iter()
+            .find(|s| s.label.starts_with("simpleFoam on 4 cores"))
+            .unwrap();
+        assert_eq!(run.program, Program::Named("mpirun".into()));
+        assert!(
+            run.args.contains(&"{main}".to_string()) && run.args.contains(&"-parallel".to_string())
+        );
+        assert!(d
+            .files
+            .iter()
+            .any(|(n, t)| n.ends_with("decomposeParDict") && t.contains("numberOfSubdomains 4")));
     }
 
     #[test]
