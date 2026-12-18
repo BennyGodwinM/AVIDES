@@ -8,8 +8,11 @@
 
 use crate::{controls, theme, Ctx};
 use acd_core::units::{Dim, UnitSystem};
-use acd_vlm::{lateral, solve, stability, Condition, Lateral, Stability, Surface, VlmResult};
+use acd_vlm::{
+    lateral, solve, stability, to_vtk, Condition, Lateral, Stability, Surface, VlmResult,
+};
 use eframe::egui::{self, RichText};
+use egui_plot::{Legend, Line, Plot, PlotPoints, Polygon};
 
 /// Inputs of the screening. Wing area comes from the sized design.
 #[derive(Clone, Debug, PartialEq)]
@@ -80,6 +83,8 @@ pub struct State {
     /// The user changed an input, so stop re-filling from the project.
     touched: bool,
     key: String,
+    /// Result of the last Export VTK.
+    status: String,
     out: Option<Result<Output, String>>,
 }
 
@@ -169,14 +174,36 @@ fn text(u: UnitSystem, dim: Dim, si: f64) -> String {
     format!("{v:.2} {un}")
 }
 
-/// Fill the inputs from the project (planform of `[stability]` when present).
-fn prefill(i: &mut Inputs, c: &Ctx) {
+/// Fill the inputs from the project: the `[stability]` planform and, from the lattice
+/// dimensions of the sized design, the tail and fin size and arm.
+fn prefill(i: &mut Inputs, c: &Ctx, s: f64) {
     if let Some(st) = &c.project.stability {
         i.aspect_ratio = st.aspect_ratio;
         i.taper = st.taper;
         i.dihedral_deg = st.dihedral_deg;
         i.sweep_le_deg = sweep_le_from_quarter(st.sweep_quarter_deg, st.aspect_ratio, st.taper);
         i.cg_mac = st.cg_mac;
+        if let Ok(d) = acd_core::stability::vlm_dims(st, s) {
+            let sh = 0.5 * d.tail_span * d.tail_root_chord * (1.0 + d.tail_taper);
+            let sv = 0.5 * d.fin_height * d.fin_root_chord * (1.0 + d.fin_taper);
+            let x_ac = d.x_le_mac + 0.25 * d.mac;
+            if sh > 0.0 && d.tail_span > 0.0 {
+                i.tail = true;
+                i.tail_area_ratio = sh / d.wing_area;
+                i.tail_aspect_ratio = d.tail_span * d.tail_span / sh;
+                i.tail_arm_mac = (d.tail_x + 0.25 * d.tail_root_chord - x_ac) / d.mac;
+            } else {
+                i.tail = false;
+            }
+            if sv > 0.0 && d.fin_height > 0.0 {
+                i.fin = true;
+                i.fin_area_ratio = sv / d.wing_area;
+                i.fin_aspect_ratio = d.fin_height * d.fin_height / sv;
+                i.fin_sweep_deg = d.fin_sweep_le_deg;
+            } else {
+                i.fin = false;
+            }
+        }
     }
 }
 
@@ -200,7 +227,7 @@ pub fn card(state: &mut State, ui: &mut egui::Ui, c: &Ctx) {
         let s = d.wing_area;
         if !state.touched {
             let mut i = Inputs::default();
-            prefill(&mut i, c);
+            prefill(&mut i, c, s);
             state.inputs = i;
         }
         ui.add(
@@ -225,7 +252,25 @@ pub fn card(state: &mut State, ui: &mut egui::Ui, c: &Ctx) {
             Err(e) => {
                 ui.add(egui::Label::new(RichText::new(e).color(theme::pal(ui.ctx()).bad)).wrap());
             }
-            Ok(o) => output(ui, c.units, o, state.inputs.tail),
+            Ok(o) => {
+                output(ui, c.units, o, state.inputs.tail);
+                plots(ui, o);
+                ui.add_space(4.0);
+                let o = o.clone();
+                ui.horizontal(|ui| {
+                    if controls::button(ui, "Export VTK", controls::Kind::Secondary)
+                        .on_hover_text("Lattice panels with circulation, pressure jump and surface id, for ParaView or VisIt")
+                        .clicked()
+                    {
+                        state.status = export(&o);
+                    }
+                    ui.label(
+                        RichText::new(&state.status)
+                            .small()
+                            .color(theme::pal(ui.ctx()).dim),
+                    );
+                });
+            }
         }
         let mut ch = false;
         let i = &mut state.inputs;
@@ -295,6 +340,106 @@ pub fn card(state: &mut State, ui: &mut egui::Ui, c: &Ctx) {
             state.touched = true;
             ui.ctx().request_repaint();
         }
+    });
+}
+
+fn export(o: &Output) -> String {
+    let text = to_vtk(&o.result, "AVIDES vortex-lattice screening");
+    #[cfg(target_arch = "wasm32")]
+    {
+        crate::plat::web::download("lattice.vtk", text.into_bytes());
+        "Downloaded lattice.vtk".into()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        #[cfg(any(windows, target_os = "macos"))]
+        let path = match rfd::FileDialog::new()
+            .add_filter("VTK", &["vtk"])
+            .set_file_name("lattice.vtk")
+            .save_file()
+        {
+            Some(p) => p.display().to_string(),
+            None => return String::new(),
+        };
+        #[cfg(not(any(windows, target_os = "macos")))]
+        let path = String::from("lattice.vtk");
+        match std::fs::write(&path, text) {
+            Ok(()) => format!("Wrote {path}"),
+            Err(e) => format!("Could not write {path}: {e}"),
+        }
+    }
+}
+
+/// Single-hue ramp for the pressure jump (readable with any colour vision).
+fn ramp(p: &theme::Pal, t: f32) -> egui::Color32 {
+    p.dim.lerp_to_gamma(p.accent, t.clamp(0.0, 1.0))
+}
+
+fn plots(ui: &mut egui::Ui, o: &Output) {
+    let p = theme::pal(ui.ctx());
+    let r = &o.result;
+    let is_fin = |k: usize| r.surfaces.get(k).map(|s| s.name == "fin").unwrap_or(false);
+    ui.add_space(6.0);
+    ui.label(
+        RichText::new("Lattice and pressure jump (planform, nose up)")
+            .small()
+            .color(p.dim),
+    );
+    let max = r.detail.iter().map(|d| d.dcp.abs()).fold(1e-9, f64::max);
+    theme::plot_scope(ui, |ui| {
+        Plot::new("vlm_planform")
+            .height(240.0)
+            .data_aspect(1.0)
+            .x_axis_label("y (m)")
+            .y_axis_label("-x (m)")
+            .allow_scroll(false)
+            .allow_zoom(false)
+            .show(ui, |pu| {
+                for d in r.detail.iter().filter(|d| !is_fin(d.surface)) {
+                    let poly: Vec<[f64; 2]> = d.corners.iter().map(|c| [c[1], -c[0]]).collect();
+                    pu.polygon(
+                        Polygon::new("", PlotPoints::from(poly))
+                            .fill_color(ramp(&p, (d.dcp.abs() / max) as f32))
+                            .stroke(egui::Stroke::new(0.5_f32, p.border)),
+                    );
+                }
+                pu.points(
+                    egui_plot::Points::new("CG", vec![[0.0, -o.xcg]])
+                        .color(p.warn)
+                        .radius(4.0_f32),
+                );
+            });
+    });
+    ui.add_space(4.0);
+    ui.label(
+        RichText::new("Section lift coefficient along the span")
+            .small()
+            .color(p.dim),
+    );
+    theme::plot_scope(ui, |ui| {
+        Plot::new("vlm_loading")
+            .height(150.0)
+            .legend(Legend::default())
+            .x_axis_label("station (m)")
+            .y_axis_label("section cl")
+            .allow_scroll(false)
+            .allow_zoom(false)
+            .show(ui, |pu| {
+                for (k, s) in r.surfaces.iter().enumerate().filter(|(k, _)| !is_fin(*k)) {
+                    let mut pts: Vec<[f64; 2]> = r
+                        .strips
+                        .iter()
+                        .filter(|t| t.surface == k)
+                        .map(|t| [t.station, t.cl])
+                        .collect();
+                    pts.sort_by(|a, b| a[0].total_cmp(&b[0]));
+                    pu.line(
+                        Line::new(s.name.clone(), PlotPoints::from(pts))
+                            .color(theme::series_color(k))
+                            .width(2.0_f32),
+                    );
+                }
+            });
     });
 }
 

@@ -1,0 +1,1 @@
+The Vortex-lattice screening card now plots the planform pressure jump and the section lift coefficient, exports the lattice to VTK (`acd vlm --vtk` too), takes tail and fin size from `[stability]`, and the solver wake follows the body axis with a vortex core so sideslip derivatives are grid-stable.
