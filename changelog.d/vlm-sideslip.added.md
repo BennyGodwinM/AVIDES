@@ -1,0 +1,1 @@
+`acd vlm` now takes a vertical fin (`--fin-height`) and prints the sideslip derivatives CY_beta, Cl_beta and Cn_beta of the lifting surfaces. The wing-plus-tail induced drag no longer jumps with the grid.

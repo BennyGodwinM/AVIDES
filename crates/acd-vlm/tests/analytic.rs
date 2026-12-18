@@ -28,6 +28,7 @@ fn elliptic(ar: f64, n_sections: usize) -> (Surface, Condition) {
         name: "w".into(),
         sections: secs,
         symmetric: true,
+        vertical: false,
         n_chord: 4,
         n_span: 40,
     };
@@ -161,4 +162,67 @@ fn wing_plus_tail_induced_drag_is_grid_stable() {
         a > 0.0 && (a - c).abs() / c < 0.05 && (b - c).abs() / c < 0.05,
         "{a} {b} {c}"
     );
+}
+
+#[test]
+fn isolated_fin_side_force_matches_helmbold() {
+    // CY_beta * S = -CL_alpha(fin) * S_fin, Helmbold lift slope (Raymer Eq. 12.6, no sweep, M = 0):
+    // a = 2 pi AR / (2 + sqrt(4 + AR^2)) with AR = h^2 / S_fin.
+    let (h, c) = (2.0, 1.0);
+    let fin = Surface::fin("v", h, c, c, 0.0, 0.0, 0.0);
+    let sfin = h * c;
+    let cond = Condition {
+        alpha_deg: 0.0,
+        sref: sfin,
+        cref: c,
+        bref: h,
+        xref: [0.25, 0.0, 0.0],
+    };
+    let l = lateral(&[fin], &cond).unwrap();
+    let ar = h * h / sfin;
+    let a = 2.0 * PI * ar / (2.0 + (4.0 + ar * ar).sqrt());
+    assert!(
+        (-l.cy_beta - a).abs() / a < 0.10,
+        "CYb {} vs {}",
+        l.cy_beta,
+        -a
+    );
+}
+
+#[test]
+fn lateral_signs_are_stable_for_dihedral_sweep_and_fin() {
+    let mk =
+        |dih: f64, sweep: f64| Surface::trapezoid("w", 10.0, 1.2, 0.8, sweep, dih, 0.0, 0.0, 0.0);
+    let base = |w: &Surface| Condition {
+        alpha_deg: 4.0,
+        sref: w.area(),
+        cref: w.mac().0,
+        bref: 10.0,
+        xref: [0.5, 0.0, 0.0],
+    };
+    let flat = mk(0.0, 0.0);
+    let dih = mk(5.0, 0.0);
+    let sw = mk(0.0, 30.0);
+    let (lf, ld, ls) = (
+        lateral(std::slice::from_ref(&flat), &base(&flat)).unwrap(),
+        lateral(std::slice::from_ref(&dih), &base(&dih)).unwrap(),
+        lateral(std::slice::from_ref(&sw), &base(&sw)).unwrap(),
+    );
+    assert!(
+        ld.cl_beta < lf.cl_beta - 0.01,
+        "dihedral {} flat {}",
+        ld.cl_beta,
+        lf.cl_beta
+    );
+    assert!(
+        ls.cl_beta < lf.cl_beta - 0.01,
+        "sweep {} flat {}",
+        ls.cl_beta,
+        lf.cl_beta
+    );
+    // symmetric flight: a lone wing has no side force, and a fin behind the CG makes Cn_beta > 0
+    let fin = Surface::fin("v", 1.5, 1.0, 0.6, 20.0, 4.5, 0.0);
+    let cond = base(&flat);
+    let both = lateral(&[flat, fin], &cond).unwrap();
+    assert!(both.cn_beta > 0.02 && both.cy_beta < 0.0, "{both:?}");
 }
