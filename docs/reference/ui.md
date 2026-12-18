@@ -109,7 +109,7 @@ Report-only results that compare the sized design with itself under other condit
 
 | Card | What it shows |
 |---|---|
-| Payload-range | The payload-range diagram with the zero-range, maximum-payload, maximum-fuel and ferry points, and a table of range, payload, fuel and takeoff mass. The max-fuel and ferry points assume tank capacity above the sized fuel (placeholder factor) until the project sets its own tank capacity. |
+| Payload-range | The payload-range diagram with the zero-range, maximum-payload, maximum-fuel and ferry points, and a table of range, payload, fuel and takeoff mass. The max-fuel and ferry points use the tank capacity: set it in the Editor under **Payload-range tank** (`[performance] tank_capacity`); until then a placeholder of 1.3 x the sized fuel is used, and the card says so. |
 | Specific excess power | A heat map of Ps over Mach and altitude at takeoff mass and 1 g: blue for surplus power, amber for deficit, blank above the lift limit. Hover a cell for its Ps; the footer gives the peak and the altitude where Ps stays positive. |
 | Multiple missions | The takeoff mass, fuel, payload and empty mass of the primary mission and every `[[alt_mission]]`, and which one sets the design. |
 | Aircraft family | Each `[family.variant]` against the base: takeoff mass, fuel, wing area, commonality, penalty against a dedicated design and whether the wing-loading and thrust checks pass. |

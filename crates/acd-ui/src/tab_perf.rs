@@ -196,13 +196,25 @@ fn payload_range(ui: &mut egui::Ui, u: UnitSystem, pr: &PayloadRange) {
             }
         });
     ui.add_space(4.0);
+    let tank = if pr.tank_is_placeholder {
+        format!(
+            "Tank capacity {} is a placeholder (1.3 x the sized fuel): set your own under Payload-range tank in the Editor tab.",
+            text(u, Dim::Mass, pr.tank_kg)
+        )
+    } else {
+        format!(
+            "Tank capacity {} (from [performance]).",
+            text(u, Dim::Mass, pr.tank_kg)
+        )
+    };
     ui.add(
         egui::Label::new(
             RichText::new(format!(
-                "Cruise at {} and {}, empty mass {}. The max-fuel and ferry points assume the tanks hold more than the sized fuel (set [performance] tank_capacity to use your own volume).",
+                "Cruise at {} and {}, empty mass {}. {}",
                 text(u, Dim::Length, pr.altitude_m),
                 text(u, Dim::Speed, pr.speed_ms),
                 text(u, Dim::Mass, pr.empty_kg),
+                tank
             ))
             .small()
             .weak(),
