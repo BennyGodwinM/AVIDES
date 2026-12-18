@@ -31,7 +31,7 @@ one engine, and bundles a Python/OpenMDAO engine for gradient-based optimization
 
 ![Constraint diagram with the minimum-weight design point](docs/images/diagram.png)
 
-> **Status:** active development toward v1.0, which covers the Windows app and the browser version. The Mac and iPad apps follow in v1.1. See [`CHANGELOG.md`](CHANGELOG.md) for what each release
+> **Status:** v1.0.0 is released (18 December 2026) and covers the Windows app and the browser version. The Mac and iPad apps are in v1.1. See [`CHANGELOG.md`](CHANGELOG.md) for what each release
 > contains and the [roadmap](#roadmap-and-releases) for what is next. Features marked *partly verified* in the
 > user guide are built from the published method but not yet checked against an independent reference.
 >
@@ -58,44 +58,45 @@ one engine, and bundles a Python/OpenMDAO engine for gradient-based optimization
 
 ## Project status and schedule
 
-Target: **v1.0.0 on 31 January 2027** (Windows app and browser version; Mac and iPad move to v1.1), with v0.6.0 (external tools, CFD and rotorcraft) due 27 December, v0.7.0 on
-3 January, v0.8.0 on 17 January and v0.9.0 on 29 January. The block below is regenerated every hour from the
+**v1.0.0 was released on 18 December 2026** (Windows app and browser version; Mac and iPad are in v1.1). The remaining milestones below are the queued work waves and the v1.0.0 release and docs issues. The block below is refreshed every 12 hours from the
 GitHub milestones and releases, using the same progress numbers as the Gantt page (v0.6.0 is the average of the build tracks;
-v0.7.0 to v0.9.0 are the queued work waves, which start on 21 December); the full Gantt chart is on the
+v0.7.0 to v0.9.0 are the queued work waves); the full Gantt chart is on the
 [roadmap page](https://bennygodwinm.github.io/AVIDES/roadmap/).
 
 <!-- status:start -->
 
-**Latest release:** [v0.2.4](https://github.com/BennyGodwinM/AVIDES/releases/tag/v0.2.4) (2026-12-13) · **Updated:** 2026-12-13 (UTC, regenerated hourly)
+**Latest release:** [v1.0.0](https://github.com/BennyGodwinM/AVIDES/releases/tag/v1.0.0) (2026-12-18) · **Updated:** 2026-12-18 (UTC, refreshed every 12 hours)
 
 | Milestone | Due | Progress | Items |
 |---|---|---|---|
-| [v0.6.0 External tools, CFD and rotorcraft](https://github.com/BennyGodwinM/AVIDES/milestone/8) | 2026-12-27 | `█████████░░░` 76% | 0/8 issues closed |
-| [v0.7.0](https://github.com/BennyGodwinM/AVIDES/milestone/10) | 2027-01-03 | `░░░░░░░░░░░░` 0% | 0/10 issues closed |
-| [v0.8.0](https://github.com/BennyGodwinM/AVIDES/milestone/11) | 2027-01-17 | `░░░░░░░░░░░░` 0% | 0/16 issues closed |
-| [v0.9.0](https://github.com/BennyGodwinM/AVIDES/milestone/12) | 2027-01-29 | `░░░░░░░░░░░░` 0% | 0/9 issues closed |
-| [v1.0.0 Release and docs](https://github.com/BennyGodwinM/AVIDES/milestone/6) | 2027-01-31 | `████████░░░░` 67% | 4/6 issues closed |
+| [v0.6.0 External tools, CFD and rotorcraft](https://github.com/BennyGodwinM/AVIDES/milestone/8) | 2026-12-27 | `████████████` 100% | 8/8 issues closed |
+| [v0.7.0](https://github.com/BennyGodwinM/AVIDES/milestone/10) | 2027-01-03 | `████████████` 100% | 10/10 issues closed |
+| [v0.8.0](https://github.com/BennyGodwinM/AVIDES/milestone/11) | 2027-01-17 | `████████████` 100% | 16/16 issues closed |
+| [v0.9.0](https://github.com/BennyGodwinM/AVIDES/milestone/12) | 2027-01-29 | `█████████░░░` 78% | 7/9 issues closed |
+| [v1.0.0 Release and docs](https://github.com/BennyGodwinM/AVIDES/milestone/6) | 2027-01-31 | `████████████` 100% | 6/6 issues closed |
+| [v1.1.0 Mac and iPad](https://github.com/BennyGodwinM/AVIDES/milestone/13) | 2027-03-30 | `░░░░░░░░░░░░` 0% | 0/2 issues closed |
 
 | Area | Status | Notes |
 |---|---|---|
 | Constraint analysis and methods (Mattingly, Torenbeek, Raymer, Nicolai, Roskam) | ✅ done | FAR/CS climb gradients and balanced field included |
-| Sizing, mission and weight models | ✅ done | component buildups, mission segments, cost |
+| Sizing, mission and weight models | ✅ done | component buildups, mission segments, cost, high lift, multi-mission, materials, QFD, concepts, supersonic and solar first looks |
 | Requirements library and presets | ✅ done | MIL-STD-3013, JSSG-2001B, FAR/CS 23 and 25; rotorcraft sets partly verified |
 | OpenMDAO optimizer and trade studies | ✅ done | exact derivatives, multistart, Pareto |
-| Native Rust optimizer | 🚧 in progress | first version merged; wiring into the app and browser |
-| External tools: SU2, AVL, XFOIL, OpenVSP | 🚧 in progress | OpenVSP script and SU2 solver half not yet run end to end |
-| Stability and loads | 🚧 in progress | design-level static stability and V-n diagram merged; structures next |
+| Native Rust optimizer | ✅ done | selectable next to OpenMDAO in the app and the only optimizer in the browser; DOE, parametric, geometry and cost runs |
+| External tools: SU2, AVL, XFOIL, OpenVSP | 🚧 in progress | optional tools are detected and run (SU2, OpenFOAM, TiGL, CadQuery, CCBlade, RCAIDE, Aviary and others); per-tool maturity is on the tools status page |
+| Stability and loads | 🚧 in progress | static stability, control surfaces, V-n diagram, structures and thermal first looks merged |
 | Reports and review packages | ✅ done | PDF, Excel, HTML, JSON, CSV, PDR/CDR packages, traceability |
-| Rotorcraft and tilt-rotor | 🚧 in progress | sizing core merged; requirements and UI in progress |
-| Design through to the outer mold line | 🚧 in progress | three-view and STEP/IGES/.vsp3/STL export |
-| Aircraft database and uncertainty analysis | 🚧 in progress |  |
-| Compliance matrix, in-app learning | 🚧 in progress | compliance panel merged |
+| Rotorcraft and tilt-rotor | 🚧 in progress | sizing core, Vertical lift tab and blade-element check merged; more examples and requirements in progress |
+| Design through to the outer mold line | 🚧 in progress | 3-view, STEP/IGES, CPACS, .vsp3 and STL export and the landing-gear check merged; guided mode next |
+| Aircraft database and uncertainty analysis | 🚧 in progress | about 1,900 aircraft and fleet comparison; uncertainty sheet in the Excel report |
+| Compliance matrix, in-app learning | 🚧 in progress | compliance panel and Learn tab merged |
 | Propeller design and acoustics | 🚧 in progress | module merged, validation in progress |
 | Windows app, installer and auto-update | ✅ done | MSI and zip |
-| macOS app | 🚧 in progress | native build; hands-on testing in January |
-| iPad app and browser version | 🚧 in progress | hands-on testing in January |
-| User guide, README and roadmap | 🚧 in progress | kept current automatically; Docs gate on every PR |
-| Aeroelastics, ML surrogates, cloud sync | 🗓️ planned | queued after the current scope |
+| macOS app | 🗓️ planned | moved to v1.1; the native build exists, signing and hands-on testing come after v1.0 |
+| Browser version | ✅ done | live at https://bennygodwinm.github.io/AVIDES/app/ with the native optimizer, reports, sync and version snapshots; OpenMDAO and external tools need the desktop app |
+| iPad app | 🗓️ planned | moved to v1.1 (TestFlight and hands-on testing after v1.0) |
+| User guide, README and roadmap | 🚧 in progress | refreshed in a docs pass every 12 hours; Docs gate on every PR |
+| Aeroelastics, ML surrogates, cloud sync | 🚧 in progress | cloud sync (CLI, desktop, browser, optional encryption) and `acd surrogate` merged; aeroelastics is a first look only |
 
 <!-- status:end -->
 
@@ -240,8 +241,11 @@ Download the **MSI installer** or the **portable zip** from the
 
 ### macOS
 
-A native Mac build is in progress. Until it ships, build from source (see below). Tool discovery already finds
-SU2 and Gmsh bundled in the app and in Homebrew locations.
+Disk images for Apple silicon (`acd-<version>-macos-arm64.dmg`) and Intel (`acd-<version>-macos-x64.dmg`) are attached to
+each release; see [Downloads](https://bennygodwinm.github.io/AVIDES/downloads.html) for the install steps. The Mac
+build has had no hands-on testing on a Mac yet (that starts in January, with signing), so treat it as a first
+build, and build from source (see below) if you prefer. Tool discovery finds SU2 and Gmsh bundled in the app and in
+Homebrew locations.
 
 ### In the browser and on iPad
 
