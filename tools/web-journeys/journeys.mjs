@@ -119,7 +119,7 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
     if (afterNew === before) fail("New from class did not change anything on screen");
     // Save as: rfd shows a card with a download link
     await tap(104, 26);
-    await tap(145, 243);
+    await tap(145, 297);                       // Save as (Import model… sits above it)
     const link = await page.waitForSelector("#rfd-output", { timeout: 5000 }).catch(() => null);
     await page.screenshot({ path: `${OUT}/${ENGINE}-flow-save-as.png` });
     let saved = null;

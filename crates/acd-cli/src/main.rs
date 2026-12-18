@@ -4,7 +4,6 @@ use acd_core::units::{Dim, UnitSystem};
 use acd_core::{solve, Project};
 mod airfoil_cmd;
 mod airfoil_xfoil;
-mod cpacs_import;
 mod fleet_cmd;
 mod oml_cmd;
 mod pareto_cmd;
@@ -363,10 +362,10 @@ fn import_cmd(
     let name = file.to_string_lossy().to_ascii_lowercase();
     let bytes = fs::read(file).map_err(|e| format!("cannot read {}: {e}", file.display()))?;
     let text = String::from_utf8_lossy(&bytes);
-    let is_cpacs =
-        name.ends_with(".cpacs") || (name.ends_with(".xml") && cpacs_import::is_cpacs(&text));
+    let is_cpacs = name.ends_with(".cpacs")
+        || (name.ends_with(".xml") && acd_oml::import::cpacs_model::is_cpacs(&text));
     let mut m = if is_cpacs {
-        let (mut af, m) = cpacs_import::read(&text)?;
+        let (mut af, m) = acd_oml::import::cpacs_model::read(&text)?;
         if let Some(p) = &airframe {
             for s in &mut af.surfaces {
                 s.root_le = s.root_le.map(|v| v * scale);

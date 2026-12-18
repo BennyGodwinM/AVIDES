@@ -35,3 +35,5 @@ thrust_scale = 1.15
 ## Limits
 
 Report only: the design point and `solution.design` are the base's. The stretch mass law, the systems sharing and the payload per seat are PLACEHOLDER values to calibrate; no book gives them. Raymer Ch. 23 (Derivative Aircraft Design) discusses derivative families qualitatively, without equations. The wing loads and structure of a stretched shared wing are not re-checked, and landing-gear and tail-down angle limits on a stretch are not modelled. Not in the Python OpenMDAO engine (the key is accepted and ignored there).
+
+In the table, `W0 pen %` and `fuel pen %` are the penalty of each variant against the same variant designed dedicated (its own wing and engine at the base wing loading and thrust-to-weight); `common %` is the share of the variant's empty mass shared with the base.

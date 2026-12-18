@@ -447,9 +447,52 @@ impl App {
         app
     }
 
-    /// Build a starter project from an existing AVL, OpenVSP or XFLR5 model.
+    /// Build a starter project from an existing AVL, OpenVSP, XFLR5 or CPACS model on disk.
+    #[cfg(not(target_arch = "wasm32"))]
     fn import_model(&mut self, path: PathBuf) {
-        let m = match acd_tools::import::import_file(&path) {
+        let text = std::fs::read(&path).map(|b| String::from_utf8_lossy(&b).into_owned());
+        let m = match text {
+            Err(e) => Err(format!("cannot read {}: {e}", path.display())),
+            Ok(t) if acd_oml::import::cpacs_model::is_cpacs_file(&path.to_string_lossy(), &t) => {
+                acd_oml::import::cpacs_model::import_text(&path.to_string_lossy(), &t)
+            }
+            // read from disk so AVL AFILE / BFILE files next to the model are found
+            Ok(_) => acd_tools::import::import_file(&path).map_err(|e| e.to_string()),
+        };
+        self.finish_import(m);
+    }
+
+    /// Ask for a model file to import: a native dialog on desktop, the browser's picker on the web.
+    fn import_pick(&mut self, ctx: &egui::Context) {
+        let _ = ctx;
+        #[cfg(target_arch = "wasm32")]
+        plat::web::pick(
+            self.inbox.clone(),
+            ctx.clone(),
+            &["avl", "vsp3", "xml", "cpacs"],
+        );
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some(p) = rfd::FileDialog::new()
+            .add_filter("Aircraft model", &["avl", "vsp3", "xml", "cpacs"])
+            .pick_file()
+        {
+            self.import_model(p);
+        }
+        #[cfg(not(any(windows, target_os = "macos", target_arch = "wasm32")))]
+        {
+            self.status = "Type the model path in the sidebar and press Import.".into();
+        }
+    }
+
+    /// Import a model picked in the browser (name and bytes).
+    #[cfg(target_arch = "wasm32")]
+    fn import_model_bytes(&mut self, name: &str, bytes: &[u8]) {
+        let m = acd_oml::import::cpacs_model::import_text(name, &String::from_utf8_lossy(bytes));
+        self.finish_import(m);
+    }
+
+    fn finish_import(&mut self, m: Result<acd_tools::import::ImportedModel, String>) {
+        let m = match m {
             Ok(m) => m,
             Err(e) => {
                 self.status = format!("Could not import model: {e}");
@@ -842,11 +885,11 @@ impl App {
                     }
                     if ui
                         .button("Import model…")
-                        .on_hover_text("Start from an AVL (.avl), OpenVSP (.vsp3) or XFLR5 (.xml) model")
+                        .on_hover_text("Start from an AVL (.avl), OpenVSP (.vsp3), XFLR5 (.xml) or CPACS (.cpacs, .xml) model")
                         .clicked()
                     {
                         if let Some(p) = rfd::FileDialog::new()
-                            .add_filter("Aircraft model", &["avl", "vsp3", "xml"])
+                            .add_filter("Aircraft model", &["avl", "vsp3", "xml", "cpacs"])
                             .pick_file()
                         {
                             self.import_model(p);
@@ -864,6 +907,9 @@ impl App {
 }
                     if ui.button("Open…").on_hover_text("Open an .avides (or older .acdx / .toml) project from this device").clicked() {
                         plat::web::pick(self.inbox.clone(), ui.ctx().clone(), &["avides", "acdx", "toml"]);
+                    }
+                    if ui.button("Import model…").on_hover_text("Start from an AVL (.avl), OpenVSP (.vsp3), XFLR5 (.xml) or CPACS (.cpacs, .xml) model from this device").clicked() {
+                        plat::web::pick(self.inbox.clone(), ui.ctx().clone(), &["avl", "vsp3", "xml", "cpacs"]);
                     }
                     if ui.button("Save as…").on_hover_text("Download the project as an .avides file").clicked() {
                         self.download_project();
@@ -894,10 +940,11 @@ impl App {
                 }
                 if ui
                     .button("Import")
-                    .on_hover_text("Start from the AVL, OpenVSP or XFLR5 model at this path")
+                    .on_hover_text("Start from the AVL, OpenVSP, XFLR5 or CPACS model at this path")
                     .clicked()
                     && !self.path_text.is_empty()
                 {
+                    #[cfg(not(target_arch = "wasm32"))]
                     self.import_model(PathBuf::from(self.path_text.clone()));
                 }
                 if ui.button("Save").clicked() && !self.path_text.is_empty() {
@@ -1409,6 +1456,10 @@ impl App {
                                 self.project_open(ctx);
                                 ui.close();
                             }
+                            if ui.button("Import model…").on_hover_text("Start from an AVL, OpenVSP, XFLR5 or CPACS model").clicked() {
+                                self.import_pick(ctx);
+                                ui.close();
+                            }
                             if ui.button("Save as…").clicked() {
                                 self.project_save_as();
                                 ui.close();
@@ -1884,6 +1935,11 @@ impl eframe::App for App {
         {
             let files: Vec<_> = self.inbox.lock().unwrap().drain(..).collect();
             for (name, bytes) in files {
+                let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+                if matches!(ext.as_str(), "avl" | "vsp3" | "xml" | "cpacs") {
+                    self.import_model_bytes(&name, &bytes);
+                    continue;
+                }
                 match Project::from_toml(&String::from_utf8_lossy(&bytes)) {
                     Ok(p) => self.set_project(p, format!("Loaded {name}")),
                     Err(e) => self.status = format!("Could not load {name}: {e}"),

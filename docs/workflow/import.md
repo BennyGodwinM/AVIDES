@@ -17,8 +17,12 @@ assumed go to stderr and into comments at the top of the project file.
 
 ## What you get
 
-* The sizing part (`[aero]`, `[masses]`, mission, constraints, sweep) is copied from the light-aircraft class
-  preset (`examples/class_light.toml`). Every value in it is a PLACEHOLDER: an imported geometry says nothing about
+* The sizing part (`[aero]`, `[masses]`, mission, constraints, sweep) is copied from the aircraft-class preset that
+  fits the planform: transport (wing area 90 m2 or more and 18 degrees of leading-edge sweep or more), fighter or bomber
+  (sweep 24 degrees or more with aspect ratio 4.5 or less), trainer, patrol, UAS (aspect ratio 11 or more), otherwise
+  light aircraft (`examples/class_light.toml`). The choice is a rule of thumb and the file's header says which class was
+  taken; change it with `acd new --class`. The payload is scaled so the sized wing area matches the imported one, which
+  gives a takeoff weight of the right size. Every value in it is a PLACEHOLDER: an imported geometry says nothing about
   your requirements, so edit them. The file runs as it is.
 * `[tools.inputs]`: `aspect_ratio`, `taper`, `sweep_le_deg`, `dihedral_deg`, `htail_volume`, `vtail_volume`,
   `tail_arm_span_frac`, tail aspect ratios, `airfoil_naca` (when the root section is a four-digit NACA) and
@@ -116,4 +120,4 @@ left to you.
 
 ## In the app
 
-On the Diagram tab's Project panel, **Import model…** (file dialog) or the path box plus **Import** loads the same starter project that `acd import` writes. The status bar says whether the importer is experimental. Sizing values are placeholders: edit them before trusting the result.
+On the Diagram tab's Project panel, **Import model…** (file dialog) or the path box plus **Import** loads the same starter project that `acd import` writes, for AVL, OpenVSP, XFLR5 and CPACS files. The web build has the same **Import model…** button (it reads the file from your device; AVL airfoil files next to the model are not available there). The status bar says whether the importer is experimental. Sizing values are placeholders: edit them before trusting the result.

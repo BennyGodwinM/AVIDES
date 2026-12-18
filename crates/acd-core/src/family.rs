@@ -387,8 +387,8 @@ impl FamilyReport {
             "req T/W",
             "avail",
             "common %",
-            "dW0 %",
-            "dFuel %",
+            "W0 pen %",
+            "fuel pen %",
             "checks"
         ));
         for r in &self.rows {
@@ -426,6 +426,10 @@ impl FamilyReport {
         if let Some(c) = self.mean_commonality {
             v.push(format!("mean commonality {:.1} %", 100.0 * c));
         }
+        v.push(
+            "pen = penalty: the variant's W0 and fuel against the same variant designed dedicated (own wing and engine at the base W/S and T/W)"
+                .into(),
+        );
         v
     }
 
