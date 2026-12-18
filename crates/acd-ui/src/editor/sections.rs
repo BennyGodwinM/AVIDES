@@ -4588,6 +4588,339 @@ fn four_values(
     ch
 }
 
+// ------------------------------------------------------------------ landing gear
+
+/// `[landing_gear]`: gear layout, loads, tires and clearance angles.
+pub fn landing_gear(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    use acd_core::landing_gear::{GearConfig, Surface, TireClass};
+    let mut on = p.landing_gear.is_some();
+    let mut s = p.landing_gear.clone().unwrap_or_default();
+    let before = s.clone();
+    let sum = if on {
+        format!(
+            "{}, {} main wheel(s) per strut",
+            if s.config == GearConfig::Tricycle {
+                "tricycle"
+            } else {
+                "taildragger"
+            },
+            s.main_wheels_per_strut
+        )
+    } else {
+        "off".to_string()
+    };
+    let mut toggled = false;
+    card(ui, "sec_landing_gear", "Landing gear", &sum, false, |ui| {
+        let ch = &mut false;
+        let t = "buildup.landing_gear";
+        if ui
+            .checkbox(&mut on, "Include a landing gear study ([landing_gear])")
+            .changed()
+        {
+            toggled = true;
+            *ch = true;
+        }
+        if !on {
+            hint(
+                ui,
+                "Wheel loads over the CG range, tire sizes and the tip-back, tail-strike, overturn and wing-tip clearance angles. Report only; results are on the Vehicle studies tab. Stations use the same datum as the balance table.",
+            );
+            return *ch;
+        }
+        ui.label(RichText::new("Layout").strong());
+        grid(ui, "g_gear_layout", |ui| {
+            *ch |= row(ui, "Configuration", t, |ui| {
+                pick(
+                    ui,
+                    "gear_config",
+                    &mut s.config,
+                    &[
+                        (GearConfig::Tricycle, "Tricycle"),
+                        (GearConfig::Taildragger, "Taildragger"),
+                    ],
+                    130.0,
+                )
+            });
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Main gear station",
+                "/landing_gear/main_station",
+                &mut s.main_station,
+                5.0,
+                spec(U::Dim(Dim::Length), Rule::Any),
+                "required",
+            );
+            if s.config == GearConfig::Tricycle {
+                *ch |= qrow(
+                    ui,
+                    cx,
+                    t,
+                    "Nose gear station",
+                    "/landing_gear/nose_station",
+                    &mut s.nose_station,
+                    1.0,
+                    spec(U::Dim(Dim::Length), Rule::Any),
+                    "required",
+                );
+            } else {
+                *ch |= qrow(
+                    ui,
+                    cx,
+                    t,
+                    "Tail wheel station",
+                    "/landing_gear/tail_station",
+                    &mut s.tail_station,
+                    9.0,
+                    spec(U::Dim(Dim::Length), Rule::Any),
+                    "required",
+                );
+            }
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Track (main wheels)",
+                "/landing_gear/track",
+                &mut s.track,
+                2.0,
+                spec(U::Dim(Dim::Length), Rule::Pos),
+                "required",
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "CG height (static)",
+                "/landing_gear/cg_height",
+                &mut s.cg_height,
+                1.0,
+                spec(U::Dim(Dim::Length), Rule::Pos),
+                "required",
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Forward CG station",
+                "/landing_gear/cg_forward_station",
+                &mut s.cg_forward_station,
+                3.0,
+                spec(U::Dim(Dim::Length), Rule::Any),
+                "from the balance table",
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Aft CG station",
+                "/landing_gear/cg_aft_station",
+                &mut s.cg_aft_station,
+                3.2,
+                spec(U::Dim(Dim::Length), Rule::Any),
+                "from the balance table",
+            );
+        });
+        ui.add_space(4.0);
+        ui.label(RichText::new("Wheels and tires").strong());
+        grid(ui, "g_gear_tires", |ui| {
+            *ch |= row(ui, "Wheels per main strut", t, |ui| {
+                let mut n = s.main_wheels_per_strut as usize;
+                let c = count(ui, cx, "/landing_gear/main_wheels_per_strut", &mut n, 1, 8);
+                s.main_wheels_per_strut = n as u32;
+                c
+            });
+            *ch |= row(ui, "Wheels on the nose or tail strut", t, |ui| {
+                let mut n = s.nose_wheels as usize;
+                let c = count(ui, cx, "/landing_gear/nose_wheels", &mut n, 1, 4);
+                s.nose_wheels = n as u32;
+                c
+            });
+            *ch |= row(ui, "Tire class", t, |ui| {
+                pick(
+                    ui,
+                    "gear_tire_class",
+                    &mut s.tire_class,
+                    &[
+                        (TireClass::GeneralAviation, "General aviation"),
+                        (TireClass::BusinessTwin, "Business twin"),
+                        (TireClass::Transport, "Transport"),
+                        (TireClass::Fighter, "Fighter"),
+                    ],
+                    170.0,
+                )
+            });
+            *ch |= row(ui, "Rough field", t, |ui| {
+                ui.checkbox(&mut s.rough_field, "tires +30 %, 50 deg overturn limit")
+                    .changed()
+            });
+            *ch |= row(ui, "FAR 25 wheel-load margin", t, |ui| {
+                ui.checkbox(&mut s.far25_margin, "add 7 %").changed()
+            });
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Growth margin on wheel loads",
+                "/landing_gear/growth_margin",
+                &mut s.growth_margin,
+                spec(U::None, Rule::NonNeg),
+            );
+            *ch |= row(ui, "Flotation surface", t, |ui| {
+                let mut v = s.surface;
+                let c = pick(
+                    ui,
+                    "gear_surface",
+                    &mut v,
+                    &[
+                        (None, "none"),
+                        (Some(Surface::SoftSand), "soft loose desert sand"),
+                        (Some(Surface::WetGrass), "wet boggy grass"),
+                        (Some(Surface::HardSand), "hard desert sand"),
+                        (Some(Surface::HardGrass), "hard grass"),
+                        (
+                            Some(Surface::SmallTarmacPoor),
+                            "small tarmac, poor foundation",
+                        ),
+                        (
+                            Some(Surface::SmallTarmacGood),
+                            "small tarmac, good foundation",
+                        ),
+                        (Some(Surface::LargeConcrete), "large concrete runway"),
+                    ],
+                    260.0,
+                );
+                s.surface = v;
+                c
+            });
+        });
+        ui.add_space(4.0);
+        ui.label(RichText::new("Clearance angles").strong());
+        grid(ui, "g_gear_angles", |ui| {
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Rotation or landing attitude (deg)",
+                "/landing_gear/rotation_angle_deg",
+                &mut s.rotation_angle_deg,
+                spec(U::Label("deg"), Rule::Range(0.0, 45.0)),
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Tail strike point station",
+                "/landing_gear/tail_strike_station",
+                &mut s.tail_strike_station,
+                8.0,
+                spec(U::Dim(Dim::Length), Rule::Any),
+                "not checked",
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Tail strike point height",
+                "/landing_gear/tail_strike_height",
+                &mut s.tail_strike_height,
+                0.8,
+                spec(U::Dim(Dim::Length), Rule::Pos),
+                "not checked",
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Wingtip height",
+                "/landing_gear/wingtip_height",
+                &mut s.wingtip_height,
+                1.5,
+                spec(U::Dim(Dim::Length), Rule::Pos),
+                "not checked",
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Wing span",
+                "/landing_gear/wing_span",
+                &mut s.wing_span,
+                10.0,
+                spec(U::Dim(Dim::Length), Rule::Pos),
+                "from the stability table",
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Main strut stroke",
+                "/landing_gear/strut_stroke",
+                &mut s.strut_stroke,
+                0.2,
+                spec(U::Dim(Dim::Length), Rule::Pos),
+                "not checked",
+            );
+        });
+        ui.add_space(4.0);
+        ui.label(RichText::new("Selected main tire (optional)").strong());
+        grid(ui, "g_gear_tire", |ui| {
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Outside diameter",
+                "/landing_gear/main_tire_diameter",
+                &mut s.main_tire_diameter,
+                0.6,
+                spec(U::Dim(Dim::Length), Rule::Pos),
+                "statistical sizing",
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Width",
+                "/landing_gear/main_tire_width",
+                &mut s.main_tire_width,
+                0.2,
+                spec(U::Dim(Dim::Length), Rule::Pos),
+                "statistical sizing",
+            );
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Rated load (kg)",
+                "/landing_gear/main_tire_rated_load_kg",
+                &mut s.main_tire_rated_load_kg,
+                spec(U::Label("kg"), Rule::NonNeg),
+            );
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Inflation pressure (kPa)",
+                "/landing_gear/main_tire_pressure_kpa",
+                &mut s.main_tire_pressure_kpa,
+                spec(U::Label("kPa"), Rule::NonNeg),
+            );
+        });
+        hint(ui, "A rated load of 0 skips the rating check. Missing required values show as a note on the Vehicle studies tab.");
+        *ch
+    });
+    if toggled {
+        p.landing_gear = on.then(crate::tab_vehicle::starter_gear);
+        return true;
+    }
+    if on && s != before {
+        p.landing_gear = Some(s);
+        return true;
+    }
+    false
+}
+
 #[cfg(test)]
 mod table_editor_tests {
 
@@ -4603,5 +4936,10 @@ mod table_editor_tests {
     fn environment_default_roundtrips() {
         let d = acd_core::environment::EnvironmentInputs::default();
         assert!(d.validate().is_ok());
+    }
+
+    #[test]
+    fn landing_gear_starter_passes_its_own_check() {
+        assert!(crate::tab_vehicle::starter_gear().check().is_ok());
     }
 }
