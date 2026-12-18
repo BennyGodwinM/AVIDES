@@ -67,7 +67,7 @@ def main():
         rows.append((m["due_on"][:10], m["title"], pct, m["closed_issues"], total, m["html_url"], m["state"]))
     rows.sort()
     today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
-    lines = [START, "", f"**Latest release:** {latest} · **Updated:** {today} (UTC, regenerated hourly)", "",
+    lines = [START, "", f"**Latest release:** {latest} · **Updated:** {today} (UTC, refreshed every 12 hours)", "",
              "| Milestone | Due | Progress | Items |", "|---|---|---|---|"]
     for due, title, pct, done, total, url, state in rows:
         lines.append(f"| [{title}]({url}) | {due} | `{bar(pct)}` {pct}% | {done}/{total} issues closed{' ✔' if state == 'closed' else ''} |")

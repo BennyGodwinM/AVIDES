@@ -17,3 +17,5 @@ Raymer Sec. 8.5 (Infrared detectability) and Mattingly Sec. 10.3.2.4 discuss the
 No reflected sun or earthshine, no sky or ground background model beyond a single temperature, no plume band model (grey emissivity only), no sensor optics or false-alarm statistics, one aspect angle. Replace the extinction coefficients with values from an atmospheric model (for example MODTRAN) for the actual path.
 
 Example: `examples/ir_signature_fighter.toml`. Output: `ir_signature.csv` with the temperatures, band intensities, detection ranges and checks.
+
+In the desktop and web app the **Design studies** tab (`acd-ui studies`) shows this report and adds a starter `[ir_signature]` table with one click; see [the UI reference](../reference/ui.md#design-studies-tab).

@@ -16,3 +16,5 @@ Add a `[carrier]` table (see [project file](../reference/project-file.md)) and t
 Not modelled: catapult force and bridle, arresting-gear energy and cable dynamics, deck motion, burble, ramp strike, bolter (go-around) with one engine out, thrust reverse, and ESWL or ACN/PCN. Placeholders: `psi_per_cbr`, `glideslope_deg`, `landing_mass_fraction`, `thrust_speed_gain` and all chart values.
 
 Example: `examples/carrier_trainer.toml`. Output: `carrier.csv` with speeds, distances, flotation numbers and checks.
+
+In the desktop and web app the **Design studies** tab (`acd-ui studies`) shows this report and adds a starter `[carrier]` table with one click; see [the UI reference](../reference/ui.md#design-studies-tab).

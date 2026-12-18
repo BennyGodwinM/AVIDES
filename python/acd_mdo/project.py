@@ -169,6 +169,7 @@ TOP_LEVEL = {
     "aeroelastics",  # report-only (Rust: acd aeroelastics); ignored here
     "stability",
     "technology",
+    "performance",  # report-only payload-range inputs (Rust: acd run); ignored here
     "balance",
     "solar",
     "powertrain",

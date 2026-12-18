@@ -11,3 +11,4 @@ pub mod materials;
 pub mod solar;
 pub mod stability;
 pub mod supersonic;
+pub mod wavedrag;

@@ -15,3 +15,5 @@ The method is the house of quality of Ullman, *The Mechanical Design Process*, C
 ## Limits
 
 Every weight and cell is expert judgement; the numbers in the example are PLACEHOLDERS. Raymer (*Aircraft Design*, ch. 3) warns that the House of Quality can become "little more than a consolidation of guesswork" and take time better spent on layout and trade studies, so treat the ranking as a prompt for discussion. Competitor benchmarking and target setting (Ullman steps 4 and 7) are not done here.
+
+In the desktop and web app the **Design studies** tab (`acd-ui studies`) shows this report and adds a starter `[qfd]` table with one click; see [the UI reference](../reference/ui.md#design-studies-tab).
