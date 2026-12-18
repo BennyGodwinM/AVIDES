@@ -1,0 +1,1 @@
+The OpenFOAM docs record a like-for-like 2D check: wall functions on the NASA 2D grid give CD 0.0086 against 0.0079 wall-resolved, so the wing result of about 0.0100 is 16 % above the same-treatment 2D value.
