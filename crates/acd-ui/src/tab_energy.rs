@@ -511,3 +511,22 @@ fn mass_chart(ui: &mut egui::Ui, u: UnitSystem, r: &PowertrainReport) {
             });
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn starters_parse_and_actions_round_trip() {
+        let mut p = Project::from_toml(include_str!("../../../examples/fighter.toml")).unwrap();
+        apply(&mut p, Action::AddSolar(Box::new(starter_solar())));
+        apply(
+            &mut p,
+            Action::AddPowertrain(Box::new(starter_powertrain())),
+        );
+        assert!(p.solar.is_some() && p.powertrain.is_some());
+        apply(&mut p, Action::RemoveSolar);
+        apply(&mut p, Action::RemovePowertrain);
+        assert!(p.solar.is_none() && p.powertrain.is_none());
+    }
+}

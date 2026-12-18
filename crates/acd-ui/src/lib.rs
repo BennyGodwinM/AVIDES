@@ -34,6 +34,7 @@ mod tab_studies;
 mod tab_studies_edit;
 mod tab_studies_edit_concepts;
 mod tab_studies_edit_qfd;
+mod tab_vehicle;
 /// Key under which the editor leaves the project as it was before a requirements import (see `editor::sections`).
 pub(crate) const PRE_IMPORT: &str = "pre_requirements_import_project";
 mod airfoil_ui;
@@ -125,6 +126,7 @@ enum Tab {
     Loads,
     Performance,
     Energy,
+    Vehicle,
     Studies,
     Pareto,
     Sensitivity,
@@ -171,6 +173,7 @@ impl Tab {
         (Tab::Loads, "Loads and structures"),
         (Tab::Performance, "Performance"),
         (Tab::Energy, "Energy"),
+        (Tab::Vehicle, "Vehicle studies"),
         (Tab::Studies, "Design studies"),
         (Tab::Pareto, "Trade study"),
         (Tab::Sensitivity, "Sensitivity"),
@@ -2168,6 +2171,7 @@ impl eframe::App for App {
         let mut loads_action: Option<tab_loads::Action> = None;
         let mut perf_action: Option<tab_perf::Action> = None;
         let mut energy_action: Option<tab_energy::Action> = None;
+        let mut vehicle_action: Option<tab_vehicle::Action> = None;
         let mut studies_action: Option<tab_studies::Action> = None;
         let mut versions_action: Option<tab_versions::Action> = None;
         let mut unc_action = None;
@@ -2282,6 +2286,7 @@ impl eframe::App for App {
                         Tab::Loads => loads_action = tab_loads::show(&mut self.loads, ui, &c),
                         Tab::Performance => perf_action = tab_perf::show(ui, &c),
                         Tab::Energy => energy_action = tab_energy::show(ui, &c),
+                        Tab::Vehicle => vehicle_action = tab_vehicle::show(ui, &c),
                         Tab::Studies => studies_action = tab_studies::show(ui, &c, &self.studies_hist),
                         Tab::Requirements => {
                             if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
@@ -2311,6 +2316,10 @@ impl eframe::App for App {
         }
         if let Some(a) = loads_action {
             self.status = tab_loads::apply(&mut self.project, a);
+        }
+        if let Some(a) = vehicle_action {
+            self.status = tab_vehicle::apply(&mut self.project, a);
+            self.dirty = true;
         }
         if let Some(a) = energy_action {
             self.status = tab_energy::apply(&mut self.project, a);
@@ -2485,6 +2494,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "loads" => StartArg::Tab(Tab::Loads),
         "performance" => StartArg::Tab(Tab::Performance),
         "energy" => StartArg::Tab(Tab::Energy),
+        "vehicle" => StartArg::Tab(Tab::Vehicle),
         "studies" => StartArg::Tab(Tab::Studies),
         "pareto" => StartArg::Tab(Tab::Pareto),
         "sensitivity" | "trades" => StartArg::Tab(Tab::Sensitivity),

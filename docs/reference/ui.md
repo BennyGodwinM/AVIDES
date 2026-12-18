@@ -9,7 +9,7 @@ The [tour](../getting-started/tour.md) explains the window; this page is the com
 | Menu button (top left) | Show or hide the sidebar |
 | **? Guide** (top right) | Open the in-app guide (search, topics, equations, **Quick tour**) |
 | Moon / sun icon | Switch dark and light theme (remembered) |
-| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Design studies, Performance, Energy, Trade study, Sensitivity, Uncertainty, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
+| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Design studies, Performance, Energy, Vehicle studies, Trade study, Sensitivity, Uncertainty, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
 | Status bar | Messages and the solve time ("solved in 1.2 ms on 4 threads") |
 
 ## Appearance and navigation
@@ -126,6 +126,18 @@ Report-only energy studies (the same numbers as the `[solar]` and `[powertrain]`
 | Electric and hybrid powertrain | Stacked mass bars of the fuel baseline and each architecture (payload and structure, battery, machines, engine and generator, fuel); a table of takeoff mass against the baseline, battery, pack energy, peak shaft power and fuel; the drop-in battery swap at equal takeoff mass; power and energy by mission leg; design checks. |
 
 Each card shows an **Add starter** button when its table is absent (the values of `examples/solar_hale_uav.toml` and `examples/powertrain_trainer.toml`; most are PLACEHOLDERs) and **Remove section** when present. They change the open project only; save it to keep them. Help topics: `buildup.solar`, `buildup.powertrain`.
+
+## Vehicle studies tab
+
+Report-only configuration studies of the sized design (the same numbers as the `[landing_gear]`, `[supersonic]` and `[materials]` sections of `acd run` reports).
+
+| Card | What it shows |
+|---|---|
+| Landing gear layout | Layout, wheel base and track, CG range, static and design wheel loads, tire sizes, tip-back, tail-strike, overturn and wing-tip clearance angles, load share by CG case and the design checks. |
+| Supersonic area rule | The cross-section area distribution against the ideal Sears-Haack body (and the optimized distribution when the table asks for it), body and area-rule figures, wave drag by Mach as a plot and table, and checks. |
+| Structural materials | A bar chart of takeoff-mass change by material and a table of strength, wing box, fuselage and structure mass, change against the baseline, takeoff mass and cost index. |
+
+Each card shows an **Add starter** button when its table is absent (the values of `examples/landing_gear_light.toml`, `examples/supersonic_fighter.toml` and `examples/materials_light.toml`; most are PLACEHOLDERs) and **Remove section** when present. They change the open project only; save it to keep them. Edit the table values in the project file. Help topics: `vehicle.overview`, `buildup.landing_gear`, `buildup.supersonic`, `buildup.materials`.
 
 ## Loads and structures tab
 
