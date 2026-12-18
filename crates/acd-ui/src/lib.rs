@@ -17,6 +17,7 @@ mod sync_ui;
 mod sync_ui;
 #[cfg(any(target_arch = "wasm32", test))]
 mod sync_web_core;
+mod tab_aerobuild;
 mod tab_analysis;
 mod tab_diagram;
 mod tab_editor;

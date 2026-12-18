@@ -27,6 +27,8 @@ pub enum Action {
     RemoveLandingGear,
     RemoveSupersonic,
     RemoveMaterials,
+    AddAeroBuildup(Box<acd_core::aero_buildup::AeroBuildupSpec>),
+    RemoveAeroBuildup,
 }
 
 fn example(text: &str) -> Project {
@@ -69,6 +71,14 @@ pub fn apply(project: &mut Project, action: Action) -> String {
         Action::AddMaterials(s) => {
             project.materials = Some(*s);
             format!("Added a starter [materials] table ({KEEP}).")
+        }
+        Action::AddAeroBuildup(s) => {
+            project.aero_buildup = Some(*s);
+            format!("Added a starter [aero_buildup] table; it replaces the entered cd0 and k1 ({KEEP}).")
+        }
+        Action::RemoveAeroBuildup => {
+            project.aero_buildup = None;
+            format!("Removed the [aero_buildup] table ({KEEP}).")
         }
         Action::RemoveLandingGear => {
             project.landing_gear = None;
@@ -130,6 +140,8 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, c: &Ctx) -> Option<Action> {
                 _ => materials_card(ui, c, &mut action),
             }
         }
+        ui.add_space(8.0);
+        crate::tab_aerobuild::card(ui, c, &mut action);
         ui.add_space(8.0);
         crate::tab_vlm::card(&mut state.vlm, ui, c);
     });
