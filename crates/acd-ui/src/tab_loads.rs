@@ -905,3 +905,30 @@ mod tests {
         assert!(c.no_design && c.vn.is_none());
     }
 }
+
+#[cfg(test)]
+mod aeroelastics_tests {
+    use super::*;
+
+    #[test]
+    fn starter_aeroelastics_evaluates_and_actions_round_trip() {
+        let mut p =
+            Project::from_toml(include_str!("../../../examples/aeroelastics_light.toml")).unwrap();
+        let sol = acd_core::solve(&p);
+        let comp = compute(&p, Some(&sol));
+        assert!(
+            matches!(comp.aeroelastics, Some(Ok(_))),
+            "{:?}",
+            comp.aeroelastics
+                .as_ref()
+                .map(|r| r.as_ref().err().cloned())
+        );
+        apply(&mut p, Action::RemoveAeroelastics);
+        assert!(p.aeroelastics.is_none());
+        apply(
+            &mut p,
+            Action::AddAeroelastics(Box::new(starter_aeroelastics())),
+        );
+        assert!(p.aeroelastics.is_some());
+    }
+}
