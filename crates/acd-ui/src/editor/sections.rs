@@ -3510,3 +3510,499 @@ fn stash_before_import(ui: &Ui, p: &Project) {
     ui.ctx()
         .data_mut(|d| d.insert_temp(egui::Id::new(crate::PRE_IMPORT), Some(p.clone())));
 }
+
+// ----------------------------------------------------------- solar and powertrain
+
+/// One numeric row of a form grid (label with help tip, then the field).
+fn nrow(ui: &mut Ui, cx: &Cx, topic: &str, label: &str, path: &str, v: &mut f64, s: Spec) -> bool {
+    row(ui, label, topic, |ui| num(ui, cx, path, v, s))
+}
+
+/// An `Option<Qty>` row: a checkbox plus a field, in SI inside the project.
+#[allow(clippy::too_many_arguments)]
+fn qrow<const D: u8>(
+    ui: &mut Ui,
+    cx: &Cx,
+    topic: &str,
+    label: &str,
+    path: &str,
+    v: &mut Option<Qty<D>>,
+    default: f64,
+    s: Spec,
+    note: &str,
+) -> bool {
+    let mut o = v.map(|q| q.0);
+    let c = row(ui, label, topic, |ui| {
+        opt_num_note(ui, cx, path, &mut o, default, s, Some(note))
+    });
+    *v = o.map(Qty);
+    c
+}
+
+/// `[solar]`: the solar-electric energy balance (HALE and solar UAVs).
+pub fn solar(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    let mut on = p.solar.is_some();
+    let mut s = p.solar.clone().unwrap_or_default();
+    let before = s.clone();
+    let sum = if on {
+        format!(
+            "lat {:.0} deg, day {}, battery {:.0} Wh/kg",
+            s.latitude_deg, s.day_of_year, s.battery_specific_energy
+        )
+    } else {
+        "off".to_string()
+    };
+    let mut toggled = false;
+    card(ui, "sec_solar", "Solar energy balance", &sum, false, |ui| {
+        let ch = &mut false;
+        let t = "buildup.solar";
+        if ui
+            .checkbox(&mut on, "Include a solar study ([solar])")
+            .changed()
+        {
+            toggled = true;
+            *ch = true;
+        }
+        if !on {
+            hint(
+                    ui,
+                    "Day-night energy balance of a solar-electric aircraft: array output, night battery, required array and seasonal margin. Report only; it does not change the sizing.",
+                );
+            return *ch;
+        }
+        ui.add_space(4.0);
+        ui.label(RichText::new("Sun and flight").strong());
+        grid(ui, "g_solar_sun", |ui| {
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Latitude (deg N)",
+                "/solar/latitude_deg",
+                &mut s.latitude_deg,
+                spec(U::Label("deg"), Rule::Min(-90.0)),
+            );
+            *ch |= row(ui, "Day of year", t, |ui| {
+                let mut d = s.day_of_year as usize;
+                let c = count(ui, cx, "/solar/day_of_year", &mut d, 1, 365);
+                s.day_of_year = d as u32;
+                c
+            });
+            let mut alt = s.altitude.0;
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Cruise altitude",
+                "/solar/altitude",
+                &mut alt,
+                spec(LEN, Rule::NonNeg),
+            );
+            s.altitude = Qty(alt);
+            let mut v = s.speed.0;
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Cruise speed",
+                "/solar/speed",
+                &mut v,
+                spec(SPD, Rule::NonNeg),
+            );
+            s.speed = Qty(v);
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Night speed",
+                "/solar/night_speed",
+                &mut s.night_speed,
+                15.0,
+                spec(SPD, Rule::Pos),
+                "same as by day",
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Night descent",
+                "/solar/night_descent",
+                &mut s.night_descent,
+                5000.0,
+                spec(LEN, Rule::Pos),
+                "holds altitude",
+            );
+            *ch |= row(ui, "Wing area", t, |ui| {
+                opt_num_note(
+                    ui,
+                    cx,
+                    "/solar/wing_area_m2",
+                    &mut s.wing_area_m2,
+                    20.0,
+                    spec(U::Dim(Dim::Area), Rule::Pos),
+                    Some("the sized wing area"),
+                )
+            });
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Mass at cruise",
+                "/solar/mass",
+                &mut s.mass,
+                500.0,
+                spec(U::Dim(Dim::Mass), Rule::Pos),
+                "the sized takeoff mass",
+            );
+        });
+        ui.add_space(4.0);
+        ui.label(RichText::new("Array").strong());
+        grid(ui, "g_solar_array", |ui| {
+            let f = Rule::Frac;
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Cell coverage",
+                "/solar/cell_coverage",
+                &mut s.cell_coverage,
+                spec(U::None, f).typ(0.5, 0.9),
+            );
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Cell efficiency",
+                "/solar/cell_efficiency",
+                &mut s.cell_efficiency,
+                spec(U::None, f).typ(0.18, 0.30),
+            );
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Array efficiency",
+                "/solar/array_efficiency",
+                &mut s.array_efficiency,
+                spec(U::None, f).typ(0.85, 0.97),
+            );
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Clear-sky transmittance",
+                "/solar/clear_sky_transmittance",
+                &mut s.clear_sky_transmittance,
+                spec(U::None, f).typ(0.7, 0.8),
+            );
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Array mass per area",
+                "/solar/array_mass_per_area",
+                &mut s.array_mass_per_area,
+                spec(U::Label("kg/m2"), Rule::NonNeg).typ(0.3, 0.8),
+            );
+        });
+        ui.add_space(4.0);
+        ui.label(RichText::new("Battery and drive").strong());
+        grid(ui, "g_solar_batt", |ui| {
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Battery specific energy",
+                "/solar/battery_specific_energy",
+                &mut s.battery_specific_energy,
+                spec(U::Label("Wh/kg"), Rule::Pos).typ(100.0, 400.0),
+            );
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Round-trip efficiency",
+                "/solar/battery_round_trip",
+                &mut s.battery_round_trip,
+                spec(U::None, Rule::Frac).typ(0.85, 0.97),
+            );
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Usable fraction",
+                "/solar/battery_usable_fraction",
+                &mut s.battery_usable_fraction,
+                spec(U::None, Rule::Frac).typ(0.8, 0.95),
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Battery mass",
+                "/solar/battery_mass",
+                &mut s.battery_mass,
+                100.0,
+                spec(U::Dim(Dim::Mass), Rule::Pos),
+                "sized for the night",
+            );
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Drive efficiency",
+                "/solar/drive_efficiency",
+                &mut s.drive_efficiency,
+                spec(U::None, Rule::Frac).typ(0.6, 0.8),
+            );
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Payload power",
+                "/solar/payload_power_w",
+                &mut s.payload_power_w,
+                spec(U::Label("W"), Rule::NonNeg),
+            );
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Avionics power",
+                "/solar/avionics_power_w",
+                &mut s.avionics_power_w,
+                spec(U::Label("W"), Rule::NonNeg),
+            );
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Required margin",
+                "/solar/required_margin",
+                &mut s.required_margin,
+                spec(U::None, Rule::Pos).typ(1.0, 1.2),
+            );
+        });
+        hint(
+                ui,
+                "Most values are placeholders until you replace them. Stored as [solar]; results are on the Energy tab.",
+            );
+        *ch
+    });
+    if toggled || (on && s != before) {
+        p.solar = on.then_some(s);
+        return true;
+    }
+    false
+}
+
+/// `[powertrain]`: all-electric and hybrid architectures re-sized against the fuel baseline.
+pub fn powertrain(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    let mut on = p.powertrain.is_some();
+    let mut s = p.powertrain.clone().unwrap_or_default();
+    let before = s.clone();
+    let sum = if on {
+        format!("battery {:.0} Wh/kg", s.battery_specific_energy)
+    } else {
+        "off".to_string()
+    };
+    let mut toggled = false;
+    card(
+        ui,
+        "sec_powertrain",
+        "Electric and hybrid powertrain",
+        &sum,
+        false,
+        |ui| {
+            let ch = &mut false;
+            let t = "buildup.powertrain";
+            if ui
+                .checkbox(&mut on, "Include a powertrain study ([powertrain])")
+                .changed()
+            {
+                toggled = true;
+                *ch = true;
+            }
+            if !on {
+                hint(
+                    ui,
+                    "Re-sizes the design as all-electric, series hybrid and parallel hybrid and compares it with the fuel baseline. Report only; it does not change the sizing.",
+                );
+                return *ch;
+            }
+            ui.add_space(4.0);
+            ui.label(RichText::new("Battery").strong());
+            grid(ui, "g_pt_batt", |ui| {
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Specific energy",
+                    "/powertrain/battery_specific_energy",
+                    &mut s.battery_specific_energy,
+                    spec(U::Label("Wh/kg"), Rule::Pos).typ(100.0, 300.0),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Specific power",
+                    "/powertrain/battery_specific_power",
+                    &mut s.battery_specific_power,
+                    spec(U::Label("W/kg"), Rule::Pos).typ(500.0, 3000.0),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Usable fraction",
+                    "/powertrain/battery_usable_fraction",
+                    &mut s.battery_usable_fraction,
+                    spec(U::None, Rule::Frac).typ(0.8, 0.95),
+                );
+            });
+            ui.add_space(4.0);
+            ui.label(RichText::new("Machines").strong());
+            grid(ui, "g_pt_mach", |ui| {
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Motor specific power",
+                    "/powertrain/motor_specific_power",
+                    &mut s.motor_specific_power,
+                    spec(U::Label("kW/kg"), Rule::Pos).typ(2.0, 10.0),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Inverter specific power",
+                    "/powertrain/inverter_specific_power",
+                    &mut s.inverter_specific_power,
+                    spec(U::Label("kW/kg"), Rule::Pos).typ(5.0, 20.0),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Generator specific power",
+                    "/powertrain/generator_specific_power",
+                    &mut s.generator_specific_power,
+                    spec(U::Label("kW/kg"), Rule::Pos).typ(2.0, 10.0),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Cooling mass per kW lost",
+                    "/powertrain/cooling_mass_per_kw",
+                    &mut s.cooling_mass_per_kw,
+                    spec(U::Label("kg/kW"), Rule::NonNeg).typ(0.05, 0.2),
+                );
+            });
+            ui.add_space(4.0);
+            ui.label(RichText::new("Efficiencies").strong());
+            grid(ui, "g_pt_eff", |ui| {
+                let f = Rule::Frac;
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Inverter",
+                    "/powertrain/inverter_efficiency",
+                    &mut s.inverter_efficiency,
+                    spec(U::None, f).typ(0.95, 0.99),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Motor",
+                    "/powertrain/motor_efficiency",
+                    &mut s.motor_efficiency,
+                    spec(U::None, f).typ(0.9, 0.97),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Gearbox",
+                    "/powertrain/gearbox_efficiency",
+                    &mut s.gearbox_efficiency,
+                    spec(U::None, f).typ(0.95, 0.99),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Generator and rectifier",
+                    "/powertrain/generator_efficiency",
+                    &mut s.generator_efficiency,
+                    spec(U::None, f).typ(0.9, 0.96),
+                );
+                *ch |= row(ui, "Propeller", t, |ui| {
+                    opt_num_note(
+                        ui,
+                        cx,
+                        "/powertrain/propeller_efficiency",
+                        &mut s.propeller_efficiency,
+                        0.8,
+                        spec(U::None, f).typ(0.6, 0.9),
+                        Some("from [propulsion] eta"),
+                    )
+                });
+            });
+            ui.add_space(4.0);
+            ui.label(RichText::new("Hybrid engine").strong());
+            grid(ui, "g_pt_hyb", |ui| {
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Engine thermal efficiency",
+                    "/powertrain/engine_thermal_efficiency",
+                    &mut s.engine_thermal_efficiency,
+                    spec(U::None, Rule::Frac).typ(0.25, 0.40),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Fuel specific energy",
+                    "/powertrain/fuel_specific_energy",
+                    &mut s.fuel_specific_energy,
+                    spec(U::Label("Wh/kg"), Rule::Pos).typ(11_000.0, 12_500.0),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Battery energy share",
+                    "/powertrain/battery_energy_fraction",
+                    &mut s.battery_energy_fraction,
+                    spec(U::None, Rule::NonNeg).typ(0.1, 0.5),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Battery power share",
+                    "/powertrain/battery_power_fraction",
+                    &mut s.battery_power_fraction,
+                    spec(U::None, Rule::NonNeg).typ(0.1, 0.5),
+                );
+            });
+            hint(
+                ui,
+                "Most values are placeholders until you replace them (Raymer sec. 20.10 for the efficiencies). Stored as [powertrain]; results are on the Energy tab.",
+            );
+            *ch
+        },
+    );
+    if toggled || (on && s != before) {
+        p.powertrain = on.then_some(s);
+        return true;
+    }
+    false
+}

@@ -8,6 +8,7 @@ mod macmenu;
 mod notation;
 mod palette;
 mod plat;
+mod study_ui;
 mod surface3d;
 #[cfg(not(target_arch = "wasm32"))]
 mod sync_ui;
@@ -19,6 +20,7 @@ mod sync_web_core;
 mod tab_analysis;
 mod tab_diagram;
 mod tab_editor;
+mod tab_energy;
 mod tab_explain;
 mod tab_fleet;
 mod tab_learn;
@@ -120,6 +122,7 @@ enum Tab {
     Buildup,
     Loads,
     Performance,
+    Energy,
     Studies,
     Pareto,
     Sensitivity,
@@ -165,6 +168,7 @@ impl Tab {
         (Tab::Buildup, "Buildup"),
         (Tab::Loads, "Loads and structures"),
         (Tab::Performance, "Performance"),
+        (Tab::Energy, "Energy"),
         (Tab::Studies, "Design studies"),
         (Tab::Pareto, "Trade study"),
         (Tab::Sensitivity, "Sensitivity"),
@@ -2158,6 +2162,7 @@ impl eframe::App for App {
         let mut eta_apply: Option<(f64, Vec<[f64; 2]>)> = None;
         let mut loads_action: Option<tab_loads::Action> = None;
         let mut perf_action: Option<tab_perf::Action> = None;
+        let mut energy_action: Option<tab_energy::Action> = None;
         let mut studies_action: Option<tab_studies::Action> = None;
         let mut versions_action: Option<tab_versions::Action> = None;
         let mut unc_action = None;
@@ -2271,6 +2276,7 @@ impl eframe::App for App {
                         }
                         Tab::Loads => loads_action = tab_loads::show(&mut self.loads, ui, &c),
                         Tab::Performance => perf_action = tab_perf::show(ui, &c),
+                        Tab::Energy => energy_action = tab_energy::show(ui, &c),
                         Tab::Studies => studies_action = tab_studies::show(ui, &c),
                         Tab::Requirements => {
                             if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
@@ -2300,6 +2306,10 @@ impl eframe::App for App {
         }
         if let Some(a) = loads_action {
             self.status = tab_loads::apply(&mut self.project, a);
+        }
+        if let Some(a) = energy_action {
+            self.status = tab_energy::apply(&mut self.project, a);
+            self.dirty = true;
         }
         if let Some(a) = perf_action {
             self.status = tab_perf::apply(&mut self.project, a);
@@ -2455,6 +2465,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "buildup" => StartArg::Tab(Tab::Buildup),
         "loads" => StartArg::Tab(Tab::Loads),
         "performance" => StartArg::Tab(Tab::Performance),
+        "energy" => StartArg::Tab(Tab::Energy),
         "studies" => StartArg::Tab(Tab::Studies),
         "pareto" => StartArg::Tab(Tab::Pareto),
         "sensitivity" | "trades" => StartArg::Tab(Tab::Sensitivity),
