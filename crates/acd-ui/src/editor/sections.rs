@@ -4240,3 +4240,368 @@ pub fn performance(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     }
     false
 }
+
+// ------------------------------------------------- materials and environment
+
+/// `[materials]`: structural material trade (metal against composite).
+pub fn materials(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    use acd_core::materials::{table, MaterialsInputs};
+    let mut on = p.materials.is_some();
+    let mut s = p.materials.clone().unwrap_or_default();
+    let before = s.clone();
+    let sum = if on {
+        format!("baseline {}", s.baseline)
+    } else {
+        "off".to_string()
+    };
+    let mut toggled = false;
+    card(
+        ui,
+        "sec_materials",
+        "Structural materials",
+        &sum,
+        false,
+        |ui| {
+            let ch = &mut false;
+            let t = "buildup.materials";
+            if ui
+                .checkbox(&mut on, "Include a materials trade ([materials])")
+                .changed()
+            {
+                toggled = true;
+                *ch = true;
+            }
+            if !on {
+                hint(
+                ui,
+                "Compare metals and composites on structure mass, takeoff-mass growth and cost against a baseline. Report only; it does not change the sizing. Results are on the Vehicle studies tab.",
+            );
+                return *ch;
+            }
+            let all = table();
+            grid(ui, "g_materials", |ui| {
+                *ch |= row(ui, "Baseline material", t, |ui| {
+                    let label = all
+                        .iter()
+                        .find(|m| m.key == s.baseline)
+                        .map_or(s.baseline.clone(), |m| m.label.clone());
+                    let before = s.baseline.clone();
+                    egui::ComboBox::from_id_salt("materials_baseline")
+                        .width(240.0)
+                        .selected_text(label)
+                        .show_ui(ui, |ui| {
+                            for m in &all {
+                                ui.selectable_value(&mut s.baseline, m.key.clone(), &m.label);
+                            }
+                        });
+                    s.baseline != before
+                });
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Baseline cost (per kg)",
+                    "/materials/baseline_cost_per_kg",
+                    &mut s.baseline_cost_per_kg,
+                    spec(U::None, Rule::NonNeg),
+                );
+                *ch |= row(ui, "Growth factor W0 / Wpayload", t, |ui| {
+                    let mut o = s.growth_factor;
+                    let c = opt_num_note(
+                        ui,
+                        cx,
+                        "/materials/growth_factor",
+                        &mut o,
+                        4.0,
+                        spec(U::None, Rule::Pos),
+                        Some("from the sizing"),
+                    );
+                    s.growth_factor = o;
+                    c
+                });
+            });
+            ui.add_space(4.0);
+            ui.label(RichText::new("Materials compared").strong());
+            hint(
+            ui,
+            "None ticked compares the whole built-in table. Tick some to restrict the comparison.",
+        );
+            ui.horizontal_wrapped(|ui| {
+                for m in &all {
+                    let mut inc = s.only.contains(&m.key);
+                    if ui.checkbox(&mut inc, &m.label).changed() {
+                        if inc {
+                            s.only.push(m.key.clone());
+                        } else {
+                            s.only.retain(|k| k != &m.key);
+                        }
+                        *ch = true;
+                    }
+                }
+            });
+            if !s.custom.is_empty() {
+                hint(
+                ui,
+                format!(
+                    "{} custom material(s) are defined in the project file ([[materials.custom]]); edit them there.",
+                    s.custom.len()
+                ),
+            );
+            }
+            *ch
+        },
+    );
+    if toggled {
+        p.materials = on.then(MaterialsInputs::default);
+        return true;
+    }
+    if on && s != before {
+        p.materials = Some(s);
+        return true;
+    }
+    false
+}
+
+/// `[environment]`: fuel, emissions and community noise inputs.
+pub fn environment(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    use acd_core::environment::{EngineClass, EnvironmentInputs, FuelType};
+    let mut on = p.environment.is_some();
+    let mut s = p.environment.clone().unwrap_or_default();
+    let before = s.clone();
+    let sum = if on {
+        format!("{:?}, {} engine(s)", s.fuel, s.engines)
+    } else {
+        "off (defaults used)".to_string()
+    };
+    let mut toggled = false;
+    card(
+        ui,
+        "sec_environment",
+        "Emissions and noise",
+        &sum,
+        false,
+        |ui| {
+            let ch = &mut false;
+            let t = "propenv.overview";
+            if ui
+                .checkbox(&mut on, "Record emissions and noise inputs ([environment])")
+                .changed()
+            {
+                toggled = true;
+                *ch = true;
+            }
+            if !on {
+                hint(
+                    ui,
+                    "Without this table the Propulsion tab uses defaults (jet fuel, ICAO reference cycle). Record it to set the fuel, engine class and the databank values behind NOx and noise.",
+                );
+                return *ch;
+            }
+            grid(ui, "g_environment", |ui| {
+                *ch |= row(ui, "Fuel", t, |ui| {
+                    pick(
+                        ui,
+                        "env_fuel",
+                        &mut s.fuel,
+                        &[
+                            (FuelType::JetA, "Jet A"),
+                            (FuelType::Avgas, "Avgas"),
+                            (FuelType::Electric, "Electric"),
+                        ],
+                        110.0,
+                    )
+                });
+                *ch |= row(ui, "CO2 per kg fuel", t, |ui| {
+                    opt_num_note(
+                        ui,
+                        cx,
+                        "/environment/co2_kg_per_kg_fuel",
+                        &mut s.co2_kg_per_kg_fuel,
+                        3.16,
+                        spec(U::Label("kg/kg"), Rule::Pos),
+                        Some("3.16 for jet fuel; required for avgas"),
+                    )
+                });
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Grid CO2 (kg per kWh)",
+                    "/environment/grid_kg_co2_per_kwh",
+                    &mut s.grid_kg_co2_per_kwh,
+                    spec(U::Label("kg/kWh"), Rule::NonNeg),
+                );
+                *ch |= row(ui, "Battery energy used", t, |ui| {
+                    opt_num_note(
+                        ui,
+                        cx,
+                        "/environment/energy_kwh",
+                        &mut s.energy_kwh,
+                        100.0,
+                        spec(U::Label("kWh"), Rule::Pos),
+                        Some("required for electric"),
+                    )
+                });
+                *ch |= row(ui, "Engines", t, |ui| {
+                    let mut n = s.engines as usize;
+                    let c = count(ui, cx, "/environment/engines", &mut n, 1, 8);
+                    s.engines = n as u32;
+                    c
+                });
+                *ch |= row(ui, "Engine class", t, |ui| {
+                    pick(
+                        ui,
+                        "env_class",
+                        &mut s.engine_class,
+                        &[
+                            (EngineClass::Turbofan, "Turbofan"),
+                            (EngineClass::Turbojet, "Turbojet"),
+                            (EngineClass::Turboprop, "Turboprop"),
+                        ],
+                        110.0,
+                    )
+                });
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Observer distance",
+                    "/environment/observer_distance_m",
+                    &mut s.observer_distance_m,
+                    spec(U::Dim(Dim::Length), Rule::Pos),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Air temperature (C)",
+                    "/environment/temperature_c",
+                    &mut s.temperature_c,
+                    spec(U::Label("C"), Rule::Range(-60.0, 60.0)),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Relative humidity (%)",
+                    "/environment/rel_humidity_pct",
+                    &mut s.rel_humidity_pct,
+                    spec(U::Label("%"), Rule::Range(0.0, 100.0)),
+                );
+                *ch |= row(ui, "Jet exit velocity", t, |ui| {
+                    opt_num_note(
+                        ui,
+                        cx,
+                        "/environment/jet_velocity_ms",
+                        &mut s.jet_velocity_ms,
+                        250.0,
+                        spec(U::Dim(Dim::Speed), Rule::Pos),
+                        Some("required for the noise estimate"),
+                    )
+                });
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Lighthill constant K",
+                    "/environment/jet_k",
+                    &mut s.jet_k,
+                    spec(U::None, Rule::Pos),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Directivity (dB)",
+                    "/environment/directivity_db",
+                    &mut s.directivity_db,
+                    spec(U::Label("dB"), Rule::Any),
+                );
+            });
+            ui.add_space(4.0);
+            ui.label(RichText::new("ICAO databank, per engine").strong());
+            hint(
+                ui,
+                "Four values: take-off, climb-out, approach, idle. Both are needed for LTO NOx.",
+            );
+            *ch |= four_values(
+                ui,
+                cx,
+                "Fuel flow (kg/s)",
+                "/environment/lto_fuel_flow_kg_s",
+                &mut s.lto_fuel_flow_kg_s,
+                [1.0, 0.8, 0.3, 0.1],
+                "kg/s",
+            );
+            *ch |= four_values(
+                ui,
+                cx,
+                "NOx index (g/kg)",
+                "/environment/nox_ei",
+                &mut s.nox_ei,
+                [30.0, 25.0, 10.0, 5.0],
+                "g/kg",
+            );
+            *ch
+        },
+    );
+    if toggled {
+        p.environment = on.then(EnvironmentInputs::default);
+        return true;
+    }
+    if on && s != before {
+        p.environment = Some(s);
+        return true;
+    }
+    false
+}
+
+/// An optional row of four numbers (take-off, climb-out, approach, idle).
+fn four_values(
+    ui: &mut Ui,
+    cx: &Cx,
+    label: &str,
+    path: &str,
+    v: &mut Option<[f64; 4]>,
+    default: [f64; 4],
+    unit: &'static str,
+) -> bool {
+    let mut ch = false;
+    ui.horizontal(|ui| {
+        let mut on = v.is_some();
+        if ui.checkbox(&mut on, label).changed() {
+            *v = on.then_some(default);
+            ch = true;
+        }
+        if let Some(a) = v {
+            for (i, x) in a.iter_mut().enumerate() {
+                ch |= num(
+                    ui,
+                    cx,
+                    &format!("{path}/{i}"),
+                    x,
+                    spec(U::Label(unit), Rule::NonNeg),
+                );
+            }
+        }
+    });
+    ch
+}
+
+#[cfg(test)]
+mod table_editor_tests {
+
+    #[test]
+    fn materials_default_has_a_known_baseline() {
+        let d = acd_core::materials::MaterialsInputs::default();
+        assert!(acd_core::materials::table()
+            .iter()
+            .any(|m| m.key == d.baseline));
+    }
+
+    #[test]
+    fn environment_default_roundtrips() {
+        let d = acd_core::environment::EnvironmentInputs::default();
+        assert!(d.validate().is_ok());
+    }
+}
