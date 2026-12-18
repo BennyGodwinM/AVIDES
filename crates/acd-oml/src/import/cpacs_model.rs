@@ -44,6 +44,7 @@ fn model(af: &Airframe) -> Result<ImportedModel, String> {
         name: af.name.clone(),
         format: ModelFormat::Cpacs,
         experimental: true,
+        total_mass_kg: (af.total_mass() > 0.0).then(|| af.total_mass()),
         ref_area: w.area(),
         ref_span: w.span(),
         ref_mac: mac,

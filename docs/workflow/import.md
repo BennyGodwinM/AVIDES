@@ -21,7 +21,7 @@ assumed go to stderr and into comments at the top of the project file.
   fits the planform: transport (wing area 90 m2 or more and 18 degrees of leading-edge sweep or more), fighter or bomber
   (sweep 24 degrees or more with aspect ratio 4.5 or less), trainer, patrol, UAS (aspect ratio 11 or more), otherwise
   light aircraft (`examples/class_light.toml`). The choice is a rule of thumb and the file's header says which class was
-  taken; change it with `acd new --class`. The payload is scaled so the sized wing area matches the imported one, which
+  taken; change it with `acd new --class`. The payload is scaled so the sized wing area matches the imported one (or, for a CPACS file with mass items, so the takeoff mass matches theirs), which
   gives a takeoff weight of the right size. Every value in it is a PLACEHOLDER: an imported geometry says nothing about
   your requirements, so edit them. The file runs as it is.
 * `[tools.inputs]`: `aspect_ratio`, `taper`, `sweep_le_deg`, `dihedral_deg`, `htail_volume`, `vtail_volume`,

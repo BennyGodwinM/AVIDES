@@ -133,6 +133,8 @@ pub struct ImportedModel {
     pub ref_span: f64,
     pub ref_mac: f64,
     pub wing_sections: Vec<WingSection>,
+    /// Total (takeoff) mass in kg when the file carries mass items (CPACS written by `acd oml`); `None` otherwise.
+    pub total_mass_kg: Option<f64>,
     /// Wing aspect ratio span^2 / area (of the planform integrated from the sections).
     pub aspect_ratio: f64,
     pub taper: f64,
@@ -695,6 +697,7 @@ fn assemble(
         }
     };
     Ok(ImportedModel {
+        total_mass_kg: None,
         surfaces,
         bodies,
         wing_tc,
@@ -1973,7 +1976,11 @@ pub fn to_project_toml(m: &ImportedModel) -> String {
         let Ok(p) = build(Some(payload)) else { break };
         let sol = acd_core::solve::solve(&p);
         let Some(d) = sol.design else { break };
-        let r = m.ref_area / d.wing_area;
+        // With a known mass fit the takeoff mass (the file's own number); otherwise the wing area.
+        let r = match m.total_mass_kg {
+            Some(w0) => w0 / d.sized.w0,
+            None => m.ref_area / d.wing_area,
+        };
         if (r - 1.0).abs() < 0.005 {
             matched = true;
             break;
@@ -2007,8 +2014,21 @@ pub fn to_project_toml(m: &ImportedModel) -> String {
     } else if let Some(v) = geo.get("stability") {
         t.insert("stability".into(), v.clone());
     }
+    let verb = if matched {
+        "matches"
+    } else {
+        "approaches (did not converge to)"
+    };
+    let fit = match m.total_mass_kg {
+        Some(w0) => format!(
+            "the sized takeoff mass {verb} the {w0:.0} kg of the file's mass items (the imported wing area {:.2} m2 implies {:.0} N/m2; the class's own wing loading may differ)",
+            m.ref_area,
+            w0 * 9.80665 / m.ref_area.max(1e-9)
+        ),
+        None => format!("the sized wing area {verb} the imported {:.2} m2", m.ref_area),
+    };
     let mut out = format!(
-        "# STARTER PROJECT imported from a {} model{}.\n# Class preset chosen from the planform: {} (S = {:.1} m2, AR {:.1}, LE sweep {:.0} deg; a rule of thumb, change it with `acd new --class`).\n# The sizing part (aero, masses, mission, constraints) is that preset with every value a PLACEHOLDER; the payload was scaled to {:.0} kg so the sized wing area {} the imported {:.2} m2.\n# The geometry sections ([tools.inputs], [oml], [stability]) come from the imported model. SI numbers below.\n",
+        "# STARTER PROJECT imported from a {} model{}.\n# Class preset chosen from the planform: {} (S = {:.1} m2, AR {:.1}, LE sweep {:.0} deg; a rule of thumb, change it with `acd new --class`).\n# The sizing part (aero, masses, mission, constraints) is that preset with every value a PLACEHOLDER; the payload was scaled to {:.0} kg so {}.\n# The geometry sections ([tools.inputs], [oml], [stability]) come from the imported model. SI numbers below.\n",
         m.format.label(),
         if m.experimental { " (EXPERIMENTAL importer)" } else { "" },
         class.label(),
@@ -2016,8 +2036,7 @@ pub fn to_project_toml(m: &ImportedModel) -> String {
         m.aspect_ratio,
         m.sweep_le_deg.abs(),
         payload,
-        if matched { "matches" } else { "approaches (did not converge to)" },
-        m.ref_area
+        fit,
     );
     for n in &m.notes {
         let _ = writeln!(out, "# NOTE: {}", n.replace('\n', " "));
