@@ -1,1 +1,0 @@
-The native optimizer now runs `[mdo] doe` (lhs, sobol, random, grid) with ranked effects, matching OpenMDAO on grid sampling, so DOE works in the web app. Adds a Sobol sequence (Joe-Kuo direction numbers) to acd-opt.

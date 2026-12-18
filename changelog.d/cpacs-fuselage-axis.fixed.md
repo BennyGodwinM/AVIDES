@@ -1,1 +1,0 @@
-The CPACS export now places the fuselage along the x axis in other CPACS tools such as TiGL (positionings used a sweep of 0 degrees instead of 90 degrees from the y axis, so TiGL laid the fuselage out along y) and names every positioning, which TiGL requires. The CPACS importer reads fuselage positionings the same way.

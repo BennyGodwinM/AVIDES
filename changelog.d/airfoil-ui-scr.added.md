@@ -1,1 +1,0 @@
-Airfoil design window: a "Successive constraint release" switch runs the Campbell sweep (moment floor released from 0 toward the chosen floor, stopping when cd~ stops falling) from the NACA or CST start and lists every floor tried (issue 188).

@@ -1,1 +1,0 @@
-FLOWUnsteady case: the rotor hub position now uses the same pitch rotation as the wing. The blownwing formula it was copied from moved the hub onto the chord line, losing the hub height (about 1.2 m too low for the tiltrotor example). Found by running the generated case in real FLOWUnsteady and reading back the blade surfaces.

@@ -1,1 +1,0 @@
-Native optimizer: with geometry design variables the W/S upper bound is no longer frozen at the starting planform's stall cap, so it reaches the OpenMDAO optimum when the optimum changes sweep (class_light W0 was 8% higher).

@@ -1,1 +1,0 @@
-The browser version now notices a new deploy while it is open (it checks a `version.json` marker every ten minutes) and offers a reload with what changed. A Windows end-to-end test (CI workflow "Update e2e") now runs the real self-update against a fake local release feed: CLI update, GUI update with the what's-new card after the restart, and a refused wrong checksum.

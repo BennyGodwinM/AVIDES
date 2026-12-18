@@ -1,1 +1,0 @@
-CI: the `tool smoke` workflow (XFOIL built from the MIT source) now also runs the screening-model-against-XFOIL comparison for NACA 0012, 2412 and 23012 at Re 3e6 and 6e6 and fails if the agreement leaves the documented bounds (issue 188). It also runs when `acd-airfoil` changes. The test skips when XFOIL is not installed, and the workflow is not a required check.

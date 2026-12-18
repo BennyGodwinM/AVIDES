@@ -1,1 +1,0 @@
-OpenFOAM runs now report the pressure and viscous parts of the drag at zero angle of attack, and the docs record where the gap to the NASA 2D NACA 0012 reference comes from (leading-edge pressure drag in the 3D mesh).

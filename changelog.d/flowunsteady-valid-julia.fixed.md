@@ -1,1 +1,0 @@
-The FLOWUnsteady case skeleton is now valid Julia: the pitch and rpm placeholders are the string "@@FILL@@" instead of a bare marker that failed to parse. A test parses the generated deck in a real Julia when one is installed.

@@ -1,1 +1,0 @@
-In the browser version, downloading the Excel workbook report no longer crashes the app (the spreadsheet writer needed a system clock, which browsers do not give WebAssembly). The Units selector now reads "SI" instead of "Si" when selected.
