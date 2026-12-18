@@ -318,10 +318,17 @@ impl SolarReport {
             ),
             (
                 "Power".into(),
-                format!(
-                    "thrust {:.0} W, electrical load {:.0} W",
-                    self.aero_power_w, self.load_w
-                ),
+                if self.night_load_w == self.load_w {
+                    format!(
+                        "thrust {:.0} W, electrical load {:.0} W",
+                        self.aero_power_w, self.load_w
+                    )
+                } else {
+                    format!(
+                        "thrust {:.0} W, electrical load {:.0} W by day and {:.0} W at night",
+                        self.aero_power_w, self.load_w, self.night_load_w
+                    )
+                },
             ),
             (
                 "Array".into(),
