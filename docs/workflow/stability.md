@@ -19,7 +19,9 @@ Static, design-level sizing of the aileron, elevator and rudder (no flight simul
 4. **Helix angle** `p b / 2V = Cl_da delta_a / |Cl_p|` (steady roll, Raymer Eq. 16.63 and 16.64) at `aileron_deflection_deg`, checked against 0.07 (0.09 for fighters, NACA 715 via Raymer Sec. 16.6.2). The military roll-time requirements (Raymer Table 16.2) and the requirements library are not wired to this check yet; the number is reported only.
 5. **Rudder for crosswind.** The deflection that balances `Cn_beta` at the 11.5 degree sideslip of a crosswind of 20 % of takeoff speed (Raymer Sec. 16.5), against the 20 degree limit given there.
 
-The aileron span is also compared with the historical band of Raymer Fig. 6.3 (aileron span ratio against chord ratio; the band is read off the figure, accurate to about 0.02). Elevator and rudder chord ratios are compared with the 25 to 50 % of Raymer Sec. 6.6. Sweep, adverse yaw, aileron reversal, engine-out rudder and rotation elevator sizing are not included.
+The aileron span is also compared with the historical band of Raymer Fig. 6.3 (aileron span ratio against chord ratio; the band is read off the figure, accurate to about 0.02). Elevator and rudder chord ratios are compared with the 25 to 50 % of Raymer Sec. 6.6. 6. **Engine-out rudder** (optional). Give `engine_out_thrust_n`, `engine_out_arm_m` and `engine_out_speed_ms` (Raymer: 1.1 times the stall speed) and the report adds the rudder deflection that holds zero sideslip with one engine failed, `delta_r = (T (1 + D_wm/T) y_e) / (q S b Cn_dr)`, against the 20 degree limit of Raymer Sec. 16.5 (Eq. 16.35 and 16.38 at zero sideslip). The windmilling drag fraction `engine_out_drag_frac` (default 0.1) is a placeholder, sea-level density is used, and propwash is ignored.
+
+Sweep, adverse yaw, aileron reversal and rotation elevator sizing are not included.
 
 ## Checks
 

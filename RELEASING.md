@@ -40,7 +40,7 @@ The `Changelog` workflow comments on pull requests that touch code but add no ch
 3. Set `version` in the root `Cargo.toml` (every crate inherits it with `version.workspace = true`), run `cargo update -w` so `Cargo.lock` follows, and merge main into the release PR just before merging it so crates added since carry the new version. A crate added later by a PR with an old base needs `cargo update -w` too; the `Cargo.lock is up to date` check catches it.
 4. Merging the bump to `main` is the release: the `Auto release` workflow creates tag `vX.Y.Z` and
    the GitHub Release (notes = the `CHANGELOG.md` section) and dispatches the `Release` workflow,
-   which builds the Windows zip and MSI and the macOS dmgs (arm64 and Intel), then a final job writes one combined `SHA256SUMS.txt` and attaches everything. The `Docs` workflow attaches the PDF guide.
+   which builds the Windows zip and MSI and the macOS dmgs (arm64 and Intel), then a final job writes one combined `SHA256SUMS.txt` and attaches everything. The auto-release workflow also dispatches the `Docs` workflow on the tag, which attaches the PDF guide and LaTeX zip.
    (Manual fallback: `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`.)
 5. Close the milestone and open the next one's tracking in the roadmap issues.
 
