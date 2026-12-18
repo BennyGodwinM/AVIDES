@@ -1,0 +1,1 @@
+OpenFOAM layered meshes accept `te_levels` to refine boxes along the trailing edge and near wake; on the NACA 0012 wing check it lowered CD by only 5 %, and the docs record the drag split that points at wall-function friction and pressure recovery.
