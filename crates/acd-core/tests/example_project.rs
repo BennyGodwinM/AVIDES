@@ -81,3 +81,24 @@ fn method_overlay_is_parallel_ordered_and_mattingly_is_unchanged() {
         );
     }
 }
+
+#[test]
+fn tank_capacity_sets_the_max_fuel_and_ferry_points() {
+    let mut p = Project::from_toml(EXAMPLE).unwrap();
+    let base = solve(&p).performance.unwrap().payload_range.unwrap();
+    assert!(base.tank_is_placeholder);
+    let sized = base.points[1].fuel_kg;
+    p.performance = Some(acd_core::performance::PerformanceSpec {
+        tank_capacity: Some(acd_units::Qty(sized * 1.5)),
+    });
+    let pr = solve(&p).performance.unwrap().payload_range.unwrap();
+    assert!(!pr.tank_is_placeholder);
+    assert!((pr.tank_kg - sized * 1.5).abs() < 1e-6);
+    let (b, c) = (&pr.points[2], &pr.points[3]);
+    assert!((b.fuel_kg - sized * 1.5).abs() < 1e-6 && (c.fuel_kg - sized * 1.5).abs() < 1e-6);
+    // Fuel added over the sized load displaces payload at point B, and the ferry range grows with it.
+    assert!((b.payload_kg - (pr.points[1].payload_kg - sized * 0.5)).abs() < 1e-6);
+    assert!(c.range_m > base.points[3].range_m);
+    let bad = EXAMPLE.to_string() + "\n[performance]\ntank_capacity = \"0 kg\"\n";
+    assert!(Project::from_toml(&bad).is_err());
+}

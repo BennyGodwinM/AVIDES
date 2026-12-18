@@ -17,8 +17,10 @@ cruise, divided by the reserve factor.
 | B: max fuel | payload reduced by the extra fuel | tank limit | same as A |
 | C: ferry | zero | tank limit | empty weight plus tank fuel |
 
-**Placeholder:** the project has no tank model, so the tank limit is 1.3 times the sized fuel
-(`TANK_CAPACITY_FACTOR` in `crates/acd-core/src/performance.rs`). Points B and C move with it; A does not.
+**Tank limit:** set `[performance] tank_capacity = "1100 kg"` (usable fuel mass, for example from the
+fuel-system volume in `[subsystems.fuel]`). Without it the tank limit is a placeholder of 1.3 times the sized fuel
+(`TANK_CAPACITY_FACTOR` in `crates/acd-core/src/performance.rs`), and the report says so. A capacity below the sized
+fuel is ignored with a note. Points B and C move with it; A does not.
 Loiter, combat and hover segments are not flown separately: their fuel is part of the fuel load.
 
 ## Specific excess power map
