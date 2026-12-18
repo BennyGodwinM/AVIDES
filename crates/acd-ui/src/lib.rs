@@ -27,6 +27,7 @@ mod tab_mdo;
 mod tab_oml;
 mod tab_oml_view;
 mod tab_overview;
+mod tab_perf;
 mod tab_studies;
 /// Key under which the editor leaves the project as it was before a requirements import (see `editor::sections`).
 pub(crate) const PRE_IMPORT: &str = "pre_requirements_import_project";
@@ -117,6 +118,7 @@ enum Tab {
     Surface,
     Buildup,
     Loads,
+    Performance,
     Studies,
     Pareto,
     Sensitivity,
@@ -161,6 +163,7 @@ impl Tab {
         (Tab::Surface, "3D surface"),
         (Tab::Buildup, "Buildup"),
         (Tab::Loads, "Loads and structures"),
+        (Tab::Performance, "Performance"),
         (Tab::Studies, "Design studies"),
         (Tab::Pareto, "Trade study"),
         (Tab::Sensitivity, "Sensitivity"),
@@ -2153,6 +2156,7 @@ impl eframe::App for App {
         let mut suggested: Option<(Project, String)> = None;
         let mut eta_apply: Option<(f64, Vec<[f64; 2]>)> = None;
         let mut loads_action: Option<tab_loads::Action> = None;
+        let mut perf_action: Option<tab_perf::Action> = None;
         let mut studies_action: Option<tab_studies::Action> = None;
         let mut versions_action: Option<tab_versions::Action> = None;
         let mut unc_action = None;
@@ -2265,6 +2269,7 @@ impl eframe::App for App {
                             versions_action = tab_versions::show(&mut self.versions, ui, &self.project, sol, self.units, &self.path_text);
                         }
                         Tab::Loads => loads_action = tab_loads::show(&mut self.loads, ui, &c),
+                        Tab::Performance => perf_action = tab_perf::show(ui, &c),
                         Tab::Studies => studies_action = tab_studies::show(ui, &c),
                         Tab::Requirements => {
                             if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
@@ -2294,6 +2299,11 @@ impl eframe::App for App {
         }
         if let Some(a) = loads_action {
             self.status = tab_loads::apply(&mut self.project, a);
+        }
+        if let Some(a) = perf_action {
+            self.status = tab_perf::apply(&mut self.project, a);
+            // The cards read the solved report, so re-solve to show (or drop) the new section.
+            self.dirty = true;
         }
         if let Some(a) = studies_action {
             self.status = tab_studies::apply(&mut self.project, a);
@@ -2443,6 +2453,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "surface" => StartArg::Tab(Tab::Surface),
         "buildup" => StartArg::Tab(Tab::Buildup),
         "loads" => StartArg::Tab(Tab::Loads),
+        "performance" => StartArg::Tab(Tab::Performance),
         "studies" => StartArg::Tab(Tab::Studies),
         "pareto" => StartArg::Tab(Tab::Pareto),
         "sensitivity" | "trades" => StartArg::Tab(Tab::Sensitivity),

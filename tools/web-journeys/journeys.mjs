@@ -224,7 +224,7 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
       }
       // Every other tab, opened from the command bar: none may panic (the Sensitivity and Trade study tabs
       // used std::time::Instant, which panics in the browser).
-      for (const t of ["overview", "editor", "requirements", "learn", "diagram", "3d surface", "buildup", "loads and structures",
+      for (const t of ["overview", "editor", "requirements", "learn", "diagram", "3d surface", "buildup", "loads and structures", "performance",
                        "trade study", "sensitivity", "uncertainty", "openmdao", "tools", "propeller", "reports", "aircraft database", "versions"]) {
         await tap(searchX, 30, 800); await page.keyboard.type(t); await page.waitForTimeout(400);
         await page.keyboard.press("Enter"); await page.waitForTimeout(1500);
