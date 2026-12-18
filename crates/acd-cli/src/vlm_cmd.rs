@@ -1,5 +1,5 @@
 //! `acd vlm`: native vortex-lattice screening of a wing and optional horizontal tail.
-use acd_vlm::{lateral, solve, stability, Condition, Surface};
+use acd_vlm::{lateral, solve, stability, to_vtk, Condition, Surface};
 use clap::Args;
 
 #[derive(Args)]
@@ -65,6 +65,9 @@ pub struct VlmArgs {
     /// Angle of attack (deg).
     #[arg(long, allow_negative_numbers = true, default_value_t = 2.0)]
     pub alpha: f64,
+    /// Write the lattice with panel circulation and pressure jump as a legacy VTK file (ParaView, VisIt).
+    #[arg(long)]
+    pub vtk: Option<std::path::PathBuf>,
     /// Chordwise panels per surface.
     #[arg(long, default_value_t = 6)]
     pub n_chord: usize,
@@ -171,6 +174,11 @@ pub fn run(a: VlmArgs) -> Result<(), String> {
         100.0 * (s.x_np - mac_le) / mac,
         100.0 * s.static_margin
     );
+    if let Some(path) = &a.vtk {
+        std::fs::write(path, to_vtk(&r, "AVIDES vortex-lattice screening"))
+            .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+        println!("  wrote {} ({} panels)", path.display(), r.panels);
+    }
     let l = lateral(&surfs, &cond).map_err(|e| e.to_string())?;
     println!(
         "  CY_beta {:+.4}/rad   Cl_beta {:+.4}/rad   Cn_beta {:+.4}/rad   (lifting surfaces only, no fuselage)",

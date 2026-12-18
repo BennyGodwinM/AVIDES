@@ -375,7 +375,7 @@ Airfoil sections: NACA 4- and 5-digit and CST coordinates (`.dat`), a first-pass
 $ acd vlm --span 10 --root-chord 1.2 --taper 0.6 --tail-span 3.5 --tail-x 4.5 --xcg 0.5
 ```
 
-Native vortex-lattice screening of a wing and optional tail: lift slope, induced drag, span efficiency, neutral point and static margin. See [Vortex-lattice screening](../vlm.md).
+Native vortex-lattice screening of a wing and optional tail and fin: lift slope, induced drag, span efficiency, neutral point, static margin and sideslip derivatives; `--vtk file.vtk` writes the panels for ParaView. See [Vortex-lattice screening](../vlm.md).
 
 ## `acd-mdo`
 

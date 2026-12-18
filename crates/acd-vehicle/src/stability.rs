@@ -389,6 +389,98 @@ pub struct VlmCheck {
     pub handbook_cn_beta_fin: f64,
 }
 
+/// Plain dimensions of the lattice model of a sized design (metres and degrees, x aft from the
+/// wing root leading edge, every surface in the plane z = 0). Used to build the lattice, to
+/// fill the vortex-lattice window and to print the geometry.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VlmDims {
+    pub wing_area: f64,
+    pub span: f64,
+    pub root_chord: f64,
+    pub taper: f64,
+    pub sweep_le_deg: f64,
+    pub dihedral_deg: f64,
+    pub mac: f64,
+    /// Leading-edge x of the MAC.
+    pub x_le_mac: f64,
+    /// Moment reference: the CG at `cg_mac`.
+    pub x_cg: f64,
+    pub tail_span: f64,
+    pub tail_root_chord: f64,
+    pub tail_taper: f64,
+    pub tail_sweep_le_deg: f64,
+    /// Root leading-edge x of the horizontal tail and of the fin.
+    pub tail_x: f64,
+    pub fin_height: f64,
+    pub fin_root_chord: f64,
+    pub fin_taper: f64,
+    pub fin_sweep_le_deg: f64,
+    pub fin_x: f64,
+}
+
+/// Lattice dimensions for a stability section and a wing area (the sized wing).
+pub fn vlm_dims(inp: &StabilityInputs, wing_area: f64) -> Result<VlmDims, String> {
+    let r = analyse(inp, wing_area)?;
+    let cr = 2.0 * r.wing_area / (r.span * (1.0 + inp.taper));
+    Ok(vlm_dims_from(
+        inp,
+        r.span,
+        cr,
+        r.mac,
+        r.tail_arm,
+        r.htail_area,
+        r.vtail_area,
+    ))
+}
+
+fn vlm_dims_from(
+    inp: &StabilityInputs,
+    b: f64,
+    cr: f64,
+    mac: f64,
+    arm: f64,
+    sh: f64,
+    sv: f64,
+) -> VlmDims {
+    // leading-edge sweep from the quarter-chord sweep: x_le(tip) = half tan(L/4) + (cr - ct)/4
+    let le_sweep = |quarter_deg: f64, root: f64, tip: f64, half: f64| -> f64 {
+        ((half * quarter_deg.to_radians().tan() + 0.25 * (root - tip)) / half)
+            .atan()
+            .to_degrees()
+    };
+    let lam = inp.taper;
+    let sweep_w = le_sweep(inp.sweep_quarter_deg, cr, lam * cr, 0.5 * b);
+    let y_mac = b / 6.0 * (1.0 + 2.0 * lam) / (1.0 + lam);
+    let x_le_mac = y_mac * sweep_w.to_radians().tan();
+    let x_q = x_le_mac + 0.25 * mac + arm;
+    let lt = inp.tail_taper;
+    let bh = (inp.htail_aspect_ratio * sh).sqrt();
+    let ch = 2.0 * sh / (bh * (1.0 + lt));
+    let hv = (inp.vtail_aspect_ratio * sv).sqrt();
+    let cv = 2.0 * sv / (hv * (1.0 + lt));
+    VlmDims {
+        wing_area: 0.5 * b * cr * (1.0 + lam),
+        span: b,
+        root_chord: cr,
+        taper: lam,
+        sweep_le_deg: sweep_w,
+        dihedral_deg: inp.dihedral_deg,
+        mac,
+        x_le_mac,
+        x_cg: x_le_mac + inp.cg_mac * mac,
+        tail_span: bh,
+        tail_root_chord: ch,
+        tail_taper: lt,
+        tail_sweep_le_deg: le_sweep(inp.tail_sweep_quarter_deg, ch, lt * ch, 0.5 * bh),
+        tail_x: x_q - 0.25 * ch,
+        fin_height: hv,
+        fin_root_chord: cv,
+        fin_taper: lt,
+        fin_sweep_le_deg: le_sweep(inp.tail_sweep_quarter_deg, cv, lt * cv, hv),
+        fin_x: x_q - 0.25 * cv,
+    }
+}
+
 /// Wing, horizontal tail and fin of the sized design as lattice surfaces, plus the x of the
 /// MAC leading edge (from the wing root leading edge).
 struct VlmGeometry {
@@ -409,53 +501,45 @@ fn vlm_geometry(
     sv: f64,
 ) -> VlmGeometry {
     use acd_vlm::Surface;
-    let le_sweep = |quarter_deg: f64, root: f64, tip: f64, half: f64| -> f64 {
-        ((half * quarter_deg.to_radians().tan() + 0.25 * (root - tip)) / half)
-            .atan()
-            .to_degrees()
-    };
-    let lam = inp.taper;
-    let sweep_w = le_sweep(inp.sweep_quarter_deg, cr, lam * cr, 0.5 * b);
+    let d = vlm_dims_from(inp, b, cr, mac, arm, sh, sv);
     let mut wing = Surface::trapezoid(
         "wing",
-        b,
-        cr,
-        lam * cr,
-        sweep_w,
-        inp.dihedral_deg,
+        d.span,
+        d.root_chord,
+        d.taper * d.root_chord,
+        d.sweep_le_deg,
+        d.dihedral_deg,
         0.0,
         0.0,
         0.0,
     );
     wing.n_chord = 6;
     wing.n_span = 20;
-    let y_mac = b / 6.0 * (1.0 + 2.0 * lam) / (1.0 + lam);
-    let x_le_mac = y_mac * sweep_w.to_radians().tan();
-    let x_q = x_le_mac + 0.25 * mac + arm;
-    let lt = inp.tail_taper;
-    let bh = (inp.htail_aspect_ratio * sh).sqrt();
-    let ch = 2.0 * sh / (bh * (1.0 + lt));
-    let sw_h = le_sweep(inp.tail_sweep_quarter_deg, ch, lt * ch, 0.5 * bh);
     let mut tail = Surface::trapezoid(
         "htail",
-        bh,
-        ch,
-        lt * ch,
-        sw_h,
+        d.tail_span,
+        d.tail_root_chord,
+        d.tail_taper * d.tail_root_chord,
+        d.tail_sweep_le_deg,
         0.0,
         0.0,
-        x_q - 0.25 * ch,
+        d.tail_x,
         0.0,
     );
     tail.n_chord = 4;
     tail.n_span = 10;
-    let hv = (inp.vtail_aspect_ratio * sv).sqrt();
-    let cv = 2.0 * sv / (hv * (1.0 + lt));
-    let sw_v = le_sweep(inp.tail_sweep_quarter_deg, cv, lt * cv, hv);
-    let fin = Surface::fin("fin", hv, cv, lt * cv, sw_v, x_q - 0.25 * cv, 0.0);
+    let fin = Surface::fin(
+        "fin",
+        d.fin_height,
+        d.fin_root_chord,
+        d.fin_taper * d.fin_root_chord,
+        d.fin_sweep_le_deg,
+        d.fin_x,
+        0.0,
+    );
     VlmGeometry {
         surfs: [wing, tail, fin],
-        x_le_mac,
+        x_le_mac: d.x_le_mac,
     }
 }
 
