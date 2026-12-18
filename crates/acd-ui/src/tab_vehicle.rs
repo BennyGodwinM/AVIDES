@@ -99,12 +99,17 @@ fn kg(v: Option<f64>, u: UnitSystem) -> String {
 }
 
 /// Show the tab. Returns a project change the app should apply.
-pub fn show(ui: &mut egui::Ui, c: &Ctx) -> Option<Action> {
+#[derive(Default)]
+pub struct State {
+    pub vlm: crate::tab_vlm::State,
+}
+
+pub fn show(state: &mut State, ui: &mut egui::Ui, c: &Ctx) -> Option<Action> {
     let mut action = None;
     egui::ScrollArea::vertical().show(ui, |ui| {
         theme::caption(
             ui,
-            "Configuration studies that read the sized design: landing gear layout, supersonic area rule and structural material trades. Report only; none changes the sizing. Studies with a table come first.",
+            "Configuration studies that read the sized design: landing gear layout, supersonic area rule, structural material trades and a vortex-lattice screening of the lifting surfaces. Report only; none changes the sizing. Studies with a table come first.",
             "vehicle.overview",
         );
         ui.add_space(4.0);
@@ -125,6 +130,8 @@ pub fn show(ui: &mut egui::Ui, c: &Ctx) -> Option<Action> {
                 _ => materials_card(ui, c, &mut action),
             }
         }
+        ui.add_space(8.0);
+        crate::tab_vlm::card(&mut state.vlm, ui, c);
     });
     action
 }
