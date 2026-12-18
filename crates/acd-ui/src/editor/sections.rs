@@ -2109,6 +2109,18 @@ pub fn stability(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                             spec(U::None, Rule::Frac).typ(0.15, 0.40),
                         )
                     });
+                    ch |= row(
+                        ui,
+                        "Wing aero. centre from VLM",
+                        "buildup.stability",
+                        |ui| {
+                            ui.checkbox(
+                                &mut s.wing_ac_from_vlm,
+                                "use the lattice value (swept, low AR)",
+                            )
+                            .changed()
+                        },
+                    );
                     ch |= row(ui, "Aileron chord ratio", "buildup.stability", |ui| {
                         num(
                             ui,

@@ -175,7 +175,7 @@ Design-level static stability and tail sizing, reported with the design point (C
 | `htail_volume`, `vtail_volume` | Tail volume coefficients; 0 takes the class value |
 | `htail_aspect_ratio`, `vtail_aspect_ratio`, `tail_sweep_quarter_deg`, `tail_efficiency` | Tail lift slopes and dynamic pressure ratio |
 | `fuselage_length_m`, `fuselage_diameter_m`, `tail_arm_fuselage_frac` | Fuselage (0 derives from the span) and tail arm over fuselage length (Raymer: 0.6 front propeller, 0.5 to 0.55 wing engines, 0.45 to 0.5 aft engines) |
-| `wing_ac_mac`, `cg_mac` | Wing aerodynamic centre and CG as fractions of the MAC |
+| `wing_ac_mac`, `wing_ac_from_vlm`, `cg_mac` | Wing aerodynamic centre and CG as fractions of the MAC. `wing_ac_from_vlm = true` replaces `wing_ac_mac` with the vortex-lattice aerodynamic centre of the isolated wing (default false); use it for swept or low-aspect-ratio wings |
 | `engine_out_thrust_n`, `engine_out_arm_m`, `engine_out_speed_ms`, `engine_out_type` | Optional engine-out rudder check (Raymer Sec. 16.5): failed-engine thrust, its distance from the centreline, check speed (1.1 Vs) and failed-engine type for the windmilling drag moment (Roskam Part II Eq. 11.13 to 11.16); 0 thrust skips it |
 | `aileron_chord_ratio`, `elevator_chord_ratio`, `rudder_chord_ratio` | Control surface chord over surface chord; 0 takes the class value (Raymer Table 6.5, Roskam Part II Table 8.3b) |
 | `aileron_span_inner`, `aileron_span_outer`, `aileron_deflection_deg` | Aileron span stations (fractions of the semispan; defaults 0.5 and 0.9) and deflection for the helix angle check (default 20, placeholder) |
