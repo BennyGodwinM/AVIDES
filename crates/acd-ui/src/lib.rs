@@ -459,6 +459,28 @@ impl App {
         self.finish_import(m);
     }
 
+    /// Ask for a model file to import: a native dialog on desktop, the browser's picker on the web.
+    fn import_pick(&mut self, ctx: &egui::Context) {
+        let _ = ctx;
+        #[cfg(target_arch = "wasm32")]
+        plat::web::pick(
+            self.inbox.clone(),
+            ctx.clone(),
+            &["avl", "vsp3", "xml", "cpacs"],
+        );
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some(p) = rfd::FileDialog::new()
+            .add_filter("Aircraft model", &["avl", "vsp3", "xml", "cpacs"])
+            .pick_file()
+        {
+            self.import_model(p);
+        }
+        #[cfg(not(any(windows, target_os = "macos", target_arch = "wasm32")))]
+        {
+            self.status = "Type the model path in the sidebar and press Import.".into();
+        }
+    }
+
     /// Import a model picked in the browser (name and bytes).
     #[cfg(target_arch = "wasm32")]
     fn import_model_bytes(&mut self, name: &str, bytes: &[u8]) {
@@ -1429,6 +1451,10 @@ impl App {
                             });
                             if ui.button("Open…").clicked() {
                                 self.project_open(ctx);
+                                ui.close();
+                            }
+                            if ui.button("Import model…").on_hover_text("Start from an AVL, OpenVSP, XFLR5 or CPACS model").clicked() {
+                                self.import_pick(ctx);
                                 ui.close();
                             }
                             if ui.button("Save as…").clicked() {
