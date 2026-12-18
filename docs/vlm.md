@@ -18,4 +18,4 @@ The test suite (`crates/acd-vlm/tests/analytic.rs`) compares with closed forms (
 
 ## Limits
 
-Flat panels (no camber), incompressible, no fuselage, no viscous drag, no stall. The Trefftz drag is evaluated in the y-z plane, so keep angles moderate. With a tail in the plane of the wing the total induced drag varies by about 15 % with the grid (lift, moment and neutral point vary less than 1 %), so treat the tail case as an estimate. Span efficiency of a single wing may read up to about 2 % above the ideal.
+Flat panels (no camber), incompressible, no fuselage, no viscous drag, no stall. The Trefftz drag is evaluated in the y-z plane, so keep angles moderate. Induced drag between two surfaces uses the exact flux of the other surface's trailing vortices through each strip, which keeps the wing-plus-tail drag within about 5 % across grids (lift, moment and neutral point vary less than 1 %). Span efficiency of a single wing may read up to about 2 % above the ideal.

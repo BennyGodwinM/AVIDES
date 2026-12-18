@@ -354,19 +354,27 @@ pub fn solve(surfs: &[Surface], cond: &Condition) -> Result<VlmResult, VlmError>
         let f = mul(cross(vinf, dl), g[i]);
         l_s[p.surf] += dot(f, lift_dir);
         m_tot += cross(sub(mid, cond.xref), f)[1];
-        // Trefftz plane: wash at the segment from every trailing leg (2-D line vortices along x)
-        let (mut wy, mut wz) = (0.0, 0.0);
+        // Trefftz plane: flux of the wake wash through the segment's y-z projection (n ds =
+        // (-dz, dy)). Legs of the same surface use the wash at the segment midpoint, which is
+        // smooth along one sheet. Legs of another surface use the exact flux of a line vortex
+        // through the segment, (gamma / 4 pi) ln(r_b^2 / r_a^2), which stays smooth when a leg of
+        // the other surface lands near the segment (the point-vortex midpoint wash does not).
+        let (mut wy, mut wz, mut cross_flux) = (0.0, 0.0, 0.0);
         for (j, pj) in panels.iter().enumerate() {
             for (pt, sgn) in [(pj.a, -1.0), (pj.b, 1.0)] {
-                let (dy, dz) = (mid[1] - pt[1], mid[2] - pt[2]);
-                let r2 = dy * dy + dz * dz;
-                let k = sgn * g[j] / (2.0 * PI * (r2 + rc2));
-                wy -= k * dz;
-                wz += k * dy;
+                if pj.surf == p.surf {
+                    let (dy, dz) = (mid[1] - pt[1], mid[2] - pt[2]);
+                    let k = sgn * g[j] / (2.0 * PI * (dy * dy + dz * dz + rc2));
+                    wy -= k * dz;
+                    wz += k * dy;
+                } else {
+                    let ra2 = (p.a[1] - pt[1]).powi(2) + (p.a[2] - pt[2]).powi(2) + rc2;
+                    let rb2 = (p.b[1] - pt[1]).powi(2) + (p.b[2] - pt[2]).powi(2) + rc2;
+                    cross_flux += sgn * g[j] / (4.0 * PI) * (rb2 / ra2).ln();
+                }
             }
         }
-        // D = -(1/2) sum Gamma (w . n ds), n ds = (-dz, dy) for the segment's y-z projection
-        d_s[p.surf] += -0.5 * g[i] * (wy * (-dl[2]) + wz * dl[1]);
+        d_s[p.surf] += -0.5 * g[i] * (wy * (-dl[2]) + wz * dl[1] + cross_flux);
     }
     let ar = cond.bref * cond.bref / cond.sref;
     let k = 2.0 / cond.sref;

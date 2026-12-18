@@ -46,7 +46,7 @@ fn elliptic(ar: f64, n_sections: usize) -> (Surface, Condition) {
 fn elliptic_wing_induced_drag_and_lift_slope() {
     let ar = 8.0;
     let (s, cond) = elliptic(ar, 25);
-    let r = solve(&[s.clone()], &cond).unwrap();
+    let r = solve(std::slice::from_ref(&s), &cond).unwrap();
     // CDi = CL^2 / (pi AR) for an elliptic loading
     let cdi_ref = r.cl * r.cl / (PI * ar);
     assert!(
@@ -91,9 +91,9 @@ fn symmetric_flight_has_no_side_force_and_lift_is_linear() {
         bref: 10.0,
         xref: [1.0, 0.0, 0.0],
     };
-    let r2 = solve(&[w.clone()], &mk(2.0)).unwrap();
-    let r4 = solve(&[w.clone()], &mk(4.0)).unwrap();
-    let r0 = solve(&[w.clone()], &mk(0.0)).unwrap();
+    let r2 = solve(std::slice::from_ref(&w), &mk(2.0)).unwrap();
+    let r4 = solve(std::slice::from_ref(&w), &mk(4.0)).unwrap();
+    let r0 = solve(std::slice::from_ref(&w), &mk(0.0)).unwrap();
     assert!(((r4.cl - r0.cl) - 2.0 * (r2.cl - r0.cl)).abs() < 1e-3 * r4.cl.abs());
     assert!(r2.cl > 0.0 && r2.cdi > 0.0 && r2.span_efficiency > 0.8 && r2.span_efficiency < 1.05);
 }
@@ -111,7 +111,7 @@ fn tail_behind_cg_stabilises() {
         bref: 10.0,
         xref: [0.4, 0.0, 0.0],
     };
-    let wing_only = stability(&[w.clone()], &cond).unwrap();
+    let wing_only = stability(std::slice::from_ref(&w), &cond).unwrap();
     let with_tail = stability(&[w, t], &cond).unwrap();
     assert!(with_tail.x_np > wing_only.x_np);
     assert!(
@@ -138,4 +138,27 @@ fn grid_converges() {
     };
     let (c, f) = (mk(4, 12), mk(8, 28));
     assert!((c - f).abs() / f < 0.04);
+}
+
+#[test]
+fn wing_plus_tail_induced_drag_is_grid_stable() {
+    let cdi = |ns: usize| {
+        let mut w = Surface::trapezoid("w", 10.0, 1.2, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0);
+        let mut t = Surface::trapezoid("t", 3.5, 0.7, 0.5, 0.0, 0.0, 0.0, 4.5, 0.0);
+        w.n_span = ns;
+        t.n_span = ns / 2;
+        let cond = Condition {
+            alpha_deg: 2.0,
+            sref: w.area(),
+            cref: w.mac().0,
+            bref: 10.0,
+            xref: [0.4, 0.0, 0.0],
+        };
+        solve(&[w, t], &cond).unwrap().cdi
+    };
+    let (a, b, c) = (cdi(16), cdi(24), cdi(40));
+    assert!(
+        a > 0.0 && (a - c).abs() / c < 0.05 && (b - c).abs() / c < 0.05,
+        "{a} {b} {c}"
+    );
 }
