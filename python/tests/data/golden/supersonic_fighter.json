@@ -189,63 +189,94 @@
     2.2
    ],
    "mach_dd": 0.9,
+   "optimize": {
+    "terms": 10
+   },
    "ref_area": null,
    "section": [
     {
      "area": 0.0,
-     "station": 0.0
+     "min_body": 0.0,
+     "station": 0.0,
+     "wing": 0.0
     },
     {
      "area": 0.12,
-     "station": 1.0
+     "min_body": 0.0,
+     "station": 1.0,
+     "wing": 0.0
     },
     {
      "area": 0.45,
-     "station": 2.0
+     "min_body": 0.0,
+     "station": 2.0,
+     "wing": 0.0
     },
     {
      "area": 0.85,
-     "station": 3.0
+     "min_body": 0.3,
+     "station": 3.0,
+     "wing": 0.0
     },
     {
      "area": 1.2,
-     "station": 4.0
+     "min_body": 0.5,
+     "station": 4.0,
+     "wing": 0.0
     },
     {
      "area": 1.45,
-     "station": 5.0
+     "min_body": 0.6,
+     "station": 5.0,
+     "wing": 0.2
     },
     {
      "area": 1.8,
-     "station": 6.0
+     "min_body": 0.6,
+     "station": 6.0,
+     "wing": 0.45
     },
     {
      "area": 1.95,
-     "station": 7.0
+     "min_body": 0.6,
+     "station": 7.0,
+     "wing": 0.55
     },
     {
      "area": 1.85,
-     "station": 8.0
+     "min_body": 0.6,
+     "station": 8.0,
+     "wing": 0.5
     },
     {
      "area": 1.6,
-     "station": 9.0
+     "min_body": 0.5,
+     "station": 9.0,
+     "wing": 0.35
     },
     {
      "area": 1.45,
-     "station": 10.0
+     "min_body": 0.4,
+     "station": 10.0,
+     "wing": 0.2
     },
     {
      "area": 1.0,
-     "station": 11.0
+     "min_body": 0.0,
+     "station": 11.0,
+     "wing": 0.08
     },
     {
      "area": 0.6,
-     "station": 12.0
+     "min_body": 0.0,
+     "station": 12.0,
+     "wing": 0.0
     },
     {
      "area": 0.35,
-     "station": 13.0
+     "min_body": 0.0,
+     "station": 13.0,
+     "wing": 0.0
     }
    ],
    "sweep_le_deg": 45.0

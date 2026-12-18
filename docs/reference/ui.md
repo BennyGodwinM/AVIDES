@@ -9,7 +9,7 @@ The [tour](../getting-started/tour.md) explains the window; this page is the com
 | Menu button (top left) | Show or hide the sidebar |
 | **? Guide** (top right) | Open the in-app guide (search, topics, equations, **Quick tour**) |
 | Moon / sun icon | Switch dark and light theme (remembered) |
-| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Trade study, Sensitivity, Uncertainty, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
+| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Design studies, Trade study, Sensitivity, Uncertainty, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
 | Status bar | Messages and the solve time ("solved in 1.2 ms on 4 threads") |
 
 ## Appearance and navigation
@@ -81,7 +81,7 @@ Settings and presets live in `~/Library/Application Support/acd` on macOS. Set `
 
 ## Startup
 
-The first argument is either a project file (`acd-ui path/to/project.toml`) or selects the opening tab: `acd-ui overview|editor|diagram|surface|buildup|loads|pareto|sensitivity|mdo|requirements|tools|report`.
+The first argument is either a project file (`acd-ui path/to/project.toml`) or selects the opening tab: `acd-ui overview|editor|diagram|surface|buildup|loads|studies|pareto|sensitivity|mdo|requirements|tools|report`.
 
 | Environment variable | Effect |
 |---|---|
@@ -114,3 +114,16 @@ Shows the report-only flight loads and first-pass structures of the sized design
 | Subsystems | Fuel CG travel and tank volume margin (with a small CG-versus-burn plot), electrical peak in kVA, hydraulic peak in L/min and thermal heat load in kW. Shown when the project has a `[subsystems]` table. |
 
 With no `[loads]` table the tab shows an empty state with **Add a starter [loads] table**. The starter sets the category (`ga_normal` for propeller aircraft, `transport` otherwise) and a design cruise speed `vc_eas_ms` from the sized wing loading (FAR 23.335(a): 33 sqrt(W/S) kt, W/S in lb/ft2). It changes the open project only; save it to keep it. Everything is closed form and recomputed only when the tables or the design point change. Help topics: `loads.vn`, `loads.structures`, `loads.subsystems`.
+
+## Design studies tab
+
+Shows the four report-only studies that have no effect on the sizing, with the same numbers as the `acd run` output and the HTML report.
+
+| Card | What it shows |
+|---|---|
+| Carrier and austere-field operations | Launch, landing and ground-roll rows (catapult launch airspeed and margin, approach and engaging speed, sink rate, deck run, field roll, flotation) and the design checks. Needs `[carrier]` and a feasible design point. |
+| Infrared signature | Plume, tailpipe and skin intensity per band, detection range with and without atmosphere, a stacked intensity bar chart and the checks. Needs `[ir_signature]`. |
+| Concept down-select | The top ranked concepts with weighted score, the AHP criterion weights and the consistency ratio. Needs `[concepts]`. |
+| Requirements derivation (QFD) | Characteristics ranked by relative importance (bars) and the roof conflicts. Needs `[qfd]`. |
+
+Each card with no table shows what the study does and an **Add starter table** button; the starter copies the values of `examples/carrier_trainer.toml`, `ir_signature_fighter.toml`, `concepts_light.toml` or `qfd_light.toml` (many are PLACEHOLDERs, which the report notes say). **Remove section** deletes the table again. Both change the open project only; save it to keep the change. Help topics: `studies.overview`, `studies.carrier`, `studies.ir`, `studies.concepts`, `studies.qfd`.

@@ -1,0 +1,9 @@
+[package]
+name = "acd-vlm"
+description = "Native vortex-lattice solver for design-level lift, induced drag, neutral point and static margin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+thiserror.workspace = true

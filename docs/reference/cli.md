@@ -368,6 +368,15 @@ $ acd airfoil design examples/airfoil/trainer_root.toml --out out
 
 Airfoil sections: NACA 4- and 5-digit and CST coordinates (`.dat`), a first-pass screening estimate of lift slope, zero-lift angle, `cm_ac`, `cd0` and `cl_max`, and a constrained design over CST parameters. This is not a project section; it reads flags or a small design TOML. See [Airfoil sections and constrained design](../airfoil.md).
 
+(cli-acd-vlm)=
+### `acd vlm`
+
+```console
+$ acd vlm --span 10 --root-chord 1.2 --taper 0.6 --tail-span 3.5 --tail-x 4.5 --xcg 0.5
+```
+
+Native vortex-lattice screening of a wing and optional tail: lift slope, induced drag, span efficiency, neutral point and static margin. See [Vortex-lattice screening](../vlm.md).
+
 ## `acd-mdo`
 
 ```{literalinclude} /_generated/cli/acd-mdo-help.txt

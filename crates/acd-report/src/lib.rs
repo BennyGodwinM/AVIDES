@@ -432,6 +432,69 @@ pub fn supersonic_csv(r: &ReportInput) -> Option<String> {
             ),
         );
     }
+    if let Some(o) = &g.optimization {
+        row(
+            "optimization",
+            "(D/q) baseline fit",
+            o.dq_baseline,
+            "m2",
+            "von Karman slender-body, Mach 1",
+        );
+        row(
+            "optimization",
+            "(D/q) optimized",
+            o.dq_optimized,
+            "m2",
+            "wing fixed, volume kept",
+        );
+        row(
+            "optimization",
+            "(D/q) same-volume Sears-Haack",
+            o.dq_ideal,
+            "m2",
+            "lower bound",
+        );
+        row(
+            "optimization",
+            "drag reduction",
+            o.reduction,
+            "",
+            "fraction",
+        );
+        row(
+            "optimization",
+            "E_WD equivalent baseline",
+            o.ewd_baseline,
+            "",
+            "against Eq. 12.44",
+        );
+        row(
+            "optimization",
+            "E_WD equivalent optimized",
+            o.ewd_optimized,
+            "",
+            "against Eq. 12.44",
+        );
+        row(
+            "optimization",
+            "fit residual",
+            o.fit_residual,
+            "",
+            "RMS, fraction of A_max",
+        );
+        for st in &o.rows {
+            row(
+                "optimized_area",
+                &format!("station {:.3} m", st.station),
+                st.body_optimized,
+                "m2",
+                &format!(
+                    "body now {:.4}, wing {:.4}, total optimized {:.4} m2",
+                    st.body, st.wing, st.total_optimized
+                ),
+            );
+        }
+    }
     for m in &g.mach_table {
         let n = format!("Mach {:.3}", m.mach);
         row("cd_wave", &n, m.cd_wave, "", &m.regime);

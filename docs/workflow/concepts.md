@@ -13,3 +13,5 @@ Add a `[concepts]` table (see [project file](../reference/project-file.md)) and 
 Every score and comparison is your judgement; the numbers in the example are PLACEHOLDERS. Option scores add up, so interactions need an incompatible pair or a merged function. Saaty's random index table is not in the project books; check it against the original. The concepts are not sized: use the ranking to choose which few configurations to take into sizing.
 
 Example: `examples/concepts_light.toml`. Output: `concepts.csv` with every ranked concept, its options, ratings, Pugh counts and weighted totals; the HTML report shows the top 25.
+
+In the desktop and web app the **Design studies** tab (`acd-ui studies`) shows this report and adds a starter `[concepts]` table with one click; see [the UI reference](../reference/ui.md#design-studies-tab).
