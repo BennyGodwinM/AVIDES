@@ -47,6 +47,7 @@ pub const AREAS: &[(&str, &str)] = &[
     ("Reading the views", "overview"),
     ("Vertical lift", "vtol"),
     ("Reading the views", "loads"),
+    ("Reading the views", "studies"),
     ("Constraints", "constraint"),
     ("Aerodynamics", "aero"),
     ("Propulsion", "propulsion"),
@@ -1838,6 +1839,62 @@ pub const TOPICS: &[Topic] = &[
         source: "docs/workflow/cloud-sync.md and docs/development/cloud-sync.md.",
         related: &["guide.workflow"],
         doc: "workflow/cloud-sync.md",
+        ..E
+    },
+    // ---- Design studies --------------------------------------------------------------
+    Topic {
+        key: "studies.overview",
+        title: "Design studies tab",
+        summary: "Four report-only studies in one place: carrier operations, infrared signature, concept down-select and QFD.",
+        effect: "Each card shows the key results of its table, or an explanation and an Add starter table button when the table is absent. The starter copies the values of the matching examples file into the open project. Remove section deletes the table again. Nothing here changes the sizing.",
+        pitfalls: "Starter values are mostly PLACEHOLDERs; replace them with your own data. Changes affect the open project only; save it to keep them.",
+        source: "docs/reference/ui.md, Design studies tab.",
+        related: &["studies.carrier", "studies.ir", "studies.concepts", "studies.qfd"],
+        doc: "reference/ui.md",
+        ..E
+    },
+    Topic {
+        key: "studies.carrier",
+        title: "Carrier and austere-field operations",
+        summary: "Catapult launch, arrested landing and ground roll at the sized takeoff mass.",
+        effect: "Launch rows give the stall, required launch and liftoff speed, the catapult launch airspeed with its margin over stall and the end speed needed at the wind over deck. Landing rows give the approach and engaging speed, sink rate and the vertical energy with the stroke rule. Ground roll rows give the deck-run and unprepared-surface distances and the tire flotation check. Design checks are listed with their limits.",
+        pitfalls: "Catapult end speed, the arresting-gear limit chart (Raymer Figs. 5.5 and 5.6), glideslope, landing mass fraction and the CBR pressure factor are PLACEHOLDERs unless you replace them. Ground roll uses one averaged thrust and no thrust reversal.",
+        source: "Raymer ch. 5 as implemented in acd-core carrier.rs.",
+        related: &["studies.overview"],
+        doc: "workflow/carrier.md",
+        ..E
+    },
+    Topic {
+        key: "studies.ir",
+        title: "Infrared signature",
+        summary: "Band intensity of plume, tailpipe and skin, and the range at which a detector sees it.",
+        effect: "The table gives watts per steradian from each source in each detector band and the detection range with and without atmospheric extinction. The bar chart stacks plume, tailpipe and skin per band. Checks warn when a band is detected from farther than max_detection_range_km.",
+        pitfalls: "A first look only: grey-body sources, one aspect angle, a single extinction coefficient per band and no sky or ground radiance model. Emissivities, temperature fractions and extinction are PLACEHOLDERs; the plume is not grey in the 3 to 5 um band.",
+        source: "docs/workflow/ir-signature.md and acd-core ir_signature.rs.",
+        related: &["studies.overview"],
+        doc: "workflow/ir-signature.md",
+        ..E
+    },
+    Topic {
+        key: "studies.concepts",
+        title: "Concept down-select",
+        summary: "Morphological matrix, Pugh scoring against a datum and AHP criterion weights, ranked.",
+        effect: "The ranking table lists the best concepts with their weighted score and the count of criteria better, worse and equal to the datum. Criterion weights come from the pairwise comparisons; a consistency ratio above 0.10 means the comparisons contradict each other and should be revisited.",
+        pitfalls: "Option scores are your judgments (-2 to 2), not computed. The list is capped at max_concepts and the notes say when the datum was added outside the cap.",
+        source: "Ullman, The Mechanical Design Process, and Saaty AHP as implemented in acd-core concepts.rs.",
+        related: &["studies.overview"],
+        doc: "workflow/concepts.md",
+        ..E
+    },
+    Topic {
+        key: "studies.qfd",
+        title: "Requirements derivation (QFD)",
+        summary: "House of quality: needs, characteristics and their relationships, ranked by relative importance.",
+        effect: "Characteristics are ranked by absolute importance, the sum over needs of need weight times the 0, 1, 3 or 9 relationship; the bar shows each share of the total. Negative roof correlations are listed as trade-off conflicts.",
+        pitfalls: "Need weights, relationships and targets are your judgments; the starter values are PLACEHOLDERs. The roof scale is a convention, not a book value, and the maps-to text is a label that is not checked.",
+        source: "Ullman, The Mechanical Design Process, Ch. 6, as implemented in acd-core qfd.rs.",
+        related: &["studies.overview"],
+        doc: "workflow/qfd.md",
         ..E
     },
     // ---- Loads and structures --------------------------------------------------------
