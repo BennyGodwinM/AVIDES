@@ -238,6 +238,24 @@ pub(crate) fn with_note(mut v: serde_json::Value, note: Option<String>) -> serde
     v
 }
 
+/// `[supersonic] feed_constraints`: the project with the wave drag baked into the constraints'
+/// `cdr` (frozen at the baseline design's wing area), so both engines see it without a model of
+/// their own, and the note to attach to the result as `supersonic_feed`.
+pub(crate) fn baked_feed(project: &Project) -> Option<(Project, String)> {
+    acd_core::bake_supersonic_feed(project)
+}
+
+pub(crate) fn tag_feed(mut v: serde_json::Value, note: Option<String>) -> serde_json::Value {
+    if let (Some(n), Some(o)) = (note, v.as_object_mut()) {
+        if let Some(t) = o.get("summary_text").and_then(|t| t.as_str()) {
+            let t = format!("{t}\n  {n} (frozen at the baseline wing area)");
+            o.insert("summary_text".into(), t.into());
+        }
+        o.insert("supersonic_feed".into(), n.into());
+    }
+    v
+}
+
 /// Run the OpenMDAO engine (or the native one, see [`choose_engine`]). `reference` is the Rust solution, used for a parity check.
 pub fn run(
     project: &Project,
@@ -247,6 +265,9 @@ pub fn run(
     units: Option<&str>,
     cfg: &EngineConfig,
 ) -> Result<serde_json::Value, MdoError> {
+    let baked = baked_feed(project);
+    let feed_note = baked.as_ref().map(|b| b.1.clone());
+    let project = baked.as_ref().map_or(project, |b| &b.0);
     let mut options = options;
     let (native, note) = choose_engine(project, &mut options)?;
     if native {
@@ -258,9 +279,10 @@ pub fn run(
                 .map_err(|e| MdoError::Output(format!("could not write {}: {e}", dir.display())))?;
             result["written"] = serde_json::json!(names);
         }
-        return Ok(result);
+        return Ok(tag_feed(result, feed_note));
     }
-    run_python(project, options, reference, out, units, cfg).map(|v| with_note(v, note))
+    run_python(project, options, reference, out, units, cfg)
+        .map(|v| tag_feed(with_note(v, note), feed_note))
 }
 
 /// Display units of a native run: the `units` argument, else the project's own setting.
