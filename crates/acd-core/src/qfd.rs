@@ -37,8 +37,8 @@
 
 use serde::{Deserialize, Serialize};
 
-const MAX_NEEDS: usize = 40;
-const MAX_CHARACTERISTICS: usize = 40;
+pub const MAX_NEEDS: usize = 40;
+pub const MAX_CHARACTERISTICS: usize = 40;
 const EPS: f64 = 1e-12;
 
 /// Direction in which a characteristic should move to satisfy the needs.

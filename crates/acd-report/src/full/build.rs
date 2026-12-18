@@ -1832,7 +1832,168 @@ fn aerodynamics(c: &Cx) -> Section {
     } else {
         sec.hook("CFD polars, VSPAERO/AVL derivatives and XFOIL section data appear here when the corresponding analysis tools have been run on the project.");
     }
+    if let Some(g) = &c.s.supersonic {
+        sec.sub(supersonic_section(g));
+    }
     sec
+}
+
+/// Supersonic wave drag, area rule and the area-rule optimization (`[supersonic]`).
+fn supersonic_section(r: &acd_core::supersonic::SupersonicReport) -> Section {
+    let mut s = Section::new("Supersonic wave drag and area rule");
+    s.p("Wave drag follows Raymer's Sears-Haack based estimate (Eqs. 12.41 to 12.45) with the transonic rise sketched from his rule-of-thumb anchors (Fig. 12.32). The area-rule check compares the cross-section distribution with a Sears-Haack body of the same length and volume.");
+    s.eq(
+        "(D/q)_{SH} = \\frac{9\\pi}{2}\\left(\\frac{A_{max}}{l}\\right)^2",
+        "(D/q)SH = (9 pi / 2) (Amax / l)^2",
+    );
+    s.table(
+        "Supersonic summary",
+        &["Item", "Value"],
+        r.rows()
+            .into_iter()
+            .filter(|(k, _)| !k.starts_with("Mach "))
+            .map(|(k, v)| vec![k, v])
+            .collect(),
+        "",
+    );
+    s.table(
+        "Drag against Mach",
+        &[
+            "Mach",
+            "Regime",
+            "CD wave",
+            "CD0",
+            "CD wave, ideal Sears-Haack",
+        ],
+        r.mach_table
+            .iter()
+            .map(|m| {
+                vec![
+                    g(m.mach),
+                    m.regime.clone(),
+                    format!("{:.4}", m.cd_wave),
+                    format!("{:.4}", m.cd0),
+                    format!("{:.4}", m.cd_wave_ideal),
+                ]
+            })
+            .collect(),
+        "",
+    );
+    s.fig(Figure {
+        caption: "Wave drag coefficient against Mach".into(),
+        x_label: "Mach".into(),
+        y_label: "CD wave".into(),
+        series: vec![
+            Series {
+                name: "Design".into(),
+                pts: r.mach_table.iter().map(|m| (m.mach, m.cd_wave)).collect(),
+                marker: false,
+            },
+            Series {
+                name: "Sears-Haack, same volume".into(),
+                pts: r
+                    .mach_table
+                    .iter()
+                    .map(|m| (m.mach, m.cd_wave_ideal))
+                    .collect(),
+                marker: false,
+            },
+        ],
+        note: String::new(),
+    });
+    s.fig(Figure {
+        caption: "Cross-section area distribution".into(),
+        x_label: "Station (m)".into(),
+        y_label: "Area (m2)".into(),
+        series: {
+            let mut v = vec![
+                Series {
+                    name: "Design".into(),
+                    pts: r.stations.iter().map(|t| (t.station, t.area)).collect(),
+                    marker: false,
+                },
+                Series {
+                    name: "Sears-Haack, same volume".into(),
+                    pts: r
+                        .stations
+                        .iter()
+                        .map(|t| (t.station, t.ideal_area))
+                        .collect(),
+                    marker: false,
+                },
+            ];
+            if let Some(o) = &r.optimization {
+                v.push(Series {
+                    name: "Area-rule optimized".into(),
+                    pts: o
+                        .rows
+                        .iter()
+                        .map(|t| (t.station, t.total_optimized))
+                        .collect(),
+                    marker: false,
+                });
+            }
+            v
+        },
+        note: String::new(),
+    });
+    if let Some(o) = &r.optimization {
+        s.p(format!(
+            "Area-rule optimization (von Karman slender-body wave drag at Mach 1, {} Fourier terms): the body is reshaped at fixed wing, volume and length. (D/q) falls from {:.4} to {:.4} m2 ({:.0} %) against {:.4} m2 for the same-volume Sears-Haack body, the lower bound; the equivalent E_WD goes from {:.2} to {:.2}. The Fourier fit of the table has an RMS error of {:.1} % of the maximum area.",
+            o.terms,
+            o.dq_baseline,
+            o.dq_optimized,
+            100.0 * o.reduction,
+            o.dq_ideal,
+            o.ewd_baseline,
+            o.ewd_optimized,
+            100.0 * o.fit_residual
+        ));
+        s.table(
+            "Optimized body area distribution",
+            &[
+                "Station (m)",
+                "Wing (m2)",
+                "Body now (m2)",
+                "Body optimized (m2)",
+                "Total optimized (m2)",
+            ],
+            o.rows
+                .iter()
+                .map(|t| {
+                    vec![
+                        g(t.station),
+                        g(t.wing),
+                        g(t.body),
+                        g(t.body_optimized),
+                        g(t.total_optimized),
+                    ]
+                })
+                .collect(),
+            "",
+        );
+    }
+    s.table(
+        "Supersonic checks",
+        &["Check", "Value", "Expected range", "Result", "Note"],
+        r.checks
+            .iter()
+            .map(|k| {
+                vec![
+                    k.name.clone(),
+                    g(k.value),
+                    k.range_text(),
+                    k.status_text().into(),
+                    k.note.clone(),
+                ]
+            })
+            .collect(),
+        "",
+    );
+    if !r.notes.is_empty() {
+        s.list(r.notes.clone());
+    }
+    s
 }
 
 // ---------------------------------------------------------------- 9 propulsion
