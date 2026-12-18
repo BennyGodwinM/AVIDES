@@ -16,6 +16,7 @@ mod trade_cmd;
 mod trades_cmd;
 mod uncertainty_cmd;
 mod versions_cmd;
+mod vlm_cmd;
 mod vtol_bemt;
 use clap::{Parser, Subcommand, ValueEnum};
 use std::{fs, path::PathBuf, process::ExitCode};
@@ -323,6 +324,8 @@ enum Cmd {
     Tools(tools_cmd::ToolsArgs),
     /// Airfoil sections: NACA 4/5-digit and CST coordinates, screening aerodynamics, constrained design (generate, analyse, design).
     Airfoil(airfoil_cmd::AirfoilArgs),
+    /// Native vortex-lattice screening of a wing and tail: lift slope, induced drag, neutral point, static margin.
+    Vlm(vlm_cmd::VlmArgs),
     /// Propeller design (Adkins-Liebeck), BEMT analysis, efficiency map and noise from a prop.toml.
     Prop(prop_cmd::PropArgs),
     /// Run XFOIL at several Reynolds numbers and write the polar files a prop.toml `[airfoil] polar_files` reads.
@@ -914,6 +917,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Diff(a) => versions_cmd::run_diff(a),
         Cmd::Sync(a) => sync_cmd::run(a),
         Cmd::Airfoil(a) => airfoil_cmd::run(a),
+        Cmd::Vlm(a) => vlm_cmd::run(a),
         Cmd::Prop(a) => prop_cmd::run(a),
         Cmd::PropPolars(a) => prop_cmd::run_polars(a),
         Cmd::Import {
@@ -1429,9 +1433,15 @@ fn run(cli: Cli) -> Result<(), String> {
             if let Some(perf) = &s.performance {
                 if let Some(pr) = &perf.payload_range {
                     println!(
-                        "\nPayload-range (Breguet cruise at {:.1} km, {:.0} m/s; tank capacity is a placeholder)",
+                        "\nPayload-range (Breguet cruise at {:.1} km, {:.0} m/s; {})",
                         pr.altitude_m / 1000.0,
-                        pr.speed_ms
+                        pr.speed_ms,
+                        if pr.tank_is_placeholder {
+                            "tank capacity is a placeholder, set [performance] tank_capacity"
+                                .to_string()
+                        } else {
+                            format!("tank capacity {:.0} kg", pr.tank_kg)
+                        }
                     );
                     for l in pr.lines() {
                         println!("  {l}");

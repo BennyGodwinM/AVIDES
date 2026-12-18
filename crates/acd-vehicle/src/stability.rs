@@ -157,6 +157,15 @@ pub struct StabilityInputs {
     pub tail_control_span: f64,
     /// Taper ratio of the horizontal and vertical tails (control surface areas).
     pub tail_taper: f64,
+    /// Engine-out rudder check (Raymer Sec. 16.5): thrust of the failed engine (N); 0 skips the check.
+    pub engine_out_thrust_n: f64,
+    /// Lateral distance of the failed engine from the centreline (m).
+    pub engine_out_arm_m: f64,
+    /// Windmilling drag of the failed engine as a fraction of its thrust. PLACEHOLDER: 0.1 is an
+    /// engineering guess for a feathered or windmilling propeller or a jet, not a book value.
+    pub engine_out_drag_frac: f64,
+    /// Speed of the check (m/s, true airspeed at sea level); Raymer: 1.1 times the stall speed.
+    pub engine_out_speed_ms: f64,
 }
 
 impl Default for StabilityInputs {
@@ -187,6 +196,10 @@ impl Default for StabilityInputs {
             rudder_chord_ratio: 0.0,
             tail_control_span: 0.9,
             tail_taper: 0.5,
+            engine_out_thrust_n: 0.0,
+            engine_out_arm_m: 0.0,
+            engine_out_drag_frac: 0.1,
+            engine_out_speed_ms: 0.0,
         }
     }
 }
@@ -218,7 +231,13 @@ impl StabilityInputs {
             && self.tail_control_span > 0.0
             && self.tail_control_span <= 1.0
             && self.tail_taper > 0.0
-            && self.tail_taper <= 1.0;
+            && self.tail_taper <= 1.0
+            && self.engine_out_thrust_n >= 0.0
+            && self.engine_out_arm_m >= 0.0
+            && (0.0..=1.0).contains(&self.engine_out_drag_frac)
+            && self.engine_out_speed_ms >= 0.0
+            && (self.engine_out_thrust_n == 0.0
+                || (self.engine_out_arm_m > 0.0 && self.engine_out_speed_ms > 0.0));
         if ok {
             Ok(())
         } else {
@@ -306,6 +325,10 @@ pub struct StabilityReport {
     pub helix_angle: f64,
     /// Rudder deflection (deg) that balances `Cn_beta` at the 11.5 deg crosswind sideslip.
     pub rudder_crosswind_deg: f64,
+    /// Rudder deflection (deg) that holds zero sideslip with one engine out (Raymer Sec. 16.5);
+    /// `None` when the engine-out inputs are not given.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rudder_engine_out_deg: Option<f64>,
     pub checks: Vec<Check>,
     pub notes: Vec<String>,
 }
@@ -314,7 +337,7 @@ impl StabilityReport {
     /// (label, value text) rows for tables in every report format.
     pub fn rows(&self) -> Vec<(String, String)> {
         let pc = |x: f64| format!("{:.1} % MAC", 100.0 * x);
-        vec![
+        let mut rows = vec![
             (
                 "Horizontal tail area".into(),
                 format!("{:.2} m2 (Vh {:.2})", self.htail_area, self.htail_volume),
@@ -374,7 +397,11 @@ impl StabilityReport {
                 "Rudder for 11.5 deg sideslip".into(),
                 format!("{:.1} deg", self.rudder_crosswind_deg),
             ),
-        ]
+        ];
+        if let Some(d) = self.rudder_engine_out_deg {
+            rows.push(("Rudder for engine out".into(), format!("{:.1} deg", d)));
+        }
+        rows
     }
 }
 
@@ -572,6 +599,16 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
     let cn_dr = cn_v * flap_effectiveness(cr_ratio) * inp.tail_control_span;
     let rudder_cw = (cn_beta * 11.5_f64.to_radians() / cn_dr).to_degrees();
 
+    // Engine out at zero sideslip: rudder yaw moment balances (T + D_windmill) y_e, with
+    // N = Cn_dr delta_r q S b (Raymer Sec. 16.5, Eq. 16.35/16.38 at beta = 0). Sea-level density.
+    let rudder_eo = if inp.engine_out_thrust_n > 0.0 {
+        let q = 0.5 * 1.225 * inp.engine_out_speed_ms * inp.engine_out_speed_ms;
+        let n = inp.engine_out_thrust_n * (1.0 + inp.engine_out_drag_frac) * inp.engine_out_arm_m;
+        Some((n / (q * s * b * cn_dr)).to_degrees())
+    } else {
+        None
+    };
+
     let mut checks = vec![];
     checks.push(band(
         "Horizontal tail volume coefficient",
@@ -686,10 +723,24 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
     }
     checks.push(c);
 
+    if let Some(d) = rudder_eo {
+        let mut c = band(
+            "Rudder for engine out (deg)",
+            d,
+            None,
+            Some(20.0),
+            "Raymer Sec. 16.5: zero sideslip at 1.1 stall speed with one engine out at the aft CG, no more than 20 deg of rudder. Windmilling drag fraction and Cn_dr effectiveness are placeholders; propwash is ignored",
+        );
+        if !d.is_finite() || d < 0.0 {
+            c.status = Status::Fail;
+        }
+        checks.push(c);
+    }
+
     let notes = vec![
         "Power-off, rigid, subsonic estimate. Propeller and inlet normal forces, flaps, ground effect and fuselage shape corrections are not included; apply a static margin allowance (Raymer: about 1 to 3 % for jets, 2 % per MAC of propeller ahead of the CG)."
             .to_string(),
-        "Control surfaces are sized from handbook ratios and a strip-integral aileron effectiveness (rigid, no sweep, adverse yaw or reversal). Engine-out rudder, rotation elevator and the military roll-time requirements are not evaluated; final sizing needs dynamic analysis (Raymer Sec. 6.6).".to_string(),
+        "Control surfaces are sized from handbook ratios and a strip-integral aileron effectiveness (rigid, no sweep, adverse yaw or reversal). Rotation elevator and the military roll-time requirements are not evaluated (engine-out rudder only when `engine_out_*` is given); final sizing needs dynamic analysis (Raymer Sec. 6.6).".to_string(),
         "Dihedral-only Cl_beta and a Munk fuselage term are estimates; run the AVL tool for a vortex-lattice check of the same geometry.".to_string(),
     ];
     Ok(StabilityReport {
@@ -722,6 +773,7 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
         cl_p,
         helix_angle: helix,
         rudder_crosswind_deg: rudder_cw,
+        rudder_engine_out_deg: rudder_eo,
         checks,
         notes,
     })
@@ -973,6 +1025,40 @@ mod tests {
         )
         .unwrap();
         assert!((fighter.elevator_chord_ratio - 0.30).abs() < 1e-12);
+    }
+
+    #[test]
+    fn engine_out_rudder_scales_with_thrust_and_arm() {
+        let base = StabilityInputs {
+            engine_out_thrust_n: 2000.0,
+            engine_out_arm_m: 1.8,
+            engine_out_speed_ms: 40.0,
+            ..StabilityInputs::default()
+        };
+        let a = analyse(&base, 16.0).unwrap().rudder_engine_out_deg.unwrap();
+        let b = analyse(
+            &StabilityInputs {
+                engine_out_thrust_n: 4000.0,
+                ..base.clone()
+            },
+            16.0,
+        )
+        .unwrap()
+        .rudder_engine_out_deg
+        .unwrap();
+        assert!(a > 0.0 && (b / a - 2.0).abs() < 1e-9, "{a} {b}");
+        assert!(analyse(&StabilityInputs::default(), 16.0)
+            .unwrap()
+            .rudder_engine_out_deg
+            .is_none());
+        assert!(analyse(
+            &StabilityInputs {
+                engine_out_thrust_n: 100.0,
+                ..StabilityInputs::default()
+            },
+            16.0
+        )
+        .is_err());
     }
 
     #[test]

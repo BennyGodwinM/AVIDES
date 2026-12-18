@@ -145,7 +145,14 @@ cd_misc = 0.0005              # PLACEHOLDER
 cd_leaks_protuberances = 0.0006 # PLACEHOLDER
 mach = [0.8, 0.9, 1.0, 1.05, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2]
 
+# Area-rule optimization (report only): reshape the body area at fixed wing area, volume and
+# length to minimize the slender-body wave drag (von Karman integral, Fourier terms).
+[supersonic.optimize]
+terms = 10
+
 # Total cross-section area (fuselage, wing, tails, nacelles) at each station, nose to tail.
+# `wing` is the part that stays fixed (wing, tails, nacelles); `min_body` the smallest body area
+# the optimizer may leave (cockpit, duct, engine, fuel). Both PLACEHOLDERS.
 # PLACEHOLDER values (m, m2): a fuselage with a wing bump at stations 6 to 9.
 [[supersonic.section]]
 station = "0 m"
@@ -159,30 +166,45 @@ area = "0.45 m2"
 [[supersonic.section]]
 station = "3 m"
 area = "0.85 m2"
+min_body = "0.3 m2"
 [[supersonic.section]]
 station = "4 m"
 area = "1.2 m2"
+min_body = "0.5 m2"
 [[supersonic.section]]
 station = "5 m"
 area = "1.45 m2"
+wing = "0.2 m2"
+min_body = "0.6 m2"
 [[supersonic.section]]
 station = "6 m"
 area = "1.8 m2"
+wing = "0.45 m2"
+min_body = "0.6 m2"
 [[supersonic.section]]
 station = "7 m"
 area = "1.95 m2"
+wing = "0.55 m2"
+min_body = "0.6 m2"
 [[supersonic.section]]
 station = "8 m"
 area = "1.85 m2"
+wing = "0.5 m2"
+min_body = "0.6 m2"
 [[supersonic.section]]
 station = "9 m"
 area = "1.6 m2"
+wing = "0.35 m2"
+min_body = "0.5 m2"
 [[supersonic.section]]
 station = "10 m"
 area = "1.45 m2"
+wing = "0.2 m2"
+min_body = "0.4 m2"
 [[supersonic.section]]
 station = "11 m"
 area = "1.0 m2"
+wing = "0.08 m2"
 [[supersonic.section]]
 station = "12 m"
 area = "0.6 m2"

@@ -10,6 +10,12 @@ Add a `[supersonic]` table (see [project file](../reference/project-file.md)) an
 4. **Mach drag-rise table**: wave drag coefficient and CD0 against Mach. The points follow Raymer Fig. 12.32: Eq. 12.45 at Mach 1.2, the same at 1.05, half of it at Mach 1.0, a rise of 0.002 at the drag-divergence Mach `mach_dd`, and the start of the rise 0.08 below it. The curve between those anchors is a simple fairing (placeholder shape). The ideal Sears-Haack body of the same volume is listed alongside.
 5. **CD0 buildup** (Eq. 12.41): CD0 = sum(Cf Swet)/Sref + CD_misc + CD_L&P + CD_wave, with no form or interference factors (the pressure drags are in the wave drag). The first three terms are inputs.
 
+## Area-rule optimization
+
+Add `[supersonic.optimize]` and mark in each section row how much of the area is `wing` (wing, tails, nacelles: fixed) and the smallest `min_body` area the body may take (cockpit, duct, engine, fuel). AVIDES then reshapes the body area, at the same length, the same total volume and the same wing, to minimize the zero-lift wave drag, and prints the baseline and optimized `(D/q)`, the same-volume Sears-Haack value (the lower bound), the equivalent `E_WD` of each (paste it into `ewd`), and the optimized body area per station (the coke-bottle).
+
+The drag is the slender-body (von Karman) integral `D/q = -(1/2 pi) Int Int S''(x) S''(xi) ln|x - xi| dx dxi` of the Fourier-fitted area `S(t) = sum A_n sin(n t)`, `x = (l/2)(1 - cos t)`, evaluated exactly as a quadratic form in the `A_n`; the optimum is a small quadratic program with the volume, closed nose and tail and the `min_body` limits as constraints. Validation: the Sears-Haack body gives Raymer's Eq. 12.44 exactly; the form was also checked against a direct numerical double integral (unit tests in `crates/acd-vehicle/src/wavedrag.rs`). The fit residual is reported; a blunt base (area not zero at the tail) is smoothed by the fit.
+
 ## Limits
 
 Placeholders are marked: `ewd`, `mach_dd`, the friction and miscellaneous terms and the geometry of the example. `mach_dd` comes from Raymer Eq. 12.46 and Figs. 12.29 and 12.30, which are not digitised here. One normal-cut area table is the Mach 1 view; at higher Mach the cuts are Mach planes at different roll angles and the Harris wave drag code averages them (Raymer Fig. 12.28). Linear theory is not valid transonically, so the Mach 0.8 to 1.2 range is a rule-of-thumb sketch. Wave drag due to lift, base drag and inlet spillage are not modelled, and the constraint diagram and the MDO do not use this section yet.

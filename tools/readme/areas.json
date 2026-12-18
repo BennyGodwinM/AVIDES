@@ -21,13 +21,13 @@
   },
   {
     "area": "Native Rust optimizer",
-    "status": "in progress",
-    "notes": "first version merged; wiring into the app and browser"
+    "status": "done",
+    "notes": "selectable next to OpenMDAO in the app and the only optimizer in the browser; DOE, parametric, geometry and cost runs"
   },
   {
     "area": "External tools: SU2, AVL, XFOIL, OpenVSP",
     "status": "in progress",
-    "notes": "OpenVSP script and SU2 solver half not yet run end to end"
+    "notes": "optional tools are detected and run (SU2, OpenFOAM, TiGL, CadQuery, CCBlade, RCAIDE, Aviary and others); per-tool maturity is on the tools status page"
   },
   {
     "area": "Stability and loads",
@@ -47,12 +47,12 @@
   {
     "area": "Design through to the outer mold line",
     "status": "in progress",
-    "notes": "3-view SVG, OpenVSP script and more layouts merged; STEP/IGES export and guided mode next"
+    "notes": "3-view, STEP/IGES, CPACS, .vsp3 and STL export and the landing-gear check merged; guided mode next"
   },
   {
     "area": "Aircraft database and uncertainty analysis",
     "status": "in progress",
-    "notes": ""
+    "notes": "about 1,900 aircraft and fleet comparison; uncertainty sheet in the Excel report"
   },
   {
     "area": "Compliance matrix, in-app learning",
@@ -76,8 +76,8 @@
   },
   {
     "area": "Browser version",
-    "status": "in progress",
-    "notes": "part of v1.0; native parametric and Pareto studies run in the browser engine"
+    "status": "done",
+    "notes": "live at https://bennygodwinm.github.io/AVIDES/app/ with the native optimizer, reports, sync and version snapshots; OpenMDAO and external tools need the desktop app"
   },
   {
     "area": "iPad app",
@@ -87,11 +87,11 @@
   {
     "area": "User guide, README and roadmap",
     "status": "in progress",
-    "notes": "kept current automatically; Docs gate on every PR"
+    "notes": "refreshed in a docs pass every 12 hours; Docs gate on every PR"
   },
   {
     "area": "Aeroelastics, ML surrogates, cloud sync",
-    "status": "planned",
-    "notes": "queued after the current scope"
+    "status": "in progress",
+    "notes": "cloud sync (CLI, desktop, browser, optional encryption) and `acd surrogate` merged; aeroelastics is a first look only"
   }
 ]

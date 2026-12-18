@@ -653,6 +653,7 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
             aero,
             &p.propulsion,
             d,
+            p.performance.as_ref(),
             &mut notes,
         )
     });

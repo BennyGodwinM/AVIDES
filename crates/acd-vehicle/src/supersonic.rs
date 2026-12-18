@@ -72,18 +72,72 @@ const CD_RISE_AT_MDD: f64 = 0.002;
 const MDD_MINUS_MCR: f64 = 0.08;
 
 /// One point of the cross-section distribution.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Section {
     /// Station from the nose (any datum, increasing aft).
     pub station: Length,
     /// Total cross-sectional area at that station (Mach 1 normal cut), wing and body together.
     pub area: Qty<AREA>,
+    /// Part of `area` that is wing, tails and nacelles and stays fixed in the area-rule
+    /// optimization. Default 0.
+    #[serde(default)]
+    pub wing: Qty<AREA>,
+    /// Smallest body area (total less wing) the optimization may leave at this station (cockpit,
+    /// inlet duct, engine, fuel). Default 0.
+    #[serde(default)]
+    pub min_body: Qty<AREA>,
+}
+
+/// `[supersonic.optimize]`: area-rule optimization of the body area distribution.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct OptimizeInputs {
+    /// Fourier terms of the area distribution (4 to 24).
+    pub terms: usize,
+}
+
+impl Default for OptimizeInputs {
+    fn default() -> Self {
+        OptimizeInputs {
+            terms: crate::wavedrag::DEFAULT_TERMS,
+        }
+    }
+}
+
+/// Result of the area-rule optimization (von Karman slender-body wave drag at Mach 1).
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct OptimizationReport {
+    pub terms: usize,
+    /// RMS error of the Fourier fit to the table, fraction of the maximum area.
+    pub fit_residual: f64,
+    /// Wave drag `D/q` of the fitted table and of the optimized body, m2.
+    pub dq_baseline: f64,
+    pub dq_optimized: f64,
+    /// Sears-Haack `D/q` of the same length and total volume (the lower bound), m2.
+    pub dq_ideal: f64,
+    /// Drag reduction, fraction.
+    pub reduction: f64,
+    /// `E_WD` equivalents relative to Eq. 12.44 for each body's own `A_max` less inlets.
+    pub ewd_baseline: f64,
+    pub ewd_optimized: f64,
+    pub rows: Vec<OptimizedStation>,
+}
+
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct OptimizedStation {
+    pub station: f64,
+    pub wing: f64,
+    pub body: f64,
+    pub body_optimized: f64,
+    pub total_optimized: f64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct SupersonicInputs {
+    /// Area-rule optimization of the body distribution; absent: not run.
+    pub optimize: Option<OptimizeInputs>,
     /// Cross-section distribution, nose to tail, at least 5 stations.
     pub section: Vec<Section>,
     /// Inlet capture area, subtracted from the maximum area (Raymer Sec. 12.5.9).
@@ -112,6 +166,7 @@ pub struct SupersonicInputs {
 impl Default for SupersonicInputs {
     fn default() -> Self {
         SupersonicInputs {
+            optimize: None,
             section: vec![],
             inlet_capture_area: Qty(0.0),
             sweep_le_deg: None,
@@ -146,6 +201,18 @@ impl SupersonicInputs {
             .any(|w| w[1].station.0 <= w[0].station.0)
         {
             return bad("section stations must increase from nose to tail");
+        }
+        for s in &self.section {
+            let (w, m) = (s.wing.0, s.min_body.0);
+            if !(w.is_finite() && m.is_finite() && w >= 0.0 && m >= 0.0 && w + m <= s.area.0 + 1e-9)
+            {
+                return bad("section wing and min_body must not be negative and must fit within the section area");
+            }
+        }
+        if let Some(o) = &self.optimize {
+            if !(4..=24).contains(&o.terms) {
+                return bad("optimize.terms must be 4 to 24");
+            }
         }
         if self.section.iter().all(|s| s.area.0 <= 0.0) {
             return bad("section areas must not all be zero");
@@ -252,6 +319,8 @@ pub struct SupersonicReport {
     pub dq_wave_mach12: f64,
     pub ewd: f64,
     pub stations: Vec<AreaStation>,
+    /// Present when `[supersonic.optimize]` is given.
+    pub optimization: Option<OptimizationReport>,
     pub mach_table: Vec<MachPoint>,
     pub checks: Vec<Check>,
     pub notes: Vec<String>,
@@ -305,6 +374,20 @@ impl SupersonicReport {
                 format!("{:.4} m2 (E_WD {:.2})", self.dq_wave_mach12, self.ewd),
             ),
         ];
+        if let Some(o) = &self.optimization {
+            v.push((
+                "Area-rule optimization (von Karman, Mach 1)".into(),
+                format!(
+                    "(D/q) {:.4} to {:.4} m2 ({:.0} % lower), same-volume Sears-Haack {:.4} m2; E_WD {:.2} to {:.2}",
+                    o.dq_baseline,
+                    o.dq_optimized,
+                    100.0 * o.reduction,
+                    o.dq_ideal,
+                    o.ewd_baseline,
+                    o.ewd_optimized
+                ),
+            ));
+        }
         for m in &self.mach_table {
             v.push((
                 format!("Mach {:.2}", m.mach),
@@ -517,6 +600,60 @@ pub fn analyse(
         count
     };
 
+    let optimization = match &inp.optimize {
+        None => None,
+        Some(o) => {
+            let wing: Vec<f64> = inp.section.iter().map(|s| s.wing.0).collect();
+            let minb: Vec<f64> = inp.section.iter().map(|s| s.min_body.0).collect();
+            match crate::wavedrag::optimize_body(&x, &a, &wing, &minb, o.terms) {
+                Ok(r) => {
+                    let ideal = sears_haack_dq(ideal_a, len);
+                    let amax_of = |c: &[f64]| {
+                        (0..400)
+                            .map(|i| crate::wavedrag::area_fourier(len, c, len * i as f64 / 399.0))
+                            .fold(0.0, f64::max)
+                    };
+                    let a_base = amax_of(&r.baseline_coeffs) - inp.inlet_capture_area.0;
+                    let a_opt = amax_of(&r.coeffs) - inp.inlet_capture_area.0;
+                    if r.fit_residual > 0.05 {
+                        notes.push(format!(
+                            "The Fourier fit misses the table by {:.1} % RMS (sharp features or a blunt base): the baseline drag is the smoothed body's.",
+                            100.0 * r.fit_residual
+                        ));
+                    }
+                    let rows = x
+                        .iter()
+                        .zip(inp.section.iter())
+                        .map(|(&xi, sec)| {
+                            let tot = crate::wavedrag::area_fourier(len, &r.coeffs, xi - x0);
+                            OptimizedStation {
+                                station: xi,
+                                wing: sec.wing.0,
+                                body: sec.area.0 - sec.wing.0,
+                                body_optimized: (tot - sec.wing.0).max(0.0),
+                                total_optimized: tot,
+                            }
+                        })
+                        .collect();
+                    Some(OptimizationReport {
+                        terms: o.terms,
+                        fit_residual: r.fit_residual,
+                        dq_baseline: r.dq_baseline,
+                        dq_optimized: r.dq_optimized,
+                        dq_ideal: ideal,
+                        reduction: 1.0 - r.dq_optimized / r.dq_baseline,
+                        ewd_baseline: r.dq_baseline / sears_haack_dq(a_base, len),
+                        ewd_optimized: r.dq_optimized / sears_haack_dq(a_opt, len),
+                        rows,
+                    })
+                }
+                Err(e) => {
+                    notes.push(format!("Area-rule optimization failed: {e}"));
+                    None
+                }
+            }
+        }
+    };
     let dq_sh = sears_haack_dq(a_net, l_eff);
     let dq12 = inp.ewd * dq_sh;
     let cd_a = dq12 / sref;
@@ -635,6 +772,7 @@ pub fn analyse(
         dq_wave_mach12: dq12,
         ewd: inp.ewd,
         stations,
+        optimization,
         mach_table,
         checks,
         notes,
@@ -659,6 +797,8 @@ mod tests {
                 Section {
                     station: Qty(x),
                     area: Qty(area),
+                    wing: Qty(0.0),
+                    min_body: Qty(0.0),
                 }
             })
             .collect();
@@ -737,6 +877,7 @@ mod tests {
                 } else {
                     1.0 - (i - 8) as f64 / 6.0
                 }),
+                ..Default::default()
             })
             .collect();
         let r = analyse(&inp, &SupersonicContext { wing_area: 40.0 }).unwrap();
@@ -752,6 +893,7 @@ mod tests {
             .map(|(&x, a)| Section {
                 station: Qty(x),
                 area: Qty(a),
+                ..Default::default()
             })
             .collect();
         let r = analyse(&inp, &SupersonicContext { wing_area: 40.0 }).unwrap();

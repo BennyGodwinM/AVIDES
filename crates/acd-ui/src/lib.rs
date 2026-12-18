@@ -27,6 +27,7 @@ mod tab_mdo;
 mod tab_oml;
 mod tab_oml_view;
 mod tab_overview;
+mod tab_studies;
 /// Key under which the editor leaves the project as it was before a requirements import (see `editor::sections`).
 pub(crate) const PRE_IMPORT: &str = "pre_requirements_import_project";
 mod airfoil_ui;
@@ -116,6 +117,7 @@ enum Tab {
     Surface,
     Buildup,
     Loads,
+    Studies,
     Pareto,
     Sensitivity,
     Uncertainty,
@@ -159,6 +161,7 @@ impl Tab {
         (Tab::Surface, "3D surface"),
         (Tab::Buildup, "Buildup"),
         (Tab::Loads, "Loads and structures"),
+        (Tab::Studies, "Design studies"),
         (Tab::Pareto, "Trade study"),
         (Tab::Sensitivity, "Sensitivity"),
         (Tab::Uncertainty, "Uncertainty"),
@@ -2094,6 +2097,7 @@ impl eframe::App for App {
         let mut suggested: Option<(Project, String)> = None;
         let mut eta_apply: Option<(f64, Vec<[f64; 2]>)> = None;
         let mut loads_action: Option<tab_loads::Action> = None;
+        let mut studies_action: Option<tab_studies::Action> = None;
         let mut versions_action: Option<tab_versions::Action> = None;
         let mut unc_action = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(16))).show(ctx, |ui| {
@@ -2205,6 +2209,7 @@ impl eframe::App for App {
                             versions_action = tab_versions::show(&mut self.versions, ui, &self.project, sol, self.units, &self.path_text);
                         }
                         Tab::Loads => loads_action = tab_loads::show(&mut self.loads, ui, &c),
+                        Tab::Studies => studies_action = tab_studies::show(ui, &c),
                         Tab::Requirements => {
                             if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
                                 self.status = format!("Constraint '{name}' is in the Editor under Constraints.");
@@ -2233,6 +2238,11 @@ impl eframe::App for App {
         }
         if let Some(a) = loads_action {
             self.status = tab_loads::apply(&mut self.project, a);
+        }
+        if let Some(a) = studies_action {
+            self.status = tab_studies::apply(&mut self.project, a);
+            // The cards read the solved report, so re-solve to show (or drop) the new section.
+            self.dirty = true;
         }
         if let Some((p, msg)) = suggested {
             self.project = p;
@@ -2377,6 +2387,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "surface" => StartArg::Tab(Tab::Surface),
         "buildup" => StartArg::Tab(Tab::Buildup),
         "loads" => StartArg::Tab(Tab::Loads),
+        "studies" => StartArg::Tab(Tab::Studies),
         "pareto" => StartArg::Tab(Tab::Pareto),
         "sensitivity" | "trades" => StartArg::Tab(Tab::Sensitivity),
         "fleet" => StartArg::Tab(Tab::Fleet),
@@ -2625,6 +2636,7 @@ mod start_tests {
         assert_eq!(startup_arg(None), StartArg::None);
         assert_eq!(startup_arg(Some("")), StartArg::None);
         assert_eq!(startup_arg(Some("surface")), StartArg::Tab(Tab::Surface));
+        assert_eq!(startup_arg(Some("studies")), StartArg::Tab(Tab::Studies));
         assert_eq!(
             startup_arg(Some("/tmp/a.toml")),
             StartArg::Project(PathBuf::from("/tmp/a.toml"))

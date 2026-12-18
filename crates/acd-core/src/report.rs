@@ -492,7 +492,8 @@ fn performance_html(perf: &crate::performance::Performance) -> String {
                 p.takeoff_kg
             );
         }
-        let _ = write!(h, "</table><p><i>Breguet cruise at {:.1} km and {:.0} m/s (first cruise segment, Raymer Eq. 17.23). Fixed and climb segments burn {:.1}% of takeoff weight. Max-fuel and ferry points assume a placeholder tank capacity of {} times the sized fuel.</i></p>", pr.altitude_m / 1000.0, pr.speed_ms, 100.0 * pr.overhead_fraction, crate::performance::TANK_CAPACITY_FACTOR);
+        let _ = write!(h, "</table><p><i>Breguet cruise at {:.1} km and {:.0} m/s (first cruise segment, Raymer Eq. 17.23). Fixed and climb segments burn {:.1}% of takeoff weight. {}</i></p>", pr.altitude_m / 1000.0, pr.speed_ms, 100.0 * pr.overhead_fraction,
+            if pr.tank_is_placeholder { format!("Max-fuel and ferry points assume a placeholder tank capacity of {} times the sized fuel; set [performance] tank_capacity.", crate::performance::TANK_CAPACITY_FACTOR) } else { format!("Max-fuel and ferry points use the tank capacity of {:.0} kg from [performance] tank_capacity.", pr.tank_kg) });
     }
     if let Some(m) = &perf.ps_map {
         h.push_str("<h2>Specific excess power</h2>");
@@ -707,6 +708,16 @@ fn supersonic_html(g: &crate::supersonic::SupersonicReport) -> String {
             s.ideal_area,
             100.0 * s.deviation
         );
+    }
+    if let Some(o) = &g.optimization {
+        h.push_str("</table><h3>Area-rule optimization</h3><table><tr><th>Station (m)</th><th>Wing (m2)</th><th>Body now (m2)</th><th>Body optimized (m2)</th><th>Total optimized (m2)</th></tr>");
+        for s in &o.rows {
+            let _ = write!(
+                h,
+                "<tr><td>{:.2}</td><td>{:.3}</td><td>{:.3}</td><td>{:.3}</td><td>{:.3}</td></tr>",
+                s.station, s.wing, s.body, s.body_optimized, s.total_optimized
+            );
+        }
     }
     h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
     for c in &g.checks {
