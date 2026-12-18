@@ -147,7 +147,32 @@ pub fn solve_with(p: &Project, method: Method) -> Solution {
 /// evaluate `CD_wave(M)` of every Mach-bearing constraint on that wing area, add it to the
 /// constraint's `cdr` and solve again until the wing area settles.
 fn solve_fed(p: &Project, method: Method, s: &crate::supersonic::SupersonicInputs) -> Solution {
+    let (_, mut sol, note) = feed_loop(p, method, s);
+    sol.notes.push(note);
+    sol
+}
+
+/// The project with the wave drag of `[supersonic] feed_constraints` baked into the `cdr` of
+/// each Mach-bearing constraint (at the wing area of the baseline sized design) and the flag
+/// cleared, plus a one-line description. Optimizers that move the wing area (MDO) use these
+/// coefficients as they are, frozen at the baseline design. `None` when the feed is off.
+pub fn bake_supersonic_feed(p: &Project) -> Option<(Project, String)> {
+    let s = p.supersonic.as_ref().filter(|s| s.feed_constraints)?;
+    let (mut q, _, note) = feed_loop(p, p.method, s);
+    if let Some(sup) = q.supersonic.as_mut() {
+        sup.feed_constraints = false;
+        sup.feed_optimized = false;
+    }
+    Some((q, note))
+}
+
+fn feed_loop(
+    p: &Project,
+    method: Method,
+    s: &crate::supersonic::SupersonicInputs,
+) -> (Project, Solution, String) {
     let mut sol = solve_core(p, method);
+    let mut best = p.clone();
     let mut applied: Vec<(String, f64, f64)> = vec![];
     let mut settled = false;
     let mut last_area = sol.design.as_ref().map(|d| d.wing_area);
@@ -189,6 +214,7 @@ fn solve_fed(p: &Project, method: Method, s: &crate::supersonic::SupersonicInput
             }
         }
         sol = solve_core(&q, method);
+        best = q;
         let new_area = sol.design.as_ref().map(|d| d.wing_area);
         settled = matches!((new_area, last_area), (Some(a), Some(b)) if (a - b).abs() <= 1e-4 * b);
         last_area = new_area;
@@ -196,22 +222,22 @@ fn solve_fed(p: &Project, method: Method, s: &crate::supersonic::SupersonicInput
             break;
         }
     }
-    if applied.is_empty() {
-        sol.notes.push("Supersonic feed: no constraint has a Mach number with wave drag, so the diagram is unchanged.".into());
+    let note = if applied.is_empty() {
+        "Supersonic feed: no constraint has a Mach number with wave drag, so the diagram is unchanged.".to_string()
     } else {
         let list: Vec<String> = applied
             .iter()
             .map(|(n, m, cd)| format!("{n} (Mach {m:.2}, +{cd:.4})"))
             .collect();
-        sol.notes.push(format!(
+        format!(
             "Supersonic wave drag added to the drag of {} constraint(s) at the sized wing area{}: {}.{}",
             applied.len(),
             if s.feed_optimized { ", with the optimized body's E_WD" } else { "" },
             list.join("; "),
             if settled { "" } else { " The wing area did not settle within 8 passes." }
-        ));
-    }
-    sol
+        )
+    };
+    (best, sol, note)
 }
 
 fn solve_core(p: &Project, method: Method) -> Solution {
