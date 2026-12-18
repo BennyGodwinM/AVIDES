@@ -1,1 +1,0 @@
-Expanded the aircraft database from 451 to about 1,900 aircraft (airliners, helicopters, transports, GA, gliders and more) from Wikipedia aircraft infoboxes found through category crawls, with a quality gate and the revision id of each article as the per-entry source; the rebuild scripts in `tools/aircraft_db` handle engine type and class from the data.

@@ -1,1 +1,0 @@
-SU2 hybrid polar now works with the Windows SU2 release, whose surface file holds only conservative variables: the pressure is recovered from density, momentum and energy. Before, the span loading was unreadable there and the polar fell back to the rejected Euler drag. The narrow-window Quick tour footer also stacks its checkbox above the buttons.

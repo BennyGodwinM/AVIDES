@@ -1,1 +1,0 @@
-OpenMDAO tab: a native-optimizer result no longer shows an "OpenMDAO" column next to a Rust column full of "n/a"; it shows one "Native optimizer" column. The web journeys now run the optimizer in the browser, open the Optimizer dropdown and download all four Save files.

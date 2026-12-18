@@ -1,1 +1,0 @@
-In the browser version, the Open and Save as dialogs are now styled like the app (dark card, large blue button, big Ok and Cancel) instead of a plain white box, so they are readable and easy to hit on an iPad.

@@ -1,1 +1,0 @@
-`acd benchmark` redesigns a Cessna 172S, a 737-800 and an F-16A from their public requirements and prints sized MTOW, empty weight, wing area, thrust or power and fuel against the published figures, with each source, the percentage error and a per-quantity tolerance; it exits non-zero outside tolerance and runs in CI. See About, Benchmarks.

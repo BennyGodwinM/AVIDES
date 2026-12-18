@@ -1,1 +1,0 @@
-The native optimizer writes the same result files as OpenMDAO with `acd mdo --out` (mdo.json, mdo_report.html and the CSV tables), and the OpenMDAO tab has a Save row (folder on desktop, downloads in the browser). The native result also reports `axis_label`.

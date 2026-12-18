@@ -1,1 +1,0 @@
-Airfoil design window: a Method switch adds inverse design from a target Cp (paste rows of x/c, Cp upper, Cp lower, or Fill from a NACA section; the angle of attack can be fitted). It draws the fitted section, the design Cp against the target and the mismatch, and exports the .dat (issue 188).

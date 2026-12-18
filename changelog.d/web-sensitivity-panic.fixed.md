@@ -1,1 +1,0 @@
-Browser: opening the Sensitivity or Trade study tab no longer crashes the app ("time not implemented"); four tabs used the desktop clock, which the browser lacks. The web journeys now open every tab from the command bar and fail on any panic.

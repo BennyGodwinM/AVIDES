@@ -1,1 +1,0 @@
-The native optimizer handles `[mdo.geometry]` with every sizing method (not just mattingly), with a `[aero_buildup]` drag buildup (including `wing_components`), a CFD polar and a CFD response surface, matching OpenMDAO to 1e-6 on fixed planforms.

@@ -1,1 +1,0 @@
-Layout / OML tab: the metric chips and the canvas controls row now wrap at narrow widths instead of squeezing a chip into a tall box or running past the window edge. The UI screenshot self-test also now writes the "Layout / OML" tab screenshot (the `/` in its name used to drop it).

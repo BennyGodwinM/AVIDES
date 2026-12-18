@@ -1,1 +1,0 @@
-Ctrl+Shift+S now saves a quick version snapshot (it opened Save as instead and never snapshotted). The Versions tab stacks its timeline above the comparison on narrow panes such as iPad portrait instead of squeezing the comparison off the edge. The OpenMDAO tab shows one line when the engine is missing, with the Python traceback behind Details.

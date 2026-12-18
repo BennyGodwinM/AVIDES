@@ -1,1 +1,0 @@
-The native optimizer prints the same console summary as OpenMDAO (objective, buildup, active constraints, KKT, top drivers, DOE) in the chosen units, so `acd mdo --units imperial` and the OpenMDAO tab show lb, psf and ft2.

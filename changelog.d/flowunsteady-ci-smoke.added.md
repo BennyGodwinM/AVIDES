@@ -1,1 +1,0 @@
-A weekly `FLOWUnsteady smoke` workflow (also runnable by hand) installs Julia and FLOWUnsteady 3.4.0 and really runs the case AVIDES generates for the tiltrotor example, with the rotor database's APC 10x7 blade. The docs now say what that does and does not prove.

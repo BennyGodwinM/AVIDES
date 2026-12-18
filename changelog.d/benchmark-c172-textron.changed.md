@@ -1,1 +1,0 @@
-Cessna 172S benchmark corrected against the Textron Skyhawk page (stall 48 kcas, cruise at 75 percent power); editor shows the statistical empty-weight error band; Roskam single-engine propeller row (Table 2.15) added.

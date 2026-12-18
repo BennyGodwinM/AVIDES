@@ -1,1 +1,0 @@
-At 1024x768 the Trade study, Propeller and Vertical lift tabs no longer run past the right edge of the window: control rows wrap, the weight sliders shrink to fit, the Pareto plot and its table share the width, and the Vertical lift summary cards fit five across. CI now screenshots every tab at 1024x768 and 1280x720 and fails if content touches the window edge.

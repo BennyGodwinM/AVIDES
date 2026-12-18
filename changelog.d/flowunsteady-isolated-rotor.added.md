@@ -1,1 +1,0 @@
-FLOWUnsteady case: `add_wing = false` runs the first rotor alone. The CI smoke uses it to check the generated rotor setup against the McCrink and Gregory APC 10x7 measurement at J = 0.40: thrust +4.1%, torque -1.3%, efficiency +3.6%.
