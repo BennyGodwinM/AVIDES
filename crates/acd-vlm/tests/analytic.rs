@@ -226,3 +226,85 @@ fn lateral_signs_are_stable_for_dihedral_sweep_and_fin() {
     let both = lateral(&[flat, fin], &cond).unwrap();
     assert!(both.cn_beta > 0.02 && both.cy_beta < 0.0, "{both:?}");
 }
+
+#[test]
+fn spanwise_loading_integrates_to_cl_and_vtk_is_well_formed() {
+    let (s, cond) = elliptic(8.0, 25);
+    let r = solve(std::slice::from_ref(&s), &cond).unwrap();
+    // sum of strip cl * chord * width over the wing equals CL * S (strips are flat, alpha small)
+    let cls: f64 = r
+        .strips
+        .iter()
+        .map(|k| k.cl * k.chord * k.width)
+        .sum::<f64>()
+        / cond.sref;
+    assert!((cls - r.cl).abs() / r.cl < 0.01, "{cls} vs {}", r.cl);
+    // elliptic wing: the section cl is nearly uniform across the span (away from the tip)
+    let mid: Vec<f64> = r
+        .strips
+        .iter()
+        .filter(|k| k.station.abs() < 0.8 * 5.0)
+        .map(|k| k.cl)
+        .collect();
+    let (lo, hi) = (
+        mid.iter().cloned().fold(f64::INFINITY, f64::min),
+        mid.iter().cloned().fold(0.0, f64::max),
+    );
+    assert!(hi / lo < 1.12, "cl spread {lo}..{hi}");
+    let vtk = to_vtk(&r, "test");
+    assert!(vtk.starts_with("# vtk DataFile Version 3.0"));
+    assert!(vtk.contains(&format!("POINTS {} double", 4 * r.panels)));
+    assert!(vtk.contains(&format!("CELL_DATA {}", r.panels)));
+    assert_eq!(
+        vtk.lines().count(),
+        5 + 4 * r.panels + 1 + r.panels + 1 + 3 * (2 + r.panels)
+    );
+    // dcp is positive on a lifting wing
+    assert!(r.detail.iter().all(|p| p.dcp > 0.0));
+}
+
+#[test]
+fn straight_wing_has_no_dihedral_effect_or_yaw_moment_in_sideslip() {
+    // Weissinger-type reasoning: a straight, untwisted, planar wing has no first-order Cl_beta or
+    // Cn_beta; the trailing legs follow the body x axis as in AVL, so the lattice must give zero.
+    let w = Surface::trapezoid("w", 10.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    let cond = Condition {
+        alpha_deg: 4.0,
+        sref: 10.0,
+        cref: 1.0,
+        bref: 10.0,
+        xref: [0.25, 0.0, 0.0],
+    };
+    let l = lateral(std::slice::from_ref(&w), &cond).unwrap();
+    assert!(
+        l.cl_beta.abs() < 1e-6 && l.cn_beta.abs() < 1e-6 && l.cy_beta.abs() < 1e-6,
+        "{l:?}"
+    );
+}
+
+#[test]
+fn fin_on_a_tail_has_grid_stable_sideslip_derivatives() {
+    // A fin standing on the horizontal tail puts the tail's bound vortex across the fin plane; a
+    // vortex core keeps Cn_beta from jumping with the grid (it once gave +6.6 on one grid).
+    let cn = |ns: usize| {
+        let mut w = Surface::trapezoid("w", 10.0, 1.2, 0.72, 0.0, 0.0, 0.0, 0.0, 0.0);
+        let mut t = Surface::trapezoid("t", 3.5, 0.7, 0.42, 0.0, 0.0, 0.0, 4.5, 0.0);
+        let f = Surface::fin("v", 1.4, 0.8, 0.5, 20.0, 4.3, 0.0);
+        w.n_span = ns;
+        t.n_span = ns / 2;
+        let cond = Condition {
+            alpha_deg: 2.0,
+            sref: w.area(),
+            cref: 1.0,
+            bref: 10.0,
+            xref: [0.5, 0.0, 0.0],
+        };
+        lateral(&[w, t, f], &cond).unwrap().cn_beta
+    };
+    let v: Vec<f64> = [12, 16, 20, 24, 30, 40].iter().map(|&n| cn(n)).collect();
+    let (lo, hi) = (
+        v.iter().cloned().fold(f64::INFINITY, f64::min),
+        v.iter().cloned().fold(f64::NEG_INFINITY, f64::max),
+    );
+    assert!(lo > 0.0 && hi / lo < 1.12, "{v:?}");
+}
