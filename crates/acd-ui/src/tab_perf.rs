@@ -7,7 +7,7 @@
 //! states (parsed from the documented `examples/*.toml`, so the inputs are the example values)
 //! and removing a section.
 
-use crate::{controls, theme, Ctx};
+use crate::{theme, Ctx};
 use acd_core::family::{Family, FamilyReport};
 use acd_core::multimission::{AltMission, MultiMissionReport};
 use acd_core::performance::{PayloadRange, PsMap};
@@ -85,52 +85,6 @@ fn pct(v: Option<f64>) -> String {
     v.map_or("n/a".into(), |x| format!("{:+.1} %", x * 100.0))
 }
 
-/// Notes the solver wrote about a table that produced no report (it starts with `prefix`).
-pub fn failure_notes<'a>(notes: &'a [String], prefix: &str) -> Vec<&'a str> {
-    notes
-        .iter()
-        .filter(|n| n.starts_with(prefix))
-        .map(String::as_str)
-        .collect()
-}
-
-fn absent(ui: &mut egui::Ui, text: &str, button: &str, starter: &str) -> bool {
-    ui.add(egui::Label::new(RichText::new(text).weak()).wrap());
-    ui.add_space(6.0);
-    let clicked = controls::button(ui, button, controls::Kind::Primary).clicked();
-    ui.add_space(2.0);
-    ui.add(egui::Label::new(RichText::new(starter).small().weak()).wrap());
-    clicked
-}
-
-fn remove_button(ui: &mut egui::Ui, a: Action, action: &mut Option<Action>) {
-    ui.add_space(4.0);
-    if controls::button(ui, "Remove section", controls::Kind::Danger)
-        .on_hover_text("Deletes this table from the open project (save to keep the change).")
-        .clicked()
-    {
-        *action = Some(a);
-    }
-}
-
-fn missing_report(ui: &mut egui::Ui, c: &Ctx, prefix: &str, what: &str) {
-    let p = theme::pal(ui.ctx());
-    let why = c
-        .solution
-        .map_or_else(Vec::new, |s| failure_notes(&s.notes, prefix));
-    if why.is_empty() {
-        ui.label(
-            RichText::new(format!(
-                "{what}: no report yet. Wait for the solve to finish."
-            ))
-            .color(p.dim),
-        );
-    }
-    for w in why {
-        ui.add(egui::Label::new(RichText::new(w).color(p.bad)).wrap());
-    }
-}
-
 /// Show the tab. Returns a project change the app should apply.
 pub fn show(ui: &mut egui::Ui, c: &Ctx) -> Option<Action> {
     let mut action = None;
@@ -155,7 +109,7 @@ pub fn show(ui: &mut egui::Ui, c: &Ctx) -> Option<Action> {
             }
             None => {
                 theme::card(ui, "Payload-range and Ps map", |ui| {
-                    missing_report(ui, c, "Performance", "Performance charts");
+                    crate::study_ui::missing_report(ui, c, "Performance", "Performance charts");
                 });
                 ui.add_space(8.0);
             }
@@ -391,7 +345,7 @@ fn lerp(a: Color32, b: Color32, t: f32) -> Color32 {
 fn multimission_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
     theme::card(ui, "Multiple missions", |ui| {
         if c.project.alt_mission.is_empty() {
-            if absent(
+            if crate::study_ui::absent(
                 ui,
                 "Size the same aircraft for several missions (ferry, strike, training sortie) and see which one sets the takeoff weight and by how much the others fall short of it.",
                 "Add starter [[alt_mission]] tables",
@@ -403,9 +357,9 @@ fn multimission_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
         }
         match c.solution.and_then(|s| s.multimission.as_ref()) {
             Some(r) => multimission_body(ui, c.units, r),
-            None => missing_report(ui, c, "Multi-mission", "[[alt_mission]]"),
+            None => crate::study_ui::missing_report(ui, c, "Multi-mission", "[[alt_mission]]"),
         }
-        remove_button(ui, Action::RemoveMultiMission, action);
+        crate::study_ui::remove_button(ui, Action::RemoveMultiMission, action);
     });
 }
 
@@ -472,7 +426,7 @@ fn multimission_body(ui: &mut egui::Ui, u: UnitSystem, r: &MultiMissionReport) {
 fn family_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
     theme::card(ui, "Aircraft family", |ui| {
         if c.project.family.is_none() {
-            if absent(
+            if crate::study_ui::absent(
                 ui,
                 "Stretch or shrink the fuselage, share the wing between variants and see the weight and fuel cost of commonality against a dedicated design for each.",
                 "Add starter [family] table",
@@ -484,9 +438,9 @@ fn family_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
         }
         match c.solution.and_then(|s| s.family.as_ref()) {
             Some(r) => family_body(ui, c.units, r),
-            None => missing_report(ui, c, "Family", "[family]"),
+            None => crate::study_ui::missing_report(ui, c, "Family", "[family]"),
         }
-        remove_button(ui, Action::RemoveFamily, action);
+        crate::study_ui::remove_button(ui, Action::RemoveFamily, action);
     });
 }
 

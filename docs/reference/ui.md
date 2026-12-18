@@ -9,7 +9,7 @@ The [tour](../getting-started/tour.md) explains the window; this page is the com
 | Menu button (top left) | Show or hide the sidebar |
 | **? Guide** (top right) | Open the in-app guide (search, topics, equations, **Quick tour**) |
 | Moon / sun icon | Switch dark and light theme (remembered) |
-| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Design studies, Performance, Trade study, Sensitivity, Uncertainty, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
+| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Design studies, Performance, Energy, Trade study, Sensitivity, Uncertainty, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
 | Status bar | Messages and the solve time ("solved in 1.2 ms on 4 threads") |
 
 ## Appearance and navigation
@@ -115,6 +115,17 @@ Report-only results that compare the sized design with itself under other condit
 | Aircraft family | Each `[family.variant]` against the base: takeoff mass, fuel, wing area, commonality, penalty against a dedicated design and whether the wing-loading and thrust checks pass. |
 
 The multi-mission and family cards show **Add starter** buttons when the table is absent (the values of `examples/multimission_trainer.toml` and `examples/family_utility.toml`; most are PLACEHOLDERs) and **Remove section** when it is present. They change the open project only; save it to keep them. Help topics: `buildup.performance`, `buildup.multimission`, `buildup.family`.
+
+## Energy tab
+
+Report-only energy studies (the same numbers as the `[solar]` and `[powertrain]` sections of `acd run` reports). The inputs are edited in the Editor tab under **Solar energy balance** and **Electric and hybrid powertrain**; tick the box at the top of the card to include the study.
+
+| Card | What it shows |
+|---|---|
+| Solar energy balance | A badge for whether the balance closes and the margin; bars for array output, 24 h load, energy used directly, surplus to the battery and battery discharge; sun, flight, array, power, night battery (needed, fitted, hours carried) and the array that just closes the balance; the margin through the year against the required margin; design checks. |
+| Electric and hybrid powertrain | Stacked mass bars of the fuel baseline and each architecture (payload and structure, battery, machines, engine and generator, fuel); a table of takeoff mass against the baseline, battery, pack energy, peak shaft power and fuel; the drop-in battery swap at equal takeoff mass; power and energy by mission leg; design checks. |
+
+Each card shows an **Add starter** button when its table is absent (the values of `examples/solar_hale_uav.toml` and `examples/powertrain_trainer.toml`; most are PLACEHOLDERs) and **Remove section** when present. They change the open project only; save it to keep them. Help topics: `buildup.solar`, `buildup.powertrain`.
 
 ## Loads and structures tab
 
