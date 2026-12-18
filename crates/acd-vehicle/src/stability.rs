@@ -351,8 +351,122 @@ pub struct StabilityReport {
     /// `None` when the engine-out inputs are not given.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rudder_engine_out_deg: Option<f64>,
+    /// Vortex-lattice cross-check of the lifting surfaces (no fuselage), when the geometry allows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vlm: Option<VlmCheck>,
     pub checks: Vec<Check>,
     pub notes: Vec<String>,
+}
+
+/// Native vortex-lattice (`acd-vlm`) result for the same wing, horizontal tail and fin that the
+/// handbook estimate sized, with the matching handbook numbers left out of the fuselage terms so
+/// the two are comparable. See docs/vlm.md.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct VlmCheck {
+    pub cl_alpha: f64,
+    /// Neutral point, fraction of the MAC from its leading edge.
+    pub neutral_point_mac: f64,
+    /// Static margin at the report CG, fraction of the MAC.
+    pub static_margin: f64,
+    pub cm_alpha: f64,
+    pub cy_beta: f64,
+    pub cl_beta: f64,
+    pub cn_beta: f64,
+    pub span_efficiency: f64,
+    /// Handbook neutral point without the Munk fuselage term (fraction of the MAC).
+    pub handbook_np_surfaces_mac: f64,
+    /// Handbook Cn_beta of the fin alone.
+    pub handbook_cn_beta_fin: f64,
+}
+
+/// Build the wing, tail and fin from the sized geometry and run the lattice. `None` if the
+/// solver rejects the geometry.
+#[allow(clippy::too_many_arguments)]
+fn vlm_check(
+    inp: &StabilityInputs,
+    s: f64,
+    b: f64,
+    cr: f64,
+    mac: f64,
+    arm: f64,
+    sh: f64,
+    sv: f64,
+    np_surfaces: f64,
+    cn_v: f64,
+) -> Option<VlmCheck> {
+    use acd_vlm::{lateral, solve, stability as vlm_stab, Condition, Surface};
+    let le_sweep = |quarter_deg: f64, root: f64, tip: f64, half: f64| -> f64 {
+        ((half * quarter_deg.to_radians().tan() + 0.25 * (root - tip)) / half)
+            .atan()
+            .to_degrees()
+    };
+    let lam = inp.taper;
+    let sweep_w = le_sweep(inp.sweep_quarter_deg, cr, lam * cr, 0.5 * b);
+    let mut wing = Surface::trapezoid(
+        "wing",
+        b,
+        cr,
+        lam * cr,
+        sweep_w,
+        inp.dihedral_deg,
+        0.0,
+        0.0,
+        0.0,
+    );
+    wing.n_chord = 6;
+    wing.n_span = 20;
+    let y_mac = b / 6.0 * (1.0 + 2.0 * lam) / (1.0 + lam);
+    let x_le_mac = y_mac * sweep_w.to_radians().tan();
+    let x_q = x_le_mac + 0.25 * mac + arm;
+    let lt = inp.tail_taper;
+    let bh = (inp.htail_aspect_ratio * sh).sqrt();
+    let ch = 2.0 * sh / (bh * (1.0 + lt));
+    let sw_h = le_sweep(inp.tail_sweep_quarter_deg, ch, lt * ch, 0.5 * bh);
+    let mut tail = Surface::trapezoid(
+        "htail",
+        bh,
+        ch,
+        lt * ch,
+        sw_h,
+        0.0,
+        0.0,
+        x_q - 0.25 * ch,
+        0.0,
+    );
+    tail.n_chord = 4;
+    tail.n_span = 10;
+    let hv = (inp.vtail_aspect_ratio * sv).sqrt();
+    let cv = 2.0 * sv / (hv * (1.0 + lt));
+    let sw_v = le_sweep(inp.tail_sweep_quarter_deg, cv, lt * cv, hv);
+    let fin = Surface::fin("fin", hv, cv, lt * cv, sw_v, x_q - 0.25 * cv, 0.0);
+    let surfs = [wing, tail, fin];
+    let x_cg = x_le_mac + inp.cg_mac * mac;
+    let cond = Condition {
+        alpha_deg: 2.0,
+        sref: s,
+        cref: mac,
+        bref: b,
+        xref: [x_cg, 0.0, 0.0],
+    };
+    let st = vlm_stab(&surfs, &cond).ok()?;
+    let la = lateral(&surfs, &cond).ok()?;
+    let r = solve(&surfs, &cond).ok()?;
+    let v = VlmCheck {
+        cl_alpha: st.cl_alpha,
+        neutral_point_mac: (st.x_np - x_le_mac) / mac,
+        static_margin: st.static_margin,
+        cm_alpha: st.cm_alpha,
+        cy_beta: la.cy_beta,
+        cl_beta: la.cl_beta,
+        cn_beta: la.cn_beta,
+        span_efficiency: r.span_efficiency,
+        handbook_np_surfaces_mac: np_surfaces,
+        handbook_cn_beta_fin: cn_v,
+    };
+    [v.cl_alpha, v.neutral_point_mac, v.cn_beta, v.cl_beta]
+        .iter()
+        .all(|x| x.is_finite())
+        .then_some(v)
 }
 
 impl StabilityReport {
@@ -422,6 +536,31 @@ impl StabilityReport {
         ];
         if let Some(d) = self.rudder_engine_out_deg {
             rows.push(("Rudder for engine out".into(), format!("{:.1} deg", d)));
+        }
+        if let Some(v) = &self.vlm {
+            rows.push((
+                "VLM neutral point (surfaces only)".into(),
+                format!(
+                    "{} (handbook {})",
+                    pc(v.neutral_point_mac),
+                    pc(v.handbook_np_surfaces_mac)
+                ),
+            ));
+            rows.push((
+                "VLM static margin".into(),
+                format!("{} at the report CG", pc(v.static_margin)),
+            ));
+            rows.push((
+                "VLM CL_alpha / Cm_alpha".into(),
+                format!("{:.2} / {:.3} per rad", v.cl_alpha, v.cm_alpha),
+            ));
+            rows.push((
+                "VLM Cn_beta (fin) / Cl_beta / CY_beta".into(),
+                format!(
+                    "{:.3} (handbook fin {:.3}) / {:.3} / {:.3} per rad",
+                    v.cn_beta, v.handbook_cn_beta_fin, v.cl_beta, v.cy_beta
+                ),
+            ));
         }
         rows
     }
@@ -577,6 +716,7 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
     let cm_a_fus = 2.0 * 0.9 * v_fus / (s * mac);
     let x_ac_h = 0.25 + arm / mac;
     let x_np = (a_w * inp.wing_ac_mac + tail_term * x_ac_h - cm_a_fus) / a_total;
+    let np_surfaces = (a_w * inp.wing_ac_mac + tail_term * x_ac_h) / a_total;
     let sm = x_np - inp.cg_mac;
     let cm_alpha = -a_total * sm;
     let (sm_lo, sm_hi) = inp.class.static_margin_limits();
@@ -767,6 +907,7 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
         "Control surfaces are sized from handbook ratios and a strip-integral aileron effectiveness (rigid, no sweep, adverse yaw or reversal). Rotation elevator and the military roll-time requirements are not evaluated (engine-out rudder only when `engine_out_*` is given); final sizing needs dynamic analysis (Raymer Sec. 6.6).".to_string(),
         "Dihedral-only Cl_beta and a Munk fuselage term are estimates; run the AVL tool for a vortex-lattice check of the same geometry.".to_string(),
     ];
+    let vlm = vlm_check(inp, s, b, cr, mac, arm, sh, sv, np_surfaces, cn_v);
     Ok(StabilityReport {
         wing_area: s,
         span: b,
@@ -798,6 +939,7 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
         helix_angle: helix,
         rudder_crosswind_deg: rudder_cw,
         rudder_engine_out_deg: rudder_eo,
+        vlm,
         checks,
         notes,
     })
@@ -878,6 +1020,37 @@ pub fn check_margins(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn vlm_cross_check_is_present_stable_signed_and_near_the_handbook() {
+        for class in [
+            TailClass::JetTrainer,
+            TailClass::GaSingle,
+            TailClass::TwinTurboprop,
+        ] {
+            let inp = StabilityInputs {
+                class,
+                cg_mac: 0.30,
+                ..Default::default()
+            };
+            let rep = analyse(&inp, 20.0).unwrap();
+            let v = rep.vlm.as_ref().expect("vlm cross-check");
+            assert!(v.cl_alpha > 0.0 && v.cm_alpha.is_finite());
+            // fin gives a weathercock moment and a negative side force
+            assert!(v.cn_beta > 0.0 && v.cy_beta < 0.0, "{class:?} {v:?}");
+            // lifting-surface neutral point agrees with the handbook one to within 0.15 MAC
+            assert!(
+                (v.neutral_point_mac - v.handbook_np_surfaces_mac).abs() < 0.15,
+                "{class:?}: vlm {} vs handbook {}",
+                v.neutral_point_mac,
+                v.handbook_np_surfaces_mac
+            );
+            assert!(rep
+                .rows()
+                .iter()
+                .any(|(k, _)| k.starts_with("VLM neutral point")));
+        }
+    }
 
     #[test]
     fn check_margins_are_the_report_checks_in_ratio_form() {

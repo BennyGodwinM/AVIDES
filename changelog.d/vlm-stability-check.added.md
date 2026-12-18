@@ -1,0 +1,1 @@
+The stability report now includes a vortex-lattice cross-check of the sized wing, tail and fin: neutral point, static margin, lift slope and the sideslip derivatives next to the handbook values, on the Diagram tab, in the reports and in the CLI.
