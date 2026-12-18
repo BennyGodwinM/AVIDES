@@ -98,6 +98,9 @@ pub fn run_live(
     cancel: &AtomicBool,
     on_event: &mut dyn FnMut(Progress),
 ) -> Result<serde_json::Value, MdoError> {
+    let baked = crate::baked_feed(project);
+    let feed_note = baked.as_ref().map(|b| b.1.clone());
+    let project = baked.as_ref().map_or(project, |b| &b.0);
     let mut options = options;
     let (native, note) = crate::choose_engine(project, &mut options)?;
     if native {
@@ -127,7 +130,7 @@ pub fn run_live(
         on_event(Progress::Done {
             seconds: started.elapsed().as_secs_f64(),
         });
-        return Ok(r);
+        return Ok(crate::tag_feed(r, feed_note));
     }
     let (mut cmd, py) = command(cfg)?;
     let mut body = serde_json::to_vec(&request(project, options, reference, out, units))
@@ -210,7 +213,7 @@ pub fn run_live(
         }
         Ok(v) => match v.get("error").and_then(|e| e.as_str()) {
             Some(e) => Err(MdoError::Engine(e.to_string())),
-            None => Ok(crate::with_note(v, note)),
+            None => Ok(crate::tag_feed(crate::with_note(v, note), feed_note)),
         },
         Err(_) if cancel.load(Ordering::Relaxed) => Err(MdoError::Cancelled),
         Err(_) => {

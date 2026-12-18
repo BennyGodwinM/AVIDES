@@ -1,8 +1,8 @@
 # Contracts and requirements
 
-Generated 2026-12-17 (America/Los_Angeles) by `tools/contracts/gen.py`; machine-readable twin: [`contracts.yaml`](contracts.yaml). Edit rationale in `tools/contracts/curated.yaml`, not here. Target: finish by 2027-01-31.
+Generated 2026-12-18 (America/Los_Angeles) by `tools/contracts/gen.py`; machine-readable twin: [`contracts.yaml`](contracts.yaml). Edit rationale in `tools/contracts/curated.yaml`, not here. Target: finish by 2027-01-31.
 
-Status counts: complete 102, dropped 2, in progress 9, planned 9
+Status counts: complete 105, dropped 2, in progress 7, planned 8
 
 Priority: P0 blocks v1.0.0 / must happen first, P1 needed for the next release or overdue, P2 planned this cycle, P3 queued, P4 later.
 
@@ -39,10 +39,10 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | Milestone | Due | Open | Closed |
 |---|---|---|---|
 | v0.6.0 External tools, CFD and rotorcraft | 2026-12-27 | 0 | 8 |
-| v0.7.0 | 2027-01-03 | 1 | 9 |
-| v0.8.0 | 2027-01-17 | 1 | 15 |
+| v0.7.0 | 2027-01-03 | 0 | 10 |
+| v0.8.0 | 2027-01-17 | 0 | 16 |
 | v0.9.0 | 2027-01-29 | 2 | 7 |
-| v1.0.0 Release and docs | 2027-01-31 | 1 | 5 |
+| v1.0.0 Release and docs | 2027-01-31 | 0 | 6 |
 | v1.1.0 Mac and iPad | 2027-03-30 | 2 | 0 |
 | v0.1.0 Constraint diagram MVP | - | 0 | 17 |
 | v0.2.0 Methods and mil-spec library | - | 0 | 14 |
@@ -52,7 +52,7 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | Later: Commercial certification | - | 0 | 2 |
 | Queued (after the current scope lands) | - | 0 | 0 |
 
-## In progress (9)
+## In progress (7)
 
 | ID | Title | Area | Pri | Milestone | Issues / PRs | Source | Why |
 |---|---|---|---|---|---|---|---|
@@ -60,17 +60,14 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | CON-012 | Docs, README and in-app help always current | docs | P0 | v1.0.0 Release and docs | #132 | Benny, 2026-12-12 (standing) | Standing rule: every feature ships with its docs; a CI docs gate enforces it. |
 | CON-007 | Military specs first, FAR/CS 23/25 later | specs | P1 | v0.2.0 Methods and mil-spec library | #15, #39, #40, #125 | Benny, 2026-12-10 | Military requirements (MIL-STD-3013, JSSG-2001) are the primary set; commercial parts follow once the framework is proven. Rotorcraft adds FAR 27/29. |
 | CON-003 | Design-level static stability (neutral point, static margin, tail volumes, derivatives via AVL/VSPAERO) | stability | P1 | v0.6.0 External tools, CFD and rotorcraft | #127, #120 | Benny, 2026-12-12 9:20 PM PT ('more info for stability') | Partly re-opens the cancelled CON-002: only design-level static stability, not simulation or dynamics. |
-| REQ-194 | End-to-end benchmarks: redesign 5 to 10 real aircraft from their requirements | ui | P2 | v0.7.0 | #194, #411, #457, #468, #475, #497, #504, #510 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Redesign 5 to 10 real aircraft (mix of GA, transport, fighter, UAV) from their published requirements and compare weights, wing area, thrust and OML against the real aircraft; report errors in the user guide and as regression tests. Extends the validation suite (#37). |
-| REQ-202 | OpenFOAM RANS path as a second CFD tool | integrations | P2 | v0.8.0 | #202, #446, #476, #486, #509 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Viscous RANS CFD through OpenFOAM, complementing SU2 Euler runs, feeding the same [aero_cfd] polar. GPL: run as a separate program. Related: #126. |
 | CON-006 | Platforms: Windows first, macOS native added, browser (WASM) and iPad later | platforms | P2 | v1.0.0 (Windows and browser); Mac and iPad in v1.1.0 Mac and iPad (2027-03-30) | #462, #463, #131, #133, #140, #143, #156, #252 | Benny 2026-12-10 (Windows only), 2026-12-12 9:33 PM PT (Mac), 2026-12-12 evening (browser, iPad) | Windows and the browser version ship in v1.0. Mac native and iPad were moved to v1.1.0 on 2026-12-17 (Benny) because they need a Mac, an Apple Developer account and TestFlight, none available before January. Windows only was the first decision; Benny later asked for Mac native and an iPad option. Mac signing, TestFlight and hands-on tests wait until Benny has a Mac in January; the iPad needs an Apple Developer account (not bought). |
 | REQ-175 | Cloud sync of projects and settings across devices | general | P3 | v0.9.0 | #175, #434, #437 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Optional sync of projects, presets and settings across the user's devices (Windows, macOS, iPad). Opt-in, free to use, no account needed for local-only use; design the storage choice first. |
-| REQ-204 | FLOWUnsteady: rotor-on-wing interaction for tiltrotors and eVTOL | integrations | P3 | v0.9.0 | #204, #445, #465, #483, #506, #512 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Rotor and propeller wake interaction analysis through FLOWUnsteady, extending the DUST hook for rotor-on-wing effects. Licence believed MIT. Related: #124. |
+| REQ-204 | FLOWUnsteady: rotor-on-wing interaction for tiltrotors and eVTOL | integrations | P3 | v0.9.0 | #204, #445, #465, #483, #506, #512, #521 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Rotor and propeller wake interaction analysis through FLOWUnsteady, extending the DUST hook for rotor-on-wing effects. Licence believed MIT. Related: #124. |
 
-## Planned (9)
+## Planned (8)
 
 | ID | Title | Area | Pri | Milestone | Issues / PRs | Source | Why |
 |---|---|---|---|---|---|---|---|
-| REQ-132 | Keep the user guide, in-app help and README current for v1.0.0 | ui | P1 | v1.0.0 Release and docs | #132 | Benny 2026-12-12 9:20-9:35 PM PT scope and tool approvals | Benny wants the guides updated and up to date, with the project finished by the weekend of 19 to 20 Dec 2026. Every feature PR should update docs/ and the in-app help (RELEASING.md rule). Before v1.0.0: audit docs against the shipped features (auto-update, SU2/CFD, requirements, layouts, reports), rebuild the site and PDF, and check the Pages deploy and release PDF asset. |
 | REQ-393 | Add a textbook verification: Raymer Ch. 5 worked example | general | P2 | unscheduled | #393 | Derived need | Pick a numeric worked example from a cited textbook, add a test under crates/acd-validation/tests asserting the book's intermediate values and tolerance, and note the page. See docs/about/validation.md. |
 | REQ-394 | Add a bundled example project for a light turboprop | general | P2 | unscheduled | #394 | Derived need | Add examples/<name>.toml with sourced numbers, regenerate golden fixtures with python python/tools/update_golden.py, and add a docs example page. |
 | REQ-395 | Add a new constraint kind with citation | general | P2 | unscheduled | #395 | Derived need | Add a constraint (for example a service-ceiling variant) in crates/acd-core/src/constraints.rs, mirror it in python/acd_mdo/physics.py, add a test and a doc entry citing the source page. |
@@ -87,7 +84,7 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | CON-002 | Flight dynamics and trim simulation | scope | done | none |  | Benny, 2026-12-10 22:50 PT | Originally planned as a fidelity tier after sizing (trim, MIL-STD-1797). **Removed because:** Benny said to forget flight dynamics and keep the app to design only (sizing, constraint analysis, MDO). |
 | REQ-489 | SU2 tool: Euler wing run gives negative zero-lift drag (CD about -0.109) | integrations | done | unscheduled | #489 | Derived need | Real SU2 8.1.0 run on class_light (12 chord elements, 400 iterations) and the fighter example: CD at alpha 0 is about -0.109 (and -0.09 on a finer mesh), independent of geometry; CL at alpha 0 is about 0 and the lift slope is plausible (0.062 per degree). Induced drag from the fit is also off (Oswald e about 0.15). Suspects: a boundary marker or normal-orientation problem in the Gmsh half-wing mesh (root cap labelled both wing and symmetry in wing.geo), or the force reference. PR for this issue withholds the polar. Needs a debug of the mesh markers (check surface normals and the marker element **Removed because:** Closed as a duplicate: the negative zero-lift drag finding was handled in PR 480 (issue comment, 2026-12-17). |
 
-## Complete (on main) (102)
+## Complete (on main) (105)
 
 | ID | Title | Area | Pri | Milestone | Issues / PRs | Source | Why |
 |---|---|---|---|---|---|---|---|
@@ -163,11 +160,12 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | REQ-189 | Weight and balance envelope (loading diagram, CG limits) | weights | done | v0.7.0 | #189, #275 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Loading diagrams, CG limits and the potato curve from the component buildup. Overlaps the OML track (#122); coordinate with that thread. |
 | REQ-192 | Performance charts: payload-range, Ps and energy-maneuverability maps, turn-rate envelopes | general | done | v0.7.0 | #192, #290 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Standard design deliverables computed from the sized design: payload-range diagram, specific excess power (Ps) and energy-maneuverability maps, sustained and instantaneous turn-rate envelopes, shown in the UI and the reports. Design-level only. |
 | REQ-193 | CPACS export and import (DLR aircraft data standard) | general | done | v0.7.0 | #193, #441 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Export and import CPACS so designs move to and from other MDO tools. Start with geometry, mass and mission data; relates to the OML track (#122) and model import (#173). |
+| REQ-194 | End-to-end benchmarks: redesign 5 to 10 real aircraft from their requirements | ui | done | v0.7.0 | #194, #411, #457, #468, #475, #497, #504, #510, #516 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Redesign 5 to 10 real aircraft (mix of GA, transport, fighter, UAV) from their published requirements and compare weights, wing area, thrust and OML against the real aircraft; report errors in the user guide and as regression tests. Extends the validation suite (#37). |
 | REQ-198 | NASA Aviary: cross-check and integration | integrations | done | v0.7.0 | #198, #431, #449 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Run Aviary (OpenMDAO-based sizing and mission analysis, legacy FLOPS/GASP methods) as a cross-check against the built-in sizing and as an optional engine. Licence believed Apache-2.0. |
 | REQ-209 | Requirements trades: cost in weight of +range, +Mach and other requirement changes | ui | done | v0.7.0 | #209, #295 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Automatic requirement sweeps: what +100 nm range or +0.1 Mach costs in takeoff weight, thrust and cost, run across the requirement set and shown as sensitivity tables and charts. |
 | REQ-211 | Technology factors and weight growth margins | weights | done | v0.7.0 | #211, #277 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | TRL-based technology factors (composites, engines) and weight growth allowances by design phase, applied in the component weight buildup and visible in the report. |
 | REQ-172 | Aeroelastics first look (flutter, divergence, aileron reversal estimates) | general | done | v0.8.0 | #172 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Design-level aeroelastic screening on the sized wing: divergence speed, aileron reversal and a flutter margin estimate, with optional ASWING and MYSTRAN hooks for higher fidelity. Estimates only; no aeroservoelastic simulation. |
-| REQ-176 | Supersonic tier: area ruling and wave-drag optimization | mdo | done | v0.8.0 | #176, #336 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Supersonic sizing tier for fighters: Sears-Haack and area-rule checks, wave-drag buildup and optimization of fuselage and wing volume distribution, hooked into the constraint diagram and MDO. |
+| REQ-176 | Supersonic tier: area ruling and wave-drag optimization | mdo | done | v0.8.0 | #176, #336, #547, #554 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Supersonic sizing tier for fighters: Sears-Haack and area-rule checks, wave-drag buildup and optimization of fuselage and wing volume distribution, hooked into the constraint diagram and MDO. |
 | REQ-177 | Solar and HALE UAV energy-balance sizing | general | done | v0.8.0 | #177, #313 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Energy-balance sizing for solar and HALE UAVs: panel area and efficiency, battery or fuel-cell mass, day-night closure, latitude and season, as a constraint and mission option in sizing and MDO. |
 | REQ-179 | Materials trades: metal versus composite weight effects | weights | done | v0.8.0 | #179, #354 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Trade study of structural materials (aluminum, titanium, carbon composite) on component weights and cost, using the Roskam and Raymer material factors, with a switch in the project file and a comparison table. |
 | REQ-182 | Concept generation and down-select (morphological matrix, Pugh, AHP) | general | done | v0.8.0 | #182, #335 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Front end of design: a morphological matrix that spawns configurations, then Pugh and AHP scoring to down-select before sizing (Ullman, Raymer ch. 2). |
@@ -178,6 +176,7 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | REQ-191 | Design-space views and a decision log | general | done | v0.8.0 | #191, #387 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Parallel coordinates and trade views over the design space, plus a decision log recording why each choice was made, exported with the report. |
 | REQ-200 | TiGL and TiXI: CPACS geometry kernel for exact STEP and IGES OML | integrations | done | v0.8.0 | #200, #441 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Use DLR's TiGL and TiXI with CPACS (#193) to produce exact STEP and IGES OMLs from a sized design. Licence believed Apache-2.0 (TiGL) and BSD (TiXI). Related: #122. |
 | REQ-201 | CadQuery and OpenCASCADE OML kernel | integrations | done | v0.8.0 | #201, #444 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Robust B-rep OML geometry through CadQuery/OpenCASCADE so STEP files open cleanly in any CAD tool. CadQuery believed Apache-2.0; OpenCASCADE is LGPL with an exception. Related: #122. |
+| REQ-202 | OpenFOAM RANS path as a second CFD tool | integrations | done | v0.8.0 | #202, #446, #476, #486, #509, #515, #526, #531, #533, #539 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Viscous RANS CFD through OpenFOAM, complementing SU2 Euler runs, feeding the same [aero_cfd] polar. GPL: run as a separate program. Related: #126. |
 | REQ-205 | QBlade or a BEMT library for blade design | integrations | done | v0.8.0 | #205, #474 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Feed blade-element design (#187) with QBlade (GPL, separate program) or a permissive BEMT library such as CCBlade (Apache-2.0, part of WISDEM). |
 | REQ-210 | Multi-mission design (ferry, strike, training in one aircraft) | general | done | v0.8.0 | #210, #311 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Optimize one aircraft against several missions at once, with per-mission buildups and the driving mission highlighted. |
 | REQ-212 | Engine catalog with rubber-engine scaling | general | done | v0.8.0 | #212, #278 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | A catalog of real engines matched to required thrust or power, with rubber-engine scaling around them. Use only data with a redistributable source. |
@@ -193,11 +192,15 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | REQ-038 | Performance benchmarks and multi-threading audit | general | done | v1.0.0 Release and docs | #38, #51, #58 | Benny's requirements interview and roadmap, 2026-12-10/11 | Criterion benchmarks for solve/surface, profiling of UI latency while dragging sliders, and a budget enforced in CI. |
 | REQ-045 | Windows installer (MSI) with file associations and code signing | release | done | v1.0.0 Release and docs | #45, #48 | Benny's requirements interview and roadmap, 2026-12-10/11 | MSI installer (WiX or cargo-wix), .acd/.toml file association, Start menu entries, signed binaries. |
 | REQ-076 | Windows release zip: stale README, empty scipy .whl, no docs/CHANGELOG |  | done | v1.0.0 Release and docs | #76, #82 | QA audit finding, 2026-12-11 | Inspected acd-v0.1.1-windows-x64.zip (108 MB, 7228 files). Contains acd.exe, acd-ui.exe, acd-mdo.exe, runtime (Python 3.12 + OpenMDAO 3.45.2/SciPy/NumPy), engine/acd_mdo, 23 examples (all match repo apart from CRLF). Problems: (1) README.md in the zip is the old v0.1 text ('Not done yet: PDF/Excel export, Raymer/Torenbeek overlays...', 'cargo run' instructions) and contradicts shipped features; (2) runtime/Lib/site-packages/scipy-1.18.1-cp312-cp312-win_amd64.whl is a 0-byte file; (3) 299 __pycache__ dirs shipped; (4) no CHANGELOG, user guide or quick-start in the zip; (5) release exes embed CI |
+| REQ-132 | Keep the user guide, in-app help and README current for v1.0.0 | ui | done | v1.0.0 Release and docs | #132, #524, #532, #537, #543 | Benny 2026-12-12 9:20-9:35 PM PT scope and tool approvals | Benny wants the guides updated and up to date, with the project finished by the weekend of 19 to 20 Dec 2026. Every feature PR should update docs/ and the in-app help (RELEASING.md rule). Before v1.0.0: audit docs against the shipped features (auto-update, SU2/CFD, requirements, layouts, reports), rebuild the site and PDF, and check the Pages deploy and release PDF asset. |
 
 ## Change log
 
 Newest first. Every entry says why.
 
+- **2026-12-18** REQ-202: Status in progress -> complete. _Why:_ GitHub state changed via PR #446, #476, #486, #509, #515, #526, #531, #533, #539; see linked issue/PRs.
+- **2026-12-18** REQ-194: Status in progress -> complete. _Why:_ GitHub state changed via PR #411, #457, #468, #475, #497, #504, #510, #516; see linked issue/PRs.
+- **2026-12-18** REQ-132: Status planned -> complete. _Why:_ GitHub state changed via PR #524, #532, #537, #543; see linked issue/PRs.
 - **2026-12-17** REQ-489: Added (dropped, done, unscheduled). _Why:_ Real SU2 8.1.0 run on class_light (12 chord elements, 400 iterations) and the fighter example: CD at alpha 0 is about -0.109 (and -0.09 on a finer mesh), independent of geometry; CL at alpha 0 is about 0 and the lift slope is plausible (0.062 per degree). Induced drag from the fit is also off (Oswal
 - **2026-12-17** REQ-489: Dropped (closed not planned). _Why:_ Duplicate of work done in PR 480.
 - **2026-12-17** REQ-463: Added (planned, P2, v1.1.0 Mac and iPad). _Why:_ Moved out of v1.0 on 2026-12-17. Scope: Apple Developer account, TestFlight distribution, hands-on testing on Benny's iPad, native optimizer and Python on iOS, SU2 for iOS, touch UI checks.

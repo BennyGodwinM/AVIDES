@@ -258,6 +258,7 @@ struct App {
     oml: tab_oml::State,
     requirements: tab_requirements::State,
     loads: tab_loads::State,
+    studies_hist: tab_studies::History,
     overview: tab_overview::State,
     editor: tab_editor::State,
     help: help::State,
@@ -412,6 +413,7 @@ impl App {
             oml: Default::default(),
             requirements: Default::default(),
             loads: Default::default(),
+            studies_hist: Default::default(),
             overview: Default::default(),
             editor: Default::default(),
             help: Default::default(),
@@ -533,6 +535,7 @@ impl App {
     }
 
     fn set_project(&mut self, p: Project, msg: String) {
+        self.studies_hist.clear();
         self.units = p.units;
         self.project = p;
         self.status = msg;
@@ -2284,7 +2287,7 @@ impl eframe::App for App {
                         Tab::Performance => perf_action = tab_perf::show(ui, &c),
                         Tab::Energy => energy_action = tab_energy::show(ui, &c),
                         Tab::Vehicle => vehicle_action = tab_vehicle::show(ui, &c),
-                        Tab::Studies => studies_action = tab_studies::show(ui, &c),
+                        Tab::Studies => studies_action = tab_studies::show(ui, &c, &self.studies_hist),
                         Tab::Requirements => {
                             if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
                                 self.status = format!("Constraint '{name}' is in the Editor under Constraints.");
@@ -2327,8 +2330,22 @@ impl eframe::App for App {
             // The cards read the solved report, so re-solve to show (or drop) the new section.
             self.dirty = true;
         }
+        if studies_action.is_none() && self.tab == Tab::Studies && !ctx.wants_keyboard_input() {
+            use egui::{Key, Modifiers};
+            let (undo, redo) = ctx.input_mut(|i| {
+                let redo = i.consume_key(Modifiers::COMMAND, Key::Y)
+                    || i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z);
+                (i.consume_key(Modifiers::COMMAND, Key::Z), redo)
+            });
+            if redo {
+                studies_action = Some(tab_studies::Action::Redo);
+            } else if undo {
+                studies_action = Some(tab_studies::Action::Undo);
+            }
+        }
         if let Some(a) = studies_action {
-            self.status = tab_studies::apply(&mut self.project, a);
+            let (now, dragging) = ctx.input(|i| (i.time, i.pointer.any_down()));
+            self.status = self.studies_hist.apply(&mut self.project, a, now, dragging);
             // The cards read the solved report, so re-solve to show (or drop) the new section.
             self.dirty = true;
         }
