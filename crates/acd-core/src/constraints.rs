@@ -298,6 +298,40 @@ pub enum Limit {
     Impossible,
 }
 
+impl Constraint {
+    /// Flight Mach number of a cruise, turn, climb or specific-excess-power condition.
+    pub fn flight_mach(&self) -> Option<f64> {
+        let (altitude, mach, speed) = match &self.kind {
+            ConstraintKind::Cruise {
+                altitude,
+                mach,
+                speed,
+            }
+            | ConstraintKind::Turn {
+                altitude,
+                mach,
+                speed,
+                ..
+            }
+            | ConstraintKind::Climb {
+                altitude,
+                mach,
+                speed,
+                ..
+            }
+            | ConstraintKind::SpecificExcessPower {
+                altitude,
+                mach,
+                speed,
+                ..
+            } => (altitude, mach, speed),
+            _ => return None,
+        };
+        let a = isa_offset(altitude.0, self.delta_isa);
+        Some(mach_speed(&a, *mach, *speed).0)
+    }
+}
+
 fn mach_speed(a: &Atmosphere, mach: Option<f64>, speed: Option<Speed>) -> (f64, f64) {
     match (mach, speed) {
         (Some(m), _) => (m, m * a.sound_speed),

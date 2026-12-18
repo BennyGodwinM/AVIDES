@@ -418,6 +418,8 @@ fn supersonic_example_writes_csv_and_html() {
         csv.contains("sears_haack,\"(D/q) Sears-Haack\"") && csv.contains("cd0,\"Mach 1.200\"")
     );
     assert!(html(&r).contains("Supersonic first look"));
+    assert!(csv.contains("optimization,\"(D/q) optimized\"") && csv.contains("optimized_area,"));
+    assert!(html(&r).contains("Area-rule optimization"));
 }
 
 #[test]

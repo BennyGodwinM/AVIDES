@@ -1,6 +1,6 @@
 # Supersonic first look
 
-Add a `[supersonic]` table (see [project file](../reference/project-file.md)) and the report gains a supersonic section. It is report only and never feeds the sizing or the constraint diagram: the wing area comes from the sized design (or `ref_area`).
+Add a `[supersonic]` table (see [project file](../reference/project-file.md)) and the report gains a supersonic section. By default it is report only: the wing area comes from the sized design (or `ref_area`). Set `feed_constraints = true` to feed the wave drag into the constraint diagram (below).
 
 ## What is computed
 
@@ -16,8 +16,12 @@ Add `[supersonic.optimize]` and mark in each section row how much of the area is
 
 The drag is the slender-body (von Karman) integral `D/q = -(1/2 pi) Int Int S''(x) S''(xi) ln|x - xi| dx dxi` of the Fourier-fitted area `S(t) = sum A_n sin(n t)`, `x = (l/2)(1 - cos t)`, evaluated exactly as a quadratic form in the `A_n`; the optimum is a small quadratic program with the volume, closed nose and tail and the `min_body` limits as constraints. Validation: the Sears-Haack body gives Raymer's Eq. 12.44 exactly; the form was also checked against a direct numerical double integral (unit tests in `crates/acd-vehicle/src/wavedrag.rs`). The fit residual is reported; a blunt base (area not zero at the tail) is smoothed by the fit.
 
+## Feeding the constraint diagram
+
+With `feed_constraints = true`, the Mach drag table adds its wave-drag coefficient to the drag of every cruise, turn, climb and specific-excess-power constraint, at that constraint's own Mach number (takeoff, landing and stall conditions are untouched). The coefficient is `D/q` over the wing area, and the wing area is what the sizing returns, so AVIDES solves, adds the drag, and solves again until the wing area settles (a note in the results lists the constraints and the added `CD`). Your `[aero]` CD0 should therefore be the subsonic value without wave drag, since the table's rise is added on top, and `cd_friction`, `cd_misc` and `cd_leaks_protuberances` are not added (they belong to the supersonic CD0 buildup, not the wave term). With `feed_optimized = true` the optimized body's E_WD replaces `ewd`, so you can see in the diagram what the area-rule optimization buys. In the example the Mach 1.2 condition goes from 0.34 to 0.84 thrust loading and the optimized body brings it back down. The Python/OpenMDAO optimizer does not read this yet; the constraint diagram and `acd run` do.
+
 ## Limits
 
-Placeholders are marked: `ewd`, `mach_dd`, the friction and miscellaneous terms and the geometry of the example. `mach_dd` comes from Raymer Eq. 12.46 and Figs. 12.29 and 12.30, which are not digitised here. One normal-cut area table is the Mach 1 view; at higher Mach the cuts are Mach planes at different roll angles and the Harris wave drag code averages them (Raymer Fig. 12.28). Linear theory is not valid transonically, so the Mach 0.8 to 1.2 range is a rule-of-thumb sketch. Wave drag due to lift, base drag and inlet spillage are not modelled, and the constraint diagram and the MDO do not use this section yet.
+Placeholders are marked: `ewd`, `mach_dd`, the friction and miscellaneous terms and the geometry of the example. `mach_dd` comes from Raymer Eq. 12.46 and Figs. 12.29 and 12.30, which are not digitised here. One normal-cut area table is the Mach 1 view; at higher Mach the cuts are Mach planes at different roll angles and the Harris wave drag code averages them (Raymer Fig. 12.28). Linear theory is not valid transonically, so the Mach 0.8 to 1.2 range is a rule-of-thumb sketch. Wave drag due to lift, base drag and inlet spillage are not modelled. The constraint diagram uses it only with `feed_constraints`; the Python MDO engine does not use it yet.
 
 Example: `examples/supersonic_fighter.toml`. Output: `supersonic.csv` with the geometry, area-rule table, Sears-Haack drag, Mach table and checks.

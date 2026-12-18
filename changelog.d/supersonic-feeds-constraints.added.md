@@ -1,0 +1,1 @@
+Supersonic: `[supersonic] feed_constraints = true` adds the Mach-dependent wave drag to the cruise, turn, climb and specific-excess-power constraints at their own Mach, with the wing area iterated to the sized design; `feed_optimized` uses the area-rule-optimized body.

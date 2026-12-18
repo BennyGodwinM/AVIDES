@@ -136,6 +136,8 @@ cg_mac = 0.29
 # Eqs. 12.41 to 12.45, Fig. 12.32 (equations checked against the rendered pages). Every number
 # below is a PLACEHOLDER for a notional 13 m fighter: edit it.
 [supersonic]
+feed_constraints = false      # true: add the wave drag to the Mach 1.2 and 0.9 constraints (see docs)
+feed_optimized = false        # true: with feed_constraints, use the optimized body's E_WD
 sweep_le_deg = 45             # PLACEHOLDER wing leading-edge sweep
 ewd = 2.0                     # PLACEHOLDER: Raymer 1.8 to 2.2 for a typical supersonic fighter
 inlet_capture_area = "0.25 m2" # PLACEHOLDER, subtracted from the maximum area
