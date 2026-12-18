@@ -190,3 +190,22 @@ fn ui_import_text_reads_cpacs_by_name_or_root() {
     assert!(!is_cpacs_file("plane.xml", "<airplane></airplane>"));
     assert!(import_text("a.avl", "garbage").is_err());
 }
+
+#[test]
+fn import_with_mass_items_sizes_to_that_takeoff_mass() {
+    use acd_oml::import::cpacs_model::import_text;
+    for file in ["fighter.toml", "class_transport.toml"] {
+        let d = run(file);
+        let xml = cpacs::cpacs(&d.airframe, "2026-01-01T00:00:00Z");
+        let m = import_text("m.cpacs", &xml).unwrap();
+        let w0 = m.total_mass_kg.expect("mass items");
+        close(w0, d.airframe.total_mass(), 1e-6, "mass");
+        let p = Project::from_toml(&acd_tools::import::to_project_toml(&m)).unwrap();
+        let sized = acd_core::solve::solve(&p)
+            .design
+            .expect("feasible")
+            .sized
+            .w0;
+        close(sized, w0, 0.02, file);
+    }
+}
