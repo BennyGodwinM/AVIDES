@@ -36,4 +36,4 @@ With `from_high_lift = true` the buildup replaces `aero.cl_max_takeoff` and `aer
 
 ## Limits
 
-Subsonic, power-off. Blown and powered lift is modelled through the layout lift system. The flapped area fraction is taken as the span fraction unless given. Eqs. 12.61 and 12.62 are image-only in the library's text copy of the book, so their forms were not checked against a rendered page; the constants and deflection ranges quoted in the surrounding text match.
+Subsonic, power-off. Blown and powered lift is modelled through the layout lift system. The flapped area fraction is taken as the span fraction unless given. Eqs. 12.61 and 12.62 were checked against the rendered book page (Raymer 6th ed., p. 452): the forms and constants match the code.
