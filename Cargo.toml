@@ -18,6 +18,13 @@ rayon = "1"
 thiserror = "1"
 clap = { version = "4", features = ["derive"] }
 
+# Tests and the debug binaries the CLI tests run are numerics-heavy (85 example projects, optimizers,
+# full reports). At opt-level 0 one report test took 26 minutes on CI and the Windows test job 4 hours;
+# at opt-level 2 the same test takes under 3 minutes. Line tables keep backtraces readable.
+[profile.dev]
+opt-level = 2
+debug = "line-tables-only"
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
