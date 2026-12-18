@@ -95,6 +95,9 @@ pub struct CfdOptions {
     pub curvature_levels: u32,
     /// Extra refinement levels in boxes along the leading edge (layered OpenFOAM mesh), 0 = off.
     pub le_levels: u32,
+    /// OpenFOAM layered mesh: solve in parallel on this many MPI ranks (decomposePar, mpirun,
+    /// reconstructPar); 1 = serial. Needs `mpirun` on the PATH.
+    pub mpi_ranks: u32,
 }
 
 impl Default for CfdOptions {
@@ -111,6 +114,7 @@ impl Default for CfdOptions {
             target_y_plus: 30.0,
             curvature_levels: 2,
             le_levels: 0,
+            mpi_ranks: 1,
         }
     }
 }

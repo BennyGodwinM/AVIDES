@@ -147,6 +147,7 @@ boundary_layer = true     # snappyHexMesh prism layers instead of Gmsh tetrahedr
 target_y_plus = 30.0      # first prism cell height is sized for this wall y+
 curvature_levels = 2      # extra cell halvings on the leading edge and feature edges (0 = none)
 le_levels = 0             # extra halvings in boxes along the leading edge (0 = off; about 1 million cells at 2)
+mpi_ranks = 1             # solve in parallel on this many MPI ranks (decomposePar, mpirun, reconstructPar; needs mpirun); 1 = serial
 ```
 
 The same options (iterations, chord elements, farfield, prism layers, target y+, edge refinement levels) are in the Tools tab under **Mesh and solver options** on the SU2 and OpenFOAM cards; a change is stored in the project's `[tools.cfd]` table (the project is marked modified, so Save writes it) and applies to the next run. After a run the Tools tab card offers **Apply the fitted polar to the project** exactly as for SU2 (source text "OpenFOAM RANS CFD polar"), and `acd tools run openfoam` prints the `[aero_cfd]` block.

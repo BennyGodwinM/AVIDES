@@ -257,7 +257,27 @@ pub fn run_blocking(
             }
         };
         let remaining = total.saturating_sub(started.elapsed());
-        let mut args = step.args.clone();
+        let mut args: Vec<String> = step
+            .args
+            .iter()
+            .map(|a| {
+                if a == "{main}" {
+                    exe.display().to_string()
+                } else if let Some(v) = a.strip_prefix("LD_LIBRARY_PATH={env}") {
+                    let _ = v;
+                    format!(
+                        "LD_LIBRARY_PATH={}",
+                        t.environment(&exe)
+                            .iter()
+                            .find(|(k, _)| k == "LD_LIBRARY_PATH")
+                            .map(|(_, v)| v.clone())
+                            .unwrap_or_default()
+                    )
+                } else {
+                    a.clone()
+                }
+            })
+            .collect();
         if step.program == tool::Program::Main {
             args.extend(cfg.extra_args.iter().cloned());
         }

@@ -1,0 +1,1 @@
+OpenFOAM layered runs can solve in parallel with `mpi_ranks` (decomposePar, mpirun, reconstructPar), which gave the same drag as the serial solve on a check case and lets the validation workflow use all four runner cores.

@@ -16,6 +16,9 @@ on:
       target_y_plus:
         description: "target wall y+"
         default: "30"
+      mpi_ranks:
+        description: "MPI ranks for the solver (the hosted runner has 4 cores)"
+        default: "4"
       iterations:
         description: "solver iterations"
         default: "600"
@@ -36,7 +39,7 @@ jobs:
         run: |
           curl -s https://dl.openfoam.com/add-debian-repo.sh | sudo bash
           sudo apt-get update
-          sudo apt-get install -y openfoam2512 libglu1-mesa libxcursor1 libxft2 libxinerama1
+          sudo apt-get install -y openfoam2512 openmpi-bin libglu1-mesa libxcursor1 libxft2 libxinerama1
           pip install gmsh
       - name: Run the TMR wing case
         env:
@@ -46,6 +49,7 @@ jobs:
           AVIDES_VALIDATE_CURV: ${{ inputs.curvature_levels }}
           AVIDES_VALIDATE_YPLUS: ${{ inputs.target_y_plus }}
           AVIDES_VALIDATE_ITERS: ${{ inputs.iterations }}
+          AVIDES_VALIDATE_MPI: ${{ inputs.mpi_ranks }}
         shell: bash
         run: |
           set -o pipefail
