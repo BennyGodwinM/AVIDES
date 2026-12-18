@@ -1862,7 +1862,7 @@ pub const TOPICS: &[Topic] = &[
         title: "Vehicle studies tab",
         summary: "Landing gear layout, supersonic area rule and structural material trades of the sized design.",
         effect: "Each card shows the key results of its table, or an explanation and an Add starter table button when the table is absent. The starter copies the values of the matching examples file into the open project. Remove section deletes the table again. Nothing here changes the sizing.",
-        pitfalls: "Starter values are mostly PLACEHOLDERs; replace them with your own data. Changes affect the open project only; save it to keep them. Edit the table values in the project file.",
+        pitfalls: "Starter values are mostly PLACEHOLDERs; replace them with your own data. Changes affect the open project only; save it to keep them. Edit the table values in the Editor tab (Landing gear, Supersonic area rule, Structural materials); the drag buildup is edited in the project file.",
         source: "docs/reference/ui.md, Vehicle studies tab.",
         related: &["buildup.landing_gear", "buildup.supersonic", "buildup.materials"],
         doc: "reference/ui.md",

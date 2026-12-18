@@ -4588,6 +4588,963 @@ fn four_values(
     ch
 }
 
+// ------------------------------------------------------------------ landing gear
+
+/// `[landing_gear]`: gear layout, loads, tires and clearance angles.
+pub fn landing_gear(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    use acd_core::landing_gear::{GearConfig, Surface, TireClass};
+    let mut on = p.landing_gear.is_some();
+    let mut s = p.landing_gear.clone().unwrap_or_default();
+    let before = s.clone();
+    let sum = if on {
+        format!(
+            "{}, {} main wheel(s) per strut",
+            if s.config == GearConfig::Tricycle {
+                "tricycle"
+            } else {
+                "taildragger"
+            },
+            s.main_wheels_per_strut
+        )
+    } else {
+        "off".to_string()
+    };
+    let mut toggled = false;
+    card(ui, "sec_landing_gear", "Landing gear", &sum, false, |ui| {
+        let ch = &mut false;
+        let t = "buildup.landing_gear";
+        if ui
+            .checkbox(&mut on, "Include a landing gear study ([landing_gear])")
+            .changed()
+        {
+            toggled = true;
+            *ch = true;
+        }
+        if !on {
+            hint(
+                ui,
+                "Wheel loads over the CG range, tire sizes and the tip-back, tail-strike, overturn and wing-tip clearance angles. Report only; results are on the Vehicle studies tab. Stations use the same datum as the balance table.",
+            );
+            return *ch;
+        }
+        ui.label(RichText::new("Layout").strong());
+        grid(ui, "g_gear_layout", |ui| {
+            *ch |= row(ui, "Configuration", t, |ui| {
+                pick(
+                    ui,
+                    "gear_config",
+                    &mut s.config,
+                    &[
+                        (GearConfig::Tricycle, "Tricycle"),
+                        (GearConfig::Taildragger, "Taildragger"),
+                    ],
+                    130.0,
+                )
+            });
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Main gear station",
+                "/landing_gear/main_station",
+                &mut s.main_station,
+                5.0,
+                spec(U::Dim(Dim::Length), Rule::Any),
+                "required",
+            );
+            if s.config == GearConfig::Tricycle {
+                *ch |= qrow(
+                    ui,
+                    cx,
+                    t,
+                    "Nose gear station",
+                    "/landing_gear/nose_station",
+                    &mut s.nose_station,
+                    1.0,
+                    spec(U::Dim(Dim::Length), Rule::Any),
+                    "required",
+                );
+            } else {
+                *ch |= qrow(
+                    ui,
+                    cx,
+                    t,
+                    "Tail wheel station",
+                    "/landing_gear/tail_station",
+                    &mut s.tail_station,
+                    9.0,
+                    spec(U::Dim(Dim::Length), Rule::Any),
+                    "required",
+                );
+            }
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Track (main wheels)",
+                "/landing_gear/track",
+                &mut s.track,
+                2.0,
+                spec(U::Dim(Dim::Length), Rule::Pos),
+                "required",
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "CG height (static)",
+                "/landing_gear/cg_height",
+                &mut s.cg_height,
+                1.0,
+                spec(U::Dim(Dim::Length), Rule::Pos),
+                "required",
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Forward CG station",
+                "/landing_gear/cg_forward_station",
+                &mut s.cg_forward_station,
+                3.0,
+                spec(U::Dim(Dim::Length), Rule::Any),
+                "from the balance table",
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Aft CG station",
+                "/landing_gear/cg_aft_station",
+                &mut s.cg_aft_station,
+                3.2,
+                spec(U::Dim(Dim::Length), Rule::Any),
+                "from the balance table",
+            );
+        });
+        ui.add_space(4.0);
+        ui.label(RichText::new("Wheels and tires").strong());
+        grid(ui, "g_gear_tires", |ui| {
+            *ch |= row(ui, "Wheels per main strut", t, |ui| {
+                let mut n = s.main_wheels_per_strut as usize;
+                let c = count(ui, cx, "/landing_gear/main_wheels_per_strut", &mut n, 1, 8);
+                s.main_wheels_per_strut = n as u32;
+                c
+            });
+            *ch |= row(ui, "Wheels on the nose or tail strut", t, |ui| {
+                let mut n = s.nose_wheels as usize;
+                let c = count(ui, cx, "/landing_gear/nose_wheels", &mut n, 1, 4);
+                s.nose_wheels = n as u32;
+                c
+            });
+            *ch |= row(ui, "Tire class", t, |ui| {
+                pick(
+                    ui,
+                    "gear_tire_class",
+                    &mut s.tire_class,
+                    &[
+                        (TireClass::GeneralAviation, "General aviation"),
+                        (TireClass::BusinessTwin, "Business twin"),
+                        (TireClass::Transport, "Transport"),
+                        (TireClass::Fighter, "Fighter"),
+                    ],
+                    170.0,
+                )
+            });
+            *ch |= row(ui, "Rough field", t, |ui| {
+                ui.checkbox(&mut s.rough_field, "tires +30 %, 50 deg overturn limit")
+                    .changed()
+            });
+            *ch |= row(ui, "FAR 25 wheel-load margin", t, |ui| {
+                ui.checkbox(&mut s.far25_margin, "add 7 %").changed()
+            });
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Growth margin on wheel loads",
+                "/landing_gear/growth_margin",
+                &mut s.growth_margin,
+                spec(U::None, Rule::NonNeg),
+            );
+            *ch |= row(ui, "Flotation surface", t, |ui| {
+                let mut v = s.surface;
+                let c = pick(
+                    ui,
+                    "gear_surface",
+                    &mut v,
+                    &[
+                        (None, "none"),
+                        (Some(Surface::SoftSand), "soft loose desert sand"),
+                        (Some(Surface::WetGrass), "wet boggy grass"),
+                        (Some(Surface::HardSand), "hard desert sand"),
+                        (Some(Surface::HardGrass), "hard grass"),
+                        (
+                            Some(Surface::SmallTarmacPoor),
+                            "small tarmac, poor foundation",
+                        ),
+                        (
+                            Some(Surface::SmallTarmacGood),
+                            "small tarmac, good foundation",
+                        ),
+                        (Some(Surface::LargeConcrete), "large concrete runway"),
+                    ],
+                    260.0,
+                );
+                s.surface = v;
+                c
+            });
+        });
+        ui.add_space(4.0);
+        ui.label(RichText::new("Clearance angles").strong());
+        grid(ui, "g_gear_angles", |ui| {
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Rotation or landing attitude (deg)",
+                "/landing_gear/rotation_angle_deg",
+                &mut s.rotation_angle_deg,
+                spec(U::Label("deg"), Rule::Range(0.0, 45.0)),
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Tail strike point station",
+                "/landing_gear/tail_strike_station",
+                &mut s.tail_strike_station,
+                8.0,
+                spec(U::Dim(Dim::Length), Rule::Any),
+                "not checked",
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Tail strike point height",
+                "/landing_gear/tail_strike_height",
+                &mut s.tail_strike_height,
+                0.8,
+                spec(U::Dim(Dim::Length), Rule::Pos),
+                "not checked",
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Wingtip height",
+                "/landing_gear/wingtip_height",
+                &mut s.wingtip_height,
+                1.5,
+                spec(U::Dim(Dim::Length), Rule::Pos),
+                "not checked",
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Wing span",
+                "/landing_gear/wing_span",
+                &mut s.wing_span,
+                10.0,
+                spec(U::Dim(Dim::Length), Rule::Pos),
+                "from the stability table",
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Main strut stroke",
+                "/landing_gear/strut_stroke",
+                &mut s.strut_stroke,
+                0.2,
+                spec(U::Dim(Dim::Length), Rule::Pos),
+                "not checked",
+            );
+        });
+        ui.add_space(4.0);
+        ui.label(RichText::new("Selected main tire (optional)").strong());
+        grid(ui, "g_gear_tire", |ui| {
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Outside diameter",
+                "/landing_gear/main_tire_diameter",
+                &mut s.main_tire_diameter,
+                0.6,
+                spec(U::Dim(Dim::Length), Rule::Pos),
+                "statistical sizing",
+            );
+            *ch |= qrow(
+                ui,
+                cx,
+                t,
+                "Width",
+                "/landing_gear/main_tire_width",
+                &mut s.main_tire_width,
+                0.2,
+                spec(U::Dim(Dim::Length), Rule::Pos),
+                "statistical sizing",
+            );
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Rated load (kg)",
+                "/landing_gear/main_tire_rated_load_kg",
+                &mut s.main_tire_rated_load_kg,
+                spec(U::Label("kg"), Rule::NonNeg),
+            );
+            *ch |= nrow(
+                ui,
+                cx,
+                t,
+                "Inflation pressure (kPa)",
+                "/landing_gear/main_tire_pressure_kpa",
+                &mut s.main_tire_pressure_kpa,
+                spec(U::Label("kPa"), Rule::NonNeg),
+            );
+        });
+        hint(ui, "A rated load of 0 skips the rating check. Missing required values show as a note on the Vehicle studies tab.");
+        *ch
+    });
+    if toggled {
+        p.landing_gear = on.then(crate::tab_vehicle::starter_gear);
+        return true;
+    }
+    if on && s != before {
+        p.landing_gear = Some(s);
+        return true;
+    }
+    false
+}
+
+// ------------------------------------------------------- supersonic and installation
+
+/// A small text-field row for a name inside a list table.
+fn name_field(ui: &mut Ui, v: &mut String, width: f32) -> bool {
+    crate::controls::underlined(ui, |ui| {
+        ui.add(TextEdit::singleline(v).desired_width(width).frame(false))
+    })
+    .changed()
+}
+
+/// `[supersonic]`: area rule inputs and the Mach-dependent wave-drag table.
+pub fn supersonic(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    use acd_core::supersonic::{OptimizeInputs, Section};
+    let mut on = p.supersonic.is_some();
+    let mut s = p.supersonic.clone().unwrap_or_default();
+    let before = s.clone();
+    let sum = if on {
+        format!("{} stations, E_WD {:.2}", s.section.len(), s.ewd)
+    } else {
+        "off".to_string()
+    };
+    let mut toggled = false;
+    card(
+        ui,
+        "sec_supersonic",
+        "Supersonic area rule",
+        &sum,
+        false,
+        |ui| {
+            let ch = &mut false;
+            let t = "buildup.supersonic";
+            if ui
+                .checkbox(&mut on, "Include a supersonic study ([supersonic])")
+                .changed()
+            {
+                toggled = true;
+                *ch = true;
+            }
+            if !on {
+                hint(
+                ui,
+                "Cross-section area distribution against a Sears-Haack body, wave drag by Mach number and an optional area redistribution. Results are on the Vehicle studies tab.",
+            );
+                return *ch;
+            }
+            grid(ui, "g_supersonic", |ui| {
+                *ch |= row(ui, "Wing leading-edge sweep (deg)", t, |ui| {
+                    let mut o = s.sweep_le_deg;
+                    let c = opt_num_note(
+                        ui,
+                        cx,
+                        "/supersonic/sweep_le_deg",
+                        &mut o,
+                        45.0,
+                        spec(U::Label("deg"), Rule::Range(0.0, 85.0)),
+                        Some("required"),
+                    );
+                    s.sweep_le_deg = o;
+                    c
+                });
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Wave-drag efficiency E_WD",
+                    "/supersonic/ewd",
+                    &mut s.ewd,
+                    spec(U::None, Rule::Pos),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Decay coefficient",
+                    "/supersonic/decay_coeff",
+                    &mut s.decay_coeff,
+                    spec(U::None, Rule::Pos),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Drag-divergence Mach",
+                    "/supersonic/mach_dd",
+                    &mut s.mach_dd,
+                    spec(U::None, Rule::Range(0.5, 1.2)),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Skin friction sum(Cf Swet)/Sref",
+                    "/supersonic/cd_friction",
+                    &mut s.cd_friction,
+                    spec(U::None, Rule::NonNeg),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Miscellaneous drag",
+                    "/supersonic/cd_misc",
+                    &mut s.cd_misc,
+                    spec(U::None, Rule::NonNeg),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Leaks and protuberances",
+                    "/supersonic/cd_leaks_protuberances",
+                    &mut s.cd_leaks_protuberances,
+                    spec(U::None, Rule::NonNeg),
+                );
+                *ch |= row(ui, "Inlet capture area", t, |ui| {
+                    num(
+                        ui,
+                        cx,
+                        "/supersonic/inlet_capture_area",
+                        &mut s.inlet_capture_area.0,
+                        spec(U::Dim(Dim::Area), Rule::NonNeg),
+                    )
+                });
+                *ch |= qrow(
+                    ui,
+                    cx,
+                    t,
+                    "Reference area",
+                    "/supersonic/ref_area",
+                    &mut s.ref_area,
+                    30.0,
+                    spec(U::Dim(Dim::Area), Rule::Pos),
+                    "the sized wing area",
+                );
+                *ch |= row(ui, "Feed the constraints", t, |ui| {
+                    ui.checkbox(&mut s.feed_constraints, "add this wave drag to every cruise, turn, climb and Ps constraint (changes the sizing)")
+                    .changed()
+                });
+                if s.feed_constraints {
+                    *ch |= row(ui, "Use the optimized body", t, |ui| {
+                        ui.checkbox(&mut s.feed_optimized, "E_WD of the optimized body")
+                            .changed()
+                    });
+                }
+                *ch |= row(ui, "Area-rule optimization", t, |ui| {
+                    let mut run = s.optimize.is_some();
+                    let mut c = ui.checkbox(&mut run, "run").changed();
+                    if c {
+                        s.optimize = run.then(OptimizeInputs::default);
+                    }
+                    if let Some(o) = &mut s.optimize {
+                        ui.label("Fourier terms");
+                        c |= count(ui, cx, "/supersonic/optimize/terms", &mut o.terms, 4, 24);
+                    }
+                    c
+                });
+            });
+            ui.add_space(4.0);
+            ui.label(RichText::new("Cross-section stations (nose to tail)").strong());
+            let mut del = None;
+            egui::Grid::new("g_supersonic_sections")
+                .spacing([10.0, 3.0])
+                .show(ui, |ui| {
+                    for h in [
+                        "Station",
+                        "Total area",
+                        "Wing, tails, nacelles",
+                        "Minimum body area",
+                        "",
+                    ] {
+                        ui.label(RichText::new(h).weak());
+                    }
+                    ui.end_row();
+                    for (i, sec) in s.section.iter_mut().enumerate() {
+                        let b = format!("/supersonic/section/{i}");
+                        *ch |= num(
+                            ui,
+                            cx,
+                            &format!("{b}/station"),
+                            &mut sec.station.0,
+                            spec(U::Dim(Dim::Length), Rule::Any),
+                        );
+                        *ch |= num(
+                            ui,
+                            cx,
+                            &format!("{b}/area"),
+                            &mut sec.area.0,
+                            spec(U::Dim(Dim::Area), Rule::NonNeg),
+                        );
+                        *ch |= num(
+                            ui,
+                            cx,
+                            &format!("{b}/wing"),
+                            &mut sec.wing.0,
+                            spec(U::Dim(Dim::Area), Rule::NonNeg),
+                        );
+                        *ch |= num(
+                            ui,
+                            cx,
+                            &format!("{b}/min_body"),
+                            &mut sec.min_body.0,
+                            spec(U::Dim(Dim::Area), Rule::NonNeg),
+                        );
+                        if crate::controls::button(ui, "Remove", crate::controls::Kind::Danger)
+                            .clicked()
+                        {
+                            del = Some(i);
+                        }
+                        ui.end_row();
+                    }
+                });
+            if let Some(i) = del {
+                s.section.remove(i);
+                *ch = true;
+            }
+            if crate::controls::button(ui, "Add station", crate::controls::Kind::Secondary)
+                .clicked()
+            {
+                let last = s.section.last().copied().unwrap_or_default();
+                s.section.push(Section {
+                    station: acd_core::units::Qty(last.station.0 + 1.0),
+                    ..last
+                });
+                *ch = true;
+            }
+            hint(
+            ui,
+            "At least 5 stations, increasing aft. Wing area is the part the optimization keeps fixed. The Mach numbers of the drag table stay in the project file ([supersonic] mach); empty uses 0.8 to 2.2.",
+        );
+            *ch
+        },
+    );
+    if toggled {
+        p.supersonic = on.then(crate::tab_vehicle::starter_supersonic);
+        return true;
+    }
+    if on && s != before {
+        p.supersonic = Some(s);
+        return true;
+    }
+    false
+}
+
+/// `[installation]`: inlet, bleed, power extraction, nozzle, rubber engine and conditions.
+pub fn installation(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    use acd_core::propulsion_install::{Condition, Installation, RubberEngine};
+    let mut on = p.installation.is_some();
+    let mut s = p.installation.clone().unwrap_or_default();
+    let before = s.clone();
+    let sum = if on {
+        format!(
+            "{} engine(s), {} condition(s)",
+            s.engines,
+            s.conditions.len()
+        )
+    } else {
+        "off".to_string()
+    };
+    let mut toggled = false;
+    card(
+        ui,
+        "sec_installation",
+        "Propulsion installation",
+        &sum,
+        false,
+        |ui| {
+            let ch = &mut false;
+            let t = "propenv.overview";
+            if ui
+                .checkbox(&mut on, "Include an installation study ([installation])")
+                .changed()
+            {
+                toggled = true;
+                *ch = true;
+            }
+            if !on {
+                hint(
+                ui,
+                "Installed thrust losses, inlet and nozzle sizing and rubber-engine scaling for jet engines. Report only; results are on the Propulsion tab.",
+            );
+                return *ch;
+            }
+            grid(ui, "g_install", |ui| {
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Engines",
+                    "/installation/engines",
+                    &mut s.engines,
+                    spec(U::None, Rule::Pos),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Bleed (fraction of flow)",
+                    "/installation/bleed_fraction",
+                    &mut s.bleed_fraction,
+                    spec(U::None, Rule::Range(0.0, 0.2)),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Bleed correction C_bleed",
+                    "/installation/c_bleed",
+                    &mut s.c_bleed,
+                    spec(U::None, Rule::Pos),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Power extraction (fraction)",
+                    "/installation/power_extraction_fraction",
+                    &mut s.power_extraction_fraction,
+                    spec(U::None, Rule::Range(0.0, 0.3)),
+                );
+            });
+            ui.add_space(4.0);
+            ui.label(RichText::new("Inlet").strong());
+            grid(ui, "g_install_inlet", |ui| {
+                let i = &mut s.inlet;
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Duct recovery",
+                    "/installation/inlet/duct_recovery",
+                    &mut i.duct_recovery,
+                    spec(U::None, Rule::Frac),
+                );
+                *ch |= row(ui, "Shock-system recovery", t, |ui| {
+                    let mut o = i.shock_recovery;
+                    let c = opt_num_note(
+                        ui,
+                        cx,
+                        "/installation/inlet/shock_recovery",
+                        &mut o,
+                        0.95,
+                        spec(U::None, Rule::Frac),
+                        Some("MIL-E-5008B reference"),
+                    );
+                    i.shock_recovery = o;
+                    c
+                });
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Design Mach",
+                    "/installation/inlet/design_mach",
+                    &mut i.design_mach,
+                    spec(U::None, Rule::Pos),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Design altitude",
+                    "/installation/inlet/design_altitude_m",
+                    &mut i.design_altitude_m,
+                    spec(U::Dim(Dim::Length), Rule::Any),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Engine-face Mach",
+                    "/installation/inlet/face_mach",
+                    &mut i.face_mach,
+                    spec(U::None, Rule::Frac),
+                );
+                *ch |= row(ui, "Engine air mass flow (kg/s)", t, |ui| {
+                    let mut o = i.mass_flow_kg_s;
+                    let c = opt_num_note(
+                        ui,
+                        cx,
+                        "/installation/inlet/mass_flow_kg_s",
+                        &mut o,
+                        50.0,
+                        spec(U::Label("kg/s"), Rule::Pos),
+                        Some("scaled from the engine"),
+                    );
+                    i.mass_flow_kg_s = o;
+                    c
+                });
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Mass-flow margin",
+                    "/installation/inlet/mass_flow_margin",
+                    &mut i.mass_flow_margin,
+                    spec(U::None, Rule::NonNeg),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Secondary air (fraction)",
+                    "/installation/inlet/secondary_flow_fraction",
+                    &mut i.secondary_flow_fraction,
+                    spec(U::None, Rule::NonNeg),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Boundary-layer bleed area",
+                    "/installation/inlet/bleed_area_fraction",
+                    &mut i.bleed_area_fraction,
+                    spec(U::None, Rule::NonNeg),
+                );
+            });
+            ui.add_space(4.0);
+            ui.label(RichText::new("Nozzle").strong());
+            grid(ui, "g_install_nozzle", |ui| {
+                let n = &mut s.nozzle;
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Thrust loss (fraction)",
+                    "/installation/nozzle/thrust_loss_fraction",
+                    &mut n.thrust_loss_fraction,
+                    spec(U::None, Rule::Range(0.0, 0.2)),
+                );
+                *ch |= row(ui, "Area ratio exit/throat", t, |ui| {
+                    let mut o = n.area_ratio;
+                    let c = opt_num_note(
+                        ui,
+                        cx,
+                        "/installation/nozzle/area_ratio",
+                        &mut o,
+                        1.2,
+                        spec(U::None, Rule::Pos),
+                        Some("from the pressure ratio"),
+                    );
+                    n.area_ratio = o;
+                    c
+                });
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Nozzle drag coefficient",
+                    "/installation/nozzle/drag_cd",
+                    &mut n.drag_cd,
+                    spec(U::None, Rule::NonNeg),
+                );
+                *ch |= nrow(
+                    ui,
+                    cx,
+                    t,
+                    "Drag reference area",
+                    "/installation/nozzle/drag_ref_area_m2",
+                    &mut n.drag_ref_area_m2,
+                    spec(U::Dim(Dim::Area), Rule::NonNeg),
+                );
+            });
+            ui.add_space(4.0);
+            ui.label(RichText::new("Reference engine (rubber-engine scaling)").strong());
+            let mut has = s.engine.is_some();
+            if ui.checkbox(&mut has, "scale a reference engine").changed() {
+                s.engine = has.then(|| RubberEngine {
+                    name: "Reference engine".into(),
+                    thrust_kn: 100.0,
+                    mass_kg: 1500.0,
+                    length_m: 3.5,
+                    diameter_m: 1.2,
+                    sfc_mg_per_ns: 17.0,
+                    mass_flow_kg_s: None,
+                    weight_factor: 1.0,
+                    sfc_factor: 1.0,
+                });
+                *ch = true;
+            }
+            if let Some(e) = &mut s.engine {
+                grid(ui, "g_install_engine", |ui| {
+                    *ch |= row(ui, "Name", t, |ui| name_field(ui, &mut e.name, 200.0));
+                    *ch |= nrow(
+                        ui,
+                        cx,
+                        t,
+                        "Sea-level static thrust (kN)",
+                        "/installation/engine/thrust_kn",
+                        &mut e.thrust_kn,
+                        spec(U::Label("kN"), Rule::Pos),
+                    );
+                    *ch |= nrow(
+                        ui,
+                        cx,
+                        t,
+                        "Mass",
+                        "/installation/engine/mass_kg",
+                        &mut e.mass_kg,
+                        spec(U::Dim(Dim::Mass), Rule::Pos),
+                    );
+                    *ch |= nrow(
+                        ui,
+                        cx,
+                        t,
+                        "Length",
+                        "/installation/engine/length_m",
+                        &mut e.length_m,
+                        spec(U::Dim(Dim::Length), Rule::Pos),
+                    );
+                    *ch |= nrow(
+                        ui,
+                        cx,
+                        t,
+                        "Maximum diameter",
+                        "/installation/engine/diameter_m",
+                        &mut e.diameter_m,
+                        spec(U::Dim(Dim::Length), Rule::Pos),
+                    );
+                    *ch |= nrow(
+                        ui,
+                        cx,
+                        t,
+                        "SFC (mg/N s)",
+                        "/installation/engine/sfc_mg_per_ns",
+                        &mut e.sfc_mg_per_ns,
+                        spec(U::Label("mg/N s"), Rule::Pos),
+                    );
+                    *ch |= row(ui, "Air mass flow (kg/s)", t, |ui| {
+                        let mut o = e.mass_flow_kg_s;
+                        let c = opt_num_note(
+                            ui,
+                            cx,
+                            "/installation/engine/mass_flow_kg_s",
+                            &mut o,
+                            40.0,
+                            spec(U::Label("kg/s"), Rule::Pos),
+                            Some("from the front face"),
+                        );
+                        e.mass_flow_kg_s = o;
+                        c
+                    });
+                    *ch |= nrow(
+                        ui,
+                        cx,
+                        t,
+                        "Weight factor",
+                        "/installation/engine/weight_factor",
+                        &mut e.weight_factor,
+                        spec(U::None, Rule::Pos),
+                    );
+                    *ch |= nrow(
+                        ui,
+                        cx,
+                        t,
+                        "SFC factor",
+                        "/installation/engine/sfc_factor",
+                        &mut e.sfc_factor,
+                        spec(U::None, Rule::Pos),
+                    );
+                });
+            }
+            ui.add_space(4.0);
+            ui.label(RichText::new("Flight conditions").strong());
+            hint(ui, "None listed: sea-level static and Mach 0.8 at 11 km.");
+            let mut del = None;
+            egui::Grid::new("g_install_conditions")
+                .spacing([10.0, 3.0])
+                .show(ui, |ui| {
+                    for h in ["Name", "Altitude", "Mach", ""] {
+                        ui.label(RichText::new(h).weak());
+                    }
+                    ui.end_row();
+                    for (i, c) in s.conditions.iter_mut().enumerate() {
+                        *ch |= name_field(ui, &mut c.name, 140.0);
+                        *ch |= num(
+                            ui,
+                            cx,
+                            &format!("/installation/conditions/{i}/altitude_m"),
+                            &mut c.altitude_m,
+                            spec(U::Dim(Dim::Length), Rule::Any),
+                        );
+                        *ch |= num(
+                            ui,
+                            cx,
+                            &format!("/installation/conditions/{i}/mach"),
+                            &mut c.mach,
+                            spec(U::None, Rule::Range(0.0, 5.0)),
+                        );
+                        if crate::controls::button(ui, "Remove", crate::controls::Kind::Danger)
+                            .clicked()
+                        {
+                            del = Some(i);
+                        }
+                        ui.end_row();
+                    }
+                });
+            if let Some(i) = del {
+                s.conditions.remove(i);
+                *ch = true;
+            }
+            if crate::controls::button(ui, "Add condition", crate::controls::Kind::Secondary)
+                .clicked()
+            {
+                s.conditions.push(Condition {
+                    name: format!("Condition {}", s.conditions.len() + 1),
+                    altitude_m: 0.0,
+                    mach: 0.3,
+                });
+                *ch = true;
+            }
+            *ch
+        },
+    );
+    if toggled {
+        p.installation = on.then(Installation::default);
+        return true;
+    }
+    if on && s != before {
+        p.installation = Some(s);
+        return true;
+    }
+    false
+}
+
 #[cfg(test)]
 mod table_editor_tests {
 
@@ -4603,5 +5560,15 @@ mod table_editor_tests {
     fn environment_default_roundtrips() {
         let d = acd_core::environment::EnvironmentInputs::default();
         assert!(d.validate().is_ok());
+    }
+
+    #[test]
+    fn landing_gear_starter_passes_its_own_check() {
+        assert!(crate::tab_vehicle::starter_gear().check().is_ok());
+    }
+
+    #[test]
+    fn supersonic_starter_passes_its_own_check() {
+        assert!(crate::tab_vehicle::starter_supersonic().check().is_ok());
     }
 }

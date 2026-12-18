@@ -6,7 +6,7 @@
 //!
 //! Reports come from the solver (read from the [`Solution`]); this tab only formats them. The
 //! empty states offer a one-click starter table parsed from the documented `examples/*.toml`;
-//! each present table has Remove section. Inputs are edited in the project file for now.
+//! each present table has Remove section. Inputs are edited in the Editor tab (the drag buildup in the project file).
 
 use crate::study_ui::{absent, checks_list, missing_report, remove_button, table};
 use crate::{theme, Ctx};
@@ -60,9 +60,19 @@ pub fn starter_materials() -> MaterialsInputs {
 pub fn apply(project: &mut Project, action: Action) -> String {
     const KEEP: &str = "save the project to keep it";
     match action {
-        Action::AddLandingGear(s) => {
+        Action::AddLandingGear(mut s) => {
+            // Without a [balance] table the CG range must come from the table itself.
+            let mut note = String::new();
+            if project.balance.is_none() && s.cg_forward_station.is_none() {
+                if let (Some(m), Some(n)) = (s.main_station, s.nose_station) {
+                    let wb = m.0 - n.0;
+                    s.cg_forward_station = Some(acd_core::units::Qty(m.0 - 0.25 * wb));
+                    s.cg_aft_station = Some(acd_core::units::Qty(m.0 - 0.12 * wb));
+                    note = " The CG range (12 to 25 percent of the wheel base ahead of the main gear) is a PLACEHOLDER because the project has no [balance] table.".into();
+                }
+            }
             project.landing_gear = Some(*s);
-            format!("Added a starter [landing_gear] table ({KEEP}).")
+            format!("Added a starter [landing_gear] table ({KEEP}).{note}")
         }
         Action::AddSupersonic(s) => {
             project.supersonic = Some(*s);
@@ -600,5 +610,16 @@ mod tests {
         apply(&mut p, Action::RemoveSupersonic);
         apply(&mut p, Action::RemoveMaterials);
         assert!(p.landing_gear.is_none() && p.supersonic.is_none() && p.materials.is_none());
+    }
+
+    #[test]
+    fn landing_gear_starter_gets_a_cg_range_without_balance() {
+        let mut p = Project::from_toml(include_str!("../../../examples/fighter.toml")).unwrap();
+        assert!(p.balance.is_none());
+        let status = apply(&mut p, Action::AddLandingGear(Box::new(starter_gear())));
+        let g = p.landing_gear.as_ref().unwrap();
+        let (f, a) = (g.cg_forward_station.unwrap().0, g.cg_aft_station.unwrap().0);
+        assert!(f < a && a < g.main_station.unwrap().0);
+        assert!(status.contains("PLACEHOLDER"));
     }
 }

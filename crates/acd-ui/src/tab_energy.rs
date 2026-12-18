@@ -112,6 +112,18 @@ fn solar_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             }
             return;
         }
+        if !c.project.propulsion.is_propeller() {
+            let p = theme::pal(ui.ctx());
+            ui.add(
+                egui::Label::new(
+                    RichText::new("This project is a jet design. The solar study assumes a slow electric propeller aircraft (the starter is a HALE UAV), so the numbers below are not meaningful for it.")
+                        .small()
+                        .color(p.warn),
+                )
+                .wrap(),
+            );
+            ui.add_space(4.0);
+        }
         match c.solution.and_then(|s| s.solar.as_ref()) {
             Some(r) => solar_body(
                 ui,
@@ -123,6 +135,18 @@ fn solar_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
         }
         remove_button(ui, Action::RemoveSolar, action);
     });
+}
+
+/// Watts, switching to kW and MW so a mismatched project does not print eight digits.
+fn power_text(w: f64) -> String {
+    let a = w.abs();
+    if a >= 1.0e6 {
+        format!("{:.2} MW", w / 1.0e6)
+    } else if a >= 1.0e4 {
+        format!("{:.1} kW", w / 1.0e3)
+    } else {
+        format!("{w:.0} W")
+    }
 }
 
 fn solar_body(ui: &mut egui::Ui, u: UnitSystem, r: &SolarReport, need: f64) {
@@ -165,8 +189,8 @@ fn solar_body(ui: &mut egui::Ui, u: UnitSystem, r: &SolarReport, need: f64) {
             text(u, Dim::Mass, r.array_mass)
         )),
         ("Power".to_string(), format!(
-            "aerodynamic {:.0} W, total load {:.0} W",
-            r.aero_power_w, r.load_w
+            "aerodynamic {}, total load {}",
+            power_text(r.aero_power_w), power_text(r.load_w)
         )),
         ("Night battery".to_string(), format!(
             "needed {}, fitted {}; carries the load {:.1} h",
