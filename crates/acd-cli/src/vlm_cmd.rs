@@ -1,5 +1,5 @@
 //! `acd vlm`: native vortex-lattice screening of a wing and optional horizontal tail.
-use acd_vlm::{solve, stability, Condition, Surface};
+use acd_vlm::{lateral, solve, stability, Condition, Surface};
 use clap::Args;
 
 #[derive(Args)]
@@ -44,6 +44,21 @@ pub struct VlmArgs {
     /// Tail incidence relative to the wing (deg).
     #[arg(long, allow_negative_numbers = true, default_value_t = 0.0)]
     pub tail_incidence: f64,
+    /// Vertical fin height (m); omit for no fin. Adds the lateral-directional derivatives of the fin.
+    #[arg(long)]
+    pub fin_height: Option<f64>,
+    /// Fin root chord (m).
+    #[arg(long, default_value_t = 0.8)]
+    pub fin_chord: f64,
+    /// Fin taper ratio.
+    #[arg(long, default_value_t = 0.6)]
+    pub fin_taper: f64,
+    /// Fin leading-edge sweep (deg).
+    #[arg(long, default_value_t = 25.0)]
+    pub fin_sweep: f64,
+    /// Fin root leading-edge x (m, aft of the wing root leading edge).
+    #[arg(long, default_value_t = 4.0)]
+    pub fin_x: f64,
     /// Centre of gravity x (m, aft of the wing root leading edge); default 25 % of the wing MAC.
     #[arg(long)]
     pub xcg: Option<f64>,
@@ -99,6 +114,23 @@ pub fn run(a: VlmArgs) -> Result<(), String> {
         t.n_span = (a.n_span / 2).max(4);
         surfs.push(t);
     }
+    if let Some(h) = a.fin_height {
+        if h <= 0.0 || a.fin_chord <= 0.0 || a.fin_taper <= 0.0 {
+            return Err("fin dimensions must be positive".into());
+        }
+        let mut f = Surface::fin(
+            "fin",
+            h,
+            a.fin_chord,
+            a.fin_chord * a.fin_taper,
+            a.fin_sweep,
+            a.fin_x,
+            0.0,
+        );
+        f.n_chord = a.n_chord.min(4);
+        f.n_span = (a.n_span / 2).max(6);
+        surfs.push(f);
+    }
     let xcg = a.xcg.unwrap_or(mac_le + 0.25 * mac);
     let cond = Condition {
         alpha_deg: a.alpha,
@@ -138,6 +170,11 @@ pub fn run(a: VlmArgs) -> Result<(), String> {
         s.x_np,
         100.0 * (s.x_np - mac_le) / mac,
         100.0 * s.static_margin
+    );
+    let l = lateral(&surfs, &cond).map_err(|e| e.to_string())?;
+    println!(
+        "  CY_beta {:+.4}/rad   Cl_beta {:+.4}/rad   Cn_beta {:+.4}/rad   (lifting surfaces only, no fuselage)",
+        l.cy_beta, l.cl_beta, l.cn_beta
     );
     Ok(())
 }
