@@ -708,6 +708,16 @@ fn supersonic_html(g: &crate::supersonic::SupersonicReport) -> String {
             100.0 * s.deviation
         );
     }
+    if let Some(o) = &g.optimization {
+        h.push_str("</table><h3>Area-rule optimization</h3><table><tr><th>Station (m)</th><th>Wing (m2)</th><th>Body now (m2)</th><th>Body optimized (m2)</th><th>Total optimized (m2)</th></tr>");
+        for s in &o.rows {
+            let _ = write!(
+                h,
+                "<tr><td>{:.2}</td><td>{:.3}</td><td>{:.3}</td><td>{:.3}</td><td>{:.3}</td></tr>",
+                s.station, s.wing, s.body, s.body_optimized, s.total_optimized
+            );
+        }
+    }
     h.push_str("</table><table><tr><th>Check</th><th>Value</th><th>Range</th><th>Result</th></tr>");
     for c in &g.checks {
         let _ = write!(
