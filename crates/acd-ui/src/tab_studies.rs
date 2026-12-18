@@ -48,6 +48,112 @@ pub enum Action {
     /// The Inputs area of the QFD card changed something.
     EditQfd(Box<QfdInputs>),
     Remove(Study),
+    Undo,
+    Redo,
+}
+
+/// The four study tables, snapshotted for undo. Only these change, so undoing never touches
+/// anything else the user edited on another tab.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Snapshot {
+    carrier: Option<CarrierInputs>,
+    ir_signature: Option<IrSignatureInputs>,
+    concepts: Option<ConceptsInputs>,
+    qfd: Option<QfdInputs>,
+}
+
+impl Snapshot {
+    pub fn of(p: &Project) -> Self {
+        Snapshot {
+            carrier: p.carrier.clone(),
+            ir_signature: p.ir_signature.clone(),
+            concepts: p.concepts.clone(),
+            qfd: p.qfd.clone(),
+        }
+    }
+    fn restore(self, p: &mut Project) {
+        p.carrier = self.carrier;
+        p.ir_signature = self.ir_signature;
+        p.concepts = self.concepts;
+        p.qfd = self.qfd;
+    }
+}
+
+/// Bounded undo and redo of edits made on this tab.
+#[derive(Default)]
+pub struct History {
+    undo: Vec<Snapshot>,
+    redo: Vec<Snapshot>,
+    last_edit: f64,
+}
+
+const HISTORY_CAP: usize = 100;
+/// Edits closer together than this (or made while dragging) form one undo step.
+const COALESCE_S: f64 = 0.6;
+
+impl History {
+    pub fn can_undo(&self) -> bool {
+        !self.undo.is_empty()
+    }
+    pub fn can_redo(&self) -> bool {
+        !self.redo.is_empty()
+    }
+    pub fn clear(&mut self) {
+        self.undo.clear();
+        self.redo.clear();
+    }
+
+    /// Apply `action` to the project, recording the state before it for undo. `now` is the UI
+    /// time in seconds and `dragging` is true while a pointer button is down.
+    pub fn apply(
+        &mut self,
+        project: &mut Project,
+        action: Action,
+        now: f64,
+        dragging: bool,
+    ) -> String {
+        match action {
+            Action::Undo => match self.undo.pop() {
+                Some(prev) => {
+                    self.redo.push(Snapshot::of(project));
+                    prev.restore(project);
+                    self.last_edit = f64::NEG_INFINITY;
+                    "Undid the last design-study edit.".into()
+                }
+                None => "Nothing to undo here.".into(),
+            },
+            Action::Redo => match self.redo.pop() {
+                Some(next) => {
+                    self.undo.push(Snapshot::of(project));
+                    next.restore(project);
+                    self.last_edit = f64::NEG_INFINITY;
+                    "Redid the design-study edit.".into()
+                }
+                None => "Nothing to redo here.".into(),
+            },
+            other => {
+                let is_edit = matches!(
+                    other,
+                    Action::EditCarrier(_)
+                        | Action::EditIrSignature(_)
+                        | Action::EditConcepts(_)
+                        | Action::EditQfd(_)
+                );
+                let coalesce = is_edit
+                    && (now - self.last_edit < COALESCE_S || dragging)
+                    && !self.undo.is_empty();
+                if !coalesce {
+                    self.undo.push(Snapshot::of(project));
+                    if self.undo.len() > HISTORY_CAP {
+                        self.undo.remove(0);
+                    }
+                }
+                self.redo.clear();
+                self.last_edit = now;
+                apply(project, other)
+            }
+        }
+    }
 }
 
 fn example(text: &str) -> Project {
@@ -118,6 +224,7 @@ pub fn apply(project: &mut Project, action: Action) -> String {
             project.qfd = Some(*s);
             format!("Edited the [qfd] inputs ({KEEP}).")
         }
+        Action::Undo | Action::Redo => String::new(),
         Action::Remove(which) => {
             let name = match which {
                 Study::Carrier => {
@@ -179,8 +286,15 @@ fn opt_len(units: UnitSystem, v: Option<f64>) -> String {
     v.map_or("n/a".into(), |x| units_text(units, Dim::Length, x))
 }
 
+/// A study card. The body scrolls sideways when a result table is wider than the window (an iPad
+/// split view or slide-over), instead of running out of the card.
 fn card(ui: &mut egui::Ui, title: &str, f: impl FnOnce(&mut egui::Ui)) {
-    theme::card(ui, title, f);
+    theme::card(ui, title, |ui| {
+        egui::ScrollArea::horizontal()
+            .id_salt(("studies_card", title))
+            .auto_shrink([false, true])
+            .show(ui, f);
+    });
 }
 
 fn help_line(ui: &mut egui::Ui, text: &str, topic: &str) {
@@ -255,7 +369,7 @@ pub fn present(p: &Project, s: Study) -> bool {
 }
 
 /// Show the tab. Returns a project change the app should apply.
-pub fn show(ui: &mut egui::Ui, c: &Ctx) -> Option<Action> {
+pub fn show(ui: &mut egui::Ui, c: &Ctx, hist: &History) -> Option<Action> {
     let mut action = None;
     egui::ScrollArea::vertical().show(ui, |ui| {
         help_line(
@@ -263,6 +377,14 @@ pub fn show(ui: &mut egui::Ui, c: &Ctx) -> Option<Action> {
             "Report-only design studies. None of them changes the sizing; each reads the sized design point (carrier, IR) or only its own table (concepts, QFD).",
             "studies.overview",
         );
+        ui.horizontal(|ui| {
+            if ui.add_enabled(hist.can_undo(), egui::Button::new("Undo")).on_hover_text("Undo the last edit made on this tab (Ctrl+Z)").clicked() {
+                action = Some(Action::Undo);
+            }
+            if ui.add_enabled(hist.can_redo(), egui::Button::new("Redo")).on_hover_text("Redo (Ctrl+Y)").clicked() {
+                action = Some(Action::Redo);
+            }
+        });
         ui.add_space(4.0);
         // Studies that have a table come first; the empty-state cards follow.
         let mut order = [Study::Carrier, Study::IrSignature, Study::Concepts, Study::Qfd];
@@ -880,5 +1002,57 @@ mod tests {
             "other".into(),
         ];
         assert_eq!(failure_notes(&notes, "Carrier operations").len(), 1);
+    }
+
+    #[test]
+    fn undo_and_redo_restore_only_the_study_tables() {
+        let mut p = example(include_str!("../../../examples/carrier_trainer.toml"));
+        let mut h = History::default();
+        assert!(!h.can_undo());
+        let before = p.carrier.clone();
+        let mut edited = before.clone().unwrap();
+        edited.wind_over_deck = None;
+        let name = p.name.clone();
+        h.apply(
+            &mut p,
+            Action::EditCarrier(Box::new(edited.clone())),
+            10.0,
+            false,
+        );
+        p.name = "changed elsewhere".into();
+        assert_eq!(p.carrier, Some(edited.clone()));
+        h.apply(&mut p, Action::Undo, 11.0, false);
+        assert_eq!(p.carrier, before);
+        assert_eq!(
+            p.name, "changed elsewhere",
+            "undo must not touch other fields"
+        );
+        assert_ne!(p.name, name);
+        h.apply(&mut p, Action::Redo, 12.0, false);
+        assert_eq!(p.carrier, Some(edited));
+        assert!(!h.can_redo());
+    }
+
+    #[test]
+    fn rapid_edits_coalesce_into_one_step_and_remove_is_undoable() {
+        let mut p = example(include_str!("../../../examples/carrier_trainer.toml"));
+        let orig = p.carrier.clone();
+        let mut h = History::default();
+        let mut c = orig.clone().unwrap();
+        for k in 0..5 {
+            c.headwind.0 = 10.0 + k as f64;
+            h.apply(
+                &mut p,
+                Action::EditCarrier(Box::new(c.clone())),
+                1.0 + 0.1 * k as f64,
+                false,
+            );
+        }
+        h.apply(&mut p, Action::Undo, 5.0, false);
+        assert_eq!(p.carrier, orig, "one undo reverts the whole burst");
+        h.apply(&mut p, Action::Remove(Study::Carrier), 6.0, false);
+        assert!(p.carrier.is_none());
+        h.apply(&mut p, Action::Undo, 7.0, false);
+        assert_eq!(p.carrier, orig);
     }
 }
