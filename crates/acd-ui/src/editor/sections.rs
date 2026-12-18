@@ -4178,3 +4178,53 @@ pub fn aeroelastics(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     }
     false
 }
+
+/// `[performance]`: the usable tank capacity behind the payload-range diagram.
+pub fn performance(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    let mut s = p.performance.unwrap_or_default();
+    let before = s;
+    let sum = match s.tank_capacity {
+        Some(t) => {
+            let (v, u) = cx.sys.show(Dim::Mass, t.0);
+            format!("tank {v:.0} {u}")
+        }
+        None => "tank: placeholder".to_string(),
+    };
+    card(
+        ui,
+        "sec_performance",
+        "Payload-range tank",
+        &sum,
+        false,
+        |ui| {
+            let ch = &mut false;
+            grid(ui, "g_performance", |ui| {
+                *ch |= qrow(
+                    ui,
+                    cx,
+                    "buildup.performance",
+                    "Usable tank capacity",
+                    "/performance/tank_capacity",
+                    &mut s.tank_capacity,
+                    500.0,
+                    spec(U::Dim(Dim::Mass), Rule::Pos),
+                    "1.3 x the sized fuel (placeholder)",
+                );
+            });
+            hint(
+            ui,
+            "Sets the max-fuel and ferry points of the payload-range diagram on the Performance tab. Without it the diagram assumes tanks 30 % larger than the sized fuel load. Stored as [performance].",
+        );
+            *ch
+        },
+    );
+    if s != before {
+        p.performance = if s.tank_capacity.is_none() {
+            None
+        } else {
+            Some(s)
+        };
+        return true;
+    }
+    false
+}
