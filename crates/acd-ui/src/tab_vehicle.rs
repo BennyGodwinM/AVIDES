@@ -562,3 +562,24 @@ fn materials_body(ui: &mut egui::Ui, u: UnitSystem, r: &MaterialsReport) {
     });
     notes(ui, &r.notes);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn starters_parse_and_actions_round_trip() {
+        let mut p = Project::from_toml(include_str!("../../../examples/fighter.toml")).unwrap();
+        apply(&mut p, Action::AddLandingGear(Box::new(starter_gear())));
+        apply(
+            &mut p,
+            Action::AddSupersonic(Box::new(starter_supersonic())),
+        );
+        apply(&mut p, Action::AddMaterials(Box::new(starter_materials())));
+        assert!(p.landing_gear.is_some() && p.supersonic.is_some() && p.materials.is_some());
+        apply(&mut p, Action::RemoveLandingGear);
+        apply(&mut p, Action::RemoveSupersonic);
+        apply(&mut p, Action::RemoveMaterials);
+        assert!(p.landing_gear.is_none() && p.supersonic.is_none() && p.materials.is_none());
+    }
+}

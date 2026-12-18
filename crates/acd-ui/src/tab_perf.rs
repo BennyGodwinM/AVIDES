@@ -521,3 +521,19 @@ fn family_body(ui: &mut egui::Ui, u: UnitSystem, r: &FamilyReport) {
         );
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn starters_parse_and_actions_round_trip() {
+        let mut p = Project::from_toml(include_str!("../../../examples/fighter.toml")).unwrap();
+        apply(&mut p, Action::AddMultiMission(starter_multimission()));
+        apply(&mut p, Action::AddFamily(Box::new(starter_family())));
+        assert!(!p.alt_mission.is_empty() && p.family.is_some());
+        apply(&mut p, Action::RemoveMultiMission);
+        apply(&mut p, Action::RemoveFamily);
+        assert!(p.alt_mission.is_empty() && p.family.is_none());
+    }
+}
