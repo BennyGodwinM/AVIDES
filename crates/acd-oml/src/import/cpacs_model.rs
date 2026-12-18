@@ -1,7 +1,7 @@
 //! `acd import model.cpacs.xml`: read a CPACS file's wings and fuselages (through `acd_oml`) and
 //! reduce the main wing, tails and balance to the format-neutral model the other importers
 //! (.avl, .vsp3, XFLR5) produce, so the same starter project is written.
-use acd_oml::{airfoil, Airframe, Surface, SurfaceRole};
+use crate::{airfoil, Airframe, Surface, SurfaceRole};
 use acd_tools::import::{ImportedModel, ModelFormat, WingSection};
 
 /// True when `text` looks like a CPACS file (a `<cpacs` root near the top), whatever its extension.
@@ -13,7 +13,7 @@ pub fn is_cpacs(text: &str) -> bool {
 }
 
 pub fn read(text: &str) -> Result<(Airframe, ImportedModel), String> {
-    let af = acd_oml::import::cpacs::airframe(text)?;
+    let af = super::cpacs::airframe(text)?;
     let m = model(&af)?;
     Ok((af, m))
 }
@@ -80,4 +80,22 @@ fn model(af: &Airframe) -> Result<ImportedModel, String> {
             notes
         },
     })
+}
+
+/// Import any supported model from its text: CPACS (`.cpacs`, or `.xml` with a `<cpacs>` root) through the
+/// airframe reader, everything else through `acd_tools::import` (AVL, OpenVSP, XFLR5). Used by the
+/// desktop and web UI, which have no disk folder to resolve AVL airfoil files from.
+pub fn import_text(file_name: &str, text: &str) -> Result<ImportedModel, String> {
+    let lower = file_name.to_ascii_lowercase();
+    if lower.ends_with(".cpacs") || (lower.ends_with(".xml") && is_cpacs(text)) {
+        read(text).map(|(_, m)| m)
+    } else {
+        acd_tools::import::import_text(file_name, text).map_err(|e| e.to_string())
+    }
+}
+
+/// True when the file name and content are a CPACS model.
+pub fn is_cpacs_file(file_name: &str, text: &str) -> bool {
+    let lower = file_name.to_ascii_lowercase();
+    lower.ends_with(".cpacs") || (lower.ends_with(".xml") && is_cpacs(text))
 }

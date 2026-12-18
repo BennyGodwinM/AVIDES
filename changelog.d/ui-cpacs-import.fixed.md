@@ -1,0 +1,1 @@
+The desktop app's Import model… now reads CPACS files (.cpacs, or .xml with a cpacs root), as `acd import` already did, and the web app has an Import model… button for AVL, OpenVSP, XFLR5 and CPACS files. The CPACS reader moved to the acd-oml crate so the CLI and the UI share it.

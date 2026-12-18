@@ -116,4 +116,4 @@ left to you.
 
 ## In the app
 
-On the Diagram tab's Project panel, **Import model…** (file dialog) or the path box plus **Import** loads the same starter project that `acd import` writes. The status bar says whether the importer is experimental. Sizing values are placeholders: edit them before trusting the result.
+On the Diagram tab's Project panel, **Import model…** (file dialog) or the path box plus **Import** loads the same starter project that `acd import` writes, for AVL, OpenVSP, XFLR5 and CPACS files. The web build has the same **Import model…** button (it reads the file from your device; AVL airfoil files next to the model are not available there). The status bar says whether the importer is experimental. Sizing values are placeholders: edit them before trusting the result.

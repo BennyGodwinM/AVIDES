@@ -32,7 +32,7 @@ See the [design system](../design-system.md) for the colour tokens.
 
 | Control | Effect |
 |---|---|
-| Path box, **Load**, **Save**, **Import model…** | Load the project at the typed path; save the project as currently set; import an AVL, OpenVSP or XFLR5 model as a starter project |
+| Path box, **Load**, **Save**, **Import model…** | Load the project at the typed path; save the project as currently set; import an AVL, OpenVSP, XFLR5 or CPACS model (desktop and web) as a starter project |
 | **Reset** | Reload the bundled fighter |
 | **New from class** | Replace the project by an aircraft-class preset |
 | **Units** | SI or Imperial display |

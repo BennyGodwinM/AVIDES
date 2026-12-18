@@ -171,3 +171,22 @@ fn foreign_file_without_toolspecific_guesses_roles() {
         "span",
     );
 }
+
+#[test]
+fn ui_import_text_reads_cpacs_by_name_or_root() {
+    use acd_oml::import::cpacs_model::{import_text, is_cpacs_file};
+    let d = run("class_trainer.toml");
+    let xml = cpacs::cpacs(&d.airframe, "2026-01-01T00:00:00Z");
+    for name in ["model.cpacs", "Model.CPACS.XML", "x.xml"] {
+        assert!(is_cpacs_file(name, &xml), "{name}");
+        let m = import_text(name, &xml).unwrap();
+        close(
+            m.ref_area,
+            d.airframe.surface(SurfaceRole::Wing).unwrap().area(),
+            1e-6,
+            name,
+        );
+    }
+    assert!(!is_cpacs_file("plane.xml", "<airplane></airplane>"));
+    assert!(import_text("a.avl", "garbage").is_err());
+}
