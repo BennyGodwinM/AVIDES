@@ -174,6 +174,60 @@ fn write_review_package(
         .map_err(|e| e.to_string())
 }
 
+/// Start writing the reports the tab is set up for (formats and folder as selected there).
+/// Used by the assistant; the browser build offers downloads instead and cannot write a folder.
+pub fn start_write(
+    state: &mut State,
+    ctx: &egui::Context,
+    project: &acd_core::Project,
+    sol: &acd_core::Solution,
+    units: acd_core::units::UnitSystem,
+) -> Result<(), String> {
+    if cfg!(target_arch = "wasm32") {
+        return Err("The browser version cannot write a folder. Ask the user to open the Report tab and use its download buttons.".into());
+    }
+    if state.rx.is_some() {
+        return Err("A report is already being written.".into());
+    }
+    if !state.sel.any() || state.dir.trim().is_empty() {
+        return Err("No report formats are ticked or no folder is set on the Report tab.".into());
+    }
+    let (tx, rx) = mpsc::channel();
+    state.rx = Some(rx);
+    state.outcome = None;
+    let (p, s, sel, dir) = (
+        project.clone(),
+        sol.clone(),
+        state.sel,
+        PathBuf::from(state.dir.trim()),
+    );
+    let egui = ctx.clone();
+    crate::plat::spawn("report", move || {
+        let _ = tx.send(write(p, s, units, sel, dir));
+        egui.request_repaint();
+    });
+    Ok(())
+}
+
+/// Take the result of a report started with [`start_write`], once it has finished.
+pub fn poll(state: &mut State) -> Option<Result<Vec<PathBuf>, String>> {
+    if let Some(rx) = &state.rx {
+        match rx.try_recv() {
+            Ok(o) => {
+                state.rx = None;
+                return Some(o);
+            }
+            Err(mpsc::TryRecvError::Disconnected) => {
+                state.rx = None;
+                return Some(Err("report thread stopped unexpectedly".into()));
+            }
+            Err(mpsc::TryRecvError::Empty) => return None,
+        }
+    }
+    // Finished before this call (the tab consumed it): hand back what it stored.
+    state.outcome.take()
+}
+
 pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     if let Some(rx) = &state.rx {
         match rx.try_recv() {

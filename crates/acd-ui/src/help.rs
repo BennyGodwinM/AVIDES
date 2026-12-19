@@ -5,7 +5,7 @@
 //! `help/tour.rs`.
 #![allow(dead_code)] // public API is consumed by other tabs as they adopt it
 
-mod content;
+pub(crate) mod content;
 mod tour;
 
 use content::{Topic, TOPICS};

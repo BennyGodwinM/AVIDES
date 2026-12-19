@@ -41,7 +41,36 @@ fn list_examples() {
     std::fs::write(dest, out).unwrap();
 }
 
+/// Lists the user-guide pages the assistant can search (docs/{getting-started,reference,workflow,theory}/*.md)
+/// as `(key, include_str)` pairs, so a new page is searchable without touching code.
+fn list_guide_pages() {
+    let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../docs");
+    let mut out = String::from("pub const PAGES: &[(&str, &str)] = &[\n");
+    for dir in ["getting-started", "reference", "workflow", "theory"] {
+        println!("cargo:rerun-if-changed={}", root.join(dir).display());
+        let mut files: Vec<_> = std::fs::read_dir(root.join(dir))
+            .map(|d| d.flatten().map(|e| e.path()).collect())
+            .unwrap_or_default();
+        files.sort();
+        for f in files {
+            if f.extension().and_then(|e| e.to_str()) != Some("md") {
+                continue;
+            }
+            let stem = f.file_stem().unwrap().to_string_lossy().to_string();
+            let abs = f.canonicalize().unwrap();
+            out.push_str(&format!(
+                "    (\"{dir}/{stem}\", include_str!(r#\"{}\"#)),\n",
+                abs.display()
+            ));
+        }
+    }
+    out.push_str("];\n");
+    let dest = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("guide_pages.rs");
+    std::fs::write(dest, out).unwrap();
+}
+
 fn main() {
     embed_icon();
     list_examples();
+    list_guide_pages();
 }
