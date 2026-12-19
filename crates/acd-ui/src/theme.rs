@@ -765,15 +765,20 @@ pub fn fmt_num(v: f64) -> String {
     if !v.is_finite() {
         return "–".into();
     }
+    let p = crate::prefs::get();
     let a = v.abs();
-    if a >= 1000.0 {
-        group_thousands(&format!("{v:.0}"))
-    } else if a >= 10.0 {
-        format!("{v:.1}")
-    } else if a >= 1.0 {
-        format!("{v:.2}")
+    let s = match p.decimals {
+        crate::prefs::Decimals::Fixed(n) if a < 1000.0 => format!("{v:.*}", n as usize),
+        crate::prefs::Decimals::Fixed(_) => format!("{v:.0}"),
+        crate::prefs::Decimals::Auto if a >= 1000.0 => format!("{v:.0}"),
+        crate::prefs::Decimals::Auto if a >= 10.0 => format!("{v:.1}"),
+        crate::prefs::Decimals::Auto if a >= 1.0 => format!("{v:.2}"),
+        crate::prefs::Decimals::Auto => format!("{v:.3}"),
+    };
+    if p.thousands && a >= 1000.0 {
+        group_thousands(&s)
     } else {
-        format!("{v:.3}")
+        s
     }
 }
 

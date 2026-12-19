@@ -159,11 +159,13 @@ dependencies = [
 name = "acd-report"
 version = "1.0.1"
 dependencies = [
+ "acd-airfoil",
  "acd-core",
  "acd-oml",
  "acd-requirements",
  "acd-trades",
  "acd-uncertainty",
+ "acd-vlm",
  "calamine",
  "rust_xlsxwriter",
  "serde_json",

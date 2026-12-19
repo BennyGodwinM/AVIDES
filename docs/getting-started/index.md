@@ -7,6 +7,7 @@ install
 browser
 quickstart
 tour
+settings
 concepts
 ```
 
