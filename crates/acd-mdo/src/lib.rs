@@ -33,7 +33,7 @@ pub enum MdoError {
     NoEngine,
     #[error("could not start {0}: {1}")]
     Spawn(String, std::io::Error),
-    #[error("the OpenMDAO engine failed: {0}")]
+    #[error("{}", plain_engine_error(.0))]
     Engine(String),
     #[error("the OpenMDAO engine returned invalid output: {0}")]
     Output(String),
@@ -41,6 +41,61 @@ pub enum MdoError {
     Options(String),
     #[error("the optimizer run was cancelled")]
     Cancelled,
+}
+
+/// Turn what the Python engine printed when it died into a message a user can act on. A missing
+/// package gets a plain explanation and the way out; any other Python traceback is reduced to its
+/// last line, so the message is not a wall of stack frames.
+pub fn plain_engine_error(raw: &str) -> String {
+    let missing = raw
+        .lines()
+        .find_map(|l| l.split("No module named ").nth(1))
+        .map(|m| m.trim().trim_matches(|c| c == '\'' || c == '"').to_string());
+    if let Some(m) = missing {
+        return format!(
+            "the OpenMDAO engine could not start because the Python package `{m}` is not installed. \
+             Choose the built-in Rust optimizer (Engine: Native Rust), which needs no Python, or install the \
+             engine packages with `pip install -r python/requirements.txt`."
+        );
+    }
+    if raw.contains("Traceback (most recent call last)") {
+        let last = raw
+            .lines()
+            .rev()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or("")
+            .trim();
+        return format!("the OpenMDAO engine failed: {last}");
+    }
+    format!("the OpenMDAO engine failed: {raw}")
+}
+
+#[cfg(test)]
+mod plain_error_tests {
+    use super::*;
+
+    #[test]
+    fn missing_package_is_explained() {
+        let raw = "Traceback (most recent call last):\n  File \"x.py\", line 1\nModuleNotFoundError: No module named 'openmdao'";
+        let m = plain_engine_error(raw);
+        assert!(m.contains("`openmdao` is not installed"), "{m}");
+        assert!(m.contains("Native Rust"));
+        assert!(!m.contains("Traceback"));
+    }
+
+    #[test]
+    fn other_tracebacks_keep_only_the_last_line() {
+        let raw =
+            "Traceback (most recent call last):\n  File \"x.py\", line 1\nValueError: bad input";
+        assert_eq!(
+            plain_engine_error(raw),
+            "the OpenMDAO engine failed: ValueError: bad input"
+        );
+        assert_eq!(
+            plain_engine_error("exit status 1"),
+            "the OpenMDAO engine failed: exit status 1"
+        );
+    }
 }
 
 /// Where to find Python and the engine. `None` fields use the search order above.

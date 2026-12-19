@@ -1,0 +1,1 @@
+Plain-language problems: status-line failures are shown in red with the full text on hover; a missing OpenMDAO/Python package gives a one-line explanation and the way out instead of a Python traceback; the Quick tour is shortened to five steps that follow the design stages.
