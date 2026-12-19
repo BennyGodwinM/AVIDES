@@ -69,7 +69,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Engine catalog with rubber-engine scaling | {bdg-success}`available` see [Engine catalog](../workflow/engine-catalog.md) |
 | Historical aircraft database and fleet comparison (`acd fleet`) | {bdg-info}`partial` see [Aircraft database](../workflow/aircraft-database.md) |
 | Subsystems first look (thermal management and others) | {bdg-info}`partial` see the [CLI reference](../reference/cli.md) |
-| Full engineering design report (HTML, PDF, LaTeX, Excel) | {bdg-success}`available` see [Reports](../workflow/reports.md) |
+| Full engineering design report (HTML, PDF, LaTeX, Excel) | {bdg-success}`available` PDF layout polished (cover, tables, charts); fonts not yet embedded; see [Reports](../workflow/reports.md) |
 | Optimizer tab engine selector (OpenMDAO or native Rust) | {bdg-success}`available` |
 | Compliance matrix (`acd compliance`, Reports tab) | {bdg-success}`available` |
 | Rotorcraft requirement sets (`acd vtol --requirements`) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
