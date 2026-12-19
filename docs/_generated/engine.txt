@@ -1,8 +1,23 @@
 {
   "acd_mdo": "0.1.0",
+  "capabilities": {
+    "optimizers": [
+      "SLSQP",
+      "COBYLA",
+      "trust-constr"
+    ],
+    "unavailable": {
+      "ALPSO": "pyOptSparse not installed",
+      "IPOPT": "pyOptSparse not installed",
+      "NSGA2": "pyOptSparse not installed",
+      "PSQP": "pyOptSparse not installed",
+      "SLSQP-pyoptsparse": "pyOptSparse not installed",
+      "SNOPT": "pyOptSparse not installed"
+    }
+  },
   "engine_path": "C:\\Tools\\acd\\engine",
   "numpy": "2.5.3",
-  "openmdao": "3.45.2",
+  "openmdao": "3.46.0",
   "python": "3.13.18",
   "python_path": "C:\\Tools\\acd\\runtime\\python.exe",
   "scipy": "1.18.1"

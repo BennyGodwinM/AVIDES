@@ -1,7 +1,14 @@
-Canard fighter (layout example)  (solved in 1.3 ms on 4 threads)
+Canard fighter (layout example)  (solved in 1.0 ms on 4 threads)
   objective      minimum takeoff weight = 9800.3 lb
   W/S            69.9 psf
   T/W            0.897
   wing area      140.1 ft²
   active         Takeoff 1500 ft
   buildup        payload 3968.3 lb | fuel 1701.9 lb | wing 918.4 lb | engine 1098.8 lb | other 2113.0 lb
+
+Payload-range (Breguet cruise at 10.7 km, 252 m/s; tank capacity is a placeholder, set [performance] tank_capacity)
+  A: max payload   range     1187 km  payload    1800 kg  fuel     772 kg  takeoff     4445 kg
+  B: max fuel      range     1747 km  payload    1568 kg  fuel    1004 kg  takeoff     4445 kg
+  C: ferry         range     2536 km  payload       0 kg  fuel    1004 kg  takeoff     2877 kg
+
+Ps map at 4445 kg, n = 1.0: peak 154 m/s at M 0.87, 2.8 km; Ps >= 0 up to 15.0 km (mapped)

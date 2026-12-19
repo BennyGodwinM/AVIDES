@@ -1,18 +1,49 @@
-Aircraft constraint-diagram and sizing tool
+AVIDES: Air Vehicle Integrated DEsign Synthesis (command-line interface)
 
 Usage: acd <COMMAND>
 
 Commands:
-  run      Solve a project file and print a summary; optionally write reports
-  pareto   Multi-objective trade study (Pareto front and weighted-sum sweep)
-  check    Check a project file without solving it
-  example  Print the bundled example project to stdout
-  classes  List the aircraft-class requirement presets
-  new      Create a project file from an aircraft-class preset (see `acd classes`)
-  tools    Detect and run external analysis tools (ASWING, DUST, MBDyn, MYSTRAN, CalculiX)
-  mdo      Gradient-based optimization with the OpenMDAO engine (needs Python; see `acd engine`)
-  engine   Show which Python and OpenMDAO the optimizer would use
-  help     Print this message or the help of the given subcommand(s)
+  run           Solve a project file and print a summary; optionally write reports
+  vtol          Size a rotorcraft, tiltrotor, lift+cruise or multicopter project (vertical lift)
+  review        Build a PDR or CDR review package (Markdown, HTML, PDF, SVG, traceability CSV)
+  pareto        Multi-objective trade study (Pareto front and weighted-sum sweep)
+  surrogate     Surrogate models (RBF, Kriging) of a CFD/FEA run table: fit with cross-validation, predict
+  trade         Requirements trades: cost in weight, fuel, area, thrust of changing one requirement
+  environment   First-look community noise and emissions (CO2, LTO NOx, jet/propeller noise); report only
+  subsystems    Report-only subsystems first look from the `[subsystems]` table: fuel, electrical and hydraulic budgets, thermal
+  compliance    Compliance matrix: every requirement checked against the solved design point
+  loads         Flight loads: V-n (maneuver and gust) envelope at the sized design point, from the project's `[loads]` table
+  structures    First-pass structures: wing box bending material and fuselage shell weight at the sized design point, from the project's `[structures]` table
+  aeroelastics  Aeroelastics first look: wing divergence and flutter-speed margin against VD, from the project's `[aeroelastics]` table
+  decisions     List the project's `[[decision]]` log, newest first; report only
+  check         Check a project file without solving it
+  explain       Explain the design point in plain words: active requirements, the cost of each, what pins W/S, and ranked levers
+  explain-mdo   Explain an optimizer result (`acd mdo --json > result.json`): bounds hit, active constraints and their cost, and suggestions
+  example       Print the bundled example project to stdout
+  learn         List the worked textbook examples; with an id, write its project file and print our result against the book's
+  benchmark     Redesign real aircraft from their public requirements and compare with the published figures; exits non-zero outside tolerance
+  update        Check GitHub Releases for a newer version; with --install, download, verify and install it
+  classes       List the aircraft-class requirement presets
+  new           Create a project file from an aircraft-class preset (see `acd classes`)
+  trades        Sensitivity tornado, carpet plots, growth factors and DOE sweeps
+  uncertainty   Uncertainty analysis: seeded Monte Carlo / Latin hypercube over the project's `[uncertainty]` inputs, feasibility of a fixed design and the robust design point
+  snapshot      Design snapshots (`<project>.acd-snapshots/`): save, list, show, restore, delete
+  sync          Cloud sync of projects, presets and settings with an `acd-sync-server` (needs a build with `--features sync`)
+  diff          Compare two project files or snapshots (`a.toml` or `project.toml@name`): inputs, results, causes
+  fleet         Historical aircraft database: list, stats, regress, and check a design against it
+  import        Import an AVL (.avl), OpenVSP (.vsp3), XFLR5 plane (.xml) or CPACS (.cpacs, or .xml with a <cpacs> root) model as a starter project
+  oml           Design an airframe (outer mold line) from the solved project and write model files and a report
+  tools         Detect and run external analysis tools (ASWING, DUST, MBDyn, MYSTRAN, CalculiX)
+  airfoil       Airfoil sections: NACA 4/5-digit and CST coordinates, screening aerodynamics, constrained design (generate, analyse, design)
+  vlm           Native vortex-lattice screening of a wing and tail: lift slope, induced drag, neutral point, static margin
+  prop          Propeller design (Adkins-Liebeck), BEMT analysis, efficiency map and noise from a prop.toml
+  prop-polars   Run XFOIL at several Reynolds numbers and write the polar files a prop.toml `[airfoil] polar_files` reads
+  mdo           Gradient-based optimization with the OpenMDAO engine (needs Python; see `acd engine`)
+  analyze       Run an OpenMDAO analysis tool (OpenAeroStruct, ...) on a project; `acd analyze --list` shows them
+  install       Propulsion integration first look: installed thrust losses, inlet and nozzle sizing, rubber-engine scaling (report only)
+  engines       List the bundled engine catalog (select one with `[propulsion] engine = "<id>"`)
+  engine        Show which Python and OpenMDAO the optimizer would use
+  help          Print this message or the help of the given subcommand(s)
 
 Options:
   -h, --help     Print help

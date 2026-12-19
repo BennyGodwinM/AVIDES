@@ -9,6 +9,7 @@ Options:
       --units <UNITS>    Display units (default: the project's own setting) [possible values: si, imperial]
       --out <OUT>        Write mdo.json, mdo_report.html and CSV tables into this directory
       --set <KEY=VALUE>  Override an [mdo] option, e.g. `--set multistart=8 --set optimizer=COBYLA`
+      --plugin <PATH>    Load a Python plugin file or folder (repeatable). Plugins add custom aero models, weight models, constraint kinds and mission segments, selected in the project's `[mdo.plugin]` table. They run only in the Python engine: the Rust reference solution and `acd run` ignore them
       --python <PYTHON>  Python interpreter (default: ACD_PYTHON, bundled runtime, then PATH)
       --engine <ENGINE>  Folder containing the acd_mdo package (default: ACD_MDO_ENGINE, next to the exe, source tree)
       --json             Print the full result JSON instead of the summary

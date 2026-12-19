@@ -6,6 +6,13 @@ The [tour](../getting-started/tour.md) explains the window; this page is the com
 
 On launch (desktop and browser) AVIDES opens a start screen over the app. **New project** and **New from an aircraft class** start a fresh project, **Open…** shows the file dialog (in the browser, an upload), **Recent projects** lists the last eight projects you opened or saved (right-click to remove one; in the browser they are copies kept in that browser), **Examples** lists every bundled example project with a filter box, and **Guided tutorials** starts one, including the three novel-configuration tutorials. **Replay the quick tour** starts the Quick tour, and **Continue to the app** (or Esc) keeps whatever was open. The first-run Quick tour appears after you close the screen. Reopen it from **Project > Start screen** or the command palette; the switch at the bottom turns it off at launch. Starting with a file name, a tab name or `ACD_UI_PROJECT` skips it; `ACD_UI_START=1` forces it.
 
+:::{figure} /_static/screenshots/ui-start-screen.png
+:alt: The start screen with New project, Open, recent projects, guided tutorials and examples
+:class: screenshot
+
+The start screen on launch: new project and class presets, recent projects, guided tutorials and the bundled examples.
+:::
+
 ## Window
 
 | Element | Effect |

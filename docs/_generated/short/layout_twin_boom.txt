@@ -1,7 +1,14 @@
-Twin-boom fighter (layout example)  (solved in 1.2 ms on 4 threads)
+Twin-boom fighter (layout example)  (solved in 0.9 ms on 4 threads)
   objective      minimum takeoff weight = 10090.6 lb
   W/S            72.0 psf
   T/W            0.894
   wing area      140.1 ft²
   active         Takeoff 1500 ft
   buildup        payload 3968.3 lb | fuel 1767.5 lb | wing 918.5 lb | engine 1127.6 lb | other 2308.7 lb
+
+Payload-range (Breguet cruise at 10.7 km, 252 m/s; tank capacity is a placeholder, set [performance] tank_capacity)
+  A: max payload   range     1185 km  payload    1800 kg  fuel     802 kg  takeoff     4577 kg
+  B: max fuel      range     1743 km  payload    1559 kg  fuel    1042 kg  takeoff     4577 kg
+  C: ferry         range     2479 km  payload       0 kg  fuel    1042 kg  takeoff     3018 kg
+
+Ps map at 4577 kg, n = 1.0: peak 152 m/s at M 0.79, 1.9 km; Ps >= 0 up to 15.0 km (mapped)

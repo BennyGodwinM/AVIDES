@@ -1,7 +1,14 @@
-VTOL tiltrotor (layout example)  (solved in 0.9 ms on 4 threads)
+VTOL tiltrotor (layout example)  (solved in 0.7 ms on 4 threads)
   objective      minimum takeoff weight = 8553.3 lb
   W/S            36.1 psf
   P/W (W/N)      23.469
   wing area      236.9 ft²
   active         Hover power from disk loading (layout)
   buildup        payload 2645.5 lb | fuel 1117.7 lb | wing 1212.8 lb | engine 669.1 lb | other 2394.9 lb
+
+Payload-range (Breguet cruise at 3.0 km, 93 m/s; tank capacity is a placeholder, set [performance] tank_capacity)
+  A: max payload   range      554 km  payload    1200 kg  fuel     507 kg  takeoff     3880 kg
+  B: max fuel      range      806 km  payload    1048 kg  fuel     659 kg  takeoff     3880 kg
+  C: ferry         range     1010 km  payload       0 kg  fuel     659 kg  takeoff     2832 kg
+
+Ps map at 3880 kg, n = 1.0: peak 14 m/s at M 0.14, 0.0 km; Ps >= 0 up to 7.3 km (mapped)

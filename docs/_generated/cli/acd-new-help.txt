@@ -3,11 +3,15 @@ Create a project file from an aircraft-class preset (see `acd classes`)
 Usage: acd new [OPTIONS] --class <CLASS>
 
 Options:
-      --class <CLASS>      Class identifier, e.g. fighter, trainer, transport, bomber, patrol, uas-tactical, uas-male, uas-hale, light
-      --out <OUT>          Output file (default: print to stdout)
-      --payload <PAYLOAD>  Payload plus crew, e.g. "1800 kg"
-      --range <RANGE>      Total cruise range, e.g. "400 nmi" (scales the template's cruise legs)
-      --takeoff <TAKEOFF>  Takeoff distance, e.g. "1500 ft"
-      --landing <LANDING>  Landing distance, e.g. "2500 ft"
-      --name <NAME>        Project name
-  -h, --help               Print help
+      --class <CLASS>                Class identifier, e.g. fighter, trainer, transport, bomber, patrol, uas-tactical, uas-male, uas-hale, light
+      --out <OUT>                    Output file (default: print to stdout)
+      --payload <PAYLOAD>            Payload plus crew, e.g. "1800 kg"
+      --range <RANGE>                Total cruise range, e.g. "400 nmi" (scales the template's cruise legs)
+      --takeoff <TAKEOFF>            Takeoff distance, e.g. "1500 ft"
+      --requirements <REQUIREMENTS>  Apply a requirements set to the class project; `mil3013` (MIL-STD-3013 case definitions) `far25` (FAR 25 climb cases; see --engines) or `far23` (legacy FAR 23 climb cases; add --turbine for turbine airplanes)
+      --engines <ENGINES>            Engine count for `--requirements far25` (2 to 4; default 2) [default: 2]
+      --turbine                      Turbine airplane for `--requirements far23` (adds the 5,000 ft hot-day cases)
+      --twin                         Twin-engine piston airplane for `--requirements far23` (adds the FAR 23.67 one-engine-out climb)
+      --landing <LANDING>            Landing distance, e.g. "2500 ft"
+      --name <NAME>                  Project name
+  -h, --help                         Print help
