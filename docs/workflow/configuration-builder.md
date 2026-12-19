@@ -14,6 +14,8 @@ The built geometry is not a picture. Every number below reads the built airframe
 
 ## The builder tab
 
+![The configuration builder on a tilt-rotor seeded from the automatic layout](../images/configuration-builder.png)
+
 Open **Configuration builder** in the tab bar. The left column lists the components (tick to hide, **Add** for
 the preset menu, **Duplicate**, **Delete**). The centre shows an orbit 3D view (drag to rotate, scroll to zoom,
 click a part to select it) above the three-view. The right column edits the selected component and shows the
