@@ -44,7 +44,7 @@ analysis.
 ## The full engineering design report
 
 `acd run project.toml --full --out DIR` (also `acd report project.toml --full`, `--format full`, or the
-"Full engineering design report" box on the Reports tab) writes a conceptual design report in the
+**Write full design report** button at the top of the Reports tab; the browser version has download buttons for the PDF and HTML) writes a conceptual design report in the
 style of NASA and AIAA design studies. Four files come out of one build:
 
 | File | Contents |
