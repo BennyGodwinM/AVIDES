@@ -173,6 +173,25 @@ impl Default for State {
 }
 
 impl State {
+    /// Start from the open project's own vertical-lift configuration: a tilt-rotor project opens
+    /// the Tiltrotor preset, lift-plus-cruise the eVTOL preset, with the project's payload and
+    /// name. Other projects keep the default preset. Called whenever a project is loaded.
+    pub fn adopt(&mut self, p: &acd_core::Project) {
+        use acd_core::layout::LiftSystem;
+        let idx = match p.layout.lift_system {
+            LiftSystem::Tiltrotor => 1,
+            LiftSystem::LiftPlusCruise => 2,
+            _ => return,
+        };
+        self.load_preset(idx);
+        self.proj.masses.payload = p.masses.payload.0;
+        self.proj.name = format!("{} (vertical lift)", p.name);
+        self.status = format!(
+            "Started from the open project's {} configuration",
+            PRESETS[idx].0
+        );
+    }
+
     fn load_preset(&mut self, i: usize) {
         if let Ok(p) = VtolProject::from_toml(PRESETS[i].2) {
             self.proj = p;

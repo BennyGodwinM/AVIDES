@@ -96,6 +96,9 @@ pub struct Project {
     /// Optional aeroelastics first look (divergence and flutter margin against VD); report-only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aeroelastics: Option<crate::aeroelastics::AeroelasticsSpec>,
+    /// Which optional app modules apply (vertical lift, propeller, supersonic, electric); overrides the inference from the project's content.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modules: Option<crate::modules::ModulesSpec>,
     /// Optional first-look radar and IR survivability estimate (report only, never feeds sizing).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub survivability: Option<crate::survivability::Survivability>,
@@ -212,6 +215,7 @@ pub const KNOWN_SECTIONS: &[&str] = &[
     "qfd",
     "supersonic",
     "ir_signature",
+    "modules",
     "materials",
     "decision",
 ];

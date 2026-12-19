@@ -4,7 +4,7 @@ The [tour](../getting-started/tour.md) explains the window; this page is the com
 
 ## Start screen
 
-On launch (desktop and browser) AVIDES opens a start screen over the app. **New project** and **New from an aircraft class** start a fresh project, **Open…** shows the file dialog (in the browser, an upload), **Recent projects** lists the last eight projects you opened or saved (right-click to remove one; in the browser they are copies kept in that browser), **Examples** lists every bundled example project with a filter box, and **Guided tutorials** starts one, including the three novel-configuration tutorials. **Replay the quick tour** starts the Quick tour, and **Continue to the app** (or Esc) keeps whatever was open. The first-run Quick tour appears after you close the screen. Reopen it from **Project > Start screen** or the command palette; the switch at the bottom turns it off at launch. Starting with a file name, a tab name or `ACD_UI_PROJECT` skips it; `ACD_UI_START=1` forces it.
+On launch (desktop and browser) AVIDES opens a start screen over the app. **New project** opens a short wizard (aircraft class, lift system, propulsion, speed regime; the class pre-fills the answers) and **New from an aircraft class** starts straight from a preset, **Open…** shows the file dialog (in the browser, an upload), **Recent projects** lists the last eight projects you opened or saved (right-click to remove one; in the browser they are copies kept in that browser), **Examples** lists every bundled example project with a filter box, and **Guided tutorials** starts one, including the three novel-configuration tutorials. **Replay the quick tour** starts the Quick tour, and **Continue to the app** (or Esc) keeps whatever was open. The first-run Quick tour appears after you close the screen. Reopen it from **Project > Start screen** or the command palette; the switch at the bottom turns it off at launch. Starting with a file name, a tab name or `ACD_UI_PROJECT` skips it; `ACD_UI_START=1` forces it.
 
 :::{figure} /_static/screenshots/ui-start-screen.png
 :alt: The start screen with New project, Open, recent projects, guided tutorials and examples
@@ -191,3 +191,16 @@ Each card with no table shows what the study does and an **Add starter table** b
 
 
 The first-run quick tour is a panel above the status bar, so it never covers the tab you are looking at. On a compact layout (iPad split view, narrow browser window) step 3 points to the menu button for the sliders instead of the side panel.
+
+
+## Modules: only what applies to the aircraft
+
+The tab bar, the Editor and the Tools tab show only the parts that apply to the open project. Four optional **modules** exist: *Vertical lift* (the Vertical lift tab, FLOWUnsteady), *Propeller* (the Propeller tab, CCBlade and QBlade), *Supersonic* (the area-rule card and its Editor section) and *Electric and solar energy* (the Energy tab and the solar and powertrain Editor sections). A module is on when the project implies it: a VTOL lift system, a propeller engine, a supersonic study or Mach 1.2 or faster constraint, a `[solar]` or `[powertrain]` table. A conventional fighter therefore has no Vertical lift tab.
+
+Turn one on or off on purpose from **Modules** at the left of the tab bar (opening a module's tab from the command palette or a tutorial also turns it on). The choice is saved in the project file as `[modules]`; the new-project wizard writes the same table.
+
+## New-project wizard
+
+**New project** asks for the aircraft class (which pre-fills the rest), the lift system (wing only, VTOL or tilt-rotor, helicopter), propulsion (jet, propeller, electric), speed regime (subsonic, supersonic) and the airframe: the arrangement (conventional, canard, tandem wing, joined wing, box wing, flying wing, blended wing body, twin boom), the wing position (high, mid, low), the tail (conventional, T, V, twin fins, none) and the engine mount (buried, under-wing, aft-fuselage pods, nose tractor, wing tractor, pusher). Leave a choice on *Automatic* and the class tables decide.
+
+The arrangement sets `[layout] kind`, which feeds the sizing. Wing position, tail and engine mount are written to the `[oml]` table and shape the 3-view and OML, the area rule and the gear checks. Edit all of them later in the Editor under **Layout and lift system**, with the Layout / OML tab showing the 3-view. A three-surface layout (canard plus aft tail) is not modelled.

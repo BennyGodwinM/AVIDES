@@ -459,3 +459,14 @@ mach = 0.8
 ws_min = 2000
 ws_max = 6000
 ```
+
+
+## `[modules]`
+
+Optional. Chooses which optional app modules are shown, overriding what the project implies (UI only, never affects sizing). `enabled` and `disabled` are lists drawn from `vertical_lift`, `propeller`, `supersonic`, `electric`.
+
+```toml
+[modules]
+enabled = ["vertical_lift"]
+disabled = ["supersonic"]
+```
