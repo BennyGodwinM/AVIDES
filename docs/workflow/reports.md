@@ -164,3 +164,7 @@ program, regulation or user). It is checked against the solved design point:
 In the app the same matrix is the Compliance view of the Requirements tab, with filter chips
 (All, Sizing, Fail, or one source) and a "Tightest margin first" toggle. On the command line,
 `acd compliance project.toml --sort margin` lists the tightest requirement first.
+
+## Analyses not included
+
+Sections for modules that did not run for a project are no longer shown as inline placeholders. They are listed once, in the closing appendix "Analyses not included in this report", so the body only contains computed results.
