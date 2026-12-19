@@ -522,6 +522,30 @@ pub fn three_view(
     layer_alpha: &dyn Fn(Layer) -> f32,
     height: f32,
 ) {
+    three_view_af(
+        ui,
+        &d.airframe,
+        &d.report.stability,
+        dark,
+        opts,
+        fresh,
+        layer_alpha,
+        height,
+    );
+}
+
+/// The three-view of any airframe (the builder has no automatic design behind it).
+#[allow(clippy::too_many_arguments)]
+pub fn three_view_af(
+    ui: &mut egui::Ui,
+    af: &Airframe,
+    st: &acd_oml::design::Stability,
+    dark: bool,
+    opts: &ViewOpts,
+    fresh: f32,
+    layer_alpha: &dyn Fn(Layer) -> f32,
+    height: f32,
+) {
     let cl = colors(dark);
     let (resp, p) = ui.allocate_painter(vec2(ui.available_width(), height), Sense::hover());
     let rect = resp.rect;
@@ -533,7 +557,6 @@ pub fn three_view(
         egui::StrokeKind::Inside,
     );
     let p = p.with_clip_rect(rect);
-    let af = &d.airframe;
     let (x0, x1, yh, z0, z1) = bbox(af);
     let (l, b, h) = (x1 - x0, 2.0 * yh, z1 - z0);
     let (pad, gap) = (30.0f32, 40.0f32);
@@ -593,7 +616,6 @@ pub fn three_view(
         _ => k_p,
     };
     let cg = af.cg();
-    let st = &d.report.stability;
     let wing = af.surface(SurfaceRole::Wing);
 
     // Cell captions and centre lines.

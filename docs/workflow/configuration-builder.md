@@ -12,6 +12,19 @@ The built geometry is not a picture. Every number below reads the built airframe
 * the vortex-lattice neutral point and static margin;
 * tail volume coefficients, the wing reference area, span and mean aerodynamic chord.
 
+## The builder tab
+
+![The configuration builder on a tilt-rotor seeded from the automatic layout](../images/configuration-builder.png)
+
+Open **Configuration builder** in the tab bar. The left column lists the components (tick to hide, **Add** for
+the preset menu, **Duplicate**, **Delete**). The centre shows an orbit 3D view (drag to rotate, scroll to zoom,
+click a part to select it) above the three-view. The right column edits the selected component and shows the
+analysis. See [the tab reference](../reference/ui.md#configuration-builder-tab).
+
+With no configuration yet you can start from the automatic layout (it is copied into editable parts and
+reproduces the same geometry), from a small airplane, or empty. **More, Remove the configuration** goes back to
+the automatic layout.
+
 ## The `[configuration]` table
 
 ```toml

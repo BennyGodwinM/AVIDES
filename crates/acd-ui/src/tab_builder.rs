@@ -1,0 +1,1038 @@
+//! Configuration builder tab: a component list, a live 3D view and 3-view, and an inspector with
+//! the analysis numbers of the built geometry. The components are stored in the project's
+//! `[configuration]` table and replace the automatic layout (see `acd_oml::config`).
+
+use crate::controls::{self, Kind};
+use crate::tab_oml_view::{self, Layer, ViewOpts};
+use crate::view3d::{self, View3d};
+use crate::{help, theme, Ctx};
+use acd_core::units::{Dim, UnitSystem};
+use acd_oml::config::{self, Configuration, Issue, Preset, RotorSpec, Spec, Summary, WingSegment};
+use acd_oml::model::*;
+use eframe::egui::{self, vec2, RichText};
+
+/// What the analysis cards show; rebuilt after every edit.
+struct Built {
+    af: Airframe,
+    sum: Summary,
+    issues: Vec<Issue>,
+    /// Neutral point x (m) and static margin at the reference CG.
+    np: Option<(f64, f64)>,
+    cd0: Option<f64>,
+    /// Parasite drag per component (name, CD0 share).
+    cd0_parts: Vec<(String, f64)>,
+}
+
+pub struct State {
+    cfg: Option<Configuration>,
+    /// The project's `[configuration]` as last read or written (None until the first frame).
+    synced: Option<Option<toml::Value>>,
+    sel: Option<usize>,
+    view: View3d,
+    rev: u64,
+    built: Option<Built>,
+    /// 0 = 3D and three-view, 1 = 3D only, 2 = three-view only.
+    layout: usize,
+    /// Reference CG as a fraction of the reference MAC, for the static margin read-out.
+    cg_frac: f64,
+    mach: f64,
+    alt_m: f64,
+    status: String,
+    /// 0 = properties of the selected component, 1 = analysis of the whole configuration.
+    right: usize,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        State {
+            cfg: None,
+            synced: None,
+            sel: None,
+            view: View3d::default(),
+            rev: 0,
+            built: None,
+            layout: 0,
+            cg_frac: 0.25,
+            mach: 0.3,
+            alt_m: 0.0,
+            status: String::new(),
+            right: 0,
+        }
+    }
+}
+
+impl State {
+    fn rebuild(&mut self) {
+        self.rev += 1;
+        let Some(cfg) = &self.cfg else {
+            self.built = None;
+            return;
+        };
+        let af = cfg.to_airframe();
+        let sum = Summary::of(&af);
+        let issues = cfg.validate();
+        let np = if sum.s_ref > 0.0 {
+            let x_cg = sum.x_ac_ref - 0.25 * sum.mac_ref + self.cg_frac * sum.mac_ref;
+            config::neutral_point(&af, x_cg)
+        } else {
+            None
+        };
+        let (cd0, cd0_parts) = match config::aero_buildup(&af, self.mach, self.alt_m) {
+            Some(spec) => {
+                let par = spec.buildup.parasite(1.0, spec.mach, spec.altitude_m, 0.0);
+                (
+                    Some(par.cd0),
+                    par.components
+                        .iter()
+                        .map(|c| (c.name.clone(), c.cd0))
+                        .collect(),
+                )
+            }
+            None => (None, vec![]),
+        };
+        self.built = Some(Built {
+            af,
+            sum,
+            issues,
+            np,
+            cd0,
+            cd0_parts,
+        });
+    }
+}
+
+/// Draw the tab. Returns `Some(new_table)` when the user changed the configuration; the caller
+/// stores it in `Project.configuration` (None removes the table, back to the automatic layout).
+pub fn show(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Option<Option<toml::Value>> {
+    if st.synced.as_ref() != Some(&ctx.project.configuration) {
+        st.cfg = Configuration::from_project(ctx.project).ok().flatten();
+        st.synced = Some(ctx.project.configuration.clone());
+        // Screenshot aid: ACD_UI_BUILDER_SEL=<index> starts with that component selected.
+        st.sel = std::env::var("ACD_UI_BUILDER_SEL")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .filter(|_| st.rev == 0);
+        st.rebuild();
+    }
+    let mut edited = false;
+    let mut remove = false;
+    if st.cfg.is_none() {
+        let seeded = empty_state(st, ui, ctx);
+        if !seeded {
+            return None;
+        }
+        edited = true;
+    } else {
+        edited |= main(st, ui, ctx, &mut remove);
+    }
+    if remove {
+        st.cfg = None;
+        st.synced = Some(None);
+        st.built = None;
+        return Some(None);
+    }
+    if edited {
+        st.rebuild();
+        if let Some(c) = &st.cfg {
+            if let Ok(v) = c.to_value() {
+                st.synced = Some(Some(v.clone()));
+                return Some(Some(v));
+            }
+        }
+    }
+    None
+}
+
+/// First-run screen. Returns true when a configuration was created.
+fn empty_state(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> bool {
+    let mut made = false;
+    egui::ScrollArea::vertical().show(ui, |ui| {
+        ui.set_max_width(640.0);
+        theme::card(ui, "Configuration builder", |ui| {
+            ui.label(
+                "Build the airframe component by component: wings with any number of sections, tails, canards, \
+                 fuselage, nacelles, pods, booms, rotors, propellers and landing gear. The geometry you build \
+                 drives the drag buildup, the neutral point, the tail volumes and every OML export.",
+            );
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new("Until you start one, the automatic layout from the Layout / OML tab is used.")
+                    .weak(),
+            );
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                let have = ctx.solution.map(|s| s.design.is_some()).unwrap_or(false);
+                ui.add_enabled_ui(have, |ui| {
+                    if controls::button(ui, "Start from the automatic layout", Kind::Primary)
+                        .on_hover_text("Copy the layout designed from your sizing results into editable components")
+                        .on_disabled_hover_text("Needs a feasible design point first")
+                        .clicked()
+                    {
+                        if let Some(c) = from_automatic(ctx) {
+                            st.cfg = Some(c);
+                            made = true;
+                        } else {
+                            st.status = "The automatic layout could not be built.".into();
+                        }
+                    }
+                });
+                if controls::button(ui, "Start from a small airplane", Kind::Secondary).clicked() {
+                    st.cfg = Some(config::starter());
+                    made = true;
+                }
+                if controls::button(ui, "Start empty", Kind::Secondary).clicked() {
+                    st.cfg = Some(Configuration {
+                        name: ctx.project.name.clone(),
+                        ..Default::default()
+                    });
+                    made = true;
+                }
+            });
+            if !st.status.is_empty() {
+                ui.label(RichText::new(&st.status).color(theme::pal(ui.ctx()).bad));
+            }
+        });
+    });
+    if made {
+        st.synced = None;
+        st.sel = None;
+    }
+    made
+}
+
+fn from_automatic(ctx: &Ctx) -> Option<Configuration> {
+    let sol = ctx.solution?;
+    let mut p = ctx.project.clone();
+    p.configuration = None;
+    let o = acd_oml::Overrides::from_project(&p).unwrap_or_default();
+    let inp = acd_oml::OmlInputs::from_solution(&p, sol, o)?;
+    let d = acd_oml::design(&inp);
+    let mut c = Configuration::from_airframe(&d.airframe);
+    c.name = ctx.project.name.clone();
+    Some(c)
+}
+
+fn main(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx, remove: &mut bool) -> bool {
+    let mut edited = false;
+    let full = ui.available_height();
+    let u = ctx.units;
+    ui.horizontal_top(|ui| {
+        ui.allocate_ui_with_layout(
+            vec2(250.0, full),
+            egui::Layout::top_down(egui::Align::Min),
+            |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt("builder_list")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.set_width(236.0);
+                        edited |= component_list(st, ui, remove);
+                    });
+            },
+        );
+        ui.separator();
+        let right_w = 340.0f32;
+        let mid_w = (ui.available_width() - right_w - 36.0).max(240.0);
+        ui.allocate_ui_with_layout(
+            vec2(mid_w, full),
+            egui::Layout::top_down(egui::Align::Min),
+            |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt("builder_center")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| center(st, ui, ctx));
+            },
+        );
+        ui.separator();
+        ui.allocate_ui_with_layout(
+            vec2(right_w, full),
+            egui::Layout::top_down(egui::Align::Min),
+            |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt("builder_right")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.set_width(right_w - 34.0);
+                        let mut r = st.right;
+                        controls::segmented(ui, &mut r, &["Properties", "Analysis"]);
+                        st.right = r;
+                        ui.add_space(6.0);
+                        if st.right == 0 {
+                            edited |= inspector(st, ui, u);
+                        } else {
+                            edited |= analysis(st, ui, u);
+                        }
+                    });
+            },
+        );
+    });
+    edited
+}
+
+// ---------------------------------------------------------------------------------------------
+// Component list
+// ---------------------------------------------------------------------------------------------
+
+fn component_list(st: &mut State, ui: &mut egui::Ui, remove: &mut bool) -> bool {
+    let mut edited = false;
+    let p = theme::pal(ui.ctx());
+    ui.horizontal(|ui| {
+        theme::card_title(ui, "Components");
+        help::tip(ui, "builder.components");
+    });
+    ui.add_space(4.0);
+    ui.horizontal_wrapped(|ui| {
+        ui.menu_button("Add", |ui| {
+            for pr in Preset::ALL {
+                if ui.button(pr.label()).clicked() {
+                    if let Some(cfg) = &mut st.cfg {
+                        let mut c = cfg.new_component(pr);
+                        c.name = cfg.unique_name(&c.name);
+                        cfg.components.push(c);
+                        st.sel = Some(cfg.components.len() - 1);
+                        edited = true;
+                    }
+                    ui.close();
+                }
+            }
+        });
+        let has = st.sel.is_some();
+        ui.add_enabled_ui(has, |ui| {
+            if ui.button("Duplicate").clicked() {
+                if let (Some(cfg), Some(i)) = (&mut st.cfg, st.sel) {
+                    let mut c = cfg.components[i].clone();
+                    c.name = cfg.unique_name(&c.name);
+                    cfg.components.insert(i + 1, c);
+                    st.sel = Some(i + 1);
+                    edited = true;
+                }
+            }
+            if ui.button("Delete").clicked() {
+                if let (Some(cfg), Some(i)) = (&mut st.cfg, st.sel) {
+                    cfg.components.remove(i);
+                    st.sel = None;
+                    edited = true;
+                }
+            }
+        });
+    });
+    ui.add_space(6.0);
+    let n = st.cfg.as_ref().map_or(0, |c| c.components.len());
+    let mut swap: Option<(usize, usize)> = None;
+    for i in 0..n {
+        let Some(cfg) = &mut st.cfg else { break };
+        let c = &mut cfg.components[i];
+        let sel = st.sel == Some(i);
+        let issue = st
+            .built
+            .as_ref()
+            .and_then(|b| b.issues.iter().find(|x| x.component == c.name));
+        ui.horizontal(|ui| {
+            let mut vis = c.visible;
+            if ui
+                .checkbox(&mut vis, "")
+                .on_hover_text(
+                    "Show or hide (hidden parts stay in the file but are left out of the build)",
+                )
+                .changed()
+            {
+                c.visible = vis;
+                edited = true;
+            }
+            let label = RichText::new(&c.name).color(if sel { p.accent } else { p.text });
+            let r = ui.selectable_label(sel, label);
+            if r.clicked() {
+                st.sel = Some(i);
+                st.right = 0;
+            }
+            ui.label(RichText::new(c.spec.type_label()).small().weak());
+            if let Some(x) = issue {
+                ui.label(
+                    RichText::new(if x.error { "!" } else { "?" }).color(if x.error {
+                        p.bad
+                    } else {
+                        p.warn
+                    }),
+                )
+                .on_hover_text(&x.text);
+            }
+        });
+        if sel {
+            ui.horizontal(|ui| {
+                ui.add_space(24.0);
+                if ui.small_button("Up").clicked() && i > 0 {
+                    swap = Some((i, i - 1));
+                }
+                if ui.small_button("Down").clicked() && i + 1 < n {
+                    swap = Some((i, i + 1));
+                }
+            });
+        }
+    }
+    if let (Some((a, b)), Some(cfg)) = (swap, &mut st.cfg) {
+        cfg.components.swap(a, b);
+        st.sel = Some(b);
+        edited = true;
+    }
+    ui.add_space(10.0);
+    ui.separator();
+    ui.menu_button("More", |ui| {
+        if ui
+            .button("Remove the configuration (use the automatic layout)")
+            .clicked()
+        {
+            *remove = true;
+            ui.close();
+        }
+    });
+    edited
+}
+
+// ---------------------------------------------------------------------------------------------
+// Centre: 3D and three-view
+// ---------------------------------------------------------------------------------------------
+
+fn center(st: &mut State, ui: &mut egui::Ui, _ctx: &Ctx) {
+    let Some(b) = &st.built else { return };
+    ui.horizontal_wrapped(|ui| {
+        let mut l = st.layout;
+        controls::segmented(ui, &mut l, &["3D and 3-view", "3D", "3-view"]);
+        st.layout = l;
+        ui.separator();
+        for (i, name) in ["Iso", "Top", "Side", "Front"].iter().enumerate() {
+            if ui.small_button(*name).clicked() {
+                st.view.preset(i);
+            }
+        }
+        ui.checkbox(&mut st.view.grid, "Grid");
+        ui.checkbox(&mut st.view.wire, "Edges");
+        help::tip(ui, "builder.view");
+    });
+    ui.add_space(4.0);
+    let sel_name = st
+        .sel
+        .and_then(|i| st.cfg.as_ref()?.components.get(i).map(|c| c.name.clone()));
+    let avail = ui.available_height().max(420.0);
+    if st.layout != 2 {
+        let h = if st.layout == 1 {
+            avail - 12.0
+        } else {
+            (avail * 0.58).max(300.0)
+        };
+        if let Some(name) = view3d::show(ui, &mut st.view, &b.af, st.rev, sel_name.as_deref(), h) {
+            if let Some(cfg) = &st.cfg {
+                st.sel = cfg.components.iter().position(|c| c.name == name);
+                st.right = 0;
+            }
+        }
+        ui.add_space(6.0);
+    }
+    if st.layout != 1 {
+        let dark = ui.visuals().dark_mode;
+        let opts = ViewOpts {
+            compartments: false,
+            marks: false,
+            dims: true,
+        };
+        let h = if st.layout == 2 {
+            avail - 12.0
+        } else {
+            (avail * 0.38).max(240.0)
+        };
+        tab_oml_view::three_view_af(
+            ui,
+            &b.af,
+            &acd_oml::design::Stability::default(),
+            dark,
+            &opts,
+            1.0,
+            &|_: Layer| 1.0,
+            h,
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Inspector
+// ---------------------------------------------------------------------------------------------
+
+/// A labelled number row in display units; returns true when the value changed.
+fn row(ui: &mut egui::Ui, label: &str, v: &mut f64, k: f64, unit: &str, lo: f64, hi: f64) -> bool {
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        ui.allocate_ui_with_layout(
+            vec2(108.0, 18.0),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.set_min_width(108.0);
+                ui.add(egui::Label::new(label).truncate())
+            },
+        );
+        let mut shown = *v * k;
+        let r = controls::num_field(ui, &mut shown, unit, lo * k..=hi * k);
+        if r.changed() {
+            *v = shown / k;
+            changed = true;
+        }
+    });
+    changed
+}
+
+fn lrow(ui: &mut egui::Ui, label: &str, v: &mut f64, lk: f64, lu: &str) -> bool {
+    row(ui, label, v, lk, lu, -1000.0, 1000.0)
+}
+
+fn pos_row(
+    ui: &mut egui::Ui,
+    label: &str,
+    v: &mut f64,
+    lk: f64,
+    lu: &str,
+    lo: f64,
+    hi: f64,
+) -> bool {
+    row(ui, label, v, lk, lu, lo, hi)
+}
+
+fn inspector(st: &mut State, ui: &mut egui::Ui, u: UnitSystem) -> bool {
+    let mut edited = false;
+    let (lk, lu) = u.show(Dim::Length, 1.0);
+    let Some(cfg) = &mut st.cfg else { return false };
+    ui.horizontal(|ui| {
+        theme::card_title(ui, "Properties");
+        help::tip(ui, "builder.properties");
+    });
+    ui.add_space(4.0);
+    let Some(i) = st.sel.filter(|i| *i < cfg.components.len()) else {
+        ui.label(
+            RichText::new("Select a component in the list or click it in the 3D view.").weak(),
+        );
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            ui.label("Name");
+            controls::text_field(ui, &mut cfg.name, 160.0, controls::FieldState::Normal);
+        });
+        return edited;
+    };
+    let c = &mut cfg.components[i];
+    ui.horizontal(|ui| {
+        ui.label("Name");
+        let r = controls::text_field(ui, &mut c.name, 170.0, controls::FieldState::Normal);
+        if r.changed() {
+            edited = true;
+        }
+    });
+    ui.add_space(2.0);
+    ui.label(RichText::new("Position and rotation").small().weak());
+    edited |= lrow(ui, "x (aft)", &mut c.origin[0], lk, lu);
+    edited |= lrow(ui, "y (starboard)", &mut c.origin[1], lk, lu);
+    edited |= lrow(ui, "z (up)", &mut c.origin[2], lk, lu);
+    let is_wing = matches!(c.spec, Spec::Wing(_));
+    let is_rotor = matches!(c.spec, Spec::Rotor(_));
+    if is_wing {
+        edited |= row(
+            ui,
+            "Roll (cant)",
+            &mut c.roll_deg,
+            1.0,
+            "deg",
+            -180.0,
+            180.0,
+        );
+        edited |= row(ui, "Incidence", &mut c.pitch_deg, 1.0, "deg", -30.0, 30.0);
+    } else if is_rotor {
+        edited |= row(
+            ui,
+            "Axis pitch",
+            &mut c.pitch_deg,
+            1.0,
+            "deg",
+            -180.0,
+            180.0,
+        );
+    }
+    ui.add_space(6.0);
+    ui.separator();
+    ui.add_space(4.0);
+    match &mut c.spec {
+        Spec::Wing(w) => edited |= wing_editor(ui, w, lk, lu, st.built.as_ref(), &c.name),
+        Spec::Body(b) => edited |= body_editor(ui, b, lk, lu),
+        Spec::Rotor(r) => edited |= rotor_editor(ui, r, lk, lu),
+        Spec::Gear(g) => {
+            ui.label(RichText::new("Wheel").small().weak());
+            edited |= lrow(ui, "Drop x", &mut g.wheel_offset[0], lk, lu);
+            edited |= lrow(ui, "Drop y", &mut g.wheel_offset[1], lk, lu);
+            edited |= lrow(ui, "Drop z", &mut g.wheel_offset[2], lk, lu);
+            edited |= pos_row(ui, "Tire diameter", &mut g.tire_diameter, lk, lu, 0.02, 3.0);
+            edited |= pos_row(ui, "Tire width", &mut g.tire_width, lk, lu, 0.0, 1.0);
+            let mut w = g.wheels as f64;
+            if row(ui, "Wheels", &mut w, 1.0, "", 1.0, 8.0) {
+                g.wheels = w.round().max(1.0) as u32;
+                edited = true;
+            }
+            edited |= ui
+                .checkbox(&mut g.symmetric, "Mirrored about the centre line")
+                .changed();
+        }
+    }
+    edited
+}
+
+fn wing_editor(
+    ui: &mut egui::Ui,
+    w: &mut config::WingSpec,
+    lk: f64,
+    lu: &str,
+    built: Option<&Built>,
+    name: &str,
+) -> bool {
+    let mut edited = false;
+    ui.label(RichText::new("Surface").small().weak());
+    ui.horizontal(|ui| {
+        ui.label("Role");
+        egui::ComboBox::from_id_salt("builder-role")
+            .selected_text(w.role.label())
+            .show_ui(ui, |ui| {
+                for r in [
+                    SurfaceRole::Wing,
+                    SurfaceRole::Canard,
+                    SurfaceRole::HorizontalTail,
+                    SurfaceRole::VerticalTail,
+                    SurfaceRole::VTail,
+                    SurfaceRole::RearWing,
+                    SurfaceRole::Winglet,
+                ] {
+                    if ui.selectable_value(&mut w.role, r, r.label()).changed() {
+                        edited = true;
+                    }
+                }
+            });
+    });
+    edited |= ui
+        .checkbox(&mut w.symmetric, "Mirrored about the centre line")
+        .changed();
+    // Read-out of the built planform.
+    if let Some(s) = built.and_then(|b| b.af.surfaces.iter().find(|s| s.name == name)) {
+        ui.label(
+            RichText::new(format!(
+                "Span {:.2} {lu}, area {:.2} m², AR {:.2}, taper {:.2}, c/4 sweep {:.1}°, MAC {:.2} {lu}",
+                s.span() * lk,
+                s.area(),
+                s.aspect_ratio(),
+                s.sections.last().map_or(1.0, |t| t.chord) / s.sections[0].chord.max(1e-9),
+                s.sweep_deg_at(0.25),
+                s.mac().0 * lk
+            ))
+            .small()
+            .weak(),
+        );
+    }
+    ui.add_space(4.0);
+    ui.label(RichText::new("Root station").small().weak());
+    edited |= pos_row(ui, "Root chord", &mut w.root_chord, lk, lu, 0.02, 100.0);
+    edited |= row(ui, "Thickness t/c", &mut w.tc, 100.0, "%", 0.02, 0.6);
+    edited |= row(ui, "Camber", &mut w.camber, 100.0, "%", 0.0, 0.1);
+    edited |= row(
+        ui,
+        "Camber position",
+        &mut w.camber_pos,
+        100.0,
+        "%c",
+        0.1,
+        0.9,
+    );
+    edited |= row(ui, "Twist", &mut w.root_twist_deg, 1.0, "deg", -20.0, 20.0);
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Segments").small().weak());
+        help::tip(ui, "builder.segments");
+    });
+    let n = w.segments.len();
+    let mut remove: Option<usize> = None;
+    for (i, s) in w.segments.iter_mut().enumerate() {
+        egui::CollapsingHeader::new(format!("Segment {}", i + 1))
+            .id_salt(("builder-seg", i, n))
+            .default_open(n <= 2)
+            .show(ui, |ui| {
+                edited |= pos_row(ui, "Span", &mut s.span, lk, lu, 0.01, 200.0);
+                edited |= pos_row(ui, "Tip chord", &mut s.tip_chord, lk, lu, 0.02, 100.0);
+                edited |= row(ui, "Sweep", &mut s.sweep_deg, 1.0, "deg", -80.0, 80.0);
+                edited |= row(ui, "Sweep at", &mut s.sweep_loc, 100.0, "%c", 0.0, 1.0);
+                edited |= row(ui, "Dihedral", &mut s.dihedral_deg, 1.0, "deg", -80.0, 80.0);
+                edited |= row(ui, "Tip twist", &mut s.twist_deg, 1.0, "deg", -20.0, 20.0);
+                let mut tc = s.tc.unwrap_or(w_tc_hint());
+                if s.tc.is_some() || ui.small_button("Set tip thickness").clicked() {
+                    if s.tc.is_none() {
+                        s.tc = Some(0.12);
+                        tc = 0.12;
+                    }
+                    if row(ui, "Tip t/c", &mut tc, 100.0, "%", 0.02, 0.6) {
+                        s.tc = Some(tc);
+                        edited = true;
+                    }
+                }
+                if n > 1 && ui.small_button("Remove this segment").clicked() {
+                    remove = Some(i);
+                }
+            });
+    }
+    if let Some(i) = remove {
+        w.segments.remove(i);
+        edited = true;
+    }
+    if ui.button("Add segment").clicked() {
+        let last = w
+            .segments
+            .last()
+            .cloned()
+            .unwrap_or_else(|| WingSegment::new(1.0, 0.5));
+        let mut s = WingSegment::new(0.25 * last.span.max(0.4), 0.7 * last.tip_chord);
+        s.sweep_deg = last.sweep_deg;
+        s.sweep_loc = last.sweep_loc;
+        s.twist_deg = last.twist_deg;
+        w.segments.push(s);
+        edited = true;
+    }
+    edited
+}
+
+fn w_tc_hint() -> f64 {
+    0.12
+}
+
+fn body_editor(ui: &mut egui::Ui, b: &mut config::BodySpec, lk: f64, lu: &str) -> bool {
+    let mut edited = false;
+    ui.horizontal(|ui| {
+        ui.label("Kind");
+        egui::ComboBox::from_id_salt("builder-body-role")
+            .selected_text(format!("{:?}", b.role))
+            .show_ui(ui, |ui| {
+                for r in [
+                    BodyRole::Fuselage,
+                    BodyRole::Nacelle,
+                    BodyRole::Boom,
+                    BodyRole::Pylon,
+                    BodyRole::Pod,
+                ] {
+                    if ui
+                        .selectable_value(&mut b.role, r, format!("{r:?}"))
+                        .changed()
+                    {
+                        edited = true;
+                    }
+                }
+            });
+    });
+    edited |= ui
+        .checkbox(&mut b.symmetric, "Mirrored about the centre line")
+        .on_hover_text("Applies when the component sits off the centre line")
+        .changed();
+    if !b.stations.is_empty() {
+        ui.label(
+            RichText::new(format!(
+                "{} explicit stations (from the automatic layout or an import).",
+                b.stations.len()
+            ))
+            .small()
+            .weak(),
+        );
+        if ui
+            .button("Convert to parametric")
+            .on_hover_text("Replace the stations by length, section and nose and tail shaping")
+            .clicked()
+        {
+            let l = b.length.max(1e-3);
+            b.nose_length = 0.25 * l;
+            b.tail_length = 0.3 * l;
+            b.nose_end = 0.0;
+            b.tail_end = 0.1;
+            b.stations.clear();
+            edited = true;
+        }
+        return edited;
+    }
+    edited |= pos_row(ui, "Length", &mut b.length, lk, lu, 0.05, 200.0);
+    edited |= pos_row(ui, "Width", &mut b.width, lk, lu, 0.02, 50.0);
+    edited |= pos_row(ui, "Height", &mut b.height, lk, lu, 0.02, 50.0);
+    edited |= row(ui, "Section shape", &mut b.section_exp, 1.0, "", 1.0, 8.0);
+    ui.add_space(4.0);
+    ui.label(RichText::new("Nose").small().weak());
+    edited |= pos_row(ui, "Nose length", &mut b.nose_length, lk, lu, 0.0, 200.0);
+    edited |= row(ui, "Nose tip size", &mut b.nose_end, 100.0, "%", 0.0, 1.0);
+    edited |= row(ui, "Nose profile", &mut b.nose_exp, 1.0, "", 1.0, 6.0);
+    ui.label(RichText::new("Tail").small().weak());
+    edited |= pos_row(ui, "Tail length", &mut b.tail_length, lk, lu, 0.0, 200.0);
+    edited |= row(ui, "Tail tip size", &mut b.tail_end, 100.0, "%", 0.0, 1.0);
+    edited |= row(ui, "Tail profile", &mut b.tail_exp, 1.0, "", 1.0, 6.0);
+    edited |= lrow(ui, "Tail rise", &mut b.tail_rise, lk, lu);
+    edited
+}
+
+fn rotor_editor(ui: &mut egui::Ui, r: &mut RotorSpec, lk: f64, lu: &str) -> bool {
+    let mut edited = false;
+    ui.horizontal(|ui| {
+        ui.label("Kind");
+        egui::ComboBox::from_id_salt("builder-rotor-kind")
+            .selected_text(Spec::Rotor(r.clone()).type_label())
+            .show_ui(ui, |ui| {
+                for k in [
+                    RotorKind::Propeller,
+                    RotorKind::Lift,
+                    RotorKind::Tilting,
+                    RotorKind::Main,
+                    RotorKind::Tail,
+                ] {
+                    let l = Spec::Rotor(RotorSpec {
+                        kind: k,
+                        ..r.clone()
+                    })
+                    .type_label();
+                    if ui.selectable_value(&mut r.kind, k, l).changed() {
+                        edited = true;
+                    }
+                }
+            });
+    });
+    edited |= pos_row(ui, "Radius", &mut r.radius, lk, lu, 0.02, 30.0);
+    let mut nb = r.blades as f64;
+    if row(ui, "Blades", &mut nb, 1.0, "", 2.0, 12.0) {
+        r.blades = nb.round().max(2.0) as u32;
+        edited = true;
+    }
+    edited |= row(
+        ui,
+        "Hover axis",
+        &mut r.axis_hover_deg,
+        1.0,
+        "deg",
+        -360.0,
+        360.0,
+    );
+    edited |= row(
+        ui,
+        "Cruise axis",
+        &mut r.axis_cruise_deg,
+        1.0,
+        "deg",
+        -360.0,
+        360.0,
+    );
+    ui.label(
+        RichText::new("Axis angle in the x-z plane: 90 up, 180 forward (a tractor), 0 aft.")
+            .small()
+            .weak(),
+    );
+    edited |= row(ui, "Tilt", &mut r.tilt_deg, 1.0, "deg", 0.0, 90.0);
+    edited |= ui
+        .checkbox(&mut r.stowed_in_cruise, "Stowed in cruise")
+        .changed();
+    edited |= ui
+        .checkbox(&mut r.symmetric, "Mirrored about the centre line")
+        .changed();
+    edited
+}
+
+// ---------------------------------------------------------------------------------------------
+// Analysis from the built geometry
+// ---------------------------------------------------------------------------------------------
+
+/// Label and value rows in a two-column grid, so long labels never wrap letter by letter.
+fn kv_grid(ui: &mut egui::Ui, id: &str, rows: &[(&str, String, Option<egui::Color32>)]) {
+    let p = theme::pal(ui.ctx());
+    egui::Grid::new(id)
+        .num_columns(2)
+        .spacing([16.0, 4.0])
+        .show(ui, |ui| {
+            for (l, v, col) in rows.iter().filter(|r| !r.0.is_empty()) {
+                ui.label(RichText::new(*l).small().color(p.dim));
+                ui.label(RichText::new(v).strong().color(col.unwrap_or(p.text)));
+                ui.end_row();
+            }
+        });
+}
+
+fn analysis(st: &mut State, ui: &mut egui::Ui, u: UnitSystem) -> bool {
+    let mut changed = false;
+    let Some(b) = &st.built else { return false };
+    let (lk, lu) = u.show(Dim::Length, 1.0);
+    let (ak, au) = u.show(Dim::Area, 1.0);
+    let p = theme::pal(ui.ctx());
+    theme::card(ui, "Analysis of the built geometry", |ui| {
+        let s = &b.sum;
+        let mut rows: Vec<(&str, String, Option<egui::Color32>)> = vec![
+            ("Length", format!("{:.2} {lu}", s.extents.0 * lk), None),
+            ("Span", format!("{:.2} {lu}", s.extents.1 * lk), None),
+            ("Height", format!("{:.2} {lu}", s.extents.2 * lk), None),
+            (
+                "Wetted area",
+                format!("{:.1} {au}", s.total_wetted * ak),
+                None,
+            ),
+        ];
+        if s.s_ref > 0.0 {
+            rows.push(("Wing area", format!("{:.2} {au}", s.s_ref * ak), None));
+            rows.push(("Aspect ratio", format!("{:.2}", s.aspect_ratio), None));
+            rows.push(("MAC", format!("{:.2} {lu}", s.mac_ref * lk), None));
+        }
+        if let Some(t) = s.tail {
+            if t.horizontal > 0.0 {
+                rows.push(("Horiz. tail volume", format!("{:.3}", t.horizontal), None));
+            }
+            if t.vertical > 0.0 {
+                rows.push(("Vert. tail volume", format!("{:.3}", t.vertical), None));
+            }
+            if t.canard > 0.0 {
+                rows.push(("Canard volume", format!("{:.3}", t.canard), None));
+            }
+        }
+        if let Some((x_np, sm)) = b.np {
+            let mac_le = s.x_ac_ref - 0.25 * s.mac_ref;
+            let np_frac = (x_np - mac_le) / s.mac_ref.max(1e-9);
+            let col = if sm < 0.0 {
+                p.bad
+            } else if sm < 0.05 {
+                p.warn
+            } else {
+                p.good
+            };
+            rows.push((
+                "Neutral point",
+                format!("{:.0} % MAC", np_frac * 100.0),
+                None,
+            ));
+            rows.push((
+                "Static margin",
+                format!("{:.1} % MAC", sm * 100.0),
+                Some(col),
+            ));
+        }
+        if let Some(cd0) = b.cd0 {
+            rows.push(("Parasite drag CD0", format!("{cd0:.4}"), None));
+        }
+        kv_grid(ui, "builder-kv", &rows);
+        ui.add_space(6.0);
+        if b.np.is_some() {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Reference CG").small().color(p.dim));
+                let mut f = st.cg_frac * 100.0;
+                let r = controls::num_field(ui, &mut f, "% MAC", 0.0..=100.0);
+                if r.changed() {
+                    st.cg_frac = f / 100.0;
+                    changed = true;
+                }
+                help::tip(ui, "builder.stability");
+            });
+        } else if s.s_ref > 0.0 {
+            ui.label(
+                RichText::new(
+                    "Neutral point unavailable (the vortex-lattice solver rejected the geometry).",
+                )
+                .weak(),
+            );
+        }
+        if b.cd0.is_some() {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Drag at").small().color(p.dim));
+                let r1 = controls::num_field(ui, &mut st.mach, "M", 0.0..=3.0);
+                let mut h = st.alt_m * lk;
+                let r2 = controls::num_field(ui, &mut h, lu, 0.0..=25000.0 * lk);
+                if r2.changed() {
+                    st.alt_m = h / lk;
+                }
+                if r1.changed() || r2.changed() {
+                    changed = true;
+                }
+                help::tip(ui, "builder.drag");
+            });
+        }
+    });
+    // Per-component table.
+    ui.add_space(8.0);
+    let cd0_of = |name: &str| b.cd0_parts.iter().find(|c| c.0 == name).map(|c| c.1);
+    theme::card(ui, "Components", |ui| {
+        egui::Grid::new("builder-table")
+            .num_columns(5)
+            .spacing([10.0, 3.0])
+            .show(ui, |ui| {
+                for h in ["Part", "Planform", "Wetted", "Volume", "CD0"] {
+                    ui.label(RichText::new(h).small().color(p.dim));
+                }
+                ui.end_row();
+                for c in &b.sum.components {
+                    ui.label(&c.name);
+                    ui.label(if c.planform_m2 > 0.0 {
+                        format!("{:.2}", c.planform_m2 * ak)
+                    } else {
+                        "-".into()
+                    });
+                    ui.label(format!("{:.2}", c.wetted_m2 * ak));
+                    ui.label(format!("{:.2}", u.show(Dim::Volume, c.volume_m3).0));
+                    ui.label(cd0_of(&c.name).map_or("-".into(), |v| format!("{v:.5}")));
+                    ui.end_row();
+                }
+            });
+        ui.label(
+            RichText::new(format!(
+                "Areas in {au}, volumes in {}.",
+                u.show(Dim::Volume, 1.0).1
+            ))
+            .small()
+            .weak(),
+        );
+    });
+    if !b.issues.is_empty() || !b.sum.notes.is_empty() {
+        ui.add_space(8.0);
+        theme::card(ui, "Checks", |ui| {
+            for i in &b.issues {
+                let col = if i.error { p.bad } else { p.warn };
+                let who = if i.component.is_empty() {
+                    String::new()
+                } else {
+                    format!("{}: ", i.component)
+                };
+                ui.label(RichText::new(format!("{who}{}", i.text)).color(col));
+            }
+            for n in &b.sum.notes {
+                ui.label(RichText::new(n).weak());
+            }
+        });
+    }
+    changed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rebuild_computes_the_analysis() {
+        let mut st = State {
+            cfg: Some(config::starter()),
+            ..Default::default()
+        };
+        st.rebuild();
+        let b = st.built.as_ref().unwrap();
+        assert!(b.sum.s_ref > 10.0);
+        assert!(b.np.is_some());
+        assert!(b.cd0.unwrap() > 0.005);
+        assert!(!b.cd0_parts.is_empty());
+        let r = st.rev;
+        st.rebuild();
+        assert_eq!(st.rev, r + 1);
+    }
+
+    #[test]
+    fn editing_a_component_changes_the_drag() {
+        let mut st = State {
+            cfg: Some(config::starter()),
+            ..Default::default()
+        };
+        st.rebuild();
+        let a = st.built.as_ref().unwrap().cd0.unwrap();
+        if let Some(Spec::Body(bd)) = st.cfg.as_mut().map(|c| &mut c.components[0].spec) {
+            bd.length *= 1.5;
+        }
+        st.rebuild();
+        assert!(st.built.as_ref().unwrap().cd0.unwrap() > a);
+    }
+}
