@@ -294,6 +294,10 @@ struct App {
     gallery: Option<gallery::State>,
     tab_since: f64,
     solve_started: Option<web_time::Instant>,
+    /// Browser build only: when to add the stability cross-check to the live results (it takes
+    /// tens of ms and there is no worker thread, so it waits until the inputs stop changing).
+    #[cfg(target_arch = "wasm32")]
+    vlm_due: Option<web_time::Instant>,
     fps: Option<(web_time::Instant, u32)>,
     /// ACD_UI_SELFTEST=1: visit every tab for a few frames once results exist, then exit (CI smoke test).
     selftest: Option<u32>,
@@ -451,6 +455,8 @@ impl App {
             was_compact: None,
             tab_since: f64::NEG_INFINITY,
             solve_started: None,
+            #[cfg(target_arch = "wasm32")]
+            vlm_due: None,
             selftest: std::env::var_os("ACD_UI_SELFTEST").map(|_| 0),
             #[cfg(target_arch = "wasm32")]
             inbox: Default::default(),
@@ -834,11 +840,39 @@ impl App {
                 self.results_gen = r.generation;
                 if !r.completed {
                     self.last_solve_ms = r.elapsed.as_secs_f64() * 1e3;
+                    #[cfg(target_arch = "wasm32")]
+                    {
+                        self.vlm_due =
+                            Some(web_time::Instant::now() + std::time::Duration::from_millis(400));
+                    }
                 }
                 self.solving = false;
                 self.solve_started = None;
             }
         }
+    }
+
+    /// Browser build: after the inputs have been still for a moment, run the vortex-lattice
+    /// stability cross-check on the live results once (memoised per geometry). The desktop build
+    /// does this in the solve worker instead.
+    fn complete_stability_when_idle(&mut self, ctx: &egui::Context) {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(due) = self.vlm_due {
+            let now = web_time::Instant::now();
+            if self.solving {
+                self.vlm_due = None;
+            } else if now >= due {
+                self.vlm_due = None;
+                for (_, s) in &mut self.results {
+                    s.complete_stability(&self.project);
+                }
+                ctx.request_repaint();
+            } else {
+                ctx.request_repaint_after(due - now);
+            }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = ctx;
     }
 
     /// Constraint diagram with the collapsible "Explain this design" panel underneath.
@@ -1984,6 +2018,7 @@ impl eframe::App for App {
         self.shortcuts(ctx);
         let now = ctx.input(|i| i.time);
         self.poll_worker();
+        self.complete_stability_when_idle(ctx);
         #[cfg(target_arch = "wasm32")]
         {
             let files: Vec<_> = self.inbox.lock().unwrap().drain(..).collect();
