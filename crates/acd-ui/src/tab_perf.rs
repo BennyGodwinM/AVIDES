@@ -14,7 +14,7 @@ use acd_core::performance::{PayloadRange, PsMap};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::Project;
 use eframe::egui::{self, Color32, RichText};
-use egui_plot::{Line, Plot, PlotPoint, PlotPoints, Points, Polygon, Text};
+use egui_plot::{Line, PlotPoint, PlotPoints, Points, Polygon, Text};
 
 /// What the tab asks the app to change in the project.
 #[derive(Clone, Debug)]
@@ -140,7 +140,7 @@ fn payload_range(ui: &mut egui::Ui, u: UnitSystem, pr: &PayloadRange) {
     let line = pts.clone();
     let labels: Vec<String> = pr.points.iter().map(|q| q.label.clone()).collect();
     let line_pts = line.clone();
-    Plot::new("perf_payload_range")
+    crate::theme::gplot("perf_payload_range")
         .height(280.0)
         .x_axis_label(format!("Range ({ru})"))
         .y_axis_label(format!("Payload ({mu})"))
@@ -270,7 +270,7 @@ fn ps_map(ui: &mut egui::Ui, u: UnitSystem, m: &PsMap) {
         .iter()
         .map(|a| shown(u, Dim::Length, *a))
         .collect();
-    Plot::new("perf_ps_map")
+    crate::theme::gplot("perf_ps_map")
         .height(300.0)
         .x_axis_label("Mach")
         .y_axis_label(format!("Altitude ({au})"))

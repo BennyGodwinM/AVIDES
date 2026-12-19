@@ -12,7 +12,7 @@ use acd_vlm::{
     lateral, solve, stability, to_vtk, Condition, Lateral, Stability, Surface, VlmResult,
 };
 use eframe::egui::{self, RichText};
-use egui_plot::{Legend, Line, Plot, PlotPoints, Polygon};
+use egui_plot::{Legend, Line, PlotPoints, Polygon};
 
 /// Inputs of the screening. Wing area comes from the sized design.
 #[derive(Clone, Debug, PartialEq)]
@@ -387,7 +387,7 @@ fn plots(ui: &mut egui::Ui, o: &Output) {
     );
     let max = r.detail.iter().map(|d| d.dcp.abs()).fold(1e-9, f64::max);
     theme::plot_scope(ui, |ui| {
-        Plot::new("vlm_planform")
+        crate::theme::gplot("vlm_planform")
             .height(240.0)
             .data_aspect(1.0)
             .x_axis_label("y (m)")
@@ -417,7 +417,7 @@ fn plots(ui: &mut egui::Ui, o: &Output) {
             .color(p.dim),
     );
     theme::plot_scope(ui, |ui| {
-        Plot::new("vlm_loading")
+        crate::theme::gplot("vlm_loading")
             .height(150.0)
             .legend(Legend::default())
             .x_axis_label("station (m)")

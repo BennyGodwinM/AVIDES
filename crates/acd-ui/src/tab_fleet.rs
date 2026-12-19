@@ -7,7 +7,7 @@ use acd_core::units::{Dim, UnitSystem};
 use acd_fleet::check::{check_design, default_peers, DesignMetrics, MetricCheck, Verdict};
 use acd_fleet::{Aircraft, Class, Database, Filter, Fit, Metric, Propulsion};
 use eframe::egui::{self, Color32, RichText};
-use egui_plot::{Line, MarkerShape, Plot, PlotPoint, PlotPoints, Points, Polygon};
+use egui_plot::{Line, MarkerShape, PlotPoint, PlotPoints, Points, Polygon};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Col {
@@ -571,7 +571,7 @@ fn plot_card(
         });
         let h = (ui.available_height() * 0.62).clamp(300.0, 520.0);
         let resp = theme::plot_scope(ui, |ui| {
-            Plot::new("fleet_plot")
+            crate::theme::gplot("fleet_plot")
                 .height(h)
                 .x_axis_label(axis_label(st.x, u, lx))
                 .y_axis_label(axis_label(st.y, u, ly))

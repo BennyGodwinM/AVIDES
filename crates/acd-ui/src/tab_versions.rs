@@ -20,7 +20,7 @@ use eframe::egui::{
     self, vec2, Align2, Color32, CornerRadius, FontId, Id, Pos2, Rect, RichText, Sense, Stroke,
     StrokeKind,
 };
-use egui_plot::{Legend, Line, LineStyle, Plot, PlotPoints, Points};
+use egui_plot::{Legend, Line, LineStyle, PlotPoints, Points};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -1565,9 +1565,8 @@ fn diagram_view(ui: &mut egui::Ui, l: &Loaded, units: UnitSystem) {
     };
     let h = (ui.available_height() - 4.0).max(320.0);
     theme::plot_scope(ui, |ui| {
-        Plot::new("versions_diagram")
+        crate::theme::gplot("versions_diagram")
             .height(h.min(560.0))
-            .grid_spacing(36.0..=360.0)
             .legend(Legend::default().position(egui_plot::Corner::LeftBottom))
             .x_axis_label(format!("W/S ({unit})"))
             .y_axis_label(l.sol_b.axis_label.clone())

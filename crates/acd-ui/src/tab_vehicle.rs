@@ -16,7 +16,7 @@ use acd_core::supersonic::{SupersonicInputs, SupersonicReport};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::Project;
 use eframe::egui::{self, RichText};
-use egui_plot::{Bar, BarChart, Legend, Line, Plot, PlotPoints};
+use egui_plot::{Bar, BarChart, Legend, Line, PlotPoints};
 
 /// What the tab asks the app to change in the project.
 #[derive(Clone, Debug)]
@@ -331,7 +331,7 @@ fn supersonic_body(ui: &mut egui::Ui, u: UnitSystem, r: &SupersonicReport) {
     });
     ui.label(RichText::new("Cross-section area along the body").weak());
     theme::plot_scope(ui, |ui| {
-        Plot::new("veh_area_rule")
+        crate::theme::gplot("veh_area_rule")
             .height(210.0)
             .legend(Legend::default().position(egui_plot::Corner::LeftTop))
             .x_axis_label(format!("Station ({lu})"))
@@ -430,7 +430,7 @@ fn supersonic_body(ui: &mut egui::Ui, u: UnitSystem, r: &SupersonicReport) {
             .map(|m| [m.mach, m.cd_wave_ideal])
             .collect();
         theme::plot_scope(ui, |ui| {
-            Plot::new("veh_ss_mach")
+            crate::theme::gplot("veh_ss_mach")
                 .height(150.0)
                 .legend(Legend::default().position(egui_plot::Corner::LeftTop))
                 .x_axis_label("Mach")
@@ -531,7 +531,7 @@ fn materials_body(ui: &mut egui::Ui, u: UnitSystem, r: &MaterialsReport) {
         .collect();
     theme::plot_scope(ui, |ui| {
         let names2 = names.clone();
-        Plot::new("veh_mat_bars")
+        crate::theme::gplot("veh_mat_bars")
             .height(160.0)
             .y_axis_label("Takeoff mass change (%)")
             .allow_scroll(false)

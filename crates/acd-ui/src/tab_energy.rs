@@ -14,7 +14,7 @@ use acd_core::solar::{SolarInputs, SolarReport};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::Project;
 use eframe::egui::{self, RichText};
-use egui_plot::{Bar, BarChart, Legend, Line, Plot, PlotPoints};
+use egui_plot::{Bar, BarChart, Legend, Line, PlotPoints};
 
 /// What the tab asks the app to change in the project.
 #[derive(Clone, Debug)]
@@ -232,7 +232,7 @@ fn energy_chart(ui: &mut egui::Ui, r: &SolarReport) {
     let names: Vec<String> = items.iter().map(|i| i.0.to_string()).collect();
     theme::plot_scope(ui, |ui| {
         let names2 = names.clone();
-        Plot::new("energy_solar_bars")
+        crate::theme::gplot("energy_solar_bars")
             .height(190.0)
             .y_axis_label("Energy (kWh)")
             .include_y(0.0)
@@ -270,7 +270,7 @@ fn seasonal_chart(ui: &mut egui::Ui, r: &SolarReport, need: f64) {
         .map(|s| [s.day_of_year as f64, s.margin.min(10.0)])
         .collect();
     theme::plot_scope(ui, |ui| {
-        Plot::new("energy_solar_season")
+        crate::theme::gplot("energy_solar_season")
             .height(140.0)
             .legend(Legend::default())
             .x_axis_label("Day of year")
@@ -511,7 +511,7 @@ fn mass_chart(ui: &mut egui::Ui, u: UnitSystem, r: &PowertrainReport) {
     }
     theme::plot_scope(ui, |ui| {
         let names2 = names.clone();
-        Plot::new("energy_pt_mass")
+        crate::theme::gplot("energy_pt_mass")
             .height(200.0)
             .legend(Legend::default().position(egui_plot::Corner::LeftTop))
             .y_axis_label(format!("Mass ({un})"))
