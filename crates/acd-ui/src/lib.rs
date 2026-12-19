@@ -12,6 +12,7 @@ mod plat;
 mod prefs;
 mod settings_ui;
 mod sig;
+mod stages;
 mod start;
 mod study_ui;
 mod surface3d;
@@ -348,6 +349,8 @@ struct App {
     /// Replaces the generated summary of the next entry (restores, reverts).
     log_label: Option<String>,
     hist_ui: history_ui::State,
+    /// Last tab used in each stage, so a click on the rail returns to where you were.
+    stage_last: [Option<Tab>; 7],
     demo_edits: u8,
     sync: sync_ui::State,
     airfoil: airfoil_ui::State,
@@ -524,6 +527,7 @@ impl App {
             log_pending: None,
             log_label: None,
             hist_ui: history_ui::State::default(),
+            stage_last: [None; 7],
             demo_edits: 0,
             sync: Default::default(),
             airfoil: Default::default(),
@@ -701,7 +705,17 @@ impl App {
                 tab,
             )
         });
-        if let Some(t) = tab.and_then(|k| Tab::ALL.get(k)) {
+        if !prefs::get().flat_tabs {
+            if let Some(st) = tab.and_then(|k| stages::Stage::ALL.get(k)) {
+                let i = stages::Stage::ALL.iter().position(|s| s == st).unwrap_or(0);
+                if let Some(t) = self.stage_last[i]
+                    .filter(|t| t.visible(&self.project))
+                    .or_else(|| st.tabs().iter().copied().find(|t| t.visible(&self.project)))
+                {
+                    self.tab = t;
+                }
+            }
+        } else if let Some(t) = tab.and_then(|k| Tab::ALL.get(k)) {
             self.tab = t.0;
         }
         if side {
@@ -1943,6 +1957,66 @@ impl App {
             });
     }
 
+    /// The pipeline rail: Define, Size, Optimize, Configure, Analyze, Deliver (and Learn on the
+    /// right). Returns the tab to open when a stage is clicked.
+    fn stage_rail(&mut self, ctx: &egui::Context, current: stages::Stage) -> Option<Tab> {
+        let p = theme::pal(ctx);
+        let frame = egui::Frame::NONE
+            .fill(p.bg)
+            .inner_margin(egui::Margin::symmetric(10, 0))
+            .stroke(Stroke::new(1.0_f32, p.border));
+        let h = touch::target_h(34.0);
+        let mut out = None;
+        egui::TopBottomPanel::top("stages")
+            .exact_height(h)
+            .show_separator_line(false)
+            .frame(frame)
+            .show(ctx, |ui| {
+                egui::ScrollArea::horizontal()
+                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                    .show(ui, |ui| {
+                        ui.horizontal_centered(|ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            for (n, st) in stages::Stage::ALL.into_iter().enumerate() {
+                                let label = if st == stages::Stage::Learn {
+                                    st.label().to_string()
+                                } else {
+                                    format!("{}  {}", n + 1, st.label())
+                                };
+                                if st == stages::Stage::Learn {
+                                    ui.add_space(12.0);
+                                }
+                                let sel = st == current;
+                                let txt = RichText::new(label).size(13.0).color(if sel {
+                                    Color32::WHITE
+                                } else {
+                                    p.dim
+                                });
+                                let b = egui::Button::new(txt)
+                                    .fill(if sel { p.accent } else { Color32::TRANSPARENT })
+                                    .stroke(Stroke::NONE)
+                                    .corner_radius(CornerRadius::same(14))
+                                    .min_size(vec2(0.0, h - 10.0));
+                                let r = ui.add(b).on_hover_text(st.hint());
+                                if r.clicked() {
+                                    let first_visible = st
+                                        .tabs()
+                                        .iter()
+                                        .copied()
+                                        .find(|t| t.visible(&self.project));
+                                    let i = stages::Stage::ALL.iter().position(|s| *s == st);
+                                    let last = i
+                                        .and_then(|i| self.stage_last[i])
+                                        .filter(|t| t.visible(&self.project));
+                                    out = last.or(first_visible);
+                                }
+                            }
+                        });
+                    });
+            });
+        out
+    }
+
     /// Tab strip with an animated selection underline. Returns the clicked tab and the strip's rect.
     fn tab_strip(&mut self, ctx: &egui::Context) -> (Option<Tab>, Rect) {
         let p = theme::pal(ctx);
@@ -1952,6 +2026,16 @@ impl App {
             .stroke(Stroke::new(1.0_f32, p.border));
         let mut clicked = None;
         let tab_h = touch::target_h(36.0) + if touch::is_touch() { 4.0 } else { 0.0 };
+        let rail_on = !prefs::get().flat_tabs;
+        let stage = stages::Stage::of(self.tab);
+        if let Some(i) = stages::Stage::ALL.iter().position(|s| *s == stage) {
+            self.stage_last[i] = Some(self.tab);
+        }
+        if rail_on {
+            if let Some(t) = self.stage_rail(ctx, stage) {
+                clicked = Some(t);
+            }
+        }
         let out = egui::TopBottomPanel::top("tabs")
             .exact_height(tab_h)
             .show_separator_line(false)
@@ -1966,7 +2050,17 @@ impl App {
                             ui.spacing_mut().item_spacing.x = 2.0;
                             modules_menu(ui, &mut self.project, &mut self.dirty);
                             ui.add_space(4.0);
-                            for (t, label) in Tab::shown()
+                            let shown = Tab::shown();
+                            let in_order: Vec<(Tab, &'static str)> = if rail_on {
+                                stage
+                                    .tabs()
+                                    .iter()
+                                    .filter_map(|t| shown.iter().copied().find(|(x, _)| x == t))
+                                    .collect()
+                            } else {
+                                shown
+                            };
+                            for (t, label) in in_order
                                 .into_iter()
                                 .filter(|(t, _)| t.visible(&self.project))
                             {

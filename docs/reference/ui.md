@@ -23,6 +23,17 @@ The start screen on launch: new project and class presets, recent projects, guid
 | Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Design studies, Performance, Energy, Vehicle studies, Propulsion, Trade study, Sensitivity, Uncertainty, Surrogates, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
 | Status bar | Messages and the solve time ("solved in 1.2 ms on 4 threads") |
 
+## The design pipeline
+
+The top of the window is a stage rail: **1 Define** (Requirements, Editor, Aircraft database),
+**2 Size** (Overview, Diagram, 3D surface, Buildup), **3 Optimize** (OpenMDAO, Trade study,
+Sensitivity, Uncertainty, Surrogates, Design studies), **4 Configure** (Layout / OML, Vertical lift,
+Propeller), **5 Analyze** (Loads and structures, Performance, Energy, Vehicle studies, Propulsion,
+Tools) and **6 Deliver** (Reports, Versions), plus **Learn**. Click a stage to see its tabs; it returns
+to the tab you last used there. Ctrl+1 to Ctrl+6 jump between stages. The stages guide but never lock:
+every tab is always reachable, and the command palette (Ctrl+K) finds any of them. Settings >
+General > Navigation brings back the single flat tab bar (then Ctrl+1 to Ctrl+0 pick tabs again).
+
 ## Appearance and navigation
 
 The interface is compact and uses the bundled Inter and JetBrains Mono fonts.
