@@ -1,7 +1,7 @@
 //! A compact, serialisable record of a solved design, stored with every snapshot so that
 //! comparing two versions needs no re-solve.
 
-use acd_core::{solve::solve, Project};
+use acd_core::Project;
 use serde::{Deserialize, Serialize};
 
 const LB: f64 = 0.453_592_37;
@@ -94,7 +94,7 @@ impl ResultSummary {
 pub fn summarize(p: &Project) -> ResultSummary {
     let mut q = p.clone();
     q.sweep.n_loading = 5;
-    let s = solve(&q);
+    let s = acd_core::solve_live(&q);
     let mut margins = Vec::new();
     let mut active = Vec::new();
     let design = s.design.as_ref().map(|d| {
@@ -169,7 +169,7 @@ mod tests {
     fn summary_matches_full_solve() {
         let p = fighter();
         let sm = summarize(&p);
-        let full = solve(&p);
+        let full = acd_core::solve::solve(&p);
         let d = full.design.unwrap();
         assert!(sm.feasible());
         assert_eq!(sm.objective, Some(d.objective));

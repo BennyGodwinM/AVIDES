@@ -77,8 +77,14 @@ const SPEED: [&str; 2] = ["Subsonic", "Supersonic"];
 
 impl State {
     pub fn start(&mut self) {
+        // The preferred class (Settings) is the wizard's starting choice.
+        let pref = library::AircraftClass::from_id(&crate::prefs::get().default_class);
+        let class = pref
+            .and_then(|c| library::classes().iter().position(|x| *x == c))
+            .unwrap_or(0);
         *self = State {
             open: true,
+            class,
             ..State::default()
         };
     }

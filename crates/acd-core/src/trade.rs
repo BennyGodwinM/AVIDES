@@ -19,7 +19,6 @@
 use crate::constraints::{Constraint, ConstraintKind};
 use crate::mission::Segment;
 use crate::project::Project;
-use crate::solve::solve;
 use crate::units::{parse_quantity, Dim, UnitSystem};
 use rayon::prelude::*;
 use serde::Serialize;
@@ -382,7 +381,7 @@ pub fn evaluate(p: &Project, req: &Requirement, value: f64) -> TradePoint {
         Ok(q) => q,
         Err(e) => return TradePoint::infeasible(value, e),
     };
-    let s = solve(&q);
+    let s = crate::solve::solve_live(&q);
     let Some(d) = s.design else {
         return TradePoint::infeasible(
             value,

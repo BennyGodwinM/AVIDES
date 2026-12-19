@@ -63,6 +63,8 @@ GitHub milestones and releases, using the same progress numbers as the Gantt pag
 v0.7.0 to v0.9.0 are the queued work waves); the full Gantt chart is on the
 [roadmap page](https://bennygodwinm.github.io/AVIDES/roadmap/).
 
+Next after the queued waves is the **Industry readiness** milestone (due 30 April 2027): a validation dossier, run provenance on every result, enterprise deployment (signing, silent and offline install, an LTS line), then SysML v2, ReqIF and STEP AP242 export, headless batch and cloud runs, and plug-ins, company presets and sign-off workflows. Mac and iPad follow in v1.1.
+
 <!-- status:start -->
 
 **Latest release:** [v1.0.0](https://github.com/BennyGodwinM/AVIDES/releases/tag/v1.0.0) (2026-12-18) · **Updated:** 2026-12-19 (UTC, refreshed every 12 hours)

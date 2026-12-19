@@ -8,6 +8,8 @@ mod macmenu;
 mod notation;
 mod palette;
 mod plat;
+mod prefs;
+mod settings_ui;
 mod start;
 mod study_ui;
 mod surface3d;
@@ -334,13 +336,17 @@ struct App {
     layout_saved: layout::Layout,
     /// Last frame's compact-layout state, to close the drawer when the window narrows.
     was_compact: Option<bool>,
-    access_open: bool,
+    settings: settings_ui::State,
     sync: sync_ui::State,
     airfoil: airfoil_ui::State,
     palette: Option<palette::State>,
     gallery: Option<gallery::State>,
     tab_since: f64,
     solve_started: Option<web_time::Instant>,
+    /// Browser build only: when to add the stability cross-check to the live results (it takes
+    /// tens of ms and there is no worker thread, so it waits until the inputs stop changing).
+    #[cfg(target_arch = "wasm32")]
+    vlm_due: Option<web_time::Instant>,
     fps: Option<(web_time::Instant, u32)>,
     /// ACD_UI_SELFTEST=1: visit every tab for a few frames once results exist, then exit (CI smoke test).
     selftest: Option<u32>,
@@ -381,7 +387,8 @@ impl App {
         // The start screen opens on a plain launch; scripted starts (a file, a tab name, the self-test,
         // ACD_UI_PROJECT) go straight to the app. ACD_UI_START=1 forces it for screenshots.
         let show_start = std::env::var_os("ACD_UI_START").is_some()
-            || (std::env::var_os("ACD_UI_SELFTEST").is_none()
+            || (prefs::get().show_start
+                && std::env::var_os("ACD_UI_SELFTEST").is_none()
                 && std::env::var_os("ACD_UI_PROJECT").is_none()
                 && std::env::args().nth(1).is_none_or(|a| a.is_empty()));
         match startup_arg(std::env::args().nth(1).as_deref()) {
@@ -498,7 +505,8 @@ impl App {
             follow_system,
             #[cfg(target_os = "macos")]
             menu,
-            access_open: false,
+            // Screenshot aid: ACD_UI_SETTINGS=1..8 opens Settings on that page.
+            settings: settings_ui::State::from_env(),
             sync: Default::default(),
             airfoil: Default::default(),
             palette: std::env::var("ACD_UI_PALETTE")
@@ -513,6 +521,8 @@ impl App {
             was_compact: None,
             tab_since: f64::NEG_INFINITY,
             solve_started: None,
+            #[cfg(target_arch = "wasm32")]
+            vlm_due: None,
             selftest: std::env::var_os("ACD_UI_SELFTEST").map(|_| 0),
             #[cfg(target_arch = "wasm32")]
             inbox: Default::default(),
@@ -888,11 +898,41 @@ impl App {
             if r.generation == self.generation {
                 self.results = r.results;
                 self.results_gen = r.generation;
-                self.last_solve_ms = r.elapsed.as_secs_f64() * 1e3;
+                if !r.completed {
+                    self.last_solve_ms = r.elapsed.as_secs_f64() * 1e3;
+                    #[cfg(target_arch = "wasm32")]
+                    {
+                        self.vlm_due =
+                            Some(web_time::Instant::now() + std::time::Duration::from_millis(400));
+                    }
+                }
                 self.solving = false;
                 self.solve_started = None;
             }
         }
+    }
+
+    /// Browser build: after the inputs have been still for a moment, run the vortex-lattice
+    /// stability cross-check on the live results once (memoised per geometry). The desktop build
+    /// does this in the solve worker instead.
+    fn complete_stability_when_idle(&mut self, ctx: &egui::Context) {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(due) = self.vlm_due {
+            let now = web_time::Instant::now();
+            if self.solving {
+                self.vlm_due = None;
+            } else if now >= due {
+                self.vlm_due = None;
+                for (_, s) in &mut self.results {
+                    s.complete_stability(&self.project);
+                }
+                ctx.request_repaint();
+            } else {
+                ctx.request_repaint_after(due - now);
+            }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = ctx;
     }
 
     /// Constraint diagram with the collapsible "Explain this design" panel underneath.
@@ -1042,7 +1082,10 @@ impl App {
                 for &c in library::classes() {
                     if ui.selectable_label(false, c.label()).clicked() {
                         match library::instantiate(c, &Params::default()) {
-                            Ok(p) => self.set_project(p, format!("New {} project (starting values are placeholders, edit them).", c.label())),
+                            Ok(mut p) => {
+ p.units = if prefs::get().default_si { UnitSystem::Si } else { UnitSystem::Imperial };
+ self.set_project(p, format!("New {} project (starting values are placeholders, edit them).", c.label()))
+ }
                             Err(e) => self.status = format!("Could not create project: {e}"),
                         }
                     }
@@ -1436,7 +1479,8 @@ impl App {
             }
             A::Guide => self.help.open = true,
             A::StartScreen => self.start.open = true,
-            A::Accessibility => self.access_open = true,
+            A::Accessibility => self.settings.show(settings_ui::Page::Accessibility),
+            A::Settings => self.settings.show(settings_ui::Page::General),
             A::Sync => self.sync.open = true,
             A::Airfoil => self.airfoil.open = true,
             A::Gallery => self.gallery = Some(gallery::State::default()),
@@ -1469,69 +1513,6 @@ impl App {
                     "Example project loaded.".into(),
                 );
             }
-        }
-    }
-
-    fn access_window(&mut self, ctx: &egui::Context) {
-        if !self.access_open {
-            return;
-        }
-        let mut a = theme::access();
-        let before = a;
-        let mut open = true;
-        egui::Window::new("Accessibility")
-            .open(&mut open)
-            .anchor(egui::Align2::RIGHT_TOP, [-12.0, 56.0])
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
-                ui.label(RichText::new("Colour scheme").strong());
-                for sc in theme::Scheme::ALL {
-                    ui.radio_value(&mut a.scheme, sc, sc.label());
-                }
-                ui.separator();
-                ui.label(RichText::new("Density").strong());
-                ui.horizontal(|ui| {
-                    ui.radio_value(&mut a.density, theme::Density::Comfortable, "Comfortable");
-                    ui.radio_value(&mut a.density, theme::Density::Compact, "Compact");
-                });
-                ui.separator();
-                ui.label(RichText::new("Input style").strong());
-                for st in theme::InputStyle::ALL {
-                    ui.radio_value(&mut a.input, st, st.label());
-                }
-                if ui.button("Component gallery").clicked() {
-                    self.gallery = Some(gallery::State::default());
-                }
-                ui.separator();
-                ui.label(RichText::new("Plot colours").strong());
-                for c in theme::Cvd::ALL {
-                    ui.radio_value(&mut a.cvd, c, c.label());
-                }
-                ui.checkbox(&mut a.patterns, "Also use line patterns (colour is never the only cue)");
-                ui.separator();
-                ui.checkbox(&mut a.high_contrast, "High contrast");
-                ui.horizontal(|ui| {
-                    ui.label("Text and UI size");
-                    ui.add(egui::Slider::new(&mut a.text_scale, 0.8..=1.6).fixed_decimals(2));
-                });
-                if ui.button("Reset").clicked() {
-                    a = theme::Access::default();
-                }
-                ui.separator();
-                ui.label(RichText::new("Keyboard: Tab / Shift+Tab move focus, Space or Enter activates, arrows adjust sliders.").small().weak());
-            });
-        if !open {
-            self.access_open = false;
-        }
-        if a.scheme != before.scheme {
-            self.dark = a.scheme.is_dark();
-            theme::save_pref(self.dark);
-        }
-        if a != before {
-            theme::set_access(a);
-            theme::save_access(&a);
-            theme::apply(ctx, self.dark);
         }
     }
 
@@ -1657,7 +1638,10 @@ impl App {
                                 for &c in library::classes() {
                                     if ui.button(c.label()).clicked() {
                                         match library::instantiate(c, &Params::default()) {
-                                            Ok(p) => self.set_project(p, format!("New {} project (starting values are placeholders, edit them).", c.label())),
+                                            Ok(mut p) => {
+ p.units = if prefs::get().default_si { UnitSystem::Si } else { UnitSystem::Imperial };
+ self.set_project(p, format!("New {} project (starting values are placeholders, edit them).", c.label()))
+ },
                                             Err(e) => self.status = format!("Could not create project: {e}"),
                                         }
                                         ui.close();
@@ -1690,6 +1674,33 @@ impl App {
                             }
                         },
                     );
+                    ui.menu_button(RichText::new("Settings").strong(), |ui| {
+                        ui.set_min_width(220.0);
+                        if ui.button("Preferences…  (Ctrl+,)").clicked() {
+                            self.settings.show(settings_ui::Page::General);
+                            ui.close();
+                        }
+                        if ui.button("Appearance and theme").clicked() {
+                            self.settings.show(settings_ui::Page::Appearance);
+                            ui.close();
+                        }
+                        if ui.button("Accessibility").clicked() {
+                            self.settings.show(settings_ui::Page::Accessibility);
+                            ui.close();
+                        }
+                        if ui.button("Units and number format").clicked() {
+                            self.settings.show(settings_ui::Page::Numbers);
+                            ui.close();
+                        }
+                        if ui.button("Autosave and files").clicked() {
+                            self.settings.show(settings_ui::Page::Files);
+                            ui.close();
+                        }
+                        if ui.button("Keyboard shortcuts").clicked() {
+                            self.settings.show(settings_ui::Page::Shortcuts);
+                            ui.close();
+                        }
+                    });
                     // Leave room for the buttons on the right; drop the name on very narrow screens.
                     // With the command bar showing, the name stops short of it instead of running underneath.
                     let name_w = if wide_bar {
@@ -1755,7 +1766,7 @@ impl App {
                             )
                             .clicked()
                         {
-                            self.access_open = !self.access_open;
+                            self.settings.show(settings_ui::Page::Appearance);
                         }
                         if !compact
                             && ui
@@ -2153,6 +2164,7 @@ impl eframe::App for App {
         self.shortcuts(ctx);
         let now = ctx.input(|i| i.time);
         self.poll_worker();
+        self.complete_stability_when_idle(ctx);
         #[cfg(target_arch = "wasm32")]
         {
             let files: Vec<_> = self.inbox.lock().unwrap().drain(..).collect();
@@ -2325,7 +2337,8 @@ impl eframe::App for App {
         if let Some(a) = palette::show(ctx, &mut self.palette, &labels) {
             self.run_action(ctx, a, now);
         }
-        self.access_window(ctx);
+        self.settings_window(ctx);
+        self.autosave_tick(ctx);
         #[cfg(not(target_arch = "wasm32"))]
         sync_ui::show(ctx, &mut self.sync);
         #[cfg(target_arch = "wasm32")]
@@ -2664,6 +2677,11 @@ impl eframe::App for App {
             match library::instantiate(done.class, &Params::default()) {
                 Ok(mut p) => {
                     p.name = "New project".into();
+                    p.units = if prefs::get().default_si {
+                        UnitSystem::Si
+                    } else {
+                        UnitSystem::Imperial
+                    };
                     p.layout.kind = done.layout;
                     if done.oml.is_some() {
                         p.oml = done.oml.clone();

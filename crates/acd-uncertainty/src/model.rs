@@ -517,5 +517,5 @@ pub struct Optimum {
 /// Convenience: the nominal optimum straight from `acd_core::solve` (reference for tests and for
 /// the nominal row of reports).
 pub fn nominal_solution(p: &Project) -> Solution {
-    acd_core::solve(p)
+    acd_core::solve_live(p)
 }
