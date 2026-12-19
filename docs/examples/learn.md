@@ -12,7 +12,7 @@ Open the **Learn** tab. Press **Open in app** on an example to load its project 
 and jump to the Diagram tab. The check table shows our value, the book's value, the relative error
 and the tolerance, which is set by how many digits the book prints.
 
-There are four guided tutorials at the top of the tab. Each step shows a short explanation, a
+There are seven guided tutorials at the top of the tab; the last three open their own project when you press **Start tutorial** (and **Reload project** reopens it) and build a novel configuration step by step: see [Tutorials: novel configurations](../tutorials/index.md). Each step shows a short explanation, a
 button to jump to the right tab, and a hint for when it is done. Press **Done, next** to move on.
 
 | Tutorial | Steps | Where it takes you |

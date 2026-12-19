@@ -155,6 +155,8 @@ fn goto_tab(g: tab_learn::Goto) -> Tab {
         Goto::Diagram => Tab::Diagram,
         Goto::Optimizer => Tab::Optimizer,
         Goto::Report => Tab::Report,
+        Goto::Layout => Tab::Layout,
+        Goto::Vtol => Tab::Vtol,
     }
 }
 
@@ -1168,6 +1170,26 @@ impl App {
                 let t = goto_tab(g);
                 self.goto(t, now);
             }
+            Action::Begin(start, title, first) => {
+                let ok = match start {
+                    tab_learn::Start::Sizing(text) => match Project::from_toml(text) {
+                        Ok(p) => {
+                            self.path_text.clear();
+                            self.set_project(p, format!("Tutorial project: {title}"));
+                            Ok(())
+                        }
+                        Err(e) => Err(e.to_string()),
+                    },
+                    tab_learn::Start::Vertical(text) => self.vtol.load_text(text, title),
+                };
+                match ok {
+                    Ok(()) => {
+                        let t = goto_tab(first);
+                        self.goto(t, now);
+                    }
+                    Err(m) => self.status = format!("Could not open the tutorial project: {m}"),
+                }
+            }
             Action::Open(id) => match acd_core::learn::find(&id).map(|e| (e.load_project(), e)) {
                 Some((Ok(p), e)) => {
                     self.path_text.clear();
@@ -2137,6 +2159,8 @@ impl eframe::App for App {
             Tab::Diagram => Some(tab_learn::Goto::Diagram),
             Tab::Optimizer => Some(tab_learn::Goto::Optimizer),
             Tab::Report => Some(tab_learn::Goto::Report),
+            Tab::Layout => Some(tab_learn::Goto::Layout),
+            Tab::Vtol => Some(tab_learn::Goto::Vtol),
             _ => None,
         };
         if let Some(a) = tab_learn::show_tutorial(ctx, &mut self.learn, here) {

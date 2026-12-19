@@ -127,6 +127,7 @@ theory/index
 :caption: Examples
 
 examples/index
+tutorials/index
 ```
 
 ```{toctree}
