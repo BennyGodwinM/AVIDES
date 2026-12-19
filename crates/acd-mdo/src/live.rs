@@ -182,7 +182,10 @@ pub fn run_live(
     let status = loop {
         match rx.recv_timeout(Duration::from_millis(40)) {
             Ok(Msg::Event(p)) => on_event(p),
-            Err(mpsc::RecvTimeoutError::Timeout) | Err(mpsc::RecvTimeoutError::Disconnected) => {}
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                std::thread::sleep(Duration::from_millis(40))
+            }
         }
         if cancel.load(Ordering::Relaxed) && cancel_sent.is_none() {
             let _ = stdin.write_all(b"cancel\n").and_then(|_| stdin.flush());
