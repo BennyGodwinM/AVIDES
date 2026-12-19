@@ -1,1 +1,1 @@
-Tool runs: a timeout or cancel now stops the whole process group (mpirun and OpenFOAM wrappers no longer leave orphans), the returned log keeps the newest 20,000 lines, and `acd prop-polar`-style XFOIL runs have a 180 s limit and a digits-only `--naca` check.
+Tool runs: a timeout or cancel now stops the whole process group (mpirun and OpenFOAM wrappers no longer leave orphans), the returned log keeps the newest 20,000 lines, and the propeller polar CLI runs of XFOIL have a 180 s limit and a digits-only `--naca` check.
