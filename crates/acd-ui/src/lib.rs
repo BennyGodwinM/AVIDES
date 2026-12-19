@@ -1668,10 +1668,6 @@ impl App {
                                 self.project_open(ctx);
                                 ui.close();
                             }
-                            if ui.button("Start screen").on_hover_text("Recent projects, examples and tutorials").clicked() {
-                                self.start.open = true;
-                                ui.close();
-                            }
                             if ui.button("Import model…").on_hover_text("Start from an AVL, OpenVSP, XFLR5 or CPACS model").clicked() {
                                 self.import_pick(ctx);
                                 ui.close();
