@@ -7,6 +7,7 @@ pub mod model;
 pub(crate) mod pdf;
 mod post;
 mod tex;
+mod views;
 
 use crate::view::ReportInput;
 use crate::ReportError;

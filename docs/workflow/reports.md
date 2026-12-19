@@ -50,7 +50,7 @@ style of NASA and AIAA design studies. Four files come out of one build:
 | File | Contents |
 |---|---|
 | `design_report.html` | Self-contained page with a contents sidebar, numbered sections, SVG figures and print styles |
-| `design_report.pdf` | Title page, contents with page numbers, numbered tables and figures, references. Tables align numbers on the decimal point; charts use the same colour-blind-safe palette as the app |
+| `design_report.pdf` | Title page, contents with page numbers, numbered tables and figures, references. Tables align numbers on the decimal point; charts use the same colour-blind-safe palette as the app. The geometry section draws the sized outer mold line: top, side and front views, airfoil sections, span and fuselage distributions, the area-rule plot and the CG envelope |
 | `design_report.tex` | LaTeX source (pgfplots figures, longtables, bibliography); build with `pdflatex` twice |
 | `design_report_data.xlsx` | A contents sheet, one sheet per table and one per figure series |
 

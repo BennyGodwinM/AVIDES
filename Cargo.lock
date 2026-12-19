@@ -160,6 +160,7 @@ name = "acd-report"
 version = "1.0.1"
 dependencies = [
  "acd-core",
+ "acd-oml",
  "acd-requirements",
  "acd-trades",
  "acd-uncertainty",

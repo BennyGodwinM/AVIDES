@@ -879,8 +879,10 @@ fn mission(c: &Cx) -> Section {
             name: "W/W0".into(),
             pts,
             marker: false,
+            ..Default::default()
         }],
         note: String::new(),
+        ..Default::default()
     });
     sec.table(
         "Mission totals",
@@ -1046,6 +1048,7 @@ fn constraint_analysis(c: &Cx) -> Section {
                 })
                 .collect(),
             marker: false,
+            ..Default::default()
         });
     }
     series.push(Series {
@@ -1062,6 +1065,7 @@ fn constraint_analysis(c: &Cx) -> Section {
             })
             .collect(),
         marker: false,
+        ..Default::default()
     });
     if let Some(d) = c.d {
         series.push(Series {
@@ -1071,9 +1075,10 @@ fn constraint_analysis(c: &Cx) -> Section {
                 d.loading * c.ld_f(),
             )],
             marker: true,
+            ..Default::default()
         });
     }
-    sec.fig(Figure { caption: format!("Constraint diagram ({})", c.p.method.label()), x_label: c.x("W/S ({WS})"), y_label: c.axis(), series, note: "Curves of constraints that are not drawn are wing-loading ceilings (see the next table).".into() });
+    sec.fig(Figure { caption: format!("Constraint diagram ({})", c.p.method.label()), x_label: c.x("W/S ({WS})"), y_label: c.axis(), series, note: "Curves of constraints that are not drawn are wing-loading ceilings (see the next table).".into(), ..Default::default() });
     // The SI column is the stored value; in Imperial it would only repeat the display column.
     let si = c.si();
     sec.table(
@@ -1155,6 +1160,7 @@ fn constraint_analysis(c: &Cx) -> Section {
                 })
                 .collect(),
             marker: false,
+            ..Default::default()
         });
         rows.push(match &so.design {
             Some(d) => vec![
@@ -1190,6 +1196,7 @@ fn constraint_analysis(c: &Cx) -> Section {
         series,
         note: "Same aircraft and requirements, different takeoff, landing and climb formulations."
             .into(),
+        ..Default::default()
     });
     m.table(
         "Design point under each method",
@@ -1665,8 +1672,10 @@ fn aerodynamics(c: &Cx) -> Section {
             name: "Clean".into(),
             pts: pol,
             marker: false,
+            ..Default::default()
         }],
         note: String::new(),
+        ..Default::default()
     });
     sec.fig(Figure {
         caption: "Lift to drag ratio versus lift coefficient".into(),
@@ -1676,8 +1685,10 @@ fn aerodynamics(c: &Cx) -> Section {
             name: "L/D".into(),
             pts: ld,
             marker: false,
+            ..Default::default()
         }],
         note: String::new(),
+        ..Default::default()
     });
     // High lift and stall speeds.
     if let Some(d) = c.d {
@@ -1888,6 +1899,7 @@ fn supersonic_section(r: &acd_core::supersonic::SupersonicReport) -> Section {
                 name: "Design".into(),
                 pts: r.mach_table.iter().map(|m| (m.mach, m.cd_wave)).collect(),
                 marker: false,
+                ..Default::default()
             },
             Series {
                 name: "Sears-Haack, same volume".into(),
@@ -1897,9 +1909,11 @@ fn supersonic_section(r: &acd_core::supersonic::SupersonicReport) -> Section {
                     .map(|m| (m.mach, m.cd_wave_ideal))
                     .collect(),
                 marker: false,
+                ..Default::default()
             },
         ],
         note: String::new(),
+        ..Default::default()
     });
     s.fig(Figure {
         caption: "Cross-section area distribution".into(),
@@ -1911,6 +1925,7 @@ fn supersonic_section(r: &acd_core::supersonic::SupersonicReport) -> Section {
                     name: "Design".into(),
                     pts: r.stations.iter().map(|t| (t.station, t.area)).collect(),
                     marker: false,
+                    ..Default::default()
                 },
                 Series {
                     name: "Sears-Haack, same volume".into(),
@@ -1920,6 +1935,7 @@ fn supersonic_section(r: &acd_core::supersonic::SupersonicReport) -> Section {
                         .map(|t| (t.station, t.ideal_area))
                         .collect(),
                     marker: false,
+                    ..Default::default()
                 },
             ];
             if let Some(o) = &r.optimization {
@@ -1931,11 +1947,13 @@ fn supersonic_section(r: &acd_core::supersonic::SupersonicReport) -> Section {
                         .map(|t| (t.station, t.total_optimized))
                         .collect(),
                     marker: false,
+                    ..Default::default()
                 });
             }
             v
         },
         note: String::new(),
+        ..Default::default()
     });
     if let Some(o) = &r.optimization {
         s.p(format!(
@@ -2031,6 +2049,7 @@ fn propulsion(c: &Cx) -> Section {
                 })
                 .collect(),
             marker: false,
+            ..Default::default()
         })
         .collect();
     sec.fig(Figure {
@@ -2039,6 +2058,7 @@ fn propulsion(c: &Cx) -> Section {
         y_label: "alpha".into(),
         series,
         note: String::new(),
+        ..Default::default()
     });
     if let Some(d) = c.d {
         let mut rows = vec![
@@ -2134,11 +2154,13 @@ fn propulsion(c: &Cx) -> Section {
                 name: format!("Available {}", qty(c.r.units, Dim::Length, h, 0)),
                 pts: ta,
                 marker: false,
+                ..Default::default()
             });
             series.push(Series {
                 name: format!("Required {}", qty(c.r.units, Dim::Length, h, 0)),
                 pts: dr,
                 marker: false,
+                ..Default::default()
             });
         }
         sa.fig(Figure {
@@ -2147,6 +2169,7 @@ fn propulsion(c: &Cx) -> Section {
             y_label: c.x("Force ({F})"),
             series,
             note: "Solid pairs share an altitude; intersections are maximum level speed.".into(),
+            ..Default::default()
         });
         sec.sub(sa);
     }
@@ -2530,14 +2553,17 @@ fn stability(c: &Cx) -> Section {
                 name: "SM".into(),
                 pts,
                 marker: false,
+                ..Default::default()
             },
             Series {
                 name: "Design CG".into(),
                 pts: vec![(st.cg_mac * 100.0, st.static_margin * 100.0)],
                 marker: true,
+                ..Default::default()
             },
         ],
         note: String::new(),
+        ..Default::default()
     });
     sec
 }
@@ -2699,8 +2725,10 @@ fn performance(c: &Cx) -> Section {
             name: "Max ROC".into(),
             pts: rocs,
             marker: false,
+            ..Default::default()
         }],
         note: String::new(),
+        ..Default::default()
     });
     sec.table(
         "Ceilings",
@@ -2813,6 +2841,7 @@ fn performance(c: &Cx) -> Section {
                     })
                     .collect(),
                 marker: false,
+                ..Default::default()
             }
         })
         .collect();
@@ -2822,6 +2851,7 @@ fn performance(c: &Cx) -> Section {
         y_label: c.x("$P_s$ ({ROC})"),
         series,
         note: String::new(),
+        ..Default::default()
     });
     let env: Vec<(f64, f64)> = (0..=36)
         .map(|i| {
@@ -2848,8 +2878,10 @@ fn performance(c: &Cx) -> Section {
             name: "Envelope".into(),
             pts: env,
             marker: false,
+            ..Default::default()
         }],
         note: "No structural or aerothermal limit is applied.".into(),
+        ..Default::default()
     });
     // Range / endurance.
     let mut rows: Rows = vec![];
@@ -2936,8 +2968,10 @@ fn performance(c: &Cx) -> Section {
                 name: "Payload-range".into(),
                 pts,
                 marker: false,
+                ..Default::default()
             }],
             note: String::new(),
+            ..Default::default()
         });
     }
     sec
@@ -2959,24 +2993,20 @@ fn depth_sub(c: &Cx, sheet: &str) -> Option<Section> {
                 Series {
                     name: "Maneuver envelope".into(),
                     pts: pts(&v.maneuver),
-                    marker: false,
-                },
+                    marker: false, ..Default::default() },
                 Series {
                     name: "Positive gust".into(),
                     pts: pts(&v.gust_up),
-                    marker: false,
-                },
+                    marker: false, ..Default::default() },
                 Series {
                     name: "Negative gust".into(),
                     pts: pts(&v.gust_down),
-                    marker: false,
-                },
+                    marker: false, ..Default::default() },
             ],
             note: format!(
                 "VA {:.1}, VB {:.1}, VC {:.1}, VD {:.1} m/s EAS; limit load factors {:+.2} g ({}) and {:+.2} g ({}).",
                 v.va, v.vb, v.vc, v.vd, v.n_limit_pos, v.positive_driver, v.n_limit_neg, v.negative_driver
-            ),
-        });
+            ), ..Default::default() });
     }
     for t in &tables {
         let header: Vec<&str> = if t.header.is_empty() {
@@ -3121,14 +3151,17 @@ fn structures(c: &Cx) -> Section {
                 name: "Positive".into(),
                 pts: pos,
                 marker: false,
+                ..Default::default()
             },
             Series {
                 name: "Negative".into(),
                 pts: neg,
                 marker: false,
+                ..Default::default()
             },
         ],
         note: "Gust lines require the lift-curve slope and are added with the loads module.".into(),
+        ..Default::default()
     });
     let ar =
         c.s.stability
@@ -3373,8 +3406,94 @@ fn geometry(c: &Cx) -> Section {
             "Wetted areas are ratios to the wing area in the project file.",
         );
     }
-    sec.hook("3-view drawings, lofted surfaces, STEP/IGES/.vsp3/STL exports, area-ruling and volume distributions from the OML design module.");
+    oml_views(c, &mut sec);
     sec
+}
+
+/// Factor and label that turn an OML (SI) unit into the Imperial display unit.
+fn imperial_unit(u: &str) -> (f64, &str) {
+    match u {
+        "m" => (3.280_84, "ft"),
+        "m2" => (10.7639, "ft2"),
+        "m3" => (35.3147, "ft3"),
+        "kg" => (2.204_62, "lb"),
+        other => (1.0, other),
+    }
+}
+
+/// Drawings and distributions from the sized outer mold line (`acd-oml`).
+fn oml_views(c: &Cx, sec: &mut Section) {
+    let Some(d) = super::views::compute(c.p, c.s) else {
+        sec.hook("The outer mold line is sized from a feasible design point; none exists yet.");
+        return;
+    };
+    sec.p("The figures below are drawn from the outer mold line sized by the OML module for this design point (fuselage, wing, tails, gear and engines; rotors only if the configuration has them).");
+    for f in super::views::figures(&d, c.si()) {
+        sec.fig(f);
+    }
+    let rows: Rows = d
+        .report
+        .lines
+        .iter()
+        .map(|l| {
+            let (k, u) = if c.si() {
+                (1.0, l.unit.as_str())
+            } else {
+                imperial_unit(&l.unit)
+            };
+            vec![
+                l.group.clone(),
+                l.name.clone(),
+                g(l.value * k),
+                u.to_string(),
+                l.source.clone(),
+            ]
+        })
+        .collect();
+    if !rows.is_empty() {
+        sec.table(
+            "Outer mold line summary",
+            &["Group", "Item", "Value", "Unit", "Source / method"],
+            rows,
+            "",
+        );
+    }
+    let rows: Rows = d
+        .report
+        .cg_cases
+        .iter()
+        .map(|k| {
+            let (m, l) = if c.si() {
+                (1.0, 1.0)
+            } else {
+                (2.204_62, 3.280_84)
+            };
+            vec![
+                k.name.clone(),
+                g(k.mass * m),
+                g(k.x_cg * l),
+                g(k.pct_mac),
+                g(k.static_margin * 100.0),
+            ]
+        })
+        .collect();
+    if !rows.is_empty() {
+        sec.table(
+            "Centre of gravity by loading case",
+            &[
+                "Case".to_string(),
+                format!("Mass ({})", if c.si() { "kg" } else { "lb" }),
+                format!("x_cg ({})", if c.si() { "m" } else { "ft" }),
+                "CG (% MAC)".to_string(),
+                "Static margin (% MAC)".to_string(),
+            ],
+            rows,
+            "Positive static margin is stable.",
+        );
+    }
+    for n in &d.report.notes {
+        sec.p(n);
+    }
 }
 
 // ---------------------------------------------------------------- 15 subsystems
@@ -3687,8 +3806,10 @@ fn mdo(c: &Cx) -> Section {
                 name: "Front".into(),
                 pts,
                 marker: false,
+                ..Default::default()
             }],
             note: String::new(),
+            ..Default::default()
         });
         sec.sub(s);
         let mut o = Section::new("Optimum");
@@ -3827,8 +3948,10 @@ fn trades(c: &Cx) -> Section {
             name: "Elasticity".into(),
             pts: bars,
             marker: true,
+            ..Default::default()
         }],
         note: String::new(),
+        ..Default::default()
     });
     // Monte Carlo.
     let n = 120usize;
@@ -3908,8 +4031,10 @@ fn trades(c: &Cx) -> Section {
                     })
                     .collect(),
                 marker: false,
+                ..Default::default()
             }],
             note: String::new(),
+            ..Default::default()
         });
         sec.sub(u);
     }
