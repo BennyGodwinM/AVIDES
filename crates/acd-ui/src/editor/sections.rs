@@ -31,6 +31,8 @@ pub fn card(
     add: impl FnOnce(&mut Ui) -> bool,
 ) -> bool {
     let mut changed = false;
+    // Screenshot aid: ACD_ED_OPEN=<card id> (for example sec_layout) starts that card open.
+    let open = open || std::env::var("ACD_ED_OPEN").is_ok_and(|v| v == id);
     egui::Frame::new()
         .fill(ui.visuals().faint_bg_color)
         .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
@@ -2590,6 +2592,8 @@ fn placement_rows(ui: &mut Ui, p: &mut Project) -> bool {
                     (Some(W::High), "High wing"),
                     (Some(W::Mid), "Mid wing"),
                     (Some(W::Low), "Low wing"),
+                    (Some(W::Shoulder), "Shoulder wing"),
+                    (Some(W::Parasol), "Parasol wing"),
                 ],
                 260.0,
             )
@@ -2604,7 +2608,8 @@ fn placement_rows(ui: &mut Ui, p: &mut Project) -> bool {
                     (Some(T::Conventional), "Conventional aft tail"),
                     (Some(T::TTail), "T-tail"),
                     (Some(T::VTail), "V-tail"),
-                    (Some(T::TwinFin), "Twin fins (H-tail or booms)"),
+                    (Some(T::Cruciform), "Cruciform tail"),
+                    (Some(T::TwinFin), "Twin fins / H-tail"),
                     (Some(T::None), "No horizontal tail"),
                 ],
                 260.0,
@@ -2646,7 +2651,7 @@ fn placement_rows(ui: &mut Ui, p: &mut Project) -> bool {
     });
     hint(
         ui,
-        "Wing position, tail and engine mount shape the 3-view and OML (Layout / OML tab); the sizing follows the airframe layout above.",
+        "Wing position and tail type shape the 3-view and OML (Layout / OML tab) and feed the sizing and stability checks: a high, shoulder or parasol wing is 20 % heavier than a low wing (Sadraey Sec. 5.3.1); a T-tail trims the tail volumes 5 % and sees the free stream (Raymer Sec. 6.4, Sadraey Eq. 6.28). Engine mount only shapes the geometry.",
     );
     if before != (o.wing_position, o.tail, o.engine_mount, o.n_engines) {
         p.oml = crate::tab_oml::encode_overrides(&o);

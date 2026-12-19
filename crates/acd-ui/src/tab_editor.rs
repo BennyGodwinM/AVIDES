@@ -349,7 +349,7 @@ pub fn show(
         toolbar(state, ui);
         let mut sa = egui::ScrollArea::vertical().auto_shrink([false, false]);
         // Screenshot aid: ACD_ED_SCROLL=<pixels> starts scrolled.
-        if ui.ctx().cumulative_pass_nr() < 8 {
+        if ui.ctx().cumulative_pass_nr() < 40 {
             if let Some(y) = std::env::var("ACD_ED_SCROLL")
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok())

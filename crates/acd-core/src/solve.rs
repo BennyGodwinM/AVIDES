@@ -124,6 +124,32 @@ fn linspace(a: f64, b: f64, n: usize) -> Vec<f64> {
         .collect()
 }
 
+/// The stability inputs with the tail arrangement taken from `[oml] tail` when `[stability]`
+/// does not set `tail_type`.
+fn with_oml_tail(
+    st: &crate::stability::StabilityInputs,
+    p: &Project,
+) -> crate::stability::StabilityInputs {
+    use crate::stability::TailType;
+    let mut st = st.clone();
+    if st.tail_type.is_none() {
+        st.tail_type = match p
+            .oml
+            .as_ref()
+            .and_then(|o| o.get("tail"))
+            .and_then(|v| v.as_str())
+        {
+            Some("t_tail") => Some(TailType::TTail),
+            Some("v_tail") => Some(TailType::VTail),
+            Some("cruciform") => Some(TailType::Cruciform),
+            Some("twin_fin" | "h_tail") => Some(TailType::TwinFin),
+            Some("conventional") => Some(TailType::Conventional),
+            _ => None,
+        };
+    }
+    st
+}
+
 /// Solve with the method stored in the project (`p.method`).
 pub fn solve(p: &Project) -> Solution {
     solve_with(p, p.method)
@@ -495,7 +521,7 @@ fn solve_core(p: &Project, method: Method) -> Solution {
         }
     });
     let stability = p.stability.as_ref().and_then(|st| match &design {
-        Some(d) => match crate::stability::analyse_live(st, d.wing_area) {
+        Some(d) => match crate::stability::analyse_live(&with_oml_tail(st, p), d.wing_area) {
             Ok(r) => Some(r),
             Err(e) => {
                 notes.push(format!("Stability check failed: {e}"));
@@ -895,7 +921,7 @@ impl Solution {
         if self.stability.as_ref().is_none_or(|r| r.vlm.is_some()) {
             return;
         }
-        if let Ok(full) = crate::stability::analyse(st, d.wing_area) {
+        if let Ok(full) = crate::stability::analyse(&with_oml_tail(st, p), d.wing_area) {
             self.stability = Some(full);
         }
     }

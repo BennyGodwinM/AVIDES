@@ -186,6 +186,10 @@ pub enum WingPos {
     High,
     Mid,
     Low,
+    /// Upper side of the fuselage, wing root blended into the top (between high and parasol).
+    Shoulder,
+    /// Wing carried above the fuselage on a pylon or struts.
+    Parasol,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -194,7 +198,10 @@ pub enum TailKind {
     Conventional,
     TTail,
     VTail,
+    /// Horizontal tail part-way up the fin.
+    Cruciform,
     /// Twin vertical tails on the horizontal tail (H-tail) or on booms.
+    #[serde(alias = "h_tail")]
     TwinFin,
     /// No horizontal tail (flying wing, canard and tandem layouts supply their own).
     None,

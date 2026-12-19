@@ -138,14 +138,14 @@ pub fn select(inp: &OmlInputs, wing_area: f64, wing_pos: WingPos) -> WingParams 
         match wing_pos {
             WingPos::Low => 5.0,
             WingPos::Mid => 0.0,
-            WingPos::High => -3.5,
+            WingPos::High | WingPos::Shoulder | WingPos::Parasol => -3.5,
         }
     } else {
         // Unswept civil: 5..7 low, 0..2 high (mid interpolated).
         match wing_pos {
             WingPos::Low => 6.0,
             WingPos::Mid => 3.0,
-            WingPos::High => 1.0,
+            WingPos::High | WingPos::Shoulder | WingPos::Parasol => 1.0,
         }
     });
     // Section design lift coefficient: wing CL over cos^2 sweep (simple sweep theory).

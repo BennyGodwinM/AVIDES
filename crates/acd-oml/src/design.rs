@@ -388,6 +388,9 @@ fn wing_z(fp: &FusePlan, body: &Body, x: f64, pos: WingPos) -> f64 {
         WingPos::High => 0.30 * h,
         WingPos::Mid => 0.0,
         WingPos::Low => -0.32 * h,
+        WingPos::Shoulder => 0.42 * h,
+        // Above the fuselage on a pylon: the wing sits about one body height over the centreline.
+        WingPos::Parasol => 0.95 * h,
     }
 }
 
@@ -457,7 +460,10 @@ fn design_auto(inp: &OmlInputs) -> Design {
         return d;
     }
     let o = &inp.overrides;
-    let front_layout = matches!(inp.layout, LayoutKind::Canard | LayoutKind::TandemWing);
+    let front_layout = matches!(
+        inp.layout,
+        LayoutKind::Canard | LayoutKind::ThreeSurface | LayoutKind::TandemWing
+    );
     let tail_layout = !matches!(
         inp.layout,
         LayoutKind::FlyingWing
@@ -473,7 +479,7 @@ fn design_auto(inp: &OmlInputs) -> Design {
     };
     let mut front_floor: Option<f64> = None;
     if front_layout && o.front_area_fraction.is_none() {
-        let f0 = if inp.layout == LayoutKind::Canard {
+        let f0 = if matches!(inp.layout, LayoutKind::Canard | LayoutKind::ThreeSurface) {
             0.20
         } else {
             0.5
@@ -556,7 +562,7 @@ fn design_once(inp: &OmlInputs) -> Design {
     let layout = inp.layout;
     let wing_pos = layouts::default_wing_pos(layout, wing_pos);
     let front_frac = match layout {
-        LayoutKind::Canard => o.front_area_fraction.unwrap_or(0.20),
+        LayoutKind::Canard | LayoutKind::ThreeSurface => o.front_area_fraction.unwrap_or(0.20),
         LayoutKind::TandemWing | LayoutKind::JoinedWing | LayoutKind::BoxWing => {
             o.front_area_fraction.unwrap_or(0.5)
         }
@@ -1089,6 +1095,15 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
                     v.root_le[0] + tip.x_le + tip.chord - cr - 0.05 * cr,
                     v.root_le[2] + v.semi_span(),
                 )
+            } else if matches!(tail_t, TailKind::Cruciform) {
+                // Part-way up the fin: 45 % of its height, on the fin's chord at that station.
+                let v = &vt_surfs[0];
+                let (f, tip) = (0.45, v.sections.last().unwrap());
+                let chord_f = v.sections[0].chord * (1.0 - f) + tip.chord * f;
+                (
+                    v.root_le[0] + f * tip.x_le + chord_f - cr - 0.05 * cr,
+                    v.root_le[2] + f * v.semi_span(),
+                )
             } else if twin_boom {
                 (l - cr, body.at(l - 0.01).zc + 0.15)
             } else {
@@ -1204,7 +1219,7 @@ fn assemble(ctx: &Ctx, xw: f64) -> Built {
         let x_le = x_le.min(xw - 1.5 * cr).max(0.3);
         let s = body.at(x_le + 0.5 * cr);
         let mut c = wing::trapezoid(
-            if layout == LayoutKind::Canard {
+            if matches!(layout, LayoutKind::Canard | LayoutKind::ThreeSurface) {
                 "Canard"
             } else {
                 "Front wing"

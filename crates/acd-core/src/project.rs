@@ -296,6 +296,10 @@ impl Project {
     /// Apply the layout to the aero model and constraint list.
     pub fn resolve(&self) -> Resolved {
         let mut layout = self.layout.resolve(&self.propulsion);
+        if self.layout.overrides.wing_mass_factor.is_none() {
+            layout.deltas.wing_mass_factor *=
+                crate::layout::wing_position_mass_factor(self.oml.as_ref());
+        }
         layout.tech = self.technology.unwrap_or_default();
         layout.structures = crate::structures_weight::StructuresSizing::from_project(self);
         let mut constraints: Vec<Constraint> = self
