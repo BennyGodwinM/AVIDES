@@ -8,6 +8,7 @@ mod macmenu;
 mod notation;
 mod palette;
 mod plat;
+mod sig;
 mod start;
 mod study_ui;
 mod surface3d;

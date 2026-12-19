@@ -175,10 +175,7 @@ fn project_text(p: &Project, units: UnitSystem) -> String {
 }
 
 fn fingerprint(p: &Project) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    toml::to_string(p).unwrap_or_default().hash(&mut h);
-    h.finish()
+    crate::sig::project_hash(p)
 }
 
 /// True when the quick-snapshot shortcut (Ctrl or Cmd + Shift + S) was pressed this frame.

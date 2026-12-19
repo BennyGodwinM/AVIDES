@@ -381,7 +381,7 @@ fn sig_of(parts: &[String]) -> u64 {
 }
 
 fn project_key(p: &Project) -> String {
-    toml::to_string(p).unwrap_or_default()
+    format!("{:016x}", crate::sig::project_hash(p))
 }
 
 /// `value unit` for a metric.
