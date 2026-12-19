@@ -11,6 +11,6 @@ Turboprop trainer (example): OpenMDAO 3.46.0, SLSQP, status OPTIMAL
   top drivers    Start, taxi, takeoff, climb: fraction e=-4.548; Descent, landing: fraction e=-3.918; Stall 75 kt: speed e=-3.474; aero.cl_max_clean e=-1.737; layout.cl_max_clean_factor e=-1.737
   multistart     6/6 feasible, 1 distinct optima
   vs Rust        same optimum as the Rust engine (objective within 1e-6)
-  time           2759 ms
+  time           2643 ms
 engine         OpenMDAO (Python)
 wrote mdo.json, mdo_report.html, mdo_constraints.csv, mdo_sensitivities.csv, mdo_pareto.csv, mdo_parametric.csv to docs/_generated/turboprop_trainer/mdo

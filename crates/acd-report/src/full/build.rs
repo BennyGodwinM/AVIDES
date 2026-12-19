@@ -1021,7 +1021,6 @@ fn configuration(c: &Cx) -> Section {
         );
     }
     sec.table("Configuration trade: same requirements, every arrangement", &c.hd(&["Arrangement", "$W_0$ ({M})", "$W_e$ ({M})", "$W_f$ ({M})", "W/S ({WS})", "Loading", "W0 vs selected"]), al, "Each arrangement re-solved with the project's requirements and mission; this is the quantitative basis for the selection.");
-    sec.hook("3-view, OML station layout and inboard profile from the OML design module; rotorcraft and tilt-rotor arrangements from the rotorcraft module.");
     sec
 }
 
@@ -4026,7 +4025,219 @@ fn mdo(c: &Cx) -> Section {
         );
         sec.sub(o);
     }
+    mdo_native(c, &mut sec);
     sec
+}
+
+/// Gradient-based optimisation with the native SLSQP optimiser (`acd-mdo`): convergence, design
+/// variables, constraint margins and sensitivities. Uses the project's `[mdo]` table when present,
+/// otherwise the default problem (wing loading and thrust loading).
+fn mdo_native(c: &Cx, sec: &mut Section) {
+    use serde_json::{json, Value};
+    let opts =
+        c.p.mdo
+            .as_ref()
+            .and_then(|m| serde_json::to_value(m).ok())
+            .unwrap_or_else(|| json!({}));
+    if let Some(why) = acd_mdo::native::unsupported(c.p, &opts) {
+        sec.p(format!(
+            "The native gradient-based optimiser was not run for this project: {why}."
+        ));
+        return;
+    }
+    let Ok(r) = acd_mdo::native::run_native(c.p, &opts, None) else {
+        return;
+    };
+    let num = |v: &Value| v.as_f64().unwrap_or(f64::NAN);
+    let mut s = Section::new("Gradient-based optimisation (native SLSQP)");
+    s.p(format!(
+        "The optimum found by the native SLSQP optimiser ({}). Status: {}, {} iterations, {} model evaluations, {} start(s). Optimality: stationarity {:.1e}, largest constraint violation {:.1e}.",
+        if c.p.mdo.is_some() {
+            "problem from the project's [mdo] table"
+        } else {
+            "default problem: wing loading and thrust loading"
+        },
+        r["status"].as_str().unwrap_or("-"),
+        r["iterations"],
+        r["evaluations"],
+        r["starts"],
+        num(&r["kkt"]["stationarity"]),
+        num(&r["kkt"]["max_violation"]),
+    ));
+    if let Some(h) = r["history"].as_array() {
+        let pts: Vec<(f64, f64)> = h
+            .iter()
+            .enumerate()
+            .map(|(i, v)| (i as f64, num(v)))
+            .collect();
+        s.fig(Figure {
+            caption: "Optimiser convergence: objective relative to its starting value".into(),
+            x_label: "Iteration".into(),
+            y_label: "Objective / initial objective".into(),
+            series: vec![Series {
+                name: "Objective".into(),
+                pts,
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+    }
+    if let Some(dv) = r["design_variables"].as_array() {
+        let rows: Rows = dv
+            .iter()
+            .map(|d| {
+                vec![
+                    d["param"].as_str().unwrap_or("-").to_string(),
+                    g(num(&d["lower"])),
+                    g(num(&d["upper"])),
+                    g(num(&d["value"])),
+                    if d["at_bound"].as_bool().unwrap_or(false) {
+                        "yes".into()
+                    } else {
+                        "no".into()
+                    },
+                ]
+            })
+            .collect();
+        if !rows.is_empty() {
+            s.table(
+                "Design variables at the optimum",
+                &[
+                    "Variable",
+                    "Lower bound",
+                    "Upper bound",
+                    "Optimum",
+                    "At a bound",
+                ],
+                rows,
+                "",
+            );
+            let (cats, vals): (Vec<String>, Vec<f64>) = dv
+                .iter()
+                .map(|d| {
+                    let (lo, hi, v) = (num(&d["lower"]), num(&d["upper"]), num(&d["value"]));
+                    (
+                        d["param"].as_str().unwrap_or("-").to_string(),
+                        100.0 * (v - lo) / (hi - lo).max(1e-30),
+                    )
+                })
+                .unzip();
+            s.fig(bar_fig(
+                "Position of each design variable within its bounds at the optimum",
+                "Position in range (%)",
+                cats,
+                vals,
+            ));
+        }
+    }
+    let d = &r["design"];
+    let mut rows: Rows = vec![];
+    let mass = |k: &str| c.v(Dim::Mass, num(&d[k]));
+    rows.push(vec![
+        "Takeoff mass".into(),
+        mass("w0"),
+        c.lab(Dim::Mass).into(),
+    ]);
+    rows.push(vec![
+        "Empty mass".into(),
+        mass("empty"),
+        c.lab(Dim::Mass).into(),
+    ]);
+    rows.push(vec![
+        "Fuel mass".into(),
+        mass("fuel"),
+        c.lab(Dim::Mass).into(),
+    ]);
+    rows.push(vec![
+        "Wing loading".into(),
+        c.v(Dim::WingLoading, num(&d["ws"])),
+        c.lab(Dim::WingLoading).into(),
+    ]);
+    rows.push(vec![
+        "Wing area".into(),
+        c.v(Dim::Area, num(&d["wing_area"])),
+        c.lab(Dim::Area).into(),
+    ]);
+    rows.push(vec![
+        "Thrust or power loading".into(),
+        g(num(&d["loading"])),
+        "-".into(),
+    ]);
+    if let Some(geo) = d["geometry"].as_object() {
+        for (k, v) in geo {
+            let (val, unit) = match k.as_str() {
+                "span" => (c.v(Dim::Length, num(v)), c.lab(Dim::Length).to_string()),
+                "wing_area" => continue,
+                _ => (g(num(v)), "-".to_string()),
+            };
+            rows.push(vec![k.replace('_', " "), val, unit]);
+        }
+    }
+    s.table(
+        "Optimum design from the gradient-based optimiser",
+        &["Quantity", "Value", "Unit"],
+        rows,
+        "",
+    );
+    if let Some(cs) = r["constraints"].as_array() {
+        let (cats, vals): (Vec<String>, Vec<f64>) = cs
+            .iter()
+            .take(14)
+            .map(|k| {
+                (
+                    k["name"].as_str().unwrap_or("-").to_string(),
+                    num(&k["margin_percent"]),
+                )
+            })
+            .unzip();
+        if !cats.is_empty() {
+            s.fig(bar_fig(
+                "Constraint margins at the optimum (zero means active)",
+                "Margin (%)",
+                cats,
+                vals,
+            ));
+        }
+    }
+    if let Some(act) = r["active"].as_array().filter(|a| !a.is_empty()) {
+        let (cats, vals): (Vec<String>, Vec<f64>) = act
+            .iter()
+            .map(|k| {
+                (
+                    k["name"].as_str().unwrap_or("-").to_string(),
+                    num(&k["multiplier"]),
+                )
+            })
+            .unzip();
+        s.fig(bar_fig(
+            "Lagrange multipliers of the active constraints (sensitivity of the objective to each)",
+            "Multiplier",
+            cats,
+            vals,
+        ));
+    }
+    if let Some(sens) = r["sensitivities"].as_array() {
+        let mut v: Vec<(&Value, f64)> = sens
+            .iter()
+            .map(|x| (x, num(&x["elasticity"])))
+            .filter(|(_, e)| e.is_finite())
+            .collect();
+        v.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
+        let (cats, vals): (Vec<String>, Vec<f64>) = v
+            .iter()
+            .take(10)
+            .map(|(x, e)| (x["label"].as_str().unwrap_or("-").to_string(), *e))
+            .unzip();
+        if !cats.is_empty() {
+            s.fig(bar_fig(
+                "Elasticity of the objective with respect to the model inputs (ten largest)",
+                "d ln J / d ln x",
+                cats,
+                vals,
+            ));
+        }
+    }
+    sec.sub(s);
 }
 
 // ---------------------------------------------------------------- 18 trades and uncertainty
@@ -4534,6 +4745,29 @@ fn app_notes(c: &Cx) -> Section {
         sec.p("No solver notes were recorded.");
     } else {
         sec.list(c.s.notes.clone());
+    }
+    if let Some(d) = &c.p.draft {
+        let assumed = d.assumed(c.p);
+        if !assumed.is_empty() {
+            sec.p(format!(
+                "The project was started from the {} class preset. The values below were never set by the user and are the class's typical starting values; replace them with your own before relying on the result.",
+                d.class_label()
+            ));
+            sec.table(
+                "Assumed values (not set by the user)",
+                &["Input", "Assumed value (SI)"],
+                assumed
+                    .into_iter()
+                    .map(|(k, v)| {
+                        vec![
+                            k.trim_start_matches('/').replace('/', "."),
+                            format!("{v:.5}"),
+                        ]
+                    })
+                    .collect(),
+                "Input names are paths in the project file; values are in SI units.",
+            );
+        }
     }
     sec.list(vec![
         "Conceptual-level accuracy: statistical and handbook methods; expect tens of percent on weights and tens of counts on drag before detailed analysis.".into(),

@@ -28,6 +28,12 @@ pub struct Prefs {
     /// Desktop: save the open project file every few minutes while it changes.
     pub autosave: bool,
     pub autosave_mins: u32,
+    /// Show the Next-step bar at the bottom of the window.
+    pub next_bar: bool,
+    /// Show the old flat tab bar instead of the stage rail (expert mode).
+    pub flat_tabs: bool,
+    /// Name recorded in the edit history.
+    pub author: String,
 }
 
 impl Default for Prefs {
@@ -40,8 +46,19 @@ impl Default for Prefs {
             thousands: true,
             autosave: false,
             autosave_mins: 5,
+            next_bar: true,
+            flat_tabs: false,
+            author: default_author(),
         }
     }
+}
+
+fn default_author() -> String {
+    ["USERNAME", "USER"]
+        .iter()
+        .find_map(|k| std::env::var(k).ok())
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "unknown".into())
 }
 
 static PREFS: Mutex<Option<Prefs>> = Mutex::new(None);
@@ -73,6 +90,9 @@ pub fn parse(text: &str) -> Prefs {
                     _ => Decimals::Auto,
                 }
             }
+            "author" if !v.is_empty() => p.author = v.to_string(),
+            "next_bar" => p.next_bar = v != "false",
+            "flat_tabs" => p.flat_tabs = v == "true",
             "thousands" => p.thousands = v != "false",
             "autosave" => p.autosave = v == "true",
             "autosave_mins" => {
@@ -92,8 +112,8 @@ pub fn render(p: &Prefs) -> String {
         Decimals::Fixed(n) => n.to_string(),
     };
     format!(
-        "show_start={}\ndefault_si={}\ndefault_class={}\ndecimals={}\nthousands={}\nautosave={}\nautosave_mins={}\n",
-        p.show_start, p.default_si, p.default_class, dec, p.thousands, p.autosave, p.autosave_mins
+        "show_start={}\ndefault_si={}\ndefault_class={}\ndecimals={}\nthousands={}\nautosave={}\nautosave_mins={}\nnext_bar={}\nflat_tabs={}\nauthor={}\n",
+        p.show_start, p.default_si, p.default_class, dec, p.thousands, p.autosave, p.autosave_mins, p.next_bar, p.flat_tabs, p.author.replace('\n', " ")
     )
 }
 
@@ -135,6 +155,9 @@ mod tests {
             thousands: false,
             autosave: true,
             autosave_mins: 10,
+            next_bar: false,
+            flat_tabs: true,
+            author: "Ann Lee".into(),
         };
         assert_eq!(parse(&render(&p)), p);
     }

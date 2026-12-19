@@ -5,7 +5,7 @@ use acd_core::methods::Method;
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::Solution;
 use eframe::egui::{self, Color32};
-use egui_plot::{Line, LineStyle, Plot, PlotPoints, Points, VLine};
+use egui_plot::{Line, LineStyle, PlotPoints, Points, VLine};
 
 pub fn diagram(
     ui: &mut egui::Ui,
@@ -77,12 +77,11 @@ pub fn diagram(
     theme::legend_row(ui, &chips);
     ui.add_space(4.0);
     let plot_resp = theme::plot_scope(ui, |ui| {
-        let mut plot = crate::touch::plot_nav(Plot::new("diagram"), ui.ctx(), false);
+        let mut plot = crate::touch::plot_nav(crate::theme::gplot("diagram"), ui.ctx(), false);
         if let Some(h) = height {
             plot = plot.height(h);
         }
-        plot.grid_spacing(36.0..=360.0)
-            .x_axis_label(crate::notation::widget_text(ui, &format!("W/S ({unit})")))
+        plot.x_axis_label(crate::notation::widget_text(ui, &format!("W/S ({unit})")))
             .y_axis_label(crate::notation::widget_text(ui, &s0.axis_label))
             .include_y(0.0)
             .show(ui, |pu| {

@@ -179,7 +179,7 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
     await tap(700, 1000);
     // Units: hamburger > Units combo > SI. The numbers on the page must change (lb to kg).
     const imperial = await frameHash(page);
-    await tap(30, 26, 1000); await tap(190, 277, 800); await tap(190, 330, 900); await tap(700, 600);
+    await tap(30, 26, 1000); await tap(190, 319, 800); await tap(190, 372, 900); await tap(700, 600);   // y values +42: the stage rail adds a row
     await page.screenshot({ path: `${OUT}/${ENGINE}-flow-units-si.png` });
     if ((await frameHash(page)) === imperial) fail("Units: switching to SI changed nothing on screen");
     // Reports: command bar > "reports", then each download button.
@@ -188,7 +188,7 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
     await page.screenshot({ path: `${OUT}/${ENGINE}-flow-reports-tab.png` });
     for (const [name, x, ext, min] of [["PDF summary", 82, "pdf", 10000], ["PDF full buildup", 230, "pdf", 50000], ["Excel", 390, "xlsx", 20000],
                                        ["HTML", 510, "html", 5000], ["JSON", 600, "json", 1000], ["CSV", 690, "csv", 500]]) {
-      await tap(x, 216, 1500);
+      await tap(x, 258, 1500);   // y includes the stage rail row
       const link = await page.waitForSelector("#rfd-output", { timeout: 20000 }).catch(() => null);
       if (!link) { fail(`Reports: ${name} produced no download link`); break; }
       const dl = page.waitForEvent("download", { timeout: 10000 }).catch(() => null);
@@ -271,16 +271,16 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
     await tap(590, 30); await page.keyboard.type("openmdao"); await page.waitForTimeout(400);
     await page.keyboard.press("Enter"); await page.waitForTimeout(1500);
     const closed = await frameHash(page);
-    await tap(230, 330, 900);                        // the Optimizer dropdown
+    await tap(230, 372, 900);                        // the Optimizer dropdown (y includes the stage rail row)
     await page.screenshot({ path: `${OUT}/${ENGINE}-optimizer-dropdown.png` });
     const open = await frameHash(page);
     if (open === closed) fail("Optimizer dropdown did not open");
-    await tap(230, 435, 700);                        // COBYLA: disabled on the web, must not change the choice
+    await tap(230, 477, 700);                        // COBYLA: disabled on the web, must not change the choice
     await tap(600, 600, 500);
     await tap(1110, 30, 7000);                       // header Optimize button runs the native optimizer
     await page.screenshot({ path: `${OUT}/${ENGINE}-optimizer-result.png` });
-    for (const [name, x, y, ext, min] of [["Results (JSON)", 605, 258, "json", 1000], ["Report (HTML)", 756, 258, "html", 3000],
-                                          ["constraints (CSV)", 916, 258, "csv", 100], ["sensitivities (CSV)", 565, 312, "csv", 100]]) {
+    for (const [name, x, y, ext, min] of [["Results (JSON)", 605, 300, "json", 1000], ["Report (HTML)", 756, 300, "html", 3000],
+                                          ["constraints (CSV)", 916, 300, "csv", 100], ["sensitivities (CSV)", 565, 354, "csv", 100]]) {
       await tap(x, y, 1500);
       const link = await page.waitForSelector("#rfd-output", { timeout: 15000 }).catch(() => null);
       if (!link) { fail(`Optimizer Save: ${name} produced no download link`); break; }

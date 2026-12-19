@@ -22,7 +22,9 @@ def test_isa_sea_level_and_tropopause():
     assert a.sound_speed == pytest.approx(340.29, abs=0.05)
     assert ph.isa(11_000.0).pressure == pytest.approx(22_632.0, abs=10)
     assert ph.isa(20_000.0).pressure == pytest.approx(5_474.9, abs=10)
-    assert ph.isa(-500.0).density == ph.isa(0.0).density
+    # Below sea level the troposphere formula continues (clamped at -5 km, like the Rust engine).
+    assert ph.isa(-500.0).density > ph.isa(0.0).density
+    assert ph.isa(-9_000.0).density == ph.isa(-5_000.0).density
 
 
 def test_sea_level_static_lapse_is_unity():

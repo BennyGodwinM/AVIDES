@@ -100,6 +100,9 @@ pub struct Project {
     /// Optional aeroelastics first look (divergence and flutter margin against VD); report-only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aeroelastics: Option<crate::aeroelastics::AeroelasticsSpec>,
+    /// A new project's assumed starting values and the inputs still to be set (see `draft.rs`); removed once nothing is assumed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draft: Option<crate::draft::Draft>,
     /// Which optional app modules apply (vertical lift, propeller, supersonic, electric); overrides the inference from the project's content.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modules: Option<crate::modules::ModulesSpec>,
@@ -160,6 +163,13 @@ pub struct Project {
     /// relationship matrix and ranked importances (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub qfd: Option<crate::qfd::QfdInputs>,
+    /// The app's edit history: who changed what and when, with an optional reason. Ignored by
+    /// every analysis; the app moves it in and out of the project it edits.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub history: Vec<crate::history::HistoryEntry>,
+    /// Saved versions travelling with the file (the app keeps them in a side folder while editing).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub snapshots: Vec<crate::history::EmbeddedSnapshot>,
     /// Optional supersonic first look: Sears-Haack wave drag, area-rule check, Mach drag-rise
     /// table and CD0 buildup (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -212,6 +222,8 @@ pub const KNOWN_SECTIONS: &[&str] = &[
     "balance",
     "solar",
     "powertrain",
+    "history",
+    "snapshots",
     "alt_mission",
     "family",
     "landing_gear",
@@ -221,6 +233,7 @@ pub const KNOWN_SECTIONS: &[&str] = &[
     "supersonic",
     "ir_signature",
     "modules",
+    "draft",
     "materials",
     "decision",
 ];
@@ -283,6 +296,10 @@ impl Project {
     /// Apply the layout to the aero model and constraint list.
     pub fn resolve(&self) -> Resolved {
         let mut layout = self.layout.resolve(&self.propulsion);
+        if self.layout.overrides.wing_mass_factor.is_none() {
+            layout.deltas.wing_mass_factor *=
+                crate::layout::wing_position_mass_factor(self.oml.as_ref());
+        }
         layout.tech = self.technology.unwrap_or_default();
         layout.structures = crate::structures_weight::StructuresSizing::from_project(self);
         let mut constraints: Vec<Constraint> = self

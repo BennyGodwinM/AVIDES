@@ -16,7 +16,7 @@ use acd_core::subsystems::{Sizing, SubsystemsReport};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::Project;
 use eframe::egui::{self, Color32, RichText};
-use egui_plot::{HLine, Line, LineStyle, Plot, PlotPoint, PlotPoints, Polygon, Text, VLine};
+use egui_plot::{HLine, Line, LineStyle, PlotPoint, PlotPoints, Polygon, Text, VLine};
 
 /// What the tab asks the app to change in the project.
 #[derive(Clone, Debug, PartialEq)]
@@ -386,7 +386,7 @@ fn vn_plot(ui: &mut egui::Ui, c: &Ctx, v: &VnDiagram) {
     let ymin = v.n_ultimate_neg.min(v.n_limit_neg) - 0.6;
     let ymax = v.n_ultimate_pos.max(v.n_limit_pos) + 0.6;
     theme::plot_scope(ui, |ui| {
-        Plot::new("loads_vn")
+        crate::theme::gplot("loads_vn")
             .height(380.0)
             .x_axis_label(format!("Equivalent airspeed ({uname})"))
             .y_axis_label("Load factor n (g)")
@@ -697,7 +697,7 @@ fn structures_body(ui: &mut egui::Ui, c: &Ctx, comp: &Computed, r: &StructuresRe
             .map(|s| [s.y, s.cap_area_m2 * 1.0e4])
             .collect();
         theme::plot_scope(ui, |ui| {
-            Plot::new("loads_cap")
+            crate::theme::gplot("loads_cap")
                 .height(110.0)
                 .x_axis_label("Span station y (m)")
                 .y_axis_label("Cap area (cm2)")
@@ -755,7 +755,7 @@ fn subsystems_body(ui: &mut egui::Ui, r: &SubsystemsReport) {
                 .map(|q| [q.burned_fraction * 100.0, q.x_cg_m])
                 .collect();
             theme::plot_scope(ui, |ui| {
-                Plot::new("loads_fuel_cg")
+                crate::theme::gplot("loads_fuel_cg")
                     .height(90.0)
                     .x_axis_label("Fuel burned (%)")
                     .y_axis_label("x CG (m)")

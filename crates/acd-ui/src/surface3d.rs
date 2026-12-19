@@ -144,6 +144,73 @@ pub fn show(
         mesh.add_triangle(base, base + 1, base + 2);
         mesh.add_triangle(base, base + 2, base + 3);
     }
+    // Major and minor grid lines on the floor and the two back walls, drawn behind the surface.
+    {
+        let pl = crate::theme::pal(ui.ctx());
+        let (kx, _) = units.show(Dim::WingLoading, 1.0);
+        let (kz, _) = units.show(Dim::Mass, 1.0);
+        let minor = Stroke::new(0.5_f32, pl.border.gamma_multiply(0.45));
+        let major = Stroke::new(1.0_f32, pl.dim.gamma_multiply(0.55));
+        // Tick positions in normalised [-0.5, 0.5] coordinates, as (position, is_major).
+        let ticks = |lo: f64, hi: f64, k: f64, zcap_hi: f64| -> Vec<(f32, bool)> {
+            let span = (hi - lo).abs() * k;
+            let (maj, min) = crate::theme::nice_ticks(lo * k, zcap_hi * k, span / 6.0);
+            let to = |v: f64| ((v / k - lo) / (zcap_hi - lo) - 0.5) as f32;
+            let mut out: Vec<(f32, bool)> = min.into_iter().map(|v| (to(v), false)).collect();
+            out.extend(maj.into_iter().map(|v| (to(v), true)));
+            out
+        };
+        let tx = ticks(xmin, xmax, kx, xmax);
+        let ty = ticks(ymin, ymax, 1.0, ymax);
+        let tz = ticks(zmin, zmin.max(zcap), kz, zcap);
+        let stroke = |m: bool| if m { major } else { minor };
+        // Far side of each axis: the wall whose centre is deeper into the screen.
+        let sx = if proj([0.5, 0.0, 0.0]).1 > proj([-0.5, 0.0, 0.0]).1 {
+            0.5
+        } else {
+            -0.5
+        };
+        let sy = if proj([0.0, 0.5, 0.0]).1 > proj([0.0, -0.5, 0.0]).1 {
+            0.5
+        } else {
+            -0.5
+        };
+        for &(t, m) in &tx {
+            painter.line_segment([proj([t, -0.5, -0.5]).0, proj([t, 0.5, -0.5]).0], stroke(m));
+            painter.line_segment([proj([t, sy, -0.5]).0, proj([t, sy, 0.5]).0], stroke(m));
+        }
+        for &(t, m) in &ty {
+            painter.line_segment([proj([-0.5, t, -0.5]).0, proj([0.5, t, -0.5]).0], stroke(m));
+            painter.line_segment([proj([sx, t, -0.5]).0, proj([sx, t, 0.5]).0], stroke(m));
+        }
+        for &(t, m) in &tz {
+            painter.line_segment([proj([sx, -0.5, t]).0, proj([sx, 0.5, t]).0], stroke(m));
+            painter.line_segment([proj([-0.5, sy, t]).0, proj([0.5, sy, t]).0], stroke(m));
+        }
+        // Tick values on the near floor edges, majors only.
+        let font = FontId::proportional(10.0);
+        for &(t, m) in tx.iter().filter(|t| t.1) {
+            let v = (xmin + (t as f64 + 0.5) * (xmax - xmin)) * kx;
+            painter.text(
+                proj([t, -sy, -0.5]).0 + Vec2::new(0.0, 3.0),
+                Align2::CENTER_TOP,
+                format!("{v:.0}"),
+                font.clone(),
+                pl.dim,
+            );
+            let _ = m;
+        }
+        for &(t, _) in ty.iter().filter(|t| t.1) {
+            let v = ymin + (t as f64 + 0.5) * (ymax - ymin);
+            painter.text(
+                proj([-sx, t, -0.5]).0 + Vec2::new(0.0, 3.0),
+                Align2::CENTER_TOP,
+                format!("{v:.2}"),
+                font.clone(),
+                pl.dim,
+            );
+        }
+    }
     painter.add(Shape::mesh(mesh));
 
     // Base rectangle and corner posts for orientation.

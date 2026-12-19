@@ -125,6 +125,7 @@ theory/index
 
 examples/index
 tutorials/index
+tutorials/videos
 ```
 
 ```{toctree}

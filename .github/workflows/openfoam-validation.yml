@@ -37,9 +37,12 @@ jobs:
           python-version: "3.12"
       - name: Install OpenFOAM v2512 (ESI) and Gmsh
         run: |
-          curl -s https://dl.openfoam.com/add-debian-repo.sh | sudo bash
-          sudo apt-get update
-          sudo apt-get install -y openfoam2512 openmpi-bin libglu1-mesa libxcursor1 libxft2 libxinerama1
+          for i in 1 2 3; do
+            curl -s https://dl.openfoam.com/add-debian-repo.sh | sudo bash && sudo apt-get update \
+              && sudo apt-get install -y --fix-missing openfoam2512 openmpi-bin libglu1-mesa libxcursor1 libxft2 libxinerama1 \
+              && break
+            sleep 20
+          done
           pip install gmsh
       - name: Run the TMR wing case
         env:

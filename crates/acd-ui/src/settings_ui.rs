@@ -135,6 +135,19 @@ impl App {
                 row(ui, "Show start screen at launch", |ui| {
                     ui.checkbox(&mut p.show_start, "");
                 });
+                row(ui, "Navigation", |ui| {
+                    ui.radio_value(&mut p.flat_tabs, false, "Design pipeline (stages)");
+                    ui.radio_value(&mut p.flat_tabs, true, "One flat tab bar");
+                });
+                row(ui, "Next-step bar", |ui| {
+                    ui.checkbox(
+                        &mut p.next_bar,
+                        "Show what to do next at the bottom of the window",
+                    );
+                });
+                row(ui, "Your name (edit history)", |ui| {
+                    ui.add(egui::TextEdit::singleline(&mut p.author).desired_width(200.0));
+                });
                 row(ui, "Default aircraft class", |ui| {
                     let cur = library::AircraftClass::from_id(&p.default_class)
                         .unwrap_or(library::AircraftClass::Light);

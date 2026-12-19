@@ -953,7 +953,7 @@ pub const TOPICS: &[Topic] = &[
         title: "Wing position, tail and engine mount",
         summary: "How the airframe is arranged: high, mid or low wing, tail type, and where the engines sit.",
         effect: "Chosen in the new-project wizard or in the Editor under Layout. They shape the 3-view and OML (Layout / OML tab), the area rule and the gear checks. Left on Automatic, the aircraft class tables choose. The sizing follows the airframe arrangement (conventional, canard, tandem, flying wing ...), not these three.",
-        pitfalls: "A canard, tandem, flying-wing or blended-wing arrangement carries its own lifting surfaces, so the tail choice does not apply there. A three-surface layout (canard plus aft tail) is not modelled.",
+        pitfalls: "A canard, tandem, flying-wing or blended-wing arrangement carries its own lifting surfaces, so the tail choice does not apply there. Three-surface (canard plus aft tail) is its own layout kind, with placeholder sizing deltas. High, shoulder and parasol wings raise the wing mass 20% (Sadraey 5.3.1); a T-tail adjusts the tail volumes and efficiency (Raymer 6.4, Sadraey 6.28).",
         related: &["layout.conventional", "layout.canard", "guide.modules"],
         doc: RB,
         ..E

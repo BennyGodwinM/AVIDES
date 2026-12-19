@@ -1,7 +1,9 @@
 mod controls;
+mod draft_ui;
 mod files;
 mod gallery;
 mod help;
+mod history_ui;
 mod inspector;
 mod layout;
 mod macmenu;
@@ -10,6 +12,8 @@ mod palette;
 mod plat;
 mod prefs;
 mod settings_ui;
+mod sig;
+mod stages;
 mod start;
 mod study_ui;
 mod surface3d;
@@ -181,6 +185,17 @@ fn modules_menu(ui: &mut egui::Ui, p: &mut Project, dirty: &mut bool) {
     });
 }
 
+/// True when a status-line message reports a failure (it is then drawn in the warning colour).
+fn status_is_problem(s: &str) -> bool {
+    let l = s.to_ascii_lowercase();
+    l.contains("could not")
+        || l.contains("cannot")
+        || l.starts_with("error")
+        || l.contains("failed")
+        || l.contains("no feasible")
+        || l.contains("infeasible")
+}
+
 /// The app tab a tutorial step points at.
 fn goto_tab(g: tab_learn::Goto) -> Tab {
     use tab_learn::Goto;
@@ -232,6 +247,20 @@ impl Tab {
         (Tab::Fleet, "Aircraft database"),
         (Tab::Versions, "Versions"),
     ];
+
+    /// Tabs that read the sized design (the others work on inputs, or do not need a result).
+    fn needs_sizing(self) -> bool {
+        !matches!(
+            self,
+            Tab::Editor
+                | Tab::Requirements
+                | Tab::Learn
+                | Tab::Tools
+                | Tab::Vtol
+                | Tab::Fleet
+                | Tab::Versions
+        )
+    }
 
     /// The optional module a tab belongs to; the tab is shown only while that module is on.
     fn module(self) -> Option<acd_core::modules::Module> {
@@ -328,6 +357,8 @@ struct App {
     help: help::State,
     start: start::State,
     wizard: wizard::State,
+    /// The project as JSON when the draft's assumed values were last compared (see `sync_draft`).
+    draft_snapshot: serde_json::Value,
     learn: tab_learn::State,
     dark: bool,
     /// No saved or forced theme: track the system light/dark appearance.
@@ -342,6 +373,18 @@ struct App {
     /// Last frame's compact-layout state, to close the drawer when the window narrows.
     was_compact: Option<bool>,
     settings: settings_ui::State,
+    /// Edit history of the open project (kept in the file as `[[history]]`).
+    log: Vec<acd_core::history::HistoryEntry>,
+    /// The project as of the last recorded edit (units included).
+    logged: Project,
+    /// An unrecorded edit is waiting for the user to pause.
+    log_pending: Option<web_time::Instant>,
+    /// Replaces the generated summary of the next entry (restores, reverts).
+    log_label: Option<String>,
+    hist_ui: history_ui::State,
+    /// Last tab used in each stage, so a click on the rail returns to where you were.
+    stage_last: [Option<Tab>; 7],
+    demo_edits: u8,
     sync: sync_ui::State,
     airfoil: airfoil_ui::State,
     palette: Option<palette::State>,
@@ -499,6 +542,7 @@ impl App {
             help: Default::default(),
             learn: Default::default(),
             start: start::State::new(show_start),
+            draft_snapshot: serde_json::Value::Null,
             wizard: {
                 // Screenshot aid: ACD_UI_WIZARD=1 opens the new-project wizard at launch.
                 let mut w = wizard::State::default();
@@ -513,6 +557,13 @@ impl App {
             menu,
             // Screenshot aid: ACD_UI_SETTINGS=1..8 opens Settings on that page.
             settings: settings_ui::State::from_env(),
+            log: Vec::new(),
+            logged: Project::from_toml(EXAMPLE).expect("bundled example is valid"),
+            log_pending: None,
+            log_label: None,
+            hist_ui: history_ui::State::default(),
+            stage_last: [None; 7],
+            demo_edits: 0,
             sync: Default::default(),
             airfoil: Default::default(),
             palette: std::env::var("ACD_UI_PALETTE")
@@ -535,6 +586,14 @@ impl App {
             shot: std::env::var_os("ACD_UI_SHOT").map(|d| (d.into(), 0)),
             fps: std::env::var_os("ACD_UI_FPS").map(|_| (web_time::Instant::now(), 0)),
         };
+        // A project given on the command line brings its own edit history; edits are logged against it.
+        app.log = std::mem::take(&mut app.project.history);
+        let embedded = std::mem::take(&mut app.project.snapshots);
+        if !embedded.is_empty() {
+            acd_versions::Store::open(tab_versions::dir_for(&app.path_text))
+                .import_embedded(&embedded);
+        }
+        app.logged = app.project.clone();
         // Screenshot aid: ACD_UI_SYNC=1 opens the Sync page; ACD_UI_SYNC=status|pull|push also runs that job.
         if let Ok(v) = std::env::var("ACD_UI_SYNC") {
             if v == "status" || v == "pull" || v == "push" {
@@ -628,10 +687,49 @@ impl App {
         }
     }
 
-    fn set_project(&mut self, p: Project, msg: String) {
+    /// A value changed by any control (sidebar slider, editor, optimizer) is no longer an assumed
+    /// starting value of a new project's draft.
+    fn sync_draft(&mut self) {
+        let Some(mut d) = self.project.draft.clone() else {
+            self.draft_snapshot = serde_json::Value::Null;
+            return;
+        };
+        let now = serde_json::to_value(&self.project).unwrap_or_default();
+        for ptr in d
+            .defaults
+            .iter()
+            .chain(&d.required)
+            .cloned()
+            .collect::<Vec<_>>()
+        {
+            if let Some(old) = self.draft_snapshot.pointer(&ptr) {
+                if now.pointer(&ptr) != Some(old) {
+                    d.mark_set(&ptr);
+                }
+            }
+        }
+        self.project.draft = Some(d);
+        self.draft_snapshot = now;
+    }
+
+    fn set_project(&mut self, mut p: Project, msg: String) {
+        self.draft_snapshot = serde_json::to_value(&p).unwrap_or_default();
         self.studies_hist.clear();
         self.vtol.adopt(&p);
         self.units = p.units;
+        // A project loaded from a file brings its own edit history.
+        self.log = std::mem::take(&mut p.history);
+        // Saved versions that came with the file join this project's version store.
+        let embedded = std::mem::take(&mut p.snapshots);
+        if !embedded.is_empty() {
+            let st = acd_versions::Store::open(tab_versions::dir_for(&self.path_text));
+            if st.import_embedded(&embedded) > 0 {
+                self.versions.refresh();
+            }
+        }
+        self.logged = p.clone();
+        self.log_pending = None;
+        self.log_label = None;
         self.project = p;
         self.status = msg;
         self.dirty = true;
@@ -668,7 +766,17 @@ impl App {
                 tab,
             )
         });
-        if let Some(t) = tab.and_then(|k| Tab::ALL.get(k)) {
+        if !prefs::get().flat_tabs {
+            if let Some(st) = tab.and_then(|k| stages::Stage::ALL.get(k)) {
+                let i = stages::Stage::ALL.iter().position(|s| s == st).unwrap_or(0);
+                if let Some(t) = self.stage_last[i]
+                    .filter(|t| t.visible(&self.project))
+                    .or_else(|| st.tabs().iter().copied().find(|t| t.visible(&self.project)))
+                {
+                    self.tab = t;
+                }
+            }
+        } else if let Some(t) = tab.and_then(|k| Tab::ALL.get(k)) {
             self.tab = t.0;
         }
         if side {
@@ -769,14 +877,13 @@ impl App {
     /// Browser sync: the open project as (name, file text).
     #[cfg(target_arch = "wasm32")]
     fn project_for_sync(&self) -> Option<(String, String)> {
-        let mut p = self.project.clone();
-        p.units = self.units;
-        let name = if p.name.trim().is_empty() {
+        let name = if self.project.name.trim().is_empty() {
             "project".to_string()
         } else {
-            p.name.clone()
+            self.project.name.clone()
         };
-        toml::to_string_pretty(&p).ok().map(|t| (name, t))
+        // Includes the edit history, so it follows the project to other devices.
+        self.project_toml().ok().map(|t| (name, t))
     }
 
     /// Browser: hand the project to the browser as a `.acdx` download.
@@ -852,9 +959,103 @@ impl App {
 
     /// The project as TOML, exactly as the desktop app writes it.
     fn project_toml(&self) -> Result<String, String> {
+        self.project_toml_with(true)
+    }
+
+    /// `snapshots`: also embed the saved versions (`[[snapshots]]`) so they travel with the file.
+    fn project_toml_with(&self, snapshots: bool) -> Result<String, String> {
         let mut p = self.project.clone();
         p.units = self.units;
+        p.history = self.log_with_pending();
+        if snapshots {
+            let st = acd_versions::Store::open(tab_versions::dir_for(&self.path_text));
+            p.snapshots = st.export_embedded(10);
+        }
         toml::to_string_pretty(&p).map_err(|e| e.to_string())
+    }
+
+    fn author(&self) -> String {
+        prefs::get().author
+    }
+
+    /// The project with its units as the user sees them, for comparing against `logged`.
+    fn project_now(&self) -> Project {
+        let mut p = self.project.clone();
+        p.units = self.units;
+        p
+    }
+
+    /// The edit history including an edit made in the last moments and not yet recorded.
+    fn log_with_pending(&self) -> Vec<acd_core::history::HistoryEntry> {
+        let mut l = self.log.clone();
+        if self.log_pending.is_some() {
+            if let Some(mut e) = acd_versions::log::record(
+                &self.logged,
+                &self.project_now(),
+                &self.author(),
+                acd_versions::time::now_unix(),
+                self.units,
+            ) {
+                if let Some(t) = &self.log_label {
+                    e.summary = t.clone();
+                }
+                acd_versions::log::push(&mut l, e);
+            }
+        }
+        l
+    }
+
+    /// Record the edit made since the last entry once the user has paused for a moment.
+    fn record_edit(&mut self, ctx: &egui::Context) {
+        let Some(t) = self.log_pending else {
+            return;
+        };
+        let settle = std::time::Duration::from_millis(1200);
+        if t.elapsed() < settle {
+            ctx.request_repaint_after(settle - t.elapsed());
+            return;
+        }
+        self.flush_log();
+    }
+
+    fn flush_log(&mut self) {
+        if self.log_pending.take().is_none() {
+            return;
+        }
+        let cur = self.project_now();
+        if let Some(mut e) = acd_versions::log::record(
+            &self.logged,
+            &cur,
+            &self.author(),
+            acd_versions::time::now_unix(),
+            self.units,
+        ) {
+            if let Some(label) = self.log_label.take() {
+                e.summary = label;
+            }
+            acd_versions::log::push(&mut self.log, e);
+            self.logged = cur;
+        }
+        self.log_label = None;
+    }
+
+    /// Put the project back as it was before history entry `i`; recorded as a new entry.
+    fn revert_to_before(&mut self, i: usize) {
+        self.flush_log();
+        let cur = self.project_now();
+        match acd_versions::log::revert_before(&cur, &self.log, i) {
+            Ok(mut p) => {
+                let what = self.log[i].summary.clone();
+                p.history.clear();
+                self.units = p.units;
+                self.project = p;
+                self.log_label = Some(format!("Restored to before: {what}"));
+                self.log_pending = Some(web_time::Instant::now());
+                self.dirty = true;
+                self.status = format!("Restored to before: {what}");
+            }
+            Err(e) => self.status = format!("Could not restore: {e}"),
+        }
     }
 
     fn browser_action(&mut self, a: files::Action) {
@@ -982,12 +1183,11 @@ impl App {
     }
 
     fn request_solve(&mut self) {
+        self.log_pending.get_or_insert_with(web_time::Instant::now);
         // Browser: keep the latest project in localStorage so a reload or a return visit restores it.
         #[cfg(target_arch = "wasm32")]
         {
-            let mut p = self.project.clone();
-            p.units = self.units;
-            if let Ok(t) = toml::to_string_pretty(&p) {
+            if let Ok(t) = self.project_toml_with(false) {
                 plat::web::local_set("avides.project", &t);
             }
         }
@@ -1712,7 +1912,8 @@ impl App {
                     let name_w = if wide_bar {
                         bar.left() - ui.cursor().left() - 10.0
                     } else {
-                        ui.available_width()
+                        // Keep clear of the buttons on the right (Sync, Aa, Guide, Optimize, search, theme).
+                        ui.available_width() - 480.0
                     };
                     if ui.available_width() > 420.0 && name_w > 60.0 {
                         ui.scope(|ui| {
@@ -1818,6 +2019,84 @@ impl App {
             });
     }
 
+    /// The pipeline rail: Define, Size, Optimize, Configure, Analyze, Deliver (and Learn on the
+    /// right). Returns the tab to open when a stage is clicked.
+    fn stage_rail(&mut self, ctx: &egui::Context, current: stages::Stage) -> Option<Tab> {
+        let p = theme::pal(ctx);
+        let frame = egui::Frame::NONE
+            .fill(p.bg)
+            .inner_margin(egui::Margin::symmetric(10, 0))
+            .stroke(Stroke::new(1.0_f32, p.border));
+        let h = touch::target_h(34.0);
+        let mut out = None;
+        egui::TopBottomPanel::top("stages")
+            .exact_height(h)
+            .show_separator_line(false)
+            .frame(frame)
+            .show(ctx, |ui| {
+                egui::ScrollArea::horizontal()
+                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                    .show(ui, |ui| {
+                        ui.horizontal_centered(|ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            for (n, st) in stages::Stage::ALL.into_iter().enumerate() {
+                                let label = if st == stages::Stage::Learn {
+                                    st.label().to_string()
+                                } else {
+                                    format!("{}  {}", n + 1, st.label())
+                                };
+                                if st == stages::Stage::Learn {
+                                    ui.add_space(12.0);
+                                }
+                                let sel = st == current;
+                                let base = if sel { Color32::WHITE } else { p.dim };
+                                let dot = self.stage_dot(&p, st);
+                                let mut job = egui::text::LayoutJob::default();
+                                let font = egui::FontId::proportional(13.0);
+                                job.append(
+                                    &label,
+                                    0.0,
+                                    egui::TextFormat::simple(font.clone(), base),
+                                );
+                                if let Some((c, glyph, _)) = &dot {
+                                    job.append(
+                                        &format!(" {glyph}"),
+                                        0.0,
+                                        egui::TextFormat::simple(
+                                            font,
+                                            if sel { Color32::WHITE } else { *c },
+                                        ),
+                                    );
+                                }
+                                let b = egui::Button::new(job)
+                                    .fill(if sel { p.accent } else { Color32::TRANSPARENT })
+                                    .stroke(Stroke::NONE)
+                                    .corner_radius(CornerRadius::same(14))
+                                    .min_size(vec2(0.0, h - 10.0));
+                                let tip = match &dot {
+                                    Some((_, _, t)) => format!("{}\n{}", st.hint(), t),
+                                    None => st.hint().to_string(),
+                                };
+                                let r = ui.add(b).on_hover_text(tip);
+                                if r.clicked() {
+                                    let first_visible = st
+                                        .tabs()
+                                        .iter()
+                                        .copied()
+                                        .find(|t| t.visible(&self.project));
+                                    let i = stages::Stage::ALL.iter().position(|s| *s == st);
+                                    let last = i
+                                        .and_then(|i| self.stage_last[i])
+                                        .filter(|t| t.visible(&self.project));
+                                    out = last.or(first_visible);
+                                }
+                            }
+                        });
+                    });
+            });
+        out
+    }
+
     /// Tab strip with an animated selection underline. Returns the clicked tab and the strip's rect.
     fn tab_strip(&mut self, ctx: &egui::Context) -> (Option<Tab>, Rect) {
         let p = theme::pal(ctx);
@@ -1827,6 +2106,16 @@ impl App {
             .stroke(Stroke::new(1.0_f32, p.border));
         let mut clicked = None;
         let tab_h = touch::target_h(36.0) + if touch::is_touch() { 4.0 } else { 0.0 };
+        let rail_on = !prefs::get().flat_tabs;
+        let stage = stages::Stage::of(self.tab);
+        if let Some(i) = stages::Stage::ALL.iter().position(|s| *s == stage) {
+            self.stage_last[i] = Some(self.tab);
+        }
+        if rail_on {
+            if let Some(t) = self.stage_rail(ctx, stage) {
+                clicked = Some(t);
+            }
+        }
         let out = egui::TopBottomPanel::top("tabs")
             .exact_height(tab_h)
             .show_separator_line(false)
@@ -1841,7 +2130,17 @@ impl App {
                             ui.spacing_mut().item_spacing.x = 2.0;
                             modules_menu(ui, &mut self.project, &mut self.dirty);
                             ui.add_space(4.0);
-                            for (t, label) in Tab::shown()
+                            let shown = Tab::shown();
+                            let in_order: Vec<(Tab, &'static str)> = if rail_on {
+                                stage
+                                    .tabs()
+                                    .iter()
+                                    .filter_map(|t| shown.iter().copied().find(|(x, _)| x == t))
+                                    .collect()
+                            } else {
+                                shown
+                            };
+                            for (t, label) in in_order
                                 .into_iter()
                                 .filter(|(t, _)| t.visible(&self.project))
                             {
@@ -1907,6 +2206,140 @@ impl App {
         (clicked, out.response.rect)
     }
 
+    /// Colour and hover text of the status dot on a stage of the rail.
+    fn stage_dot(
+        &self,
+        p: &theme::Pal,
+        st: stages::Stage,
+    ) -> Option<(Color32, &'static str, String)> {
+        match st {
+            stages::Stage::Size => match self.results.first() {
+                Some((_, sol)) if sol.design.is_some() => {
+                    Some((p.good, "✓", "A feasible design point exists".into()))
+                }
+                Some(_) => Some((
+                    p.bad,
+                    "×",
+                    "No design point satisfies every requirement".into(),
+                )),
+                None => None,
+            },
+            stages::Stage::Optimize => match self.mdo.freshness(&self.project_now()) {
+                Some(true) => Some((
+                    p.good,
+                    "✓",
+                    "The optimizer result matches the current project".into(),
+                )),
+                Some(false) => Some((
+                    p.warn,
+                    "!",
+                    "You changed the project after the last optimizer run".into(),
+                )),
+                None => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// One line at the bottom: what has just happened and the next step, with a button.
+    fn next_bar(&mut self, ctx: &egui::Context, now: f64) {
+        use stages::Stage;
+        if !prefs::get().next_bar || self.start.open {
+            return;
+        }
+        let here = Stage::of(self.tab);
+        let feasible = self.results.first().map(|(_, s)| s.design.is_some());
+        let stale = self.mdo.freshness(&self.project_now()) == Some(false);
+        // (message, button label, target tab, run the optimizer too)
+        let (msg, label, target, run): (String, &str, Tab, bool) = match here {
+            Stage::Learn => return,
+            Stage::Define => (
+                "Requirements and inputs set? The next step is to see the constraint diagram and the sized aircraft.".into(),
+                "Next: Size",
+                Tab::Overview,
+                false,
+            ),
+            Stage::Size if feasible == Some(false) => (
+                "No design point satisfies every requirement. Relax the requirement that binds, or change an input.".into(),
+                "Open Requirements",
+                Tab::Requirements,
+                false,
+            ),
+            Stage::Size => (
+                "Sized. The optimizer can look for a better point under the same constraints (optional).".into(),
+                "Next: Optimize",
+                Tab::Optimizer,
+                false,
+            ),
+            Stage::Optimize if stale => (
+                "You changed the project after the last optimizer run, so its result is out of date.".into(),
+                "Run the optimizer again",
+                Tab::Optimizer,
+                true,
+            ),
+            Stage::Optimize => (
+                "Happy with the sizing? Next, lay the aircraft out and check its outer shape.".into(),
+                "Next: Configure",
+                Tab::Layout,
+                false,
+            ),
+            Stage::Configure => (
+                "Layout follows the sizing automatically. Next, run the detailed analyses.".into(),
+                "Next: Analyze",
+                Tab::Performance,
+                false,
+            ),
+            Stage::Analyze => (
+                "Analyses read the sized design. When you are done, build the report.".into(),
+                "Next: Deliver",
+                Tab::Report,
+                false,
+            ),
+            Stage::Deliver => (
+                "Reports and saved versions live here. Every edit you make is recorded in the history.".into(),
+                "Open Versions",
+                Tab::Versions,
+                false,
+            ),
+        };
+        if target == self.tab && !run {
+            return;
+        }
+        let p = theme::pal(ctx);
+        let frame = egui::Frame::NONE
+            .fill(p.card)
+            .inner_margin(egui::Margin {
+                left: 12,
+                right: 20,
+                top: 0,
+                bottom: 0,
+            })
+            .stroke(Stroke::new(1.0_f32, p.border));
+        let mut go = false;
+        egui::TopBottomPanel::bottom("next-step")
+            .exact_height(touch::target_h(34.0))
+            .show_separator_line(false)
+            .frame(frame)
+            .show(ctx, |ui| {
+                // Button first (right-aligned), then the message in what is left, so a long message
+                // is cut short instead of pushing the button off the window.
+                ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                    if controls::button(ui, label, controls::Kind::Primary).clicked() {
+                        go = true;
+                    }
+                    ui.with_layout(egui::Layout::left_to_right(Align::Center), |ui| {
+                        ui.add(egui::Label::new(RichText::new(&msg).color(p.dim)).truncate());
+                    });
+                });
+            });
+        if go {
+            self.goto(target, now);
+            if run {
+                self.mdo.request_run();
+            }
+        }
+    }
+
     fn status_bar(&mut self, ctx: &egui::Context, busy: bool) {
         let p = theme::pal(ctx);
         let frame = egui::Frame::NONE
@@ -1919,7 +2352,16 @@ impl App {
             .frame(frame)
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| {
-                    ui.label(RichText::new(&self.status).small().color(p.dim));
+                    let problem = status_is_problem(&self.status);
+                    let msg = RichText::new(&self.status).small().color(if problem {
+                        p.bad
+                    } else {
+                        p.dim
+                    });
+                    // A message that says something went wrong is red, not dim, and the full text
+                    // is on hover when the line is too short for it.
+                    ui.add(egui::Label::new(msg).truncate())
+                        .on_hover_text(&self.status);
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         let threads = crate::plat::threads();
                         let state = if self.solving {
@@ -2318,6 +2760,7 @@ impl eframe::App for App {
             }
         }
         if self.dirty {
+            self.sync_draft();
             self.request_solve();
         }
         // Only show the busy indicators for solves that take noticeable time, so fast ones do not flicker.
@@ -2343,6 +2786,29 @@ impl eframe::App for App {
         if let Some(a) = palette::show(ctx, &mut self.palette, &labels) {
             self.run_action(ctx, a, now);
         }
+        // Screenshot aid: ACD_UI_DEMO_EDIT=1 makes two edits a few seconds apart.
+        if std::env::var_os("ACD_UI_DEMO_EDIT").is_some() {
+            let t = ctx.input(|i| i.time);
+            if (t > 1.0 && self.demo_edits == 0) || (t > 3.0 && self.demo_edits == 1) {
+                self.demo_edits += 1;
+                if self.demo_edits == 1 {
+                    self.project.aero.cd0 *= 1.1;
+                } else {
+                    self.project.aero.k1 *= 1.05;
+                    self.project.aero.cl_max_clean += 0.1;
+                }
+                self.dirty = true;
+            }
+            if t > 5.5
+                && self.demo_edits == 2
+                && std::env::var("ACD_UI_DEMO_EDIT").as_deref() == Ok("revert")
+            {
+                self.demo_edits += 1;
+                self.revert_to_before(0);
+            }
+            ctx.request_repaint();
+        }
+        self.record_edit(ctx);
         self.settings_window(ctx);
         self.autosave_tick(ctx);
         #[cfg(not(target_arch = "wasm32"))]
@@ -2381,6 +2847,7 @@ impl eframe::App for App {
         }
         self.busy_line(ctx, strip, busy);
         self.status_bar(ctx, busy);
+        self.next_bar(ctx, now);
         self.sidebar(ctx);
         if self.inspector_open
             && self.sidebar_open
@@ -2415,6 +2882,7 @@ impl eframe::App for App {
         let mut propenv_action: Option<tab_propenv::Action> = None;
         let mut studies_action: Option<tab_studies::Action> = None;
         let mut versions_action: Option<tab_versions::Action> = None;
+        let mut hist_revert: Option<history_ui::Revert> = None;
         let mut unc_action = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(16))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
@@ -2431,6 +2899,13 @@ impl eframe::App for App {
             }
             if let Some(g) = &mut self.gallery {
                 gallery::show(ui, g);
+                return;
+            }
+            // A new project without its required inputs shows a checklist instead of results.
+            if draft_ui::pending(&self.project) && self.tab.needs_sizing() {
+                if draft_ui::show(ui, &self.project) {
+                    jump = Some(Tab::Editor);
+                }
                 return;
             }
             match self.tab {
@@ -2524,6 +2999,13 @@ impl eframe::App for App {
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
                         Tab::Versions => {
                             let sol = self.results.first().map(|r| &r.1);
+                            egui::TopBottomPanel::top("edit_history")
+                                .show_separator_line(true)
+                                .show_inside(ui, |ui| {
+                                    ui.add_space(4.0);
+                                    hist_revert = history_ui::show(ui, &mut self.hist_ui, &mut self.log);
+                                    ui.add_space(4.0);
+                                });
                             versions_action = tab_versions::show(&mut self.versions, ui, &self.project, sol, self.units, &self.path_text);
                         }
                         Tab::Loads => loads_action = tab_loads::show(&mut self.loads, ui, &c),
@@ -2550,8 +3032,17 @@ impl eframe::App for App {
         if let Some(a) = learn_req {
             self.learn_action(a, now);
         }
+        if let Some(history_ui::Revert(i)) = hist_revert {
+            self.revert_to_before(i);
+        }
         if let Some(tab_versions::Action::Restore { project, label }) = versions_action {
+            let keep = self.log_with_pending();
+            let before = self.project_now();
             self.set_project(*project, format!("Restored version \"{label}\""));
+            self.log = keep;
+            self.logged = before;
+            self.log_label = Some(format!("Restored version \"{label}\""));
+            self.log_pending = Some(web_time::Instant::now());
         }
         if let Some(tab_uncertainty::Action::SetSpec(spec)) = unc_action {
             if spec.write_to(&mut self.project).is_ok() {
@@ -2694,6 +3185,7 @@ impl eframe::App for App {
                     } else {
                         UnitSystem::Imperial
                     };
+                    p.draft = Some(acd_core::draft::Draft::from_class(done.class, &p));
                     p.layout.kind = done.layout;
                     if done.oml.is_some() {
                         p.oml = done.oml.clone();
@@ -3059,5 +3551,20 @@ mod start_tests {
         std::fs::write(&d, EXAMPLE).unwrap();
         assert!(read_project(&d).is_ok());
         assert!(read_project(std::path::Path::new("/no/such.toml")).is_err());
+    }
+}
+
+#[cfg(test)]
+mod status_tests {
+    use super::status_is_problem;
+
+    #[test]
+    fn failures_are_flagged_and_normal_messages_are_not() {
+        assert!(status_is_problem(
+            "Could not save project: permission denied"
+        ));
+        assert!(status_is_problem("Optimizer failed: x"));
+        assert!(!status_is_problem("Saved C:/a.avides"));
+        assert!(!status_is_problem("Loaded examples/class_fighter.toml"));
     }
 }

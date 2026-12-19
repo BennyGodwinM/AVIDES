@@ -198,8 +198,6 @@ pub struct PolarsArgs {
 /// `acd prop-polars`: run XFOIL at several Reynolds numbers and write the files `[airfoil]
 /// polar_files` reads.
 pub fn run_polars(a: PolarsArgs) -> Result<(), String> {
-    use std::io::Write;
-    use std::process::{Command, Stdio};
     if a.alpha.len() != 3 || a.alpha[1] <= a.alpha[0] || a.alpha[2] <= 0.0 {
         return Err("--alpha needs start,end,step with end > start and step > 0".into());
     }
@@ -213,6 +211,10 @@ pub fn run_polars(a: PolarsArgs) -> Result<(), String> {
         std::fs::write(a.out.join("airfoil.dat"), to_selig(&text)?).map_err(|e| e.to_string())?;
     }
     let mut files = vec![];
+    // The designation goes into the XFOIL command script: digits only (NACA 4, 5 or 6-digit).
+    if a.dat.is_none() && !a.naca.chars().all(|c| c.is_ascii_digit()) {
+        return Err(format!("--naca must be digits only, got {:?}", a.naca));
+    }
     for re in &a.re {
         let name = format!("polar_re{:.0}.txt", re);
         let path = a.out.join(&name);
@@ -232,24 +234,31 @@ pub fn run_polars(a: PolarsArgs) -> Result<(), String> {
         s += "INIT\n";
         s += &format!("ASEQ 0 {} {}\n", a.alpha[0], -a.alpha[2]);
         s += "PACC\n\nQUIT\n";
-        let mut c = Command::new(&a.xfoil)
-            .current_dir(&a.out)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|e| {
-                format!(
-                    "cannot run {}: {e} (install XFOIL or pass --xfoil)",
-                    a.xfoil
-                )
-            })?;
-        c.stdin
-            .take()
-            .ok_or("no stdin")?
-            .write_all(s.as_bytes())
-            .map_err(|e| e.to_string())?;
-        c.wait().map_err(|e| e.to_string())?;
+        // XFOIL can hang on a case that will not converge: run it with a time limit.
+        let spec = acd_tools::runner::RunSpec {
+            program: a.xfoil.clone().into(),
+            args: vec![],
+            cwd: a.out.clone(),
+            stdin: Some(s),
+            timeout: std::time::Duration::from_secs(180),
+            env: vec![],
+        };
+        let out = acd_tools::runner::run_process(
+            &spec,
+            &std::sync::atomic::AtomicBool::new(false),
+            |_, _| {},
+        )
+        .map_err(|e| {
+            format!(
+                "cannot run {}: {e} (install XFOIL or pass --xfoil)",
+                a.xfoil
+            )
+        })?;
+        if out.ending == acd_tools::runner::Ending::TimedOut {
+            return Err(format!(
+                "XFOIL did not finish at Re {re:.3e} within 180 s; try --ncrit or a smaller --alpha range"
+            ));
+        }
         let text = std::fs::read_to_string(&path).map_err(|_| {
             format!("XFOIL wrote no polar at Re {re:.3e}; try --ncrit or a smaller --alpha range")
         })?;

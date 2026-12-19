@@ -8,7 +8,7 @@ use acd_core::rotorcraft::{
     disk_loading_sweep, size, DiskLoadingPoint, RotorRole, VtolProject, VtolSolution,
 };
 use eframe::egui::{self, Color32, RichText};
-use egui_plot::{Corner, Legend, Line, LineStyle, Plot, PlotPoint, PlotPoints, Points, VLine};
+use egui_plot::{Corner, Legend, Line, LineStyle, PlotPoint, PlotPoints, Points, VLine};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Display units for this tab. The project and the plots' data stay SI; only what is shown is converted.
@@ -687,7 +687,7 @@ fn diagram(st: &mut State, ui: &mut egui::Ui, sol: &VtolSolution, p: &theme::Pal
         .collect();
     let h = 330.0;
     let resp = theme::plot_scope(ui, |ui| {
-        Plot::new("vtol_diagram")
+        crate::theme::gplot("vtol_diagram")
             .height(h)
             .legend(Legend::default().position(Corner::RightBottom))
             .x_axis_label(xlabel)
@@ -794,7 +794,7 @@ fn mass_plot(st: &mut State, ui: &mut egui::Ui, sol: &VtolSolution, p: &theme::P
         .min_by(|a, b| a.gross_mass_kg.total_cmp(&b.gross_mass_kg))
         .map(|d| (d.disk_loading, d.gross_mass_kg));
     theme::plot_scope(ui, |ui| {
-        Plot::new("vtol_mass")
+        crate::theme::gplot("vtol_mass")
             .height(170.0)
             .legend(Legend::default().position(Corner::RightBottom))
             .x_axis_label(xlabel)

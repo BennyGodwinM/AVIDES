@@ -13,7 +13,7 @@ use acd_uncertainty::study::{Envelope, Heatmap};
 use acd_uncertainty::{Progress, RobustResult, RunOptions, StudyResult};
 use eframe::egui::{self, Color32, RichText};
 use egui_plot::{
-    Bar, BarChart, Line, LineStyle, Plot, PlotImage, PlotPoint, PlotPoints, Points, Polygon, VLine,
+    Bar, BarChart, Line, LineStyle, PlotImage, PlotPoint, PlotPoints, Points, Polygon, VLine,
 };
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -122,9 +122,7 @@ const METRICS: [&str; 5] = [
 fn project_sig(p: &Project) -> u64 {
     let mut q = p.clone();
     q.uncertainty = None;
-    let mut h = DefaultHasher::new();
-    toml::to_string(&q).unwrap_or_default().hash(&mut h);
-    h.finish()
+    crate::sig::project_hash(&q)
 }
 
 fn run_sig(psig: u64, spec: &UncertaintySpec, point: Option<(f64, f64)>, sobol: bool) -> u64 {
@@ -1375,7 +1373,7 @@ fn heat_plot(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, s: &Arc<StudyResul
     let mut hover = None;
     let mut clicked_at = None;
     theme::plot_scope(ui, |ui| {
-        let r = Plot::new("unc-heat")
+        let r = crate::theme::gplot("unc-heat")
             .height(360.0)
             .x_axis_label(format!("W/S ({})", k.1))
             .y_axis_label(s.axis_label.clone())
@@ -1553,7 +1551,7 @@ fn histogram(ui: &mut egui::Ui, s: &StudyResult, metric: usize, u: UnitSystem) {
         })
         .collect();
     theme::plot_scope(ui, |ui| {
-        Plot::new(("unc-hist", metric))
+        crate::theme::gplot(("unc-hist", metric))
             .height(210.0)
             .x_axis_label(format!("{} ({unit})", METRICS[metric]).replace(" ()", ""))
             .y_axis_label("share of samples (%)")
@@ -1637,7 +1635,7 @@ fn tornado(ui: &mut egui::Ui, s: &StudyResult, u: UnitSystem) {
         .collect();
     let names2 = names.clone();
     theme::plot_scope(ui, |ui| {
-        Plot::new("unc-tornado")
+        crate::theme::gplot("unc-tornado")
             .height(26.0 * n as f32 + 50.0)
             .x_axis_label(format!("takeoff mass ({})", mk.1))
             .allow_scroll(false)
@@ -1718,7 +1716,7 @@ fn convergence(ui: &mut egui::Ui, s: &StudyResult, u: UnitSystem) {
         .collect();
     cols(ui, 2, 260.0, |cols| {
         theme::plot_scope(&mut cols[0], |ui| {
-            Plot::new("unc-conv-mass")
+            crate::theme::gplot("unc-conv-mass")
                 .height(150.0)
                 .x_axis_label("samples")
                 .y_axis_label(format!("mean mass ({})", mk.1))
@@ -1739,7 +1737,7 @@ fn convergence(ui: &mut egui::Ui, s: &StudyResult, u: UnitSystem) {
                 });
         });
         theme::plot_scope(&mut cols[1], |ui| {
-            Plot::new("unc-conv-pf")
+            crate::theme::gplot("unc-conv-pf")
                 .height(150.0)
                 .x_axis_label("samples")
                 .y_axis_label("feasible (%)")

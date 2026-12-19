@@ -23,6 +23,24 @@ The start screen on launch: new project and class presets, recent projects, guid
 | Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Design studies, Performance, Energy, Vehicle studies, Propulsion, Trade study, Sensitivity, Uncertainty, Surrogates, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
 | Status bar | Messages and the solve time ("solved in 1.2 ms on 4 threads") |
 
+## The design pipeline
+
+The top of the window is a stage rail: **1 Define** (Requirements, Editor, Aircraft database),
+**2 Size** (Overview, Diagram, 3D surface, Buildup), **3 Optimize** (OpenMDAO, Trade study,
+Sensitivity, Uncertainty, Surrogates, Design studies), **4 Configure** (Layout / OML, Vertical lift,
+Propeller), **5 Analyze** (Loads and structures, Performance, Energy, Vehicle studies, Propulsion,
+Tools) and **6 Deliver** (Reports, Versions), plus **Learn**. Click a stage to see its tabs; it returns
+to the tab you last used there. Ctrl+1 to Ctrl+6 jump between stages. The stages guide but never lock:
+every tab is always reachable, and the command palette (Ctrl+K) finds any of them. Settings >
+General > Navigation brings back the single flat tab bar (then Ctrl+1 to Ctrl+0 pick tabs again).
+
+Stages show a mark when it means something: **Size** gets a check when a feasible design point exists
+and a cross when none does; **Optimize** gets a check while the optimizer result matches the project and
+an exclamation mark once you have edited the project after the run. A thin **Next-step bar** above the
+status line says what usually comes next and offers one button for it (for an infeasible design it
+points you to Requirements; for a stale optimizer result it offers to run it again). Turn the bar off in
+Settings > General.
+
 ## Appearance and navigation
 
 The interface is compact and uses the bundled Inter and JetBrains Mono fonts.
@@ -201,7 +219,7 @@ Turn one on or off on purpose from **Modules** at the left of the tab bar (openi
 
 ## New-project wizard
 
-**New project** asks for the aircraft class (which pre-fills the rest), the lift system (wing only, VTOL or tilt-rotor, helicopter), propulsion (jet, propeller, electric), speed regime (subsonic, supersonic) and the airframe: the arrangement (conventional, canard, tandem wing, joined wing, box wing, flying wing, blended wing body, twin boom), the wing position (high, mid, low), the tail (conventional, T, V, twin fins, none) and the engine mount (buried, under-wing, aft-fuselage pods, nose tractor, wing tractor, pusher). Leave a choice on *Automatic* and the class tables decide.
+**New project** asks for the aircraft class (which pre-fills the rest), the lift system (wing only, VTOL or tilt-rotor, helicopter), propulsion (jet, propeller, electric), speed regime (subsonic, supersonic) and the airframe: the arrangement (conventional, canard, tandem wing, joined wing, box wing, flying wing, blended wing body, twin boom, three-surface), the wing position (high, shoulder, parasol, mid, low), the tail (conventional, T, V, cruciform, twin fins / H-tail, none) and the engine mount (buried, under-wing, aft-fuselage pods, nose tractor, wing tractor, pusher). Leave a choice on *Automatic* and the class tables decide.
 
 The arrangement sets `[layout] kind`, which feeds the sizing. Wing position, tail and engine mount are written to the `[oml]` table and shape the 3-view and OML, the area rule and the gear checks. Edit all of them later in the Editor under **Layout and lift system**, with the Layout / OML tab showing the 3-view. A three-surface layout (canard plus aft tail) is not modelled.
 
@@ -214,3 +232,18 @@ Build or edit the airframe component by component; see [Configuration builder](.
 * **Properties** and **Analysis** (right). Properties edits the selected part in the app's unit system: position, roll and incidence, and the part's shape (wing root and segments, body length, section and nose and tail shaping, rotor radius, blades and axes, gear wheel and tire). Analysis shows length, span, height, wetted area, wing area, aspect ratio, MAC, tail volume coefficients, the vortex-lattice neutral point and static margin about a reference CG you set (percent of the MAC), parasite drag CD0 at a chosen Mach number and altitude, a per-component table and the input checks.
 
 With no `[configuration]` table the tab offers three starting points: **Start from the automatic layout** (copies the layout designed from the sizing into editable parts), **Start from a small airplane** and **Start empty**. Every edit is stored in the project's `[configuration]` table and replaces the geometry of the automatic layout in the Layout / OML tab, its exports and the three-view. Help topics: `builder.components`, `builder.properties`, `builder.segments`, `builder.view`, `builder.stability`, `builder.drag`.
+
+:::{figure} /_static/screenshots/ui-new-project-wizard.png
+:alt: The New project wizard with aircraft class, lift system, propulsion, speed regime and airframe choices
+:class: screenshot
+
+The New project wizard: pick the class and the rest pre-fills.
+:::
+
+The arrangement sets `[layout] kind`, which feeds the sizing. Wing position, tail and engine mount are written to the `[oml]` table and shape the 3-view and OML, the area rule and the gear checks. Edit all of them later in the Editor under **Layout and lift system**, with the Layout / OML tab showing the 3-view. A three-surface layout (canard plus aft tail) is a layout kind of its own; its sizing deltas are placeholders because the books give only qualitative guidance. Sizing and stability use these choices where the books give numbers: a high, shoulder or parasol wing multiplies the wing mass by 1.2 (Sadraey sec. 5.3.1, one flat claim; parasol is a lower bound), a T-tail scales the tail volume coefficients by 0.95 and takes tail efficiency 1.0 (Raymer sec. 6.4 p. 160; Sadraey eq. 6.28 p. 276), twin fins scale the vertical coefficient by 1.0 and the horizontal by 0.95. An explicit `wing_mass_factor` override wins. Engine mount only shapes the geometry.
+
+## A new project starts without your numbers
+
+**New project** never fills in a finished aircraft. It uses the class you pick only to supply typical starting values for what you have not set. Until you set the required inputs (payload mass and design range) the app shows a checklist instead of results. Every other value is marked **default** in the Editor (hover for what it is assumed from); changing it, from the Editor, a sidebar slider or the optimizer, removes the mark. The design report lists the assumed values in its "Assumptions and limitations" section. Templates and examples (**New from an aircraft class**, **Examples** on the start screen) still open complete projects.
+
+The state is saved in the project file as `[draft]` (`class`, `defaults`, `required`; JSON pointers into the project) and disappears from view once nothing is assumed.

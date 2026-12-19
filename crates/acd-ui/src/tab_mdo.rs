@@ -11,7 +11,7 @@ use acd_core::units::{Dim, UnitSystem};
 use acd_core::{Project, Solution};
 use acd_mdo::EngineConfig;
 use eframe::egui::{self, Color32, RichText};
-use egui_plot::{Line, Plot, PlotPoints, Points};
+use egui_plot::{Line, PlotPoints, Points};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::mpsc;
@@ -105,6 +105,8 @@ pub struct State {
     started: Option<Instant>,
     result: Option<Result<Value, String>>,
     result_project: String,
+    /// Hash of the project the last run started from, to tell when edits made it stale.
+    result_fp: u64,
     result_seconds: f64,
     out_dir: String,
     note: String,
@@ -130,6 +132,14 @@ impl State {
 
     pub fn is_running(&self) -> bool {
         self.running
+    }
+
+    /// `None` when there is no finished run; otherwise whether the project is still the one that was optimized.
+    pub fn freshness(&self, p: &Project) -> Option<bool> {
+        match &self.result {
+            Some(Ok(_)) if !self.running => Some(crate::sig::project_hash(p) == self.result_fp),
+            _ => None,
+        }
     }
 }
 
@@ -171,6 +181,7 @@ impl Default for State {
             started: None,
             result: None,
             result_project: String::new(),
+            result_fp: 0,
             result_seconds: 0.0,
             out_dir: String::new(),
             note: String::new(),
@@ -356,6 +367,7 @@ impl State {
         let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         self.cancel_flag = cancel.clone();
         self.result_project = project.name.clone();
+        self.result_fp = crate::sig::project_hash(project);
         let (tx, cfg, ctx) = (self.tx.clone(), self.engine_config(), ctx.clone());
         let (project, solution, options) =
             (project.clone(), solution.cloned(), self.options_json());
@@ -898,14 +910,14 @@ fn live_panel(state: &State, ui: &mut egui::Ui, u: UnitSystem) {
         ui.label(format!("Design point so far ({status}): W/S {wv:.1} {wu}, loading {loading:.3}, takeoff mass {}", u.fmt(Dim::Mass, *w0)));
     }
     if l.best.len() > 1 {
-        use egui_plot::{Line, Plot, PlotPoints};
+        use egui_plot::{Line, PlotPoints};
         let pts: PlotPoints = l
             .best
             .iter()
             .enumerate()
             .map(|(i, v)| [i as f64, *v])
             .collect();
-        Plot::new("mdo_trace")
+        crate::theme::gplot("mdo_trace")
             .height(120.0)
             .allow_zoom(false)
             .allow_drag(false)
@@ -1355,7 +1367,7 @@ fn pareto_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
                 ])
             })
             .collect();
-        crate::touch::plot_nav(Plot::new("mdo_pareto_plot"), ui.ctx(), true)
+        crate::touch::plot_nav(crate::theme::gplot("mdo_pareto_plot"), ui.ctx(), true)
             .height(220.0)
             .x_axis_label(objective_label(&keys[0]).to_string())
             .y_axis_label(objective_label(&keys[1]).to_string())
@@ -1432,7 +1444,7 @@ fn doe_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem) {
             })
             .collect()
     };
-    crate::touch::plot_nav(Plot::new("mdo_doe_plot"), ui.ctx(), true)
+    crate::touch::plot_nav(crate::theme::gplot("mdo_doe_plot"), ui.ctx(), true)
         .height(220.0)
         .legend(egui_plot::Legend::default())
         .x_axis_label(format!(

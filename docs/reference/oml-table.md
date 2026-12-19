@@ -18,7 +18,7 @@ pass silently.
 | `tc` | number, fraction of chord | 0.04 to 0.13 by Mach number, trimmed by the Korn check | Mean wing thickness ratio. |
 | `twist_deg` | number, deg | −1 fighter and trainer, −3 others, −4 flying wing | Wing tip twist, nose up positive. |
 | `dihedral_deg` | number, deg | Raymer Table 4.2 by wing position | Wing dihedral. |
-| `wing_position` | `"high"`, `"mid"`, `"low"` | by class (high for cargo, mid for fighters, low for transports) | Vertical position of the wing on the fuselage. |
+| `wing_position` | `"high"`, `"shoulder"`, `"parasol"`, `"mid"`, `"low"` | by class (high for cargo, mid for fighters, low for transports) | Vertical position of the wing on the fuselage. |
 | `tail` | `"conventional"`, `"t_tail"`, `"v_tail"`, `"twin_fin"`, `"none"` | by layout and class | Tail arrangement. `none` for layouts with their own surfaces. |
 | `engine_mount` | `"buried"`, `"wing_pods"`, `"aft_fuselage"`, `"nose"`, `"wing_tractor"`, `"pusher"` | by class | Where the engines go. |
 | `n_engines` | integer | from thrust or power (1 or 2) | Number of engines. |

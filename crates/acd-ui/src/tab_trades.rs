@@ -9,7 +9,7 @@ use acd_trades::{
     LimitSpec, Out, Progress, Tornado, TornadoOpts, DESIGN_LOADING, DESIGN_WS,
 };
 use eframe::egui::{self, vec2, Align2, Color32, FontId, RichText, Sense, Stroke};
-use egui_plot::{Line, MarkerShape, Plot, PlotPoint, PlotPoints, Points, Text};
+use egui_plot::{Line, MarkerShape, PlotPoint, PlotPoints, Points, Text};
 use serde_json::{json, Value};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -381,7 +381,7 @@ fn sig_of(parts: &[String]) -> u64 {
 }
 
 fn project_key(p: &Project) -> String {
-    toml::to_string(p).unwrap_or_default()
+    format!("{:016x}", crate::sig::project_hash(p))
 }
 
 /// `value unit` for a metric.
@@ -1213,7 +1213,7 @@ fn carpet_view(
     let (xo, yo) = (c.spec.x, c.spec.y);
     let mut hover = None;
     let h = (ui.available_height() - if state.show_table { 170.0 } else { 56.0 }).max(240.0);
-    let plot = Plot::new("carpet_plot")
+    let plot = crate::theme::gplot("carpet_plot")
         .x_axis_label(axis_label(xo, u, prop))
         .y_axis_label(axis_label(yo, u, prop))
         .height(h)
