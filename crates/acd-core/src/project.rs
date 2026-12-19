@@ -164,6 +164,9 @@ pub struct Project {
     /// every analysis; the app moves it in and out of the project it edits.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub history: Vec<crate::history::HistoryEntry>,
+    /// Saved versions travelling with the file (the app keeps them in a side folder while editing).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub snapshots: Vec<crate::history::EmbeddedSnapshot>,
     /// Optional supersonic first look: Sears-Haack wave drag, area-rule check, Mach drag-rise
     /// table and CD0 buildup (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -217,6 +220,7 @@ pub const KNOWN_SECTIONS: &[&str] = &[
     "solar",
     "powertrain",
     "history",
+    "snapshots",
     "alt_mission",
     "family",
     "landing_gear",

@@ -147,7 +147,7 @@ impl Default for State {
 
 /// Directory of the snapshot store: next to the project file, or the user's config folder for a
 /// project that has not been saved yet.
-fn dir_for(path: &str) -> PathBuf {
+pub(crate) fn dir_for(path: &str) -> PathBuf {
     if !path.trim().is_empty() {
         return store_dir(std::path::Path::new(path.trim()));
     }
@@ -189,6 +189,11 @@ pub fn shortcut_pressed(ctx: &egui::Context) -> bool {
 }
 
 impl State {
+    /// Re-read the version folder on the next frame (after versions arrived with a project file).
+    pub fn refresh(&mut self) {
+        self.dir = None;
+    }
+
     fn reload(&mut self) {
         let Some(dir) = self.dir.clone() else { return };
         let st = Store::open(dir);

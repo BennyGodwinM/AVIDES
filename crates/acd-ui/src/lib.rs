@@ -549,6 +549,11 @@ impl App {
         };
         // A project given on the command line brings its own edit history; edits are logged against it.
         app.log = std::mem::take(&mut app.project.history);
+        let embedded = std::mem::take(&mut app.project.snapshots);
+        if !embedded.is_empty() {
+            acd_versions::Store::open(tab_versions::dir_for(&app.path_text))
+                .import_embedded(&embedded);
+        }
         app.logged = app.project.clone();
         // Screenshot aid: ACD_UI_SYNC=1 opens the Sync page; ACD_UI_SYNC=status|pull|push also runs that job.
         if let Ok(v) = std::env::var("ACD_UI_SYNC") {
@@ -649,6 +654,14 @@ impl App {
         self.units = p.units;
         // A project loaded from a file brings its own edit history.
         self.log = std::mem::take(&mut p.history);
+        // Saved versions that came with the file join this project's version store.
+        let embedded = std::mem::take(&mut p.snapshots);
+        if !embedded.is_empty() {
+            let st = acd_versions::Store::open(tab_versions::dir_for(&self.path_text));
+            if st.import_embedded(&embedded) > 0 {
+                self.versions.refresh();
+            }
+        }
         self.logged = p.clone();
         self.log_pending = None;
         self.log_label = None;
@@ -871,9 +884,18 @@ impl App {
 
     /// The project as TOML, exactly as the desktop app writes it.
     fn project_toml(&self) -> Result<String, String> {
+        self.project_toml_with(true)
+    }
+
+    /// `snapshots`: also embed the saved versions (`[[snapshots]]`) so they travel with the file.
+    fn project_toml_with(&self, snapshots: bool) -> Result<String, String> {
         let mut p = self.project.clone();
         p.units = self.units;
         p.history = self.log_with_pending();
+        if snapshots {
+            let st = acd_versions::Store::open(tab_versions::dir_for(&self.path_text));
+            p.snapshots = st.export_embedded(10);
+        }
         toml::to_string_pretty(&p).map_err(|e| e.to_string())
     }
 
@@ -1090,7 +1112,7 @@ impl App {
         // Browser: keep the latest project in localStorage so a reload or a return visit restores it.
         #[cfg(target_arch = "wasm32")]
         {
-            if let Ok(t) = self.project_toml() {
+            if let Ok(t) = self.project_toml_with(false) {
                 plat::web::local_set("avides.project", &t);
             }
         }

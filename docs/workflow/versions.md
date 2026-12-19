@@ -166,3 +166,10 @@ The history sits at the top of the Versions tab and is stored inside the `.avide
 **Restore to before this** puts the project back exactly as it was before that edit. Later edits stay
 listed, and the restore itself is recorded as a new entry, so nothing is lost. The history is not
 part of the design: comparing two versions ignores it, and the last 400 entries are kept.
+
+## Versions travel with the file
+
+Saved versions (named snapshots, plus the 10 newest automatic ones) are also written into the
+`.avides` file as `[[snapshots]]`. Copy the file to another computer, send it to a colleague or sync
+it, and the versions come with it: opening the file adds any version the local version folder does not
+have yet.

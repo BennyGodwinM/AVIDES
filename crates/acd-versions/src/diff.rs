@@ -270,6 +270,7 @@ pub fn tree(p: &Project) -> Value {
     // The edit history describes the project; it is not part of the design being compared.
     if let Value::Table(t) = &mut v {
         t.remove("history");
+        t.remove("snapshots");
     }
     v
 }
