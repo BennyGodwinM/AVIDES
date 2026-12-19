@@ -127,13 +127,18 @@ pub struct State {
 pub fn show(state: &mut State, ui: &mut egui::Ui, c: &Ctx) -> Option<Action> {
     let mut action = None;
     egui::ScrollArea::vertical().show(ui, |ui| {
+        let ss_on = acd_core::modules::is_on(c.project, acd_core::modules::Module::Supersonic);
         theme::caption(
             ui,
-            "Configuration studies that read the sized design: landing gear layout, supersonic area rule, structural material trades and a vortex-lattice screening of the lifting surfaces. Report only; none changes the sizing. Studies with a table come first.",
+            if ss_on {
+                "Configuration studies that read the sized design: landing gear layout, supersonic area rule, structural material trades and a vortex-lattice screening of the lifting surfaces. Report only; none changes the sizing. Studies with a table come first."
+            } else {
+                "Configuration studies that read the sized design: landing gear layout, structural material trades and a vortex-lattice screening of the lifting surfaces. Report only; none changes the sizing. Studies with a table come first. The supersonic area rule is in the Modules menu."
+            },
             "vehicle.overview",
         );
         ui.add_space(4.0);
-        let mut order = [0_usize, 1, 2];
+        let mut order: Vec<usize> = [0_usize, 1, 2].into_iter().filter(|i| *i != 1 || ss_on).collect();
         let present = |i: usize| match i {
             0 => c.project.landing_gear.is_some(),
             1 => c.project.supersonic.is_some(),

@@ -195,6 +195,18 @@ fn title(id: ToolId) -> &'static str {
     }
 }
 
+/// Rotor and propeller tools are listed only while the matching module is on.
+fn tool_applies(id: ToolId, p: &acd_core::Project) -> bool {
+    use acd_core::modules::{is_on, Module};
+    match id {
+        ToolId::Ccblade | ToolId::Qblade => {
+            is_on(p, Module::Propeller) || is_on(p, Module::VerticalLift)
+        }
+        ToolId::Flowunsteady => is_on(p, Module::VerticalLift),
+        _ => true,
+    }
+}
+
 /// Badge text and colour for a verification level.
 fn verification_badge(v: Verification) -> (&'static str, Color32) {
     match v {
@@ -593,7 +605,9 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             });
             ui.label(RichText::new("Nothing runs automatically. Each tool uses the sizing result plus the model inputs on the left. Template-only decks are skeletons: write them, complete them, then run.").small());
             for id in ToolId::ALL {
-                tool_card(state, id, ui, ctx);
+                if tool_applies(id, ctx.project) {
+                    tool_card(state, id, ui, ctx);
+                }
             }
         });
     });
@@ -690,11 +704,13 @@ fn inputs_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             ui.label("Beam stations");
             ui.add(egui::DragValue::new(&mut i.n_elements).range(2..=200));
             ui.end_row();
-            ui.label("FLOWUnsteady transition");
-            crate::controls::switch(ui, &mut i.flowunsteady_transition).on_hover_text(
-                "On: the FLOWUnsteady case flies hover to cruise (rotors tilt from vertical to forward, wind ramps from rest). Off: steady forward flight.",
-            );
-            ui.end_row();
+            if acd_core::modules::is_on(ctx.project, acd_core::modules::Module::VerticalLift) {
+                ui.label("FLOWUnsteady transition");
+                crate::controls::switch(ui, &mut i.flowunsteady_transition).on_hover_text(
+                    "On: the FLOWUnsteady case flies hover to cruise (rotors tilt from vertical to forward, wind ramps from rest). Off: steady forward flight.",
+                );
+                ui.end_row();
+            }
         });
     ui.separator();
     ui.label(RichText::new("Material").strong());

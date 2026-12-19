@@ -373,12 +373,18 @@ pub fn show(
             edited |= sections::cost(ui, &cx, project);
             edited |= sections::survivability(ui, &cx, project);
             edited |= sections::stores(ui, &cx, project);
-            edited |= sections::solar(ui, &cx, project);
-            edited |= sections::powertrain(ui, &cx, project);
+            if acd_core::modules::is_on(project, acd_core::modules::Module::Electric) {
+                edited |= sections::solar(ui, &cx, project);
+            }
+            if acd_core::modules::is_on(project, acd_core::modules::Module::Electric) {
+                edited |= sections::powertrain(ui, &cx, project);
+            }
             edited |= sections::aeroelastics(ui, &cx, project);
             edited |= sections::performance(ui, &cx, project);
             edited |= sections::landing_gear(ui, &cx, project);
-            edited |= sections::supersonic(ui, &cx, project);
+            if acd_core::modules::is_on(project, acd_core::modules::Module::Supersonic) {
+                edited |= sections::supersonic(ui, &cx, project);
+            }
             edited |= sections::installation(ui, &cx, project);
             edited |= sections::materials(ui, &cx, project);
             edited |= sections::environment(ui, &cx, project);

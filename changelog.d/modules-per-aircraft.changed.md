@@ -1,0 +1,1 @@
+Only the tabs, cards and tools that apply to the aircraft are shown. Optional modules (vertical lift, propeller, supersonic, electric and solar) are inferred from the project and can be switched from the new Modules menu in the tab bar; the choice is saved as [modules] in the project file.

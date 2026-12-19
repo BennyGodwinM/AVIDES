@@ -145,7 +145,10 @@ pub fn from_wizard(lift: LiftChoice, power: PowerChoice, speed: SpeedChoice) -> 
         }
     };
     put(Module::VerticalLift, lift != LiftChoice::WingOnly);
-    put(Module::Propeller, power != PowerChoice::Jet || lift == LiftChoice::Helicopter);
+    put(
+        Module::Propeller,
+        power != PowerChoice::Jet || lift == LiftChoice::Helicopter,
+    );
     put(Module::Supersonic, speed == SpeedChoice::Supersonic);
     put(Module::Electric, power == PowerChoice::Electric);
     ModulesSpec { enabled, disabled }
@@ -184,6 +187,9 @@ mod tests {
         set(&mut p, Module::VerticalLift, true);
         let t = toml::to_string(&p).unwrap();
         assert!(t.contains("[modules]"));
-        assert!(is_on(&Project::from_toml(&t).unwrap(), Module::VerticalLift));
+        assert!(is_on(
+            &Project::from_toml(&t).unwrap(),
+            Module::VerticalLift
+        ));
     }
 }

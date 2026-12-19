@@ -40,6 +40,7 @@ mod tab_studies_edit_qfd;
 mod tab_surrogate;
 mod tab_vehicle;
 mod tab_vlm;
+mod wizard;
 /// Key under which the editor leaves the project as it was before a requirements import (see `editor::sections`).
 pub(crate) const PRE_IMPORT: &str = "pre_requirements_import_project";
 mod airfoil_ui;
@@ -148,6 +149,33 @@ enum Tab {
     Versions,
 }
 
+/// Tab-bar menu that lists the optional modules with a switch each, so one can be turned on (or
+/// off) on purpose. A module the project implies is on without any choice being stored.
+fn modules_menu(ui: &mut egui::Ui, p: &mut Project, dirty: &mut bool) {
+    use acd_core::modules::{is_on, set, Module};
+    ui.menu_button("Modules", |ui| {
+        ui.set_min_width(300.0);
+        ui.label(
+            RichText::new("Show only what applies to this aircraft")
+                .small()
+                .weak(),
+        );
+        ui.add_space(4.0);
+        for m in Module::ALL {
+            let mut on = is_on(p, m);
+            ui.horizontal(|ui| {
+                if controls::switch(ui, &mut on).changed() {
+                    set(p, m, on);
+                    *dirty = true;
+                }
+                ui.label(RichText::new(m.label()).strong());
+            });
+            ui.label(RichText::new(m.blurb()).small().weak());
+            ui.add_space(4.0);
+        }
+    });
+}
+
 /// The app tab a tutorial step points at.
 fn goto_tab(g: tab_learn::Goto) -> Tab {
     use tab_learn::Goto;
@@ -198,6 +226,22 @@ impl Tab {
         (Tab::Fleet, "Aircraft database"),
         (Tab::Versions, "Versions"),
     ];
+
+    /// The optional module a tab belongs to; the tab is shown only while that module is on.
+    fn module(self) -> Option<acd_core::modules::Module> {
+        use acd_core::modules::Module;
+        match self {
+            Tab::Vtol => Some(Module::VerticalLift),
+            Tab::Propeller => Some(Module::Propeller),
+            Tab::Energy => Some(Module::Electric),
+            _ => None,
+        }
+    }
+
+    /// Whether the tab applies to this project (its module is on, or it has no module).
+    fn visible(self, p: &Project) -> bool {
+        self.module().is_none_or(|m| acd_core::modules::is_on(p, m))
+    }
 
     /// Tabs shown in the tab bar. The external-tool tab starts other programs, which an iPad
     /// cannot do, so it is hidden there (see `touch::companion_note`). The optimizer tab stays: it
@@ -276,6 +320,7 @@ struct App {
     editor: tab_editor::State,
     help: help::State,
     start: start::State,
+    wizard: wizard::State,
     learn: tab_learn::State,
     dark: bool,
     /// No saved or forced theme: track the system light/dark appearance.
@@ -441,6 +486,14 @@ impl App {
             help: Default::default(),
             learn: Default::default(),
             start: start::State::new(show_start),
+            wizard: {
+                // Screenshot aid: ACD_UI_WIZARD=1 opens the new-project wizard at launch.
+                let mut w = wizard::State::default();
+                if std::env::var_os("ACD_UI_WIZARD").is_some() {
+                    w.start();
+                }
+                w
+            },
             dark,
             follow_system,
             #[cfg(target_os = "macos")]
@@ -720,21 +773,6 @@ impl App {
             }
             Err(e) => format!("Could not save project: {e}"),
         };
-    }
-
-    /// A new project: a light-aircraft starting point renamed "New project" (all values editable).
-    fn new_blank(&mut self) {
-        match library::instantiate(library::AircraftClass::Light, &Params::default()) {
-            Ok(mut p) => {
-                p.name = "New project".into();
-                self.path_text.clear();
-                self.set_project(
-                    p,
-                    "New project (starting values are placeholders, edit them).".into(),
-                );
-            }
-            Err(e) => self.status = format!("Could not create project: {e}"),
-        }
     }
 
     /// Open a project file with the platform's file dialog (browser: upload).
@@ -1206,7 +1244,7 @@ impl App {
         let mut close = true;
         match a {
             A::Continue => {}
-            A::New => self.new_blank(),
+            A::New => self.wizard.start(),
             A::NewClass(c) => match library::instantiate(c, &Params::default()) {
                 Ok(p) => {
                     self.path_text.clear();
@@ -1336,6 +1374,12 @@ impl App {
     }
 
     fn goto(&mut self, t: Tab, now: f64) {
+        // Going to a module's tab on purpose (palette, tutorial, tour) turns that module on.
+        if let Some(m) = t.module() {
+            if !acd_core::modules::is_on(&self.project, m) {
+                acd_core::modules::set(&mut self.project, m, true);
+            }
+        }
         if t != self.tab {
             self.tab = t;
             self.tab_since = now;
@@ -1603,7 +1647,7 @@ impl App {
                         |ui| {
                             ui.set_min_width(210.0);
                             if ui.button("New project").clicked() {
-                                self.new_blank();
+                                self.wizard.start();
                                 ui.close();
                             }
                             ui.menu_button("New from class", |ui| {
@@ -1775,7 +1819,12 @@ impl App {
                         let pill_idx = ui.painter().add(egui::Shape::Noop);
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 2.0;
-                            for (t, label) in Tab::shown() {
+                            modules_menu(ui, &mut self.project, &mut self.dirty);
+                            ui.add_space(4.0);
+                            for (t, label) in Tab::shown()
+                                .into_iter()
+                                .filter(|(t, _)| t.visible(&self.project))
+                            {
                                 let selected = t == self.tab;
                                 let font = egui::FontId::proportional(13.5);
                                 let galley = ui.painter().layout_no_wrap(
@@ -2204,11 +2253,13 @@ impl eframe::App for App {
                     } else {
                         name
                     };
-                    if ph == 1 {
+                    // Tabs whose module is off are not in the tab bar, so they are not shot.
+                    let shown = self.gallery.is_some() || t.visible(&self.project);
+                    if ph == 1 && shown {
                         self.tab = *t;
                         self.tab_since = f64::NEG_INFINITY;
                     }
-                    if ph == 20 {
+                    if ph == 20 && shown {
                         ctx.send_viewport_cmd(
                             egui::ViewportCommand::Screenshot(Default::default()),
                         );
@@ -2605,6 +2656,33 @@ impl eframe::App for App {
         // The start screen draws last, over everything, and is the only thing that reacts while up.
         if let Some(a) = start::show(ctx, &mut self.start) {
             self.start_action(ctx, a, now);
+        }
+        if let Some(Some(done)) = wizard::show(ctx, &mut self.wizard) {
+            match library::instantiate(done.class, &Params::default()) {
+                Ok(mut p) => {
+                    p.name = "New project".into();
+                    for m in &done.modules.enabled {
+                        acd_core::modules::set(&mut p, *m, true);
+                    }
+                    for m in &done.modules.disabled {
+                        acd_core::modules::set(&mut p, *m, false);
+                    }
+                    self.path_text.clear();
+                    self.set_project(
+                        p,
+                        format!(
+                            "New {} project (starting values are placeholders, edit them).",
+                            done.class.label()
+                        ),
+                    );
+                    self.tab = Tab::Overview;
+                }
+                Err(e) => self.status = format!("Could not create project: {e}"),
+            }
+        }
+        // A project that does not use the open tab's module falls back to the Overview.
+        if !self.tab.visible(&self.project) {
+            self.tab = Tab::Overview;
         }
     }
 }
