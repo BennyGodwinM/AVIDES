@@ -1,1 +1,0 @@
-New `acd-vlm` crate and `acd vlm` command: a native vortex-lattice solver (written from Katz and Plotkin, not derived from any other solver) that gives the lift slope, induced drag, span efficiency, neutral point and static margin of a wing with an optional horizontal tail. Checked against the elliptic-wing closed forms. Screening level, to compare with AVL.

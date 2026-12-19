@@ -1,1 +1,0 @@
-The Windows installer now has a "Pin to taskbar" option on the feature page next to "Desktop shortcut" (both on by default). Windows does not let installers pin reliably, so if it is ignored, right-click AVIDES in the Start menu and choose Pin to taskbar.

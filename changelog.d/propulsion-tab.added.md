@@ -1,1 +1,0 @@
-UI: new Propulsion tab with the `[installation]` losses, rubber-engine scaling and inlet sizing (`acd install`) and the environmental screening of fuel, CO2, LTO NOx and jet noise (`acd environment`).

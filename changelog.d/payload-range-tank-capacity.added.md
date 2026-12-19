@@ -1,1 +1,0 @@
-Payload-range chart: `[performance] tank_capacity` sets the real usable fuel capacity behind the max-fuel and ferry points (the 1.3 times sized fuel placeholder stays the default and is labelled as such).
