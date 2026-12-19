@@ -64,7 +64,7 @@ impl Stage {
                 Tab::Surrogate,
                 Tab::Studies,
             ],
-            Stage::Configure => &[Tab::Layout, Tab::Vtol, Tab::Propeller],
+            Stage::Configure => &[Tab::Builder, Tab::Layout, Tab::Vtol, Tab::Propeller],
             Stage::Analyze => &[
                 Tab::Loads,
                 Tab::Performance,
