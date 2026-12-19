@@ -1,0 +1,1 @@
+Configuration builder, part 1: a `[configuration]` project table of parametric components (wings with any number of segments, tails, canards, fuselage, nacelles, pods, booms, rotors, gear) that builds the airframe, with wetted areas, tail volumes, drag buildup and a vortex-lattice neutral point computed from the built geometry.

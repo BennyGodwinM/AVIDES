@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 acd-core = { path = "../acd-core" }
 acd-tools = { path = "../acd-tools" }
+acd-vlm = { path = "../acd-vlm" }
 serde.workspace = true
 serde_json.workspace = true
 roxmltree = "0.21.3"

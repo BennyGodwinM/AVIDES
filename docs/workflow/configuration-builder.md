@@ -1,0 +1,63 @@
+# Configuration builder
+
+The configuration builder is the detailed way to edit an airframe: a list of components (wings, tails,
+canards, fuselage, nacelles, pods, booms, rotors, propellers and landing gear), each with its own position,
+rotation and shape parameters. The automatic layout in [Layout and OML](layout-and-oml.md) stays the quick
+starting point; the builder lets you change any part of it, or build an airframe from nothing.
+
+The built geometry is not a picture. Every number below reads the built airframe:
+
+* the 3-view and the exports (STL, STEP, IGES, OpenVSP, CPACS);
+* wetted areas per component and the component drag buildup (`CD0`);
+* the vortex-lattice neutral point and static margin;
+* tail volume coefficients, the wing reference area, span and mean aerodynamic chord.
+
+## The `[configuration]` table
+
+```toml
+[configuration]
+name = "My airplane"
+ground_z = -1.4
+
+[[configuration.components]]
+name = "Wing"
+type = "wing"
+role = "wing"
+origin = [2.6, 0.0, -0.45]     # root leading edge, m
+root_chord = 1.6
+tc = 0.12
+camber = 0.02
+camber_pos = 0.4
+[[configuration.components.segments]]
+span = 7.7                     # lateral span of the panel, m
+tip_chord = 0.96
+sweep_deg = 0.0                # at sweep_loc of the chord
+sweep_loc = 0.25
+dihedral_deg = 3.0
+twist_deg = -2.0               # at the tip, nose up positive
+```
+
+Component types:
+
+| `type` | Fields |
+| --- | --- |
+| `wing` | `role` (`wing`, `canard`, `horizontal_tail`, `vertical_tail`, `v_tail`, `rear_wing`, `winglet`), `symmetric`, `root_chord`, `tc`, `camber`, `camber_pos`, `root_twist_deg`, `segments` (any number) |
+| `body` | `role` (`fuselage`, `nacelle`, `boom`, `pylon`, `pod`), `length`, `width`, `height`, `nose_length`, `tail_length`, `nose_end`, `tail_end`, `nose_exp`, `tail_exp`, `section_exp`, `tail_rise`, or explicit `stations` |
+| `rotor` | `kind`, `radius`, `blades`, `axis_hover_deg`, `axis_cruise_deg`, `tilt_deg`, `stowed_in_cruise`, `symmetric` |
+| `gear` | `wheel_offset`, `tire_diameter`, `tire_width`, `wheels`, `symmetric` |
+
+Every component also has `origin` (m), `roll_deg` (90 stands a wing up as a fin; other values cant it as a
+V-tail), `pitch_deg` (incidence of a wing, thrust-axis pitch of a rotor) and `visible`. Yaw is not modelled.
+Axes: x aft from the nose, y to starboard, z up.
+
+When `[configuration]` is present it replaces the geometry of the automatic layout. Masses, fuel volume, gear
+checks and the area rule still come from the automatic layout and are marked as such in the report notes.
+
+## Assumptions
+
+* Exposed wing area removes the part inside the centre-line fuselage at the wing root; wetted areas use
+  Raymer Eqs. 7.11 and 7.12 for surfaces and the integrated section perimeter for bodies.
+* Interference factors in the drag buildup are typical values (1.0 wing and fuselage, 1.05 tails, 1.3
+  nacelles, booms and pylons), not computed. Gear and stores are not added to the drag.
+* The neutral point comes from the bundled vortex-lattice solver on the lifting surfaces only, so
+  fuselage effects on the neutral point are not included.

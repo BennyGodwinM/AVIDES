@@ -129,6 +129,7 @@ version = "1.0.1"
 dependencies = [
  "acd-core",
  "acd-tools",
+ "acd-vlm",
  "roxmltree",
  "serde",
  "serde_json",
