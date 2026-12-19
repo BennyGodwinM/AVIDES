@@ -135,6 +135,10 @@ impl App {
                 row(ui, "Show start screen at launch", |ui| {
                     ui.checkbox(&mut p.show_start, "");
                 });
+                row(ui, "Navigation", |ui| {
+                    ui.radio_value(&mut p.flat_tabs, false, "Design pipeline (stages)");
+                    ui.radio_value(&mut p.flat_tabs, true, "One flat tab bar");
+                });
                 row(ui, "Your name (edit history)", |ui| {
                     ui.add(egui::TextEdit::singleline(&mut p.author).desired_width(200.0));
                 });
