@@ -11,6 +11,10 @@
   "3": [
    "01-18",
    "01-29"
+  ],
+  "4": [
+   "02-01",
+   "04-30"
   ]
  },
  "items": {
@@ -258,12 +262,55 @@
    "wave": 1,
    "desc": "Redesign 5 to 10 real aircraft from requirements; errors become regression tests",
    "dep": "#37 validation, #122"
+  },
+  "611": {
+   "theme": "Validation",
+   "prio": 1,
+   "wave": 4,
+   "desc": "Validation dossier: every method against cited real-aircraft and textbook data with error bands, published",
+   "dep": "Example and validation projects"
+  },
+  "612": {
+   "theme": "Platform",
+   "prio": 1,
+   "wave": 4,
+   "desc": "Run provenance: app version, input hash and method choices on every result and report; acd reproduce",
+   "dep": "Results and report writers"
+  },
+  "613": {
+   "theme": "Interchange",
+   "prio": 2,
+   "wave": 4,
+   "desc": "SysML v2 and ReqIF export of requirements and results, plus STEP AP242",
+   "dep": "Requirements library; OML export"
+  },
+  "614": {
+   "theme": "Platform",
+   "prio": 1,
+   "wave": 4,
+   "desc": "Enterprise deployment: Windows code signing, silent and offline install, update control, LTS release line",
+   "dep": "Needs a signing certificate from Benny"
+  },
+  "615": {
+   "theme": "Platform",
+   "prio": 2,
+   "wave": 4,
+   "desc": "Headless batch and cloud runs for big DOE and optimization sweeps, with a results database",
+   "dep": "Native optimizer; run provenance"
+  },
+  "616": {
+   "theme": "Platform",
+   "prio": 3,
+   "wave": 4,
+   "desc": "User plug-ins for custom methods, company preset libraries, review and sign-off workflows",
+   "dep": "Run provenance; versions crate"
   }
  },
  "milestones": {
   "10": 1,
   "11": 2,
   "12": 3,
-  "9": 3
+  "9": 3,
+  "14": 4
  }
 }

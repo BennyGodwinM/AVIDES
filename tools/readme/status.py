@@ -51,7 +51,7 @@ def main():
     rows = []
     D = roadmap_data()
     track_pct = [t["pct"] for t in D["tracks"] if not t.get("queue")] if D else []
-    wave_of = {"v0.7.0": 1, "v0.8.0": 2, "v0.9.0": 3}
+    wave_of = {"v0.7.0": 1, "v0.8.0": 2, "v0.9.0": 3, "Industry": 4}
     for m in ms:
         if not m["due_on"]:
             continue
