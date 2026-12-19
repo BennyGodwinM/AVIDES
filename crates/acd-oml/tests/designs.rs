@@ -141,3 +141,36 @@ fn configuration_replaces_the_automatic_geometry() {
     assert!(moved.report.stability.x_np >= same.report.stability.x_np - 1e-9);
     assert!(moved.report.stability.tail_arm > same.report.stability.tail_arm);
 }
+
+#[test]
+fn three_surface_cruciform_and_parasol_build() {
+    use acd_oml::inputs::{TailKind, WingPos};
+    let mut p =
+        acd_core::Project::from_toml(include_str!("../../../examples/class_light.toml")).unwrap();
+    p.layout.kind = acd_core::layout::LayoutKind::ThreeSurface;
+    let mut t = toml::value::Table::new();
+    t.insert("tail".into(), toml::Value::String("cruciform".into()));
+    t.insert(
+        "wing_position".into(),
+        toml::Value::String("parasol".into()),
+    );
+    p.oml = Some(toml::Value::Table(t));
+    let o = acd_oml::Overrides::from_project(&p).unwrap();
+    assert_eq!(
+        (o.tail, o.wing_position),
+        (Some(TailKind::Cruciform), Some(WingPos::Parasol))
+    );
+    let sol = acd_core::solve(&p);
+    let inputs = acd_oml::OmlInputs::from_solution(&p, &sol, o).expect("inputs");
+    let d = acd_oml::design(&inputs);
+    let roles: Vec<_> = d.airframe.surfaces.iter().map(|s| s.role).collect();
+    use acd_oml::SurfaceRole as R;
+    assert!(
+        roles.contains(&R::Canard),
+        "three-surface has a canard: {roles:?}"
+    );
+    assert!(
+        roles.contains(&R::HorizontalTail) && roles.contains(&R::VerticalTail),
+        "and an aft tail: {roles:?}"
+    );
+}

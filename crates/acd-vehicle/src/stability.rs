@@ -68,6 +68,48 @@ pub enum TailClass {
     JetTransport,
 }
 
+/// Tail arrangement, which changes the volume coefficients the tail is sized to and the dynamic
+/// pressure it sees.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TailType {
+    #[default]
+    Conventional,
+    TTail,
+    VTail,
+    Cruciform,
+    /// Twin fins on the horizontal tail (H-tail) or on booms.
+    #[serde(alias = "h_tail")]
+    TwinFin,
+}
+
+impl TailType {
+    /// Multipliers on the class's typical (horizontal, vertical) tail volume coefficients.
+    /// Raymer 6th ed. Sec. 6.4 (p. 160): a T-tail's vertical-tail volume coefficient "can be
+    /// reduced by approximately 5%" and its horizontal about 5% as well (end-plate and clean
+    /// airflow); an H-tail's horizontal coefficient is reduced about 5%. Other arrangements keep
+    /// the class value. (A V-tail is sized as a conventional pair and given the sum of both areas,
+    /// Raymer Sec. 6.4, so its projected areas equal the conventional ones.)
+    pub fn volume_factors(self) -> (f64, f64) {
+        match self {
+            TailType::TTail => (0.95, 0.95),
+            TailType::TwinFin => (0.95, 1.0),
+            _ => (1.0, 1.0),
+        }
+    }
+
+    /// Dynamic pressure ratio at the horizontal tail when the project leaves it at the default
+    /// 0.9: a T-tail sits out of the wing wake and "can be considered to be 1" (Sadraey,
+    /// Aircraft Design: A Systems Engineering Approach, Eq. 6.28, p. 276; conventional 0.85 to 0.95).
+    pub fn default_tail_efficiency(self) -> f64 {
+        if self == TailType::TTail {
+            1.0
+        } else {
+            0.9
+        }
+    }
+}
+
 impl TailClass {
     /// Raymer Table 6.4: (horizontal, vertical) tail volume coefficients.
     pub fn typical_volumes(self) -> (f64, f64) {
@@ -153,6 +195,10 @@ pub struct StabilityInputs {
     pub tail_sweep_quarter_deg: f64,
     /// Dynamic pressure ratio at the horizontal tail.
     pub tail_efficiency: f64,
+    /// Tail arrangement; unset takes the `[oml]` tail (else conventional). Scales the typical tail
+    /// volumes and, for a T-tail, the default tail efficiency.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tail_type: Option<TailType>,
     /// Fuselage length (m); zero: 0.75 of the wing span.
     pub fuselage_length_m: f64,
     /// Fuselage equivalent diameter (m); zero: 0.12 of the fuselage length.
@@ -194,6 +240,24 @@ pub struct StabilityInputs {
     pub engine_out_speed_ms: f64,
 }
 
+impl StabilityInputs {
+    /// The class's typical tail volumes scaled for the tail arrangement.
+    pub fn typical_volumes(&self) -> (f64, f64) {
+        let (h, v) = self.class.typical_volumes();
+        let (fh, fv) = self.tail_type.unwrap_or_default().volume_factors();
+        (h * fh, v * fv)
+    }
+
+    /// Tail efficiency used: the input, except that the untouched default 0.9 becomes 1.0 for a T-tail.
+    pub fn effective_tail_efficiency(&self) -> f64 {
+        if (self.tail_efficiency - 0.9).abs() < 1e-12 {
+            self.tail_type.unwrap_or_default().default_tail_efficiency()
+        } else {
+            self.tail_efficiency
+        }
+    }
+}
+
 impl Default for StabilityInputs {
     fn default() -> Self {
         StabilityInputs {
@@ -209,6 +273,7 @@ impl Default for StabilityInputs {
             vtail_aspect_ratio: 1.5,
             tail_sweep_quarter_deg: 10.0,
             tail_efficiency: 0.9,
+            tail_type: None,
             fuselage_length_m: 0.0,
             fuselage_diameter_m: 0.0,
             tail_arm_fuselage_frac: 0.6,
@@ -854,7 +919,7 @@ fn analyse_opts(
     let b = (ar * s).sqrt();
     let cr = 2.0 * s / (b * (1.0 + inp.taper));
     let mac = 2.0 / 3.0 * cr * (1.0 + inp.taper + inp.taper * inp.taper) / (1.0 + inp.taper);
-    let (ch0, cv0) = inp.class.typical_volumes();
+    let (ch0, cv0) = inp.typical_volumes();
     let ch = if inp.htail_volume > 0.0 {
         inp.htail_volume
     } else {
@@ -883,7 +948,7 @@ fn analyse_opts(
     let a_h = lift_slope(inp.htail_aspect_ratio, inp.tail_sweep_quarter_deg, inp.mach);
     let a_v = lift_slope(inp.vtail_aspect_ratio, inp.tail_sweep_quarter_deg, inp.mach);
     let deps = 2.0 * a_w / (pi * ar);
-    let eta = inp.tail_efficiency;
+    let eta = inp.effective_tail_efficiency();
     let tail_term = eta * (sh / s) * a_h * (1.0 - deps);
     let a_total = a_w + tail_term;
 
@@ -1191,7 +1256,7 @@ pub fn check_margins(
         }
         None => r.static_margin,
     };
-    let (ch0, cv0) = inp.class.typical_volumes();
+    let (ch0, cv0) = inp.typical_volumes();
     let mut out = vec![];
     for n in selected {
         let (v, (lo, hi)) = match n.as_str() {

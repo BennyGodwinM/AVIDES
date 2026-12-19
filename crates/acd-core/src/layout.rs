@@ -40,6 +40,8 @@ pub enum LayoutKind {
     FlyingWing,
     BlendedWingBody,
     TwinBoom,
+    /// Canard (foreplane) plus an aft tail.
+    ThreeSurface,
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
@@ -69,6 +71,7 @@ impl LayoutKind {
             FlyingWing,
             BlendedWingBody,
             TwinBoom,
+            ThreeSurface,
         ]
     }
     pub fn label(self) -> &'static str {
@@ -81,6 +84,7 @@ impl LayoutKind {
             LayoutKind::FlyingWing => "Flying wing / tailless",
             LayoutKind::BlendedWingBody => "Blended wing body",
             LayoutKind::TwinBoom => "Twin boom",
+            LayoutKind::ThreeSurface => "Three-surface (canard + aft tail)",
         }
     }
     pub fn description(self) -> &'static str {
@@ -93,6 +97,7 @@ impl LayoutKind {
             LayoutKind::FlyingWing => "No fuselage or tail. CD0 and K1 derived from Torenbeek Table 5.2 (all-wing aircraft vs discrete wing and body); reduced CLmax with trim; lower structure fraction (placeholders).",
             LayoutKind::BlendedWingBody => "Lifting centre body. CD0 and K1 derived from Torenbeek Table 5.2 (blended wing body vs discrete wing and body); trim-limited CLmax; placeholders for mass factors.",
             LayoutKind::TwinBoom => "Booms carry the tail: extra wetted area and structure (placeholders), conventional lift behaviour.",
+            LayoutKind::ThreeSurface => "Foreplane and aft tail both trim the wing. In theory the lowest trim drag (Raymer Ch. 4, Torenbeek Sec. 6.4), but the third surface adds weight and interference drag and the canard must stall first, so CLmax is trim-limited. No numeric deltas are published: all values are placeholders.",
         }
     }
     pub fn sources(self) -> &'static str {
@@ -105,6 +110,7 @@ impl LayoutKind {
             LayoutKind::FlyingWing => "Torenbeek 2013 Table 5.2 and Sec. 5.1, 4.6.1 (derived CD0/K1); mass and CLmax factors placeholders",
             LayoutKind::BlendedWingBody => "Torenbeek 2013 Table 5.2 and Sec. 5.5.3 (derived CD0/K1); mass and CLmax factors placeholders",
             LayoutKind::TwinBoom => "placeholders (no book values read)",
+            LayoutKind::ThreeSurface => "Direction only: Raymer 6th ed. Ch. 4 (three-surface layout, minimum trim drag in theory, added weight and interference), Torenbeek 2013 Sec. 6.4.1 (foreplane must stall first), Ch. 4 Fig. 4.7; every number is a placeholder",
         }
     }
 }
@@ -250,7 +256,35 @@ impl LayoutKind {
                 empty_weight_factor: 1.02,
                 ..one
             },
+            // Placeholders. Direction: lower trim drag in theory (K1 down a little), a third surface adds
+            // wetted area and weight (CD0, fixed fraction up), and the canard stalls first (CLmax down).
+            LayoutKind::ThreeSurface => Deltas {
+                cd0_factor: 1.02,
+                k1_factor: 0.98,
+                cl_max_clean_factor: 0.97,
+                cl_max_takeoff_factor: 0.98,
+                cl_max_landing_factor: 0.98,
+                fixed_fraction_factor: 1.02,
+                ..one
+            },
         }
+    }
+}
+
+/// Wing mass multiplier for the vertical wing position named in the project's `[oml]` table
+/// (`wing_position`). A high wing is "structurally about 20% heavier than a low wing" (Sadraey,
+/// Aircraft Design: A Systems Engineering Approach, Sec. 5.3.1); a shoulder wing is treated as a
+/// high wing, and a parasol wing is at least that heavy (Sec. 5.3.4: struts, more drag), so it takes
+/// the same 1.2 as a lower bound. Low and mid wing, and no explicit position, keep 1.0 (the
+/// conventional baseline). The 20 % is a single flat statement in one book: edit it with the
+/// `wing_mass_factor` override of `[layout]`, which wins over this.
+pub fn wing_position_mass_factor(oml: Option<&toml::Value>) -> f64 {
+    match oml
+        .and_then(|o| o.get("wing_position"))
+        .and_then(|v| v.as_str())
+    {
+        Some("high" | "shoulder" | "parasol") => 1.2,
+        _ => 1.0,
     }
 }
 
