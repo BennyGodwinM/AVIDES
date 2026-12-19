@@ -55,14 +55,14 @@ name = "Descent, landing, shutdown"
 fraction = 0.9821           # Roskam Table 2.1 transport jets: 0.990 x 0.992
 
 [[constraints]]
-name = "Takeoff 7000 ft (PLACEHOLDER)"
+name = "Takeoff 7000 ft (class default)"
 type = "takeoff_roll"
 altitude = "0 ft"
 distance = "7000 ft"
 beta = 1.0
 
 [[constraints]]
-name = "Landing 4500 ft (PLACEHOLDER)"
+name = "Landing 4500 ft (class default)"
 type = "landing_roll"
 altitude = "0 ft"
 distance = "4500 ft"
@@ -70,21 +70,21 @@ decel_g = 0.25
 beta = 0.8
 
 [[constraints]]
-name = "Stall 120 kt landing config (PLACEHOLDER)"
+name = "Stall 120 kt landing config (class default)"
 type = "stall"
 altitude = "0 ft"
 speed = "120 kt"
 beta = 0.8
 
 [[constraints]]
-name = "Cruise M0.78 at 35 kft (PLACEHOLDER)"
+name = "Cruise M0.78 at 35 kft (class default)"
 type = "cruise"
 altitude = "35000 ft"
 mach = 0.78
 beta = 0.9
 
 [[constraints]]
-name = "Top of climb 300 ft/min at 35 kft (PLACEHOLDER)"
+name = "Top of climb 300 ft/min at 35 kft (class default)"
 type = "climb"
 altitude = "35000 ft"
 mach = 0.78
@@ -92,7 +92,7 @@ rate = "300 ft/min"
 beta = 0.9
 
 [[constraints]]
-name = "Initial climb 2500 ft/min (PLACEHOLDER)"
+name = "Initial climb 2500 ft/min (class default)"
 type = "climb"
 altitude = "0 ft"
 mach = 0.3
