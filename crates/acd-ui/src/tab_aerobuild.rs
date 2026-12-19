@@ -13,7 +13,7 @@ use acd_core::aero_buildup::AeroBuildupSpec;
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::Project;
 use eframe::egui::{self, RichText};
-use egui_plot::{Bar, BarChart, Legend, Line, Plot, PlotPoints};
+use egui_plot::{Bar, BarChart, Legend, Line, PlotPoints};
 
 /// Starter `[aero_buildup]`: `examples/aero_buildup_fighter.toml`.
 pub fn starter() -> AeroBuildupSpec {
@@ -88,7 +88,7 @@ fn body(ui: &mut egui::Ui, c: &Ctx, spec: &AeroBuildupSpec) {
         .collect();
     theme::plot_scope(ui, |ui| {
         let n2 = names.clone();
-        Plot::new("veh_aero_bars")
+        crate::theme::gplot("veh_aero_bars")
             .height(150.0)
             .y_axis_label("CD0 contribution (counts)")
             .allow_scroll(false)
@@ -172,7 +172,7 @@ fn body(ui: &mut egui::Ui, c: &Ctx, spec: &AeroBuildupSpec) {
             .collect()
     };
     theme::plot_scope(ui, |ui| {
-        Plot::new("veh_aero_polar")
+        crate::theme::gplot("veh_aero_polar")
             .height(180.0)
             .x_axis_label("CD")
             .y_axis_label("CL")

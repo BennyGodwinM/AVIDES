@@ -16,7 +16,7 @@ use acd_airfoil::geometry::{cosine_stations, naca, Cst};
 use acd_airfoil::inverse::{design_inverse, model_cp, InverseSpec, TargetCp};
 use acd_airfoil::model::ACCURACY;
 use eframe::egui::{self, RichText};
-use egui_plot::{Legend, Line, Plot, PlotPoints};
+use egui_plot::{Legend, Line, PlotPoints};
 use std::sync::mpsc::{channel, Receiver, Sender};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -698,7 +698,7 @@ fn inverse_view(ui: &mut egui::Ui, st: &mut State, p: theme::Pal) {
         );
     });
     theme::plot_scope(ui, |ui| {
-        Plot::new("airfoil_inv_shape")
+        crate::theme::gplot("airfoil_inv_shape")
             .height(120.0)
             .data_aspect(1.0)
             .x_axis_label("x/c")
@@ -715,7 +715,7 @@ fn inverse_view(ui: &mut egui::Ui, st: &mut State, p: theme::Pal) {
         // -Cp up, the usual way to draw a pressure distribution
         let flip =
             |v: &Vec<[f64; 2]>| -> Vec<[f64; 2]> { v.iter().map(|q| [q[0], -q[1]]).collect() };
-        Plot::new("airfoil_inv_cp")
+        crate::theme::gplot("airfoil_inv_cp")
             .height(170.0)
             .legend(Legend::default())
             .x_axis_label("x/c")
@@ -912,7 +912,7 @@ fn results(ui: &mut egui::Ui, st: &mut State, o: &Outcome, p: theme::Pal) {
         );
     });
     theme::plot_scope(ui, |ui| {
-        Plot::new("airfoil_shape")
+        crate::theme::gplot("airfoil_shape")
             .height(150.0)
             .data_aspect(1.0)
             .legend(Legend::default())

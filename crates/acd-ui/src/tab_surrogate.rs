@@ -10,7 +10,7 @@ use acd_opt::surrogate::{
 };
 use acd_vlm::{solve, Condition, Surface};
 use eframe::egui::{self, RichText};
-use egui_plot::{Line, Plot, PlotPoints, Points};
+use egui_plot::{Line, PlotPoints, Points};
 
 /// A table of runs: a header row and numeric rows.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -510,7 +510,7 @@ pub fn show(st: &mut State, ui: &mut egui::Ui, _c: &Ctx) {
             let lo = f.y.iter().cloned().fold(f64::INFINITY, f64::min);
             let hi = f.y.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
             theme::plot_scope(ui, |ui| {
-                Plot::new("sg_parity")
+                crate::theme::gplot("sg_parity")
                     .height(240.0)
                     .x_axis_label(format!("actual {}", f.output))
                     .y_axis_label("predicted")
@@ -598,7 +598,7 @@ pub fn show(st: &mut State, ui: &mut egui::Ui, _c: &Ctx) {
             }
             let slice_name = f.inputs[sv].clone();
             theme::plot_scope(ui, |ui| {
-                Plot::new("sg_slice_plot")
+                crate::theme::gplot("sg_slice_plot")
                     .height(220.0)
                     .x_axis_label(slice_name)
                     .y_axis_label(f.output.clone())

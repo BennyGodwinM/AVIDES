@@ -1097,3 +1097,89 @@ mod resolve_tests {
         assert!(resolve_dark(None, None, None));
     }
 }
+
+/// Major and minor tick values for a range: a "nice" major step (1, 2 or 5 times a power of ten)
+/// that is at least `min_major` apart, and minor lines at a fifth of it.
+/// Returns `(major, minor)` values within `[lo, hi]`; minor values exclude the major ones.
+pub fn nice_ticks(lo: f64, hi: f64, min_major: f64) -> (Vec<f64>, Vec<f64>) {
+    if !(hi > lo) || !min_major.is_finite() || min_major <= 0.0 {
+        return (Vec::new(), Vec::new());
+    }
+    let step = nice_step(min_major);
+    let minor_step = step / 5.0;
+    let (mut major, mut minor) = (Vec::new(), Vec::new());
+    let mut k = (lo / minor_step).ceil() as i64;
+    let k_end = (hi / minor_step).floor() as i64;
+    if k_end - k > 2000 {
+        return (Vec::new(), Vec::new());
+    }
+    while k <= k_end {
+        let v = k as f64 * minor_step;
+        if k.rem_euclid(5) == 0 {
+            major.push(v);
+        } else {
+            minor.push(v);
+        }
+        k += 1;
+    }
+    (major, minor)
+}
+
+/// Smallest 1/2/5 x 10^n that is at least `x`.
+fn nice_step(x: f64) -> f64 {
+    let p = 10f64.powf(x.log10().floor());
+    for m in [1.0, 2.0, 5.0, 10.0] {
+        if p * m >= x * 0.999_999 {
+            return p * m;
+        }
+    }
+    p * 10.0
+}
+
+/// A plot with major and minor grid lines on both axes. Majors are at least ~80 pt apart and drawn
+/// at full strength; minors are a fifth of that and fade in as the plot is zoomed.
+pub fn gplot(id: impl std::hash::Hash) -> egui_plot::Plot<'static> {
+    fn spacer(input: egui_plot::GridInput) -> Vec<egui_plot::GridMark> {
+        // `base_step_size` is the value span of the fade range's minimum (8 pt).
+        if !(input.base_step_size > 0.0) {
+            return Vec::new();
+        }
+        let major = nice_step(input.base_step_size * 10.0);
+        let (lo, hi) = input.bounds;
+        let mut out = Vec::new();
+        let minor_step = major / 5.0;
+        let mut k = (lo / minor_step).ceil() as i64;
+        let k_end = (hi / minor_step).floor() as i64;
+        if k_end - k > 4000 {
+            return out;
+        }
+        while k <= k_end {
+            let is_major = k.rem_euclid(5) == 0;
+            out.push(egui_plot::GridMark {
+                value: k as f64 * minor_step,
+                step_size: if is_major { major } else { minor_step },
+            });
+            k += 1;
+        }
+        out
+    }
+    egui_plot::Plot::new(id)
+        .grid_spacing(8.0..=80.0)
+        .x_grid_spacer(spacer)
+        .y_grid_spacer(spacer)
+        .x_axis_formatter(|m, _| tick_text(m.value))
+        .y_axis_formatter(|m, _| tick_text(m.value))
+}
+
+/// Axis tick text without float noise or trailing zeros (the stock formatter derives decimals from the
+/// step size and prints 0.5 as "0" when the step is 0.5).
+fn tick_text(v: f64) -> String {
+    if v.abs() < 1e-12 {
+        return "0".into();
+    }
+    if v.abs() >= 1e6 || v.abs() < 1e-4 {
+        return format!("{v:.3e}");
+    }
+    let t = format!("{v:.6}");
+    t.trim_end_matches('0').trim_end_matches('.').to_string()
+}
