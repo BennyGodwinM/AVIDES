@@ -151,6 +151,16 @@ impl Default for State {
 }
 
 /// Request that the guide opens on `topic`.
+/// Hold the Quick tour back (the start screen is up); returns the step to restore later.
+pub fn take_tour(state: &mut State) -> Option<usize> {
+    state.tour.take()
+}
+
+/// Show the Quick tour from `step` (used when the start screen closes, and by its replay button).
+pub fn set_tour(state: &mut State, step: Option<usize>) {
+    state.tour = step;
+}
+
 pub fn open(state: &mut State, topic: &str) {
     state.open = true;
     if state.topic.as_deref() != Some(topic) {

@@ -8,6 +8,7 @@ mod macmenu;
 mod notation;
 mod palette;
 mod plat;
+mod start;
 mod study_ui;
 mod surface3d;
 #[cfg(not(target_arch = "wasm32"))]
@@ -274,6 +275,7 @@ struct App {
     overview: tab_overview::State,
     editor: tab_editor::State,
     help: help::State,
+    start: start::State,
     learn: tab_learn::State,
     dark: bool,
     /// No saved or forced theme: track the system light/dark appearance.
@@ -331,6 +333,12 @@ impl App {
             project = p;
             status = "Restored your last project from this browser.".into();
         }
+        // The start screen opens on a plain launch; scripted starts (a file, a tab name, the self-test,
+        // ACD_UI_PROJECT) go straight to the app. ACD_UI_START=1 forces it for screenshots.
+        let show_start = std::env::var_os("ACD_UI_START").is_some()
+            || (std::env::var_os("ACD_UI_SELFTEST").is_none()
+                && std::env::var_os("ACD_UI_PROJECT").is_none()
+                && std::env::args().nth(1).is_none_or(|a| a.is_empty()));
         match startup_arg(std::env::args().nth(1).as_deref()) {
             StartArg::Tab(t) => tab = t,
             StartArg::Project(path) => match read_project(&path) {
@@ -432,6 +440,7 @@ impl App {
             editor: Default::default(),
             help: Default::default(),
             learn: Default::default(),
+            start: start::State::new(show_start),
             dark,
             follow_system,
             #[cfg(target_os = "macos")]
@@ -705,6 +714,7 @@ impl App {
         p.units = self.units;
         self.status = match toml::to_string_pretty(&p) {
             Ok(t) => {
+                self.remember_web(&p.name.clone(), &t);
                 plat::web::download("project.avides", t.into_bytes());
                 "Project downloaded.".into()
             }
@@ -775,7 +785,9 @@ impl App {
         match read_project(&path) {
             Ok(p) => {
                 self.path_text = path.display().to_string();
+                self.start.note(start::recent_from_path(&path));
                 self.set_project(p, format!("Loaded {}", path.display()));
+                self.close_start();
             }
             Err(e) => self.status = format!("Could not load project: {e}"),
         }
@@ -822,7 +834,10 @@ impl App {
             .project_toml()
             .and_then(|t| std::fs::write(&path, t).map_err(|e| e.to_string()))
         {
-            Ok(()) => format!("Saved {}", path.display()),
+            Ok(()) => {
+                self.start.note(start::recent_from_path(&path));
+                format!("Saved {}", path.display())
+            }
             Err(e) => format!("Could not save project: {e}"),
         };
     }
@@ -1168,6 +1183,105 @@ impl App {
 }
 
 impl App {
+    /// Browser: keep a copy of a project the user opened or downloaded, so the start screen can list it.
+    #[cfg(target_arch = "wasm32")]
+    fn remember_web(&mut self, name: &str, text: &str) {
+        let name = name
+            .trim_end_matches(".avides")
+            .trim_end_matches(".acdx")
+            .trim_end_matches(".toml")
+            .trim();
+        let name = if name.is_empty() { "project" } else { name };
+        plat::web::local_set(&start::web_key(name), text);
+        self.start.note(start::Recent {
+            name: name.to_string(),
+            path: String::new(),
+        });
+    }
+
+    /// Carry out a choice made on the start screen. Anything that loads a project closes the screen
+    /// and lets the Quick tour (held back while it was up) appear.
+    fn start_action(&mut self, ctx: &egui::Context, a: start::Action, now: f64) {
+        use start::Action as A;
+        let mut close = true;
+        match a {
+            A::Continue => {}
+            A::New => self.new_blank(),
+            A::NewClass(c) => match library::instantiate(c, &Params::default()) {
+                Ok(p) => {
+                    self.path_text.clear();
+                    self.set_project(
+                        p,
+                        format!(
+                            "New {} project (starting values are placeholders, edit them).",
+                            c.label()
+                        ),
+                    );
+                }
+                Err(e) => self.status = format!("Could not create project: {e}"),
+            },
+            A::Open => {
+                // The screen stays up behind the dialog; loading the chosen file closes it (`close_start`).
+                self.project_open(ctx);
+                close = false;
+            }
+            A::Recent(r) => {
+                if r.path.is_empty() {
+                    #[cfg(target_arch = "wasm32")]
+                    match plat::web::local_get(&start::web_key(&r.name))
+                        .ok_or_else(|| "its saved copy is gone".to_string())
+                        .and_then(|t| Project::from_toml(&t).map_err(|e| e.to_string()))
+                    {
+                        Ok(p) => {
+                            self.path_text.clear();
+                            self.set_project(p, format!("Opened {}", r.name));
+                        }
+                        Err(e) => {
+                            self.status = format!("Could not open {}: {e}", r.name);
+                            self.start.forget(&r);
+                            close = false;
+                        }
+                    }
+                } else {
+                    self.load(PathBuf::from(&r.path));
+                    if self.status.starts_with("Could not load") {
+                        self.start.forget(&r);
+                        close = false;
+                    }
+                }
+            }
+            A::Example(text) => match Project::from_toml(text) {
+                Ok(p) => {
+                    self.path_text.clear();
+                    let name = p.name.clone();
+                    self.set_project(p, format!("Opened example: {name}"));
+                }
+                Err(e) => {
+                    self.status = format!("Could not open the example: {e}");
+                    close = false;
+                }
+            },
+            A::Tutorial(i) => {
+                let act = self.learn.begin(i);
+                self.learn_action(act, now);
+            }
+            A::Tour => {
+                self.start.deferred_tour = Some(0);
+            }
+        }
+        if close {
+            self.close_start();
+        }
+    }
+
+    /// Close the start screen; a Quick tour step held back while it was up comes back now.
+    fn close_start(&mut self) {
+        self.start.open = false;
+        if let Some(s) = self.start.deferred_tour.take() {
+            help::set_tour(&mut self.help, Some(s));
+        }
+    }
+
     fn learn_action(&mut self, a: tab_learn::Action, now: f64) {
         use tab_learn::Action;
         match a {
@@ -1274,6 +1388,7 @@ impl App {
                 self.inspector_open = true;
             }
             A::Guide => self.help.open = true,
+            A::StartScreen => self.start.open = true,
             A::Accessibility => self.access_open = true,
             A::Sync => self.sync.open = true,
             A::Airfoil => self.airfoil.open = true,
@@ -1520,6 +1635,10 @@ impl App {
                             }
                             if ui.button("Sync settings…").clicked() {
                                 self.sync.open = true;
+                                ui.close();
+                            }
+                            if ui.button("Start screen").on_hover_text("Recent projects, examples and tutorials").clicked() {
+                                self.start.open = true;
                                 ui.close();
                             }
                         },
@@ -1992,7 +2111,11 @@ impl eframe::App for App {
                     continue;
                 }
                 match Project::from_toml(&String::from_utf8_lossy(&bytes)) {
-                    Ok(p) => self.set_project(p, format!("Loaded {name}")),
+                    Ok(p) => {
+                        self.remember_web(&name, &String::from_utf8_lossy(&bytes));
+                        self.set_project(p, format!("Loaded {name}"));
+                        self.close_start();
+                    }
                     Err(e) => self.status = format!("Could not load {name}: {e}"),
                 }
             }
@@ -2157,6 +2280,12 @@ impl eframe::App for App {
             sync_ui::show(ctx, &mut self.sync, &|| cur.clone(), &self.inbox);
         }
         airfoil_ui::show(ctx, &mut self.airfoil);
+        // Hold the first-run tour back while the start screen is up.
+        if self.start.open {
+            if let Some(t) = help::take_tour(&mut self.help) {
+                self.start.deferred_tour = Some(t);
+            }
+        }
         help::show_guide(ctx, &mut self.help);
         let here = match self.tab {
             Tab::Overview => Some(tab_learn::Goto::Overview),
@@ -2472,6 +2601,10 @@ impl eframe::App for App {
             );
             self.project.aero_cfd = Some(polar);
             self.dirty = true;
+        }
+        // The start screen draws last, over everything, and is the only thing that reacts while up.
+        if let Some(a) = start::show(ctx, &mut self.start) {
+            self.start_action(ctx, a, now);
         }
     }
 }
