@@ -2642,6 +2642,15 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "builder.sweep",
+        title: "Variable sweep (swing wings)",
+        summary: "Give a wing named sweep states and see each one: geometry, stability and drag.",
+        effect: "Tick Variable sweep on a wing with at least two segments. The panels outboard of the pivot (after the fixed segments) swing rigidly about the quarter-chord point of the pivot station; the drawn segments are the reference, and each state sets an absolute quarter-chord sweep for the swinging panel, optionally with the Mach it flies at. Switch the Sweep state above the 3D view to see and analyse the wing in that state; the Sweep states card in Analysis compares span, aspect ratio, neutral point, static margin about the fixed CG, and CD0 and K1 at each state's Mach. Use the schedule in the sizing writes the active state's buildup as the sizing's CD0 and K1 and adds the other states' extra drag to the constraints that fly in them (nearest Mach; take-off and landing use the most forward state).",
+        pitfalls: "The swing blends at the pivot like a wing glove, so the area changes by a few percent between states. Wing weight, the pivot mechanism and trim drag are not modelled, nor is the CG shift with sweep (the table holds the CG fixed). Extra drag is the zero-lift difference plus the induced-drag difference at the constraint's CL, with no Mach-dependent wave drag beyond the buildup's.",
+        related: &["builder.segments", "builder.sizing", "builder.stability"],
+        ..E
+    },
+    Topic {
         key: "builder.view",
         title: "The 3D view and three-view",
         summary: "Drag to orbit, scroll to zoom, click a part to select it.",
