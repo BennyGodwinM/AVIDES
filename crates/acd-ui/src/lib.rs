@@ -2291,7 +2291,12 @@ impl App {
         let p = theme::pal(ctx);
         let frame = egui::Frame::NONE
             .fill(p.card)
-            .inner_margin(egui::Margin::symmetric(12, 0))
+            .inner_margin(egui::Margin {
+                left: 12,
+                right: 20,
+                top: 0,
+                bottom: 0,
+            })
             .stroke(Stroke::new(1.0_f32, p.border));
         let mut go = false;
         egui::TopBottomPanel::bottom("next-step")
@@ -2299,12 +2304,14 @@ impl App {
             .show_separator_line(false)
             .frame(frame)
             .show(ctx, |ui| {
-                ui.horizontal_centered(|ui| {
-                    ui.add(egui::Label::new(RichText::new(&msg).color(p.dim)).truncate());
-                    ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                        if controls::button(ui, label, controls::Kind::Primary).clicked() {
-                            go = true;
-                        }
+                // Button first (right-aligned), then the message in what is left, so a long message
+                // is cut short instead of pushing the button off the window.
+                ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                    if controls::button(ui, label, controls::Kind::Primary).clicked() {
+                        go = true;
+                    }
+                    ui.with_layout(egui::Layout::left_to_right(Align::Center), |ui| {
+                        ui.add(egui::Label::new(RichText::new(&msg).color(p.dim)).truncate());
                     });
                 });
             });
