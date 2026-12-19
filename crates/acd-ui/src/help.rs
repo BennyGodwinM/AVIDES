@@ -169,8 +169,6 @@ pub fn show_guide(ctx: &egui::Context, state: &mut State) {
     if let Some(key) = ctx.data_mut(|d| d.remove_temp::<String>(request_id())) {
         open(state, &key);
     }
-    show_tour(ctx, state);
-
     let t = ctx.animate_bool_with_time(egui::Id::new("acd_guide_fade"), state.open, FADE);
     if t <= 0.0 {
         return;
@@ -421,7 +419,9 @@ fn detail_ui(ui: &mut egui::Ui, t: &Topic) -> Option<String> {
     goto
 }
 
-fn show_tour(ctx: &egui::Context, state: &mut State) {
+/// The first-run tour, as a panel above the status bar. Call after the status panel and before the
+/// side and central panels so the content area shrinks to make room.
+pub fn show_tour(ctx: &egui::Context, state: &mut State) {
     let Some(step) = state.tour else {
         // Keep the fade-out finishing quietly.
         ctx.animate_bool_with_time(egui::Id::new("acd_tour_fade"), false, FADE);
@@ -433,16 +433,25 @@ fn show_tour(ctx: &egui::Context, state: &mut State) {
     let mut next = None;
     let mut close = false;
     let mut learn: Option<&str> = None;
-    let frame = egui::Frame::window(&ctx.style()).multiply_with_opacity(t);
-    egui::Window::new("Quick tour")
-        .id(egui::Id::new("acd_tour_window"))
+    let compact = crate::touch::compact(ctx);
+    let text = if compact {
+        s.compact_text.unwrap_or(s.text)
+    } else {
+        s.text
+    };
+    let p = crate::theme::pal(ctx);
+    let frame = egui::Frame::NONE
+        .fill(p.panel)
+        .stroke(egui::Stroke::new(1.0_f32, p.border))
+        .inner_margin(egui::Margin::symmetric(16, 10));
+    // A bottom panel (not a floating window) so the page shrinks above it instead of being covered.
+    egui::TopBottomPanel::bottom("acd_tour_panel")
         .frame(frame)
-        .anchor(egui::Align2::CENTER_BOTTOM, [0.0, -40.0])
-        .collapsible(false)
         .resizable(false)
-        .fixed_size([420.0_f32.min(ctx.content_rect().width() - 24.0), 0.0])
+        .show_separator_line(false)
         .show(ctx, |ui| {
             ui.set_opacity(t);
+            ui.set_max_width(760.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new(s.title).heading());
             });
@@ -452,7 +461,7 @@ fn show_tour(ctx: &egui::Context, state: &mut State) {
                     .small(),
             );
             ui.add_space(4.0);
-            ui.add(egui::Label::new(s.text).wrap());
+            ui.add(egui::Label::new(text).wrap());
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 if ui.small_button("Learn more").clicked() {

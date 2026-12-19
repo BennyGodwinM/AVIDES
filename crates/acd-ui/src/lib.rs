@@ -1745,6 +1745,7 @@ impl App {
                     });
                 });
             });
+        help::show_tour(ctx, &mut self.help);
     }
 
     /// Thin indeterminate bar along the top of the tab strip while a slow solve runs.
