@@ -1,7 +1,14 @@
-Blended wing body transport (layout example)  (solved in 9.8 ms on 4 threads)
+Blended wing body transport (layout example)  (solved in 7.1 ms on 4 threads)
   objective      minimum takeoff weight = 65703.6 kg
   W/S            4060.9 N/m²
   T/W            0.253
   wing area      158.7 m²
   active         Takeoff 2200 m
-  buildup        payload 20000.0 kg | fuel 12626.3 kg | wing 1868.2 kg | engine -565.3 kg | other 31774.4 kg
+  buildup        payload 20000.0 kg | fuel 12626.3 kg | wing 7140.0 kg | engine 3018.5 kg | other 22918.7 kg
+
+Payload-range (Breguet cruise at 10.7 km, 237 m/s; tank capacity is a placeholder, set [performance] tank_capacity)
+  A: max payload   range     5555 km  payload   20000 kg  fuel   12626 kg  takeoff    65704 kg
+  B: max fuel      range     7880 km  payload   16212 kg  fuel   16414 kg  takeoff    65704 kg
+  C: ferry         range    10942 km  payload       0 kg  fuel   16414 kg  takeoff    49491 kg
+
+Ps map at 65704 kg, n = 1.0: peak 28 m/s at M 0.62, 0.0 km; Ps >= 0 up to 11.2 km (mapped)

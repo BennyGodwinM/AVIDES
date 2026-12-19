@@ -1,4 +1,4 @@
-Uncertainty analysis: seeded Monte Carlo and Latin hypercube over the project's [uncertainty] inputs, feasibility of a fixed design and the robust design point
+Uncertainty analysis: seeded Monte Carlo / Latin hypercube over the project's `[uncertainty]` inputs, feasibility of a fixed design and the robust design point
 
 Usage: acd uncertainty [OPTIONS] <PROJECT>
 

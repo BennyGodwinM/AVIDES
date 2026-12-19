@@ -14,3 +14,52 @@ Lightweight fighter (example): baseline takeoff mass = 9760 lb, inputs varied -1
  12  Takeoff 1500 ft: rotation time                  3.000 s       -1.6%      +1.7%    +0.167   +0.252
  13  K1 induced drag                                   0.120       -1.2%      +1.2%    +0.120   +0.354
  14  Cruise back: SFC                              0.900 1/h       -1.1%      +1.1%    +0.110   +0.361
+ 15  Cruise back: range                           1519029 ft       -1.1%      +1.1%    +0.110   +0.361
+ 16  Cruise out: range                            1519029 ft       -1.1%      +1.1%    +0.109   +0.358
+ 17  Cruise out: SFC                               0.900 1/h       -1.1%      +1.1%    +0.109   +0.358
+ 18  Cruise back: altitude                          35000 ft       +0.8%      -0.6%    -0.071   -0.197
+ 19  Cruise out: altitude                           35000 ft       +0.7%      -0.5%    -0.059   -0.158
+ 20  Loiter: endurance                                1200 s       -0.6%      +0.6%    +0.058   +0.197
+ 21  Loiter: SFC                                   0.800 1/h       -0.6%      +0.6%    +0.058   +0.197
+ 22  Cruise out: Mach                                  0.850       +0.5%      -0.1%    -0.027   -0.131
+ 23  Cruise back: Mach                                 0.850       +0.3%      +0.0%    -0.013   -0.085
+ 24  Stall 110 kt: stall speed                      110.0 kt       +0.2%      +0.0%    -0.012   -0.097
+ 25  Takeoff 1500 ft: rolling friction                0.0400       -0.1%      +0.1%    +0.006   +0.006
+ 26  takeoff CD0 increment                            0.0120       -0.0%      +0.0%    +0.001   +0.001
+ 27  CLmax clean                                       1.600       +0.0%      +0.0%    -0.000   -0.000
+ 28  CLmax landing                                     2.400       +0.0%      +0.0%    +0.000   +0.000
+ 29  Landing 2500 ft: weight fraction beta             0.700       +0.0%      +0.0%    +0.000   +0.000
+ 30  Landing 2500 ft: braking friction                 0.400       +0.0%      +0.0%    +0.000   +0.000
+ 31  Landing 2500 ft: deceleration (g)                 0.400       +0.0%      +0.0%    +0.000   +0.000
+ 32  Landing 2500 ft: landing roll                   2500 ft       +0.0%      +0.0%    +0.000   +0.000
+ 33  Landing 2500 ft: free-roll time                 3.000 s       +0.0%      +0.0%    +0.000   +0.000
+ 34  Landing 2500 ft: throttle factor                  1.000       +0.0%      +0.0%    +0.000   +0.000
+ 35  Landing 2500 ft: touchdown / stall speed          1.150       +0.0%      +0.0%    +0.000   +0.000
+ 36  Stall 110 kt: weight fraction beta                0.800       +0.0%      +0.0%    +0.000   +0.000
+ 37  Stall 110 kt: throttle factor                     1.000       +0.0%      +0.0%    +0.000   +0.000
+ 38  Supercruise-ish Mach 1.2 at 30k: altitud       30000 ft       +0.0%      +0.0%    +0.000   +0.000
+ 39  Supercruise-ish Mach 1.2 at 30k: weight           0.850       +0.0%      +0.0%    +0.000   +0.000
+ 40  Supercruise-ish Mach 1.2 at 30k: extra d         0.0040       +0.0%      +0.0%    +0.000   +0.000
+ 41  Supercruise-ish Mach 1.2 at 30k: Mach             1.200       +0.0%      +0.0%    +0.000   +0.000
+ 42  Supercruise-ish Mach 1.2 at 30k: throttl          1.000       +0.0%      +0.0%    +0.000   +0.000
+ 43  Sustained 4g turn M0.9 at 15k: altitude        15000 ft       +0.0%      +0.0%    +0.000   +0.000
+ 44  Sustained 4g turn M0.9 at 15k: weight fr          0.850       +0.0%      +0.0%    +0.000   +0.000
+ 45  Sustained 4g turn M0.9 at 15k: extra dra         0.0040       +0.0%      +0.0%    +0.000   +0.000
+ 46  Sustained 4g turn M0.9 at 15k: Mach               0.900       +0.0%      +0.0%    +0.000   +0.000
+ 47  Sustained 4g turn M0.9 at 15k: load fact          4.000       +0.0%      +0.0%    +0.000   +0.000
+ 48  Sustained 4g turn M0.9 at 15k: throttle           1.000       +0.0%      +0.0%    +0.000   +0.000
+ 49  Ps 500 ft/s M0.9 at 15k: altitude              15000 ft       +0.0%      +0.0%    +0.000   +0.000
+ 50  Ps 500 ft/s M0.9 at 15k: weight fraction          0.850       +0.0%      +0.0%    +0.000   +0.000
+ 51  Ps 500 ft/s M0.9 at 15k: Mach                     0.900       +0.0%      +0.0%    +0.000   +0.000
+ 52  Ps 500 ft/s M0.9 at 15k: load factor              1.000       +0.0%      +0.0%    +0.000   +0.000
+ 53  Ps 500 ft/s M0.9 at 15k: excess power Ps       296.2 kt       +0.0%      +0.0%    +0.000   +0.000
+ 54  Ps 500 ft/s M0.9 at 15k: throttle factor          1.000       +0.0%      +0.0%    +0.000   +0.000
+ 55  Service ceiling 50k: altitude                  50000 ft       +0.0%      +0.0%    +0.000   +0.000
+ 56  Service ceiling 50k: weight fraction bet          0.700       +0.0%      +0.0%    +0.000   +0.000
+ 57  Service ceiling 50k: Mach                         0.900       +0.0%      +0.0%    +0.000   +0.000
+ 58  Service ceiling 50k: rate of climb             0.987 kt       +0.0%      +0.0%    +0.000   +0.000
+ 59  Service ceiling 50k: throttle factor              1.000       +0.0%      +0.0%    +0.000   +0.000
+ 60  fuel reserve factor                               1.060         n/a      +4.4%    +0.450   +1.429
+ 61  Start, taxi, takeoff: weight fraction             0.970      +29.6%        n/a    -2.461   -6.559
+ 62  Climb: weight fraction                            0.985      +29.6%        n/a    -2.461   -6.559
+ 63  Descent, landing: weight fraction                 0.995      +28.0%        n/a    -2.341   -6.325

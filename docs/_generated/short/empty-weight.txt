@@ -1,4 +1,4 @@
-Lightweight fighter (example): OpenMDAO 3.45.2, SLSQP, status OPTIMAL
+Lightweight fighter (example): OpenMDAO 3.46.0, SLSQP, status OPTIMAL
   model          mattingly method, conventional layout, simple weights
   objective      empty_weight = 4111.8 lb
   W/S            67.5 psf
@@ -6,8 +6,9 @@ Lightweight fighter (example): OpenMDAO 3.45.2, SLSQP, status OPTIMAL
   wing area      144.8 ft²
   buildup        payload 3968.3 lb | fuel 1693.3 lb | wing 948.9 lb | engine 1012.8 lb | other 2150.1 lb
   active         Takeoff 1500 ft (λ=936.9)
-  KKT            stationarity 6.84e-10, max violation 2.93e-13
+  KKT            stationarity 6.84e-10, max violation 2.92e-13
   derivatives    max rel. error 3.0e-10 over 8 pairs (ok)
   top drivers    Climb: fraction e=-2.289; Start, taxi, takeoff: fraction e=-2.289; Descent, landing: fraction e=-2.184; propulsion.throttle_ratio e=-1.770; Takeoff 1500 ft: beta e=+1.076
-  vs Rust        objective -0.1419% vs Rust, W/S differs 5.341%
-  time           241 ms
+  vs Rust        objective 0.1419% higher (worse) than Rust, W/S differs 5.341%
+  time           242 ms
+engine         OpenMDAO (Python)

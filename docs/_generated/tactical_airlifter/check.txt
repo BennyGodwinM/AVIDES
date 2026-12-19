@@ -1,1 +1,1 @@
-ok: 'Tactical airlifter (example)' with 6 constraints and 5 mission segments
+ok: 'Tactical airlifter (example)' with 10 constraints and 5 mission segments

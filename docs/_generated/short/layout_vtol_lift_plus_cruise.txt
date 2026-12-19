@@ -1,7 +1,14 @@
-VTOL lift + cruise (layout example)  (solved in 0.8 ms on 4 threads)
+VTOL lift + cruise (layout example)  (solved in 0.7 ms on 4 threads)
   objective      minimum takeoff weight = 11859.5 lb
   W/S            36.1 psf
   P/W (W/N)      20.747
   wing area      328.4 ft²
   active         Climb 1500 ft/min at 5k
   buildup        payload 2645.5 lb | fuel 1671.0 lb | wing 1681.6 lb | engine 820.2 lb | other 3320.6 lb
+
+Payload-range (Breguet cruise at 3.0 km, 77 m/s; tank capacity is a placeholder, set [performance] tank_capacity)
+  A: max payload   range      555 km  payload    1200 kg  fuel     758 kg  takeoff     5379 kg
+  B: max fuel      range      801 km  payload     973 kg  fuel     985 kg  takeoff     5379 kg
+  C: ferry         range      975 km  payload       0 kg  fuel     985 kg  takeoff     4407 kg
+
+Ps map at 5379 kg, n = 1.0: peak 12 m/s at M 0.14, 0.0 km; Ps >= 0 up to 6.2 km (mapped)
