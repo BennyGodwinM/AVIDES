@@ -1409,11 +1409,11 @@ fn area_card(ui: &mut egui::Ui, d: &Design) {
         ui.label(RichText::new("Not applied (design Mach below 0.95). Turn it on in the Area rule stage to see the distribution.").weak());
         return;
     };
-    use egui_plot::{Legend, Line, Plot, PlotPoints};
+    use egui_plot::{Legend, Line, PlotPoints};
     let pts =
         |y: &Vec<f64>| -> PlotPoints<'_> { a.x.iter().zip(y).map(|(x, y)| [*x, *y]).collect() };
     theme::plot_scope(ui, |ui| {
-        Plot::new("oml-area")
+        crate::theme::gplot("oml-area")
             .height(150.0)
             .legend(Legend::default())
             .x_axis_label("x (m)")

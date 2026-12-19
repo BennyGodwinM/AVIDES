@@ -7,7 +7,7 @@ use acd_core::pareto::{self, FrontPoint, Metric, ParetoResult, WeightedPoint};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::{Project, Solution};
 use eframe::egui::{self, Color32, RichText};
-use egui_plot::{Legend, Line, MarkerShape, Plot, PlotPoints, Points};
+use egui_plot::{Legend, Line, MarkerShape, PlotPoints, Points};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -407,7 +407,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         if k == 2 {
             line.sort_by(|a, b| a[0].total_cmp(&b[0]));
         }
-        let resp = crate::touch::plot_nav(Plot::new("pareto_plot"), ui.ctx(), false)
+        let resp = crate::touch::plot_nav(crate::theme::gplot("pareto_plot"), ui.ctx(), false)
             .legend(Legend::default().position(egui_plot::Corner::RightTop))
             .x_axis_label(format!("{} ({xu})", c.result.objectives[xi].label()))
             .y_axis_label(format!("{} ({yu})", c.result.objectives[yi].label()))
