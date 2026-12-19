@@ -1,1 +1,1 @@
-Fix BEMT hub-loss factor (uses hub radius per Ning 2014), a panic in the uncertainty tornado ends on an empty sample, a NaN panic in the propeller polar blend, and a busy loop in the live MDO monitor after the worker closes stderr.
+Fix a panic in the uncertainty tornado ends on an empty sample, a NaN panic in the propeller polar blend, and a busy loop in the live MDO monitor after the worker closes stderr.

@@ -93,7 +93,7 @@ fn prandtl(b: f64, r: f64, rt: f64, rh: f64, phi: f64) -> f64 {
     let ft = b / 2.0 * (rt - r) / (r * s);
     let mut f = 2.0 / PI * (-ft).exp().clamp(0.0, 1.0).acos();
     if rh > 0.0 {
-        let fh = b / 2.0 * (r - rh) / (rh * s);
+        let fh = b / 2.0 * (r - rh) / (r * s);
         f *= 2.0 / PI * (-fh).exp().clamp(0.0, 1.0).acos();
     }
     f.max(1e-3)
