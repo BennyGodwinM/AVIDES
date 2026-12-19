@@ -1490,7 +1490,7 @@ fn constraint_form(ui: &mut Ui, cx: &Cx, pfx: &str, c: &mut Constraint) -> bool 
                 cx,
                 &ps_("cdr"),
                 &mut c.cdr,
-                spec(U::None, Rule::NonNeg).typ(0.0, 0.05),
+                spec(U::None, Rule::Range(-0.2, 0.2)).typ(0.0, 0.05),
             )
         });
     });

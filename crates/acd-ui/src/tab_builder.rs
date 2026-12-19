@@ -25,6 +25,8 @@ struct Built {
     spec: Option<acd_core::aero_buildup::AeroBuildupSpec>,
     /// Lift slope per radian, pitch stiffness per radian and sideslip derivatives per radian at the reference CG.
     derivs: Option<Derivs>,
+    /// One row per sweep state when a wing swings (empty otherwise).
+    sweep_rows: Vec<config::SweepRow>,
 }
 
 #[derive(Clone, Copy)]
@@ -42,6 +44,8 @@ pub struct Output {
     pub configuration: Option<Option<toml::Value>>,
     /// `Some(new)` when the user applied or removed the built drag in the sizing.
     pub aero_buildup: Option<Option<acd_core::aero_buildup::AeroBuildupSpec>>,
+    /// Drag to add to (or, negative, take off) sizing constraints, by name: the sweep schedule.
+    pub constraint_cdr: Option<Vec<(String, f64)>>,
 }
 
 pub struct State {
@@ -114,7 +118,13 @@ impl State {
         };
         let x_cg = sum.x_ac_ref - 0.25 * sum.mac_ref + self.cg_frac * sum.mac_ref;
         let derivs = config::derivatives(&af, x_cg);
+        let sweep_rows = if cfg.sweep_states() > 1 {
+            config::sweep_table(cfg, x_cg, self.mach, self.alt_m)
+        } else {
+            vec![]
+        };
         self.built = Some(Built {
+            sweep_rows,
             af,
             sum,
             issues,
@@ -130,6 +140,55 @@ impl State {
             }),
         });
     }
+}
+
+/// The sweep state (row index) a sizing constraint flies in: the state whose Mach is nearest the
+/// constraint's flight Mach; conditions without one (take-off, landing, stall) use the most
+/// forward-swept state.
+fn state_of(c: &acd_core::constraints::Constraint, rows: &[config::SweepRow]) -> usize {
+    let key = |r: &config::SweepRow| r.sweep_deg.unwrap_or(0.0);
+    match c.flight_condition() {
+        Some((m, _)) => (0..rows.len())
+            .min_by(|&a, &b| {
+                (rows[a].mach - m)
+                    .abs()
+                    .total_cmp(&(rows[b].mach - m).abs())
+            })
+            .unwrap_or(0),
+        None => (0..rows.len())
+            .min_by(|&a, &b| key(&rows[a]).total_cmp(&key(&rows[b])))
+            .unwrap_or(0),
+    }
+}
+
+/// Drag each enabled constraint gets from the sweep schedule relative to the `reference` state
+/// (the one in the project's `[aero_buildup]`): the zero-lift difference plus the induced-drag
+/// difference at the constraint's own CL (`beta * ws / q`; zero-lift only when it has no flight
+/// condition). `ws` is the takeoff wing loading in N/m2.
+fn schedule_cdr(
+    rows: &[config::SweepRow],
+    reference: usize,
+    constraints: &[acd_core::constraints::Constraint],
+    ws: f64,
+) -> Vec<(String, f64, usize)> {
+    let Some(r) = rows.get(reference) else {
+        return vec![];
+    };
+    let (Some(r0), Some(rk)) = (r.cd0, r.k1) else {
+        return vec![];
+    };
+    constraints
+        .iter()
+        .filter(|c| c.enabled)
+        .filter_map(|c| {
+            let j = state_of(c, rows);
+            let (cd0, k1) = (rows[j].cd0?, rows[j].k1?);
+            let cl = c
+                .flight_condition()
+                .map_or(0.0, |(_, q)| c.beta * ws / q.max(1.0));
+            Some((c.name.clone(), (cd0 - r0) + (k1 - rk) * cl * cl, j))
+        })
+        .collect()
 }
 
 /// Draw the tab. `Output::configuration` is `Some(new_table)` when the user changed the components
@@ -214,6 +273,13 @@ fn empty_state(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> bool {
                     st.cfg = Some(config::starter());
                     made = true;
                 }
+                if controls::button(ui, "Start from a swing-wing jet", Kind::Secondary)
+                    .on_hover_text("A variable-sweep jet with take-off, cruise and dash sweep states")
+                    .clicked()
+                {
+                    st.cfg = Some(config::swing_starter());
+                    made = true;
+                }
                 if controls::button(ui, "Start empty", Kind::Secondary).clicked() {
                     st.cfg = Some(Configuration {
                         name: ctx.project.name.clone(),
@@ -274,7 +340,7 @@ fn main(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx, remove: &mut bool, out: &m
                 egui::ScrollArea::vertical()
                     .id_salt("builder_center")
                     .auto_shrink([false, false])
-                    .show(ui, |ui| center(st, ui, ctx));
+                    .show(ui, |ui| edited |= center(st, ui, ctx));
             },
         );
         ui.separator();
@@ -426,8 +492,35 @@ fn component_list(st: &mut State, ui: &mut egui::Ui, remove: &mut bool) -> bool 
 // Centre: 3D and three-view
 // ---------------------------------------------------------------------------------------------
 
-fn center(st: &mut State, ui: &mut egui::Ui, _ctx: &Ctx) {
-    let Some(b) = &st.built else { return };
+/// Returns true when the sweep state was switched (the configuration changed).
+fn center(st: &mut State, ui: &mut egui::Ui, _ctx: &Ctx) -> bool {
+    let mut switched = false;
+    if let Some(cfg) = &mut st.cfg {
+        let n = cfg.sweep_states();
+        if n > 0 {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Sweep state").small().weak());
+                for i in 0..n {
+                    let name = cfg.sweep_state_name(i).unwrap_or_default();
+                    if ui
+                        .selectable_label(cfg.sweep_state == i, name)
+                        .on_hover_text("Shows and analyses the wing swung to this state")
+                        .clicked()
+                        && cfg.sweep_state != i
+                    {
+                        cfg.sweep_state = i;
+                        switched = true;
+                    }
+                }
+                help::tip(ui, "builder.sweep");
+            });
+            ui.add_space(2.0);
+        }
+    }
+    if switched {
+        st.rebuild();
+    }
+    let Some(b) = &st.built else { return switched };
     ui.horizontal_wrapped(|ui| {
         let mut l = st.layout;
         controls::segmented(ui, &mut l, &["3D and 3-view", "3D", "3-view"]);
@@ -484,6 +577,7 @@ fn center(st: &mut State, ui: &mut egui::Ui, _ctx: &Ctx) {
             h,
         );
     }
+    switched
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -726,6 +820,94 @@ fn wing_editor(
         s.twist_deg = last.twist_deg;
         w.segments.push(s);
         edited = true;
+    }
+    edited |= swing_editor(ui, w);
+    edited
+}
+
+/// The variable-sweep section: pivot after segment N and the named sweep states.
+fn swing_editor(ui: &mut egui::Ui, w: &mut config::WingSpec) -> bool {
+    let mut edited = false;
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        let mut on = w.swing.is_some();
+        let can = w.symmetric && w.role != acd_oml::SurfaceRole::VerticalTail && w.segments.len() > 1;
+        if ui
+            .add_enabled(can || on, egui::Checkbox::new(&mut on, "Variable sweep"))
+            .on_hover_text("Swing wing: the panels outboard of the pivot rotate between named sweep states. Needs at least two segments; the pivot sits at a segment boundary")
+            .on_disabled_hover_text("Add a segment first, on a mirrored wing")
+            .changed()
+        {
+            w.swing = if on { Some(w.default_swing()) } else { None };
+            edited = true;
+        }
+        help::tip(ui, "builder.sweep");
+    });
+    let n_seg = w.segments.len();
+    let drawn = w.drawn_swing_sweep();
+    if let Some(sw) = &mut w.swing {
+        let mut fixed = sw.fixed_segments as f64;
+        if row(
+            ui,
+            "Fixed segments",
+            &mut fixed,
+            1.0,
+            "",
+            1.0,
+            (n_seg - 1).max(1) as f64,
+        ) {
+            sw.fixed_segments = (fixed.round() as usize).clamp(1, n_seg.saturating_sub(1).max(1));
+            edited = true;
+        }
+        if let Some(d) = drawn {
+            ui.label(
+                RichText::new(format!(
+                    "The drawn segments are the reference: the swinging panel is at {d:.1}° c/4 there. Each state sets an absolute c/4 sweep."
+                ))
+                .small()
+                .weak(),
+            );
+        }
+        let mut remove = None;
+        let n = sw.states.len();
+        for (i, st) in sw.states.iter_mut().enumerate() {
+            egui::CollapsingHeader::new(st.name.clone())
+                .id_salt(("builder-sweep-state", i, n))
+                .default_open(true)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Name");
+                        edited |= ui.text_edit_singleline(&mut st.name).changed();
+                    });
+                    edited |= row(ui, "Sweep (c/4)", &mut st.sweep_deg, 1.0, "deg", 0.0, 85.0);
+                    let mut m = st.mach.unwrap_or(0.3);
+                    let mut has = st.mach.is_some();
+                    if ui.checkbox(&mut has, "Mach for the drag").changed() {
+                        st.mach = has.then_some(m);
+                        edited = true;
+                    }
+                    if has && row(ui, "Mach", &mut m, 1.0, "", 0.05, 4.0) {
+                        st.mach = Some(m);
+                        edited = true;
+                    }
+                    if n > 1 && ui.small_button("Remove this state").clicked() {
+                        remove = Some(i);
+                    }
+                });
+        }
+        if let Some(i) = remove {
+            sw.states.remove(i);
+            edited = true;
+        }
+        if ui.button("Add sweep state").clicked() {
+            let last = sw.states.last().map_or(30.0, |s| s.sweep_deg);
+            sw.states.push(config::SweepState {
+                name: format!("State {}", sw.states.len() + 1),
+                sweep_deg: (last + 10.0).min(75.0),
+                mach: None,
+            });
+            edited = true;
+        }
     }
     edited
 }
@@ -991,6 +1173,124 @@ fn analysis(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx, out: &mut Output) -> b
             });
         }
     });
+    // Sweep states of a variable-sweep wing, and the schedule in the sizing.
+    if b.sweep_rows.len() > 1 {
+        ui.add_space(8.0);
+        theme::card(ui, "Sweep states", |ui| {
+            ui.label(
+                RichText::new(format!(
+                    "Neutral point and margin are about the fixed CG of the {} state. Drag is at each state's own Mach.",
+                    st.cfg
+                        .as_ref()
+                        .and_then(|c| c.sweep_state_name(c.sweep_state))
+                        .unwrap_or_default()
+                ))
+                .small()
+                .weak(),
+            );
+            let n = b.sweep_rows.len();
+            egui::Grid::new("builder-sweep-table")
+                .num_columns(n + 1)
+                .spacing([12.0, 3.0])
+                .show(ui, |ui| {
+                    ui.label("");
+                    for r in &b.sweep_rows {
+                        ui.label(RichText::new(&r.name).small().color(p.dim));
+                    }
+                    ui.end_row();
+                    let line =
+                        |ui: &mut egui::Ui,
+                         label: String,
+                         f: &dyn Fn(&config::SweepRow) -> String| {
+                            ui.label(RichText::new(label).small().color(p.dim));
+                            for r in &b.sweep_rows {
+                                ui.label(f(r));
+                            }
+                            ui.end_row();
+                        };
+                    line(ui, "Sweep".into(), &|r| {
+                        r.sweep_deg.map_or("-".into(), |v| format!("{v:.0}°"))
+                    });
+                    line(ui, format!("Span {lu}"), &|r| format!("{:.2}", r.span * lk));
+                    line(ui, "Aspect ratio".into(), &|r| {
+                        format!("{:.2}", r.aspect_ratio)
+                    });
+                    line(ui, "Mach".into(), &|r| format!("{:.2}", r.mach));
+                    line(ui, format!("Neutral pt {lu}"), &|r| {
+                        r.x_np.map_or("-".into(), |v| format!("{:.2}", v * lk))
+                    });
+                    line(ui, "Static margin".into(), &|r| {
+                        r.static_margin
+                            .map_or("-".into(), |v| format!("{:.1} %", v * 100.0))
+                    });
+                    line(ui, "CD0".into(), &|r| {
+                        r.cd0.map_or("-".into(), |v| format!("{v:.4}"))
+                    });
+                    line(ui, "K1".into(), &|r| {
+                        r.k1.map_or("-".into(), |v| format!("{v:.3}"))
+                    });
+                });
+        });
+        if let (Some(cfg), Some(sol)) = (&st.cfg, ctx.solution) {
+            if let Some(d) = &sol.design {
+                let reference = cfg.sweep_state.min(b.sweep_rows.len() - 1);
+                let plan = schedule_cdr(&b.sweep_rows, reference, &ctx.project.constraints, d.ws);
+                ui.add_space(8.0);
+                theme::card(ui, "Sweep schedule in the sizing", |ui| {
+                    ui.label(
+                        RichText::new(format!(
+                            "Each constraint flies the state whose Mach is nearest (take-off and landing use the most forward state). The {} state's buildup is the sizing's CD0 and K1; the other states add their difference as extra drag on their constraints.",
+                            b.sweep_rows[reference].name
+                        ))
+                        .small(),
+                    );
+                    egui::Grid::new("builder-sweep-plan")
+                        .num_columns(3)
+                        .spacing([10.0, 3.0])
+                        .show(ui, |ui| {
+                            for h in ["Constraint", "State", "Extra drag"] {
+                                ui.label(RichText::new(h).small().color(p.dim));
+                            }
+                            ui.end_row();
+                            for (name, cdr, j) in &plan {
+                                ui.label(name);
+                                ui.label(&b.sweep_rows[*j].name);
+                                ui.label(format!("{cdr:+.4}"));
+                                ui.end_row();
+                            }
+                        });
+                    ui.add_space(4.0);
+                    ui.horizontal_wrapped(|ui| {
+                        if controls::button(ui, "Use the schedule in the sizing", Kind::Primary)
+                            .on_hover_text("Writes [aero_buildup] from the active state and adds the other states' drag to their constraints; the design re-solves")
+                            .clicked()
+                        {
+                            if let (Some(spec), Some(cfg)) = (&b.spec, st.cfg.as_mut()) {
+                                let old = std::mem::take(&mut cfg.sweep_cdr);
+                                let mut deltas: Vec<(String, f64)> = vec![];
+                                for (n, cdr, _) in &plan {
+                                    let prev = old.get(n).copied().unwrap_or(0.0);
+                                    if (cdr - prev).abs() > 1e-12 {
+                                        deltas.push((n.clone(), cdr - prev));
+                                    }
+                                    cfg.sweep_cdr.insert(n.clone(), *cdr);
+                                }
+                                for (n, prev) in &old {
+                                    if !plan.iter().any(|p| &p.0 == n) {
+                                        deltas.push((n.clone(), -prev));
+                                    }
+                                }
+                                out.aero_buildup = Some(Some(spec.clone()));
+                                out.constraint_cdr = Some(deltas);
+                                changed = true;
+                            }
+                        }
+                        help::tip(ui, "builder.sweep");
+                    });
+                });
+            }
+        }
+    }
     // Hand the built drag to the sizing.
     if let Some(spec) = &b.spec {
         ui.add_space(8.0);
@@ -1019,6 +1319,17 @@ fn analysis(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx, out: &mut Output) -> b
                     && controls::button(ui, "Stop using it", Kind::Secondary).clicked()
                 {
                     out.aero_buildup = Some(None);
+                    if let Some(cfg) = st.cfg.as_mut() {
+                        if !cfg.sweep_cdr.is_empty() {
+                            out.constraint_cdr = Some(
+                                std::mem::take(&mut cfg.sweep_cdr)
+                                    .into_iter()
+                                    .map(|(n, v)| (n, -v))
+                                    .collect(),
+                            );
+                            changed = true;
+                        }
+                    }
                 }
                 help::tip(ui, "builder.sizing");
             });
@@ -1147,5 +1458,43 @@ mod tests {
             sized.design.as_ref().unwrap().sized.w0,
         );
         assert!((a - b).abs() > 1e-6 * a, "weights equal: {a} {b}");
+    }
+
+    #[test]
+    fn the_sweep_schedule_adds_drag_to_the_constraints_of_other_states() {
+        let text = include_str!("../../../examples/fighter.toml");
+        let p = acd_core::Project::from_toml(text).unwrap();
+        let sol = acd_core::solve(&p);
+        let ws = sol.design.as_ref().unwrap().ws;
+        let mut st = State {
+            cfg: Some(config::swing_starter()),
+            ..Default::default()
+        };
+        st.rebuild();
+        let rows = &st.built.as_ref().unwrap().sweep_rows;
+        assert_eq!(rows.len(), 3);
+        // Reference = the cruise state (index 1): its own constraints get nothing extra.
+        let plan = schedule_cdr(rows, 1, &p.constraints, ws);
+        assert!(!plan.is_empty());
+        for (name, cdr, j) in &plan {
+            if *j == 1 {
+                assert!(cdr.abs() < 1e-12, "{name}");
+            }
+            assert!(cdr.is_finite());
+        }
+        // Constraints with no flight Mach (take-off, landing) use the most forward state.
+        let fwd = rows
+            .iter()
+            .enumerate()
+            .min_by(|a, b| a.1.sweep_deg.partial_cmp(&b.1.sweep_deg).unwrap())
+            .unwrap()
+            .0;
+        for c in p.constraints.iter().filter(|c| c.enabled) {
+            if c.flight_condition().is_none() {
+                assert_eq!(state_of(c, rows), fwd, "{}", c.name);
+            }
+        }
+        // A state with a different Mach gets a different state than cruise somewhere.
+        assert!(plan.iter().any(|(_, _, j)| *j != 1));
     }
 }

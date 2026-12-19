@@ -83,8 +83,34 @@ impl WingSegment {
     }
 }
 
+/// One flight state of a variable-sweep (swing) wing.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SweepState {
+    pub name: String,
+    /// Quarter-chord sweep of the swinging panel in this state, deg.
+    pub sweep_deg: f64,
+    /// Flight Mach number of the state, for the drag buildup. `None` uses the analysis Mach.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mach: Option<f64>,
+}
+
+/// Variable sweep: every panel outboard of the first `fixed_segments` panels swings rigidly about
+/// the quarter-chord point of the pivot station. The drawn segments are the reference geometry and
+/// each state names an absolute quarter-chord sweep for the first swinging panel, so the swing
+/// angle of a state is its sweep minus the drawn one. The swung panel keeps its area to within a few percent (its chord
+/// grows by 1/cos of the swing as its span shrinks) and the pivot station keeps its chord, so the
+/// root of the swinging panel is blended, as a wing glove does. Twist and dihedral are kept.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SwingSpec {
+    pub fixed_segments: usize,
+    pub states: Vec<SweepState>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct WingSpec {
+    /// Variable-sweep schedule; `None` is a fixed wing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub swing: Option<SwingSpec>,
     pub role: SurfaceRole,
     /// Mirrored about y = 0 (default for wings and horizontal tails; a single fin is not).
     #[serde(default = "yes")]
@@ -118,6 +144,7 @@ impl WingSpec {
             camber: 0.0,
             camber_pos: 0.4,
             root_twist_deg: 0.0,
+            swing: None,
             segments: vec![seg],
         }
     }
@@ -134,12 +161,54 @@ impl WingSpec {
             camber: 0.0,
             camber_pos: 0.4,
             root_twist_deg: 0.0,
+            swing: None,
             segments: vec![seg],
         }
     }
     /// Total semi-span (m): the sum of the segments.
     pub fn semi_span(&self) -> f64 {
         self.segments.iter().map(|s| s.span).sum()
+    }
+    /// Quarter-chord sweep (deg) of the first swinging panel as drawn; `None` for a fixed wing or an
+    /// invalid pivot.
+    pub fn drawn_swing_sweep(&self) -> Option<f64> {
+        let sw = self.swing.as_ref()?;
+        let seg = self.segments.get(sw.fixed_segments)?;
+        let mut c = self.root_chord;
+        for s in &self.segments[..sw.fixed_segments] {
+            c = s.tip_chord;
+        }
+        let dx = seg.span * seg.sweep_deg.to_radians().tan() + seg.sweep_loc * (c - seg.tip_chord);
+        Some(
+            ((dx + 0.25 * (seg.tip_chord - c)) / seg.span)
+                .atan()
+                .to_degrees(),
+        )
+    }
+    /// A swing schedule with the usual three states (take-off and landing, cruise, dash) around the
+    /// drawn sweep, pivoting at the wing's first panel boundary.
+    pub fn default_swing(&self) -> SwingSpec {
+        let drawn = {
+            let mut t = self.clone();
+            t.swing = Some(SwingSpec {
+                fixed_segments: 1.min(self.segments.len().saturating_sub(1)),
+                states: vec![],
+            });
+            t.drawn_swing_sweep().unwrap_or(0.0)
+        };
+        let st = |n: &str, d: f64, m: f64| SweepState {
+            name: n.into(),
+            sweep_deg: (drawn + d).clamp(0.0, 75.0),
+            mach: Some(m),
+        };
+        SwingSpec {
+            fixed_segments: 1.min(self.segments.len().saturating_sub(1)),
+            states: vec![
+                st("Take-off", 0.0, 0.25),
+                st("Cruise", 25.0, 0.9),
+                st("Dash", 40.0, 1.6),
+            ],
+        }
     }
 }
 
@@ -361,6 +430,18 @@ pub struct Configuration {
     /// Optional mass items (balance, static margin); empty leaves the build without a CG.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub masses: Vec<MassItem>,
+    /// Which sweep state of the variable-sweep wings is built (an index; out of range keeps the
+    /// drawn geometry).
+    #[serde(default, skip_serializing_if = "is_zero_usize")]
+    pub sweep_state: usize,
+    /// Drag added to each sizing constraint by the sweep schedule (constraint name to CD), so it
+    /// can be replaced or removed again.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub sweep_cdr: std::collections::BTreeMap<String, f64>,
+}
+
+fn is_zero_usize(v: &usize) -> bool {
+    *v == 0
 }
 
 /// A problem found in a configuration; errors stop the build, warnings do not.
@@ -421,6 +502,45 @@ impl Configuration {
                             "thickness ratio should be 0.02 to 0.6".into(),
                             true,
                         );
+                    }
+                    if let Some(sw) = &w.swing {
+                        if !w.symmetric || w.role == SurfaceRole::VerticalTail {
+                            err(&c.name, "only a mirrored wing can swing".into(), true);
+                        } else if sw.fixed_segments >= w.segments.len() {
+                            err(
+                                &c.name,
+                                "the pivot must leave at least one swinging segment".into(),
+                                true,
+                            );
+                        } else if sw.states.is_empty() {
+                            err(
+                                &c.name,
+                                "a swing wing needs at least one sweep state".into(),
+                                true,
+                            );
+                        } else {
+                            for (k, st) in sw.states.iter().enumerate() {
+                                if !(0.0..=85.0).contains(&st.sweep_deg) {
+                                    err(
+                                        &c.name,
+                                        format!("sweep state '{}' must be 0 to 85 deg", st.name),
+                                        true,
+                                    );
+                                    continue;
+                                }
+                                let sf = Self::surface_of(c, w, k);
+                                if sf.sections.windows(2).any(|p| !(p[1].y > p[0].y + 1e-6)) {
+                                    err(
+                                        &c.name,
+                                        format!(
+                                            "sweep state '{}' folds the panel back over itself (swing too far from the drawn sweep)",
+                                            st.name
+                                        ),
+                                        true,
+                                    );
+                                }
+                            }
+                        }
                     }
                     for (i, s) in w.segments.iter().enumerate() {
                         if !(s.span > 0.0) {
@@ -494,7 +614,7 @@ impl Configuration {
         out
     }
 
-    fn surface_of(c: &Component, w: &WingSpec) -> Surface {
+    fn surface_of(c: &Component, w: &WingSpec, state: usize) -> Surface {
         let vertical = w.role == SurfaceRole::VerticalTail || c.roll_deg.abs() >= 89.0;
         let (mut y, mut z, mut xle) = (0.0f64, 0.0f64, 0.0f64);
         let (mut chord, mut tc, mut cam, mut camp) = (w.root_chord, w.tc, w.camber, w.camber_pos);
@@ -523,6 +643,11 @@ impl Configuration {
             camp = s.camber_pos.unwrap_or(camp);
             sections.push(mk(y, chord, xle, z, s.twist_deg, tc, cam, camp));
         }
+        if let (Some(sw), Some(drawn)) = (&w.swing, w.drawn_swing_sweep()) {
+            if let Some(st) = sw.states.get(state) {
+                swing_sections(&mut sections, sw.fixed_segments, st.sweep_deg - drawn);
+            }
+        }
         Surface {
             name: c.name.clone(),
             role: w.role,
@@ -535,8 +660,38 @@ impl Configuration {
         }
     }
 
-    /// Build the airframe. Hidden components and components with errors are left out.
+    /// Build the airframe in the configuration's current sweep state. Hidden components and
+    /// components with errors are left out.
     pub fn to_airframe(&self) -> Airframe {
+        self.to_airframe_state(self.sweep_state)
+    }
+
+    /// Number of sweep states of the variable-sweep wings (0 when no wing swings).
+    pub fn sweep_states(&self) -> usize {
+        self.components
+            .iter()
+            .filter_map(|c| match &c.spec {
+                Spec::Wing(w) => w.swing.as_ref().map(|s| s.states.len()),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// Name of sweep state `i`, from the first swing wing that has it.
+    pub fn sweep_state_name(&self, i: usize) -> Option<String> {
+        self.components.iter().find_map(|c| match &c.spec {
+            Spec::Wing(w) => w
+                .swing
+                .as_ref()
+                .and_then(|s| s.states.get(i))
+                .map(|s| s.name.clone()),
+            _ => None,
+        })
+    }
+
+    /// Build the airframe with every variable-sweep wing in sweep state `state`.
+    pub fn to_airframe_state(&self, state: usize) -> Airframe {
         let bad: std::collections::HashSet<String> = self
             .validate()
             .into_iter()
@@ -555,7 +710,7 @@ impl Configuration {
             .filter(|c| c.visible && !bad.contains(&c.name))
         {
             match &c.spec {
-                Spec::Wing(w) => af.surfaces.push(Self::surface_of(c, w)),
+                Spec::Wing(w) => af.surfaces.push(Self::surface_of(c, w, state)),
                 Spec::Body(b) => af.bodies.push(Body {
                     name: c.name.clone(),
                     role: b.role,
@@ -657,6 +812,7 @@ impl Configuration {
                     camber: r.camber,
                     camber_pos: r.camber_pos,
                     root_twist_deg: r.twist,
+                    swing: None,
                     segments: segs,
                 }),
             });
@@ -751,6 +907,8 @@ impl Configuration {
             ground_z: af.ground_z,
             components,
             masses: af.masses.clone(),
+            sweep_state: 0,
+            sweep_cdr: Default::default(),
         }
     }
 
@@ -805,6 +963,26 @@ pub struct Summary {
     pub extents: (f64, f64, f64),
     pub tail: Option<TailVolumes>,
     pub notes: Vec<String>,
+}
+
+/// Swing the sections outboard of section `pivot` rigidly by `delta_deg` (aft positive) about the
+/// quarter-chord point of the pivot section; chords grow by 1/cos so the panel area is kept.
+fn swing_sections(sections: &mut [Section], pivot: usize, delta_deg: f64) {
+    if pivot >= sections.len() || delta_deg.abs() < 1e-9 {
+        return;
+    }
+    let d = delta_deg.to_radians();
+    let (sd, cd) = (d.sin(), d.cos().max(0.05));
+    let (px, py) = (
+        sections[pivot].x_le + 0.25 * sections[pivot].chord,
+        sections[pivot].y,
+    );
+    for s in sections.iter_mut().skip(pivot + 1) {
+        let (dx, dy) = (s.x_le - px, s.y - py);
+        s.x_le = px + dx * cd + dy * sd;
+        s.y = py + dy * cd - dx * sd;
+        s.chord /= cd;
+    }
 }
 
 fn perimeter(w: f64, h: f64, n: f64) -> f64 {
@@ -1192,6 +1370,55 @@ pub fn aero_buildup(af: &Airframe, mach: f64, altitude_m: f64) -> Option<AeroBui
     })
 }
 
+/// One row of the sweep-state table: the airframe built in that state and what it gives.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SweepRow {
+    pub name: String,
+    /// Quarter-chord sweep of the first swing wing, deg (`None` when no wing swings).
+    pub sweep_deg: Option<f64>,
+    pub mach: f64,
+    pub span: f64,
+    pub wing_area: f64,
+    pub aspect_ratio: f64,
+    pub wetted: f64,
+    /// Neutral point (m) and static margin (fraction of the MAC of this state) about the fixed `x_cg`.
+    pub x_np: Option<f64>,
+    pub static_margin: Option<f64>,
+    pub cd0: Option<f64>,
+    pub k1: Option<f64>,
+}
+
+/// Build every sweep state and report geometry, stability about the fixed `x_cg` (the CG does not
+/// move with the wing) and the drag buildup at the state's Mach (`mach` when it names none).
+pub fn sweep_table(c: &Configuration, x_cg: f64, mach: f64, altitude_m: f64) -> Vec<SweepRow> {
+    (0..c.sweep_states())
+        .map(|i| {
+            let af = c.to_airframe_state(i);
+            let sum = Summary::of(&af);
+            let swing = c.components.iter().find_map(|k| match &k.spec {
+                Spec::Wing(w) => w.swing.as_ref().and_then(|s| s.states.get(i)),
+                _ => None,
+            });
+            let m = swing.and_then(|s| s.mach).unwrap_or(mach);
+            let np = neutral_point(&af, x_cg);
+            let pol = aero_buildup(&af, m, altitude_m).map(|b| b.polar());
+            SweepRow {
+                name: c.sweep_state_name(i).unwrap_or_default(),
+                sweep_deg: swing.map(|s| s.sweep_deg),
+                mach: m,
+                span: sum.extents.1,
+                wing_area: sum.s_ref,
+                aspect_ratio: sum.aspect_ratio,
+                wetted: sum.total_wetted,
+                x_np: np.map(|n| n.0),
+                static_margin: np.map(|n| n.1),
+                cd0: pol.as_ref().map(|p| p.cd0),
+                k1: pol.as_ref().map(|p| p.k1),
+            }
+        })
+        .collect()
+}
+
 /// Replace the automatic airframe of `d` with the built configuration and refresh what depends on
 /// geometry alone: extents, wing reference numbers, tail volumes and the neutral point (vortex
 /// lattice) with the margin about the automatic layout's CG. Fuel, gear and area-rule checks and
@@ -1498,6 +1725,59 @@ pub fn airfoil_label(w: &WingSpec) -> String {
 
 /// A starter configuration for the builder's "New" button: a straight-wing airplane with a
 /// conventional tail, one engine nacelle pair and a tricycle gear.
+/// A small variable-sweep jet: a fixed glove and a swinging outer panel with take-off, cruise and
+/// dash sweep states, fuselage, tails and two nacelles. A starting point to edit.
+pub fn swing_starter() -> Configuration {
+    let mut c = starter();
+    c.name = "Swing-wing starter".into();
+    for k in &mut c.components {
+        match (&k.name[..], &mut k.spec) {
+            ("Fuselage", Spec::Body(b)) => *b = BodySpec::fuselage(14.0, 1.6, 1.9),
+            ("Wing", Spec::Wing(w)) => {
+                k.origin = [5.4, 0.0, 0.1];
+                w.root_chord = 3.6;
+                w.tc = 0.06;
+                w.camber = 0.0;
+                let mut glove = WingSegment::new(1.4, 3.0);
+                glove.sweep_deg = 55.0;
+                glove.sweep_loc = 0.0;
+                let mut outer = WingSegment::new(5.4, 1.2);
+                outer.sweep_deg = 18.0;
+                outer.sweep_loc = 0.25;
+                w.segments = vec![glove, outer];
+                w.swing = Some(SwingSpec {
+                    fixed_segments: 1,
+                    states: vec![
+                        SweepState {
+                            name: "Take-off".into(),
+                            sweep_deg: 18.0,
+                            mach: Some(0.25),
+                        },
+                        SweepState {
+                            name: "Cruise".into(),
+                            sweep_deg: 40.0,
+                            mach: Some(0.9),
+                        },
+                        SweepState {
+                            name: "Dash".into(),
+                            sweep_deg: 68.0,
+                            mach: Some(1.6),
+                        },
+                    ],
+                });
+            }
+            ("Horizontal tail", _) => k.origin = [12.0, 0.0, 0.2],
+            ("Vertical tail", _) => k.origin = [11.2, 0.0, 0.5],
+            ("Nacelle", Spec::Body(b)) => {
+                *b = BodySpec::nacelle(4.2, 1.0);
+                k.origin = [9.2, 1.2, -0.2];
+            }
+            _ => {}
+        }
+    }
+    c
+}
+
 pub fn starter() -> Configuration {
     let mut wing = WingSpec::from_planform(SurfaceRole::Wing, 16.0, 7.5, 0.6, 0.0);
     wing.tc = 0.12;
@@ -1544,6 +1824,8 @@ pub fn starter() -> Configuration {
             ),
         ],
         masses: vec![],
+        sweep_state: 0,
+        sweep_cdr: Default::default(),
     }
 }
 
@@ -1779,5 +2061,132 @@ twist_deg = -2.0
                 .collect(),
         );
         println!("{}", toml::to_string_pretty(&v).unwrap());
+    }
+
+    #[test]
+    fn a_swing_wing_changes_span_and_keeps_area() {
+        let mut cfg = starter();
+        let w = cfg
+            .components
+            .iter_mut()
+            .find_map(|c| match &mut c.spec {
+                Spec::Wing(w) if w.role == SurfaceRole::Wing => Some(w),
+                _ => None,
+            })
+            .unwrap();
+        // Two panels so the pivot sits out on the wing.
+        let outer = w.segments[0].clone();
+        let mut inner = outer.clone();
+        inner.span = outer.span * 0.3;
+        inner.tip_chord = w.root_chord * 0.9;
+        let mut outer = outer;
+        outer.span *= 0.7;
+        w.segments = vec![inner, outer];
+        let mut sw = w.default_swing();
+        sw.fixed_segments = 1;
+        w.swing = Some(sw.clone());
+        let drawn = w.drawn_swing_sweep().unwrap();
+        sw.states = vec![
+            SweepState {
+                name: "Out".into(),
+                sweep_deg: drawn,
+                mach: Some(0.3),
+            },
+            SweepState {
+                name: "Swept".into(),
+                sweep_deg: drawn + 40.0,
+                mach: Some(0.9),
+            },
+        ];
+        w.swing = Some(sw);
+        assert!(
+            cfg.validate().iter().all(|i| !i.error),
+            "{:?}",
+            cfg.validate()
+        );
+        assert_eq!(cfg.sweep_states(), 2);
+        let a0 = cfg.to_airframe_state(0);
+        let a1 = cfg.to_airframe_state(1);
+        let (s0, s1) = (&a0.surfaces[0], &a1.surfaces[0]);
+        // Unswung state reproduces the drawn geometry.
+        let mut plain = cfg.clone();
+        if let Spec::Wing(w) = &mut plain
+            .components
+            .iter_mut()
+            .find(|c| c.name == "Wing")
+            .unwrap()
+            .spec
+        {
+            w.swing = None;
+        }
+        let ap = plain.to_airframe();
+        let name = &s0.name;
+        let sp = ap.surfaces.iter().find(|s| &s.name == name).unwrap();
+        assert!((s0.area() - sp.area()).abs() < 1e-9);
+        // Swept state: shorter span, same area (to the glove blend), higher sweep, lower AR.
+        assert!(
+            s1.span() < s0.span() - 0.3,
+            "{} vs {}",
+            s1.span(),
+            s0.span()
+        );
+        assert!(
+            (s1.area() - s0.area()).abs() < 0.08 * s0.area(),
+            "{} vs {}",
+            s1.area(),
+            s0.area()
+        );
+        assert!(s1.sweep_deg_at(0.25) > s0.sweep_deg_at(0.25) + 15.0);
+        assert!(s1.aspect_ratio() < s0.aspect_ratio());
+        // The neutral point moves aft when the wing sweeps back, about a fixed CG.
+        let x_cg = Summary::of(&a0).x_ac_ref;
+        let rows = sweep_table(&cfg, x_cg, 0.3, 0.0);
+        assert_eq!(rows.len(), 2);
+        assert!(rows[1].x_np.unwrap() > rows[0].x_np.unwrap());
+        assert!(rows[1].cd0.is_some() && rows[1].k1.unwrap() > rows[0].k1.unwrap());
+        // Round trip through the project table keeps the schedule.
+        let v = cfg.to_value().unwrap();
+        let back: Configuration = v.try_into().unwrap();
+        assert_eq!(back, cfg);
+        // Swinging a panel back over itself is an error.
+        if let Spec::Wing(w) = &mut cfg
+            .components
+            .iter_mut()
+            .find(|c| c.name == "Wing")
+            .unwrap()
+            .spec
+        {
+            w.segments[1].sweep_deg = 0.0;
+            let mut extra = w.segments[1].clone();
+            extra.sweep_deg = 70.0;
+            w.segments.push(extra);
+            w.swing.as_mut().unwrap().states[1].sweep_deg = 85.0;
+        }
+        assert!(cfg
+            .validate()
+            .iter()
+            .any(|i| i.error && i.text.contains("folds")));
+    }
+
+    #[test]
+    fn the_swing_starter_is_valid_and_swings() {
+        let c = swing_starter();
+        assert!(c.validate().iter().all(|i| !i.error), "{:?}", c.validate());
+        let rows = sweep_table(&c, Summary::of(&c.to_airframe_state(0)).x_ac_ref, 0.3, 0.0);
+        assert_eq!(rows.len(), 3);
+        assert!(rows[0].span > rows[1].span && rows[1].span > rows[2].span);
+        assert!(rows.iter().all(|r| r.cd0.is_some() && r.x_np.is_some()));
+        assert!(rows[2].x_np.unwrap() > rows[0].x_np.unwrap());
+    }
+
+    /// `cargo test -p acd-oml --lib print_swing_starter -- --ignored --nocapture`: the swing-wing
+    /// starter as a `[configuration]` table, for building example projects by hand.
+    #[test]
+    #[ignore]
+    fn print_swing_starter() {
+        let v = swing_starter().to_value().unwrap();
+        let mut t = toml::value::Table::new();
+        t.insert("configuration".into(), v);
+        println!("{}", toml::to_string(&toml::Value::Table(t)).unwrap());
     }
 }

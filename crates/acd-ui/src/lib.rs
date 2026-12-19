@@ -3168,6 +3168,14 @@ impl eframe::App for App {
             self.project.aero_buildup = ab;
             self.dirty = true;
         }
+        if let Some(deltas) = builder_apply.constraint_cdr {
+            for (name, d) in deltas {
+                if let Some(c) = self.project.constraints.iter_mut().find(|c| c.name == name) {
+                    c.cdr += d;
+                }
+            }
+            self.dirty = true;
+        }
         if let Some(c) = cfd_options {
             // Keep the Tools tab's mesh and solver options in the project's `[tools.cfd]` table.
             if let Ok(v) = toml::Value::try_from(&c) {
