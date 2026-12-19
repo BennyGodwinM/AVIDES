@@ -162,6 +162,9 @@ pub fn first_order_binned(x: &[f64], y: &[f64]) -> f64 {
 /// Mean of `y` over the lowest and the highest `frac` of `x` (the ends of a tornado bar).
 pub fn conditional_ends(x: &[f64], y: &[f64], frac: f64) -> (f64, f64) {
     let n = x.len();
+    if n == 0 {
+        return (f64::NAN, f64::NAN);
+    }
     let k = ((n as f64 * frac).round() as usize).clamp(1, n);
     let mut idx: Vec<usize> = (0..n).collect();
     idx.sort_by(|&a, &b| x[a].total_cmp(&x[b]));

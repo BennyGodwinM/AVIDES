@@ -241,7 +241,11 @@ fn eval_set(v: &[TablePolar], alpha: f64, re: f64, mach: f64) -> (f64, f64) {
         return v[v.len() / 2].eval(alpha, re, mach);
     }
     let mut idx: Vec<usize> = (0..v.len()).collect();
-    idx.sort_by(|&i, &j| v[i].re_ref.partial_cmp(&v[j].re_ref).unwrap());
+    idx.sort_by(|&i, &j| {
+        v[i].re_ref
+            .partial_cmp(&v[j].re_ref)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     let k = idx.partition_point(|&i| v[i].re_ref <= re);
     if k == 0 {
         return v[idx[0]].eval(alpha, re, mach);
