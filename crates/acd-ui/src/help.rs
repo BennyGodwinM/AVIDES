@@ -231,91 +231,100 @@ fn guide_ui(ui: &mut egui::Ui, state: &mut State) {
     });
     ui.separator();
 
-    egui::SidePanel::left("acd_guide_list")
-        .resizable(true)
-        .default_width(if ui.ctx().content_rect().width() < 600.0 {
-            130.0
-        } else {
-            250.0
-        })
-        .width_range(if ui.ctx().content_rect().width() < 600.0 {
-            100.0..=200.0
-        } else {
-            180.0..=380.0
-        })
-        .show_inside(ui, |ui| {
-            egui::ScrollArea::vertical()
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    let hits = search(&state.search);
-                    if hits.is_empty() {
-                        ui.weak("No topics match.");
-                    }
-                    let searching = !state.search.trim().is_empty();
-                    if searching {
-                        for t in &hits {
-                            if ui
-                                .selectable_label(t.key == current, t.title)
-                                .on_hover_text(t.summary)
-                                .clicked()
-                            {
-                                goto = Some(t.key.to_string());
-                            }
+    // Fixed-size columns, not panels: a panel inside a resizable window re-measures its frame every
+    // frame, and on fractional display scaling (Windows 125%/150%) the window crept downward.
+    let compact = ui.ctx().content_rect().width() < 600.0;
+    let list_w = if compact { 130.0 } else { 250.0 };
+    let h = (ui.available_height() - 1.0).floor().max(120.0);
+    let detail_w = (ui.available_width() - list_w - ui.spacing().item_spacing.x * 2.0 - 1.0)
+        .floor()
+        .max(120.0);
+    ui.horizontal_top(|ui| {
+        ui.allocate_ui_with_layout(
+            egui::vec2(list_w, h),
+            egui::Layout::top_down(egui::Align::Min),
+            |ui| {
+                ui.set_min_size(egui::vec2(list_w, h));
+                egui::ScrollArea::vertical()
+                    .id_salt("acd_guide_list_scroll")
+                    .max_height(h)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        let hits = search(&state.search);
+                        if hits.is_empty() {
+                            ui.weak("No topics match.");
                         }
-                    } else {
-                        for g in content::GROUPS {
-                            let items: Vec<_> = hits
-                                .iter()
-                                .filter(|t| content::group_of(t.key) == *g)
-                                .collect();
-                            if items.is_empty() {
-                                continue;
+                        let searching = !state.search.trim().is_empty();
+                        if searching {
+                            for t in &hits {
+                                if ui
+                                    .selectable_label(t.key == current, t.title)
+                                    .on_hover_text(t.summary)
+                                    .clicked()
+                                {
+                                    goto = Some(t.key.to_string());
+                                }
                             }
-                            let has_current = items.iter().any(|t| t.key == current);
-                            egui::CollapsingHeader::new(RichText::new(*g).strong())
-                                .id_salt(("acd_guide_group", *g))
-                                .default_open(has_current || *g == "Getting started")
-                                .open(if has_current && state.scroll_to_top {
-                                    Some(true)
-                                } else {
-                                    None
-                                })
-                                .show(ui, |ui| {
-                                    for t in items {
-                                        if ui
-                                            .selectable_label(t.key == current, t.title)
-                                            .on_hover_text(t.summary)
-                                            .clicked()
-                                        {
-                                            goto = Some(t.key.to_string());
+                        } else {
+                            for g in content::GROUPS {
+                                let items: Vec<_> = hits
+                                    .iter()
+                                    .filter(|t| content::group_of(t.key) == *g)
+                                    .collect();
+                                if items.is_empty() {
+                                    continue;
+                                }
+                                let has_current = items.iter().any(|t| t.key == current);
+                                egui::CollapsingHeader::new(RichText::new(*g).strong())
+                                    .id_salt(("acd_guide_group", *g))
+                                    .default_open(has_current || *g == "Getting started")
+                                    .open(if has_current && state.scroll_to_top {
+                                        Some(true)
+                                    } else {
+                                        None
+                                    })
+                                    .show(ui, |ui| {
+                                        for t in items {
+                                            if ui
+                                                .selectable_label(t.key == current, t.title)
+                                                .on_hover_text(t.summary)
+                                                .clicked()
+                                            {
+                                                goto = Some(t.key.to_string());
+                                            }
                                         }
-                                    }
-                                });
+                                    });
+                            }
                         }
+                    });
+            },
+        );
+        ui.separator();
+        ui.allocate_ui_with_layout(
+            egui::vec2(detail_w, h),
+            egui::Layout::top_down(egui::Align::Min),
+            |ui| {
+                ui.set_min_size(egui::vec2(detail_w, h));
+                let mut sa = egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .max_height(h)
+                    .id_salt("acd_guide_detail");
+                if state.scroll_to_top {
+                    sa = sa.vertical_scroll_offset(0.0);
+                }
+                sa.show(ui, |ui| match topic(&current) {
+                    Some(t) => {
+                        if let Some(k) = detail_ui(ui, t) {
+                            goto = Some(k);
+                        }
+                    }
+                    None => {
+                        ui.weak("Unknown topic.");
                     }
                 });
-        });
-
-    egui::CentralPanel::default()
-        .frame(egui::Frame::NONE)
-        .show_inside(ui, |ui| {
-            let mut sa = egui::ScrollArea::vertical()
-                .auto_shrink([false, false])
-                .id_salt("acd_guide_detail");
-            if state.scroll_to_top {
-                sa = sa.vertical_scroll_offset(0.0);
-            }
-            sa.show(ui, |ui| match topic(&current) {
-                Some(t) => {
-                    if let Some(k) = detail_ui(ui, t) {
-                        goto = Some(k);
-                    }
-                }
-                None => {
-                    ui.weak("Unknown topic.");
-                }
-            });
-        });
+            },
+        );
+    });
     state.scroll_to_top = false;
 
     if back {
