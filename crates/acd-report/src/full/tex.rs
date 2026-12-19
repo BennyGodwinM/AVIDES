@@ -114,9 +114,15 @@ pub fn render(r: &Report) -> String {
                     let tot: f64 = wts.iter().sum();
                     let colspec: String = wts
                         .iter()
-                        .map(|w| {
+                        .enumerate()
+                        .map(|(c, w)| {
+                            let al = if super::pdf::numeric_column(tb, c) {
+                                "raggedleft"
+                            } else {
+                                "raggedright"
+                            };
                             format!(
-                                ">{{\\raggedright\\arraybackslash}}p{{{:.3}\\linewidth}}",
+                                ">{{\\{al}\\arraybackslash}}p{{{:.3}\\linewidth}}",
                                 (0.97 - 0.012 * nc as f64) * w / tot
                             )
                         })
