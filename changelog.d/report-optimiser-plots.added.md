@@ -1,1 +1,0 @@
-Design report: the optimisation section now runs the native gradient-based optimiser and shows its convergence history, design variables within their bounds, optimum design, constraint margins, active-constraint multipliers and the largest sensitivities.

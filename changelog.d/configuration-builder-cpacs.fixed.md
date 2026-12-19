@@ -1,1 +1,0 @@
-Importing a CPACS file in the app now opens every wing and fuselage it holds, with all sections and any mass items, in the Configuration builder (before, only the reference-wing summary reached the project and the builder stayed empty).

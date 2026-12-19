@@ -1,1 +1,0 @@
-Design report: vortex-lattice analysis of the sized surfaces (lift curve, induced-drag polar, pitching moment, span loading against the elliptic distribution, derivatives) and panel-method polars of the wing root and tip sections, in PDF, HTML and LaTeX.

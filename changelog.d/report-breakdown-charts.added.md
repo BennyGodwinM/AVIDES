@@ -1,1 +1,0 @@
-Design report: bar charts of fuel burned per mission segment, mass breakdown, programme cost and zero-lift drag by component (with value labels), and a convergence plot of the takeoff-mass closure; LaTeX bars no longer break on category names with commas. The LaTeX CI job now compiles three example designs.

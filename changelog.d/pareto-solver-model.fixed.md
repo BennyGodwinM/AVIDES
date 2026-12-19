@@ -1,1 +1,0 @@
-Pareto candidates now use the same weight model, layout and aero as the solver (they were sized with the simple model, up to 10% off for the BWB example), and integrate the mission once per wing-loading column.

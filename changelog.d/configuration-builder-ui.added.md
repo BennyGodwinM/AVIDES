@@ -1,1 +1,0 @@
-The Configuration builder tab: add, edit and delete wings, tails, canards, fuselage, nacelles, pods, booms, rotors and landing gear, with an orbit 3D view, a three-view and live analysis (wetted area, tail volumes, neutral point, parasite drag). The Layout / OML tab and its exports use the built geometry.

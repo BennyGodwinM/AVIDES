@@ -1,1 +1,0 @@
-A new project now starts without your numbers: a checklist asks for payload and range before results appear, every other value is marked "default" in the Editor, and the report lists the assumed values.

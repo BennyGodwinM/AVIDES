@@ -9,6 +9,56 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 
 ## [Unreleased]
 
+## [1.1.0] - Configuration builder, new-project wizard and per-aircraft screens - 2026-12-19
+
+v1.1.0 adds the Configuration builder: build the airframe component by component (wings with sections, variable-sweep swing wings, tails, canards, fuselages, nacelles, rotors, gear) in a live 3D view with the three-view, with stability and drag computed from your geometry and feeding the sizing; imported OpenVSP, AVL, XFLR5 and CPACS models open in it. It also brings the new-project wizard with an airframe step, modules that show only the screens an aircraft needs, a start screen, version history, and many fixes and speed-ups.
+
+### Added
+- New-project wizard has an Airframe step (arrangement, wing position, tail, engine mount); the Editor's Layout section edits wing position, tail, engine mount and engine count; new help topics explain them and the Modules menu.
+- Importing an AVL, OpenVSP, XFLR5 or CPACS model in the app now also fills the Configuration builder with the model's surfaces (all sections) and bodies as editable components.
+- Configuration builder, part 1: a `[configuration]` project table of parametric components (wings with any number of segments, tails, canards, fuselage, nacelles, pods, booms, rotors, gear) that builds the airframe, with wetted areas, tail volumes, drag buildup and a vortex-lattice neutral point computed from the built geometry.
+- The Configuration builder tab shows CL alpha, Cm alpha, Cn beta and Cl beta of the built lifting surfaces and can write the built drag buildup into the sizing ([aero_buildup]) with one click.
+- Configuration builder: variable-sweep (swing) wings with named sweep states, a sweep-state switch over the 3D view, a per-state comparison (span, aspect ratio, neutral point, static margin, CD0 and K1), and a sweep schedule that feeds each state's drag to the sizing constraints that fly in it.
+- The Configuration builder tab: add, edit and delete wings, tails, canards, fuselage, nacelles, pods, booms, rotors and landing gear, with an orbit 3D view, a three-view and live analysis (wetted area, tail volumes, neutral point, parasite drag). The Layout / OML tab and its exports use the built geometry.
+- Edit history: every project now records who changed what, when and why (saved in the .avides file); Versions tab lists it and can restore to before any edit.
+- New project opens a short wizard (class, lift system, propulsion, speed regime) that picks which modules the project starts with.
+- Stage marks (feasible, optimizer result current or stale) on the rail and a Next-step bar with one button for what usually comes next; can be turned off in Settings.
+- 2D plots and the 3D surface now draw major and minor grid lines (majors at 1/2/5 steps, minors at a fifth of that), with clean tick labels.
+- Four real-aircraft starters: Cessna 172S class, F-16A class and a Bixler 2 class electric glider in the Project presets, and the V-22 Osprey in the Vertical lift presets.
+- Design report: bar charts of fuel burned per mission segment, mass breakdown, programme cost and zero-lift drag by component (with value labels), and a convergence plot of the takeoff-mass closure; LaTeX bars no longer break on category names with commas. The LaTeX CI job now compiles three example designs.
+- Design report: the geometry section now draws the sized outer mold line (top, side, front views), airfoil sections, wing span and fuselage distributions, the area-rule plot and the CG envelope, in PDF, HTML and LaTeX. Figures can be equal-axis drawings with filled outlines, dashed lines and bar charts.
+- Design report: the optimisation section now runs the native gradient-based optimiser and shows its convergence history, design variables within their bounds, optimum design, constraint margins, active-constraint multipliers and the largest sensitivities.
+- Design report: vortex-lattice analysis of the sized surfaces (lift curve, induced-drag polar, pitching moment, span loading against the elliptic distribution, derivatives) and panel-method polars of the wing root and tip sections, in PDF, HTML and LaTeX.
+- Settings and Preferences window in the top menu bar (Ctrl+,): start screen, default class and units, number format, autosave, updates, accessibility and shortcuts, remembered on desktop and web.
+- Start screen on launch (desktop and browser): New project, New from class, Open, a Recent projects list, the bundled examples with a filter, the guided tutorials and a replay of the Quick tour. The first-run Quick tour waits until the screen is closed. Reopen it from Project > Start screen or the command palette; a switch turns it off at launch.
+- Three-surface layout, cruciform tail, shoulder and parasol wings. Wing position and tail type now feed sizing (wing mass) and stability (tail volumes, T-tail efficiency), with book citations; the Editor and wizard offer the new choices.
+- Saved versions are now stored inside the project file (and cloud sync), so they travel with it; opening a file restores them.
+- Four narrated 4K video walkthroughs (Cessna 172, F-16, Bixler 2 class glider, V-22 Osprey) on the user guide site, playable on the page, with a Video tutorials card on the Learn tab and the recording tools in tools/videos/.
+
+### Changed
+- A new project now starts without your numbers: a checklist asks for payload and range before results appear, every other value is marked "default" in the Editor, and the report lists the assumed values.
+- Plain-language problems: status-line failures are shown in red with the full text on hover; a missing OpenMDAO/Python package gives a one-line explanation and the way out instead of a Python traceback; the Quick tour is shortened to five steps that follow the design stages.
+- The Reports tab now leads with a "Full design report" card and a one-click **Write full design report** button; the browser version offers PDF and HTML downloads of it. The other formats sit below under "Other formats".
+- Only the tabs, cards and tools that apply to the aircraft are shown. Optional modules (vertical lift, propeller, supersonic, electric and solar) are inferred from the project and can be switched from the new Modules menu in the tab bar; the choice is saved as [modules] in the project file.
+- The OpenFOAM docs record the chordwise-resolution series on the NACA 0012 wing: CD 0.00968 at 12 chord elements with 3 leading-edge levels, unchanged from 2 levels, 12 % above the like-for-like 2D value.
+- The Overview tab now lists a warning when results rest on placeholder values, for example an unconventional layout whose factors are partly placeholders, instead of leaving it to the Buildup tab.
+- Design report: the "pending module" boxes that interrupted the body are replaced by one closing appendix, "Analyses not included in this report".
+- Stage rail: the 25 tabs are grouped into a six-stage design pipeline (Define, Size, Optimize, Configure, Analyze, Deliver, plus Learn); Settings can bring back the flat tab bar.
+- Faster UI tabs: the project change signature on Pareto, Uncertainty, Trades and Versions is now a streamed hash (about 13x cheaper than rendering the TOML), and the Fleet tab computes the Student-t quantile once per fit band instead of 160 times per frame (about 9 ms per fit per frame saved).
+- The Vertical lift tab starts from the open project's own configuration (Tiltrotor or eVTOL lift+cruise preset, with the project's payload and name) instead of always opening the Helicopter preset.
+
+### Fixed
+- Importing a CPACS file in the app now opens every wing and fuselage it holds, with all sections and any mass items, in the Configuration builder (before, only the reference-wing summary reached the project and the builder stayed empty).
+- Template placeholders are now written `__FILL__` instead of `@@FILL@@` (GitHub turned the at-sign text in release notes into a mention of a stranger's account), and release notes are checked for stray mentions.
+- The Guide window no longer grows downward by itself on Windows: its topic list and detail pane are now fixed-size columns instead of panels nested in the resizable window.
+- Live solves (sliders, sweeps, optimizer inner loops, trades, uncertainty, versions) no longer run the vortex-lattice stability cross-check: `solve_live` takes about 0.25 ms instead of 36 ms for the fighter example. `solve` and the reports still include it (memoised per geometry), the desktop app adds it in the background after each live solve, and `Solution::complete_stability` adds it on demand. The browser build adds it on the main thread 400 ms after the inputs stop changing.
+- Loiter segments use the drag polar's linear term: best L/D is 1 / (2 sqrt(CD0 K1) + K2) in the Rust engine and the Python mirror (it ignored K2 before; identical when K2 is 0).
+- Pareto candidates now use the same weight model, layout and aero as the solver (they were sized with the simple model, up to 10% off for the BWB example), and integrate the mission once per wing-loading column.
+- Tool runs: a timeout or cancel now stops the whole process group (mpirun and OpenFOAM wrappers no longer leave orphans), the returned log keeps the newest 20,000 lines, and the propeller polar CLI runs of XFOIL have a 180 s limit and a digits-only `--naca` check.
+- Robustness: the ISA atmosphere now works down to -5 km instead of clamping to sea level, a grid DOE over too many variables is rejected instead of overflowing, NaN or infinite numeric quantities in a project are rejected, linspace handles one point, and the sync server skips an unreadable item instead of failing every listing and refuses unauthenticated requests before reading their body.
+- Security and robustness: figure captions are escaped in the report's SVG aria-label (no attribute injection); sync encryption works inside the browser Web Worker (it panicked reading window); the Windows updater script is written with a BOM so non-ASCII install paths work, the installer download no longer has a 10-minute total limit, and release asset names cannot escape the staging folder.
+- Web: clicking a menu no longer flips the colour theme (egui's theme is now pinned to the chosen scheme instead of following the system).
+
 ## [1.0.1] - Setup .exe installer, taskbar pin and the AVIDES icon - 2026-12-19
 
 v1.0.1 adds a wizard-style setup .exe next to the MSI, with options for a desktop shortcut and a taskbar pin, and fixes the missing AVIDES icon on the app and its shortcuts. It also brings in the new Energy, Loads and structures and Vehicle studies screens merged since 1.0.0.
@@ -651,7 +701,8 @@ First release: Windows only, free and open source (MIT).
 [0.6.2]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.0...v0.6.1
 [1.0.0]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.5...v1.0.0
-[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/BennyGodwinM/AVIDES/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/BennyGodwinM/AVIDES/compare/v1.0.0...v1.0.1
 [0.6.0]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.4...v0.6.0
 [0.2.4]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.3...v0.2.4
