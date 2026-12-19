@@ -285,3 +285,20 @@ fn t_tail_scales_tail_volumes_and_efficiency() {
     };
     assert!((explicit.effective_tail_efficiency() - 0.8).abs() < 1e-12);
 }
+
+#[test]
+fn placeholder_layouts_warn_and_conventional_does_not() {
+    let box_wing =
+        acd_core::Project::from_toml(include_str!("../../../examples/layout_box_wing.toml"))
+            .unwrap();
+    let s = acd_core::solve(&box_wing);
+    assert!(
+        s.notes.iter().any(|n| n.starts_with("Placeholder values")),
+        "{:?}",
+        s.notes
+    );
+    let fighter =
+        acd_core::Project::from_toml(include_str!("../../../examples/fighter.toml")).unwrap();
+    let s = acd_core::solve(&fighter);
+    assert!(!s.notes.iter().any(|n| n.starts_with("Placeholder values")));
+}
