@@ -15,6 +15,12 @@ pub struct Series {
     pub pts: Vec<(f64, f64)>,
     /// Draw markers only (a point such as the design point).
     pub marker: bool,
+    /// Dashed line.
+    pub dashed: bool,
+    /// Closed outline filled with a light tint (airfoil, planform, body section).
+    pub fill: bool,
+    /// Keep out of the legend (outline pieces of a drawing).
+    pub no_legend: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -24,6 +30,10 @@ pub struct Figure {
     pub y_label: String,
     pub series: Vec<Series>,
     pub note: String,
+    /// Equal scale on both axes (drawings: airfoils, planform, 3-view).
+    pub equal: bool,
+    /// Category names: when set, each series is a set of bars (x = category index, y = value).
+    pub categories: Vec<String>,
 }
 
 #[derive(Clone, Debug)]

@@ -148,26 +148,71 @@ pub fn render(r: &Report) -> String {
                 }
                 Block::Fig(f) => {
                     fnum += 1;
-                    let _ = writeln!(t, "\\begin{{figure}}[H]\\centering\n\\begin{{tikzpicture}}\\begin{{axis}}[width=0.92\\linewidth,height=7cm,xlabel={{{}}},ylabel={{{}}},grid=both,legend style={{font=\\tiny,at={{(0.5,-0.22)}},anchor=north,legend columns=3}}]", rich(&f.x_label), rich(&f.y_label));
+                    let bars = !f.categories.is_empty();
+                    let mut opts = String::from("width=0.92\\linewidth,");
+                    if f.equal {
+                        opts.push_str("axis equal image,");
+                    } else {
+                        opts.push_str("height=7cm,");
+                    }
+                    if bars {
+                        let names: Vec<String> = f.categories.iter().map(|c| esc(c)).collect();
+                        let _ = write!(
+                            opts,
+                            "ybar,bar width=6pt,symbolic x coords={{{}}},xtick=data,x tick label style={{font=\\tiny,rotate=30,anchor=east}},enlarge x limits=0.08,ymin=0,",
+                            names.join(",")
+                        );
+                    } else {
+                        opts.push_str("grid=both,");
+                    }
+                    let _ = writeln!(t, "\\begin{{figure}}[H]\\centering\n\\begin{{tikzpicture}}\\begin{{axis}}[{opts}xlabel={{{}}},ylabel={{{}}},legend style={{font=\\tiny,at={{(0.5,-0.22)}},anchor=north,legend columns=3}}]", rich(&f.x_label), rich(&f.y_label));
                     for (i, s) in f.series.iter().enumerate() {
-                        let col = format!(
-                            "{:02X}{:02X}{:02X}",
+                        let rgb = format!(
+                            "color={{rgb,255:red,{};green,{};blue,{}}}",
                             (PALETTE[i % 8] >> 16) & 255,
                             (PALETTE[i % 8] >> 8) & 255,
                             PALETTE[i % 8] & 255
                         );
-                        let style = if s.marker {
-                            "only marks,mark=*"
+                        let style = if bars {
+                            format!(
+                                "fill={{rgb,255:red,{};green,{};blue,{}}}",
+                                (PALETTE[i % 8] >> 16) & 255,
+                                (PALETTE[i % 8] >> 8) & 255,
+                                PALETTE[i % 8] & 255
+                            )
+                        } else if s.marker {
+                            format!("only marks,mark=*,{rgb}")
+                        } else if s.fill {
+                            format!("thick,{rgb},fill opacity=0.16,fill={{rgb,255:red,{};green,{};blue,{}}}", (PALETTE[i % 8] >> 16) & 255, (PALETTE[i % 8] >> 8) & 255, PALETTE[i % 8] & 255)
+                        } else if s.dashed {
+                            format!("thick,dashed,{rgb}")
                         } else {
-                            "thick"
+                            format!("thick,{rgb}")
                         };
-                        let _ = writeln!(t, "\\addplot[{style},color={{rgb,255:red,{};green,{};blue,{}}}] coordinates {{", (PALETTE[i % 8] >> 16) & 255, (PALETTE[i % 8] >> 8) & 255, PALETTE[i % 8] & 255);
-                        let _ = col;
-                        for &(x, y) in s.pts.iter().filter(|(x, y)| x.is_finite() && y.is_finite())
-                        {
-                            let _ = write!(t, "({x:.6},{y:.6}) ");
+                        let mut segs: Vec<Vec<(usize, f64, f64)>> = vec![Vec::new()];
+                        for (pi, &(x, y)) in s.pts.iter().enumerate() {
+                            if x.is_finite() && y.is_finite() {
+                                segs.last_mut().unwrap().push((pi, x, y));
+                            } else if !segs.last().unwrap().is_empty() {
+                                segs.push(Vec::new());
+                            }
                         }
-                        let _ = writeln!(t, "}};\n\\addlegendentry{{{}}}", esc(&s.name));
+                        for (si, seg) in segs.iter().filter(|g| !g.is_empty()).enumerate() {
+                            let _ = writeln!(t, "\\addplot[{style}] coordinates {{");
+                            for &(pi, x, y) in seg {
+                                if bars {
+                                    let name =
+                                        f.categories.get(pi).map(|c| esc(c)).unwrap_or_default();
+                                    let _ = write!(t, "({name},{y:.6}) ");
+                                } else {
+                                    let _ = write!(t, "({x:.6},{y:.6}) ");
+                                }
+                            }
+                            let _ = writeln!(t, "}}{};", if s.fill { " -- cycle" } else { "" });
+                            if !s.no_legend && si == 0 {
+                                let _ = writeln!(t, "\\addlegendentry{{{}}}", esc(&s.name));
+                            }
+                        }
                     }
                     let _ = writeln!(t, "\\end{{axis}}\\end{{tikzpicture}}\\caption{{{}}}\\label{{fig:{fnum}}}\\end{{figure}}", rich(&f.caption));
                 }

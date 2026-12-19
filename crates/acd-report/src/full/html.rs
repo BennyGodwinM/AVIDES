@@ -77,6 +77,27 @@ pub fn tick_label(v: f64) -> String {
 }
 
 pub fn bounds(f: &Figure) -> (f64, f64, f64, f64) {
+    if !f.categories.is_empty() {
+        let n = f.categories.len() as f64;
+        let (mut lo, mut hi) = (0.0f64, f64::MIN);
+        for s in &f.series {
+            for &(_, y) in &s.pts {
+                if y.is_finite() {
+                    lo = lo.min(y);
+                    hi = hi.max(y);
+                }
+            }
+        }
+        if hi < lo {
+            hi = lo + 1.0;
+        }
+        return (
+            -0.5,
+            n - 0.5,
+            if lo < 0.0 { lo * 1.08 } else { 0.0 },
+            hi * 1.08,
+        );
+    }
     let (mut x0, mut x1, mut y0, mut y1) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
     for s in &f.series {
         for &(x, y) in &s.pts {
@@ -100,47 +121,90 @@ pub fn bounds(f: &Figure) -> (f64, f64, f64, f64) {
     };
     let (x0, x1) = pad(x0, x1);
     let (y0, y1) = pad(y0, y1);
+    if f.equal {
+        let (dx, dy) = ((x1 - x0) * 0.04, (y1 - y0) * 0.04);
+        return (x0 - dx, x1 + dx, y0 - dy, y1 + dy);
+    }
     let dy = (y1 - y0) * 0.05;
-    (x0, x1, y0 - dy, y1 + dy)
+    let dx = (x1 - x0) * 0.02;
+    (x0 - dx, x1 + dx, y0 - dy, y1 + dy)
 }
 
 pub fn svg(f: &Figure) -> String {
-    let (w, h, ml, mr, mt, mb) = (720.0, 400.0, 62.0, 16.0, 14.0, 70.0);
+    let bars = !f.categories.is_empty();
+    let (w, ml, mr, mt) = (720.0, 62.0, 16.0, 14.0);
     let (x0, x1, y0, y1) = bounds(f);
-    let px = |x: f64| ml + (x - x0) / (x1 - x0) * (w - ml - mr);
-    let py = |y: f64| h - mb - (y - y0) / (y1 - y0) * (h - mt - mb);
+    let avail = w - ml - mr;
+    let (pw, ph) = if f.equal {
+        let sc = (avail / (x1 - x0)).min(420.0 / (y1 - y0));
+        ((x1 - x0) * sc, ((y1 - y0) * sc).max(80.0))
+    } else {
+        (avail, 400.0 - mt - 70.0)
+    };
+    let legend: Vec<(usize, &Series)> = f
+        .series
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| !s.no_legend)
+        .collect();
+    let mb =
+        if bars { 84.0 } else { 70.0 } + ((legend.len().div_ceil(3)) as f64 - 1.0).max(0.0) * 13.0;
+    let h = mt + ph + mb;
+    let pl = ml + (avail - pw) / 2.0;
+    let pr = pl + pw;
+    let px = |x: f64| pl + (x - x0) / (x1 - x0) * pw;
+    let py = |y: f64| mt + ph - (y - y0) / (y1 - y0) * ph;
     let mut s = format!(
         "<svg viewBox='0 0 {w} {h}' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='{}'>",
         rich(&f.caption)
     );
     let _ = write!(
         s,
-        "<rect x='{ml}' y='{mt}' width='{}' height='{}' class='plotbg'/>",
-        w - ml - mr,
-        h - mt - mb
+        "<rect x='{pl}' y='{mt}' width='{pw}' height='{ph}' class='plotbg'/>"
     );
-    for t in nice_ticks(x0, x1, 8) {
-        let _ = write!(s, "<line x1='{0:.1}' x2='{0:.1}' y1='{mt}' y2='{1}' class='grid'/><text x='{0:.1}' y='{2}' text-anchor='middle' class='tick'>{3}</text>", px(t), h - mb, h - mb + 14.0, tick_label(t));
+    if bars {
+        for (i, c) in f.categories.iter().enumerate() {
+            let _ = write!(
+                s,
+                "<text x='{0:.1}' y='{1}' text-anchor='middle' class='tick'>{2}</text>",
+                px(i as f64),
+                mt + ph + 14.0,
+                esc(c)
+            );
+        }
+    } else {
+        for t in nice_ticks(x0, x1, 8) {
+            let _ = write!(s, "<line x1='{0:.1}' x2='{0:.1}' y1='{mt}' y2='{1}' class='grid'/><text x='{0:.1}' y='{2}' text-anchor='middle' class='tick'>{3}</text>", px(t), mt + ph, mt + ph + 14.0, tick_label(t));
+        }
     }
     for t in nice_ticks(y0, y1, 6) {
-        let _ = write!(s, "<line y1='{0:.1}' y2='{0:.1}' x1='{ml}' x2='{1}' class='grid'/><text x='{2}' y='{3:.1}' text-anchor='end' class='tick'>{4}</text>", py(t), w - mr, ml - 5.0, py(t) + 3.0, tick_label(t));
+        let _ = write!(s, "<line y1='{0:.1}' y2='{0:.1}' x1='{pl}' x2='{1}' class='grid'/><text x='{2}' y='{3:.1}' text-anchor='end' class='tick'>{4}</text>", py(t), pr, pl - 5.0, py(t) + 3.0, tick_label(t));
     }
     let _ = write!(
         s,
         "<text x='{}' y='{}' text-anchor='middle' class='axl'>{}</text>",
-        (ml + w - mr) / 2.0,
-        h - mb + 32.0,
+        (pl + pr) / 2.0,
+        mt + ph + if bars { 44.0 } else { 32.0 },
         esc(&acd_core::symbols::plain_text(&f.x_label))
     );
     let _ = write!(
         s,
         "<text transform='translate(14 {}) rotate(-90)' text-anchor='middle' class='axl'>{}</text>",
-        (mt + h - mb) / 2.0,
+        mt + ph / 2.0,
         esc(&acd_core::symbols::plain_text(&f.y_label))
     );
+    let k = f.series.len().max(1) as f64;
     for (i, ser) in f.series.iter().enumerate() {
         let col = format!("#{:06X}", PALETTE[i % PALETTE.len()]);
-        if ser.marker {
+        if bars {
+            let bw = 0.8 / k;
+            for &(x, y) in &ser.pts {
+                let xa = px(x - 0.4 + i as f64 * bw);
+                let xb = px(x - 0.4 + (i as f64 + 1.0) * bw);
+                let (ya, yb) = (py(y.max(0.0)), py(y.min(0.0)));
+                let _ = write!(s, "<rect x='{xa:.1}' y='{ya:.1}' width='{:.1}' height='{:.1}' fill='{col}'><title>{}: {}</title></rect>", (xb - xa - 0.8).max(0.5), (yb - ya).max(0.4), esc(&ser.name), tick_label(y));
+            }
+        } else if ser.marker {
             for &(x, y) in &ser.pts {
                 let _ = write!(s, "<circle cx='{:.1}' cy='{:.1}' r='5' fill='{col}' stroke='#fff' stroke-width='1.2'/>", px(x), py(y));
             }
@@ -158,25 +222,38 @@ pub fn svg(f: &Figure) -> String {
                     );
                     pen = true;
                 } else {
+                    if pen && ser.fill {
+                        d.push_str("Z ");
+                    }
                     pen = false;
                 }
             }
-            let dash = if i >= 8 {
+            if pen && ser.fill {
+                d.push_str("Z ");
+            }
+            let dash = if ser.dashed || i >= 8 {
                 " stroke-dasharray='5 3'"
             } else {
                 ""
             };
+            let fill = if ser.fill {
+                format!("{col}' fill-opacity='.16")
+            } else {
+                "none".into()
+            };
             let _ = write!(
                 s,
-                "<path d='{d}' fill='none' stroke='{col}' stroke-width='1.8'{dash}/>"
+                "<path d='{d}' fill='{fill}' stroke='{col}' stroke-width='1.8' stroke-linejoin='round'{dash}/>"
             );
         }
-        // legend
+    }
+    for (li, (i, ser)) in legend.iter().enumerate() {
+        let col = format!("#{:06X}", PALETTE[i % PALETTE.len()]);
         let (lx, ly) = (
-            ml + 8.0 + (i % 3) as f64 * 230.0,
-            h - 24.0 + (i / 3) as f64 * 13.0,
+            ml + 8.0 + (li % 3) as f64 * 230.0,
+            h - 12.0 - ((legend.len().div_ceil(3) - 1) as f64 - (li / 3) as f64) * 13.0,
         );
-        let _ = write!(s, "<rect x='{lx}' y='{}' width='10' height='3' fill='{col}'/><text x='{}' y='{}' class='leg'>{}</text>", ly - 4.0, lx + 14.0, ly, esc(&acd_core::symbols::plain_text(&ser.name)));
+        let _ = write!(s, "<rect x='{lx}' y='{}' width='10' height='{}' fill='{col}' rx='1'/><text x='{}' y='{}' class='leg'>{}</text>", ly - 7.0, if ser.marker || bars || ser.fill { 8.0 } else { 3.0 }, lx + 14.0, ly, esc(&acd_core::symbols::plain_text(&ser.name)));
     }
     s.push_str("</svg>");
     s
