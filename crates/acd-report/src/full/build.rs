@@ -4747,6 +4747,29 @@ fn app_notes(c: &Cx) -> Section {
     } else {
         sec.list(c.s.notes.clone());
     }
+    if let Some(d) = &c.p.draft {
+        let assumed = d.assumed(c.p);
+        if !assumed.is_empty() {
+            sec.p(format!(
+                "The project was started from the {} class preset. The values below were never set by the user and are the class's typical starting values; replace them with your own before relying on the result.",
+                d.class_label()
+            ));
+            sec.table(
+                "Assumed values (not set by the user)",
+                &["Input", "Assumed value (SI)"],
+                assumed
+                    .into_iter()
+                    .map(|(k, v)| {
+                        vec![
+                            k.trim_start_matches('/').replace('/', "."),
+                            format!("{v:.5}"),
+                        ]
+                    })
+                    .collect(),
+                "Input names are paths in the project file; values are in SI units.",
+            );
+        }
+    }
     sec.list(vec![
         "Conceptual-level accuracy: statistical and handbook methods; expect tens of percent on weights and tens of counts on drag before detailed analysis.".into(),
         "Performance results use W0 and clean configuration unless stated.".into(),

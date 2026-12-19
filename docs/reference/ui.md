@@ -222,3 +222,9 @@ The New project wizard: pick the class and the rest pre-fills.
 :::
 
 The arrangement sets `[layout] kind`, which feeds the sizing. Wing position, tail and engine mount are written to the `[oml]` table and shape the 3-view and OML, the area rule and the gear checks. Edit all of them later in the Editor under **Layout and lift system**, with the Layout / OML tab showing the 3-view. A three-surface layout (canard plus aft tail) is not modelled.
+
+## A new project starts without your numbers
+
+**New project** never fills in a finished aircraft. It uses the class you pick only to supply typical starting values for what you have not set. Until you set the required inputs (payload mass and design range) the app shows a checklist instead of results. Every other value is marked **default** in the Editor (hover for what it is assumed from); changing it, from the Editor, a sidebar slider or the optimizer, removes the mark. The design report lists the assumed values in its "Assumptions and limitations" section. Templates and examples (**New from an aircraft class**, **Examples** on the start screen) still open complete projects.
+
+The state is saved in the project file as `[draft]` (`class`, `defaults`, `required`; JSON pointers into the project) and disappears from view once nothing is assumed.
