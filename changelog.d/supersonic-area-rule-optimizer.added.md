@@ -1,1 +1,0 @@
-Supersonic: `[supersonic.optimize]` reshapes the body area distribution at fixed wing, volume and length to minimize the slender-body (von Karman) wave drag, with a minimum body area per station; reported in the HTML report, JSON and `supersonic.csv`.

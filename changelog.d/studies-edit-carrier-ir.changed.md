@@ -1,1 +1,0 @@
-The Design studies tab now edits the carrier and IR signature tables in place: a collapsible Inputs area on each card has one unit-aware, range-checked control per input (optional inputs with an enable checkbox, and add, duplicate and remove for the IR bands), and the report re-solves live. No TOML editing is needed.

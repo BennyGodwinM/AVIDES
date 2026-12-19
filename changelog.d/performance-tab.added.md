@@ -1,1 +1,0 @@
-UI: new Performance tab with the payload-range diagram, the Ps map over Mach and altitude, the multi-mission table and the aircraft family table, with starter tables and Remove section (desktop and web).

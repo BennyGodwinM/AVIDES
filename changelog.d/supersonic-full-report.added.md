@@ -1,1 +1,0 @@
-The full design report gets a Supersonic wave drag and area rule section (8.1) with the Mach drag table and plot, the area distribution against Sears-Haack and the area-rule optimization, when the project has `[supersonic]`.
