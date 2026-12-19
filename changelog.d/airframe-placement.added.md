@@ -1,1 +1,0 @@
-New-project wizard has an Airframe step (arrangement, wing position, tail, engine mount); the Editor's Layout section edits wing position, tail, engine mount and engine count; new help topics explain them and the Modules menu.

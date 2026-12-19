@@ -1,1 +1,0 @@
-Four narrated 4K video walkthroughs (Cessna 172, F-16, Bixler 2 class glider, V-22 Osprey) on the user guide site, playable on the page, with a Video tutorials card on the Learn tab and the recording tools in tools/videos/.

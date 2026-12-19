@@ -1,1 +1,0 @@
-Three-surface layout, cruciform tail, shoulder and parasol wings. Wing position and tail type now feed sizing (wing mass) and stability (tail volumes, T-tail efficiency), with book citations; the Editor and wizard offer the new choices.

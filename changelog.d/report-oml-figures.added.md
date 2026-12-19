@@ -1,1 +1,0 @@
-Design report: the geometry section now draws the sized outer mold line (top, side, front views), airfoil sections, wing span and fuselage distributions, the area-rule plot and the CG envelope, in PDF, HTML and LaTeX. Figures can be equal-axis drawings with filled outlines, dashed lines and bar charts.

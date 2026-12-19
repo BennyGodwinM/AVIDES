@@ -1,1 +1,0 @@
-Faster UI tabs: the project change signature on Pareto, Uncertainty, Trades and Versions is now a streamed hash (about 13x cheaper than rendering the TOML), and the Fleet tab computes the Student-t quantile once per fit band instead of 160 times per frame (about 9 ms per fit per frame saved).

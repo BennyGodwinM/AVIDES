@@ -1,1 +1,0 @@
-Start screen on launch (desktop and browser): New project, New from class, Open, a Recent projects list, the bundled examples with a filter, the guided tutorials and a replay of the Quick tour. The first-run Quick tour waits until the screen is closed. Reopen it from Project > Start screen or the command palette; a switch turns it off at launch.

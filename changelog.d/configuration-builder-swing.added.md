@@ -1,1 +1,0 @@
-Configuration builder: variable-sweep (swing) wings with named sweep states, a sweep-state switch over the 3D view, a per-state comparison (span, aspect ratio, neutral point, static margin, CD0 and K1), and a sweep schedule that feeds each state's drag to the sizing constraints that fly in it.

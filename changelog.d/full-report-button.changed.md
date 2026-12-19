@@ -1,1 +1,0 @@
-The Reports tab now leads with a "Full design report" card and a one-click **Write full design report** button; the browser version offers PDF and HTML downloads of it. The other formats sit below under "Other formats".

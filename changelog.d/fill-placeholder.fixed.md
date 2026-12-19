@@ -1,1 +1,0 @@
-Template placeholders are now written `__FILL__` instead of `@@FILL@@` (GitHub turned the at-sign text in release notes into a mention of a stranger's account), and release notes are checked for stray mentions.
