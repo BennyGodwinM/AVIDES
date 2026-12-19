@@ -1655,6 +1655,21 @@ impl App {
                             }
                         },
                     );
+                    // Next to the Project menu, not among the right-hand buttons, so those keep their positions.
+                    {
+                        let ask = egui::Button::new(
+                            RichText::new(if compact { "Ask" } else { "Ask Claude" }).strong(),
+                        )
+                        .corner_radius(CornerRadius::same(14))
+                        .min_size(vec2(0.0, touch::target_h(26.0)));
+                        if ui
+                            .add(ask)
+                            .on_hover_text("Ask Claude: help, explanations and changes, using your own API key")
+                            .clicked()
+                        {
+                            self.assistant_toggle();
+                        }
+                    }
                     // Leave room for the buttons on the right; drop the name on very narrow screens.
                     // With the command bar showing, the name stops short of it instead of running underneath.
                     let name_w = if wide_bar {
@@ -1699,20 +1714,6 @@ impl App {
                             {
                                 self.mdo.request_run();
                                 self.tab = Tab::Optimizer;
-                            }
-                        }
-                        {
-                            let ask = egui::Button::new(
-                                RichText::new(if compact { "Ask" } else { "Ask Claude" }).strong(),
-                            )
-                            .corner_radius(CornerRadius::same(14))
-                            .min_size(vec2(0.0, touch::target_h(26.0)));
-                            if ui
-                                .add(ask)
-                                .on_hover_text("Ask Claude: help, explanations and changes, using your own API key")
-                                .clicked()
-                            {
-                                self.assistant_toggle();
                             }
                         }
                         let guide = egui::Button::new(
