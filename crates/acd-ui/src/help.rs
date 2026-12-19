@@ -235,95 +235,95 @@ fn guide_ui(ui: &mut egui::Ui, state: &mut State) {
     // frame, and on fractional display scaling (Windows 125%/150%) the window crept downward.
     let compact = ui.ctx().content_rect().width() < 600.0;
     let list_w = if compact { 130.0 } else { 250.0 };
-    let h = (ui.available_height() - 1.0).floor().max(120.0);
+    let h = (ui.available_height() - 20.0).floor().max(120.0);
     let detail_w = (ui.available_width() - list_w - ui.spacing().item_spacing.x * 2.0 - 1.0)
         .floor()
         .max(120.0);
-    ui.horizontal_top(|ui| {
-        ui.allocate_ui_with_layout(
-            egui::vec2(list_w, h),
-            egui::Layout::top_down(egui::Align::Min),
-            |ui| {
-                ui.set_min_size(egui::vec2(list_w, h));
-                egui::ScrollArea::vertical()
-                    .id_salt("acd_guide_list_scroll")
-                    .max_height(h)
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        let hits = search(&state.search);
-                        if hits.is_empty() {
-                            ui.weak("No topics match.");
-                        }
-                        let searching = !state.search.trim().is_empty();
-                        if searching {
-                            for t in &hits {
-                                if ui
-                                    .selectable_label(t.key == current, t.title)
-                                    .on_hover_text(t.summary)
-                                    .clicked()
-                                {
-                                    goto = Some(t.key.to_string());
-                                }
+    ui.allocate_ui(egui::vec2(ui.available_width(), h), |ui| {
+        ui.horizontal_top(|ui| {
+            ui.allocate_ui_with_layout(
+                egui::vec2(list_w, h),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    egui::ScrollArea::vertical()
+                        .id_salt("acd_guide_list_scroll")
+                        .max_height(h)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            let hits = search(&state.search);
+                            if hits.is_empty() {
+                                ui.weak("No topics match.");
                             }
-                        } else {
-                            for g in content::GROUPS {
-                                let items: Vec<_> = hits
-                                    .iter()
-                                    .filter(|t| content::group_of(t.key) == *g)
-                                    .collect();
-                                if items.is_empty() {
-                                    continue;
+                            let searching = !state.search.trim().is_empty();
+                            if searching {
+                                for t in &hits {
+                                    if ui
+                                        .selectable_label(t.key == current, t.title)
+                                        .on_hover_text(t.summary)
+                                        .clicked()
+                                    {
+                                        goto = Some(t.key.to_string());
+                                    }
                                 }
-                                let has_current = items.iter().any(|t| t.key == current);
-                                egui::CollapsingHeader::new(RichText::new(*g).strong())
-                                    .id_salt(("acd_guide_group", *g))
-                                    .default_open(has_current || *g == "Getting started")
-                                    .open(if has_current && state.scroll_to_top {
-                                        Some(true)
-                                    } else {
-                                        None
-                                    })
-                                    .show(ui, |ui| {
-                                        for t in items {
-                                            if ui
-                                                .selectable_label(t.key == current, t.title)
-                                                .on_hover_text(t.summary)
-                                                .clicked()
-                                            {
-                                                goto = Some(t.key.to_string());
+                            } else {
+                                for g in content::GROUPS {
+                                    let items: Vec<_> = hits
+                                        .iter()
+                                        .filter(|t| content::group_of(t.key) == *g)
+                                        .collect();
+                                    if items.is_empty() {
+                                        continue;
+                                    }
+                                    let has_current = items.iter().any(|t| t.key == current);
+                                    egui::CollapsingHeader::new(RichText::new(*g).strong())
+                                        .id_salt(("acd_guide_group", *g))
+                                        .default_open(has_current || *g == "Getting started")
+                                        .open(if has_current && state.scroll_to_top {
+                                            Some(true)
+                                        } else {
+                                            None
+                                        })
+                                        .show(ui, |ui| {
+                                            for t in items {
+                                                if ui
+                                                    .selectable_label(t.key == current, t.title)
+                                                    .on_hover_text(t.summary)
+                                                    .clicked()
+                                                {
+                                                    goto = Some(t.key.to_string());
+                                                }
                                             }
-                                        }
-                                    });
+                                        });
+                                }
                             }
+                        });
+                },
+            );
+            ui.separator();
+            ui.allocate_ui_with_layout(
+                egui::vec2(detail_w, h),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    let mut sa = egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .max_height(h)
+                        .id_salt("acd_guide_detail");
+                    if state.scroll_to_top {
+                        sa = sa.vertical_scroll_offset(0.0);
+                    }
+                    sa.show(ui, |ui| match topic(&current) {
+                        Some(t) => {
+                            if let Some(k) = detail_ui(ui, t) {
+                                goto = Some(k);
+                            }
+                        }
+                        None => {
+                            ui.weak("Unknown topic.");
                         }
                     });
-            },
-        );
-        ui.separator();
-        ui.allocate_ui_with_layout(
-            egui::vec2(detail_w, h),
-            egui::Layout::top_down(egui::Align::Min),
-            |ui| {
-                ui.set_min_size(egui::vec2(detail_w, h));
-                let mut sa = egui::ScrollArea::vertical()
-                    .auto_shrink([false, false])
-                    .max_height(h)
-                    .id_salt("acd_guide_detail");
-                if state.scroll_to_top {
-                    sa = sa.vertical_scroll_offset(0.0);
-                }
-                sa.show(ui, |ui| match topic(&current) {
-                    Some(t) => {
-                        if let Some(k) = detail_ui(ui, t) {
-                            goto = Some(k);
-                        }
-                    }
-                    None => {
-                        ui.weak("Unknown topic.");
-                    }
-                });
-            },
-        );
+                },
+            );
+        })
     });
     state.scroll_to_top = false;
 
@@ -703,5 +703,42 @@ mod tests {
                 assert_eq!(before, ui.min_rect());
             });
         });
+    }
+    /// The Guide window must not creep: its size after the first frames stays put at fractional DPI.
+    #[test]
+    fn guide_window_size_is_stable_at_fractional_dpi() {
+        for ppp in [1.0_f32, 1.25, 1.5, 1.75, 2.0] {
+            let ctx = egui::Context::default();
+            let mut st = State {
+                open: true,
+                topic: Some("constraint.takeoff_roll".into()),
+                search: String::new(),
+                history: Vec::new(),
+                tour: None,
+                tour_dont_show: false,
+                scroll_to_top: true,
+            };
+            let mut heights = Vec::new();
+            for _ in 0..80 {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1360.0, 800.0),
+                    )),
+                    ..Default::default()
+                };
+                ctx.set_pixels_per_point(ppp);
+                let _ = ctx.run(input, |ctx| show_guide(ctx, &mut st));
+                if let Some(r) = ctx.memory(|m| m.area_rect(egui::Id::new("acd_guide_window"))) {
+                    heights.push(r.height());
+                }
+            }
+            let last = heights[heights.len() - 1];
+            let settled = heights[40];
+            assert!(
+                (last - settled).abs() < 0.5,
+                "Guide window grew from {settled} to {last} at {ppp}x"
+            );
+        }
     }
 }
