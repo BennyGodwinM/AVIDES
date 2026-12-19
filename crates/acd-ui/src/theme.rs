@@ -1102,7 +1102,10 @@ mod resolve_tests {
 /// that is at least `min_major` apart, and minor lines at a fifth of it.
 /// Returns `(major, minor)` values within `[lo, hi]`; minor values exclude the major ones.
 pub fn nice_ticks(lo: f64, hi: f64, min_major: f64) -> (Vec<f64>, Vec<f64>) {
-    if !(hi > lo) || !min_major.is_finite() || min_major <= 0.0 {
+    if hi.partial_cmp(&lo) != Some(std::cmp::Ordering::Greater)
+        || !min_major.is_finite()
+        || min_major <= 0.0
+    {
         return (Vec::new(), Vec::new());
     }
     let step = nice_step(min_major);
@@ -1141,7 +1144,7 @@ fn nice_step(x: f64) -> f64 {
 pub fn gplot(id: impl std::hash::Hash) -> egui_plot::Plot<'static> {
     fn spacer(input: egui_plot::GridInput) -> Vec<egui_plot::GridMark> {
         // `base_step_size` is the value span of the fade range's minimum (8 pt).
-        if !(input.base_step_size > 0.0) {
+        if input.base_step_size.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
             return Vec::new();
         }
         let major = nice_step(input.base_step_size * 10.0);
