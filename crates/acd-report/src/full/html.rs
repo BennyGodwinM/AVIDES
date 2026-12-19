@@ -38,6 +38,11 @@ pub fn rich(s: &str) -> String {
         .collect()
 }
 
+/// Escape text for a quoted HTML attribute value (also quotes, which `esc` leaves alone).
+pub fn esc_attr(s: &str) -> String {
+    esc(s).replace('\'', "&#39;").replace('"', "&quot;")
+}
+
 pub fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -156,7 +161,7 @@ pub fn svg(f: &Figure) -> String {
     let py = |y: f64| mt + ph - (y - y0) / (y1 - y0) * ph;
     let mut s = format!(
         "<svg viewBox='0 0 {w} {h}' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='{}'>",
-        rich(&f.caption)
+        esc_attr(&f.caption.replace('$', ""))
     );
     let _ = write!(
         s,
@@ -416,3 +421,22 @@ span.m{font-family:Cambria Math,Georgia,serif;white-space:nowrap}sub,sup{font-si
 @media(max-width:800px){#toc{display:none}main{padding:14px}}
 @media print{#toc{display:none}.scroll{max-height:none}}
 "#;
+
+#[cfg(test)]
+mod attr_tests {
+    use super::*;
+
+    #[test]
+    fn caption_cannot_break_out_of_the_aria_label() {
+        let f = Figure {
+            caption: "x' onload='alert(1)\" $a_b$".into(),
+            x_label: String::new(),
+            y_label: String::new(),
+            series: vec![],
+            note: String::new(),
+        };
+        let s = svg(&f);
+        assert!(!s.contains("onload='"), "{s}");
+        assert!(s.contains("aria-label='x&#39; onload=&#39;alert(1)&quot; a_b'"));
+    }
+}
