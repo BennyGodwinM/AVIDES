@@ -41,6 +41,18 @@
     </StandardDirectory>
 
     <StandardDirectory Id="DesktopFolder" />
+    <!-- Taskbar pin: a shortcut in the installing user's User Pinned\TaskBar folder. -->
+    <StandardDirectory Id="AppDataFolder">
+      <Directory Id="MsIeDir" Name="Microsoft">
+        <Directory Id="IeDir" Name="Internet Explorer">
+          <Directory Id="QuickLaunchDir" Name="Quick Launch">
+            <Directory Id="UserPinnedDir" Name="User Pinned">
+              <Directory Id="TaskBarDir" Name="TaskBar" />
+            </Directory>
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
 
     <!-- Program files: exes, docs, examples. -->
     <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
@@ -86,7 +98,7 @@
     <ComponentGroup Id="Shortcuts" Directory="StartMenuDir">
       <Component Id="StartMenuShortcuts" Guid="b0a0c4d2-5e71-4a3b-8d0e-1c2f9a6d7e10">
         <Shortcut Id="UiShortcut" Name="AVIDES" Description="Constraint diagram and optimizer"
-                  Target="[INSTALLFOLDER]acd-ui.exe" WorkingDirectory="INSTALLFOLDER" />
+                  Target="[INSTALLFOLDER]acd-ui.exe" WorkingDirectory="INSTALLFOLDER" Icon="acd.ico" />
         <Shortcut Id="ConsoleShortcut" Name="ACD command prompt" Description="Command prompt with acd on PATH"
                   Target="[SystemFolder]cmd.exe" Arguments="/k set &quot;PATH=[INSTALLFOLDER];%PATH%&quot; &amp;&amp; acd --help"
                   WorkingDirectory="PersonalFolder" />
@@ -103,8 +115,17 @@
     <ComponentGroup Id="DesktopShortcutGroup" Directory="DesktopFolder">
       <Component Id="DesktopShortcutComponent" Guid="7d3e9b52-1f64-4c8a-a0b7-5e2c8f4d1a93">
         <Shortcut Id="DesktopUiShortcut" Name="AVIDES" Description="Constraint diagram and optimizer"
-                  Target="[INSTALLFOLDER]acd-ui.exe" WorkingDirectory="INSTALLFOLDER" />
+                  Target="[INSTALLFOLDER]acd-ui.exe" WorkingDirectory="INSTALLFOLDER" Icon="acd.ico" />
         <RegistryValue Root="HKLM" Key="Software\BennyGodwinM\AircraftConstraintDesigner" Name="desktop"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="TaskbarPinGroup" Directory="TaskBarDir">
+      <Component Id="TaskbarPinComponent" Guid="c91e4a07-3b58-4d26-8f1a-7e0b5d2c6a48">
+        <Shortcut Id="TaskbarUiShortcut" Name="AVIDES" Description="Constraint diagram and optimizer"
+                  Target="[INSTALLFOLDER]acd-ui.exe" WorkingDirectory="INSTALLFOLDER" Icon="acd.ico" />
+        <RegistryValue Root="HKCU" Key="Software\BennyGodwinM\AircraftConstraintDesigner" Name="taskbar"
                        Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </ComponentGroup>
@@ -158,6 +179,10 @@
       <Feature Id="DesktopShortcut" Title="Desktop shortcut" Level="1" AllowAbsent="yes"
                Description="Puts an AVIDES shortcut on the desktop.">
         <ComponentGroupRef Id="DesktopShortcutGroup" />
+      </Feature>
+      <Feature Id="TaskbarPin" Title="Pin to taskbar" Level="1" AllowAbsent="yes"
+               Description="Pins AVIDES to the taskbar for your account. If Windows ignores it, right-click AVIDES in the Start menu and choose Pin to taskbar.">
+        <ComponentGroupRef Id="TaskbarPinGroup" />
       </Feature>
       <Feature Id="FileAssoc" Title="Open .avides project files with Aircraft Constraint Designer" Level="1" AllowAbsent="yes"
                Description="Gives .avides project files their own icon and opens them on double-click.">
