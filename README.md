@@ -65,7 +65,7 @@ v0.7.0 to v0.9.0 are the queued work waves); the full Gantt chart is on the
 
 <!-- status:start -->
 
-**Latest release:** [v1.0.0](https://github.com/BennyGodwinM/AVIDES/releases/tag/v1.0.0) (2026-12-18) · **Updated:** 2026-12-18 (UTC, refreshed every 12 hours)
+**Latest release:** [v1.0.0](https://github.com/BennyGodwinM/AVIDES/releases/tag/v1.0.0) (2026-12-18) · **Updated:** 2026-12-19 (UTC, refreshed every 12 hours)
 
 | Milestone | Due | Progress | Items |
 |---|---|---|---|
