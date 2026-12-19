@@ -1,4 +1,4 @@
-MALE ISR UAV (example)  (solved in 44.3 ms on 4 threads)
+MALE ISR UAV (example)  (solved in 54.2 ms on 4 threads)
   objective      minimum takeoff weight = 3498.3 kg
   W/S            958.8 N/m²
   P/W (W/N)      16.242

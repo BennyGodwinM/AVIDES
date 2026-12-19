@@ -1,4 +1,4 @@
-Turboprop trainer (example)  (solved in 46.6 ms on 4 threads)
+Turboprop trainer (example)  (solved in 46.5 ms on 4 threads)
   objective      minimum takeoff weight = 4616.7 lb
   W/S            28.6 psf
   P/W (W/N)      40.149
