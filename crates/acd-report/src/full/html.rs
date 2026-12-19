@@ -430,10 +430,7 @@ mod attr_tests {
     fn caption_cannot_break_out_of_the_aria_label() {
         let f = Figure {
             caption: "x' onload='alert(1)\" $a_b$".into(),
-            x_label: String::new(),
-            y_label: String::new(),
-            series: vec![],
-            note: String::new(),
+            ..Default::default()
         };
         let s = svg(&f);
         assert!(!s.contains("onload='"), "{s}");
