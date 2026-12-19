@@ -49,6 +49,16 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
 
 (async () => {
   const browser = await pw[ENGINE].launch(launchOpts);
+  // The start screen would cover the app these journeys drive; they switch it off, as a user can.
+  // (START_SCREEN=1 leaves it on so a journey can test the screen itself.)
+  if (!process.env.START_SCREEN) {
+    const newContext = browser.newContext.bind(browser);
+    browser.newContext = async (opts) => {
+      const c = await newContext(opts);
+      await c.addInitScript(() => { try { localStorage.setItem("avides.start_off", "1"); } catch (e) {} });
+      return c;
+    };
+  }
   for (const [name, vp] of Object.entries(VIEWPORTS)) {
     console.log("== viewport", name, vp.join("x"));
     // 1. boot is clean and non-blank
