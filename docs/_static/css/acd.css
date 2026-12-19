@@ -68,3 +68,5 @@ table.docutils td, table.docutils th { padding: 0.35rem 0.6rem; }
 
 /* Equations get room to breathe. */
 div.math { overflow-x: auto; padding: 0.3rem 0; }
+.acd-logo-hero { text-align: center; margin: 1.5rem 0; }
+.acd-logo-hero img { display: inline-block; }
