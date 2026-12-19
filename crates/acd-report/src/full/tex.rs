@@ -105,10 +105,10 @@ pub fn render(r: &Report) -> String {
                                 .iter()
                                 .filter_map(|r| r.get(c))
                                 .map(|x| x.chars().count())
-                                .chain(std::iter::once(tb.header[c].chars().count()))
+                                .chain(std::iter::once(tb.header[c].chars().count() + 4))
                                 .max()
                                 .unwrap_or(6)
-                                .clamp(6, 40) as f64
+                                .clamp(9, 40) as f64
                         })
                         .collect();
                     let tot: f64 = wts.iter().sum();
@@ -148,7 +148,7 @@ pub fn render(r: &Report) -> String {
                 }
                 Block::Fig(f) => {
                     fnum += 1;
-                    let _ = writeln!(t, "\\begin{{figure}}[H]\\centering\n\\begin{{tikzpicture}}\\begin{{axis}}[width=0.92\\linewidth,height=7cm,xlabel={{{}}},ylabel={{{}}},grid=both,legend pos=outer north east,legend style={{font=\\tiny}}]", rich(&f.x_label), rich(&f.y_label));
+                    let _ = writeln!(t, "\\begin{{figure}}[H]\\centering\n\\begin{{tikzpicture}}\\begin{{axis}}[width=0.92\\linewidth,height=7cm,xlabel={{{}}},ylabel={{{}}},grid=both,legend style={{font=\\tiny,at={{(0.5,-0.22)}},anchor=north,legend columns=3}}]", rich(&f.x_label), rich(&f.y_label));
                     for (i, s) in f.series.iter().enumerate() {
                         let col = format!(
                             "{:02X}{:02X}{:02X}",
