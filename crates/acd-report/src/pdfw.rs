@@ -245,6 +245,7 @@ impl Page {
         }
         self.stroke(c);
         self.width(lw);
+        self.ops.push_str("1 J 1 j\n"); // round caps and joins
         for (i, (x, y)) in pts.iter().enumerate() {
             let _ = writeln!(
                 self.ops,

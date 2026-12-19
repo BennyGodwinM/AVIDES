@@ -188,21 +188,80 @@ impl Flow {
     }
 }
 
+const PAD: f64 = 4.0;
+const ACCENT: u32 = 0x0072B2;
+
+fn is_blank(s: &str) -> bool {
+    let t = s.trim();
+    t.is_empty() || t == "-"
+}
+
+fn is_num(s: &str) -> bool {
+    let t = s.trim().trim_end_matches('%');
+    !t.is_empty() && t.parse::<f64>().is_ok()
+}
+
+/// Split a number at the decimal point into (integer part, ".fraction" part).
+fn split_dec(s: &str) -> (&str, &str) {
+    let t = s.trim();
+    match t.find('.') {
+        Some(i) => (&t[..i], &t[i..]),
+        None => match t.find(['e', 'E']) {
+            Some(i) => (&t[..i], &t[i..]),
+            None => (t, ""),
+        },
+    }
+}
+
+/// A column is numeric when at least half of its non-blank cells are numbers.
+fn numeric_column(t: &Table, c: usize) -> bool {
+    let cells: Vec<&str> = t
+        .rows
+        .iter()
+        .filter_map(|r| r.get(c).map(|s| s.as_str()))
+        .filter(|s| !is_blank(s))
+        .collect();
+    !cells.is_empty() && cells.iter().filter(|s| is_num(s)).count() * 2 >= cells.len()
+}
+
 fn table(f: &mut Flow, n: &str, t: &Table) {
-    let size = 7.2;
+    let size = 7.5;
     let lh = size * 1.3;
     let full = W - ML - MR;
     let nc = t.header.len().max(1);
+    let numeric: Vec<bool> = (0..nc).map(|c| numeric_column(t, c)).collect();
+    // Decimal-aligned numeric columns: widest integer and fraction parts.
+    let dec: Vec<(f64, f64)> = (0..nc)
+        .map(|c| {
+            let (mut wi, mut wf) = (0.0f64, 0.0f64);
+            if numeric[c] {
+                for r in &t.rows {
+                    if let Some(x) = r.get(c).filter(|x| is_num(x)) {
+                        let (i, fr) = split_dec(x);
+                        wi = wi.max(text_width(i, Font::Regular, size));
+                        wf = wf.max(text_width(fr, Font::Regular, size));
+                    }
+                }
+            }
+            (wi, wf)
+        })
+        .collect();
     // Column widths from content, capped, then scaled to fit.
     let mut cw: Vec<f64> = (0..nc)
         .map(|c| {
             let mut m = rw(&ascii(&t.header[c]), Font::Bold, size);
             for r in &t.rows {
                 if let Some(x) = r.get(c) {
+                    if numeric[c] && is_num(x) {
+                        continue;
+                    }
                     m = m.max(rw(&ascii(x), Font::Regular, size));
                 }
             }
-            (m + 8.0).min(full * 0.45)
+            if numeric[c] {
+                m = m.max(dec[c].0 + dec[c].1);
+            }
+            (m + 2.0 * PAD).min(full * 0.45)
         })
         .collect();
     // Minimum width: the longest unbreakable word in the column (header or body).
@@ -221,16 +280,27 @@ fn table(f: &mut Flow, n: &str, t: &Table) {
             for (w, f) in words {
                 m = m.max(rw(&ascii(w), f, size));
             }
-            (m + 6.0).min(full * 0.3)
+            if numeric[c] {
+                m = m.max(dec[c].0 + dec[c].1);
+            }
+            (m + 2.0 * PAD).min(full * 0.3)
         })
         .collect();
     for _ in 0..8 {
         let tot: f64 = cw.iter().sum();
         let free: f64 = cw.iter().zip(&minw).map(|(w, m)| (w - m).max(0.0)).sum();
         if tot <= full + 0.01 {
-            let extra = (full - tot) / nc as f64;
-            for w in cw.iter_mut() {
-                *w += extra;
+            // Spare width goes to text columns; numeric columns keep their natural width.
+            let extra = full - tot;
+            let sum: f64 = (0..nc).filter(|&c| !numeric[c]).map(|c| cw[c]).sum();
+            if sum > 0.0 {
+                for c in (0..nc).filter(|&c| !numeric[c]) {
+                    cw[c] += extra * cw[c] / sum;
+                }
+            } else {
+                for w in cw.iter_mut() {
+                    *w += extra * *w / tot;
+                }
             }
             break;
         }
@@ -246,36 +316,35 @@ fn table(f: &mut Flow, n: &str, t: &Table) {
         8.5,
         full,
     );
-    f.need(lh * 4.0 + cap.len() as f64 * 11.0);
+    f.need(lh * 7.0 + cap.len() as f64 * 11.0);
     for l in cap {
         let y = f.y + 8.5;
         put(f.page(), ML, y, &l, Font::Bold, 8.5, INK);
         f.y += 11.0;
     }
-    f.y += 2.0;
+    f.y += 3.0;
     let head = |f: &mut Flow| {
         let y = f.y;
         let cells: Vec<Vec<String>> = t
             .header
             .iter()
             .enumerate()
-            .map(|(i, h)| wrap(&ascii(h), Font::Bold, size, cw[i] - 4.0))
+            .map(|(i, h)| wrap(&ascii(h), Font::Bold, size, cw[i] - 2.0 * PAD))
             .collect();
-        let hh = cells.iter().map(|c| c.len()).max().unwrap_or(1) as f64 * lh + 2.0;
+        let hh = cells.iter().map(|c| c.len()).max().unwrap_or(1) as f64 * lh + 5.0;
         f.page()
-            .rect(ML, y, full, hh, Some(Rgb(0.89, 0.91, 0.94)), None);
+            .rect(ML, y, full, hh, Some(Rgb(0.94, 0.955, 0.975)), None);
+        f.page().line(ML, y, ML + full, y, INK, 1.0);
+        f.page().line(ML, y + hh, ML + full, y + hh, INK, 0.5);
         let mut x = ML;
         for (i, lines) in cells.iter().enumerate() {
             for (li, l) in lines.iter().enumerate() {
-                put(
-                    f.page(),
-                    x + 2.0,
-                    y + size + 1.0 + li as f64 * lh,
-                    l,
-                    Font::Bold,
-                    size,
-                    INK,
-                );
+                let ty = y + size + 2.5 + li as f64 * lh;
+                if numeric[i] {
+                    put_right(f.page(), x + cw[i] - PAD, ty, l, Font::Bold, size, INK);
+                } else {
+                    put(f.page(), x + PAD, ty, l, Font::Bold, size, INK);
+                }
             }
             x += cw[i];
         }
@@ -285,16 +354,18 @@ fn table(f: &mut Flow, n: &str, t: &Table) {
     for (ri, r) in t.rows.iter().enumerate() {
         let cells: Vec<Vec<String>> = (0..nc)
             .map(|c| {
-                wrap(
-                    &ascii(r.get(c).map(|s| s.as_str()).unwrap_or("")),
-                    Font::Regular,
-                    size,
-                    cw[c] - 4.0,
-                )
+                let s = r.get(c).map(|s| s.as_str()).unwrap_or("");
+                if numeric[c] && is_num(s) {
+                    vec![s.trim().to_string()]
+                } else {
+                    wrap(&ascii(s), Font::Regular, size, cw[c] - 2.0 * PAD)
+                }
             })
             .collect();
-        let h = cells.iter().map(|c| c.len()).max().unwrap_or(1) as f64 * lh + 1.5;
+        let h = cells.iter().map(|c| c.len()).max().unwrap_or(1) as f64 * lh + 3.0;
         if f.y + h > H - MB {
+            let y = f.y;
+            f.page().line(ML, y, ML + full, y, INK, 0.8);
             f.pages.push(Page::new(W, H));
             f.y = MT;
             head(f);
@@ -302,18 +373,24 @@ fn table(f: &mut Flow, n: &str, t: &Table) {
         let y = f.y;
         if ri % 2 == 1 {
             f.page()
-                .rect(ML, y, full, h, Some(Rgb(0.965, 0.965, 0.965)), None);
+                .rect(ML, y, full, h, Some(Rgb(0.972, 0.974, 0.978)), None);
         }
         let mut x = ML;
         for (c, lines) in cells.iter().enumerate() {
-            let numeric = c > 0 && r.get(c).map(|s| s.parse::<f64>().is_ok()).unwrap_or(false);
+            let raw = r.get(c).map(|s| s.as_str()).unwrap_or("");
             for (li, l) in lines.iter().enumerate() {
-                let ty = y + size + li as f64 * lh;
-                if numeric {
+                let ty = y + size + 1.5 + li as f64 * lh;
+                let col = if is_blank(raw) { MUT } else { INK };
+                if numeric[c] && is_num(raw) {
+                    let (ip, _) = split_dec(l);
+                    let dot_x = x + cw[c] - PAD - dec[c].1;
+                    let iw = text_width(ip, Font::Regular, size);
+                    f.page().text(dot_x - iw, ty, l, Font::Regular, size, col);
+                } else if numeric[c] && l.chars().count() <= 3 {
                     f.page()
-                        .text_right(x + cw[c] - 2.0, ty, l, Font::Regular, size, INK);
+                        .text_right(x + cw[c] - PAD, ty, l, Font::Regular, size, col);
                 } else {
-                    put(f.page(), x + 2.0, ty, l, Font::Regular, size, INK);
+                    put(f.page(), x + PAD, ty, l, Font::Regular, size, col);
                 }
             }
             x += cw[c];
@@ -321,12 +398,17 @@ fn table(f: &mut Flow, n: &str, t: &Table) {
         f.y += h;
     }
     let y = f.y;
-    f.page().line(ML, y, ML + full, y, MUT, 0.5);
-    f.y += 3.0;
+    f.page().line(ML, y, ML + full, y, INK, 1.0);
+    f.y += 4.0;
     if !t.note.is_empty() {
         f.para(&t.note, Font::Italic, 7.2, 0.0, MUT);
     }
-    f.y += 6.0;
+    f.y += 8.0;
+}
+
+/// Right-aligned text that may contain `$...$` math.
+fn put_right(pg: &mut Page, x: f64, y: f64, s: &str, font: Font, size: f64, col: Rgb) {
+    put(pg, x - rw(s, font, size), y, s, font, size, col);
 }
 
 fn figure(f: &mut Flow, n: &str, fg: &Figure) {
@@ -347,21 +429,16 @@ fn figure(f: &mut Flow, n: &str, fg: &Figure) {
     let px = |x: f64| pl + (x - x0) / (x1 - x0) * (pr - pl);
     let py = |y: f64| pb - (y - y0) / (y1 - y0) * (pb - pt);
     let pg = f.page();
-    pg.rect(
-        pl,
-        pt,
-        pr - pl,
-        pb - pt,
-        Some(Rgb(0.975, 0.975, 0.975)),
-        Some((Rgb(0.6, 0.6, 0.6), 0.5)),
-    );
+    let grid = Rgb(0.90, 0.91, 0.93);
+    let axis = Rgb(0.45, 0.47, 0.5);
     let tx = ticks(x0, x1, 7);
     for t in tx {
-        pg.line(px(t), pt, px(t), pb, Rgb(0.88, 0.88, 0.88), 0.3);
-        pg.text_center(px(t), pb + 9.0, &tick_label(t), Font::Regular, 6.5, MUT);
+        pg.line(px(t), pt, px(t), pb, Rgb(0.955, 0.96, 0.97), 0.4);
+        pg.line(px(t), pb, px(t), pb + 2.5, axis, 0.6);
+        pg.text_center(px(t), pb + 10.0, &tick_label(t), Font::Regular, 6.5, MUT);
     }
     for t in ticks(y0, y1, 5) {
-        pg.line(pl, py(t), pr, py(t), Rgb(0.88, 0.88, 0.88), 0.3);
+        pg.line(pl, py(t), pr, py(t), grid, 0.5);
         pg.text_right(
             pl - 3.0,
             py(t) + 2.3,
@@ -387,14 +464,16 @@ fn figure(f: &mut Flow, n: &str, fg: &Figure) {
         7.5,
         INK,
     );
+    pg.line(pl, pb, pr, pb, axis, 0.8);
+    pg.line(pl, pt, pl, pb, axis, 0.8);
     pg.save();
-    pg.clip_rect(pl, pt, pr - pl, pb - pt);
+    pg.clip_rect(pl - 2.0, pt - 2.0, pr - pl + 4.0, pb - pt + 4.0);
     for (i, s) in fg.series.iter().enumerate() {
         let c = PALETTE[i % 8];
         let col = Rgb::hex(c);
         if s.marker {
             for &(x, y) in &s.pts {
-                pg.circle(px(x), py(y), 3.2, col, Some(Rgb(1.0, 1.0, 1.0)));
+                pg.circle(px(x), py(y), 2.9, col, Some(Rgb(1.0, 1.0, 1.0)));
             }
         } else {
             let mut seg: Vec<(f64, f64)> = Vec::new();
@@ -402,12 +481,12 @@ fn figure(f: &mut Flow, n: &str, fg: &Figure) {
                 if x.is_finite() && y.is_finite() {
                     seg.push((px(x), py(y)));
                 } else if !seg.is_empty() {
-                    pg.polyline(&seg, col, 1.1);
+                    pg.polyline(&seg, col, 1.6);
                     seg.clear();
                 }
             }
             if seg.len() > 1 {
-                pg.polyline(&seg, col, 1.1);
+                pg.polyline(&seg, col, 1.6);
             }
         }
     }
@@ -416,15 +495,19 @@ fn figure(f: &mut Flow, n: &str, fg: &Figure) {
         let col = Rgb::hex(PALETTE[i % 8]);
         let lx = ML + lm + (i % 3) as f64 * (full - lm) / 3.0;
         let ly = pb + 30.0 + (i / 3) as f64 * 10.0;
-        pg.rect(lx, ly - 4.0, 8.0, 3.0, Some(col), None);
+        if s.marker {
+            pg.circle(lx + 5.0, ly - 2.3, 2.6, col, None);
+        } else {
+            pg.line(lx, ly - 2.3, lx + 10.0, ly - 2.3, col, 1.6);
+        }
         pg.text(
-            lx + 11.0,
+            lx + 14.0,
             ly,
             &crate::pdfw::fit(
                 &ascii(&s.name),
                 Font::Regular,
                 6.5,
-                (full - lm) / 3.0 - 14.0,
+                (full - lm) / 3.0 - 18.0,
             ),
             Font::Regular,
             6.5,
@@ -573,30 +656,43 @@ pub fn render(r: &Report) -> Vec<u8> {
     let toc_pages = toc_lines.div_ceil(per_page).max(1);
     let mut doc = Doc::new(&ascii(&r.title));
     let mut tp = Page::new(W, H);
-    tp.rect(0.0, 0.0, W, 8.0, Some(Rgb::hex(0x0072B2)), None);
-    tp.text(ML, 200.0, &ascii(&r.title), Font::Bold, 26.0, INK);
-    for (i, l) in wrap(&ascii(&r.subtitle), Font::Regular, 13.0, W - ML - MR)
-        .iter()
-        .enumerate()
-    {
-        tp.text(ML, 228.0 + i as f64 * 17.0, l, Font::Regular, 13.0, MUT);
+    let accent = Rgb::hex(ACCENT);
+    tp.rect(0.0, 0.0, W, 16.0, Some(accent), None);
+    tp.rect(0.0, 16.0, W, 2.5, Some(INK), None);
+    tp.rect(ML, 168.0, 46.0, 3.0, Some(accent), None);
+    tp.text(
+        ML,
+        190.0,
+        "ENGINEERING DESIGN REPORT",
+        Font::Bold,
+        9.0,
+        accent,
+    );
+    let mut y = 232.0;
+    for l in wrap(&ascii(&r.title), Font::Bold, 28.0, W - ML - MR) {
+        tp.text(ML, y, &l, Font::Bold, 28.0, INK);
+        y += 34.0;
     }
-    let mut y = 300.0;
+    y -= 12.0;
+    for l in wrap(&ascii(&r.subtitle), Font::Regular, 13.0, W - ML - MR) {
+        tp.text(ML, y, &l, Font::Regular, 13.0, MUT);
+        y += 17.0;
+    }
+    y = y.max(330.0) + 20.0;
+    tp.line(ML, y - 12.0, W - MR, y - 12.0, Rgb(0.8, 0.82, 0.85), 0.6);
     for (k, v) in &r.meta {
+        let lines = wrap(&ascii(v), Font::Regular, 9.5, W - ML - MR - 150.0);
         tp.text(ML, y, &ascii(k), Font::Bold, 9.5, MUT);
-        tp.text(
-            ML + 150.0,
-            y,
-            &crate::pdfw::fit(&ascii(v), Font::Regular, 9.5, W - ML - MR - 150.0),
-            Font::Regular,
-            9.5,
-            INK,
-        );
-        y += 15.0;
+        for l in &lines {
+            tp.text(ML + 150.0, y, l, Font::Regular, 9.5, INK);
+            y += 13.0;
+        }
+        y += 4.0;
+        tp.line(ML, y - 10.0, W - MR, y - 10.0, Rgb(0.9, 0.91, 0.93), 0.4);
     }
     tp.text(
         ML,
-        y + 20.0,
+        y + 12.0,
         &format!(
             "{} tables, {} figures, {} tabulated data items",
             r.tables().len(),
@@ -607,6 +703,7 @@ pub fn render(r: &Report) -> Vec<u8> {
         9.0,
         MUT,
     );
+    tp.rect(0.0, H - 6.0, W, 6.0, Some(accent), None);
     doc.pages.push(tp);
     let mut toc: Vec<Page> = (0..toc_pages).map(|_| Page::new(W, H)).collect();
     toc[0].text(ML, MT + 14.0, "Contents", Font::Bold, 15.0, INK);
@@ -648,6 +745,8 @@ pub fn render(r: &Report) -> Vec<u8> {
             8.0,
             MUT,
         );
+        p.line(ML, 40.0, W - MR, 40.0, Rgb(0.8, 0.82, 0.85), 0.5);
+        p.line(ML, H - 40.0, W - MR, H - 40.0, Rgb(0.8, 0.82, 0.85), 0.5);
         p.text(ML, 34.0, &ascii(&r.title), Font::Regular, 7.5, MUT);
         p.text_right(
             W - MR,
