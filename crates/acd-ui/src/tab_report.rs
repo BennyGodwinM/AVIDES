@@ -36,6 +36,19 @@ impl Default for Selection {
 }
 
 impl Selection {
+    /// Only the full engineering design report.
+    pub fn only_full() -> Self {
+        Selection {
+            pdf_summary: false,
+            pdf_full: false,
+            xlsx: false,
+            html: false,
+            json: false,
+            csv: false,
+            full: true,
+        }
+    }
+
     pub fn any(&self) -> bool {
         self.pdf_summary
             || self.pdf_full
@@ -204,7 +217,28 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
 
     ui.columns(2, |cols| {
         let ui = &mut cols[0];
-        crate::theme::card(ui, "Formats", |ui| {
+        crate::theme::card(ui, "Full design report", |ui| {
+            ui.label("The complete NASA-style conceptual design report: requirements, sizing, aero, propulsion, weights, stability, performance, cost, trades, risks and references (HTML, PDF, LaTeX and Excel data).");
+            ui.add_space(4.0);
+            let ok = !state.dir.trim().is_empty() && !busy;
+            if ui
+                .add_enabled(ok, egui::Button::new(RichText::new("Write full design report").strong()))
+                .on_hover_text("Writes only the full report into the output folder below. Same as `acd run --full`.")
+                .clicked()
+            {
+                let (tx, rx) = mpsc::channel();
+                state.rx = Some(rx);
+                state.outcome = None;
+                let (p, s, dir) = (ctx.project.clone(), sol.clone(), PathBuf::from(state.dir.trim()));
+                let egui = ctx.egui.clone();
+                crate::plat::spawn("report", move || {
+                    let _ = tx.send(write(p, s, u, Selection::only_full(), dir));
+                    egui.request_repaint();
+                });
+            }
+        });
+        ui.add_space(10.0);
+        crate::theme::card(ui, "Other formats", |ui| {
         ui.checkbox(&mut state.sel.pdf_summary, "PDF summary (one page)");
         ui.checkbox(&mut state.sel.pdf_full, "PDF full buildup");
         ui.checkbox(&mut state.sel.xlsx, "Excel workbook");
@@ -464,6 +498,22 @@ fn web_downloads(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, sol: &acd_core
             download(
                 &format!("{stem}_curve.csv"),
                 acd_report::curve_csv(&input).into_bytes(),
+            );
+        }
+    });
+    ui.add_space(10.0);
+    ui.label(RichText::new("Full design report").strong());
+    ui.horizontal_wrapped(|ui| {
+        if ui
+            .button(RichText::new("Full design report (PDF)").strong())
+            .clicked()
+        {
+            download("design_report.pdf", acd_report::full::pdf(&input));
+        }
+        if ui.button("Full design report (HTML)").clicked() {
+            download(
+                "design_report.html",
+                acd_report::full::html(&input).into_bytes(),
             );
         }
     });
