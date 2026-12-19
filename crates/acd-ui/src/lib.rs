@@ -832,7 +832,9 @@ impl App {
             if r.generation == self.generation {
                 self.results = r.results;
                 self.results_gen = r.generation;
-                self.last_solve_ms = r.elapsed.as_secs_f64() * 1e3;
+                if !r.completed {
+                    self.last_solve_ms = r.elapsed.as_secs_f64() * 1e3;
+                }
                 self.solving = false;
                 self.solve_started = None;
             }

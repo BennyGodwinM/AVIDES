@@ -5,7 +5,7 @@ use acd_core::constraints::Limit;
 use acd_core::methods::{boundary, evaluate as eval_limit, max_wing_loading};
 use acd_core::sizing::size_with;
 use acd_core::units::{Dim, UnitSystem};
-use acd_core::{solve, Project};
+use acd_core::Project;
 use serde::Serialize;
 
 /// A computed metric of a sized design.
@@ -222,7 +222,7 @@ pub fn evaluate(p: &Project, mode: DesignMode) -> Option<Outputs> {
             // The surface is not needed here; the smallest grid keeps each solve cheap.
             let mut q = p.clone();
             q.sweep.n_loading = 5;
-            let s = solve(&q);
+            let s = acd_core::solve_live(&q);
             let d = s.design?;
             let mut o = outputs_from(p, &d.sized, d.ws, d.loading);
             o.active = d.active;
@@ -302,7 +302,7 @@ mod tests {
     #[test]
     fn optimum_matches_solve() {
         let p = fighter();
-        let s = solve(&p);
+        let s = acd_core::solve::solve(&p);
         let d = s.design.unwrap();
         let o = evaluate(&p, DesignMode::Optimum).unwrap();
         assert!((o.w0 - d.sized.w0).abs() < 1e-9 * d.sized.w0);

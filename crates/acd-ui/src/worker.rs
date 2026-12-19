@@ -24,6 +24,9 @@ pub struct Response {
     /// Primary result first, then overlay results in request order.
     pub results: Vec<(Method, Solution)>,
     pub elapsed: Duration,
+    /// True for the follow-up that adds the vortex-lattice stability cross-check to a live
+    /// result (same generation, same numbers, `elapsed` of the live solve repeated).
+    pub completed: bool,
 }
 
 #[derive(Default)]
@@ -42,12 +45,24 @@ fn solve(req: Request) -> Response {
             methods.push(m);
         }
     }
-    let results = acd_core::solve::solve_methods(&req.project, &methods);
+    // Live solve: no vortex-lattice cross-check (tens of ms); `complete` adds it afterwards.
+    let results = acd_core::solve::solve_methods_live(&req.project, &methods);
     Response {
         generation: req.generation,
         results,
         elapsed: t0.elapsed(),
+        completed: false,
     }
+}
+
+/// Add the stability cross-check to a live response (the diagram's Buildup card shows it).
+#[cfg(not(target_arch = "wasm32"))]
+fn complete(project: &Project, mut r: Response) -> Response {
+    for (_, s) in &mut r.results {
+        s.complete_stability(project);
+    }
+    r.completed = true;
+    r
 }
 
 pub struct Worker {
@@ -71,10 +86,34 @@ impl Worker {
                 }
                 g.take().unwrap()
             };
-            if tx.send(solve(req)).is_err() {
+            let project = req.project.clone();
+            let live = solve(req);
+            let (generation, elapsed) = (live.generation, live.elapsed);
+            let has_vlm_work = project.stability.is_some();
+            let results_for_completion = has_vlm_work.then(|| live.results.clone());
+            if tx.send(live).is_err() {
                 return;
             }
             ctx.request_repaint();
+            // Finish the stability cross-check in the background, but only if no newer request
+            // arrived meanwhile (it would be thrown away).
+            if let Some(results) = results_for_completion {
+                if s.pending.lock().unwrap().is_none() {
+                    let done = complete(
+                        &project,
+                        Response {
+                            generation,
+                            results,
+                            elapsed,
+                            completed: false,
+                        },
+                    );
+                    if tx.send(done).is_err() {
+                        return;
+                    }
+                    ctx.request_repaint();
+                }
+            }
         });
         Worker { slot, rx }
     }

@@ -56,4 +56,6 @@ pub mod weights;
 
 pub use methods::Method;
 pub use project::Project;
-pub use solve::{bake_supersonic_feed, solve, solve_methods, Solution};
+pub use solve::{
+    bake_supersonic_feed, solve, solve_live, solve_methods, solve_methods_live, Solution,
+};

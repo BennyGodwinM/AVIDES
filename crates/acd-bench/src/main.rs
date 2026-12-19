@@ -59,7 +59,10 @@ fn main() {
     let mut live1 = 0.0;
     type Case<'a> = (&'a str, Box<dyn Fn() + Sync + 'a>);
     let cases: Vec<Case> = vec![
-        ("solve live 120x40", Box::new(|| drop(solve(&live)))),
+        (
+            "solve live 120x40",
+            Box::new(|| drop(acd_core::solve_live(&live))),
+        ),
         ("solve 400x100", Box::new(|| drop(solve(&base)))),
         ("solve dense 800x300", Box::new(|| drop(solve(&dense)))),
         (
