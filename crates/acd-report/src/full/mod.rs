@@ -1,5 +1,6 @@
 //! Full engineering design report: HTML with TOC, LaTeX source, flowed PDF and Excel data appendices.
 
+mod aero;
 mod build;
 mod data;
 mod html;

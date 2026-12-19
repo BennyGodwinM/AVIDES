@@ -1908,6 +1908,7 @@ fn aerodynamics(c: &Cx) -> Section {
     } else {
         sec.hook("CFD polars, VSPAERO/AVL derivatives and XFOIL section data appear here when the corresponding analysis tools have been run on the project.");
     }
+    aero_oml(c, a.cd0, a.k1, &mut sec);
     if let Some(g) = &c.s.supersonic {
         sec.sub(supersonic_section(g));
     }
@@ -3473,6 +3474,64 @@ fn geometry(c: &Cx) -> Section {
     }
     oml_views(c, &mut sec);
     sec
+}
+
+/// Vortex-lattice and section-polar analyses of the sized outer mold line.
+fn aero_oml(c: &Cx, cd0: f64, k1: f64, sec: &mut Section) {
+    let Some(d) = super::views::compute(c.p, c.s) else {
+        return;
+    };
+    // Reynolds number of the wing MAC at the first cruise segment (sea level, 100 m/s otherwise).
+    let (h, v) =
+        c.p.mission
+            .iter()
+            .find_map(|sg| match sg {
+                Segment::Cruise {
+                    altitude,
+                    mach,
+                    speed,
+                    ..
+                } => {
+                    let a = isa(altitude.0).sound_speed;
+                    let v = match (mach, speed) {
+                        (Some(m), _) => m * a,
+                        (_, Some(v)) => v.0,
+                        _ => 100.0,
+                    };
+                    Some((altitude.0, v))
+                }
+                _ => None,
+            })
+            .unwrap_or((0.0, 100.0));
+    let at = isa(h);
+    let mu = 1.458e-6 * at.temperature.powf(1.5) / (at.temperature + 110.4);
+    let re = (at.density * v * d.report.stability.mac / mu).max(5.0e5);
+    let cl_design = if k1 > 0.0 { (cd0 / k1).sqrt() } else { 0.5 };
+    let mut add = |title: &str, intro: &str, out: super::aero::Out| {
+        let mut sub = Section::new(title);
+        sub.p(intro);
+        for f in out.figures {
+            sub.fig(f);
+        }
+        for (cap, head, rows, note) in out.tables {
+            sub.table(&cap, &head, rows, &note);
+        }
+        sec.sub(sub);
+    };
+    if let Some(o) = super::aero::vlm(&d, cl_design, c.si()) {
+        add(
+            "Vortex-lattice analysis of the sized surfaces",
+            "The lifting surfaces of the sized outer mold line (wing and tails) are analysed with the vortex-lattice solver at a sweep of angles of attack. The span loading is reported at the lift coefficient of best L/D.",
+            o,
+        );
+    }
+    if let Some(o) = super::aero::airfoil(&d, re) {
+        add(
+            "Wing section polars",
+            "Two-dimensional section characteristics of the wing root and tip airfoils, from the panel method with empirical viscous corrections, at the Reynolds number of the mean aerodynamic chord in the first cruise segment.",
+            o,
+        );
+    }
 }
 
 /// Single-series bar chart.
