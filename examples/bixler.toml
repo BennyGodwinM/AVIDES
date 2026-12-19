@@ -3,11 +3,11 @@
 # stays near zero. This is a small-model sizing demo, not an energy model.
 #
 # PUBLISHED (Hobbyking H-King Bixler 2 EPO 1500 mm PNP product page, hobbyking.com/h-king-bixler-2-epo-1500mm-pnp.html):
-# wingspan 1500 mm, length 963 mm, flying weight 760 g (airframe, motor, ESC, servos, no battery), 2620-1300KV outrunner,
+# wingspan 1500 mm, length 963 mm, flying weight 760 g (the page does not say whether the battery is included), 2620-1300KV outrunner,
 # 20 A ESC, 7x5 prop, recommended 2200 mAh 3S 20C LiPo (about 24 Wh, about 0.19 kg).
 # NOT PUBLISHED (so everything else is a PLACEHOLDER): wing area (about 0.28 m2 assumed from a 0.19 m mean chord),
 # polar, CLmax and stall speed. Compare the sized wing area and takeoff mass with about 0.28 m2 and about 0.95 kg
-# (760 g + battery) before any payload. The aerodynamics are low-Reynolds foam-wing guesses, not measurements. Edit them.
+# (760 g, plus battery if it is not included) before any payload. The aerodynamics are low-Reynolds foam-wing guesses, not measurements. Edit them.
 name = "Bixler 2 class electric foam glider (placeholders)"
 units = "si"
 objective = "takeoff_weight"

@@ -321,11 +321,56 @@ impl State {
 }
 
 /// The Learn tab. Returns an action for the shell (open an example, jump to a tab).
+/// Narrated 4K walkthroughs, hosted on the user guide site (docs/tutorials/videos.md).
+const VIDEOS: &[(&str, &str, &str)] = &[
+    (
+        "Cessna 172 walkthrough",
+        "Start screen to a sized piston single, checked against the real aircraft.",
+        "cessna-172",
+    ),
+    (
+        "F-16 walkthrough",
+        "A supersonic single-engine fighter from public requirements.",
+        "f-16",
+    ),
+    (
+        "Bixler 2 walkthrough",
+        "A 1.5 m electric foam glider: the same logic at model scale.",
+        "bixler-2",
+    ),
+    (
+        "V-22 Osprey walkthrough",
+        "Why hover sets the installed power of a tiltrotor.",
+        "v-22-osprey",
+    ),
+];
+
+const VIDEO_PAGE: &str = "https://bennygodwinm.github.io/AVIDES/tutorials/videos.html";
+
+fn video_card(ui: &mut egui::Ui) {
+    theme::card_frame(ui.ctx()).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        theme::card_title(ui, "Video tutorials");
+        ui.label("Narrated walkthroughs in 4K. They open in your browser on the user guide site.");
+        for (title, blurb, anchor) in VIDEOS {
+            ui.horizontal(|ui| {
+                let url = format!("{VIDEO_PAGE}#{anchor}");
+                if ui.link(*title).on_hover_text(&url).clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                }
+                ui.label(RichText::new(*blurb).weak().small());
+            });
+        }
+    });
+}
+
 pub fn show(state: &mut State, ui: &mut egui::Ui) -> Option<Action> {
     state.ensure();
     let mut action = None;
     let p = theme::pal(ui.ctx());
     egui::ScrollArea::vertical().show(ui, |ui| {
+        video_card(ui);
+        ui.add_space(8.0);
         ui.label(RichText::new("Guided tutorials").heading());
         ui.add_space(4.0);
         for (ti, t) in TUTORIALS.iter().enumerate() {
