@@ -809,8 +809,41 @@ pub fn roll_damping(cl_a: f64, lambda: f64) -> f64 {
     -cl_a * (1.0 + 3.0 * lambda) / (12.0 * (1.0 + lambda))
 }
 
-/// Analyse the stability of the sized aircraft; `wing_area` is in m2.
+/// Analyse the stability of the sized aircraft, including the vortex-lattice cross-check
+/// (`vlm`); `wing_area` is in m2. The cross-check costs tens of milliseconds, so the result is
+/// memoised per (inputs, wing area); live solves use [`analyse_live`] and complete the report
+/// later.
 pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport, String> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static MEMO: OnceLock<Mutex<HashMap<String, StabilityReport>>> = OnceLock::new();
+    let key = format!("{inp:?}|{:x}", wing_area.to_bits());
+    let memo = MEMO.get_or_init(Default::default);
+    if let Some(r) = memo.lock().ok().and_then(|m| m.get(&key).cloned()) {
+        return Ok(r);
+    }
+    let r = analyse_opts(inp, wing_area, true)?;
+    if let Ok(mut m) = memo.lock() {
+        if m.len() >= 64 {
+            m.clear();
+        }
+        m.insert(key, r.clone());
+    }
+    Ok(r)
+}
+
+/// [`analyse`] without the vortex-lattice cross-check (`vlm` is `None`): the handbook numbers
+/// only, in microseconds. The lattice still runs when `wing_ac_from_vlm` asks for its wing
+/// aerodynamic centre, since that changes the neutral point itself.
+pub fn analyse_live(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport, String> {
+    analyse_opts(inp, wing_area, false)
+}
+
+fn analyse_opts(
+    inp: &StabilityInputs,
+    wing_area: f64,
+    with_vlm: bool,
+) -> Result<StabilityReport, String> {
     inp.check()?;
     if wing_area <= 0.0 || wing_area.is_nan() {
         return Err("wing area must be positive".into());
@@ -860,7 +893,9 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
     let cm_a_fus = 2.0 * 0.9 * v_fus / (s * mac);
     let x_ac_h = 0.25 + arm / mac;
     let geo = vlm_geometry(inp, b, cr, mac, arm, sh, sv);
-    let wing_ac_vlm = vlm_wing_ac(&geo, s, b, mac);
+    let wing_ac_vlm = (with_vlm || inp.wing_ac_from_vlm)
+        .then(|| vlm_wing_ac(&geo, s, b, mac))
+        .flatten();
     let x_ac_w = match (inp.wing_ac_from_vlm, wing_ac_vlm) {
         (true, Some(ac)) => ac,
         _ => inp.wing_ac_mac,
@@ -1057,7 +1092,11 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
         "Control surfaces are sized from handbook ratios and a strip-integral aileron effectiveness (rigid, no sweep, adverse yaw or reversal). Rotation elevator and the military roll-time requirements are not evaluated (engine-out rudder only when `engine_out_*` is given); final sizing needs dynamic analysis (Raymer Sec. 6.6).".to_string(),
         "Dihedral-only Cl_beta and a Munk fuselage term are estimates; run the AVL tool for a vortex-lattice check of the same geometry.".to_string(),
     ];
-    let vlm = vlm_check(inp, &geo, s, b, mac, wing_ac_vlm, x_ac_w, np_surfaces, cn_v);
+    let vlm = if with_vlm {
+        vlm_check(inp, &geo, s, b, mac, wing_ac_vlm, x_ac_w, np_surfaces, cn_v)
+    } else {
+        None
+    };
     Ok(StabilityReport {
         wing_area: s,
         span: b,
