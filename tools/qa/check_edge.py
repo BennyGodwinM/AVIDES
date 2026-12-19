@@ -11,10 +11,10 @@ bad = []
 for f in sorted(glob.glob(os.path.join(d, "*.png"))):
     a = np.asarray(Image.open(f).convert("RGB")).astype(int)
     h, w, _ = a.shape
-    # Ignore the title/tab bar and status bar rows; the central area is what overflows.
+    # Ignore the title/tab bar and the bottom bars (Next-step bar and status bar, about 62 px); the central area is what overflows.
     # The outermost 4 px may hold the floating scroll bar, which is fine; overflowing content runs through the
     # columns before it too.
-    band = a[int(h * 0.12):int(h * 0.94), w - edge - 4:w - 4, :]
+    band = a[int(h * 0.12):int(h * 0.90), w - edge - 4:w - 4, :]
     diff = np.abs(band - np.median(band.reshape(-1, 3), axis=0)).sum(axis=2)
     frac = (diff > 40).mean()
     if frac > 0.02:

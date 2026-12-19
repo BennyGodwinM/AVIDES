@@ -139,6 +139,12 @@ impl App {
                     ui.radio_value(&mut p.flat_tabs, false, "Design pipeline (stages)");
                     ui.radio_value(&mut p.flat_tabs, true, "One flat tab bar");
                 });
+                row(ui, "Next-step bar", |ui| {
+                    ui.checkbox(
+                        &mut p.next_bar,
+                        "Show what to do next at the bottom of the window",
+                    );
+                });
                 row(ui, "Your name (edit history)", |ui| {
                     ui.add(egui::TextEdit::singleline(&mut p.author).desired_width(200.0));
                 });
