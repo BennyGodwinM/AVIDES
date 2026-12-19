@@ -183,6 +183,7 @@ TOP_LEVEL = {
     "decision",
     "materials",  # report-only structural materials trade (Rust: acd run); ignored here
     "qfd",  # report-only requirements derivation (Rust: acd run); ignored here
+    "history",  # edit history kept by the app (who, when, what, why); ignored here
 }
 METHODS = ("mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam")
 STALL_CONFIGS = ("clean", "takeoff", "landing")

@@ -2,6 +2,7 @@ mod controls;
 mod files;
 mod gallery;
 mod help;
+mod history_ui;
 mod inspector;
 mod layout;
 mod macmenu;
@@ -292,6 +293,16 @@ struct App {
     /// Last frame's compact-layout state, to close the drawer when the window narrows.
     was_compact: Option<bool>,
     settings: settings_ui::State,
+    /// Edit history of the open project (kept in the file as `[[history]]`).
+    log: Vec<acd_core::history::HistoryEntry>,
+    /// The project as of the last recorded edit (units included).
+    logged: Project,
+    /// An unrecorded edit is waiting for the user to pause.
+    log_pending: Option<web_time::Instant>,
+    /// Replaces the generated summary of the next entry (restores, reverts).
+    log_label: Option<String>,
+    hist_ui: history_ui::State,
+    demo_edits: u8,
     sync: sync_ui::State,
     airfoil: airfoil_ui::State,
     palette: Option<palette::State>,
@@ -454,6 +465,12 @@ impl App {
             menu,
             // Screenshot aid: ACD_UI_SETTINGS=1..8 opens Settings on that page.
             settings: settings_ui::State::from_env(),
+            log: Vec::new(),
+            logged: Project::from_toml(EXAMPLE).expect("bundled example is valid"),
+            log_pending: None,
+            log_label: None,
+            hist_ui: history_ui::State::default(),
+            demo_edits: 0,
             sync: Default::default(),
             airfoil: Default::default(),
             palette: std::env::var("ACD_UI_PALETTE")
@@ -476,6 +493,9 @@ impl App {
             shot: std::env::var_os("ACD_UI_SHOT").map(|d| (d.into(), 0)),
             fps: std::env::var_os("ACD_UI_FPS").map(|_| (web_time::Instant::now(), 0)),
         };
+        // A project given on the command line brings its own edit history; edits are logged against it.
+        app.log = std::mem::take(&mut app.project.history);
+        app.logged = app.project.clone();
         // Screenshot aid: ACD_UI_SYNC=1 opens the Sync page; ACD_UI_SYNC=status|pull|push also runs that job.
         if let Ok(v) = std::env::var("ACD_UI_SYNC") {
             if v == "status" || v == "pull" || v == "push" {
@@ -567,9 +587,14 @@ impl App {
         }
     }
 
-    fn set_project(&mut self, p: Project, msg: String) {
+    fn set_project(&mut self, mut p: Project, msg: String) {
         self.studies_hist.clear();
         self.units = p.units;
+        // A project loaded from a file brings its own edit history.
+        self.log = std::mem::take(&mut p.history);
+        self.logged = p.clone();
+        self.log_pending = None;
+        self.log_label = None;
         self.project = p;
         self.status = msg;
         self.dirty = true;
@@ -707,14 +732,13 @@ impl App {
     /// Browser sync: the open project as (name, file text).
     #[cfg(target_arch = "wasm32")]
     fn project_for_sync(&self) -> Option<(String, String)> {
-        let mut p = self.project.clone();
-        p.units = self.units;
-        let name = if p.name.trim().is_empty() {
+        let name = if self.project.name.trim().is_empty() {
             "project".to_string()
         } else {
-            p.name.clone()
+            self.project.name.clone()
         };
-        toml::to_string_pretty(&p).ok().map(|t| (name, t))
+        // Includes the edit history, so it follows the project to other devices.
+        self.project_toml().ok().map(|t| (name, t))
     }
 
     /// Browser: hand the project to the browser as a `.acdx` download.
@@ -815,7 +839,92 @@ impl App {
     fn project_toml(&self) -> Result<String, String> {
         let mut p = self.project.clone();
         p.units = self.units;
+        p.history = self.log_with_pending();
         toml::to_string_pretty(&p).map_err(|e| e.to_string())
+    }
+
+    fn author(&self) -> String {
+        prefs::get().author
+    }
+
+    /// The project with its units as the user sees them, for comparing against `logged`.
+    fn project_now(&self) -> Project {
+        let mut p = self.project.clone();
+        p.units = self.units;
+        p
+    }
+
+    /// The edit history including an edit made in the last moments and not yet recorded.
+    fn log_with_pending(&self) -> Vec<acd_core::history::HistoryEntry> {
+        let mut l = self.log.clone();
+        if self.log_pending.is_some() {
+            if let Some(mut e) = acd_versions::log::record(
+                &self.logged,
+                &self.project_now(),
+                &self.author(),
+                acd_versions::time::now_unix(),
+                self.units,
+            ) {
+                if let Some(t) = &self.log_label {
+                    e.summary = t.clone();
+                }
+                acd_versions::log::push(&mut l, e);
+            }
+        }
+        l
+    }
+
+    /// Record the edit made since the last entry once the user has paused for a moment.
+    fn record_edit(&mut self, ctx: &egui::Context) {
+        let Some(t) = self.log_pending else {
+            return;
+        };
+        let settle = std::time::Duration::from_millis(1200);
+        if t.elapsed() < settle {
+            ctx.request_repaint_after(settle - t.elapsed());
+            return;
+        }
+        self.flush_log();
+    }
+
+    fn flush_log(&mut self) {
+        if self.log_pending.take().is_none() {
+            return;
+        }
+        let cur = self.project_now();
+        if let Some(mut e) = acd_versions::log::record(
+            &self.logged,
+            &cur,
+            &self.author(),
+            acd_versions::time::now_unix(),
+            self.units,
+        ) {
+            if let Some(label) = self.log_label.take() {
+                e.summary = label;
+            }
+            acd_versions::log::push(&mut self.log, e);
+            self.logged = cur;
+        }
+        self.log_label = None;
+    }
+
+    /// Put the project back as it was before history entry `i`; recorded as a new entry.
+    fn revert_to_before(&mut self, i: usize) {
+        self.flush_log();
+        let cur = self.project_now();
+        match acd_versions::log::revert_before(&cur, &self.log, i) {
+            Ok(mut p) => {
+                let what = self.log[i].summary.clone();
+                p.history.clear();
+                self.units = p.units;
+                self.project = p;
+                self.log_label = Some(format!("Restored to before: {what}"));
+                self.log_pending = Some(web_time::Instant::now());
+                self.dirty = true;
+                self.status = format!("Restored to before: {what}");
+            }
+            Err(e) => self.status = format!("Could not restore: {e}"),
+        }
     }
 
     fn browser_action(&mut self, a: files::Action) {
@@ -943,12 +1052,11 @@ impl App {
     }
 
     fn request_solve(&mut self) {
+        self.log_pending.get_or_insert_with(web_time::Instant::now);
         // Browser: keep the latest project in localStorage so a reload or a return visit restores it.
         #[cfg(target_arch = "wasm32")]
         {
-            let mut p = self.project.clone();
-            p.units = self.units;
-            if let Ok(t) = toml::to_string_pretty(&p) {
+            if let Ok(t) = self.project_toml() {
                 plat::web::local_set("avides.project", &t);
             }
         }
@@ -2291,6 +2399,29 @@ impl eframe::App for App {
         if let Some(a) = palette::show(ctx, &mut self.palette, &labels) {
             self.run_action(ctx, a, now);
         }
+        // Screenshot aid: ACD_UI_DEMO_EDIT=1 makes two edits a few seconds apart.
+        if std::env::var_os("ACD_UI_DEMO_EDIT").is_some() {
+            let t = ctx.input(|i| i.time);
+            if (t > 1.0 && self.demo_edits == 0) || (t > 3.0 && self.demo_edits == 1) {
+                self.demo_edits += 1;
+                if self.demo_edits == 1 {
+                    self.project.aero.cd0 *= 1.1;
+                } else {
+                    self.project.aero.k1 *= 1.05;
+                    self.project.aero.cl_max_clean += 0.1;
+                }
+                self.dirty = true;
+            }
+            if t > 5.5
+                && self.demo_edits == 2
+                && std::env::var("ACD_UI_DEMO_EDIT").as_deref() == Ok("revert")
+            {
+                self.demo_edits += 1;
+                self.revert_to_before(0);
+            }
+            ctx.request_repaint();
+        }
+        self.record_edit(ctx);
         self.settings_window(ctx);
         self.autosave_tick(ctx);
         #[cfg(not(target_arch = "wasm32"))]
@@ -2362,6 +2493,7 @@ impl eframe::App for App {
         let mut propenv_action: Option<tab_propenv::Action> = None;
         let mut studies_action: Option<tab_studies::Action> = None;
         let mut versions_action: Option<tab_versions::Action> = None;
+        let mut hist_revert: Option<history_ui::Revert> = None;
         let mut unc_action = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(16))).show(ctx, |ui| {
             // Quick fade-in on tab change; opacity only, so nothing moves.
@@ -2470,6 +2602,13 @@ impl eframe::App for App {
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
                         Tab::Versions => {
                             let sol = self.results.first().map(|r| &r.1);
+                            egui::TopBottomPanel::top("edit_history")
+                                .show_separator_line(true)
+                                .show_inside(ui, |ui| {
+                                    ui.add_space(4.0);
+                                    hist_revert = history_ui::show(ui, &mut self.hist_ui, &mut self.log);
+                                    ui.add_space(4.0);
+                                });
                             versions_action = tab_versions::show(&mut self.versions, ui, &self.project, sol, self.units, &self.path_text);
                         }
                         Tab::Loads => loads_action = tab_loads::show(&mut self.loads, ui, &c),
@@ -2496,8 +2635,17 @@ impl eframe::App for App {
         if let Some(a) = learn_req {
             self.learn_action(a, now);
         }
+        if let Some(history_ui::Revert(i)) = hist_revert {
+            self.revert_to_before(i);
+        }
         if let Some(tab_versions::Action::Restore { project, label }) = versions_action {
+            let keep = self.log_with_pending();
+            let before = self.project_now();
             self.set_project(*project, format!("Restored version \"{label}\""));
+            self.log = keep;
+            self.logged = before;
+            self.log_label = Some(format!("Restored version \"{label}\""));
+            self.log_pending = Some(web_time::Instant::now());
         }
         if let Some(tab_uncertainty::Action::SetSpec(spec)) = unc_action {
             if spec.write_to(&mut self.project).is_ok() {

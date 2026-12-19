@@ -153,3 +153,16 @@ explain +495.5 kg, and the interaction between them is -0.6 kg.
 - Tag the versions you would show someone (`--tag ref`, or the **Edit** dialog); a tag finds one snapshot.
 - Compare a branch against its parent to see exactly what that experiment cost or bought.
 - Snapshots are separate from undo: undo is per session, snapshots persist.
+
+## Edit history
+
+Besides snapshots, every project keeps an automatic **edit history**. Each time you pause after
+changing the design, the app records one entry: when, who (your name from Settings > General), what
+changed with the old and new values, and an optional reason you can type in the **Why** box.
+The history sits at the top of the Versions tab and is stored inside the `.avides` file as
+`[[history]]` entries, so it survives saving, closing and reopening, and travels with the file
+(including through cloud sync).
+
+**Restore to before this** puts the project back exactly as it was before that edit. Later edits stay
+listed, and the restore itself is recorded as a new entry, so nothing is lost. The history is not
+part of the design: comparing two versions ignores it, and the last 400 entries are kept.

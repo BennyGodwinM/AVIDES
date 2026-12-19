@@ -28,6 +28,8 @@ pub struct Prefs {
     /// Desktop: save the open project file every few minutes while it changes.
     pub autosave: bool,
     pub autosave_mins: u32,
+    /// Name recorded in the edit history.
+    pub author: String,
 }
 
 impl Default for Prefs {
@@ -40,8 +42,17 @@ impl Default for Prefs {
             thousands: true,
             autosave: false,
             autosave_mins: 5,
+            author: default_author(),
         }
     }
+}
+
+fn default_author() -> String {
+    ["USERNAME", "USER"]
+        .iter()
+        .find_map(|k| std::env::var(k).ok())
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "unknown".into())
 }
 
 static PREFS: Mutex<Option<Prefs>> = Mutex::new(None);
@@ -73,6 +84,7 @@ pub fn parse(text: &str) -> Prefs {
                     _ => Decimals::Auto,
                 }
             }
+            "author" if !v.is_empty() => p.author = v.to_string(),
             "thousands" => p.thousands = v != "false",
             "autosave" => p.autosave = v == "true",
             "autosave_mins" => {
@@ -92,8 +104,8 @@ pub fn render(p: &Prefs) -> String {
         Decimals::Fixed(n) => n.to_string(),
     };
     format!(
-        "show_start={}\ndefault_si={}\ndefault_class={}\ndecimals={}\nthousands={}\nautosave={}\nautosave_mins={}\n",
-        p.show_start, p.default_si, p.default_class, dec, p.thousands, p.autosave, p.autosave_mins
+        "show_start={}\ndefault_si={}\ndefault_class={}\ndecimals={}\nthousands={}\nautosave={}\nautosave_mins={}\nauthor={}\n",
+        p.show_start, p.default_si, p.default_class, dec, p.thousands, p.autosave, p.autosave_mins, p.author.replace('\n', " ")
     )
 }
 
@@ -135,6 +147,7 @@ mod tests {
             thousands: false,
             autosave: true,
             autosave_mins: 10,
+            author: "Ann Lee".into(),
         };
         assert_eq!(parse(&render(&p)), p);
     }

@@ -26,6 +26,7 @@ pub mod explain;
 pub mod explain_mdo;
 pub mod family;
 pub mod high_lift;
+pub mod history;
 pub mod infeasible;
 pub mod ir_signature;
 pub mod layout;
