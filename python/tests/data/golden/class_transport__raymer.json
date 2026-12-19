@@ -20,7 +20,7 @@
     "distance": 2133.6,
     "liftoff_speed_factor": 1.2,
     "mu": 0.04,
-    "name": "Takeoff 7000 ft (PLACEHOLDER)",
+    "name": "Takeoff 7000 ft (class default)",
     "rotation_time": 3.0,
     "type": "takeoff_roll"
    },
@@ -30,7 +30,7 @@
     "cdr": 0.0,
     "decel_g": 0.25,
     "distance": 1371.6000000000001,
-    "name": "Landing 4500 ft (PLACEHOLDER)",
+    "name": "Landing 4500 ft (class default)",
     "touchdown_speed_factor": 1.15,
     "type": "landing_roll"
    },
@@ -38,7 +38,7 @@
     "altitude": 0.0,
     "beta": 0.8,
     "cdr": 0.0,
-    "name": "Stall 120 kt landing config (PLACEHOLDER)",
+    "name": "Stall 120 kt landing config (class default)",
     "speed": 61.733333333333334,
     "type": "stall"
    },
@@ -47,7 +47,7 @@
     "beta": 0.9,
     "cdr": 0.0,
     "mach": 0.78,
-    "name": "Cruise M0.78 at 35 kft (PLACEHOLDER)",
+    "name": "Cruise M0.78 at 35 kft (class default)",
     "speed": null,
     "type": "cruise"
    },
@@ -56,7 +56,7 @@
     "beta": 0.9,
     "cdr": 0.0,
     "mach": 0.78,
-    "name": "Top of climb 300 ft/min at 35 kft (PLACEHOLDER)",
+    "name": "Top of climb 300 ft/min at 35 kft (class default)",
     "rate": 1.524,
     "speed": null,
     "type": "climb"
@@ -66,7 +66,7 @@
     "beta": 1.0,
     "cdr": 0.02,
     "mach": 0.3,
-    "name": "Initial climb 2500 ft/min (PLACEHOLDER)",
+    "name": "Initial climb 2500 ft/min (class default)",
     "rate": 12.700000000000001,
     "speed": null,
     "type": "climb"
@@ -169,22 +169,22 @@
   "empty": 32696.716500469374,
   "fuel": 19027.760405664943,
   "active": [
-   "Top of climb 300 ft/min at 35 kft (PLACEHOLDER)"
+   "Top of climb 300 ft/min at 35 kft (class default)"
   ]
  },
  "constraint_names": [
-  "Takeoff 7000 ft (PLACEHOLDER)",
-  "Cruise M0.78 at 35 kft (PLACEHOLDER)",
-  "Top of climb 300 ft/min at 35 kft (PLACEHOLDER)",
-  "Initial climb 2500 ft/min (PLACEHOLDER)"
+  "Takeoff 7000 ft (class default)",
+  "Cruise M0.78 at 35 kft (class default)",
+  "Top of climb 300 ft/min at 35 kft (class default)",
+  "Initial climb 2500 ft/min (class default)"
  ],
  "wing_loading_limits": [
   [
-   "Landing 4500 ft (PLACEHOLDER)",
+   "Landing 4500 ft (class default)",
    8159.329053720019
   ],
   [
-   "Stall 120 kt landing config (PLACEHOLDER)",
+   "Stall 120 kt landing config (class default)",
    4376.700481421424
   ]
  ],
