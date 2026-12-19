@@ -2032,17 +2032,35 @@ impl App {
                                     ui.add_space(12.0);
                                 }
                                 let sel = st == current;
-                                let txt = RichText::new(label).size(13.0).color(if sel {
-                                    Color32::WHITE
-                                } else {
-                                    p.dim
-                                });
-                                let b = egui::Button::new(txt)
+                                let base = if sel { Color32::WHITE } else { p.dim };
+                                let dot = self.stage_dot(&p, st);
+                                let mut job = egui::text::LayoutJob::default();
+                                let font = egui::FontId::proportional(13.0);
+                                job.append(
+                                    &label,
+                                    0.0,
+                                    egui::TextFormat::simple(font.clone(), base),
+                                );
+                                if let Some((c, glyph, _)) = &dot {
+                                    job.append(
+                                        &format!(" {glyph}"),
+                                        0.0,
+                                        egui::TextFormat::simple(
+                                            font,
+                                            if sel { Color32::WHITE } else { *c },
+                                        ),
+                                    );
+                                }
+                                let b = egui::Button::new(job)
                                     .fill(if sel { p.accent } else { Color32::TRANSPARENT })
                                     .stroke(Stroke::NONE)
                                     .corner_radius(CornerRadius::same(14))
                                     .min_size(vec2(0.0, h - 10.0));
-                                let r = ui.add(b).on_hover_text(st.hint());
+                                let tip = match &dot {
+                                    Some((_, _, t)) => format!("{}\n{}", st.hint(), t),
+                                    None => st.hint().to_string(),
+                                };
+                                let r = ui.add(b).on_hover_text(tip);
                                 if r.clicked() {
                                     let first_visible = st
                                         .tabs()
@@ -2169,6 +2187,133 @@ impl App {
                     });
             });
         (clicked, out.response.rect)
+    }
+
+    /// Colour and hover text of the status dot on a stage of the rail.
+    fn stage_dot(
+        &self,
+        p: &theme::Pal,
+        st: stages::Stage,
+    ) -> Option<(Color32, &'static str, String)> {
+        match st {
+            stages::Stage::Size => match self.results.first() {
+                Some((_, sol)) if sol.design.is_some() => {
+                    Some((p.good, "✓", "A feasible design point exists".into()))
+                }
+                Some(_) => Some((
+                    p.bad,
+                    "×",
+                    "No design point satisfies every requirement".into(),
+                )),
+                None => None,
+            },
+            stages::Stage::Optimize => match self.mdo.freshness(&self.project_now()) {
+                Some(true) => Some((
+                    p.good,
+                    "✓",
+                    "The optimizer result matches the current project".into(),
+                )),
+                Some(false) => Some((
+                    p.warn,
+                    "!",
+                    "You changed the project after the last optimizer run".into(),
+                )),
+                None => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// One line at the bottom: what has just happened and the next step, with a button.
+    fn next_bar(&mut self, ctx: &egui::Context, now: f64) {
+        use stages::Stage;
+        if !prefs::get().next_bar || self.start.open {
+            return;
+        }
+        let here = Stage::of(self.tab);
+        let feasible = self.results.first().map(|(_, s)| s.design.is_some());
+        let stale = self.mdo.freshness(&self.project_now()) == Some(false);
+        // (message, button label, target tab, run the optimizer too)
+        let (msg, label, target, run): (String, &str, Tab, bool) = match here {
+            Stage::Learn => return,
+            Stage::Define => (
+                "Requirements and inputs set? The next step is to see the constraint diagram and the sized aircraft.".into(),
+                "Next: Size",
+                Tab::Overview,
+                false,
+            ),
+            Stage::Size if feasible == Some(false) => (
+                "No design point satisfies every requirement. Relax the requirement that binds, or change an input.".into(),
+                "Open Requirements",
+                Tab::Requirements,
+                false,
+            ),
+            Stage::Size => (
+                "Sized. The optimizer can look for a better point under the same constraints (optional).".into(),
+                "Next: Optimize",
+                Tab::Optimizer,
+                false,
+            ),
+            Stage::Optimize if stale => (
+                "You changed the project after the last optimizer run, so its result is out of date.".into(),
+                "Run the optimizer again",
+                Tab::Optimizer,
+                true,
+            ),
+            Stage::Optimize => (
+                "Happy with the sizing? Next, lay the aircraft out and check its outer shape.".into(),
+                "Next: Configure",
+                Tab::Layout,
+                false,
+            ),
+            Stage::Configure => (
+                "Layout follows the sizing automatically. Next, run the detailed analyses.".into(),
+                "Next: Analyze",
+                Tab::Performance,
+                false,
+            ),
+            Stage::Analyze => (
+                "Analyses read the sized design. When you are done, build the report.".into(),
+                "Next: Deliver",
+                Tab::Report,
+                false,
+            ),
+            Stage::Deliver => (
+                "Reports and saved versions live here. Every edit you make is recorded in the history.".into(),
+                "Open Versions",
+                Tab::Versions,
+                false,
+            ),
+        };
+        if target == self.tab && !run {
+            return;
+        }
+        let p = theme::pal(ctx);
+        let frame = egui::Frame::NONE
+            .fill(p.card)
+            .inner_margin(egui::Margin::symmetric(12, 0))
+            .stroke(Stroke::new(1.0_f32, p.border));
+        let mut go = false;
+        egui::TopBottomPanel::bottom("next-step")
+            .exact_height(touch::target_h(34.0))
+            .show_separator_line(false)
+            .frame(frame)
+            .show(ctx, |ui| {
+                ui.horizontal_centered(|ui| {
+                    ui.add(egui::Label::new(RichText::new(&msg).color(p.dim)).truncate());
+                    ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                        if controls::button(ui, label, controls::Kind::Primary).clicked() {
+                            go = true;
+                        }
+                    });
+                });
+            });
+        if go {
+            self.goto(target, now);
+            if run {
+                self.mdo.request_run();
+            }
+        }
     }
 
     fn status_bar(&mut self, ctx: &egui::Context, busy: bool) {
@@ -2669,6 +2814,7 @@ impl eframe::App for App {
         }
         self.busy_line(ctx, strip, busy);
         self.status_bar(ctx, busy);
+        self.next_bar(ctx, now);
         self.sidebar(ctx);
         if self.inspector_open
             && self.sidebar_open

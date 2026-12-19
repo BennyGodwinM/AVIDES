@@ -105,6 +105,8 @@ pub struct State {
     started: Option<Instant>,
     result: Option<Result<Value, String>>,
     result_project: String,
+    /// Hash of the project the last run started from, to tell when edits made it stale.
+    result_fp: u64,
     result_seconds: f64,
     out_dir: String,
     note: String,
@@ -130,6 +132,14 @@ impl State {
 
     pub fn is_running(&self) -> bool {
         self.running
+    }
+
+    /// `None` when there is no finished run; otherwise whether the project is still the one that was optimized.
+    pub fn freshness(&self, p: &Project) -> Option<bool> {
+        match &self.result {
+            Some(Ok(_)) if !self.running => Some(crate::sig::project_hash(p) == self.result_fp),
+            _ => None,
+        }
     }
 }
 
@@ -171,6 +181,7 @@ impl Default for State {
             started: None,
             result: None,
             result_project: String::new(),
+            result_fp: 0,
             result_seconds: 0.0,
             out_dir: String::new(),
             note: String::new(),
@@ -356,6 +367,7 @@ impl State {
         let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         self.cancel_flag = cancel.clone();
         self.result_project = project.name.clone();
+        self.result_fp = crate::sig::project_hash(project);
         let (tx, cfg, ctx) = (self.tx.clone(), self.engine_config(), ctx.clone());
         let (project, solution, options) =
             (project.clone(), solution.cloned(), self.options_json());

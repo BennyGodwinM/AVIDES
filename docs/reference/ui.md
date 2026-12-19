@@ -34,6 +34,13 @@ to the tab you last used there. Ctrl+1 to Ctrl+6 jump between stages. The stages
 every tab is always reachable, and the command palette (Ctrl+K) finds any of them. Settings >
 General > Navigation brings back the single flat tab bar (then Ctrl+1 to Ctrl+0 pick tabs again).
 
+Stages show a mark when it means something: **Size** gets a check when a feasible design point exists
+and a cross when none does; **Optimize** gets a check while the optimizer result matches the project and
+an exclamation mark once you have edited the project after the run. A thin **Next-step bar** above the
+status line says what usually comes next and offers one button for it (for an infeasible design it
+points you to Requirements; for a stale optimizer result it offers to run it again). Turn the bar off in
+Settings > General.
+
 ## Appearance and navigation
 
 The interface is compact and uses the bundled Inter and JetBrains Mono fonts.
