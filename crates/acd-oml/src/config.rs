@@ -1084,6 +1084,31 @@ pub fn neutral_point(af: &Airframe, x_cg: f64) -> Option<(f64, f64)> {
         .map(|s| (s.x_np, s.static_margin))
 }
 
+/// Lift slope, pitch stiffness (per radian, about `x_cg`) and, when the solver can, the sideslip
+/// derivatives `Cn_beta` and `Cl_beta` (per radian). Lifting surfaces only: no fuselage effect.
+pub fn derivatives(af: &Airframe, x_cg: f64) -> Option<(f64, f64, Option<f64>, Option<f64>)> {
+    let sum = Summary::of(af);
+    if sum.s_ref <= 0.0 {
+        return None;
+    }
+    let (surfs, _) = vlm_surfaces(af);
+    let cond = acd_vlm::Condition {
+        alpha_deg: 2.0,
+        sref: sum.s_ref,
+        cref: sum.mac_ref,
+        bref: sum.b_ref,
+        xref: [x_cg, 0.0, 0.0],
+    };
+    let st = acd_vlm::stability(&surfs, &cond).ok()?;
+    let lat = acd_vlm::lateral(&surfs, &cond).ok();
+    Some((
+        st.cl_alpha,
+        st.cm_alpha,
+        lat.as_ref().map(|l| l.cn_beta),
+        lat.as_ref().map(|l| l.cl_beta),
+    ))
+}
+
 /// Component drag buildup of the built airframe in the project's `[aero_buildup]` form (wetted
 /// areas as ratios to the reference wing area). Interference factors are typical values (Raymer
 /// Table 12.6 range: tails 1.03 to 1.08, nacelles 1.3 or more); gear and stores add through
