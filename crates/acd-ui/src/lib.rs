@@ -535,6 +535,8 @@ impl App {
                 app.load(path);
             }
         }
+        let first = app.project.clone();
+        app.vtol.adopt(&first);
         app
     }
 
@@ -612,6 +614,7 @@ impl App {
 
     fn set_project(&mut self, p: Project, msg: String) {
         self.studies_hist.clear();
+        self.vtol.adopt(&p);
         self.units = p.units;
         self.project = p;
         self.status = msg;
