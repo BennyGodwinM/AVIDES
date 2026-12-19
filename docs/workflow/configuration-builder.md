@@ -74,3 +74,7 @@ checks and the area rule still come from the automatic layout and are marked as 
   nacelles, booms and pylons), not computed. Gear and stores are not added to the drag.
 * The neutral point comes from the bundled vortex-lattice solver on the lifting surfaces only, so
   fuselage effects on the neutral point are not included.
+
+## Stability derivatives and the drag in the sizing
+
+The Analysis tab also shows the lift-curve slope and pitching-moment slope about your reference CG, and the sideslip derivatives Cn beta (weathercock stability) and Cl beta (dihedral effect), all from the vortex-lattice model of the lifting surfaces you built. The **Drag in the sizing** card shows the parasite drag the built geometry gives. **Use in the sizing** writes it to the project's `[aero_buildup]` table, so CD0 and K1 in the constraint analysis and the sizing come from the geometry you drew; the Overview re-solves at once. **Stop using it** removes the table again. The interference factors in the buildup are typical values, not computed.
