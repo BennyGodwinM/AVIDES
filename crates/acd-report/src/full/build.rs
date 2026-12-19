@@ -871,6 +871,23 @@ fn mission(c: &Cx) -> Section {
         ]);
     }
     sec.table("Mission segment weight history", &c.hd(&["#", "Segment", "Definition", "$W_{i+1}/W_i$", "L/D", "Start mass ({M})", "End mass ({M})", "Burned ({M})", "$W/W_0$ end"]), rows, "Burned fuel excludes the reserve factor; the reserve is added to the fuel mass in the weight closure.");
+    {
+        let mut cats = vec![];
+        let mut vals = vec![];
+        let mut b = 1.0;
+        for seg in &d.sized.mission.segments {
+            let burn = b * (1.0 - seg.fraction) * d.sized.w0;
+            b *= seg.fraction;
+            cats.push(seg.name.clone());
+            vals.push(c.r.units.show(Dim::Mass, burn).0);
+        }
+        sec.fig(bar_fig(
+            "Fuel burned in each mission segment",
+            &format!("Fuel burned ({})", c.lab(Dim::Mass)),
+            cats,
+            vals,
+        ));
+    }
     sec.fig(Figure {
         caption: "Weight fraction through the mission".into(),
         x_label: "Segment boundary".into(),
@@ -1457,6 +1474,7 @@ fn sizing(c: &Cx) -> Section {
     };
     let mut w = 2.0 * z.payload;
     let mut hist: Rows = vec![];
+    let mut conv: Vec<(f64, f64)> = vec![];
     for k in 0..25 {
         let denom = 1.0 - wf - ef(w) - 0.0 * lift_frac;
         let next = if denom > 0.02 {
@@ -1464,6 +1482,7 @@ fn sizing(c: &Cx) -> Section {
         } else {
             f64::NAN
         };
+        conv.push((k as f64, c.r.units.show(Dim::Mass, w).0));
         hist.push(vec![
             format!("{k}"),
             c.v(Dim::Mass, w),
@@ -1490,6 +1509,17 @@ fn sizing(c: &Cx) -> Section {
         hist,
         "Fixed-point iteration starting at 2 x payload; converges to the design W0.",
     );
+    sec.fig(Figure {
+        caption: "Convergence of the takeoff mass in the weight closure".into(),
+        x_label: "Iteration".into(),
+        y_label: format!("$W_0$ ({})", c.lab(Dim::Mass)),
+        series: vec![Series {
+            name: "W0 in".into(),
+            pts: conv,
+            ..Default::default()
+        }],
+        ..Default::default()
+    });
     let mut rows: Rows = vec![];
     for (n, sym, v) in [
         ("Takeoff", "W0", z.w0),
@@ -1528,6 +1558,27 @@ fn sizing(c: &Cx) -> Section {
         rows,
         "Sum of payload, fuel and empty equals W0 to numerical precision.",
     );
+    {
+        let items = [
+            ("Payload", z.payload),
+            ("Fuel", z.fuel),
+            ("Wing", z.wing),
+            ("Engines", z.engine),
+            ("Fixed equipment and structure", z.fixed),
+            ("Lift system", z.lift_system),
+        ];
+        let (cats, vals): (Vec<String>, Vec<f64>) = items
+            .iter()
+            .filter(|(_, v)| *v > 1e-9)
+            .map(|(n, v)| (n.to_string(), c.r.units.show(Dim::Mass, *v).0))
+            .unzip();
+        sec.fig(bar_fig(
+            "Mass breakdown at the design point",
+            &format!("Mass ({})", c.lab(Dim::Mass)),
+            cats,
+            vals,
+        ));
+    }
     sec.table(
         "Closure check",
         &ITEM_H,
@@ -1793,6 +1844,20 @@ fn aerodynamics(c: &Cx) -> Section {
                 "100".into(),
             ]);
             s.table(&format!("Component drag at M {} and {} {}", b.mach, c.v(Dim::Length, b.altitude_m), c.lab(Dim::Length)), &["Component", "Re", "$C_f$", "Form factor", "$C_{D_0}$ contribution", "Share (%)"], rows, "Flat-plate skin friction with form factors and interference (Raymer ch. 12, Nicolai ch. 13).");
+            {
+                let mut cats: Vec<String> = pd.components.iter().map(|x| x.name.clone()).collect();
+                let mut vals: Vec<f64> = pd.components.iter().map(|x| x.cd0).collect();
+                cats.push("Miscellaneous".into());
+                vals.push(pd.misc);
+                cats.push("Leakage and protuberances".into());
+                vals.push(pd.leakage);
+                s.fig(bar_fig(
+                    "Zero-lift drag by component",
+                    "CD0 contribution",
+                    cats,
+                    vals,
+                ));
+            }
             sec.sub(s);
         }
     }
@@ -3410,6 +3475,26 @@ fn geometry(c: &Cx) -> Section {
     sec
 }
 
+/// Single-series bar chart.
+fn bar_fig(caption: &str, y_label: &str, cats: Vec<String>, vals: Vec<f64>) -> Figure {
+    Figure {
+        caption: caption.into(),
+        x_label: String::new(),
+        y_label: y_label.into(),
+        series: vec![Series {
+            name: y_label.into(),
+            pts: vals
+                .iter()
+                .enumerate()
+                .map(|(i, v)| (i as f64, *v))
+                .collect(),
+            ..Default::default()
+        }],
+        categories: cats,
+        ..Default::default()
+    }
+}
+
 /// Factor and label that turn an OML (SI) unit into the Imperial display unit.
 fn imperial_unit(u: &str) -> (f64, &str) {
     match u {
@@ -3648,6 +3733,38 @@ fn cost(c: &Cx) -> Section {
         rows,
         "Escalated USD per Raymer DAPCA IV.",
     );
+    sec.fig(bar_fig(
+        "Programme cost by element",
+        "Cost (USD million)",
+        [
+            ("Engineering", b.engineering),
+            ("Tooling", b.tooling),
+            ("Manufacturing", b.manufacturing),
+            ("Quality control", b.quality_control),
+            ("Development support", b.development_support),
+            ("Flight test", b.flight_test),
+            ("Materials", b.materials),
+            ("Engines", b.engines),
+            ("Avionics", b.avionics),
+        ]
+        .iter()
+        .map(|(n, _)| n.to_string())
+        .collect(),
+        [
+            b.engineering,
+            b.tooling,
+            b.manufacturing,
+            b.quality_control,
+            b.development_support,
+            b.flight_test,
+            b.materials,
+            b.engines,
+            b.avionics,
+        ]
+        .iter()
+        .map(|v| v / 1.0e6)
+        .collect(),
+    ));
     let rows: Rows = [10.0, 50.0, 100.0, 250.0, 500.0, 1000.0]
         .iter()
         .map(|q| {

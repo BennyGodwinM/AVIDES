@@ -24,17 +24,19 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends texlive-latex-recommended texlive-latex-extra \
             texlive-pictures texlive-fonts-recommended lmodern
-      - name: Generate the full report
-        run: cargo run --release --locked -p acd -- run examples/fighter.toml --full --out report_out
-      - name: Compile twice
-        working-directory: report_out
+      - name: Build the release binary
+        run: cargo build --release --locked -p acd
+      - name: Generate and compile the report for several designs
         run: |
-          pdflatex -interaction=nonstopmode -halt-on-error design_report.tex
-          pdflatex -interaction=nonstopmode -halt-on-error design_report.tex
+          for ex in fighter class_transport aero_buildup_fighter; do
+            mkdir -p "report_out/$ex"
+            ./target/release/acd run "examples/$ex.toml" --full --out "report_out/$ex"
+            (cd "report_out/$ex" && pdflatex -interaction=nonstopmode -halt-on-error design_report.tex && pdflatex -interaction=nonstopmode -halt-on-error design_report.tex)
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: design-report-tex
           path: |
-            report_out/design_report.pdf
-            report_out/design_report.log
+            report_out/*/design_report.pdf
+            report_out/*/design_report.log

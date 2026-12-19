@@ -551,6 +551,14 @@ pub fn apply(ctx: &Context, dark: bool) {
         v.selection.stroke = Stroke::new(2.5_f32, p.accent);
         v.widgets.hovered.bg_stroke = Stroke::new(1.5_f32, p.text);
     }
+    // Pin egui's own theme to ours. Otherwise egui keeps following the system appearance and, on
+    // the first input event or a system change (the browser fires one on a menu click), switches to
+    // its other theme's style and drops ours.
+    ctx.set_theme(if dark {
+        egui::ThemePreference::Dark
+    } else {
+        egui::ThemePreference::Light
+    });
     ctx.set_visuals(v);
     ctx.set_zoom_factor(access().text_scale);
 

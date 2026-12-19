@@ -203,6 +203,15 @@ pub fn svg(f: &Figure) -> String {
                 let xb = px(x - 0.4 + (i as f64 + 1.0) * bw);
                 let (ya, yb) = (py(y.max(0.0)), py(y.min(0.0)));
                 let _ = write!(s, "<rect x='{xa:.1}' y='{ya:.1}' width='{:.1}' height='{:.1}' fill='{col}'><title>{}: {}</title></rect>", (xb - xa - 0.8).max(0.5), (yb - ya).max(0.4), esc(&ser.name), tick_label(y));
+                if f.categories.len() * f.series.len() <= 14 {
+                    let _ = write!(
+                        s,
+                        "<text x='{:.1}' y='{:.1}' text-anchor='middle' class='tick'>{}</text>",
+                        (xa + xb) / 2.0,
+                        ya - 4.0,
+                        tick_label(y)
+                    );
+                }
             }
         } else if ser.marker {
             for &(x, y) in &ser.pts {

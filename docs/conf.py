@@ -214,7 +214,7 @@ latex_elements = {
 \vspace{0.4cm}
 {\sffamily\large Constraint analysis, sizing and multidisciplinary optimization of fixed-wing aircraft\par}
 \vfill
-\begin{center}\includegraphics[width=0.92\textwidth]{diagram-fighter.png}\end{center}
+\begin{center}\includegraphics[width=0.55\textwidth]{logo-cover.png}\end{center}
 \vfill
 {\sffamily Version RELEASE_PLACEHOLDER\hfill \today\par}
 {\sffamily Free and open source, MIT licence\par}
@@ -224,6 +224,6 @@ latex_elements = {
     "printindex": r"\footnotesize\raggedright\printindex",
     "figure_align": "H",
 }
-latex_additional_files += ["_static/figures/diagram-fighter.png"]
+latex_additional_files += ["_static/logo-cover.png"]
 latex_elements["maketitle"] = latex_elements["maketitle"].replace("RELEASE_PLACEHOLDER", release)
 

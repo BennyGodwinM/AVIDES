@@ -156,11 +156,18 @@ pub fn render(r: &Report) -> String {
                         opts.push_str("height=7cm,");
                     }
                     if bars {
-                        let names: Vec<String> = f.categories.iter().map(|c| esc(c)).collect();
+                        let ids: Vec<String> =
+                            (0..f.categories.len()).map(|i| format!("c{i}")).collect();
+                        let labels: Vec<String> = f
+                            .categories
+                            .iter()
+                            .map(|c| format!("{{{}}}", esc(c)))
+                            .collect();
                         let _ = write!(
                             opts,
-                            "ybar,bar width=6pt,symbolic x coords={{{}}},xtick=data,x tick label style={{font=\\tiny,rotate=30,anchor=east}},enlarge x limits=0.08,ymin=0,",
-                            names.join(",")
+                            "ybar,bar width=6pt,symbolic x coords={{{}}},xtick=data,xticklabels={{{}}},x tick label style={{font=\\tiny,rotate=30,anchor=east}},enlarge x limits=0.08,ymin=0,nodes near coords,nodes near coords style={{font=\\tiny}},",
+                            ids.join(","),
+                            labels.join(",")
                         );
                     } else {
                         opts.push_str("grid=both,");
@@ -201,9 +208,7 @@ pub fn render(r: &Report) -> String {
                             let _ = writeln!(t, "\\addplot[{style}] coordinates {{");
                             for &(pi, x, y) in seg {
                                 if bars {
-                                    let name =
-                                        f.categories.get(pi).map(|c| esc(c)).unwrap_or_default();
-                                    let _ = write!(t, "({name},{y:.6}) ");
+                                    let _ = write!(t, "(c{pi},{y:.6}) ");
                                 } else {
                                     let _ = write!(t, "({x:.6},{y:.6}) ");
                                 }

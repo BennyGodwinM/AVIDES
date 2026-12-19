@@ -515,6 +515,16 @@ fn figure(f: &mut Flow, n: &str, fg: &Figure) {
                     Some(col),
                     None,
                 );
+                if fg.categories.len() * fg.series.len() <= 14 {
+                    pg.text_center(
+                        (xa + xb) / 2.0,
+                        ya - 2.5,
+                        &tick_label(y),
+                        Font::Regular,
+                        6.3,
+                        INK,
+                    );
+                }
             }
         } else if s.marker {
             for &(x, y) in &s.pts {
