@@ -1,0 +1,1 @@
+Uncertainty tab: inputs added with Standard set, presets or "Add any parameter" no longer vanish when the project has no saved `[uncertainty]` table, and re-selecting the current distribution no longer resets its spread values.

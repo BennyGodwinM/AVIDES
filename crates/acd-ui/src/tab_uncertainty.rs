@@ -277,30 +277,25 @@ fn current_point(state: &State, ctx: &Ctx) -> Option<(f64, f64)> {
 }
 
 fn sync_spec(state: &mut State, ctx: &Ctx) {
-    if state.seen.as_ref() == ctx.project.uncertainty.as_ref() && state.seen.is_some() {
+    // Only re-read the spec when the project's own `[uncertainty]` table changed (a different
+    // project was opened, or a run stored the spec). Unsaved edits in the tab must survive.
+    if state.seen.as_ref() == ctx.project.uncertainty.as_ref() {
         return;
     }
-    if state.seen.is_none() && ctx.project.uncertainty.is_none() && state.generation == 0 {
-        // Nothing declared yet; keep the empty working spec and remember that we looked.
-        state.seen = Some(toml::Value::Table(Default::default()));
-        return;
+    match UncertaintySpec::from_project(ctx.project) {
+        Ok(Some(s)) => {
+            state.spec = s;
+            state.error = None;
+        }
+        Ok(None) => state.spec = UncertaintySpec::default(),
+        Err(e) => state.error = Some(e.to_string()),
     }
-    if state.seen.as_ref() != ctx.project.uncertainty.as_ref() {
-        match UncertaintySpec::from_project(ctx.project) {
-            Ok(Some(s)) => {
-                state.spec = s;
-                state.error = None;
-            }
-            Ok(None) => state.spec = UncertaintySpec::default(),
-            Err(e) => state.error = Some(e.to_string()),
-        }
-        state.seen = ctx.project.uncertainty.clone();
-        if let Some(dp) = &state.spec.design_point {
-            let k = ctx.units.show(Dim::WingLoading, 1.0).0;
-            state.custom_point = true;
-            state.point_ws = dp.ws.0 * k;
-            state.point_loading = dp.loading;
-        }
+    state.seen = ctx.project.uncertainty.clone();
+    if let Some(dp) = &state.spec.design_point {
+        let k = ctx.units.show(Dim::WingLoading, 1.0).0;
+        state.custom_point = true;
+        state.point_ws = dp.ws.0 * k;
+        state.point_loading = dp.loading;
     }
 }
 
@@ -846,7 +841,9 @@ fn input_row(
                     .selected_text(inp.dist.label())
                     .show_ui(ui, |ui| {
                         for f in Family::ALL {
-                            if ui.selectable_value(&mut inp.dist, f, f.label()).clicked() {
+                            let before = inp.dist;
+                            ui.selectable_value(&mut inp.dist, f, f.label());
+                            if before != inp.dist {
                                 set_defaults(inp);
                             }
                         }
