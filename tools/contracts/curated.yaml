@@ -9,6 +9,18 @@ source_defaults:
   - [216, 9999, "Derived need"]
 
 overrides:
+  611:
+    why: "Industry readiness epic (opened 2026-12-19): users in industry will only trust results with published error bands against cited real-aircraft and textbook data, so every method needs a dossier entry or a listed gap."
+  612:
+    why: "Industry readiness epic: every result must be reproducible. Stamping version, input hash, method choices and tool versions on all outputs lets any number be traced and rerun (`acd reproduce`)."
+  613:
+    why: "Industry readiness epic: requirements and results must move into systems-engineering toolchains (SysML v2, ReqIF/DOORS, STEP AP242) without retyping."
+  614:
+    why: "Industry readiness epic: companies need signed installers, silent and offline install, update control and a long-term-support line. Code signing needs a certificate that Benny must supply or buy."
+  615:
+    why: "Industry readiness epic: large DOE and optimization sweeps must run headless, resume after failure and be stored in a queryable results database."
+  616:
+    why: "Industry readiness epic: companies need custom methods, shared preset libraries and review/sign-off with an audit trail tied to run provenance."
   489:
     why_removed: "Closed as a duplicate: the negative zero-lift drag finding was handled in PR 480 (issue comment, 2026-12-17)."
 
@@ -122,6 +134,30 @@ interfaces:
     stability: evolving
     guarantee: "Missing tools degrade to built-in models; SU2 and Gmsh ship in the installer."
     why: "Higher-fidelity tiers use external codes when present."
+  - id: IF-013
+    name: Run provenance block (planned, issue 612)
+    direction: provides
+    format: "Provenance block in solution.json, mdo.json, reports and CSV exports; `acd reproduce RESULT`"
+    location: "issue 612"
+    stability: planned
+    guarantee: "Will carry app version and commit, input hash, method choices, solver settings, engine and external tool versions. Not available yet."
+    why: "Reproducibility for industry users; also gives consumers like ALDER and ORION a reliable version stamp on every result."
+  - id: IF-014
+    name: Systems-engineering exports (planned, issue 613)
+    direction: provides
+    format: "SysML v2 (textual and JSON API), ReqIF with round-trip import, STEP AP242"
+    location: "issue 613"
+    stability: planned
+    guarantee: "Each export will be validated against its schema or a reference importer in CI. Not available yet."
+    why: "Hand requirements and results to toolchains such as DOORS without retyping."
+  - id: IF-015
+    name: Batch runner and results database (planned, issue 615)
+    direction: provides
+    format: "`acd batch` writing runs to SQLite (server database later); container image"
+    location: "issue 615"
+    stability: planned
+    guarantee: "Resumable sweeps; schema to be versioned when built. Not available yet."
+    why: "Headless large sweeps that other tools can query."
 
 contracts:
   - id: CON-001
@@ -264,4 +300,5 @@ changelog:
   - {date: "2026-12-16", id: IF-004, change: "CLI subcommand list expanded (surrogate, trades, uncertainty, structures, aeroelastics, decisions, benchmark, snapshot/diff/sync, fleet, oml, airfoil, analyze and more)", why: "Features merged since 2026-12-13; consumers should discover commands with `acd --help` and treat new ones as experimental until documented in docs/reference/cli.md."}
   - {date: "2026-12-17", id: CON-006, change: "Mac native and iPad moved from v1.0 to v1.1.0 (due 2027-03-30); v1.0 is Windows plus browser", why: "Benny's decision 2026-12-17: needs Mac hardware, Apple Developer signing and TestFlight, unavailable before January."}
   - {date: "2026-12-17", id: REQ-489, change: "Dropped (closed not planned)", why: "Duplicate of work done in PR 480."}
+  - {date: "2026-12-19", id: IF-013, change: "Planned interfaces added: run provenance, SysML/ReqIF/AP242 exports, batch results database", why: "Industry readiness epic (issues 611-616) will add them; listed now so consumers can plan around them."}
   - {date: "2026-12-13", id: CON-014, change: "Added; first as a requirements tracker, then redefined as interface contracts for ALDER and ORION", why: "Benny's correction at 00:02 PT."}
