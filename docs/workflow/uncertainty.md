@@ -5,7 +5,7 @@ The method and its assumptions are on the [theory page](../theory/uncertainty.md
 
 1. **Open the Uncertainty tab** and press *Standard set*. The app adds typical spreads (drag 5 to 8 percent, weight constants 5 to 8 percent, propeller
    efficiency 3 percent, SFC 5 percent lognormal) for every parameter your project has. Edit any of them, change the distribution family, switch between relative and
-   absolute spread, or add other parameters with *Add any parameter*. Link inputs that move together (CD0 and K1, for example) under *Correlations*.
+   absolute spread, or add other parameters with *Add any parameter*. Link inputs that move together (CD0 and K1, for example) under *Correlations*. Your inputs stay as you left them until you run a study or open another project; picking the distribution that is already selected leaves its spread values alone.
 2. **Choose the design to test.** The default is the nominal minimum-mass point. Pick *Custom* to type a (W/S, loading), or click the map later.
 3. **Run study.** Progress shows while it works and *Cancel* stops it. 2,000 samples take well under a second for most projects.
 4. **Read the result from the top.**

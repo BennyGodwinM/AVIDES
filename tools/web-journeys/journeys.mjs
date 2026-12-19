@@ -220,7 +220,7 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
       const tap = async (x, y, w = 700) => { await page.touchscreen.tap(x, y); await page.waitForTimeout(w); };
       // The first-run Quick tour: Skip dismisses it for good (remembered in localStorage across reloads).
       await tap(vp[0] - 100, 5); // the first tap only wakes the page
-      await tap(...(vp[0] > 1000 ? [620, 742] : [441, 1103]), 900);
+      await tap(...(vp[0] > 1000 ? [1012, 767] : [652, 1127]), 900);
       if (!(await page.evaluate(() => localStorage.getItem("avides.tour_done")))) fail(`Quick tour (${vn}): Skip was not remembered`);
       await page.screenshot({ path: `${OUT}/${ENGINE}-tour-skipped-${vn}.png` });
       const searchX = vp[0] > 1000 ? 590 : vp[0] - 193; // landscape has a command field, portrait an icon
@@ -267,7 +267,7 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
     page.on("console", (m) => { if (/panicked/.test(m.text())) errs.push(m.text().split("\n").slice(0, 2).join(" ")); });
     await page.goto(URL_, { waitUntil: "load" }); await page.waitForTimeout(ENGINE === "webkit" ? 20000 : 10000);
     const tap = async (x, y, w = 800) => { await page.touchscreen.tap(x, y); await page.waitForTimeout(w); };
-    await tap(1080, 5); await tap(620, 742, 900);   // wake the page, skip the tour
+    await tap(1080, 5); await tap(1012, 767, 900);   // wake the page, skip the tour
     await tap(590, 30); await page.keyboard.type("openmdao"); await page.waitForTimeout(400);
     await page.keyboard.press("Enter"); await page.waitForTimeout(1500);
     const closed = await frameHash(page);

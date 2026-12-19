@@ -37,6 +37,7 @@ mod tab_studies;
 mod tab_studies_edit;
 mod tab_studies_edit_concepts;
 mod tab_studies_edit_qfd;
+mod tab_surrogate;
 mod tab_vehicle;
 mod tab_vlm;
 /// Key under which the editor leaves the project as it was before a requirements import (see `editor::sections`).
@@ -136,6 +137,7 @@ enum Tab {
     Pareto,
     Sensitivity,
     Uncertainty,
+    Surrogate,
     Optimizer,
     Tools,
     Propeller,
@@ -186,6 +188,7 @@ impl Tab {
         (Tab::Pareto, "Trade study"),
         (Tab::Sensitivity, "Sensitivity"),
         (Tab::Uncertainty, "Uncertainty"),
+        (Tab::Surrogate, "Surrogates"),
         (Tab::Optimizer, "OpenMDAO"),
         (Tab::Tools, "Tools"),
         (Tab::Propeller, "Propeller"),
@@ -255,6 +258,7 @@ struct App {
     pareto: tab_pareto::State,
     trades: tab_trades::State,
     fleet: tab_fleet::State,
+    surrogate: tab_surrogate::State,
     versions: tab_versions::State,
     uncertainty: tab_uncertainty::State,
     mdo: tab_mdo::State,
@@ -416,6 +420,7 @@ impl App {
             pareto: Default::default(),
             trades: Default::default(),
             fleet: Default::default(),
+            surrogate: Default::default(),
             versions: Default::default(),
             uncertainty: Default::default(),
             mdo: Default::default(),
@@ -1864,6 +1869,7 @@ impl App {
                     });
                 });
             });
+        help::show_tour(ctx, &mut self.help);
     }
 
     /// Thin indeterminate bar along the top of the tab strip while a slow solve runs.
@@ -2417,6 +2423,7 @@ impl eframe::App for App {
                         Tab::Sensitivity => tab_trades::show(&mut self.trades, ui, &c),
                         Tab::Fleet => tab_fleet::show(&mut self.fleet, ui, &c),
                         Tab::Uncertainty => unc_action = tab_uncertainty::show(&mut self.uncertainty, ui, &c),
+                        Tab::Surrogate => tab_surrogate::show(&mut self.surrogate, ui, &c),
                         Tab::Optimizer => tab_mdo::show(&mut self.mdo, ui, &c),
                         Tab::Tools => {
                             tab_tools::show(&mut self.tools, ui, &c);
@@ -2672,6 +2679,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "fleet" => StartArg::Tab(Tab::Fleet),
         "versions" => StartArg::Tab(Tab::Versions),
         "uncertainty" => StartArg::Tab(Tab::Uncertainty),
+        "surrogate" | "surrogates" => StartArg::Tab(Tab::Surrogate),
         "mdo" => StartArg::Tab(Tab::Optimizer),
         "tools" => StartArg::Tab(Tab::Tools),
         "propeller" => StartArg::Tab(Tab::Propeller),

@@ -1,0 +1,1 @@
+UI: Surrogates tab (desktop and web). Fit a Kriging or RBF model to a pasted or opened CSV run table, or to a demo set of vortex-lattice runs, see cross-validation and held-out R2, RMSE and worst error with a parity plot, and ask the model with a ±2 sd band and an extrapolation warning.

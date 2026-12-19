@@ -258,8 +258,13 @@ pub fn render(r: &Report) -> String {
                 Block::Table(t) => {
                     tn += 1;
                     let _ = write!(h, "<figure class='tbl'><figcaption><b>Table {tn}.</b> {}</figcaption><div class='scroll'><table><thead><tr>", rich(&t.caption));
-                    for c in &t.header {
-                        let _ = write!(h, "<th>{}</th>", rich(c));
+                    for (i, c) in t.header.iter().enumerate() {
+                        let cls = if super::pdf::numeric_column(t, i) {
+                            " class='n'"
+                        } else {
+                            ""
+                        };
+                        let _ = write!(h, "<th{cls}>{}</th>", rich(c));
                     }
                     h.push_str("</tr></thead><tbody>");
                     for row in &t.rows {
@@ -316,7 +321,7 @@ main{max-width:1000px;padding:24px 36px 80px;min-width:0}
 h1{font-size:30px;margin:0 0 4px}h2{margin-top:44px;border-bottom:1px solid var(--line);padding-bottom:4px}h3{margin-top:26px}
 .sub{color:var(--mut)}table.meta th{text-align:left;padding-right:18px;color:var(--mut);font-weight:500}
 table{border-collapse:collapse;font-size:12.5px;width:100%}th,td{border-bottom:1px solid var(--line);padding:3px 8px;text-align:left;vertical-align:top}
-th{background:var(--card);position:sticky;top:0}td.n{text-align:right;font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:12px;font-variant-numeric:tabular-nums}
+th{background:var(--card);position:sticky;top:0}th.n{text-align:right}td.n{text-align:right;font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:12px;font-variant-numeric:tabular-nums}
 figure{margin:16px 0}figcaption{font-size:13px;margin-bottom:4px}.scroll{overflow-x:auto;max-height:70vh;overflow-y:auto}
 .note{font-size:12px;color:var(--mut);margin-top:3px}.eq{font-family:Cambria Math,Georgia,serif;background:var(--card);padding:8px 14px;margin:8px 0;border-left:3px solid var(--acc);overflow-x:auto;white-space:pre}
 .hook{border:1px dashed var(--mut);padding:8px 12px;margin:10px 0;color:var(--mut);border-radius:6px}

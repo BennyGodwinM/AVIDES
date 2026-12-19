@@ -7,6 +7,8 @@ pub struct Step {
     pub text: &'static str,
     /// Topic opened by the "Learn more" button.
     pub topic: &'static str,
+    /// Wording for the compact (iPad split view, phone) layout, where the sliders live in the drawer.
+    pub compact_text: Option<&'static str>,
 }
 
 pub const STEPS: &[Step] = &[
@@ -14,36 +16,43 @@ pub const STEPS: &[Step] = &[
         title: "1  Pick a preset",
         text: "Start from an aircraft-class preset (fighter, trainer, transport, bomber, patrol, UAS, light) with Project > New from class. Every value is an editable starting point, so change anything you like.",
         topic: "guide.workflow",
+        compact_text: None,
     },
     Step {
         title: "2  Read the diagram",
         text: "On the Constraint diagram tab each curve is the smallest thrust loading a requirement allows. The design must sit above the highest curve and to the left of the vertical wing-loading limits.",
         topic: "diagram.reading",
+        compact_text: None,
     },
     Step {
         title: "3  Drag a slider",
         text: "Change a requirement or a parameter and the whole chain re-solves: curves, design point, masses. The driving constraint tells you what to relax first.",
         topic: "overview.kpi.driver",
+        compact_text: Some("Open the menu button at the top left for the sliders. Change a requirement or a parameter and the whole chain re-solves: curves, design point, masses. The driving constraint tells you what to relax first."),
     },
     Step {
         title: "4  Open the 3D surface",
         text: "The 3D weight surface tab plots takeoff weight over wing loading and thrust loading. Its minimum lies on the constraint envelope. Drag to rotate, scroll to zoom, click to pick a point.",
         topic: "surface.reading",
+        compact_text: None,
     },
     Step {
         title: "5  Run the trade studies",
         text: "On the Trade study tab choose two or more objectives to see which designs cannot be improved on one without losing on another. The Sensitivity tab shows which inputs drive the weight (tornado), carpet plots of any two inputs, and the weight growth factors.",
         topic: "trades.overview",
+        compact_text: None,
     },
     Step {
         title: "6  Try the optimizer",
         text: "The OpenMDAO tab adds gradient-based optimization with constraint multipliers and sensitivities, for when you want to know why the design is where it is.",
         topic: "mdo.openmdao",
+        compact_text: None,
     },
     Step {
         title: "7  Keep versions, export a report",
         text: "The Versions tab saves snapshots (Ctrl+Shift+S from any tab) and compares any two side by side: results, overlaid diagrams, changed inputs, and which change caused what. The Reports tab writes the solved design to HTML, CSV or JSON. Press the ? icons beside controls, or open the Guide, for the equations behind a number.",
         topic: "versions.overview",
+        compact_text: None,
     },
 ];
 

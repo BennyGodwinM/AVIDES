@@ -69,7 +69,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Engine catalog with rubber-engine scaling | {bdg-success}`available` see [Engine catalog](../workflow/engine-catalog.md) |
 | Historical aircraft database and fleet comparison (`acd fleet`) | {bdg-info}`partial` see [Aircraft database](../workflow/aircraft-database.md) |
 | Subsystems first look (thermal management and others) | {bdg-info}`partial` see the [CLI reference](../reference/cli.md) |
-| Full engineering design report (HTML, PDF, LaTeX, Excel) | {bdg-success}`available` see [Reports](../workflow/reports.md) |
+| Full engineering design report (HTML, PDF, LaTeX, Excel) | {bdg-success}`available` PDF layout polished (cover, tables, charts); standard PDF fonts (Helvetica, Symbol for Greek), not embedded; HTML and LaTeX tables right-align numeric columns; LaTeX compiles in CI (report-tex workflow); see [Reports](../workflow/reports.md) |
 | Optimizer tab engine selector (OpenMDAO or native Rust) | {bdg-success}`available` |
 | Compliance matrix (`acd compliance`, Reports tab) | {bdg-success}`available` |
 | Rotorcraft requirement sets (`acd vtol --requirements`) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
@@ -89,6 +89,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Solar and HALE energy balance (`[solar]`) | {bdg-info}`partial` report only; see [Solar](../workflow/solar.md) |
 | Vertical-lift tab in the app and blade-element rotor check (`acd vtol --bemt`) | {bdg-info}`partial` see [Vertical lift](../theory/vertical-lift.md) |
 | Learn tab (`acd learn`: textbook examples with live checks, guided tutorial) | {bdg-success}`available` |
+| Novel-configuration tutorials (blended wing body, box wing, tilt-prop air taxi: Learn tab steps, guide pages, slide deck) | {bdg-success}`available` see [Tutorials](../tutorials/index.md) |
 | Native vortex-lattice solver (`acd vlm`: lift slope, induced drag, neutral point, static margin; stability cross-check) | {bdg-info}`partial` screening level, checked against elliptic-wing closed forms; see [Vortex lattice](../vlm.md) |
 | Design studies, Performance, Energy, Vehicle studies and Propulsion tabs (desktop and web) | {bdg-success}`available` see the [desktop app reference](../reference/ui.md) |
 | Aeroelastics first look on the Loads and structures tab (divergence and flutter margin) | {bdg-info}`partial` first look only |
