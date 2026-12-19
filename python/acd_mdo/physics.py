@@ -39,10 +39,10 @@ class Atmosphere:
 
 
 def isa(h) -> Atmosphere:
-    """ISA at geopotential altitude ``h`` (m), clamped to 0..32 km like the Rust engine."""
+    """ISA at geopotential altitude ``h`` (m), clamped to -5..32 km like the Rust engine."""
     hr = _re(h)
-    if hr < 0.0:
-        h = 0.0 * h
+    if hr < -5_000.0:
+        h = 0.0 * h - 5_000.0
     elif hr > 32_000.0:
         h = 0.0 * h + 32_000.0
     t11 = T0 - LAPSE * 11_000.0

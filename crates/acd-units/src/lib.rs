@@ -173,8 +173,12 @@ impl<'de, const D: u8> Deserialize<'de> for Qty<D> {
             fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
                 write!(f, "a number (SI) or a string like '5000 ft'")
             }
-            fn visit_f64<E>(self, v: f64) -> Result<f64, E> {
-                Ok(v)
+            fn visit_f64<E: de::Error>(self, v: f64) -> Result<f64, E> {
+                if v.is_finite() {
+                    Ok(v)
+                } else {
+                    Err(E::custom("quantities must be finite numbers"))
+                }
             }
             fn visit_i64<E>(self, v: i64) -> Result<f64, E> {
                 Ok(v as f64)

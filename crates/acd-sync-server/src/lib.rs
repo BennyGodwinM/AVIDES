@@ -145,7 +145,11 @@ pub fn serve(listen: &str, app: Arc<App>, workers: usize) -> Result<Running, Str
                     .map(|h| h.value.as_str().to_string());
                 let too_big = req.body_length().is_some_and(|n| n > MAX_BODY);
                 let mut body = String::new();
-                let resp = if too_big {
+                let resp = if !auth::check(&a.data_dir, auth.as_deref()) {
+                    // Refuse before reading the body: an unauthenticated client must not make us
+                    // read megabytes.
+                    err(401, "missing or unknown device token")
+                } else if too_big {
                     err(413, "body too large")
                 } else if req
                     .as_reader()
