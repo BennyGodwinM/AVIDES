@@ -7,6 +7,15 @@ CalculiX design of experiments from the Tools tab (one row per run, one column p
 It is separate from the quadratic CFD response surface described in [External tools](external-tools/index.md), which
 is fixed to three wing variables; here you choose the columns.
 
+## In the app: the Surrogates tab
+
+The **Surrogates** tab (desktop and browser) does the same without the command line. Choose **Demo: vortex-lattice wing** to generate 40
+Latin-hypercube runs of the built-in solver (aspect ratio 4 to 12, taper 0.3 to 1, leading-edge sweep 0 to 35 degrees, angle of attack 0 to 8 degrees;
+CL, induced drag and span efficiency out) plus 25 separate runs the model never sees, or **Your CSV** to paste or open a run table. Pick the input
+columns, the output and the model, and the tab shows the cross-validation and held-out R2, RMSE and worst error, a parity plot, and sliders that
+ask the model with a one-standard-deviation value (Kriging), a slice plot with a two-standard-deviation band, and an "extrapolating" warning outside the runs.
+The browser build has no file access to your disk, so there the Open button uses the browser's file picker.
+
 ## Workflow
 
 1. **Choose the runs.** Spread them over the whole range you will later ask about. A Latin hypercube is the usual

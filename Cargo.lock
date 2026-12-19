@@ -266,6 +266,7 @@ dependencies = [
  "acd-fleet",
  "acd-mdo",
  "acd-oml",
+ "acd-opt",
  "acd-prop",
  "acd-report",
  "acd-requirements",
