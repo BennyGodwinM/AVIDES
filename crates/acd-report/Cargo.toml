@@ -8,6 +8,8 @@ license.workspace = true
 [dependencies]
 acd-core = { path = "../acd-core" }
 acd-oml = { path = "../acd-oml" }
+acd-vlm = { path = "../acd-vlm" }
+acd-airfoil = { path = "../acd-airfoil" }
 acd-requirements = { path = "../acd-requirements" }
 acd-trades = { path = "../acd-trades" }
 acd-uncertainty = { path = "../acd-uncertainty" }
