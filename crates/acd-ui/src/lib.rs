@@ -182,6 +182,17 @@ fn modules_menu(ui: &mut egui::Ui, p: &mut Project, dirty: &mut bool) {
     });
 }
 
+/// True when a status-line message reports a failure (it is then drawn in the warning colour).
+fn status_is_problem(s: &str) -> bool {
+    let l = s.to_ascii_lowercase();
+    l.contains("could not")
+        || l.contains("cannot")
+        || l.starts_with("error")
+        || l.contains("failed")
+        || l.contains("no feasible")
+        || l.contains("infeasible")
+}
+
 /// The app tab a tutorial step points at.
 fn goto_tab(g: tab_learn::Goto) -> Tab {
     use tab_learn::Goto;
@@ -2335,7 +2346,16 @@ impl App {
             .frame(frame)
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| {
-                    ui.label(RichText::new(&self.status).small().color(p.dim));
+                    let problem = status_is_problem(&self.status);
+                    let msg = RichText::new(&self.status).small().color(if problem {
+                        p.bad
+                    } else {
+                        p.dim
+                    });
+                    // A message that says something went wrong is red, not dim, and the full text
+                    // is on hover when the line is too short for it.
+                    ui.add(egui::Label::new(msg).truncate())
+                        .on_hover_text(&self.status);
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         let threads = crate::plat::threads();
                         let state = if self.solving {
@@ -3518,5 +3538,20 @@ mod start_tests {
         std::fs::write(&d, EXAMPLE).unwrap();
         assert!(read_project(&d).is_ok());
         assert!(read_project(std::path::Path::new("/no/such.toml")).is_err());
+    }
+}
+
+#[cfg(test)]
+mod status_tests {
+    use super::status_is_problem;
+
+    #[test]
+    fn failures_are_flagged_and_normal_messages_are_not() {
+        assert!(status_is_problem(
+            "Could not save project: permission denied"
+        ));
+        assert!(status_is_problem("Optimizer failed: x"));
+        assert!(!status_is_problem("Saved C:/a.avides"));
+        assert!(!status_is_problem("Loaded examples/class_fighter.toml"));
     }
 }
