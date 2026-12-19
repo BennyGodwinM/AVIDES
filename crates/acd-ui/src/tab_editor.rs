@@ -343,6 +343,8 @@ pub fn show(
             base: &base_json,
             errors: Cell::new(0),
             parse_err: RefCell::new(None),
+            draft: project.draft.clone(),
+            touched: RefCell::new(Vec::new()),
         };
         toolbar(state, ui);
         let mut sa = egui::ScrollArea::vertical().auto_shrink([false, false]);
@@ -398,7 +400,16 @@ pub fn show(
             (0, Ok(())) => None,
             (n, Ok(())) => Some(format!("{n} field(s) need attention (marked in red)")),
         };
+        let touched = std::mem::take(&mut *cx.touched.borrow_mut());
         drop(cx);
+        if !touched.is_empty() {
+            if let Some(d) = &mut project.draft {
+                for t in &touched {
+                    d.mark_set(t);
+                }
+                edited = true;
+            }
+        }
         state.base_json = base_json;
     });
 

@@ -128,6 +128,8 @@ pub(crate) fn area(
         base: &base,
         errors: Cell::new(0),
         parse_err: RefCell::new(None),
+        draft: None,
+        touched: RefCell::new(Vec::new()),
     };
     let mut changed = false;
     egui::CollapsingHeader::new(title)
