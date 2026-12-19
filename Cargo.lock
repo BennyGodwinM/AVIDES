@@ -161,6 +161,7 @@ version = "1.0.1"
 dependencies = [
  "acd-airfoil",
  "acd-core",
+ "acd-mdo",
  "acd-oml",
  "acd-requirements",
  "acd-trades",
