@@ -67,7 +67,7 @@ Next after the queued waves is the **Industry readiness** milestone (due 30 Apri
 
 <!-- status:start -->
 
-**Latest release:** [v1.0.0](https://github.com/BennyGodwinM/AVIDES/releases/tag/v1.0.0) (2026-12-18) · **Updated:** 2026-12-19 (UTC, refreshed every 12 hours)
+**Latest release:** [v1.0.1](https://github.com/BennyGodwinM/AVIDES/releases/tag/v1.0.1) (2026-12-19) · **Updated:** 2026-12-19 (UTC, refreshed every 12 hours)
 
 | Milestone | Due | Progress | Items |
 |---|---|---|---|
@@ -77,6 +77,7 @@ Next after the queued waves is the **Industry readiness** milestone (due 30 Apri
 | [v0.9.0](https://github.com/BennyGodwinM/AVIDES/milestone/12) | 2027-01-29 | `█████████░░░` 78% | 7/9 issues closed |
 | [v1.0.0 Release and docs](https://github.com/BennyGodwinM/AVIDES/milestone/6) | 2027-01-31 | `████████████` 100% | 6/6 issues closed |
 | [v1.1.0 Mac and iPad](https://github.com/BennyGodwinM/AVIDES/milestone/13) | 2027-03-30 | `░░░░░░░░░░░░` 0% | 0/2 issues closed |
+| [Industry readiness](https://github.com/BennyGodwinM/AVIDES/milestone/14) | 2027-04-29 | `░░░░░░░░░░░░` 0% | 0/6 issues closed |
 
 | Area | Status | Notes |
 |---|---|---|
