@@ -947,6 +947,34 @@ pub const TOPICS: &[Topic] = &[
         doc: RB,
         ..E
     },
+    Topic {
+        key: "layout.placement",
+        title: "Wing position, tail and engine mount",
+        summary: "How the airframe is arranged: high, mid or low wing, tail type, and where the engines sit.",
+        effect: "Chosen in the new-project wizard or in the Editor under Layout. They shape the 3-view and OML (Layout / OML tab), the area rule and the gear checks. Left on Automatic, the aircraft class tables choose. The sizing follows the airframe arrangement (conventional, canard, tandem, flying wing ...), not these three.",
+        pitfalls: "A canard, tandem, flying-wing or blended-wing arrangement carries its own lifting surfaces, so the tail choice does not apply there. A three-surface layout (canard plus aft tail) is not modelled.",
+        related: &["layout.conventional", "layout.canard", "guide.modules"],
+        doc: RB,
+        ..E
+    },
+    Topic {
+        key: "guide.modules",
+        title: "Modules: show only what applies",
+        summary: "Vertical lift, propeller, supersonic and electric/solar parts of the app appear only when the aircraft needs them.",
+        effect: "A module is on when the project implies it (VTOL lift system, propeller engine, supersonic study or Mach 1.2+ constraint, solar or powertrain table). The Modules menu at the left of the tab bar turns one on or off on purpose; the choice is saved as [modules] in the project file.",
+        related: &["guide.new_project", "layout.placement"],
+        doc: RB,
+        ..E
+    },
+    Topic {
+        key: "guide.new_project",
+        title: "New-project wizard",
+        summary: "Pick the class, lift system, propulsion, speed regime and airframe; the app starts with the matching modules and layout.",
+        effect: "Choosing a class pre-fills every answer. The answers set the starting modules, the airframe arrangement and the wing position, tail and engine mount. All of it can be changed later in the Editor and the Modules menu.",
+        related: &["guide.modules", "layout.placement"],
+        doc: RB,
+        ..E
+    },
     // ---- Layouts ---------------------------------------------------------------------
     Topic {
         key: "layout.conventional",

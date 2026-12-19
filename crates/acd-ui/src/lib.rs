@@ -2668,6 +2668,10 @@ impl eframe::App for App {
             match library::instantiate(done.class, &Params::default()) {
                 Ok(mut p) => {
                     p.name = "New project".into();
+                    p.layout.kind = done.layout;
+                    if done.oml.is_some() {
+                        p.oml = done.oml.clone();
+                    }
                     for m in &done.modules.enabled {
                         acd_core::modules::set(&mut p, *m, true);
                     }
