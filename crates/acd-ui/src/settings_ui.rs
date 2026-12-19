@@ -135,6 +135,9 @@ impl App {
                 row(ui, "Show start screen at launch", |ui| {
                     ui.checkbox(&mut p.show_start, "");
                 });
+                row(ui, "Your name (edit history)", |ui| {
+                    ui.add(egui::TextEdit::singleline(&mut p.author).desired_width(200.0));
+                });
                 row(ui, "Default aircraft class", |ui| {
                     let cur = library::AircraftClass::from_id(&p.default_class)
                         .unwrap_or(library::AircraftClass::Light);

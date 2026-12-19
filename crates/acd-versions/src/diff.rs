@@ -266,7 +266,12 @@ fn group_rank(g: &str) -> usize {
 
 /// Parsed form of a project used for diffing and patching.
 pub fn tree(p: &Project) -> Value {
-    Value::try_from(p).unwrap_or(Value::Table(Default::default()))
+    let mut v = Value::try_from(p).unwrap_or(Value::Table(Default::default()));
+    // The edit history describes the project; it is not part of the design being compared.
+    if let Value::Table(t) = &mut v {
+        t.remove("history");
+    }
+    v
 }
 
 fn num(v: &Value) -> Option<f64> {
