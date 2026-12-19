@@ -6,7 +6,7 @@
 //! <https://www.mbdyn.org/Documentation/Documentation.html>. Only the data block and block
 //! order were confirmed in this build; the initial-value parameters (chapter 4) and the
 //! `beam3`/`force`/`gravity` cards (chapter 8) were not retrievable, so the skeleton leaves
-//! them as `@@FILL@@`. Verification level: TemplateOnly. Supply a full deck with
+//! them as `__FILL__`. Verification level: TemplateOnly. Supply a full deck with
 //! `[tools.mbdyn] template = "wing.mbd"` (placeholders `{{span}}`, `{{mass_total}}` ...).
 //!
 //! Run: `mbdyn -f wing.mbd` (`-f` input file; outputs `wing.out`, `wing.mov`, `wing.log`

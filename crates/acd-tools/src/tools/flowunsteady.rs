@@ -27,7 +27,7 @@
 //!
 //! What is NOT confirmed: the numerical settings are the blownwing example's mid-low fidelity
 //! values, not a converged choice for your aircraft. The rotor blade geometry file, collective
-//! pitch and the wing airfoil polar are unknown to AVIDES and are `@@FILL@@`; so is the rotor
+//! pitch and the wing airfoil polar are unknown to AVIDES and are `__FILL__`; so is the rotor
 //! speed when the project gives none. Nothing was run in this build (no Julia), so the script has
 //! never been executed. Verification level: TemplateOnly, so `acd tools run flowunsteady` is
 //! refused until you have replaced every marker.
@@ -752,7 +752,7 @@ mod tests {
         assert!(t.contains("spanpos         = [-0.90000, 0.90000]"));
         assert!(t.contains("uns.UVLMVehicle(system;"));
         assert!(t.contains("RPM             = 1000.00"));
-        assert!(t.contains("pitch           = \"@@FILL@@\""));
+        assert!(t.contains("pitch           = \"__FILL__\""));
     }
 
     #[test]
@@ -768,6 +768,6 @@ mod tests {
         c.rotors[0].rpm = None;
         m.flowunsteady = Some(c);
         let d = Flowunsteady.build_deck(&m, &ToolConfig::default()).unwrap();
-        assert!(d.files[0].1.contains("RPM             = \"@@FILL@@\""));
+        assert!(d.files[0].1.contains("RPM             = \"__FILL__\""));
     }
 }

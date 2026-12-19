@@ -19,7 +19,7 @@ sed -i \
   -e 's|^nrevs = 15; nsteps_per_rev = 36; p_per_step = 4|nrevs = 4; nsteps_per_rev = 36; p_per_step = 2|' \
   -e 's|^sigma_rotor_surf= R/50|sigma_rotor_surf= R/40|' \
   -e 's|^vlm_rlx  *= 0.5|vlm_rlx         = 0.7|' \
-  -e 's|airfoilpolar="@@FILL@@"|airfoilpolar="xf-rae101-il-1000000.csv"|' \
+  -e 's|airfoilpolar="__FILL__"|airfoilpolar="xf-rae101-il-1000000.csv"|' \
   "$f"
-if grep -v '^#' "$f" | grep -n '@@FILL@@'; then echo "unfilled markers remain" >&2; exit 1; fi
+if grep -v '^#' "$f" | grep -n '__FILL__'; then echo "unfilled markers remain" >&2; exit 1; fi
 grep -n -E '^(add_wing|R |B |blade_file|pitch|RPM|magVvehicle|nrevs|vlm_rlx)' "$f"

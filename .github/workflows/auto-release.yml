@@ -39,6 +39,7 @@ jobs:
         run: |
           v="${{ steps.v.outputs.version }}"
           awk -v h="## [$v]" 'index($0,h)==1{f=1;next} f&&/^## \[/{exit} f' CHANGELOG.md > notes.md
+          python3 tools/changelog/check_mentions.py notes.md
           if ! grep -q '[^[:space:]]' notes.md; then echo "No CHANGELOG section for $v; add one before bumping the version." >&2; exit 1; fi
           printf '\nDownloads attached by the Release and Docs workflows: the PDF user guide, acd-v%s-windows-x64.msi (installer) and .zip (portable), acd-v%s-macos-arm64.dmg (Apple silicon) and acd-v%s-macos-x64.dmg (Intel), with one combined SHA256SUMS.txt. Installed copies of the app offer this update automatically.\n' "$v" "$v" "$v" >> notes.md
       - name: Create tag and release

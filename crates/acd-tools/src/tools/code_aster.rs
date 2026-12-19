@@ -10,8 +10,8 @@
 //! the same half-wing cantilever beam the MYSTRAN tool writes (same stations, sections,
 //! material, root clamp and nodal lift). The command names follow the Code_Aster documentation
 //! as the author knows it, but NOTHING here was run against Code_Aster: the mesh, the beam
-//! section keywords, the local axes and the post-processing are left as `@@FILL@@` for the user.
-//! Verification level: TemplateOnly. The run is refused until every `@@FILL@@` is replaced
+//! section keywords, the local axes and the post-processing are left as `__FILL__` for the user.
+//! Verification level: TemplateOnly. The run is refused until every `__FILL__` is replaced
 //! (use `[tools.code_aster] template = "my.comm"` to supply a finished command file; the
 //! `{{placeholders}}` of the other template-based tools are substituted).
 //! The run command is `run_aster`, with the `.export` file the user writes.
@@ -67,7 +67,7 @@ impl Tool for CodeAster {
     }
 }
 
-/// The `.comm` skeleton: AVIDES numbers where it has them, `@@FILL@@` where it does not.
+/// The `.comm` skeleton: AVIDES numbers where it has them, `__FILL__` where it does not.
 pub fn skeleton(m: &AircraftModel) -> String {
     let st = m.stations();
     let loads = m.nodal_lift();
