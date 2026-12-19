@@ -115,7 +115,11 @@ fn configuration_replaces_the_automatic_geometry() {
     // Seed the builder from the automatic layout: the same geometry comes back.
     let mut cfg = Configuration::from_airframe(&auto.airframe);
     // No input errors (duplicate names from the automatic layout would drop parts from the build).
-    assert!(cfg.validate().iter().all(|i| !i.error), "{:?}", cfg.validate());
+    assert!(
+        cfg.validate().iter().all(|i| !i.error),
+        "{:?}",
+        cfg.validate()
+    );
     assert_eq!(cfg.to_airframe().gear.len(), auto.airframe.gear.len());
     p.configuration = Some(cfg.to_value().unwrap());
     // The table survives a save and reload of the project file.
@@ -175,7 +179,11 @@ fn every_layout_round_trips_through_the_builder() {
         assert_eq!(af.rotors.len(), d.airframe.rotors.len(), "{f}");
         assert_eq!(af.gear.len(), d.airframe.gear.len(), "{f}");
         for (a, b) in d.airframe.surfaces.iter().zip(af.surfaces.iter()) {
-            assert!((a.area() - b.area()).abs() < 1e-6 * a.area().max(1.0), "{f} {}", a.name);
+            assert!(
+                (a.area() - b.area()).abs() < 1e-6 * a.area().max(1.0),
+                "{f} {}",
+                a.name
+            );
             assert_eq!(a.vertical, b.vertical, "{f} {}", a.name);
         }
         // The analysis runs on every layout without panicking.

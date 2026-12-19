@@ -836,19 +836,17 @@ fn rotor_editor(ui: &mut egui::Ui, r: &mut RotorSpec, lk: f64, lu: &str) -> bool
 // Analysis from the built geometry
 // ---------------------------------------------------------------------------------------------
 
-/// Label and value pairs laid out in two columns of pairs, so long labels never wrap letter by letter.
+/// Label and value rows in a two-column grid, so long labels never wrap letter by letter.
 fn kv_grid(ui: &mut egui::Ui, id: &str, rows: &[(&str, String, Option<egui::Color32>)]) {
     let p = theme::pal(ui.ctx());
     egui::Grid::new(id)
-        .num_columns(4)
-        .spacing([10.0, 4.0])
+        .num_columns(2)
+        .spacing([16.0, 4.0])
         .show(ui, |ui| {
-            for (i, (l, v, col)) in rows.iter().enumerate() {
+            for (l, v, col) in rows.iter().filter(|r| !r.0.is_empty()) {
                 ui.label(RichText::new(*l).small().color(p.dim));
                 ui.label(RichText::new(v).strong().color(col.unwrap_or(p.text)));
-                if i % 2 == 1 {
-                    ui.end_row();
-                }
+                ui.end_row();
             }
         });
 }
@@ -910,9 +908,6 @@ fn analysis(st: &mut State, ui: &mut egui::Ui, u: UnitSystem) -> bool {
         }
         if let Some(cd0) = b.cd0 {
             rows.push(("Parasite drag CD0", format!("{cd0:.4}"), None));
-        }
-        if rows.len() % 2 == 1 {
-            rows.push(("", String::new(), None));
         }
         kv_grid(ui, "builder-kv", &rows);
         ui.add_space(6.0);
