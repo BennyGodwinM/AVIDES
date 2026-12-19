@@ -203,4 +203,11 @@ Turn one on or off on purpose from **Modules** at the left of the tab bar (openi
 
 **New project** asks for the aircraft class (which pre-fills the rest), the lift system (wing only, VTOL or tilt-rotor, helicopter), propulsion (jet, propeller, electric), speed regime (subsonic, supersonic) and the airframe: the arrangement (conventional, canard, tandem wing, joined wing, box wing, flying wing, blended wing body, twin boom), the wing position (high, mid, low), the tail (conventional, T, V, twin fins, none) and the engine mount (buried, under-wing, aft-fuselage pods, nose tractor, wing tractor, pusher). Leave a choice on *Automatic* and the class tables decide.
 
+:::{figure} /_static/screenshots/ui-new-project-wizard.png
+:alt: The New project wizard with aircraft class, lift system, propulsion, speed regime and airframe choices
+:class: screenshot
+
+The New project wizard: pick the class and the rest pre-fills.
+:::
+
 The arrangement sets `[layout] kind`, which feeds the sizing. Wing position, tail and engine mount are written to the `[oml]` table and shape the 3-view and OML, the area rule and the gear checks. Edit all of them later in the Editor under **Layout and lift system**, with the Layout / OML tab showing the 3-view. A three-surface layout (canard plus aft tail) is not modelled.
