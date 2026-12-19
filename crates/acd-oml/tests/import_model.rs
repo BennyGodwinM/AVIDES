@@ -200,3 +200,31 @@ fn imported_airframe_is_usable_by_the_exports() {
     assert!(export::stl::binary(&af, true, true).len() > 84);
     assert!(export::step::step(&af, true, true).starts_with("ISO-10303-21;"));
 }
+
+#[test]
+fn imported_models_become_builder_components_with_the_same_geometry() {
+    use acd_oml::config::Configuration;
+    for name in ["trainer.avl", "plane.vsp3", "plane_xflr5.xml"] {
+        let p = format!(
+            "{}/../acd-tools/tests/data/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        if !std::path::Path::new(&p).exists() {
+            continue;
+        }
+        let m = fixture(name);
+        let (af, _) = acd_oml::import::model::airframe(&m);
+        let cfg = Configuration::from_airframe(&af);
+        assert!(
+            cfg.validate().iter().all(|i| !i.error),
+            "{name}: {:?}",
+            cfg.validate()
+        );
+        let built = cfg.to_airframe();
+        assert_eq!(built.surfaces.len(), af.surfaces.len(), "{name}");
+        for (a, b) in af.surfaces.iter().zip(built.surfaces.iter()) {
+            assert!(rel(a.area(), b.area()) < 1e-6, "{name} {}", a.name);
+            assert_eq!(a.sections.len(), b.sections.len(), "{name} {}", a.name);
+        }
+    }
+}
