@@ -116,6 +116,9 @@ pub struct Solution {
 }
 
 fn linspace(a: f64, b: f64, n: usize) -> Vec<f64> {
+    if n <= 1 {
+        return vec![a; n];
+    }
     (0..n)
         .map(|i| a + (b - a) * i as f64 / (n - 1) as f64)
         .collect()

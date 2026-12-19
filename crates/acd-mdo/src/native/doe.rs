@@ -96,8 +96,19 @@ impl Lcg {
 fn unit_samples(method: &str, n: usize, d: usize, seed: u64) -> Result<Vec<Vec<f64>>, String> {
     Ok(match method {
         "grid" => {
+            if d == 0 {
+                return Err("a grid needs at least one variable".into());
+            }
             let per = ((n as f64).powf(1.0 / d as f64).round() as usize).max(2);
-            let total = per.pow(d as u32);
+            // 2 levels per variable is the minimum; more variables than the sample cap allows
+            // would be a huge (or overflowing) grid.
+            let total = u32::try_from(d)
+                .ok()
+                .and_then(|e| per.checked_pow(e))
+                .filter(|&t| t <= 100_000)
+                .ok_or_else(|| {
+                    format!("a grid over {d} variables has too many points; use lhs or sobol")
+                })?;
             (0..total)
                 .map(|k| {
                     let mut rem = k;

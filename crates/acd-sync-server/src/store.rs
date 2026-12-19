@@ -108,8 +108,11 @@ impl Store {
             let e = e.map_err(|e| ioe("list items", e))?;
             if let Some(id) = e.file_name().to_str() {
                 if valid_id(id) {
-                    if let Some(m) = self.read_meta(id)? {
-                        v.push(m);
+                    // One unreadable item must not break every listing: skip it and say so.
+                    match self.read_meta(id) {
+                        Ok(Some(m)) => v.push(m),
+                        Ok(None) => {}
+                        Err(e) => eprintln!("skipping unreadable item {id}: {e}"),
                     }
                 }
             }
