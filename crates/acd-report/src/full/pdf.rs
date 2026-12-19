@@ -214,7 +214,7 @@ fn split_dec(s: &str) -> (&str, &str) {
 }
 
 /// A column is numeric when at least half of its non-blank cells are numbers.
-fn numeric_column(t: &Table, c: usize) -> bool {
+pub(super) fn numeric_column(t: &Table, c: usize) -> bool {
     let cells: Vec<&str> = t
         .rows
         .iter()
