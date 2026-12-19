@@ -211,7 +211,11 @@ mod http {
             assert!(req.contains("x-api-key: sk-ant-test"));
             assert!(req.contains("anthropic-version: 2023-06-01"));
             assert!(req.starts_with("post /v1/messages"));
-            let ct = if status.starts_with("200") { "text/event-stream" } else { "application/json" };
+            let ct = if status.starts_with("200") {
+                "text/event-stream"
+            } else {
+                "application/json"
+            };
             let resp = format!("HTTP/1.1 {status}\r\ncontent-type: {ct}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len());
             c.write_all(resp.as_bytes()).unwrap();
         });
@@ -220,20 +224,40 @@ mod http {
 
     #[test]
     fn real_http_stream_and_error_mapping() {
-        let base = serve("200 OK", sse_reply("héllo wörld", &[("t1", "get_solution", json!({}))], 10, 5));
+        let base = serve(
+            "200 OK",
+            sse_reply("héllo wörld", &[("t1", "get_solution", json!({}))], 10, 5),
+        );
         let t = transport::Ureq::new(&base);
         let s = Session::new(RequestOptions::default(), Limits::default());
         let mut text = String::new();
-        let turn = run_turn(&t, "sk-ant-test", &s.request(), &mut |l| if let Live::Text(x) = l { text.push_str(&x) }, &|| false).unwrap();
+        let turn = run_turn(
+            &t,
+            "sk-ant-test",
+            &s.request(),
+            &mut |l| {
+                if let Live::Text(x) = l {
+                    text.push_str(&x)
+                }
+            },
+            &|| false,
+        )
+        .unwrap();
         assert_eq!(text, "héllo wörld");
         assert_eq!(turn.tool_calls().len(), 1);
 
-        let base = serve("401 Unauthorized", r#"{"error":{"type":"authentication_error","message":"invalid x-api-key"}}"#.into());
+        let base = serve(
+            "401 Unauthorized",
+            r#"{"error":{"type":"authentication_error","message":"invalid x-api-key"}}"#.into(),
+        );
         let t = transport::Ureq::new(&base);
         let e = run_turn(&t, "sk-ant-test", &s.request(), &mut |_| {}, &|| false).unwrap_err();
         assert_eq!(e, ApiError::Unauthorized);
 
-        let base = serve("429 Too Many Requests", r#"{"error":{"message":"slow down"}}"#.into());
+        let base = serve(
+            "429 Too Many Requests",
+            r#"{"error":{"message":"slow down"}}"#.into(),
+        );
         let t = transport::Ureq::new(&base);
         let e = run_turn(&t, "sk-ant-test", &s.request(), &mut |_| {}, &|| false).unwrap_err();
         assert!(matches!(e, ApiError::RateLimited(m) if m == "slow down"));
