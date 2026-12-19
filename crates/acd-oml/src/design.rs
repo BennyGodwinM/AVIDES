@@ -365,7 +365,7 @@ fn fuselage_body(fp: &FusePlan, name: &str) -> Body {
 
 /// Usable wing fuel volume (m3): box between 15 % and 65 % chord, 90 % of local thickness, from the
 /// fuselage side to 85 % semi-span, times 0.85 usable (Raymer ch. 10 rule of thumb).
-fn wing_tank_volume(wing: &Surface, y0: f64) -> f64 {
+pub(crate) fn wing_tank_volume(wing: &Surface, y0: f64) -> f64 {
     let y1 = 0.85 * wing.semi_span();
     if y1 <= y0 {
         return 0.0;

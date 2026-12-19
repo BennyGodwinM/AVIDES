@@ -1,0 +1,1 @@
+Configuration builder: the report now takes the wing fuel volume from the built wing, checks the landing gear as placed (nose and main legs, same clearance table as the automatic gear), and uses the CG of the builder's own mass items (new Mass items and CG card, with a copy from the automatic layout).

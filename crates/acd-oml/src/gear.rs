@@ -943,6 +943,61 @@ fn mark_infeasible(c: &mut GearCheck, lay: &Layout, g: &GearInput) {
     ));
 }
 
+/// Check the gear a user placed (the configuration builder) instead of placing it: the nose leg is
+/// the foremost one and the main legs the aftmost, the track is the main legs' lateral position,
+/// the strut length comes from the lowest tire contact. Runs the same clearance table as
+/// [`design`] but applies no automatic fix. `None` when there are fewer than two legs at different
+/// x (no tricycle to check) or no fuselage.
+pub fn check_legs(g: &GearInput, af: &Airframe) -> Option<GearCheck> {
+    let mut legs: Vec<&GearLeg> = af.gear.iter().collect();
+    legs.sort_by(|a, b| a.wheel[0].total_cmp(&b.wheel[0]));
+    let nose = *legs.first()?;
+    let x_m = legs.last()?.wheel[0];
+    if x_m - nose.wheel[0] < 0.3 {
+        return None;
+    }
+    let mains: Vec<&&GearLeg> = legs
+        .iter()
+        .filter(|l| (l.wheel[0] - x_m).abs() < 0.3)
+        .collect();
+    let main = **mains.first()?;
+    let y_m = mains
+        .iter()
+        .map(|l| l.wheel[1].abs())
+        .fold(0.0f64, f64::max);
+    let contact = |l: &GearLeg| l.wheel[2] - l.tire_diameter / 2.0;
+    let h = -legs.iter().map(|l| contact(l)).fold(f64::MAX, f64::min);
+    let l_end = g.fuselage.x_start() + g.fuselage.length();
+    let belly = g
+        .fuselage
+        .sections
+        .iter()
+        .map(|s| s.zc - s.height / 2.0)
+        .fold(f64::MAX, f64::min);
+    let rot = if g.class.is_fighter_like() {
+        14.0
+    } else {
+        12.0
+    };
+    let lay = Layout {
+        x_n: nose.wheel[0],
+        x_m,
+        y_m: y_m.max(1e-3),
+        h: h.max(1e-3),
+        dia: main.tire_diameter,
+        wid: main.tire_width,
+        wheels_main: main.wheels.max(1),
+        nose_dia: nose.tire_diameter,
+        nose_wid: nose.tire_width,
+        nose_wheels: nose.wheels.max(1),
+        belly,
+        l: l_end,
+        rot,
+    };
+    let cl = clouds(af, g.x_cg_aft);
+    Some(evaluate(&lay, g, &cl))
+}
+
 /// Place the gear for the airframe `af` (without gear), check every item and, where one fails, try the
 /// cheap automatic fixes (strut, track, main gear position) for a bounded number of rounds.
 pub fn design(g: &GearInput, af: &Airframe) -> GearResult {

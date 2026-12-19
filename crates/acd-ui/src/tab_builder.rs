@@ -191,6 +191,117 @@ fn schedule_cdr(
         .collect()
 }
 
+/// The builder's mass items: where the CG comes from. Without any the CG (and the gear and balance
+/// checks) use the automatic layout's masses.
+fn masses_card(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> bool {
+    let u = ctx.units;
+    let (lk, lu) = u.show(Dim::Length, 1.0);
+    let (mk, mu) = u.show(Dim::Mass, 1.0);
+    let p = theme::pal(ui.ctx());
+    let mut changed = false;
+    let mac = st.built.as_ref().map(|b| (b.sum.mac_ref, b.sum.x_ac_ref));
+    let auto_masses = |ctx: &Ctx| -> Option<Vec<acd_oml::MassItem>> {
+        let sol = ctx.solution?;
+        let mut pr = ctx.project.clone();
+        pr.configuration = None;
+        let o = acd_oml::Overrides::from_project(&pr).unwrap_or_default();
+        let inp = acd_oml::OmlInputs::from_solution(&pr, sol, o)?;
+        Some(acd_oml::design(&inp).airframe.masses)
+    };
+    let Some(cfg) = st.cfg.as_mut() else {
+        return false;
+    };
+    theme::card(ui, "Mass items and CG", |ui| {
+        if cfg.masses.is_empty() {
+            ui.label(
+                RichText::new(
+                    "No mass items of your own: the CG, the gear check and the balance use the automatic layout's masses, which stay where the automatic layout put them when you move parts.",
+                )
+                .small(),
+            );
+        } else {
+            let total: f64 = cfg.masses.iter().map(|m| m.mass).sum();
+            let cg = |f: fn(&acd_oml::MassItem) -> f64| {
+                cfg.masses.iter().map(|m| m.mass * f(m)).sum::<f64>() / total.max(1e-9)
+            };
+            let (cx, cz) = (cg(|m| m.x), cg(|m| m.z));
+            let pct = mac.map(|(m, x_ac)| (cx - (x_ac - 0.25 * m)) / m.max(1e-9) * 100.0);
+            ui.label(
+                RichText::new(format!(
+                    "{} items, {:.1} {mu} total. CG x {:.2} {lu}{}, z {:.2} {lu}.",
+                    cfg.masses.len(),
+                    total * mk,
+                    cx * lk,
+                    pct.map_or(String::new(), |v| format!(" ({v:.0} % MAC)")),
+                    cz * lk
+                ))
+                .small(),
+            );
+        }
+        ui.add_space(4.0);
+        let n = cfg.masses.len();
+        let mut remove = None;
+        for (i, m) in cfg.masses.iter_mut().enumerate() {
+            egui::CollapsingHeader::new(format!("{}  {:.1} {mu}", m.name, m.mass * mk))
+                .id_salt(("builder-mass", i, n))
+                .default_open(false)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Name");
+                        changed |= ui.text_edit_singleline(&mut m.name).changed();
+                    });
+                    changed |= row(ui, "Mass", &mut m.mass, mk, mu, 0.0, 1.0e7);
+                    changed |= row(ui, "x", &mut m.x, lk, lu, -1000.0, 1000.0);
+                    changed |= row(ui, "y", &mut m.y, lk, lu, -1000.0, 1000.0);
+                    changed |= row(ui, "z", &mut m.z, lk, lu, -1000.0, 1000.0);
+                    if ui.small_button("Remove").clicked() {
+                        remove = Some(i);
+                    }
+                });
+        }
+        if let Some(i) = remove {
+            cfg.masses.remove(i);
+            changed = true;
+        }
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Add item").clicked() {
+                let x = mac.map_or(0.0, |(m, x_ac)| x_ac - 0.25 * m);
+                cfg.masses.push(acd_oml::MassItem {
+                    name: format!("Item {}", cfg.masses.len() + 1),
+                    group: "Other".into(),
+                    mass: 100.0,
+                    x,
+                    y: 0.0,
+                    z: 0.0,
+                });
+                changed = true;
+            }
+            let have = ctx.solution.is_some_and(|s| s.design.is_some());
+            if ui
+                .add_enabled(have, egui::Button::new("Copy from the automatic layout"))
+                .on_hover_text("Replaces the items by the masses the automatic layout placed")
+                .clicked()
+            {
+                if let Some(m) = auto_masses(ctx) {
+                    cfg.masses = m;
+                    changed = true;
+                }
+            }
+            if !cfg.masses.is_empty() && ui.button("Remove all").clicked() {
+                cfg.masses.clear();
+                changed = true;
+            }
+            help::tip(ui, "builder.masses");
+        });
+        ui.label(
+            RichText::new("Fuel volume comes from your wing, the gear is checked as placed in the Components list, and the allowed CG range keeps the automatic layout's width.")
+                .small()
+                .color(p.dim),
+        );
+    });
+    changed
+}
+
 /// Draw the tab. `Output::configuration` is `Some(new_table)` when the user changed the components
 /// (the caller stores it in `Project.configuration`; None removes the table, back to the automatic
 /// layout); `Output::aero_buildup` carries an apply or remove of the built drag in the sizing.
@@ -1173,6 +1284,10 @@ fn analysis(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx, out: &mut Output) -> b
             });
         }
     });
+    // Mass items and the CG they give.
+    ui.add_space(8.0);
+    changed |= masses_card(st, ui, ctx);
+    let Some(b) = &st.built else { return changed };
     // Sweep states of a variable-sweep wing, and the schedule in the sizing.
     if b.sweep_rows.len() > 1 {
         ui.add_space(8.0);

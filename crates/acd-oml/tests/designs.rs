@@ -226,3 +226,76 @@ fn three_surface_cruciform_and_parasol_build() {
         "and an aft tail: {roles:?}"
     );
 }
+
+#[test]
+fn builder_geometry_drives_the_fuel_gear_and_cg_checks() {
+    use acd_oml::config::Configuration;
+    for f in [
+        "fighter.toml",
+        "class_light.toml",
+        "class_transport.toml",
+        "layout_canard.toml",
+    ] {
+        let path = format!("{}/../../examples/{f}", env!("CARGO_MANIFEST_DIR"));
+        let mut p = Project::from_toml(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let sol = acd_core::solve::solve(&p);
+        let auto = design(&OmlInputs::from_solution(&p, &sol, Overrides::default()).unwrap());
+        let mut cfg = Configuration::from_airframe(&auto.airframe);
+        p.configuration = Some(cfg.to_value().unwrap());
+        let same = design(&OmlInputs::from_solution(&p, &sol, Overrides::default()).unwrap());
+        // Seeded from the automatic layout, the builder's checks reproduce the automatic ones.
+        let (a, b) = (&auto.report.gear, &same.report.gear);
+        assert!(!b.items.is_empty(), "{f}: gear table");
+        assert!(
+            (a.wheelbase - b.wheelbase).abs() < 0.02 * a.wheelbase.max(1.0),
+            "{f}"
+        );
+        assert!((a.track - b.track).abs() < 0.02 * a.track.max(1.0), "{f}");
+        // Tip-back differs a little: the builder check uses the CG with the gear's own mass in it,
+        // the automatic gear was placed with the CG before the gear existed.
+        assert!((a.tipback_deg - b.tipback_deg).abs() < 6.0, "{f}");
+        let (fa, fb) = (&auto.report.fuel, &same.report.fuel);
+        assert!(
+            (fa.wing_capacity_m3 - fb.wing_capacity_m3).abs()
+                < 0.15 * fa.wing_capacity_m3.max(0.05),
+            "{f}: {} vs {}",
+            fa.wing_capacity_m3,
+            fb.wing_capacity_m3
+        );
+        assert!(
+            same.report
+                .notes
+                .iter()
+                .any(|n| n.contains("gear is checked as placed")),
+            "{f}"
+        );
+        // A longer main-gear leg changes the geometry checks: raise the wheels' ground contact.
+        for c in &mut cfg.components {
+            if let acd_oml::config::Spec::Gear(g) = &mut c.spec {
+                g.wheel_offset[2] -= 0.3;
+            }
+        }
+        p.configuration = Some(cfg.to_value().unwrap());
+        let taller = design(&OmlInputs::from_solution(&p, &sol, Overrides::default()).unwrap());
+        assert!(taller.report.gear.height > b.height + 0.25, "{f}");
+        // Builder mass items move the CG and the allowed range moves with it.
+        let (fwd0, aft0) = (
+            auto.report.stability.x_cg_fwd,
+            auto.report.stability.x_cg_aft,
+        );
+        assert!(
+            (same.report.stability.x_cg_aft - aft0).abs() < 1e-9,
+            "{f}: seeded masses keep the CG range"
+        );
+        let mut shifted = auto.airframe.masses.clone();
+        for m in &mut shifted {
+            m.x += 0.4;
+        }
+        cfg.masses = shifted;
+        p.configuration = Some(cfg.to_value().unwrap());
+        let moved = design(&OmlInputs::from_solution(&p, &sol, Overrides::default()).unwrap());
+        let s = &moved.report.stability;
+        assert!((s.x_cg_aft - (aft0 + 0.4)).abs() < 1e-6, "{f}");
+        assert!((s.x_cg_fwd - (fwd0 + 0.4)).abs() < 1e-6, "{f}");
+    }
+}
