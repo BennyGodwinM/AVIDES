@@ -1,0 +1,1 @@
+The OpenFOAM docs record the chordwise-resolution series on the NACA 0012 wing: CD 0.00968 at 12 chord elements with 3 leading-edge levels, unchanged from 2 levels, 12 % above the like-for-like 2D value.
