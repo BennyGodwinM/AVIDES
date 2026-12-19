@@ -667,8 +667,8 @@ impl App {
                 return;
             }
         };
-        match Project::from_toml(&acd_tools::import::to_project_toml(&m)) {
-            Ok(p) => {
+        match imported_project(&m) {
+            Ok((p, in_builder)) => {
                 let note = if m.experimental {
                     " (experimental importer: check the geometry)"
                 } else {
@@ -677,9 +677,14 @@ impl App {
                 self.set_project(
                     p,
                     format!(
-                        "Imported {} model '{}'{note}. Sizing values are placeholders, edit them.",
+                        "Imported {} model '{}'{note}. Sizing values are placeholders, edit them.{}",
                         m.format.label(),
-                        m.name
+                        m.name,
+                        if in_builder {
+                            " The geometry is in the Configuration builder."
+                        } else {
+                            ""
+                        }
                     ),
                 );
             }
@@ -3507,9 +3512,44 @@ fn app_icon() -> egui::IconData {
     }
 }
 
+/// The starter project of an imported model. The imported surfaces and bodies also become editable
+/// components in the Configuration builder; the flag says whether any geometry was found.
+fn imported_project(m: &acd_tools::import::ImportedModel) -> Result<(Project, bool), String> {
+    let mut p =
+        Project::from_toml(&acd_tools::import::to_project_toml(m)).map_err(|e| e.to_string())?;
+    let (af, _) = acd_oml::import::model::airframe(m);
+    let found = !(af.surfaces.is_empty() && af.bodies.is_empty());
+    if found {
+        p.configuration = acd_oml::config::Configuration::from_airframe(&af)
+            .to_value()
+            .ok();
+    }
+    Ok((p, found))
+}
+
 #[cfg(test)]
 mod start_tests {
     use super::*;
+
+    #[test]
+    fn an_imported_model_lands_in_the_builder() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../acd-tools/tests/data/plane.vsp3");
+        let m = acd_tools::import::import_file(&path).unwrap();
+        let (p, found) = imported_project(&m).unwrap();
+        assert!(found);
+        let cfg = acd_oml::config::Configuration::from_project(&p)
+            .unwrap()
+            .expect("configuration table");
+        assert!(cfg
+            .components
+            .iter()
+            .any(|c| c.name.to_lowercase().contains("wing")));
+        assert!(cfg.validate().iter().all(|i| !i.error));
+        // The table survives a save and reload.
+        let again = Project::from_toml(&toml::to_string(&p).unwrap()).unwrap();
+        assert_eq!(again.configuration, p.configuration);
+    }
 
     #[test]
     fn bad_ui_project_is_reported_not_swallowed() {
