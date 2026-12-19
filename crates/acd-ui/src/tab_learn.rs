@@ -306,6 +306,18 @@ impl State {
     pub fn completed(&self, t: usize) -> usize {
         self.done[t].iter().filter(|d| **d).count()
     }
+
+    /// Start (or resume) tutorial `ti` from outside the Learn tab (the start screen) and return what to do.
+    pub fn begin(&mut self, ti: usize) -> Action {
+        self.ensure();
+        let t = &TUTORIALS[ti];
+        let s = self.first_open(ti);
+        self.active = Some((ti, s));
+        match t.start {
+            Some(st) => Action::Begin(st, t.title, t.steps[s].target),
+            None => Action::Goto(t.steps[s].target),
+        }
+    }
 }
 
 /// The Learn tab. Returns an action for the shell (open an example, jump to a tab).
