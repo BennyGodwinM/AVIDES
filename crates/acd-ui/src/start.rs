@@ -75,6 +75,15 @@ fn bundled_examples() -> Vec<(&'static str, String, String)> {
             Some((*text, name, blurb))
         })
         .collect();
+    // Two files can share a project name: tell them apart by file name.
+    let names: Vec<String> = v.iter().map(|e| e.1.clone()).collect();
+    for e in v.iter_mut() {
+        if names.iter().filter(|n| **n == e.1).count() > 1 {
+            if let Some((stem, _)) = generated::ALL.iter().find(|(_, t)| std::ptr::eq(*t, e.0)) {
+                e.1 = format!("{} ({stem}.toml)", e.1);
+            }
+        }
+    }
     v.sort_by_key(|e| e.1.to_lowercase());
     v
 }
@@ -267,20 +276,26 @@ fn row(ui: &mut egui::Ui, title: &str, detail: &str, tag: &str) -> egui::Respons
         rect.max - vec2(10.0 + tag_w, 0.0),
     );
     let lp = ui.painter_at(clip);
-    lp.text(
-        clip.left_top() + vec2(0.0, 6.0),
-        egui::Align2::LEFT_TOP,
-        title,
-        egui::FontId::proportional(14.0),
-        p.text,
-    );
-    lp.text(
-        clip.left_bottom() - vec2(0.0, 6.0),
-        egui::Align2::LEFT_BOTTOM,
-        detail,
-        egui::FontId::proportional(11.5),
-        p.dim,
-    );
+    let line = |text: &str, size: f32, color: Color32| {
+        // One line, cut with an ellipsis at the row's width (never mid-glyph clipping).
+        let mut job = egui::text::LayoutJob::simple_singleline(
+            text.to_string(),
+            egui::FontId::proportional(size),
+            color,
+        );
+        job.wrap = egui::text::TextWrapping {
+            max_width: clip.width(),
+            max_rows: 1,
+            break_anywhere: true,
+            overflow_character: Some('…'),
+        };
+        lp.layout_job(job)
+    };
+    let t = line(title, 14.0, p.text);
+    lp.galley(clip.left_top() + vec2(0.0, 6.0), t, p.text);
+    let d = line(detail, 11.5, p.dim);
+    let dy = d.size().y;
+    lp.galley(clip.left_bottom() - vec2(0.0, 6.0 + dy), d, p.dim);
     if !tag.is_empty() {
         painter.text(
             rect.right_center() - vec2(10.0, 0.0),
@@ -301,16 +316,6 @@ fn short_detail(path: &str) -> String {
     p.parent()
         .map(|d| d.display().to_string())
         .unwrap_or_default()
-}
-
-fn clip_text(s: &str, max: usize) -> String {
-    if s.chars().count() <= max {
-        s.to_string()
-    } else {
-        let mut t: String = s.chars().take(max.saturating_sub(1)).collect();
-        t.push('…');
-        t
-    }
 }
 
 /// Draw the screen when open. Returns the user's choice, if any.
@@ -437,12 +442,7 @@ fn left_column(ui: &mut egui::Ui, st: &mut State, action: &mut Option<Action>) {
         }
         let mut drop = None;
         for r in st.recents.clone() {
-            let resp = row(
-                ui,
-                &clip_text(&r.name, 44),
-                &clip_text(&short_detail(&r.path), 58),
-                "",
-            );
+            let resp = row(ui, &r.name, &short_detail(&r.path), "");
             if resp.clicked() {
                 *action = Some(Action::Recent(r.clone()));
             }
@@ -463,14 +463,7 @@ fn left_column(ui: &mut egui::Ui, st: &mut State, action: &mut Option<Action>) {
 fn right_column(ui: &mut egui::Ui, st: &mut State, action: &mut Option<Action>) {
     theme::card(ui, "Guided tutorials", |ui| {
         for (i, t) in tab_learn::TUTORIALS.iter().enumerate() {
-            if row(
-                ui,
-                &clip_text(t.title, 46),
-                &clip_text(t.blurb, 62),
-                "Tutorial",
-            )
-            .clicked()
-            {
+            if row(ui, t.title, t.blurb, "Tutorial").clicked() {
                 *action = Some(Action::Tutorial(i));
             }
             ui.add_space(3.0);
@@ -500,7 +493,7 @@ fn right_column(ui: &mut egui::Ui, st: &mut State, action: &mut Option<Action>) 
                 continue;
             }
             shown += 1;
-            if row(ui, &clip_text(name, 46), &clip_text(blurb, 62), "").clicked() {
+            if row(ui, name, blurb, "").clicked() {
                 *action = Some(Action::Example(text));
             }
             ui.add_space(3.0);
@@ -550,11 +543,5 @@ mod tests {
         let v = bundled_examples();
         assert!(v.len() >= 10, "found {}", v.len());
         assert!(v.iter().all(|e| !e.1.is_empty()));
-    }
-
-    #[test]
-    fn long_text_is_clipped() {
-        assert_eq!(clip_text("abcdef", 4), "abc…");
-        assert_eq!(clip_text("abc", 4), "abc");
     }
 }
