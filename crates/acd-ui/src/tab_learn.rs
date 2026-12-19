@@ -8,6 +8,8 @@ use eframe::egui::{self, RichText};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+mod novel;
+
 /// Where a tutorial step sends the user.
 #[derive(PartialEq, Clone, Copy, Debug)]
 pub enum Goto {
@@ -17,9 +19,22 @@ pub enum Goto {
     Diagram,
     Optimizer,
     Report,
+    Layout,
+    Vtol,
+}
+
+/// The project a tutorial opens when it starts.
+#[derive(Clone, Copy, Debug)]
+pub enum Start {
+    /// A sizing project (the Editor, Diagram and Layout tabs).
+    Sizing(&'static str),
+    /// A vertical-lift project (the Vertical lift tab).
+    Vertical(&'static str),
 }
 
 pub enum Action {
+    /// Open a tutorial's project, then jump to the tab of its first open step.
+    Begin(Start, &'static str, Goto),
     /// Load the example with this id into the session.
     Open(String),
     Goto(Goto),
@@ -34,6 +49,8 @@ pub struct TutorialStep {
 
 /// A guided tutorial: a title, a one-line summary and its steps.
 pub struct Tutorial {
+    /// Project loaded when the tutorial starts (`None`: works on whatever is open).
+    pub start: Option<Start>,
     pub title: &'static str,
     pub blurb: &'static str,
     pub steps: &'static [TutorialStep],
@@ -162,24 +179,46 @@ const METHODS_STEPS: &[TutorialStep] = &[
 /// All guided tutorials, in display order. The first is the original six-step walkthrough.
 pub const TUTORIALS: &[Tutorial] = &[
     Tutorial {
+        start: None,
         title: "Your first design",
         blurb: "Six short steps from your first diagram to an exported report.",
         steps: FIRST_STEPS,
     },
     Tutorial {
+        start: None,
         title: "Reading the compliance matrix",
         blurb: "Open an example, find a FAIL and a sizing row, filter, and click through to the Editor.",
         steps: COMPLIANCE_STEPS,
     },
     Tutorial {
+        start: None,
         title: "Using the design assistant",
         blurb: "Explain this design: the cost of each requirement and what moves the design point.",
         steps: ASSISTANT_STEPS,
     },
     Tutorial {
+        start: None,
         title: "Compare textbook methods",
         blurb: "Overlay Raymer, Nicolai and Torenbeek on one diagram and see where they disagree.",
         steps: METHODS_STEPS,
+    },
+    Tutorial {
+        start: Some(Start::Sizing(include_str!("../../../examples/tutorials/bwb_airliner.toml"))),
+        title: "Novel configuration 1: blended wing body airliner",
+        blurb: "Size a BWB, compare it with a conventional airliner, find what the layout is really worth and what it breaks.",
+        steps: novel::BWB_STEPS,
+    },
+    Tutorial {
+        start: Some(Start::Sizing(include_str!("../../../examples/tutorials/box_wing_regional.toml"))),
+        title: "Novel configuration 2: box-wing regional jet",
+        blurb: "Test a published induced-drag gain against the placeholder penalties that come with it.",
+        steps: novel::BOX_STEPS,
+    },
+    Tutorial {
+        start: Some(Start::Vertical(include_str!("../../../examples/tutorials/tilt_air_taxi.toml"))),
+        title: "Novel configuration 3: tilt-prop air taxi",
+        blurb: "Size a four-seat electric tilt-prop: hover sets the power, disk loading sets the weight.",
+        steps: novel::TAXI_STEPS,
     },
 ];
 
@@ -296,7 +335,20 @@ pub fn show(state: &mut State, ui: &mut egui::Ui) -> Option<Action> {
                     if ui.button(label).clicked() {
                         let s = state.first_open(ti);
                         state.active = Some((ti, s));
-                        action = Some(Action::Goto(t.steps[s].target));
+                        action = Some(match t.start {
+                            Some(st) => Action::Begin(st, t.title, t.steps[s].target),
+                            None => Action::Goto(t.steps[s].target),
+                        });
+                    }
+                    if let Some(st) = t.start {
+                        if ui
+                            .button("Reload project")
+                            .on_hover_text("Open the tutorial's starting project again, discarding your edits")
+                            .clicked()
+                        {
+                            let s = state.first_open(ti).min(t.steps.len() - 1);
+                            action = Some(Action::Begin(st, t.title, t.steps[s].target));
+                        }
                     }
                     if state.completed(ti) > 0 && ui.button("Reset progress").clicked() {
                         state.done[ti] = vec![false; t.steps.len()];
@@ -452,14 +504,30 @@ mod tests {
         assert_eq!(d[1], vec![false, true, false, false]);
         assert_eq!(d[2], vec![false; 4]);
         assert_eq!(d[3], vec![true, false, false, true]);
-        assert_eq!(format_progress(&d), "0,2\n1\n\n0,3");
+        assert_eq!(format_progress(&d), "0,2\n1\n\n0,3\n\n\n");
         // An old single-line file still loads into the first tutorial.
         assert!(parse_progress("1,2")[0][1]);
     }
 
     #[test]
+    fn tutorial_projects_parse() {
+        for t in TUTORIALS {
+            match t.start {
+                Some(Start::Sizing(x)) => {
+                    acd_core::Project::from_toml(x).unwrap_or_else(|e| panic!("{}: {e}", t.title));
+                }
+                Some(Start::Vertical(x)) => {
+                    acd_core::rotorcraft::VtolProject::from_toml(x)
+                        .unwrap_or_else(|e| panic!("{}: {e}", t.title));
+                }
+                None => {}
+            }
+        }
+    }
+
+    #[test]
     fn every_step_has_text_and_hint() {
-        assert_eq!(TUTORIALS.len(), 4);
+        assert_eq!(TUTORIALS.len(), 7);
         assert_eq!(TUTORIALS[0].steps.len(), 6);
         for t in TUTORIALS {
             assert!(!t.title.is_empty() && !t.blurb.is_empty() && !t.steps.is_empty());

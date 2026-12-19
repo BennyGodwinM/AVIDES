@@ -1,0 +1,98 @@
+# Tutorial 2: a box-wing (PrandtlPlane-style) regional jet. Two swept wings, one low and forward, one high and aft,
+# joined at the tips by fins. The layout changes the induced-drag factor K1 (Torenbeek 2013 Fig. 6.1, 1/1.46), which is
+# a published theoretical optimum. The extra wetted area, the heavier wing structure and the missing tail are
+# PLACEHOLDERS in the app: this tutorial shows how to test how much the answer depends on them.
+name = "Box-wing regional jet (tutorial 2)"
+units = "si"
+objective = "takeoff_weight"
+layout = "box_wing"
+
+[weight_model]
+kind = "raymer"
+class = "jet_transport"
+reference_loading = 0.3
+reference_wing_loading = 5000.0
+
+[aero]
+cd0 = 0.020
+k1 = 0.050
+cl_max_clean = 1.4
+cl_max_takeoff = 2.1
+cl_max_landing = 2.6
+delta_cd0_takeoff = 0.020
+
+[propulsion]
+kind = "high_bypass"
+throttle_ratio = 1.07
+
+[masses]
+payload = "9500 kg"
+fixed_fraction = 0.25
+wing_mass_per_area = 42.0
+engine_specific = 5.5
+fuel_reserve_factor = 1.08
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff, climb"
+fraction = 0.97
+
+[[mission]]
+type = "cruise"
+name = "Cruise"
+range = "1800 nmi"
+altitude = "35000 ft"
+mach = 0.78
+sfc = "0.55 1/h"
+
+[[mission]]
+type = "loiter"
+name = "Reserve loiter"
+endurance = "30 min"
+sfc = "0.45 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing"
+fraction = 0.995
+
+[[constraints]]
+name = "Takeoff 1800 m"
+type = "takeoff_roll"
+altitude = "0 ft"
+distance = "1800 m"
+
+[[constraints]]
+name = "Landing 1400 m"
+type = "landing_roll"
+altitude = "0 ft"
+distance = "1400 m"
+beta = 0.85
+
+[[constraints]]
+name = "Approach stall 120 kt"
+type = "stall"
+altitude = "0 ft"
+speed = "120 kt"
+beta = 0.85
+
+[[constraints]]
+name = "Cruise M0.78 at 35k"
+type = "cruise"
+altitude = "35000 ft"
+mach = 0.78
+beta = 0.9
+
+[[constraints]]
+name = "Top of climb 300 ft/min at 35k"
+type = "climb"
+altitude = "35000 ft"
+mach = 0.76
+rate = "300 ft/min"
+beta = 0.95
+
+[sweep]
+ws_min = "2000 N/m2"
+ws_max = "9000 N/m2"
+n_ws = 300
+n_loading = 100

@@ -138,10 +138,22 @@ impl Default for State {
             .and_then(|s| s.parse::<usize>().ok())
             .filter(|i| *i < PRESETS.len())
             .unwrap_or(0);
-        let proj = VtolProject::from_toml(PRESETS[idx].2).expect("bundled VTOL preset is valid");
+        let mut proj =
+            VtolProject::from_toml(PRESETS[idx].2).expect("bundled VTOL preset is valid");
+        let mut preset = Some(idx);
+        // Screenshot aid: ACD_VTOL_FILE=<file.toml> starts with that vertical-lift project.
+        if let Some(f) = std::env::var_os("ACD_VTOL_FILE") {
+            if let Some(p) = std::fs::read_to_string(f)
+                .ok()
+                .and_then(|t| VtolProject::from_toml(&t).ok())
+            {
+                proj = p;
+                preset = None;
+            }
+        }
         State {
             proj,
-            preset: Some(idx),
+            preset,
             sol: None,
             sweep: Vec::new(),
             sweep_key: String::new(),
@@ -163,6 +175,16 @@ impl State {
             self.dirty = true;
             self.status = format!("Loaded preset: {}", PRESETS[i].0);
         }
+    }
+
+    /// Load a project from its TOML text (the Learn tab's tutorials start this way).
+    pub fn load_text(&mut self, text: &str, label: &str) -> Result<(), String> {
+        let p = VtolProject::from_toml(text).map_err(|e| e.to_string())?;
+        self.proj = p;
+        self.preset = None;
+        self.dirty = true;
+        self.status = format!("Loaded {label}");
+        Ok(())
     }
 
     fn load_file(&mut self) {

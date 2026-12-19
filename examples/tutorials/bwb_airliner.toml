@@ -1,0 +1,92 @@
+# Tutorial 1: a blended-wing-body (BWB) airliner. The centre body is part of the lifting surface, so the layout
+# changes the drag, the structure and the stall behaviour. The factors come from Torenbeek (2013) Table 5.2
+# (CD0 x0.47, K1 x1.32 relative to a discrete wing and body); the mass and CLmax factors are PLACEHOLDERS.
+# Compare with the same file set to layout = "conventional" to see what the configuration alone is worth.
+name = "Blended-wing-body airliner (tutorial 1)"
+units = "si"
+objective = "takeoff_weight"
+layout = "blended_wing_body"
+
+[weight_model]
+kind = "raymer"
+class = "jet_transport"
+reference_loading = 0.3
+reference_wing_loading = 5500.0
+
+[aero]
+cd0 = 0.018
+k1 = 0.045
+cl_max_clean = 1.4
+cl_max_takeoff = 2.1
+cl_max_landing = 2.6
+delta_cd0_takeoff = 0.020
+
+[propulsion]
+kind = "high_bypass"
+throttle_ratio = 1.07
+
+[masses]
+payload = "20000 kg"
+fixed_fraction = 0.25
+wing_mass_per_area = 45.0
+engine_specific = 5.5
+fuel_reserve_factor = 1.08
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff, climb"
+fraction = 0.97
+
+[[mission]]
+type = "cruise"
+name = "Cruise"
+range = "3000 nmi"
+altitude = "35000 ft"
+mach = 0.80
+sfc = "0.55 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing"
+fraction = 0.995
+
+[[constraints]]
+name = "Takeoff 2200 m"
+type = "takeoff_roll"
+altitude = "0 ft"
+distance = "2200 m"
+
+[[constraints]]
+name = "Landing 1600 m"
+type = "landing_roll"
+altitude = "0 ft"
+distance = "1600 m"
+beta = 0.85
+
+[[constraints]]
+name = "Approach stall 130 kt"
+type = "stall"
+altitude = "0 ft"
+speed = "130 kt"
+beta = 0.85
+
+[[constraints]]
+name = "Cruise M0.80 at 35k"
+type = "cruise"
+altitude = "35000 ft"
+mach = 0.80
+beta = 0.9
+
+[[constraints]]
+name = "Top of climb 300 ft/min at 35k"
+type = "climb"
+altitude = "35000 ft"
+mach = 0.78
+rate = "300 ft/min"
+beta = 0.95
+
+[sweep]
+ws_min = "2000 N/m2"
+ws_max = "9000 N/m2"
+n_ws = 300
+n_loading = 100
