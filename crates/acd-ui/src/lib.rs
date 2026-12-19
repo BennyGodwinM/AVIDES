@@ -2872,7 +2872,7 @@ impl eframe::App for App {
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
         let mut cfd_options: Option<acd_tools::settings::CfdOptions> = None;
         let mut oml_apply: Option<Option<toml::Value>> = None;
-        let mut builder_apply: Option<Option<toml::Value>> = None;
+        let mut builder_apply = tab_builder::Output::default();
         let mut suggested: Option<(Project, String)> = None;
         let mut eta_apply: Option<(f64, Vec<[f64; 2]>)> = None;
         let mut loads_action: Option<tab_loads::Action> = None;
@@ -3139,8 +3139,28 @@ impl eframe::App for App {
             self.project.oml = oml;
             self.dirty = true;
         }
-        if let Some(cfg) = builder_apply {
+        if let Some(cfg) = builder_apply.configuration {
             self.project.configuration = cfg;
+            self.dirty = true;
+        }
+        if let Some(ab) = builder_apply.aero_buildup {
+            self.versions.auto_snapshot(
+                &self.project,
+                self.units,
+                &self.path_text,
+                acd_versions::AutoReason::BulkEdit,
+            );
+            self.status = match &ab {
+                Some(a) => {
+                    let p = a.polar();
+                    format!(
+                        "Built drag applied to the sizing: CD0 {:.4}, K1 {:.3}",
+                        p.cd0, p.k1
+                    )
+                }
+                None => "The sizing uses the typed CD0 and K1 again.".into(),
+            };
+            self.project.aero_buildup = ab;
             self.dirty = true;
         }
         if let Some(c) = cfd_options {

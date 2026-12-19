@@ -21,6 +21,27 @@ struct Built {
     cd0: Option<f64>,
     /// Parasite drag per component (name, CD0 share).
     cd0_parts: Vec<(String, f64)>,
+    /// The drag buildup in the project's `[aero_buildup]` form, for the sizing.
+    spec: Option<acd_core::aero_buildup::AeroBuildupSpec>,
+    /// Lift slope per radian, pitch stiffness per radian and sideslip derivatives per radian at the reference CG.
+    derivs: Option<Derivs>,
+}
+
+#[derive(Clone, Copy)]
+struct Derivs {
+    cl_alpha: f64,
+    cm_alpha: f64,
+    cn_beta: Option<f64>,
+    cl_beta: Option<f64>,
+}
+
+/// What the tab changed in the project: its own table and, on request, the sizing's drag polar.
+#[derive(Default)]
+pub struct Output {
+    /// `Some(new)` when the components changed (None inside removes the table).
+    pub configuration: Option<Option<toml::Value>>,
+    /// `Some(new)` when the user applied or removed the built drag in the sizing.
+    pub aero_buildup: Option<Option<acd_core::aero_buildup::AeroBuildupSpec>>,
 }
 
 pub struct State {
@@ -77,7 +98,8 @@ impl State {
         } else {
             None
         };
-        let (cd0, cd0_parts) = match config::aero_buildup(&af, self.mach, self.alt_m) {
+        let spec = config::aero_buildup(&af, self.mach, self.alt_m);
+        let (cd0, cd0_parts) = match &spec {
             Some(spec) => {
                 let par = spec.buildup.parasite(1.0, spec.mach, spec.altitude_m, 0.0);
                 (
@@ -90,6 +112,8 @@ impl State {
             }
             None => (None, vec![]),
         };
+        let x_cg = sum.x_ac_ref - 0.25 * sum.mac_ref + self.cg_frac * sum.mac_ref;
+        let derivs = config::derivatives(&af, x_cg);
         self.built = Some(Built {
             af,
             sum,
@@ -97,13 +121,22 @@ impl State {
             np,
             cd0,
             cd0_parts,
+            spec,
+            derivs: derivs.map(|d| Derivs {
+                cl_alpha: d.0,
+                cm_alpha: d.1,
+                cn_beta: d.2,
+                cl_beta: d.3,
+            }),
         });
     }
 }
 
-/// Draw the tab. Returns `Some(new_table)` when the user changed the configuration; the caller
-/// stores it in `Project.configuration` (None removes the table, back to the automatic layout).
-pub fn show(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Option<Option<toml::Value>> {
+/// Draw the tab. `Output::configuration` is `Some(new_table)` when the user changed the components
+/// (the caller stores it in `Project.configuration`; None removes the table, back to the automatic
+/// layout); `Output::aero_buildup` carries an apply or remove of the built drag in the sizing.
+pub fn show(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Output {
+    let mut out = Output::default();
     if st.synced.as_ref() != Some(&ctx.project.configuration) {
         st.cfg = Configuration::from_project(ctx.project).ok().flatten();
         st.synced = Some(ctx.project.configuration.clone());
@@ -119,28 +152,29 @@ pub fn show(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Option<Option<toml:
     if st.cfg.is_none() {
         let seeded = empty_state(st, ui, ctx);
         if !seeded {
-            return None;
+            return out;
         }
         edited = true;
     } else {
-        edited |= main(st, ui, ctx, &mut remove);
+        edited |= main(st, ui, ctx, &mut remove, &mut out);
     }
     if remove {
         st.cfg = None;
         st.synced = Some(None);
         st.built = None;
-        return Some(None);
+        out.configuration = Some(None);
+        return out;
     }
     if edited {
         st.rebuild();
         if let Some(c) = &st.cfg {
             if let Ok(v) = c.to_value() {
                 st.synced = Some(Some(v.clone()));
-                return Some(Some(v));
+                out.configuration = Some(Some(v));
             }
         }
     }
-    None
+    out
 }
 
 /// First-run screen. Returns true when a configuration was created.
@@ -212,7 +246,7 @@ fn from_automatic(ctx: &Ctx) -> Option<Configuration> {
     Some(c)
 }
 
-fn main(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx, remove: &mut bool) -> bool {
+fn main(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx, remove: &mut bool, out: &mut Output) -> bool {
     let mut edited = false;
     let full = ui.available_height();
     let u = ctx.units;
@@ -260,7 +294,7 @@ fn main(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx, remove: &mut bool) -> bool
                         if st.right == 0 {
                             edited |= inspector(st, ui, u);
                         } else {
-                            edited |= analysis(st, ui, u);
+                            edited |= analysis(st, ui, ctx, out);
                         }
                     });
             },
@@ -851,7 +885,8 @@ fn kv_grid(ui: &mut egui::Ui, id: &str, rows: &[(&str, String, Option<egui::Colo
         });
 }
 
-fn analysis(st: &mut State, ui: &mut egui::Ui, u: UnitSystem) -> bool {
+fn analysis(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx, out: &mut Output) -> bool {
+    let u = ctx.units;
     let mut changed = false;
     let Some(b) = &st.built else { return false };
     let (lk, lu) = u.show(Dim::Length, 1.0);
@@ -909,6 +944,16 @@ fn analysis(st: &mut State, ui: &mut egui::Ui, u: UnitSystem) -> bool {
         if let Some(cd0) = b.cd0 {
             rows.push(("Parasite drag CD0", format!("{cd0:.4}"), None));
         }
+        if let Some(d) = b.derivs {
+            rows.push(("CL alpha", format!("{:.2} /rad", d.cl_alpha), None));
+            rows.push(("Cm alpha", format!("{:.2} /rad", d.cm_alpha), None));
+            if let Some(v) = d.cn_beta {
+                rows.push(("Cn beta", format!("{v:.3} /rad"), None));
+            }
+            if let Some(v) = d.cl_beta {
+                rows.push(("Cl beta", format!("{v:.3} /rad"), None));
+            }
+        }
         kv_grid(ui, "builder-kv", &rows);
         ui.add_space(6.0);
         if b.np.is_some() {
@@ -946,6 +991,39 @@ fn analysis(st: &mut State, ui: &mut egui::Ui, u: UnitSystem) -> bool {
             });
         }
     });
+    // Hand the built drag to the sizing.
+    if let Some(spec) = &b.spec {
+        ui.add_space(8.0);
+        theme::card(ui, "Drag in the sizing", |ui| {
+            let used = ctx.project.aero_buildup.as_ref();
+            let same = used.is_some_and(|u| {
+                let (a, b) = (u.polar(), spec.polar());
+                (a.cd0 - b.cd0).abs() < 1e-9 && (a.k1 - b.k1).abs() < 1e-9
+            });
+            let text = match (used, same) {
+                (Some(_), true) => "The sizing uses this drag buildup.",
+                (Some(_), false) => "The sizing uses a different drag buildup (from an earlier build or typed by hand).",
+                (None, _) => "The sizing uses the CD0 and K1 typed in the Editor.",
+            };
+            ui.label(RichText::new(text).small());
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                if !same
+                    && controls::button(ui, "Use in the sizing", Kind::Primary)
+                        .on_hover_text("Writes [aero_buildup] from this geometry: CD0 and K1 replace the typed values and the design re-solves")
+                        .clicked()
+                {
+                    out.aero_buildup = Some(Some(spec.clone()));
+                }
+                if used.is_some()
+                    && controls::button(ui, "Stop using it", Kind::Secondary).clicked()
+                {
+                    out.aero_buildup = Some(None);
+                }
+                help::tip(ui, "builder.sizing");
+            });
+        });
+    }
     // Per-component table.
     ui.add_space(8.0);
     let cd0_of = |name: &str| b.cd0_parts.iter().find(|c| c.0 == name).map(|c| c.1);
@@ -1034,5 +1112,40 @@ mod tests {
         }
         st.rebuild();
         assert!(st.built.as_ref().unwrap().cd0.unwrap() > a);
+    }
+
+    #[test]
+    fn derivatives_have_the_right_signs() {
+        let mut st = State {
+            cfg: Some(config::starter()),
+            ..Default::default()
+        };
+        st.rebuild();
+        let d = st.built.as_ref().unwrap().derivs.expect("derivatives");
+        assert!(d.cl_alpha > 3.0 && d.cl_alpha < 7.0, "{}", d.cl_alpha);
+        assert!(d.cm_alpha < 0.0, "stable in pitch: {}", d.cm_alpha);
+        assert!(d.cn_beta.unwrap() > 0.0, "weathercock: {:?}", d.cn_beta);
+    }
+
+    #[test]
+    fn built_drag_changes_the_sizing() {
+        let text = include_str!("../../../examples/class_light.toml");
+        let mut p = acd_core::Project::from_toml(text).unwrap();
+        let base = acd_core::solve(&p);
+        let mut st = State {
+            cfg: Some(config::starter()),
+            ..Default::default()
+        };
+        st.rebuild();
+        p.aero_buildup = st.built.as_ref().unwrap().spec.clone();
+        assert!(p.aero_buildup.is_some());
+        // The project file still loads and the sizing now reads CD0 and K1 from the buildup.
+        let again = acd_core::Project::from_toml(&toml::to_string(&p).unwrap()).unwrap();
+        let sized = acd_core::solve(&again);
+        let (a, b) = (
+            base.design.as_ref().unwrap().sized.w0,
+            sized.design.as_ref().unwrap().sized.w0,
+        );
+        assert!((a - b).abs() > 1e-6 * a, "weights equal: {a} {b}");
     }
 }

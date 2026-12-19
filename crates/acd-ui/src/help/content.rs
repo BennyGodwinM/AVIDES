@@ -2670,6 +2670,15 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "builder.sizing",
+        title: "Use the built drag in the sizing",
+        summary: "Replaces the typed CD0 and K1 with the values from the built geometry.",
+        effect: "Use in the sizing writes the project's [aero_buildup] table from this geometry: each component's wetted area as a ratio to the wing area, its length, shape and interference factor, plus the Mach number, altitude, aspect ratio and sweep of the reference wing. The sizing then takes CD0 and K1 from the buildup instead of the Editor's typed values and re-solves, so the weight, wing loading and thrust change with the geometry. Stop using it returns to the typed values. A snapshot of the project is saved first so Versions can undo it.",
+        pitfalls: "The ratios do not depend on the sized wing area, so the buildup stays valid when the sizing changes the wing, but the geometry itself does not scale with the sizing: a wing the sizing makes bigger leaves the built tail and fuselage as drawn. Update the builder after a large resize.",
+        related: &["builder.drag"],
+        ..E
+    },
+    Topic {
         key: "oml.canvas",
         title: "The three-view canvas",
         summary: "Live top, side and front views drawn from the model.",
