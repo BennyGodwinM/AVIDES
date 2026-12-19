@@ -41,6 +41,18 @@
     </StandardDirectory>
 
     <StandardDirectory Id="DesktopFolder" />
+    <!-- Taskbar pin: a shortcut in the installing user's User Pinned\TaskBar folder. -->
+    <StandardDirectory Id="AppDataFolder">
+      <Directory Id="MsIeDir" Name="Microsoft">
+        <Directory Id="IeDir" Name="Internet Explorer">
+          <Directory Id="QuickLaunchDir" Name="Quick Launch">
+            <Directory Id="UserPinnedDir" Name="User Pinned">
+              <Directory Id="TaskBarDir" Name="TaskBar" />
+            </Directory>
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
 
     <!-- Program files: exes, docs, examples. -->
     <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
@@ -109,6 +121,15 @@
       </Component>
     </ComponentGroup>
 
+    <ComponentGroup Id="TaskbarPinGroup" Directory="TaskBarDir">
+      <Component Id="TaskbarPinComponent" Guid="c91e4a07-3b58-4d26-8f1a-7e0b5d2c6a48">
+        <Shortcut Id="TaskbarUiShortcut" Name="AVIDES" Description="Constraint diagram and optimizer"
+                  Target="[INSTALLFOLDER]acd-ui.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\BennyGodwinM\AircraftConstraintDesigner" Name="taskbar"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
     <!-- .avides project files (and the earlier .acdx): TOML inside, own icon, double-click opens acd-ui. .toml is left alone. -->
     <ComponentGroup Id="FileAssociation" Directory="INSTALLFOLDER">
       <Component Id="AcdxAssociation" Guid="2a7d51c4-8e36-4b9f-b1d0-6c3e94f0a7b5">
@@ -158,6 +179,10 @@
       <Feature Id="DesktopShortcut" Title="Desktop shortcut" Level="1" AllowAbsent="yes"
                Description="Puts an AVIDES shortcut on the desktop.">
         <ComponentGroupRef Id="DesktopShortcutGroup" />
+      </Feature>
+      <Feature Id="TaskbarPin" Title="Pin to taskbar" Level="1" AllowAbsent="yes"
+               Description="Pins AVIDES to the taskbar for your account. If Windows ignores it, right-click AVIDES in the Start menu and choose Pin to taskbar.">
+        <ComponentGroupRef Id="TaskbarPinGroup" />
       </Feature>
       <Feature Id="FileAssoc" Title="Open .avides project files with Aircraft Constraint Designer" Level="1" AllowAbsent="yes"
                Description="Gives .avides project files their own icon and opens them on double-click.">
