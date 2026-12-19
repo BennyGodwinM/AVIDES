@@ -1895,7 +1895,8 @@ impl App {
                     let name_w = if wide_bar {
                         bar.left() - ui.cursor().left() - 10.0
                     } else {
-                        ui.available_width()
+                        // Keep clear of the buttons on the right (Sync, Aa, Guide, Optimize, search, theme).
+                        ui.available_width() - 480.0
                     };
                     if ui.available_width() > 420.0 && name_w > 60.0 {
                         ui.scope(|ui| {
