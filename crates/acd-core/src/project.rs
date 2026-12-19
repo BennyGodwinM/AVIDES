@@ -68,6 +68,10 @@ pub struct Project {
     /// The optional `[oml]` table: designer overrides for the automatic layout (read by `acd-oml`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oml: Option<toml::Value>,
+    /// The optional `[configuration]` table: the component list of the configuration builder
+    /// (wings, bodies, rotors, gear), read by `acd_oml::config`. When present it replaces the automatic layout.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub configuration: Option<toml::Value>,
     /// Configuration layout (airframe arrangement and lift system); default conventional.
     #[serde(default)]
     pub layout: Layout,
@@ -183,6 +187,7 @@ pub const KNOWN_SECTIONS: &[&str] = &[
     "sweep",
     "mdo",
     "oml",
+    "configuration",
     "tools",
     "component_weights",
     "stability",

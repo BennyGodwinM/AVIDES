@@ -104,3 +104,40 @@ fn airlifter_gear_loads_stay_in_range() {
     assert!(g.nose_load_fwd_cg <= 0.20, "{g:?}");
     assert!(g.nose_load_aft_cg >= 0.05, "{g:?}");
 }
+
+#[test]
+fn configuration_replaces_the_automatic_geometry() {
+    use acd_oml::config::Configuration;
+    let path = format!("{}/../../examples/fighter.toml", env!("CARGO_MANIFEST_DIR"));
+    let mut p = Project::from_toml(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let sol = acd_core::solve::solve(&p);
+    let auto = design(&OmlInputs::from_solution(&p, &sol, Overrides::default()).unwrap());
+    // Seed the builder from the automatic layout: the same geometry comes back.
+    let mut cfg = Configuration::from_airframe(&auto.airframe);
+    p.configuration = Some(cfg.to_value().unwrap());
+    let same = design(&OmlInputs::from_solution(&p, &sol, Overrides::default()).unwrap());
+    for (a, b) in auto
+        .airframe
+        .surfaces
+        .iter()
+        .zip(same.airframe.surfaces.iter())
+    {
+        assert!((a.area() - b.area()).abs() < 1e-6, "{}", a.name);
+    }
+    let e0 = auto.report.extents;
+    let e1 = same.report.extents;
+    assert!((e0.0 - e1.0).abs() < 1e-6 && (e0.1 - e1.1).abs() < 1e-6);
+    // Editing a component changes the built design: a longer tail arm moves the neutral point aft.
+    let ht = cfg
+        .components
+        .iter_mut()
+        .find(|c| {
+            c.name.to_lowercase().contains("horizontal") || c.name.to_lowercase().contains("tail")
+        })
+        .expect("a tail component");
+    ht.origin[0] += 1.0;
+    p.configuration = Some(cfg.to_value().unwrap());
+    let moved = design(&OmlInputs::from_solution(&p, &sol, Overrides::default()).unwrap());
+    assert!(moved.report.stability.x_np >= same.report.stability.x_np - 1e-9);
+    assert!(moved.report.stability.tail_arm > same.report.stability.tail_arm);
+}

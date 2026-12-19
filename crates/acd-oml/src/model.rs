@@ -163,7 +163,7 @@ impl Surface {
 }
 
 /// One station of a body: width and height at `x`, vertical centre `zc`, superellipse exponent.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BodySection {
     pub x: f64,
     pub width: f64,
@@ -351,7 +351,7 @@ pub struct GearLeg {
     pub symmetric: bool,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MassItem {
     pub name: String,
     pub group: String,

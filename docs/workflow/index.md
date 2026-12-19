@@ -14,6 +14,7 @@ reports
 versions
 cloud-sync
 layout-and-oml
+configuration-builder
 calibration
 uncertainty
 stability

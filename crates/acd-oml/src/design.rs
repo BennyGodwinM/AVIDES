@@ -444,6 +444,14 @@ fn search_margin(
 /// for a tail arm), the front-surface share, then the fuselage length, is adjusted and noted. If
 /// nothing reaches the target the class-table design is returned with its note.
 pub fn design(inp: &OmlInputs) -> Design {
+    let d = design_auto(inp);
+    match &inp.configuration {
+        Some(c) => crate::config::apply(d, c),
+        None => d,
+    }
+}
+
+fn design_auto(inp: &OmlInputs) -> Design {
     let d = design_once(inp);
     if !margin_missed(&d) {
         return d;
