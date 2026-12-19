@@ -17,15 +17,12 @@ page references into the textbooks the methods come from. It is written for airc
 and students who know what a constraint diagram is, and also for people meeting one for the
 first time.
 
-:::{figure} /_static/screenshots/ui-diagram.png
-:alt: The ACD desktop app showing a constraint diagram of a lightweight fighter
-:class: screenshot
-:name: fig-hero
-
-The desktop app (`acd-ui`) on the bundled lightweight fighter example. Every constraint is a
-curve of required thrust-to-weight against wing loading; the green line is the envelope, and the
-yellow dot is the minimum-weight design point.
-:::
+```{raw} html
+<p class="acd-logo-hero">
+<img class="only-dark" src="_static/logo-pareto-dark.svg" alt="AVIDES logo: a Pareto front on a constraint diagram" width="180" height="180">
+<img class="only-light" src="_static/logo-pareto-light.svg" alt="AVIDES logo: a Pareto front on a constraint diagram" width="180" height="180">
+</p>
+```
 
 ::::{grid} 1 1 2 2
 :gutter: 3
