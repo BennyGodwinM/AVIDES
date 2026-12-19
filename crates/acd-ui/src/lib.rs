@@ -1,4 +1,5 @@
 mod controls;
+mod draft_ui;
 mod files;
 mod gallery;
 mod help;
@@ -231,6 +232,20 @@ impl Tab {
         (Tab::Versions, "Versions"),
     ];
 
+    /// Tabs that read the sized design (the others work on inputs, or do not need a result).
+    fn needs_sizing(self) -> bool {
+        !matches!(
+            self,
+            Tab::Editor
+                | Tab::Requirements
+                | Tab::Learn
+                | Tab::Tools
+                | Tab::Vtol
+                | Tab::Fleet
+                | Tab::Versions
+        )
+    }
+
     /// The optional module a tab belongs to; the tab is shown only while that module is on.
     fn module(self) -> Option<acd_core::modules::Module> {
         use acd_core::modules::Module;
@@ -325,6 +340,8 @@ struct App {
     help: help::State,
     start: start::State,
     wizard: wizard::State,
+    /// The project as JSON when the draft's assumed values were last compared (see `sync_draft`).
+    draft_snapshot: serde_json::Value,
     learn: tab_learn::State,
     dark: bool,
     /// No saved or forced theme: track the system light/dark appearance.
@@ -505,6 +522,7 @@ impl App {
             help: Default::default(),
             learn: Default::default(),
             start: start::State::new(show_start),
+            draft_snapshot: serde_json::Value::Null,
             wizard: {
                 // Screenshot aid: ACD_UI_WIZARD=1 opens the new-project wizard at launch.
                 let mut w = wizard::State::default();
@@ -648,7 +666,33 @@ impl App {
         }
     }
 
+    /// A value changed by any control (sidebar slider, editor, optimizer) is no longer an assumed
+    /// starting value of a new project's draft.
+    fn sync_draft(&mut self) {
+        let Some(mut d) = self.project.draft.clone() else {
+            self.draft_snapshot = serde_json::Value::Null;
+            return;
+        };
+        let now = serde_json::to_value(&self.project).unwrap_or_default();
+        for ptr in d
+            .defaults
+            .iter()
+            .chain(&d.required)
+            .cloned()
+            .collect::<Vec<_>>()
+        {
+            if let Some(old) = self.draft_snapshot.pointer(&ptr) {
+                if now.pointer(&ptr) != Some(old) {
+                    d.mark_set(&ptr);
+                }
+            }
+        }
+        self.project.draft = Some(d);
+        self.draft_snapshot = now;
+    }
+
     fn set_project(&mut self, mut p: Project, msg: String) {
+        self.draft_snapshot = serde_json::to_value(&p).unwrap_or_default();
         self.studies_hist.clear();
         self.vtol.adopt(&p);
         self.units = p.units;
@@ -2443,6 +2487,7 @@ impl eframe::App for App {
             }
         }
         if self.dirty {
+            self.sync_draft();
             self.request_solve();
         }
         // Only show the busy indicators for solves that take noticeable time, so fast ones do not flicker.
@@ -2579,6 +2624,13 @@ impl eframe::App for App {
             }
             if let Some(g) = &mut self.gallery {
                 gallery::show(ui, g);
+                return;
+            }
+            // A new project without its required inputs shows a checklist instead of results.
+            if draft_ui::pending(&self.project) && self.tab.needs_sizing() {
+                if draft_ui::show(ui, &self.project) {
+                    jump = Some(Tab::Editor);
+                }
                 return;
             }
             match self.tab {
@@ -2853,6 +2905,7 @@ impl eframe::App for App {
                     } else {
                         UnitSystem::Imperial
                     };
+                    p.draft = Some(acd_core::draft::Draft::from_class(done.class, &p));
                     p.layout.kind = done.layout;
                     if done.oml.is_some() {
                         p.oml = done.oml.clone();

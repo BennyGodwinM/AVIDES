@@ -100,6 +100,9 @@ pub struct Project {
     /// Optional aeroelastics first look (divergence and flutter margin against VD); report-only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aeroelastics: Option<crate::aeroelastics::AeroelasticsSpec>,
+    /// A new project's assumed starting values and the inputs still to be set (see `draft.rs`); removed once nothing is assumed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draft: Option<crate::draft::Draft>,
     /// Which optional app modules apply (vertical lift, propeller, supersonic, electric); overrides the inference from the project's content.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modules: Option<crate::modules::ModulesSpec>,
@@ -230,6 +233,7 @@ pub const KNOWN_SECTIONS: &[&str] = &[
     "supersonic",
     "ir_signature",
     "modules",
+    "draft",
     "materials",
     "decision",
 ];

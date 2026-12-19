@@ -137,7 +137,7 @@ pub fn show(ctx: &egui::Context, st: &mut State) -> Option<Option<Done>> {
         .show(ctx, |ui| {
             ui.set_width(460.0_f32.min(ctx.content_rect().width() - 60.0));
             ui.label(
-                RichText::new("Answer a few questions and the app shows only the tools that apply. You can change this later from Modules in the tab bar.")
+                RichText::new("Answer a few questions and the app shows only the tools that apply; change this later from Modules in the tab bar. The project starts without your numbers: you set the payload and range, and typical class values fill in the rest, marked \"default\".")
                     .small()
                     .color(p.dim),
             );

@@ -20,6 +20,7 @@ pub mod decisions;
 pub mod depth;
 pub mod design_space;
 pub mod domains;
+pub mod draft;
 pub mod engine_catalog;
 pub mod environment;
 pub mod explain;

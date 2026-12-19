@@ -147,6 +147,10 @@ pub struct Cx<'a> {
     pub base: &'a serde_json::Value,
     pub errors: Cell<usize>,
     pub parse_err: RefCell<Option<String>>,
+    /// A new project's assumed values and required inputs (see `acd_core::draft`).
+    pub draft: Option<acd_core::draft::Draft>,
+    /// Fields the user set this frame; the editor removes them from the draft afterwards.
+    pub touched: RefCell<Vec<String>>,
 }
 
 pub const RED: Color32 = Color32::from_rgb(220, 70, 70);
@@ -223,8 +227,36 @@ pub fn num(ui: &mut Ui, cx: &Cx, path: &str, v: &mut f64, spec: Spec) -> bool {
             *v = b;
             changed = true;
         }
+        if changed {
+            cx.touched.borrow_mut().push(path.to_string());
+        }
+        draft_badge(ui, cx, path, &format!("{} {label}", format_sig(*v * f)));
     });
     changed
+}
+
+/// "default" badge on a value that is still the class's assumed starting value, and "required" with a
+/// "Use as is" button on an input the user must give before the design is sized.
+fn draft_badge(ui: &mut Ui, cx: &Cx, path: &str, shown: &str) {
+    let Some(d) = &cx.draft else { return };
+    if d.is_required(path) {
+        ui.label(RichText::new("required").small().color(AMBER));
+        if ui
+            .small_button("Use as is")
+            .on_hover_text(format!(
+                "{shown} is only a starting value for the {} class. Click to accept it, or type your own.",
+                d.class_label()
+            ))
+            .clicked()
+        {
+            cx.touched.borrow_mut().push(path.to_string());
+        }
+    } else if d.is_default(path) {
+        ui.label(RichText::new("default").small().weak()).on_hover_text(format!(
+            "Assumed: typical for the {} class ({shown}). Edit it to make it yours; assumed values are listed in the report.",
+            d.class_label()
+        ));
+    }
 }
 
 /// Grid size and similar counts.

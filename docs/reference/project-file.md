@@ -470,3 +470,7 @@ Optional. Chooses which optional app modules are shown, overriding what the proj
 enabled = ["vertical_lift"]
 disabled = ["supersonic"]
 ```
+
+## `[draft]`
+
+Written by the new-project wizard. `class` is the preset the starting values came from, `defaults` lists the values still at their assumed starting value and `required` the inputs that must be set before the design is sized (both are JSON pointers such as `/aero/cd0`). The sizing ignores it; the app shows it as "default" badges and a checklist, and the report lists the assumed values.
