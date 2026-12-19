@@ -463,23 +463,6 @@ fn web_downloads(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, sol: &acd_core
     ui.label(RichText::new("Download a report").strong());
     ui.label("Reports are built in your browser and saved through its download dialog.");
     ui.add_space(6.0);
-    ui.label(RichText::new("Full design report").strong());
-    ui.horizontal_wrapped(|ui| {
-        if ui
-            .button(RichText::new("Full design report (PDF)").strong())
-            .clicked()
-        {
-            download("design_report.pdf", acd_report::full::pdf(&input));
-        }
-        if ui.button("Full design report (HTML)").clicked() {
-            download(
-                "design_report.html",
-                acd_report::full::html(&input).into_bytes(),
-            );
-        }
-    });
-    ui.add_space(6.0);
-    ui.label(RichText::new("Other formats").strong());
     ui.horizontal_wrapped(|ui| {
         if ui.button("PDF summary").clicked() {
             download(
@@ -515,6 +498,22 @@ fn web_downloads(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, sol: &acd_core
             download(
                 &format!("{stem}_curve.csv"),
                 acd_report::curve_csv(&input).into_bytes(),
+            );
+        }
+    });
+    ui.add_space(10.0);
+    ui.label(RichText::new("Full design report").strong());
+    ui.horizontal_wrapped(|ui| {
+        if ui
+            .button(RichText::new("Full design report (PDF)").strong())
+            .clicked()
+        {
+            download("design_report.pdf", acd_report::full::pdf(&input));
+        }
+        if ui.button("Full design report (HTML)").clicked() {
+            download(
+                "design_report.html",
+                acd_report::full::html(&input).into_bytes(),
             );
         }
     });
