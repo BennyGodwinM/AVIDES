@@ -43,8 +43,8 @@ mod tab_studies_edit_qfd;
 mod tab_surrogate;
 mod tab_vehicle;
 mod tab_vlm;
-mod wizard;
 mod view3d;
+mod wizard;
 /// Key under which the editor leaves the project as it was before a requirements import (see `editor::sections`).
 pub(crate) const PRE_IMPORT: &str = "pre_requirements_import_project";
 mod airfoil_ui;
