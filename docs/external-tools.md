@@ -103,7 +103,7 @@ MBDyn chapters 4 and 8 were not retrievable).
   --deck-only DIR` writes `wing.asw` and `wing.commands.txt` and runs nothing. The deck holds only the wing
   structure (no point masses, fuselage or engines). Check it by eye against the manual before trusting results.
 * DUST, MBDyn: syntax not verified, so the generated decks contain the marker
-  `@@FILL@@` and the run is refused until you supply a complete deck:
+  `__FILL__` and the run is refused until you supply a complete deck:
   * DUST: `template = "dir"` containing `dust_pre.in`, `dust.in` and geometry files.
   * MBDyn: `template = "my.mbd"`.
   Templates may use `{{span}} {{half_span}} {{area}} {{aspect_ratio}} {{taper}} {{sweep_le_deg}}
