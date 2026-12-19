@@ -26,6 +26,7 @@ mod sync_ui;
 mod sync_web_core;
 mod tab_aerobuild;
 mod tab_analysis;
+mod tab_builder;
 mod tab_diagram;
 mod tab_editor;
 mod tab_energy;
@@ -46,6 +47,7 @@ mod tab_studies_edit_qfd;
 mod tab_surrogate;
 mod tab_vehicle;
 mod tab_vlm;
+mod view3d;
 mod wizard;
 /// Key under which the editor leaves the project as it was before a requirements import (see `editor::sections`).
 pub(crate) const PRE_IMPORT: &str = "pre_requirements_import_project";
@@ -149,6 +151,7 @@ enum Tab {
     Tools,
     Propeller,
     Vtol,
+    Builder,
     Layout,
     Report,
     Fleet,
@@ -238,6 +241,7 @@ impl Tab {
         (Tab::Tools, "Tools"),
         (Tab::Propeller, "Propeller"),
         (Tab::Vtol, "Vertical lift"),
+        (Tab::Builder, "Configuration builder"),
         (Tab::Layout, "Layout / OML"),
         (Tab::Report, "Reports"),
         (Tab::Fleet, "Aircraft database"),
@@ -343,6 +347,7 @@ struct App {
     vtol: tab_vtol::State,
     report: tab_report::State,
     oml: tab_oml::State,
+    builder: tab_builder::State,
     requirements: tab_requirements::State,
     loads: tab_loads::State,
     vehicle: tab_vehicle::State,
@@ -527,6 +532,7 @@ impl App {
             vtol: Default::default(),
             report: Default::default(),
             oml: Default::default(),
+            builder: Default::default(),
             requirements: Default::default(),
             loads: Default::default(),
             vehicle: Default::default(),
@@ -2866,6 +2872,7 @@ impl eframe::App for App {
         let mut cfd_apply: Option<acd_core::aero_cfd::AeroCfd> = None;
         let mut cfd_options: Option<acd_tools::settings::CfdOptions> = None;
         let mut oml_apply: Option<Option<toml::Value>> = None;
+        let mut builder_apply: Option<Option<toml::Value>> = None;
         let mut suggested: Option<(Project, String)> = None;
         let mut eta_apply: Option<(f64, Vec<[f64; 2]>)> = None;
         let mut loads_action: Option<tab_loads::Action> = None;
@@ -2988,6 +2995,7 @@ impl eframe::App for App {
                         }
                         Tab::Vtol => tab_vtol::show(&mut self.vtol, ui),
                         Tab::Layout => oml_apply = tab_oml::show(&mut self.oml, ui, &c),
+                        Tab::Builder => builder_apply = tab_builder::show(&mut self.builder, ui, &c),
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
                         Tab::Versions => {
                             let sol = self.results.first().map(|r| &r.1);
@@ -3129,6 +3137,10 @@ impl eframe::App for App {
         }
         if let Some(oml) = oml_apply {
             self.project.oml = oml;
+            self.dirty = true;
+        }
+        if let Some(cfg) = builder_apply {
+            self.project.configuration = cfg;
             self.dirty = true;
         }
         if let Some(c) = cfd_options {
@@ -3281,6 +3293,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "vtol" => StartArg::Tab(Tab::Vtol),
         "report" => StartArg::Tab(Tab::Report),
         "oml" | "layout" => StartArg::Tab(Tab::Layout),
+        "builder" | "configuration" => StartArg::Tab(Tab::Builder),
         "editor" => StartArg::Tab(Tab::Editor),
         "requirements" => StartArg::Tab(Tab::Requirements),
         "diagram" => StartArg::Tab(Tab::Diagram),

@@ -114,7 +114,17 @@ fn configuration_replaces_the_automatic_geometry() {
     let auto = design(&OmlInputs::from_solution(&p, &sol, Overrides::default()).unwrap());
     // Seed the builder from the automatic layout: the same geometry comes back.
     let mut cfg = Configuration::from_airframe(&auto.airframe);
+    // No input errors (duplicate names from the automatic layout would drop parts from the build).
+    assert!(
+        cfg.validate().iter().all(|i| !i.error),
+        "{:?}",
+        cfg.validate()
+    );
+    assert_eq!(cfg.to_airframe().gear.len(), auto.airframe.gear.len());
     p.configuration = Some(cfg.to_value().unwrap());
+    // The table survives a save and reload of the project file.
+    let again = Project::from_toml(&toml::to_string(&p).unwrap()).unwrap();
+    assert_eq!(Configuration::from_project(&again).unwrap().unwrap(), cfg);
     let same = design(&OmlInputs::from_solution(&p, &sol, Overrides::default()).unwrap());
     for (a, b) in auto
         .airframe
@@ -140,6 +150,48 @@ fn configuration_replaces_the_automatic_geometry() {
     let moved = design(&OmlInputs::from_solution(&p, &sol, Overrides::default()).unwrap());
     assert!(moved.report.stability.x_np >= same.report.stability.x_np - 1e-9);
     assert!(moved.report.stability.tail_arm > same.report.stability.tail_arm);
+}
+
+#[test]
+fn every_layout_round_trips_through_the_builder() {
+    use acd_oml::config::Configuration;
+    for f in [
+        "fighter.toml",
+        "class_light.toml",
+        "class_transport.toml",
+        "layout_canard.toml",
+        "layout_tandem.toml",
+        "layout_box_wing.toml",
+        "layout_flying_wing.toml",
+        "layout_blended_wing_body.toml",
+        "layout_twin_boom.toml",
+        "layout_vtol_tiltrotor.toml",
+        "layout_vtol_lift_plus_cruise.toml",
+        "oml_rotorcraft_tiltrotor.toml",
+    ] {
+        let d = run(f);
+        let cfg = Configuration::from_airframe(&d.airframe);
+        let errs: Vec<_> = cfg.validate().into_iter().filter(|i| i.error).collect();
+        assert!(errs.is_empty(), "{f}: {errs:?}");
+        let af = cfg.to_airframe();
+        assert_eq!(af.surfaces.len(), d.airframe.surfaces.len(), "{f}");
+        assert_eq!(af.bodies.len(), d.airframe.bodies.len(), "{f}");
+        assert_eq!(af.rotors.len(), d.airframe.rotors.len(), "{f}");
+        assert_eq!(af.gear.len(), d.airframe.gear.len(), "{f}");
+        for (a, b) in d.airframe.surfaces.iter().zip(af.surfaces.iter()) {
+            assert!(
+                (a.area() - b.area()).abs() < 1e-6 * a.area().max(1.0),
+                "{f} {}",
+                a.name
+            );
+            assert_eq!(a.vertical, b.vertical, "{f} {}", a.name);
+        }
+        // The analysis runs on every layout without panicking.
+        let s = acd_oml::config::Summary::of(&af);
+        assert!(s.total_wetted > 0.0, "{f}");
+        let _ = acd_oml::config::aero_buildup(&af, 0.3, 0.0);
+        let _ = acd_oml::config::neutral_point(&af, s.x_ac_ref);
+    }
 }
 
 #[test]

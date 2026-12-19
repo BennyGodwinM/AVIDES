@@ -72,6 +72,7 @@ pub const AREAS: &[(&str, &str)] = &[
     ("Design versions", "versions"),
     ("Cloud sync", "sync"),
     ("Layout and OML", "oml"),
+    ("Layout and OML", "builder"),
     ("Reference", "units"),
     ("Reference", "glossary"),
 ];
@@ -2610,6 +2611,62 @@ pub const TOPICS: &[Topic] = &[
         pitfalls: "A smooth area curve matters near Mach 1; for subsonic designs the plot is hidden by default.",
         source: "Whitcomb; Sears-Haack; Raymer ch. 12 and 14.",
         related: &["oml.fuselage"],
+        ..E
+    },
+    Topic {
+        key: "builder.components",
+        doc: "workflow/configuration-builder.md",
+        title: "Components",
+        summary: "The parts the airframe is built from: wings, tails, bodies, rotors and gear.",
+        effect: "Each row is one component. Add opens the preset menu; a new part is sized and placed from the parts already there (a tail near the aft end of the fuselage, a nacelle under the wing). The tick shows or hides a part without deleting it. Duplicate copies the selected part with a new name; Up and Down change the order, which only affects the list. Click a part in the list, or click it in the 3D view, to edit it. A red ! beside a part is an input error and the part is left out of the build; a yellow ? is a warning.",
+        pitfalls: "Names must be unique because the analysis tables and the 3D picking use them. Hidden parts do not count in any area, volume or drag number.",
+        related: &["builder.properties", "builder.view"],
+        ..E
+    },
+    Topic {
+        key: "builder.properties",
+        title: "Component properties",
+        summary: "Position, rotation and shape of the selected component.",
+        effect: "Position is the root leading edge of a wing, the nose of a body, the hub of a rotor, or the strut attachment of a gear leg, in the aircraft axes: x aft from the nose, y to starboard, z up. Roll cants a wing about the x axis (90 stands it up as a fin, a V-tail uses about 40); incidence is the wing's pitch. Wings take a root chord and airfoil plus any number of segments; bodies take length, section size and nose and tail shaping; rotors take radius, blades and the hover and cruise thrust axes. Lengths follow the unit system chosen at the top of the app.",
+        pitfalls: "Yaw is not modelled. A body built from the automatic layout keeps its stations until you press Convert to parametric, which replaces them with a simpler shape.",
+        related: &["builder.segments", "builder.components"],
+        ..E
+    },
+    Topic {
+        key: "builder.segments",
+        title: "Wing segments",
+        summary: "Each segment is one panel with its own span, tip chord, sweep, dihedral and twist.",
+        effect: "A wing is a root chord plus a list of segments. Span is the lateral (projected) span of the panel; sweep is measured at the chord fraction in Sweep at (25 % is the quarter chord, 0 % the leading edge); dihedral tilts the panel; tip twist is the absolute twist at the outer end. Add segment appends a panel; use several for a crank, a strake or a winglet (a short last segment with a large dihedral). The read-out above the fields shows the span, area, aspect ratio, taper, quarter-chord sweep and mean aerodynamic chord of the finished wing.",
+        pitfalls: "Thickness and camber carry on from the previous station unless you set the tip thickness. The airfoil is a NACA 4-digit shape.",
+        related: &["builder.properties"],
+        ..E
+    },
+    Topic {
+        key: "builder.view",
+        title: "The 3D view and three-view",
+        summary: "Drag to orbit, scroll to zoom, click a part to select it.",
+        effect: "Drag rotates the model, scroll or pinch zooms, a right-button drag or two-finger drag pans, a click picks the part under the pointer, and a double-click resets the view. Iso, Top, Side and Front jump to standard views. The selected component is drawn in orange. The three-view below is the same drawing as the Layout / OML tab. Both redraw as you type.",
+        pitfalls: "The 3D view is a software-drawn mesh for judging shape. It is not a CAD surface; use the Layout / OML exports for files.",
+        related: &["builder.components"],
+        ..E
+    },
+    Topic {
+        key: "builder.stability",
+        title: "Neutral point and static margin",
+        summary: "From a vortex-lattice solution of the lifting surfaces, about a reference CG you choose.",
+        effect: "The neutral point is where the pitching moment stops changing with angle of attack, found by central differences of the bundled vortex-lattice solver on the wings, canards and tails as built. The static margin is the distance from the reference CG to the neutral point as a fraction of the reference mean aerodynamic chord. The reference CG is a fraction of that chord because the builder has no mass model of its own.",
+        pitfalls: "The fuselage is not in the vortex-lattice model, so its destabilising effect is not included; the margin is optimistic for a fat fuselage. Use the Layout / OML tab for the margin with the layout's own CG.",
+        related: &["builder.drag"],
+        ..E
+    },
+    Topic {
+        key: "builder.drag",
+        title: "Parasite drag of the built geometry",
+        summary: "Component buildup from wetted areas, flat-plate friction and form factors.",
+        effect: "Every wing, tail and body gets a wetted area from its geometry (the exposed planform, so the part of a wing inside the fuselage is left out), a skin-friction coefficient from its length and the flight condition, and a form factor from its thickness or fineness ratio. CD0 is the sum of the parts divided by the reference wing area, plus a 3 % leakage allowance. Change the Mach number and altitude to see the effect.",
+        pitfalls: "Interference factors are typical values (1.05 for tails, 1.3 for nacelles and booms), not computed. Landing gear, flaps and stores add no drag here. Fully turbulent flow is assumed.",
+        source: "Raymer, Aircraft Design: A Conceptual Approach, ch. 7 (wetted area) and ch. 12 (component drag buildup).",
+        related: &["builder.stability"],
         ..E
     },
     Topic {
