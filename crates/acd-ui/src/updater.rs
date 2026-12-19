@@ -162,6 +162,18 @@ impl Updater {
         })
     }
 
+    /// Whether the app looks for new releases by itself (Settings page).
+    pub fn auto_check(&self) -> bool {
+        self.settings.as_ref().is_none_or(|s| s.check_on_startup)
+    }
+
+    pub fn set_auto_check(&mut self, on: bool) {
+        let mut s = self.settings.clone().unwrap_or_default();
+        s.check_on_startup = on;
+        s.save();
+        self.settings = Some(s);
+    }
+
     fn accept(&mut self) {
         let Some(rel) = self.latest().cloned() else {
             return;

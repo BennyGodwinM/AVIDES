@@ -246,6 +246,15 @@ impl State {
         save_recents(&self.recents);
     }
 
+    pub fn clear_recents(&mut self) {
+        self.recents.clear();
+        save_recents(&self.recents);
+    }
+
+    pub fn recent_count(&self) -> usize {
+        self.recents.len()
+    }
+
     pub fn forget(&mut self, r: &Recent) {
         self.recents.retain(|x| x != r);
         save_recents(&self.recents);
