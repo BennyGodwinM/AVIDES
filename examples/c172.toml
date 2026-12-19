@@ -1,0 +1,127 @@
+# BENCHMARK: Cessna 172S-class four-seat piston single, redesigned from its public requirements only.
+# Requirements (range, cruise, field length, climb, stall, ceiling, payload) are the Textron Aviation Skyhawk
+# page figures listed in crates/acd-validation/src/benchmark.rs. No published MTOW, empty
+# weight, wing area, power or fuel appears in this file; those are what the benchmark compares.
+# Technology factors (drag polar, structural mass per wing area, engine P/W, mission fractions) are the
+# class_light.toml defaults, not tuned to this aircraft. Reserve: 45 min loiter, as in the published range.
+#
+# EXAMPLE copy of crates/acd-validation/benchmarks/c172.toml (kept in step by hand) so it opens from the start screen.
+# Published figures and their sources, and how far each was checked: docs/about/benchmarks.md and crates/acd-validation/src/benchmark.rs.
+name = "Cessna 172S-class piston single"
+units = "imperial"
+objective = "takeoff_weight"
+
+[aero]
+cd0 = 0.025                 # class default
+k1 = 0.075                  # class default
+cl_max_clean = 1.4          # class default
+cl_max_takeoff = 1.7        # class default
+cl_max_landing = 2.0        # class default
+delta_cd0_takeoff = 0.012   # class default
+
+[propulsion]
+kind = "propeller"
+eta = 0.8
+lapse = "piston"
+
+[masses]
+payload = "254 kg"          # 560 lb: useful load 878 lb less 318 lb usable fuel (Textron)
+fixed_fraction = 0.30       # class default
+wing_mass_per_area = 12.0   # class default kg/m2
+engine_specific = 75.0      # class default installed piston P/W, W/N
+fuel_reserve_factor = 1.10  # class default
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.9900           # Roskam Table 2.1 single-engine: 0.995 x 0.997 x 0.998
+
+[[mission]]
+type = "fixed"
+name = "Climb"
+fraction = 0.992            # Roskam Table 2.1
+
+[[mission]]
+type = "cruise"
+name = "Cruise"
+range = "640 nmi"
+altitude = "8500 ft"
+speed = "124 kt"
+sfc = "0.19 1/h"           # 0.4 x 220 ft/s / (550 x 0.8), Raymer Table 3.4
+
+[[mission]]
+type = "loiter"
+name = "Reserve loiter"
+endurance = "45 min"        # class default
+sfc = "0.15 1/h"           # 0.5 x 135 ft/s (80 kt) / (550 x 0.7), Raymer Table 3.4
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing, shutdown"
+fraction = 0.9860           # Roskam Table 2.1 single-engine: 0.993 x 0.993
+
+[[constraints]]
+name = "Takeoff ground roll 960 ft"
+type = "takeoff_roll"
+altitude = "0 ft"
+distance = "960 ft"
+mu = 0.04
+beta = 1.0
+
+[[constraints]]
+name = "Landing ground roll 575 ft"
+type = "landing_roll"
+altitude = "0 ft"
+distance = "575 ft"
+decel_g = 0.3
+beta = 0.95
+
+[[constraints]]
+name = "Stall 48 kt, landing configuration"
+type = "stall"
+altitude = "0 ft"
+speed = "48 kt"
+configuration = "landing"
+beta = 1.0
+
+[[constraints]]
+name = "Cruise 124 kt at 8500 ft, 75 percent power"
+type = "cruise"
+altitude = "8500 ft"
+speed = "124 kt"
+beta = 0.95
+thrust_factor = 0.75        # the published 124 ktas is at 75 percent power (Plane & Pilot)
+
+[[constraints]]
+name = "Rate of climb 730 ft/min at sea level"
+type = "climb"
+altitude = "0 ft"
+speed = "75 kt"
+rate = "730 ft/min"
+beta = 1.0
+cdr = 0.012
+
+[[constraints]]
+name = "Service ceiling 14000 ft"
+type = "climb"
+altitude = "14000 ft"
+speed = "90 kt"
+rate = "100 ft/min"
+beta = 0.9
+
+[sweep]
+ws_min = "8 psf"
+ws_max = "40 psf"
+n_ws = 400
+n_loading = 100
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "ga_single"
+aspect_ratio = 7.5
+taper = 0.65
+sweep_quarter_deg = 0
+dihedral_deg = 1.5
+mach = 0.2
+cg_mac = 0.37
