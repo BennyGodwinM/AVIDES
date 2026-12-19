@@ -1,1 +1,0 @@
-Editor: new "Stability and control" section (CG, control surface chord ratios, engine-out rudder inputs), and the Diagram stability card now lists control surface areas, helix angle and rudder deflections.

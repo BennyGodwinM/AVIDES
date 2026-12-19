@@ -533,7 +533,7 @@ impl State {
             deck.write_to(&dir).map_err(|e| e.to_string())?;
             let names: Vec<&str> = deck.files.iter().map(|(n, _)| n.as_str()).collect();
             let todo = if deck.first_incomplete() {
-                " Contains @@FILL@@ placeholders to complete before running."
+                " Contains __FILL__ placeholders to complete before running."
             } else {
                 ""
             };

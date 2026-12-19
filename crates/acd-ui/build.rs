@@ -1,8 +1,22 @@
 //! Lists every `examples/*.toml` at build time so the start screen offers new examples automatically.
 use std::path::PathBuf;
 
-// Also embeds the AVIDES icon in acd-ui.exe so Explorer, shortcuts, the taskbar and Alt-Tab show it.
-fn main() {
+// Embed the AVIDES icon in acd-ui.exe so Explorer, shortcuts, the taskbar and Alt-Tab show it.
+fn embed_icon() {
+    #[cfg(windows)]
+    {
+        let mut res = winresource::WindowsResource::new();
+        res.set_icon("../../assets/icons/acd.ico");
+        res.set("ProductName", "AVIDES");
+        res.set("FileDescription", "AVIDES");
+        if let Err(e) = res.compile() {
+            println!("cargo:warning=could not embed the Windows icon: {e}");
+        }
+    }
+    println!("cargo:rerun-if-changed=../../assets/icons/acd.ico");
+}
+
+fn list_examples() {
     let dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../examples");
     println!("cargo:rerun-if-changed={}", dir.display());
     let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
@@ -25,15 +39,9 @@ fn main() {
     out.push_str("];\n");
     let dest = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("examples_gen.rs");
     std::fs::write(dest, out).unwrap();
-    #[cfg(windows)]
-    {
-        let mut res = winresource::WindowsResource::new();
-        res.set_icon("../../assets/icons/acd.ico");
-        res.set("ProductName", "AVIDES");
-        res.set("FileDescription", "AVIDES");
-        if let Err(e) = res.compile() {
-            println!("cargo:warning=could not embed the Windows icon: {e}");
-        }
-    }
-    println!("cargo:rerun-if-changed=../../assets/icons/acd.ico");
+}
+
+fn main() {
+    embed_icon();
+    list_examples();
 }

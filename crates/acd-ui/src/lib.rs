@@ -1688,6 +1688,10 @@ impl App {
                                 self.sync.open = true;
                                 ui.close();
                             }
+                            if ui.button("Start screen").on_hover_text("Recent projects, examples and tutorials").clicked() {
+                                self.start.open = true;
+                                ui.close();
+                            }
                         },
                     );
                     // Leave room for the buttons on the right; drop the name on very narrow screens.

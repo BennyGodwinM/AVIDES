@@ -43,6 +43,21 @@ const EXAMPLES: &[(&str, &str, &str)] = &[
         include_str!("../../../examples/fighter.toml"),
     ),
     (
+        "c172",
+        "Cessna 172S-class piston single",
+        include_str!("../../../examples/c172.toml"),
+    ),
+    (
+        "f16",
+        "F-16A-class fighter",
+        include_str!("../../../examples/f16.toml"),
+    ),
+    (
+        "bixler",
+        "Bixler 2 class electric glider",
+        include_str!("../../../examples/bixler.toml"),
+    ),
+    (
         "turboprop_trainer",
         "Turboprop trainer",
         include_str!("../../../examples/turboprop_trainer.toml"),

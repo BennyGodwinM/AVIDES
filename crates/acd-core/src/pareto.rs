@@ -9,7 +9,6 @@
 
 use crate::atmosphere::G0;
 use crate::project::Project;
-use crate::sizing::size;
 use crate::solve::Solution;
 use crate::units::{Dim, UnitSystem};
 use rayon::prelude::*;
@@ -148,9 +147,25 @@ pub fn candidates(p: &Project, s: &Solution) -> Vec<Candidate> {
     let vmax = crate::cost::max_speed_kmh(&p.constraints);
     let mmax = crate::cost::max_mach(&p.constraints);
     let propeller = p.propulsion.is_propeller();
-    let aero = p.effective_aero();
-    let eval = |ws: f64, l: f64, on_boundary: bool| -> Option<Candidate> {
-        let z = size(&p.masses, &p.mission, &aero, ws, l)?;
+    // Same model as the solver: resolved layout, weight model and aero. The mission fuel
+    // fraction depends only on W/S, so integrate it once per wing-loading column.
+    let res = p.resolve();
+    let ff = |ws: f64| {
+        crate::mission::fuel_fraction(&p.mission, &res.aero, ws, p.masses.fuel_reserve_factor)
+            .fuel_fraction
+    };
+    let col_ff: Vec<f64> = s.surface.ws.par_iter().map(|&ws| ff(ws)).collect();
+    let curve_ff: Vec<f64> = s.curve.par_iter().map(|c| ff(c.ws)).collect();
+    let eval = |ws: f64, l: f64, fuel_fraction: f64, on_boundary: bool| -> Option<Candidate> {
+        let z = crate::sizing::size_core(
+            &p.masses,
+            &p.weight_model,
+            &res.layout,
+            fuel_fraction,
+            &res.aero,
+            ws,
+            l,
+        )?;
         let w_n = z.w0 * G0;
         Some(Candidate {
             ws,
@@ -168,7 +183,8 @@ pub fn candidates(p: &Project, s: &Solution) -> Vec<Candidate> {
     let mut out: Vec<Candidate> = s
         .curve
         .par_iter()
-        .filter_map(|c| eval(c.ws, c.required?, true))
+        .zip(curve_ff.par_iter())
+        .filter_map(|(c, &f)| eval(c.ws, c.required?, f, true))
         .collect();
     let cells: Vec<Candidate> = s
         .surface
@@ -176,10 +192,10 @@ pub fn candidates(p: &Project, s: &Solution) -> Vec<Candidate> {
         .par_iter()
         .enumerate()
         .flat_map_iter(|(i, &l)| {
-            let eval = &eval;
+            let (eval, col_ff) = (&eval, &col_ff);
             (0..nws).filter_map(move |j| {
                 s.surface.objective[i * nws + j]?;
-                eval(s.surface.ws[j], l, false)
+                eval(s.surface.ws[j], l, col_ff[j], false)
             })
         })
         .collect();
@@ -421,6 +437,21 @@ pub fn sweep_of(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The Pareto candidates must use the same weight model and layout as the solver: no
+    /// candidate may be lighter than the solver's optimum (it was 10% lighter for the BWB).
+    #[test]
+    fn candidates_use_the_solver_model() {
+        let text = include_str!("../../../examples/layout_blended_wing_body.toml");
+        let p = Project::from_toml(text).unwrap();
+        let s = crate::solve::solve(&p);
+        let best = s.design.as_ref().unwrap().sized.w0;
+        let min = candidates(&p, &s)
+            .iter()
+            .map(|c| c.w0)
+            .fold(f64::INFINITY, f64::min);
+        assert!(min >= best * 0.995, "candidate {min} vs solver {best}");
+    }
 
     fn cand(w0: f64, fuel: f64) -> Candidate {
         Candidate {

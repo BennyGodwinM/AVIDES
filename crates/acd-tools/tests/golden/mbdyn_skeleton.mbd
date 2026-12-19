@@ -4,4 +4,4 @@
 begin: data;
     problem: initial value;
 end: data;
-# @@FILL@@ initial value block, control data, nodes and elements go here
+# __FILL__ initial value block, control data, nodes and elements go here

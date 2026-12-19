@@ -13,7 +13,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 /// Marker that generated template decks contain where the user must supply content.
-pub const FILL_MARKER: &str = "@@FILL@@";
+pub const FILL_MARKER: &str = "__FILL__";
 
 /// How far the input format has been checked against the authoritative documentation.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]

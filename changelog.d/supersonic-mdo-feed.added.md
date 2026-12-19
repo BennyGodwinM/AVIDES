@@ -1,1 +1,0 @@
-Supersonic: `[supersonic] feed_constraints` now reaches `acd mdo` and the live optimizer (native and Python engines) with the wave-drag coefficients frozen at the baseline design's wing area; the result and summary say so.

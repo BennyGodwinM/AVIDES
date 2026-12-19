@@ -12,6 +12,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Release notes must not contain stray @mentions
+        run: python3 tools/changelog/check_mentions.py
       - name: Require a changelog entry for code changes
         env:
           BASE: ${{ github.event.pull_request.base.sha }}

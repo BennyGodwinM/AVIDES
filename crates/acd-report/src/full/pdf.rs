@@ -413,8 +413,24 @@ fn put_right(pg: &mut Page, x: f64, y: f64, s: &str, font: Font, size: f64, col:
 
 fn figure(f: &mut Flow, n: &str, fg: &Figure) {
     let full = W - ML - MR;
-    let (ph, lm, bm) = (200.0, 44.0, 34.0);
-    let legend_rows = fg.series.len().div_ceil(3) as f64;
+    let lm = 44.0;
+    let bars = !fg.categories.is_empty();
+    let bm = if bars { 46.0 } else { 34.0 };
+    let (x0, x1, y0, y1) = bounds(fg);
+    let avail_w = full - lm - 6.0;
+    let (pw, ph) = if fg.equal {
+        let s = (avail_w / (x1 - x0)).min(300.0 / (y1 - y0));
+        ((x1 - x0) * s, ((y1 - y0) * s).max(40.0))
+    } else {
+        (avail_w, 200.0)
+    };
+    let legend: Vec<(usize, &Series)> = fg
+        .series
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| !s.no_legend)
+        .collect();
+    let legend_rows = legend.len().div_ceil(3) as f64;
     let cap = wrap(
         &ascii(&format!("Figure {n}. {}", fg.caption)),
         Font::Bold,
@@ -423,19 +439,33 @@ fn figure(f: &mut Flow, n: &str, fg: &Figure) {
     );
     let total = ph + bm + legend_rows * 10.0 + cap.len() as f64 * 11.0 + 12.0;
     f.need(total);
-    let (x0, x1, y0, y1) = bounds(fg);
     let top = f.y;
-    let (pl, pr, pt, pb) = (ML + lm, ML + full - 6.0, top + 4.0, top + ph);
+    let pl = ML + lm + (avail_w - pw) / 2.0;
+    let (pr, pt, pb) = (pl + pw, top + 4.0, top + 4.0 + ph);
     let px = |x: f64| pl + (x - x0) / (x1 - x0) * (pr - pl);
     let py = |y: f64| pb - (y - y0) / (y1 - y0) * (pb - pt);
     let pg = f.page();
     let grid = Rgb(0.90, 0.91, 0.93);
     let axis = Rgb(0.45, 0.47, 0.5);
-    let tx = ticks(x0, x1, 7);
-    for t in tx {
-        pg.line(px(t), pt, px(t), pb, Rgb(0.955, 0.96, 0.97), 0.4);
-        pg.line(px(t), pb, px(t), pb + 2.5, axis, 0.6);
-        pg.text_center(px(t), pb + 10.0, &tick_label(t), Font::Regular, 6.5, MUT);
+    if bars {
+        let gw = (px(1.0) - px(0.0)).abs();
+        for (i, c) in fg.categories.iter().enumerate() {
+            let x = px(i as f64);
+            pg.line(x, pb, x, pb + 2.5, axis, 0.6);
+            for (k, l) in wrap(&ascii(c), Font::Regular, 6.3, gw * 0.95)
+                .iter()
+                .take(3)
+                .enumerate()
+            {
+                pg.text_center(x, pb + 10.0 + k as f64 * 7.2, l, Font::Regular, 6.3, MUT);
+            }
+        }
+    } else {
+        for t in ticks(x0, x1, 7) {
+            pg.line(px(t), pt, px(t), pb, Rgb(0.955, 0.96, 0.97), 0.4);
+            pg.line(px(t), pb, px(t), pb + 2.5, axis, 0.6);
+            pg.text_center(px(t), pb + 10.0, &tick_label(t), Font::Regular, 6.5, MUT);
+        }
     }
     for t in ticks(y0, y1, 5) {
         pg.line(pl, py(t), pr, py(t), grid, 0.5);
@@ -450,7 +480,7 @@ fn figure(f: &mut Flow, n: &str, fg: &Figure) {
     }
     pg.text_center(
         (pl + pr) / 2.0,
-        pb + 19.0,
+        pb + bm - 2.0,
         &ascii(&acd_core::symbols::plain_text(&fg.x_label)),
         Font::Regular,
         7.5,
@@ -468,35 +498,59 @@ fn figure(f: &mut Flow, n: &str, fg: &Figure) {
     pg.line(pl, pt, pl, pb, axis, 0.8);
     pg.save();
     pg.clip_rect(pl - 2.0, pt - 2.0, pr - pl + 4.0, pb - pt + 4.0);
+    let k = fg.series.len().max(1) as f64;
     for (i, s) in fg.series.iter().enumerate() {
-        let c = PALETTE[i % 8];
-        let col = Rgb::hex(c);
-        if s.marker {
+        let col = Rgb::hex(PALETTE[i % 8]);
+        if bars {
+            let bw = 0.8 / k;
+            for &(x, y) in &s.pts {
+                let xa = px(x - 0.4 + i as f64 * bw);
+                let xb = px(x - 0.4 + (i as f64 + 1.0) * bw);
+                let (ya, yb) = (py(y.max(0.0)), py(y.min(0.0)));
+                pg.rect(
+                    xa,
+                    ya,
+                    (xb - xa - 0.6).max(0.5),
+                    (yb - ya).max(0.3),
+                    Some(col),
+                    None,
+                );
+            }
+        } else if s.marker {
             for &(x, y) in &s.pts {
                 pg.circle(px(x), py(y), 2.9, col, Some(Rgb(1.0, 1.0, 1.0)));
             }
         } else {
-            let mut seg: Vec<(f64, f64)> = Vec::new();
+            let mut segs: Vec<Vec<(f64, f64)>> = vec![Vec::new()];
             for &(x, y) in &s.pts {
                 if x.is_finite() && y.is_finite() {
-                    seg.push((px(x), py(y)));
-                } else if !seg.is_empty() {
-                    pg.polyline(&seg, col, 1.6);
-                    seg.clear();
+                    segs.last_mut().unwrap().push((px(x), py(y)));
+                } else if !segs.last().unwrap().is_empty() {
+                    segs.push(Vec::new());
                 }
             }
-            if seg.len() > 1 {
-                pg.polyline(&seg, col, 1.6);
+            for mut seg in segs {
+                if s.fill && seg.len() > 2 {
+                    pg.polygon(&seg, col.mix(Rgb(1.0, 1.0, 1.0), 0.82));
+                    seg.push(seg[0]);
+                }
+                if s.dashed {
+                    pg.dash(3.0, 2.0);
+                }
+                pg.polyline(&seg, col, if s.fill { 1.1 } else { 1.6 });
+                if s.dashed {
+                    pg.dash(0.0, 0.0);
+                }
             }
         }
     }
     pg.restore();
-    for (i, s) in fg.series.iter().enumerate() {
+    for (li, (i, s)) in legend.iter().enumerate() {
         let col = Rgb::hex(PALETTE[i % 8]);
-        let lx = ML + lm + (i % 3) as f64 * (full - lm) / 3.0;
-        let ly = pb + 30.0 + (i / 3) as f64 * 10.0;
-        if s.marker {
-            pg.circle(lx + 5.0, ly - 2.3, 2.6, col, None);
+        let lx = ML + lm + (li % 3) as f64 * (full - lm) / 3.0;
+        let ly = pb + bm + 8.0 + (li / 3) as f64 * 10.0;
+        if s.marker || bars || s.fill {
+            pg.rect(lx + 1.0, ly - 5.0, 8.0, 6.0, Some(col), None);
         } else {
             pg.line(lx, ly - 2.3, lx + 10.0, ly - 2.3, col, 1.6);
         }
@@ -514,7 +568,7 @@ fn figure(f: &mut Flow, n: &str, fg: &Figure) {
             INK,
         );
     }
-    f.y = pb + 30.0 + legend_rows * 10.0 + 4.0;
+    f.y = pb + bm + 8.0 + legend_rows * 10.0 + 2.0;
     for l in cap {
         let y = f.y + 8.5;
         put(f.page(), ML, y, &l, Font::Bold, 8.5, INK);

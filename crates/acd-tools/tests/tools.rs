@@ -909,7 +909,7 @@ fn pynastran_missing_import_is_not_found() {
 }
 
 /// Code_Aster is template only: found by name, but the run is refused until the user has
-/// replaced every `@@FILL@@`.
+/// replaced every `__FILL__`.
 #[test]
 fn code_aster_is_template_only_and_refused() {
     let dir = scratch("aster");
@@ -1452,7 +1452,7 @@ fn flowunsteady_detects_julia_and_refuses_the_template() {
         Some("Julia 1.10.4, FLOWUnsteady 3.4.0")
     );
     assert_eq!(d.verification, Verification::TemplateOnly);
-    // a run is refused: the skeleton has @@FILL@@ markers, and julia is never started on it
+    // a run is refused: the skeleton has __FILL__ markers, and julia is never started on it
     let mut m = model();
     m.flowunsteady = Some(acd_tools::tools::flowunsteady::FlowuCase {
         wing_span_m: 12.0,

@@ -94,7 +94,7 @@ fn mass_axis() -> (f64, &'static str) {
 }
 
 /// Bundled presets (the same files `acd vtol` takes).
-const PRESETS: [(&str, &str, &str); 3] = [
+const PRESETS: [(&str, &str, &str); 4] = [
     (
         "Helicopter",
         "Light single-engine utility helicopter",
@@ -109,6 +109,11 @@ const PRESETS: [(&str, &str, &str); 3] = [
         "eVTOL lift+cruise",
         "Battery lift+cruise, 8 lift rotors and a pusher",
         include_str!("../../../examples-vtol/evtol_lift_cruise.toml"),
+    ),
+    (
+        "V-22 Osprey",
+        "Bell Boeing V-22, published data, hover calibrated",
+        include_str!("../../../examples-vtol/v22_osprey.toml"),
     ),
 ];
 

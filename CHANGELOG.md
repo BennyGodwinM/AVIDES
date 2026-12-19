@@ -9,6 +9,79 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 
 ## [Unreleased]
 
+## [1.0.1] - Setup .exe installer, taskbar pin and the AVIDES icon - 2026-12-19
+
+v1.0.1 adds a wizard-style setup .exe next to the MSI, with options for a desktop shortcut and a taskbar pin, and fixes the missing AVIDES icon on the app and its shortcuts. It also brings in the new Energy, Loads and structures and Vehicle studies screens merged since 1.0.0.
+
+### Added
+- Vehicle studies tab: a Drag buildup card for the [aero_buildup] table (component CD0 bars and table, K1, drag polar against the entered cd0 and k1) with Add starter and Remove section.
+- UI: aeroelastics first look (divergence and flutter margin against VD) on the Loads and structures tab, with an Aeroelastics section in the Editor to edit every `[aeroelastics]` field.
+- UI: new Energy tab for the `[solar]` energy balance and the `[powertrain]` architecture comparison, and Editor sections to edit every `[solar]` and `[powertrain]` field (desktop and web).
+- Stability: optional engine-out rudder check (`engine_out_*` keys in `[stability]`, Raymer Sec. 16.5), reported with a 20 degree limit.
+- Every release now also has a wizard-style setup .exe (acd-<version>-windows-x64-setup.exe) with checkboxes for desktop shortcut, taskbar pin, .avides file association and PATH, alongside the MSI.
+- The Windows installer now has a "Pin to taskbar" option on the feature page next to "Desktop shortcut" (both on by default). Windows does not let installers pin reliably, so if it is ignored, right-click AVIDES in the Start menu and choose Pin to taskbar.
+- Editor tab: a Landing gear section for the [landing_gear] table (layout, stations, wheels, tires, clearance angles, selected tire).
+- Editor tab: Structural materials and Emissions and noise sections for the [materials] and [environment] tables, so neither needs the project file.
+- New `acd-vlm` crate and `acd vlm` command: a native vortex-lattice solver (written from Katz and Plotkin, not derived from any other solver) that gives the lift slope, induced drag, span efficiency, neutral point and static margin of a wing with an optional horizontal tail. Checked against the elliptic-wing closed forms. Screening level, to compare with AVL.
+- Three novel-configuration tutorials (blended wing body airliner, box-wing regional jet, tilt-prop air taxi): guided steps in the Learn tab that open their own project, a Tutorials section in the user guide with screenshots, a PowerPoint deck (`docs/_static/downloads/avides-novel-configurations.pptx`) and the projects in `examples/tutorials/`. Generated from `tools/tutorials/content.py`. `ACD_VTOL_FILE` starts the Vertical lift tab with a project (screenshot aid).
+- OpenFOAM layered runs can solve in parallel with `mpi_ranks` (decomposePar, mpirun, reconstructPar), which gave the same drag as the serial solve on a check case and lets the validation workflow use all four runner cores.
+- OpenFOAM layered meshes accept `te_levels` to refine boxes along the trailing edge and near wake; on the NACA 0012 wing check it lowered CD by only 5 %, and the docs record the drag split that points at wall-function friction and pressure recovery.
+- Payload-range chart: `[performance] tank_capacity` sets the real usable fuel capacity behind the max-fuel and ferry points (the 1.3 times sized fuel placeholder stays the default and is labelled as such).
+- UI: new Performance tab with the payload-range diagram, the Ps map over Mach and altitude, the multi-mission table and the aircraft family table, with starter tables and Remove section (desktop and web).
+- The `[powertrain]` table has an optional `battery_mass` that fits a real pack in the swap case, and a validation test checks the swap endurance against the Pipistrel Velis Electro.
+- UI: new Propulsion tab with the `[installation]` losses, rubber-engine scaling and inlet sizing (`acd install`) and the environmental screening of fuel, CO2, LTO NOx and jet noise (`acd environment`).
+- The `[solar]` table has an optional `night_descent` (glide down overnight, climb back by day), and the Solar Impulse 2 test now shows the effect on the night battery.
+- The `[solar]` table has an optional `night_speed`, so the night load and battery follow a slower night cruise. A new validation test compares the solar model with the published Solar Impulse 2 array and battery.
+- Editor: new "Stability and control" section (CG, control surface chord ratios, engine-out rudder inputs), and the Diagram stability card now lists control surface areas, helix angle and rudder deflections.
+- Stability report: the vortex-lattice cross-check now shows the aerodynamic centre of the isolated wing and why the lattice and handbook neutral points differ (wing aerodynamic centre of swept, low-aspect-ratio wings). New `[stability] wing_ac_from_vlm` option (and editor switch) feeds the lattice value into the handbook estimate.
+- New **Design studies** tab in the desktop and web app shows the four report-only studies that had only a CLI and HTML view: carrier and austere-field operations, infrared signature (with a stacked band-intensity chart), concept down-select (top concepts, AHP weights and consistency ratio) and QFD (ranked characteristics with importance bars). Each card shows a one-click starter table taken from the matching example when the section is absent, and a Remove section button when present; the tab opens with `acd-ui studies`.
+- Supersonic: `[supersonic.optimize]` reshapes the body area distribution at fixed wing, volume and length to minimize the slender-body (von Karman) wave drag, with a minimum body area per station; reported in the HTML report, JSON and `supersonic.csv`.
+- Supersonic: `[supersonic] feed_constraints = true` adds the Mach-dependent wave drag to the cruise, turn, climb and specific-excess-power constraints at their own Mach, with the wing area iterated to the sized design; `feed_optimized` uses the area-rule-optimized body.
+- The full design report gets a Supersonic wave drag and area rule section (8.1) with the Mach drag table and plot, the area distribution against Sears-Haack and the area-rule optimization, when the project has `[supersonic]`.
+- Editor tab: Supersonic area rule (with a cross-section station table) and Propulsion installation sections for the [supersonic] and [installation] tables.
+- Supersonic: `[supersonic] feed_constraints` now reaches `acd mdo` and the live optimizer (native and Python engines) with the wave-drag coefficients frozen at the baseline design's wing area; the result and summary say so.
+- UI: Surrogates tab (desktop and web). Fit a Kriging or RBF model to a pasted or opened CSV run table, or to a demo set of vortex-lattice runs, see cross-validation and held-out R2, RMSE and worst error with a parity plot, and ask the model with a ±2 sd band and an extrapolation warning.
+- UI: Editor section Payload-range tank to set `[performance] tank_capacity`; the Performance tab states whether the tank capacity is the placeholder or yours.
+- UI: new Vehicle studies tab for the `[landing_gear]` layout checks, the `[supersonic]` area rule and wave drag, and the `[materials]` trade, with starter tables and Remove section (desktop and web).
+- The Vortex-lattice screening card now plots the planform pressure jump and the section lift coefficient, exports the lattice to VTK (`acd vlm --vtk` too), takes tail and fin size from `[stability]`, and the solver wake follows the body axis with a vortex core so sideslip derivatives are grid-stable.
+- Vehicle studies tab: a vortex-lattice screening card (lift slope, induced drag, neutral point, static margin, sideslip derivatives) with an editable geometry form prefilled from the design.
+- `acd vlm` now takes a vertical fin (`--fin-height`) and prints the sideslip derivatives CY_beta, Cl_beta and Cn_beta of the lifting surfaces. The wing-plus-tail induced drag no longer jumps with the grid.
+- The stability report now includes a vortex-lattice cross-check of the sized wing, tail and fin: neutral point, static margin, lift slope and the sideslip derivatives next to the handbook values, on the Diagram tab, in the reports and in the CLI.
+
+### Changed
+- Releases now attach the PDF user guide and LaTeX zip automatically: the auto-release workflow dispatches the Docs workflow on the new tag.
+- CI and local test builds now compile with optimizations (`[profile.dev] opt-level = 2`), which cuts the Windows test job from hours to minutes. Internal change; no effect on the app.
+- Editor tab: below 980 px the presets, import/export and history panel moves to a collapsed section on top instead of squeezing the form (iPad portrait).
+- The bundled engine catalog grows from 17 to 38 engines so that every engine kind has useful coverage: new low-bypass turbofans (F414, AL-31F, RD-33, M88-2, F101, Conway, Spey), turbojets (Viper, Avon, J93), turbofans (D-36, JT15D-5D, PW306B), turboprops (PT6A-42, PT6A-67B, AE 2100D3, M601, PW127, PW120) and piston engines (R-3350, Rotax 915 iS), each with its variant and Wikipedia source named. Spot checks against the cited articles corrected the F404 entry (the tabulated variant is the F404-GE-402, now with its 78.7 kN maximum thrust and id `f404-ge-402`), the O-360-A mass and the Rotax 912 ULS power, and added notes where a figure comes from a sibling variant.
+
+The PT6A-34 was removed from the catalog because no readable source gives its mass or fuel consumption; `examples/engine_catalog_trainer.toml` now uses the Walter M601.
+- Engine-out rudder check: windmilling drag now uses Roskam Part II Eq. 11.13 to 11.16 via `engine_out_type` (replaces the placeholder fraction).
+- High-lift docs: Raymer Eq. 12.61 and 12.62 verified against the rendered book page.
+- Imported models now get the aircraft-class preset that fits the planform (transport, fighter, bomber, trainer, patrol, UAS or light) with the payload scaled so the sized wing area matches the imported one, instead of always a light-aircraft starter. The family table columns "dW0 %" and "dFuel %" are renamed "W0 pen %" and "fuel pen %" with a footnote saying they are the penalty against a dedicated design.
+- Energy tab: the solar card warns when the project is a jet design and shows power in kW or MW. Vehicle studies: the landing gear starter fills a placeholder CG range when the project has no balance table; narrow windows stack the label/value tables instead of clipping them. Stale "edit in the project file" hints now point to the Editor sections.
+- The OpenFOAM docs note that a 4-level leading-edge validation run did not finish within the hosted runner's time limit.
+- The OpenFOAM docs record the 4-level leading-edge validation run on 4 cores: NACA 0012 wing CD 0.01014 against 0.00809, no better than the 3-level result (0.00902), so the path stays marked not validated.
+- The OpenFOAM wing surface file now has fine facets at the leading edge, and the docs record the checks that rule out tips, far field, schemes and repeatability as the cause of the remaining drag gap (CD about 24 % above the NASA 2D value).
+- The OpenFOAM docs now record the hosted-runner validation result: NACA 0012 wing CD 0.00902 against the NASA 2D value 0.00809 (11 % high) with leading-edge refinement, down from 63 % high.
+- The OpenFOAM docs record a like-for-like 2D check: wall functions on the NASA 2D grid give CD 0.0086 against 0.0079 wall-resolved, so the wing result of about 0.0100 is 16 % above the same-treatment 2D value.
+- Full design report PDF: wrapped cover title, full-width accent bars, booktabs-style tables with decimal-aligned numbers, restyled charts with axes and line legends, header and footer rules.
+- HTML and LaTeX design report tables right-align numeric columns, matching the PDF.
+- Design report LaTeX: compiled for real (pdflatex, 38 pages for the fighter); legends moved below plots, wider columns for headers; new CI job compiles the .tex when the report code changes.
+- The Design studies tab now edits the carrier and IR signature tables in place: a collapsible Inputs area on each card has one unit-aware, range-checked control per input (optional inputs with an enable checkbox, and add, duplicate and remove for the IR bands), and the report re-solves live. No TOML editing is needed.
+- The Design studies tab now edits the concepts and QFD tables in place: a collapsible Inputs area on each card edits functions, options, datum, scores, criteria and Saaty AHP judgements, and needs, characteristics, the 0/1/3/9 matrix and the correlation roof (removals keep every reference consistent), and the report re-solves live.
+- Design studies tab: Undo and Redo for edits made on the tab (buttons and Ctrl+Z / Ctrl+Y, rapid edits join into one step, only the four study tables are restored so edits made on other tabs are never undone), and each card now scrolls sideways when a result table is wider than the window instead of running out of the card (iPad split view and slide-over).
+- Docs: the supersonic page cites the source of the wave-drag integral and says plainly that E_WD has no measured-aircraft validation yet.
+- Class-default constraint names in the transport examples no longer carry "(PLACEHOLDER)"; the values are still generic class defaults, as the file comments and project name say.
+
+### Fixed
+- Fix a panic in the uncertainty tornado ends on an empty sample, a NaN panic in the propeller polar blend, and a busy loop in the live MDO monitor after the worker closes stderr.
+- A CPACS file that carries mass items (the ones `acd oml` writes) now imports with a starter project sized to that takeoff mass, so an OML round trip no longer comes back 26 % light.
+- Editor stability section: chord ratios of 0 (class value) are no longer shown as out of range; unit labels not repeated.
+- Quick tour is now a panel above the status bar instead of a floating card that covered the page, and step 3 points to the menu button on compact layouts (iPad).
+- The desktop app's Import model… now reads CPACS files (.cpacs, or .xml with a cpacs root), as `acd import` already did, and the web app has an Import model… button for AVL, OpenVSP, XFLR5 and CPACS files. The CPACS reader moved to the acd-oml crate so the CLI and the UI share it.
+- Uncertainty tab: inputs added with Standard set, presets or "Add any parameter" no longer vanish when the project has no saved `[uncertainty]` table, and re-selecting the current distribution no longer resets its spread values.
+- The Windows app and its shortcuts now show the AVIDES icon instead of the generic Windows icon (the icon is embedded in acd-ui.exe and set on the Start menu, desktop and taskbar shortcuts).
+
 ## [1.0.0] - 2026-12-18
 
 AVIDES 1.0 is the first complete release for Windows and the web: constraint analysis and sizing with the Torenbeek, Loftin, Raymer and Nicolai methods, a native Rust optimizer that matches OpenMDAO (also in the browser), military and FAR requirement sets, full design reports, and the external-tool hooks. OpenFOAM results are screening only and are marked not validated. The Mac and iPad apps follow in 1.1.
@@ -57,7 +130,7 @@ AVIDES 1.0 is the first complete release for Windows and the web: constraint ana
 - On smaller windows (for example 1024x768) the Diagram tab no longer runs past the right edge: the legend under the plot now wraps onto more lines, so the plot, the explanation text and the controls all fit the window.
 - When the OpenMDAO analysis engine is not available (Python or OpenMDAO missing), the Analysis tools panel now shows a one-line message with the cause and the fix instead of a raw Python traceback; the traceback is behind a "Details" fold.
 - FLOWUnsteady case: the rotor hub position now uses the same pitch rotation as the wing. The blownwing formula it was copied from moved the hub onto the chord line, losing the hub height (about 1.2 m too low for the tiltrotor example). Found by running the generated case in real FLOWUnsteady and reading back the blade surfaces.
-- The FLOWUnsteady case skeleton is now valid Julia: the pitch and rpm placeholders are the string "@@FILL@@" instead of a bare marker that failed to parse. A test parses the generated deck in a real Julia when one is installed.
+- The FLOWUnsteady case skeleton is now valid Julia: the pitch and rpm placeholders are the string "__FILL__" instead of a bare marker that failed to parse. A test parses the generated deck in a real Julia when one is installed.
 - `acd mdo` no longer reports an optimum with `[mdo.check_constraints]` as "worse than Rust": the comparison line now says it is not comparable, because the Rust engine does not apply those constraints.
 - Native optimizer: with geometry design variables the W/S upper bound is no longer frozen at the starting planform's stall cap, so it reaches the OpenMDAO optimum when the optimum changes sweep (class_light W0 was 8% higher).
 - Layout / OML tab: the metric chips and the canvas controls row now wrap at narrow widths instead of squeezing a chip into a tall box or running past the window edge. The UI screenshot self-test also now writes the "Layout / OML" tab screenshot (the `/` in its name used to drop it).
@@ -96,7 +169,7 @@ AVIDES 1.0 is the first complete release for Windows and the web: constraint ana
 - Cloud sync, first slice (command line only): `acd sync status|pull|push` (build with `--features sync`) keeps projects, presets and settings in step with a self-hostable `acd-sync-server`, never overwriting silently and saving clashing edits as "<name> (conflict from <device>, <date>)". Sign-in by email and client-side encryption are not built yet.
 - A weekly `FLOWUnsteady smoke` workflow (also runnable by hand) installs Julia and FLOWUnsteady 3.4.0 and really runs the case AVIDES generates for the tiltrotor example, with the rotor database's APC 10x7 blade. The docs now say what that does and does not prove.
 - FLOWUnsteady case: `add_wing = false` runs the first rotor alone. The CI smoke uses it to check the generated rotor setup against the McCrink and Gregory APC 10x7 measurement at J = 0.40: thrust +4.1%, torque -1.3%, efficiency +3.6%.
-- FLOWUnsteady rotor-on-wing hook (issue 204, template only). `acd tools detect` finds Julia and whether the FLOWUnsteady package (MIT, 3.4.0) is installed; `acd tools run flowunsteady project.toml --deck-only DIR` writes a Julia script skeleton for the tiltrotor or eVTOL wing and its wing-mounted rotors from the `[oml.rotorcraft]` data (span, chords, sweep, rotor radius, blades, rpm, hub positions, speed, altitude), with blade file, pitch and airfoil polar left as `@@FILL@@`. It was never run (no Julia here), runs are refused until you complete it, and no result is claimed. It appears as a card in the Tools tab.
+- FLOWUnsteady rotor-on-wing hook (issue 204, template only). `acd tools detect` finds Julia and whether the FLOWUnsteady package (MIT, 3.4.0) is installed; `acd tools run flowunsteady project.toml --deck-only DIR` writes a Julia script skeleton for the tiltrotor or eVTOL wing and its wing-mounted rotors from the `[oml.rotorcraft]` data (span, chords, sweep, rotor radius, blades, rpm, hub positions, speed, altitude), with blade file, pitch and airfoil polar left as `__FILL__`. It was never run (no Julia here), runs are refused until you complete it, and no result is claimed. It appears as a card in the Tools tab.
 - FLOWUnsteady case: `[tools.inputs] flowunsteady_transition = true` writes a hover-to-cruise transition (each rotor in its own tilting system pivoting about its hub, vehicle accelerating from rest, illustrative schedule) instead of steady forward flight. The weekly CI smoke runs both modes and checks the wake leaves down in hover and aft in cruise.
 - Tools tab: a "FLOWUnsteady transition" switch in the model inputs writes the hover-to-cruise case. In that case the rotor rpm now falls with the tilt (`rpm_cruise_ratio`, 0.85 placeholder).
 - The OpenMDAO tab can minimise program cost and a weighted blend of objectives (checkbox plus one weight per objective).
@@ -578,7 +651,8 @@ First release: Windows only, free and open source (MIT).
 [0.6.2]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.0...v0.6.1
 [1.0.0]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.5...v1.0.0
-[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/BennyGodwinM/AVIDES/compare/v1.0.0...v1.0.1
 [0.6.0]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.4...v0.6.0
 [0.2.4]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/BennyGodwinM/Constraint-Optimization/compare/v0.2.2...v0.2.3
