@@ -41,6 +41,27 @@ pub struct HistoryEntry {
     pub absent_before: Vec<String>,
 }
 
+/// A named or automatic version kept inside the project file (`[[snapshots]]`), so versions travel
+/// with the file and through cloud sync. Mirrors `acd_versions::Snapshot`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EmbeddedSnapshot {
+    pub id: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
+    pub created: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto: Option<String>,
+    /// The project file text of that version.
+    pub toml: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<toml::Value>,
+}
+
 /// Drop the oldest entries beyond [`MAX_ENTRIES`].
 pub fn trim(h: &mut Vec<HistoryEntry>) {
     if h.len() > MAX_ENTRIES {

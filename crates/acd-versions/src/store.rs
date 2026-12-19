@@ -124,6 +124,81 @@ pub fn split_ref(s: &str) -> (&str, Option<&str>) {
 }
 
 impl Store {
+    /// The versions to keep inside the project file: every named or tagged one and the newest
+    /// `keep_auto` automatic ones, oldest first.
+    pub fn export_embedded(&self, keep_auto: usize) -> Vec<acd_core::history::EmbeddedSnapshot> {
+        let all = self.list().unwrap_or_default();
+        let n_auto = all
+            .iter()
+            .filter(|s| s.is_auto() && s.tags.is_empty())
+            .count();
+        let mut skip_auto = n_auto.saturating_sub(keep_auto);
+        all.into_iter()
+            .filter(|s| {
+                if s.is_auto() && s.tags.is_empty() && skip_auto > 0 {
+                    skip_auto -= 1;
+                    false
+                } else {
+                    true
+                }
+            })
+            .map(|s| acd_core::history::EmbeddedSnapshot {
+                summary: s
+                    .summary
+                    .as_ref()
+                    .and_then(|x| toml::Value::try_from(x).ok()),
+                id: s.id,
+                name: s.name,
+                note: s.note,
+                tags: s.tags,
+                created: s.created,
+                parent: s.parent,
+                auto: s.auto,
+                toml: s.toml,
+            })
+            .collect()
+    }
+
+    /// Add the versions found in a project file that this store does not have yet. Returns how
+    /// many were added. HEAD is only set when the store had none.
+    pub fn import_embedded(&self, list: &[acd_core::history::EmbeddedSnapshot]) -> usize {
+        let had_head = self.head().is_some();
+        let have: std::collections::HashSet<String> = self
+            .list()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|s| s.id)
+            .collect();
+        let mut added = 0;
+        let mut last = None;
+        for e in list {
+            if have.contains(&e.id) {
+                continue;
+            }
+            let snap = Snapshot {
+                id: e.id.clone(),
+                name: e.name.clone(),
+                note: e.note.clone(),
+                tags: e.tags.clone(),
+                created: e.created,
+                parent: e.parent.clone(),
+                auto: e.auto.clone(),
+                toml: e.toml.clone(),
+                summary: e.summary.clone().and_then(|v| v.try_into().ok()),
+            };
+            if self.write(&snap).is_ok() {
+                added += 1;
+                last = Some(snap.id);
+            }
+        }
+        if !had_head {
+            if let Some(id) = last {
+                let _ = self.set_head(&id);
+            }
+        }
+        added
+    }
+
     pub fn open(dir: impl Into<PathBuf>) -> Store {
         Store { dir: dir.into() }
     }
@@ -496,7 +571,7 @@ pub fn lineage_of(all: &[Snapshot], head: Option<&str>) -> Vec<LineageRow> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     pub fn tmp(tag: &str) -> PathBuf {
@@ -677,5 +752,42 @@ mod tests {
         st.write(&s).unwrap();
         assert!(st.get("a").unwrap().summary.is_none());
         assert_eq!(st.resummarize("a").unwrap().summary, before);
+    }
+}
+
+#[cfg(test)]
+mod embed_tests {
+    use super::*;
+
+    #[test]
+    fn export_then_import_moves_versions_between_stores() {
+        let a = Store::open(tests::tmp("embed-a"));
+        let text = include_str!("../../../examples/class_fighter.toml");
+        let s1 = a.save(text, Some("baseline"), "first").unwrap();
+        let list = a.export_embedded(10);
+        assert_eq!(list.len(), 1);
+        let b = Store::open(tests::tmp("embed-b"));
+        assert_eq!(b.import_embedded(&list), 1);
+        assert_eq!(b.import_embedded(&list), 0);
+        let got = b.list().unwrap();
+        assert_eq!(got[0].name, "baseline");
+        assert_eq!(got[0].id, s1.id);
+        assert_eq!(b.head().as_deref(), Some(s1.id.as_str()));
+        assert!(got[0].summary.is_some());
+    }
+
+    #[test]
+    fn versions_survive_the_project_file() {
+        let a = Store::open(tests::tmp("embed-file-a"));
+        let text = include_str!("../../../examples/class_fighter.toml");
+        a.save(text, Some("baseline"), "first").unwrap();
+        let mut p = acd_core::project::Project::from_toml(text).unwrap();
+        p.snapshots = a.export_embedded(10);
+        let file = toml::to_string_pretty(&p).unwrap();
+        let loaded =
+            acd_core::project::Project::from_toml(&file).expect("file with versions loads");
+        let b = Store::open(tests::tmp("embed-file-b"));
+        assert_eq!(b.import_embedded(&loaded.snapshots), 1);
+        assert_eq!(b.list().unwrap()[0].name, "baseline");
     }
 }
