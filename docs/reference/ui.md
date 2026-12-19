@@ -245,3 +245,7 @@ With no `[configuration]` table the tab offers three starting points: **Start fr
 **New project** never fills in a finished aircraft. It uses the class you pick only to supply typical starting values for what you have not set. Until you set the required inputs (payload mass and design range) the app shows a checklist instead of results. Every other value is marked **default** in the Editor (hover for what it is assumed from); changing it, from the Editor, a sidebar slider or the optimizer, removes the mark. The design report lists the assumed values in its "Assumptions and limitations" section. Templates and examples (**New from an aircraft class**, **Examples** on the start screen) still open complete projects.
 
 The state is saved in the project file as `[draft]` (`class`, `defaults`, `required`; JSON pointers into the project) and disappears from view once nothing is assumed.
+
+## Placeholder warnings
+
+When results depend on placeholder values, the Overview tab shows an orange warning under the project title: an unconventional layout whose factors are partly placeholders (the Layout tab lists the sources), or a payload-range study with a placeholder tank capacity. The same notes appear on the Buildup tab. Replace the placeholders with your own data before relying on the result.

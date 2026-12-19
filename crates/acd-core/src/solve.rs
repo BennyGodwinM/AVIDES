@@ -456,6 +456,18 @@ fn solve_core(p: &Project, method: Method) -> Solution {
     });
 
     let mut notes = Vec::new();
+    if p.layout.kind != crate::layout::LayoutKind::Conventional
+        && p.layout
+            .kind
+            .description()
+            .to_lowercase()
+            .contains("placeholder")
+    {
+        notes.push(format!(
+            "Placeholder values: the {} layout factors are partly placeholders (see the Layout tab for sources). Treat results as a first look, not a validated trade.",
+            p.layout.kind.label().to_lowercase()
+        ));
+    }
     if p.propulsion.is_propeller()
         && p.constraints.iter().any(|c| {
             c.enabled

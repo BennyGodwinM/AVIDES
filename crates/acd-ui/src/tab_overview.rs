@@ -284,6 +284,15 @@ pub fn show(state: &mut State, ui: &mut Ui, ctx: &Ctx) -> Option<TabRequest> {
             ui.set_width(ui.available_width());
             header(ui, ctx, &p);
             ui.add_space(6.0);
+            if let Some(s) = ctx.solution {
+                for n in s
+                    .notes
+                    .iter()
+                    .filter(|n| n.to_lowercase().contains("placeholder"))
+                {
+                    ui.colored_label(p.warn, format!("⚠ {n}"));
+                }
+            }
             match ctx.solution {
                 None => skeleton(ui),
                 Some(s) => goto = dashboard(state, ui, ctx, s, &p),
