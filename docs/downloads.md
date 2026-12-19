@@ -17,7 +17,7 @@ To rebuild the LaTeX source yourself: `sphinx-build -b latex docs docs/_build/la
 
 Download `acd-<version>-windows-x64.msi` from the [releases page](https://github.com/BennyGodwinM/AVIDES/releases) and run it
 (administrator approval is asked once). It installs for all users into `C:\Program Files\AVIDES`, adds a Start menu
-folder and a **desktop shortcut** (both optional on the feature page), plus a taskbar pin, opens `.avides` files on double-click, and
+folder and a **desktop shortcut** (both optional on the feature page), plus a taskbar pin. A wizard-style `-setup.exe` with the same options is attached to every release too, opens `.avides` files on double-click, and
 adds `acd` to the PATH. A newer MSI replaces the installed version; the in-app updater does the same with a
 UAC prompt. The portable zip needs no install and updates itself in place.
 

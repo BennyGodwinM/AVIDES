@@ -104,6 +104,16 @@ jobs:
           if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\AVIDES\AVIDES.lnk")) { throw "missing Start menu shortcut" }
           if (-not (Test-Path "$env:Public\Desktop\AVIDES.lnk")) { throw "missing desktop shortcut" }
           if (-not (Test-Path "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\AVIDES.lnk")) { throw "missing taskbar pin shortcut" }
+          $sh = New-Object -ComObject WScript.Shell
+          foreach ($l in "$env:Public\Desktop\AVIDES.lnk", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\AVIDES\AVIDES.lnk") {
+            $loc = $sh.CreateShortcut($l).IconLocation
+            if ($loc -notmatch 'acd\.ico|acd-ui\.exe') { throw "shortcut $l has no AVIDES icon ($loc)" }
+          }
+          # acd-ui.exe must carry its own icon resource (not the generic app icon).
+          Add-Type -AssemblyName System.Drawing
+          $ico = [System.Drawing.Icon]::ExtractAssociatedIcon("$dir\acd-ui.exe")
+          $bmp = $ico.ToBitmap(); $px = @{}; for ($x=0;$x -lt $bmp.Width;$x+=4){ for($y=0;$y -lt $bmp.Height;$y+=4){ $px[$bmp.GetPixel($x,$y).ToArgb()]=1 } }
+          if ($px.Count -lt 6) { throw "acd-ui.exe icon looks generic ($($px.Count) colours)" }
           # PATH was written to the machine environment; read it back as a fresh terminal would.
           $machine = [Environment]::GetEnvironmentVariable("PATH", "Machine")
           if ($machine -notlike "*AVIDES*") { throw "PATH entry missing" }
@@ -174,12 +184,42 @@ jobs:
           if (Test-Path "$env:Public\Desktop\AVIDES.lnk") { throw "desktop shortcut left behind" }
           if (Test-Path "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\AVIDES.lnk") { throw "taskbar pin shortcut left behind" }
           if ([Environment]::GetEnvironmentVariable("PATH", "Machine") -like "*AVIDES*") { throw "PATH entry left behind" }
+      - name: Build setup .exe installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          ./packaging/windows/build-exe.ps1 -Source dist/acd -Version "${{ steps.ver.outputs.version }}" `
+            -Out "acd-${{ steps.ver.outputs.label }}-windows-x64-setup.exe"
+      - name: Sign setup .exe (skipped without a certificate)
+        shell: pwsh
+        run: ./packaging/windows/sign.ps1 "acd-${{ steps.ver.outputs.label }}-windows-x64-setup.exe"
+      - name: Setup .exe test (silent install with both shortcut tasks, check, uninstall)
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "acd-${{ steps.ver.outputs.label }}-windows-x64-setup.exe").Path
+          $p = Start-Process $exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=desktopicon,taskbarpin,fileassoc,addpath /LOG=setup.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content setup.log -Tail 60; throw "setup failed: $($p.ExitCode)" }
+          $dir = "$env:ProgramFiles\AVIDES"
+          foreach ($f in "acd.exe", "acd-ui.exe", "acd-mdo.exe", "runtime\python.exe", "examples") { if (-not (Test-Path "$dir\$f")) { throw "missing after setup: $f" } }
+          if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\AVIDES\AVIDES.lnk")) { throw "missing Start menu shortcut" }
+          if (-not (Test-Path "$env:Public\Desktop\AVIDES.lnk")) { throw "missing desktop shortcut" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\AVIDES.lnk")) { throw "missing taskbar pin shortcut" }
+          if ([Environment]::GetEnvironmentVariable("PATH", "Machine") -notlike "*AVIDES*") { throw "PATH entry missing" }
+          & "$dir\acd.exe" --version
+          $u = Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
+          if ($u.ExitCode -ne 0) { throw "uninstall failed: $($u.ExitCode)" }
+          Start-Sleep 3
+          if (Test-Path $dir) { throw "install folder left behind" }
+          if (Test-Path "$env:Public\Desktop\AVIDES.lnk") { throw "desktop shortcut left behind" }
+          if (Test-Path "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\AVIDES.lnk") { throw "taskbar pin left behind" }
+          if ([Environment]::GetEnvironmentVariable("PATH", "Machine") -like "*AVIDES*") { throw "PATH entry left behind" }
       - uses: actions/upload-artifact@v4
         with:
           name: acd-windows-x64
           path: |
             acd-*-windows-x64.zip
             acd-*-windows-x64.msi
+            acd-*-windows-x64-setup.exe
           if-no-files-found: error
       - name: Upload install logs on failure
         if: failure()
@@ -283,6 +323,7 @@ jobs:
           files: |
             artifacts/acd-*.zip
             artifacts/acd-*.msi
+            artifacts/acd-*-setup.exe
             artifacts/SHA256SUMS.txt
           generate_release_notes: true
 
@@ -314,6 +355,7 @@ jobs:
           files: |
             artifacts/acd-*.zip
             artifacts/acd-*.msi
+            artifacts/acd-*-setup.exe
             artifacts/acd-*.dmg
             artifacts/SHA256SUMS.txt
           generate_release_notes: true

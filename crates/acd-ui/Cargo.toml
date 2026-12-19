@@ -17,6 +17,9 @@ path = "src/main.rs"
 # Metal/Vulkan renderer for touch platforms (iPad).
 touch = ["eframe/wgpu"]
 
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
 [dependencies]
 acd-core = { path = "../acd-core" }
 acd-report = { path = "../acd-report" }
