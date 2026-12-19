@@ -916,7 +916,8 @@ def fuel_fraction(p: dict, ws) -> dict:
         elif s["type"] in ("combat", "hover"):
             frac = np.exp(-s["sfc"] * s["thrust_ratio"] * s["duration"])
         else:
-            ld = 0.5 / np.sqrt(aero["cd0"] * aero["k1"])
+            # Best L/D of CD = CD0 + K1 CL^2 + K2 CL: 1 / (2 sqrt(CD0 K1) + K2), like the Rust engine.
+            ld = 1.0 / np.maximum(2.0 * np.sqrt(aero["cd0"] * aero["k1"]) + aero["k2"], 1e-3)
             frac = np.exp(-s["endurance"] * s["sfc"] / ld)
         beta = beta * frac
         segs.append({"name": s["name"], "fraction": frac, "l_over_d": ld})
