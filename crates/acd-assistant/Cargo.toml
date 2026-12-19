@@ -1,0 +1,16 @@
+[package]
+name = "acd-assistant"
+description = "Bring-your-own-Claude assistant core: Messages API wire format, streaming, tools, spend limits, retrieval"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# The native HTTP transport (ureq). Off by default; the browser build uses fetch instead.
+http = ["dep:ureq"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ureq = { version = "2", default-features = false, features = ["tls"], optional = true }

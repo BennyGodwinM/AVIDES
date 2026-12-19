@@ -13,6 +13,7 @@ trades
 reports
 versions
 cloud-sync
+assistant
 layout-and-oml
 calibration
 uncertainty
