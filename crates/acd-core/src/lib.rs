@@ -29,6 +29,7 @@ pub mod high_lift;
 pub mod infeasible;
 pub mod ir_signature;
 pub mod layout;
+pub mod modules;
 pub mod learn;
 pub mod library;
 pub mod methods;

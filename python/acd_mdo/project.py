@@ -167,6 +167,7 @@ TOP_LEVEL = {
     "loads",
     "structures",
     "aeroelastics",  # report-only (Rust: acd aeroelastics); ignored here
+    "modules",  # which app modules are shown (UI only); ignored here
     "stability",
     "technology",
     "performance",  # report-only payload-range inputs (Rust: acd run); ignored here
