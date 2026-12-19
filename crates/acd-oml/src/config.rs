@@ -734,6 +734,18 @@ impl Configuration {
                 }),
             });
         }
+        // The automatic layout may repeat a name (two main-gear legs); components need unique names.
+        let mut seen = std::collections::HashSet::new();
+        for c in &mut components {
+            if !seen.insert(c.name.clone()) {
+                let base = c.name.clone();
+                c.name = (2..)
+                    .map(|n| format!("{base} {n}"))
+                    .find(|n| !seen.contains(n))
+                    .unwrap();
+                seen.insert(c.name.clone());
+            }
+        }
         Configuration {
             name: af.name.clone(),
             ground_z: af.ground_z,
@@ -1211,6 +1223,249 @@ pub fn apply(mut d: Design, c: &Configuration) -> Design {
     d
 }
 
+/// Component presets for the builder's Add menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Preset {
+    Wing,
+    Canard,
+    HorizontalTail,
+    VerticalTail,
+    VTail,
+    Fuselage,
+    Nacelle,
+    Pod,
+    Boom,
+    LiftRotor,
+    Propeller,
+    TiltRotor,
+    Gear,
+}
+
+impl Preset {
+    pub const ALL: [Preset; 13] = [
+        Preset::Wing,
+        Preset::Canard,
+        Preset::HorizontalTail,
+        Preset::VerticalTail,
+        Preset::VTail,
+        Preset::Fuselage,
+        Preset::Nacelle,
+        Preset::Pod,
+        Preset::Boom,
+        Preset::LiftRotor,
+        Preset::Propeller,
+        Preset::TiltRotor,
+        Preset::Gear,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            Preset::Wing => "Wing",
+            Preset::Canard => "Canard",
+            Preset::HorizontalTail => "Horizontal tail",
+            Preset::VerticalTail => "Vertical tail",
+            Preset::VTail => "V-tail",
+            Preset::Fuselage => "Fuselage",
+            Preset::Nacelle => "Nacelle",
+            Preset::Pod => "Pod",
+            Preset::Boom => "Boom",
+            Preset::LiftRotor => "Lift rotor",
+            Preset::Propeller => "Propeller",
+            Preset::TiltRotor => "Tilt rotor",
+            Preset::Gear => "Landing gear leg",
+        }
+    }
+}
+
+impl Configuration {
+    /// A new component of kind `p`, sized and placed from what is already in the configuration
+    /// (reference wing area and span, fuselage length) so it appears in a sensible place.
+    pub fn new_component(&self, p: Preset) -> Component {
+        let af = self.to_airframe();
+        let sum = Summary::of(&af);
+        let wing = af
+            .surfaces
+            .iter()
+            .find(|s| Some(&s.name) == sum.reference.as_ref());
+        let (s_ref, b_ref) = if sum.s_ref > 0.0 {
+            (sum.s_ref, sum.b_ref)
+        } else {
+            (14.0, 10.0)
+        };
+        let semi = 0.5 * b_ref;
+        let len = af.fuselage().map(|f| f.length()).unwrap_or(0.9 * b_ref);
+        let (x_wing, z_wing) = wing
+            .map(|w| (w.root_le[0], w.root_le[2]))
+            .unwrap_or((0.3 * len, 0.0));
+        let n_of = |label: &str| {
+            let same = self
+                .components
+                .iter()
+                .filter(|c| c.spec.type_label() == label)
+                .count();
+            if same == 0 {
+                label_title(label)
+            } else {
+                format!("{} {}", label_title(label), same + 1)
+            }
+        };
+        let mk = |name: String, origin: V3, spec: Spec| Component {
+            name,
+            origin,
+            roll_deg: 0.0,
+            pitch_deg: 0.0,
+            visible: true,
+            spec,
+        };
+        match p {
+            Preset::Wing => {
+                let mut w = WingSpec::from_planform(SurfaceRole::Wing, s_ref, 8.0, 0.5, 0.0);
+                w.tc = 0.12;
+                mk(n_of("wing"), [0.3 * len, 0.0, 0.0], Spec::Wing(w))
+            }
+            Preset::Canard => {
+                let mut w =
+                    WingSpec::from_planform(SurfaceRole::Canard, 0.15 * s_ref, 5.0, 0.6, 0.0);
+                w.tc = 0.09;
+                mk(n_of("canard"), [0.12 * len, 0.0, 0.1], Spec::Wing(w))
+            }
+            Preset::HorizontalTail => {
+                let mut w = WingSpec::from_planform(
+                    SurfaceRole::HorizontalTail,
+                    0.2 * s_ref,
+                    4.5,
+                    0.6,
+                    5.0,
+                );
+                w.tc = 0.09;
+                mk(
+                    n_of("horizontal tail"),
+                    [0.88 * len - w.root_chord, 0.0, 0.2],
+                    Spec::Wing(w),
+                )
+            }
+            Preset::VerticalTail => {
+                let h = 0.3 * semi;
+                let w = WingSpec::fin(h, 0.2 * h * 3.0, 0.1 * h * 3.0, 35.0);
+                mk(
+                    n_of("vertical tail"),
+                    [0.88 * len - w.root_chord, 0.0, 0.3],
+                    Spec::Wing(w),
+                )
+            }
+            Preset::VTail => {
+                let mut w =
+                    WingSpec::from_planform(SurfaceRole::VTail, 0.25 * s_ref, 3.0, 0.6, 10.0);
+                w.tc = 0.09;
+                let mut c = mk(
+                    n_of("V-tail"),
+                    [0.88 * len - w.root_chord, 0.0, 0.3],
+                    Spec::Wing(w),
+                );
+                c.roll_deg = 40.0;
+                c
+            }
+            Preset::Fuselage => mk(
+                n_of("fuselage"),
+                [0.0, 0.0, 0.0],
+                Spec::Body(BodySpec::fuselage(0.9 * b_ref, 0.12 * b_ref, 0.13 * b_ref)),
+            ),
+            Preset::Nacelle => mk(
+                n_of("nacelle"),
+                [x_wing - 0.5, 0.3 * semi, z_wing - 0.2],
+                Spec::Body(BodySpec::nacelle(0.28 * len, 0.07 * len)),
+            ),
+            Preset::Pod => {
+                let mut b = BodySpec::nacelle(0.25 * len, 0.06 * len);
+                b.role = BodyRole::Pod;
+                mk(
+                    n_of("pod"),
+                    [x_wing, 0.55 * semi, z_wing - 0.3],
+                    Spec::Body(b),
+                )
+            }
+            Preset::Boom => {
+                let mut b = BodySpec::nacelle(0.7 * len, 0.05 * len);
+                b.role = BodyRole::Boom;
+                b.nose_length = 0.1 * b.length;
+                b.tail_length = 0.2 * b.length;
+                mk(n_of("boom"), [x_wing, 0.5 * semi, z_wing], Spec::Body(b))
+            }
+            Preset::LiftRotor => mk(
+                n_of("lift rotor"),
+                [x_wing + 0.3, 0.55 * semi, z_wing + 0.5],
+                Spec::Rotor(RotorSpec {
+                    kind: RotorKind::Lift,
+                    radius: 0.12 * semi * 2.0,
+                    blades: 3,
+                    axis_hover_deg: 90.0,
+                    axis_cruise_deg: 90.0,
+                    tilt_deg: 0.0,
+                    stowed_in_cruise: false,
+                    symmetric: true,
+                }),
+            ),
+            Preset::Propeller => mk(
+                n_of("propeller"),
+                [-0.05 * len, 0.0, 0.0],
+                Spec::Rotor(RotorSpec {
+                    kind: RotorKind::Propeller,
+                    radius: 0.09 * len,
+                    blades: 3,
+                    axis_hover_deg: 180.0,
+                    axis_cruise_deg: 180.0,
+                    tilt_deg: 0.0,
+                    stowed_in_cruise: false,
+                    symmetric: false,
+                }),
+            ),
+            Preset::TiltRotor => mk(
+                n_of("tilt rotor"),
+                [x_wing - 0.5, semi, z_wing + 0.2],
+                Spec::Rotor(RotorSpec {
+                    kind: RotorKind::Tilting,
+                    radius: 0.2 * semi,
+                    blades: 3,
+                    axis_hover_deg: 90.0,
+                    axis_cruise_deg: 180.0,
+                    tilt_deg: 0.0,
+                    stowed_in_cruise: false,
+                    symmetric: true,
+                }),
+            ),
+            Preset::Gear => mk(
+                n_of("landing gear"),
+                [x_wing + 0.15 * len, 0.1 * b_ref, z_wing - 0.3],
+                Spec::Gear(GearSpec {
+                    wheel_offset: [0.0, 0.0, -0.08 * len],
+                    tire_diameter: 0.05 * len,
+                    tire_width: 0.015 * len,
+                    wheels: 1,
+                    symmetric: true,
+                }),
+            ),
+        }
+    }
+
+    /// A name for a copy of component `i` that no other component uses.
+    pub fn unique_name(&self, base: &str) -> String {
+        if !self.components.iter().any(|c| c.name == base) {
+            return base.to_string();
+        }
+        (2..)
+            .map(|n| format!("{base} {n}"))
+            .find(|n| !self.components.iter().any(|c| &c.name == n))
+            .unwrap()
+    }
+}
+
+fn label_title(l: &str) -> String {
+    let mut c = l.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+        None => String::new(),
+    }
+}
+
 /// A short airfoil designation for a component's root, for labels.
 pub fn airfoil_label(w: &WingSpec) -> String {
     airfoil::designation(w.tc, w.camber, w.camber_pos)
@@ -1463,5 +1718,41 @@ twist_deg = -2.0
         let af = c.to_airframe();
         assert!((af.surfaces[0].semi_span() - 7.7).abs() < 1e-9);
         assert!((af.surfaces[0].sections[1].z - 7.7 * 3.0f64.to_radians().tan()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn every_preset_builds_and_has_a_unique_name() {
+        let mut cfg = starter();
+        for p in Preset::ALL {
+            let mut c = cfg.new_component(p);
+            c.name = cfg.unique_name(&c.name);
+            cfg.components.push(c);
+        }
+        let names: std::collections::HashSet<_> =
+            cfg.components.iter().map(|c| c.name.clone()).collect();
+        assert_eq!(names.len(), cfg.components.len());
+        assert!(
+            cfg.validate().iter().all(|i| !i.error),
+            "{:?}",
+            cfg.validate()
+        );
+        let af = cfg.to_airframe();
+        assert!(af.rotors.len() >= 5);
+        let parts = crate::mesh::airframe_parts(&af, true, true);
+        assert!(parts
+            .iter()
+            .all(|p| p.mesh.v.iter().all(|v| v.iter().all(|c| c.is_finite()))));
+    }
+
+    /// Prints the starter as a `[configuration]` table (used to write the example project).
+    #[test]
+    #[ignore]
+    fn print_starter_table() {
+        let v = toml::Value::Table(
+            [("configuration".to_string(), starter().to_value().unwrap())]
+                .into_iter()
+                .collect(),
+        );
+        println!("{}", toml::to_string_pretty(&v).unwrap());
     }
 }
