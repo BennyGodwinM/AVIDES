@@ -607,9 +607,10 @@ fn plot_card(
                             .collect();
                         let conv = |x: f64, y: f64| [tr(x * kx, lx), tr(y * ky, ly)];
                         if *band {
+                            let t = f.band_t(0.95);
                             let mut poly: Vec<[f64; 2]> =
-                                xs.iter().map(|x| conv(*x, f.band(*x, 0.95).0)).collect();
-                            poly.extend(xs.iter().rev().map(|x| conv(*x, f.band(*x, 0.95).1)));
+                                xs.iter().map(|x| conv(*x, f.band_with(*x, t).0)).collect();
+                            poly.extend(xs.iter().rev().map(|x| conv(*x, f.band_with(*x, t).1)));
                             pu.polygon(
                                 Polygon::new(format!("95% band, {fname}"), PlotPoints::from(poly))
                                     .fill_color(fcol.gamma_multiply(0.12))

@@ -11,6 +11,7 @@ mod palette;
 mod plat;
 mod prefs;
 mod settings_ui;
+mod sig;
 mod start;
 mod study_ui;
 mod surface3d;

@@ -97,7 +97,7 @@ impl Default for State {
 /// Hash of everything that influences the computation.
 fn signature(p: &Project, objs: &[Metric], weights: &[f64], divisions: usize) -> u64 {
     let mut h = DefaultHasher::new();
-    toml::to_string(p).unwrap_or_default().hash(&mut h);
+    crate::sig::project_hash(p).hash(&mut h);
     for o in objs {
         o.label().hash(&mut h);
     }

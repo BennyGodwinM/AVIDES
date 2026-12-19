@@ -122,9 +122,7 @@ const METRICS: [&str; 5] = [
 fn project_sig(p: &Project) -> u64 {
     let mut q = p.clone();
     q.uncertainty = None;
-    let mut h = DefaultHasher::new();
-    toml::to_string(&q).unwrap_or_default().hash(&mut h);
-    h.finish()
+    crate::sig::project_hash(&q)
 }
 
 fn run_sig(psig: u64, spec: &UncertaintySpec, point: Option<(f64, f64)>, sobol: bool) -> u64 {

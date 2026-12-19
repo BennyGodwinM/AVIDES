@@ -219,8 +219,18 @@ impl Fit {
 
     /// Two-sided prediction interval (new observation) at x for confidence `level` (e.g. 0.95).
     pub fn band(&self, x: f64, level: f64) -> (f64, f64) {
+        self.band_with(x, self.band_t(level))
+    }
+
+    /// Student-t quantile used by [`Fit::band`]; it depends only on `n` and `level`, so callers
+    /// drawing many points compute it once and use [`Fit::band_with`].
+    pub fn band_t(&self, level: f64) -> f64 {
+        t_quantile(0.5 + 0.5 * level, (self.n - 2) as f64)
+    }
+
+    /// [`Fit::band`] with a precomputed quantile from [`Fit::band_t`].
+    pub fn band_with(&self, x: f64, t: f64) -> (f64, f64) {
         let u = self.u(x);
-        let t = t_quantile(0.5 + 0.5 * level, (self.n - 2) as f64);
         let se =
             self.sigma * (1.0 + 1.0 / self.n as f64 + (u - self.u_mean).powi(2) / self.suu).sqrt();
         let v = self.intercept + self.slope * u;
@@ -259,6 +269,26 @@ pub fn quantile(sorted: &[f64], q: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn band_with_matches_band() {
+        let f = Fit::new(&AX, &AY, false, false).unwrap();
+        let t = f.band_t(0.95);
+        assert_eq!(f.band(9.5, 0.95), f.band_with(9.5, t));
+    }
+
+    /// Run with `--ignored --nocapture`: cost of one quantile (the per-point cost before).
+    #[test]
+    #[ignore]
+    fn quantile_cost() {
+        let f = Fit::new(&AX, &AY, false, false).unwrap();
+        let t0 = std::time::Instant::now();
+        let mut s = 0.0;
+        for i in 0..160 {
+            s += f.band_t(0.90 + 0.0001 * i as f64);
+        }
+        println!("160 quantiles: {:?} (sum {s})", t0.elapsed());
+    }
 
     const AX: [f64; 11] = [10., 8., 13., 9., 11., 14., 6., 4., 12., 7., 5.];
     const AY: [f64; 11] = [
