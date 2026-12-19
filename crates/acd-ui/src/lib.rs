@@ -622,10 +622,12 @@ impl App {
         let m = match text {
             Err(e) => Err(format!("cannot read {}: {e}", path.display())),
             Ok(t) if acd_oml::import::cpacs_model::is_cpacs_file(&path.to_string_lossy(), &t) => {
-                acd_oml::import::cpacs_model::import_text(&path.to_string_lossy(), &t)
+                acd_oml::import::cpacs_model::import_text_with_airframe(&path.to_string_lossy(), &t)
             }
             // read from disk so AVL AFILE / BFILE files next to the model are found
-            Ok(_) => acd_tools::import::import_file(&path).map_err(|e| e.to_string()),
+            Ok(_) => acd_tools::import::import_file(&path)
+                .map(|m| (m, None))
+                .map_err(|e| e.to_string()),
         };
         self.finish_import(m);
     }
@@ -655,19 +657,25 @@ impl App {
     /// Import a model picked in the browser (name and bytes).
     #[cfg(target_arch = "wasm32")]
     fn import_model_bytes(&mut self, name: &str, bytes: &[u8]) {
-        let m = acd_oml::import::cpacs_model::import_text(name, &String::from_utf8_lossy(bytes));
+        let m = acd_oml::import::cpacs_model::import_text_with_airframe(
+            name,
+            &String::from_utf8_lossy(bytes),
+        );
         self.finish_import(m);
     }
 
-    fn finish_import(&mut self, m: Result<acd_tools::import::ImportedModel, String>) {
-        let m = match m {
+    fn finish_import(
+        &mut self,
+        m: Result<(acd_tools::import::ImportedModel, Option<acd_oml::Airframe>), String>,
+    ) {
+        let (m, exact) = match m {
             Ok(m) => m,
             Err(e) => {
                 self.status = format!("Could not import model: {e}");
                 return;
             }
         };
-        match imported_project(&m) {
+        match imported_project(&m, exact.as_ref()) {
             Ok((p, in_builder)) => {
                 let note = if m.experimental {
                     " (experimental importer: check the geometry)"
@@ -3522,10 +3530,17 @@ fn app_icon() -> egui::IconData {
 
 /// The starter project of an imported model. The imported surfaces and bodies also become editable
 /// components in the Configuration builder; the flag says whether any geometry was found.
-fn imported_project(m: &acd_tools::import::ImportedModel) -> Result<(Project, bool), String> {
+/// `exact` is the airframe a CPACS file carries; the other formats are rebuilt from the model.
+fn imported_project(
+    m: &acd_tools::import::ImportedModel,
+    exact: Option<&acd_oml::Airframe>,
+) -> Result<(Project, bool), String> {
     let mut p =
         Project::from_toml(&acd_tools::import::to_project_toml(m)).map_err(|e| e.to_string())?;
-    let (af, _) = acd_oml::import::model::airframe(m);
+    let af = match exact {
+        Some(af) => af.clone(),
+        None => acd_oml::import::model::airframe(m).0,
+    };
     let found = !(af.surfaces.is_empty() && af.bodies.is_empty());
     if found {
         p.configuration = acd_oml::config::Configuration::from_airframe(&af)
@@ -3544,7 +3559,7 @@ mod start_tests {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../acd-tools/tests/data/plane.vsp3");
         let m = acd_tools::import::import_file(&path).unwrap();
-        let (p, found) = imported_project(&m).unwrap();
+        let (p, found) = imported_project(&m, None).unwrap();
         assert!(found);
         let cfg = acd_oml::config::Configuration::from_project(&p)
             .unwrap()
@@ -3557,6 +3572,25 @@ mod start_tests {
         // The table survives a save and reload.
         let again = Project::from_toml(&toml::to_string(&p).unwrap()).unwrap();
         assert_eq!(again.configuration, p.configuration);
+    }
+
+    #[test]
+    fn a_cpacs_file_lands_in_the_builder() {
+        let p = Project::from_toml(include_str!("../../../examples/fighter.toml")).unwrap();
+        let sol = acd_core::solve(&p);
+        let inp = acd_oml::OmlInputs::from_solution(&p, &sol, acd_oml::Overrides::default())
+            .expect("feasible");
+        let d = acd_oml::design(&inp);
+        let xml = acd_oml::export::cpacs::cpacs(&d.airframe, "2026-01-01T00:00:00Z");
+        let (m, exact) =
+            acd_oml::import::cpacs_model::import_text_with_airframe("fighter.cpacs", &xml).unwrap();
+        let (proj, found) = imported_project(&m, exact.as_ref()).unwrap();
+        assert!(found, "CPACS geometry must reach the builder");
+        let cfg = acd_oml::config::Configuration::from_project(&proj)
+            .unwrap()
+            .expect("configuration table");
+        assert_eq!(cfg.to_airframe().surfaces.len(), d.airframe.surfaces.len());
+        assert!(cfg.validate().iter().all(|i| !i.error));
     }
 
     #[test]

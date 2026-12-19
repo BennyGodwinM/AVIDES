@@ -209,3 +209,38 @@ fn import_with_mass_items_sizes_to_that_takeoff_mass() {
         close(sized, w0, 0.02, file);
     }
 }
+
+#[test]
+fn a_cpacs_file_becomes_builder_components_with_the_same_geometry() {
+    use acd_oml::config::Configuration;
+    for f in FILES {
+        let d = run(f);
+        let xml = cpacs::cpacs(&d.airframe, "2026-01-01T00:00:00Z");
+        let (m, exact) =
+            acd_oml::import::cpacs_model::import_text_with_airframe("model.cpacs", &xml).unwrap();
+        let af = exact.unwrap_or_else(|| panic!("{f}: no exact airframe"));
+        assert!(
+            m.surfaces.is_empty(),
+            "the model keeps only the reference wing summary"
+        );
+        let cfg = Configuration::from_airframe(&af);
+        let errs: Vec<_> = cfg.validate().into_iter().filter(|i| i.error).collect();
+        assert!(errs.is_empty(), "{f}: {errs:?}");
+        let built = cfg.to_airframe();
+        assert_eq!(built.surfaces.len(), af.surfaces.len(), "{f}");
+        assert_eq!(built.bodies.len(), af.bodies.len(), "{f}");
+        for (a, b) in af.surfaces.iter().zip(built.surfaces.iter()) {
+            close(a.area(), b.area(), 1e-6, &format!("{f} {}", a.name));
+        }
+        // Mass items the file carries stay in the configuration.
+        assert_eq!(cfg.masses.len(), af.masses.len(), "{f}");
+    }
+}
+
+#[test]
+fn other_formats_have_no_separate_airframe() {
+    let text = include_str!("../../acd-tools/tests/data/trainer.avl");
+    let (_, exact) =
+        acd_oml::import::cpacs_model::import_text_with_airframe("trainer.avl", text).unwrap();
+    assert!(exact.is_none());
+}
