@@ -1021,7 +1021,6 @@ fn configuration(c: &Cx) -> Section {
         );
     }
     sec.table("Configuration trade: same requirements, every arrangement", &c.hd(&["Arrangement", "$W_0$ ({M})", "$W_e$ ({M})", "$W_f$ ({M})", "W/S ({WS})", "Loading", "W0 vs selected"]), al, "Each arrangement re-solved with the project's requirements and mission; this is the quantitative basis for the selection.");
-    sec.hook("3-view, OML station layout and inboard profile from the OML design module; rotorcraft and tilt-rotor arrangements from the rotorcraft module.");
     sec
 }
 
