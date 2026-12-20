@@ -698,6 +698,23 @@ impl Configuration {
                             true,
                         );
                     }
+                    if !b.stations.is_empty() {
+                        if b.stations.len() < 2 {
+                            err(&c.name, "needs at least two stations".into(), true);
+                        } else if b.stations.windows(2).any(|w| !(w[1].x > w[0].x)) {
+                            err(&c.name, "station positions must increase".into(), true);
+                        }
+                        if b.stations
+                            .iter()
+                            .any(|q| !(q.width >= 0.0 && q.height >= 0.0 && q.n >= 1.0))
+                        {
+                            err(
+                                &c.name,
+                                "station width and height must not be negative and the shape exponent at least 1".into(),
+                                true,
+                            );
+                        }
+                    }
                     if b.nose_length + b.tail_length > b.length + 1e-9 && b.stations.is_empty() {
                         err(
                             &c.name,
@@ -2261,6 +2278,18 @@ impl Configuration {
         }
     }
 
+    /// The body's explicit stations (made from its shaping fields when it has none), so a station
+    /// table can edit them. The first station sits at the nose (x = 0).
+    pub fn explicit_stations(b: &BodySpec) -> Vec<BodySection> {
+        let mut st = b.local_stations();
+        if let Some(x0) = st.first().map(|q| q.x) {
+            for q in &mut st {
+                q.x -= x0;
+            }
+        }
+        st
+    }
+
     /// Remove component `i`; components attached to it keep their place in the aircraft.
     pub fn remove_component(&mut self, i: usize) {
         if i >= self.components.len() {
@@ -2608,6 +2637,56 @@ mod tests {
         assert!(xml.contains("clark_y") && xml.contains("sd7037"));
         let back = crate::import::cpacs::airframe(&xml).unwrap();
         assert_eq!(back.surfaces.len(), af.surfaces.len());
+    }
+
+    #[test]
+    fn edited_stations_and_section_shapes_reach_the_analysis() {
+        let mut cfg = starter();
+        let i = cfg
+            .components
+            .iter()
+            .position(|c| matches!(&c.spec, Spec::Body(b) if b.role == BodyRole::Fuselage))
+            .unwrap();
+        let before = Summary::of(&cfg.to_airframe());
+        let vol0 = cfg.to_airframe().fuselage().unwrap().volume();
+        // Turning the shaping into stations changes nothing.
+        let Spec::Body(b) = &mut cfg.components[i].spec else {
+            unreachable!()
+        };
+        b.stations = Configuration::explicit_stations(b);
+        let vol1 = cfg.to_airframe().fuselage().unwrap().volume();
+        assert!(
+            (vol1 - vol0).abs() < 1e-9 * vol0.max(1.0),
+            "{vol0} vs {vol1}"
+        );
+        // Widening the middle station adds volume and wetted area.
+        let Spec::Body(b) = &mut cfg.components[i].spec else {
+            unreachable!()
+        };
+        let mid = b.stations.len() / 2;
+        b.stations[mid].width *= 1.3;
+        let wide = cfg.to_airframe().fuselage().unwrap().volume();
+        assert!(wide > vol1 * 1.01);
+        let after = Summary::of(&cfg.to_airframe());
+        assert!(after.total_wetted > before.total_wetted);
+        // A boxier section holds more volume than the ellipse of the same width and height.
+        let Spec::Body(b) = &mut cfg.components[i].spec else {
+            unreachable!()
+        };
+        for q in &mut b.stations {
+            q.n = 4.0;
+        }
+        let boxy = cfg.to_airframe().fuselage().unwrap().volume();
+        assert!(boxy > wide * 1.05, "{wide} -> {boxy}");
+        // Out-of-order stations are an error that leaves the body out.
+        let Spec::Body(b) = &mut cfg.components[i].spec else {
+            unreachable!()
+        };
+        b.stations[1].x = b.stations[2].x + 1.0;
+        assert!(cfg
+            .validate()
+            .iter()
+            .any(|x| x.error && x.text.contains("increase")));
     }
 
     #[test]

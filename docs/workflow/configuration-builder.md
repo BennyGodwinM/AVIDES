@@ -82,6 +82,10 @@ Pick a parent under **Attached to** in the Properties column. The position then 
 
 Wings and rotors also take a **Yaw** about the vertical axis (`yaw_deg`), which adds to the parent's. A yawed wing is turned as a whole about its root leading edge, which is how an oblique wing is drawn; it appears in the views, the 3D mesh, the STEP/STL/CPACS/OpenVSP exports and the area and volume figures. The vortex-lattice analysis (neutral point, derivatives) cannot model it yet and leaves the surface out with a note. Bodies and gear legs do not yaw.
 
+## Bodies: shaping, stations and cross-sections
+
+A body (fuselage, nacelle, boom, pod) is parametric by default: length, width, height, nose and tail shaping and a **Section shape**. The shape is the superellipse exponent `n` of the cross-section (`|y/a|^n + |z/b|^n = 1`): 1 is a diamond, 2 an ellipse, 4 a rounded box, 8 nearly a box; the menu next to it names these. Press **Edit stations** to turn the shaping into a table of cross-sections, one row per station with its position from the nose, width, height, centre height `z` and shape exponent. Change a number, **+** inserts a station halfway to the next, **−** deletes one (two stay), and **Set all…** gives every station the same shape. Positions must increase; a table that does not is an error and the body is left out until fixed. **Back to parametric** replaces the table by the shaping fields again. The area, volume, wetted area, area-rule distribution, drag buildup and the views all follow the stations.
+
 ## Airfoils
 
 A wing's section is a NACA 4-digit shape from its thickness and camber until you give it an airfoil. Type a NACA
@@ -94,7 +98,7 @@ stored as `airfoil = { name = "...", coords = "<the .dat text>" }` (or just `nam
 
 The **Library** menu next to the airfoil field fills in one of ten bundled coordinate sets from the UIUC Airfoil
 Coordinates Database (Clark Y, Eppler 387, SD7037, S1223, MH 32, NACA 64A010, RAE 2822, GOE 795, Wortmann FX 63-137,
-NASA NLF(1)-1015); the name is stored, and typing one of these names in the field works too. Each segment of a wing
+NASA NLF(1)-1015), credited to the UIUC Airfoil Coordinates Database and listed in `THIRD_PARTY_NOTICES.md`; the name is stored, and typing one of these names in the field works too. Each segment of a wing
 can have its own **Tip airfoil**: stations without one blend between the nearest stations that have, so a wing can run
 from a thick root section through a mid-span section to a thin tip. The CPACS export writes the real section
 coordinates and the report's airfoil plot draws them.
