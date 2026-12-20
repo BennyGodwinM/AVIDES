@@ -518,6 +518,7 @@ impl App {
         // only supplies typical starting values, marked "default"). Opening or creating a project
         // replaces it; "Continue to the app" lands on the checklist for the missing inputs.
         if show_start
+            && start::launch_enabled()
             && std::env::var_os("ACD_UI_PROJECT").is_none()
             && std::env::var_os("ACD_UI_START").is_none()
             && status.text.starts_with("Example project loaded")
