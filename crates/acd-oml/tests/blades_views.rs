@@ -10,7 +10,10 @@ fn read(rel: &str) -> String {
 
 /// The tilt rotor with pivots comes from rotorcraft data; the other files use plain layout rules.
 fn run(file: &str) -> Design {
-    let p = Project::from_toml(&read(&format!("examples/{file}"))).unwrap();
+    let mut p = Project::from_toml(&read(&format!("examples/{file}"))).unwrap();
+    // These tests are about the automatic layout (and the rotorcraft data given below), not the
+    // example's seeded [configuration].
+    p.configuration = None;
     let sol = acd_core::solve::solve(&p);
     let mut ov = Overrides::default();
     if file == "layout_vtol_tiltrotor.toml" {

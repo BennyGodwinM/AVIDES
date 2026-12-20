@@ -350,6 +350,14 @@ pub struct RotorSpec {
     /// Mirrored about y = 0.
     #[serde(default)]
     pub symmetric: bool,
+    /// Tilt pivot of a tilting rotor, as an offset from the hub (m); with `tilt_axis` and the range
+    /// it keeps the conversion-corridor markers and checks of the automatic layout.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pivot_offset: Option<V3>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tilt_axis: Option<V3>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tilt_range_deg: Option<[f64; 2]>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -737,9 +745,11 @@ impl Configuration {
                         axis_hover: v(r.axis_hover_deg + c.pitch_deg),
                         axis_cruise: v(r.axis_cruise_deg + c.pitch_deg),
                         tilt_deg: r.tilt_deg,
-                        pivot: None,
-                        tilt_axis: None,
-                        tilt_range_deg: None,
+                        pivot: r
+                            .pivot_offset
+                            .map(|o| [hub[0] + o[0], hub[1] + o[1], hub[2] + o[2]]),
+                        tilt_axis: r.tilt_axis,
+                        tilt_range_deg: r.tilt_range_deg,
                         stowed_in_cruise: r.stowed_in_cruise,
                     };
                     af.rotors.push(mk(c.name.clone(), c.origin));
@@ -867,6 +877,9 @@ impl Configuration {
                     tilt_deg: r.tilt_deg,
                     stowed_in_cruise: r.stowed_in_cruise,
                     symmetric: false,
+                    pivot_offset: None,
+                    tilt_axis: None,
+                    tilt_range_deg: None,
                 }),
             });
         }
@@ -1242,8 +1255,22 @@ pub fn vlm_surfaces(af: &Airframe) -> (Vec<acd_vlm::Surface>, Vec<String>) {
     (out, skipped)
 }
 
+/// Fuselage pitching-moment slope `Cm_alpha` (per radian, positive is destabilizing) from Munk's
+/// slender-body moment, the same estimate the automatic layout uses: `2 k21 Vol / (S c)`.
+fn fuselage_cm_alpha(af: &Airframe, s_ref: f64, mac: f64) -> f64 {
+    let Some(fus) = af.fuselage() else {
+        return 0.0;
+    };
+    let vol = fus.volume();
+    let len = fus.length();
+    let fineness = len / (4.0 * vol / (std::f64::consts::PI * len)).sqrt().max(1e-6);
+    let k21 = (1.0 - 1.0 / fineness.max(2.0)).max(0.5);
+    2.0 * k21 * vol / (s_ref * mac).max(1e-9)
+}
+
 /// Neutral point (x, m) and static margin (fraction of the reference MAC) about `x_cg` from the
-/// vortex-lattice solver. `None` when the configuration has no reference wing or the solver fails.
+/// vortex-lattice solver for the lifting surfaces, moved forward by the fuselage's destabilizing
+/// Munk moment. `None` when the configuration has no reference wing or the solver fails.
 pub fn neutral_point(af: &Airframe, x_cg: f64) -> Option<(f64, f64)> {
     let sum = Summary::of(af);
     if sum.s_ref <= 0.0 {
@@ -1257,13 +1284,16 @@ pub fn neutral_point(af: &Airframe, x_cg: f64) -> Option<(f64, f64)> {
         bref: sum.b_ref,
         xref: [x_cg, 0.0, 0.0],
     };
-    acd_vlm::stability(&surfs, &cond)
-        .ok()
-        .map(|s| (s.x_np, s.static_margin))
+    acd_vlm::stability(&surfs, &cond).ok().map(|s| {
+        let x_np = s.x_np
+            - fuselage_cm_alpha(af, sum.s_ref, sum.mac_ref) * sum.mac_ref / s.cl_alpha.max(1e-9);
+        (x_np, (x_np - x_cg) / sum.mac_ref.max(1e-9))
+    })
 }
 
 /// Lift slope, pitch stiffness (per radian, about `x_cg`) and, when the solver can, the sideslip
-/// derivatives `Cn_beta` and `Cl_beta` (per radian). Lifting surfaces only: no fuselage effect.
+/// derivatives `Cn_beta` and `Cl_beta` (per radian). Lifting surfaces plus the fuselage's pitching
+/// moment (Munk); the sideslip derivatives have no fuselage effect.
 pub fn derivatives(af: &Airframe, x_cg: f64) -> Option<(f64, f64, Option<f64>, Option<f64>)> {
     let sum = Summary::of(af);
     if sum.s_ref <= 0.0 {
@@ -1281,7 +1311,7 @@ pub fn derivatives(af: &Airframe, x_cg: f64) -> Option<(f64, f64, Option<f64>, O
     let lat = acd_vlm::lateral(&surfs, &cond).ok();
     Some((
         st.cl_alpha,
-        st.cm_alpha,
+        st.cm_alpha + fuselage_cm_alpha(af, sum.s_ref, sum.mac_ref),
         lat.as_ref().map(|l| l.cn_beta),
         lat.as_ref().map(|l| l.cl_beta),
     ))
@@ -1739,6 +1769,9 @@ impl Configuration {
                     tilt_deg: 0.0,
                     stowed_in_cruise: false,
                     symmetric: true,
+                    pivot_offset: None,
+                    tilt_axis: None,
+                    tilt_range_deg: None,
                 }),
             ),
             Preset::Propeller => mk(
@@ -1753,6 +1786,9 @@ impl Configuration {
                     tilt_deg: 0.0,
                     stowed_in_cruise: false,
                     symmetric: false,
+                    pivot_offset: None,
+                    tilt_axis: None,
+                    tilt_range_deg: None,
                 }),
             ),
             Preset::TiltRotor => mk(
@@ -1767,6 +1803,9 @@ impl Configuration {
                     tilt_deg: 0.0,
                     stowed_in_cruise: false,
                     symmetric: true,
+                    pivot_offset: None,
+                    tilt_axis: None,
+                    tilt_range_deg: None,
                 }),
             ),
             Preset::Gear => mk(

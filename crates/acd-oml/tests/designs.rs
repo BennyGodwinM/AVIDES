@@ -3,7 +3,9 @@ use acd_oml::*;
 
 fn run(file: &str) -> Design {
     let path = format!("{}/../../examples/{}", env!("CARGO_MANIFEST_DIR"), file);
-    let p = Project::from_toml(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut p = Project::from_toml(&std::fs::read_to_string(path).unwrap()).unwrap();
+    // The automatic layout: the examples also carry a seeded [configuration] (see below).
+    p.configuration = None;
     let sol = acd_core::solve::solve(&p);
     let inp = OmlInputs::from_solution(&p, &sol, Overrides::default()).expect("feasible");
     design(&inp)
@@ -199,6 +201,7 @@ fn three_surface_cruciform_and_parasol_build() {
     use acd_oml::inputs::{TailKind, WingPos};
     let mut p =
         acd_core::Project::from_toml(include_str!("../../../examples/class_light.toml")).unwrap();
+    p.configuration = None;
     p.layout.kind = acd_core::layout::LayoutKind::ThreeSurface;
     let mut t = toml::value::Table::new();
     t.insert("tail".into(), toml::Value::String("cruciform".into()));
