@@ -304,15 +304,7 @@ pub fn geo_script(m: &AircraftModel, cfd: &CfdOptions) -> String {
     let _ = writeln!(s, "Physical Surface(\"symmetry\") = {{sym[]}};");
     let _ = writeln!(s, "Physical Surface(\"farfield\") = {{far[]}};");
     let _ = writeln!(s, "Physical Volume(\"fluid\") = {{3}};");
-    // A thin builder wing has a sharper leading edge than the NACA 00xx trapezoid, so its cells
-    // shrink in proportion to its thickness ratio (12 % and thicker keep the standard size, never below 55 %);
-    // the Euler solution is otherwise too coarse at the leading edge and the polar fails its checks.
-    let thin = if m.wing_loft.is_some() {
-        (m.thickness_ratio / 0.12).clamp(0.55, 1.0)
-    } else {
-        1.0
-    };
-    let h_wing = mac / cfd.chord_elements as f64 * thin;
+    let h_wing = mac / cfd.chord_elements as f64;
     let _ = writeln!(s, "Field[1] = Distance;");
     let _ = writeln!(s, "Field[1].SurfacesList = {{wing[]}};");
     let _ = writeln!(s, "Field[1].Sampling = 100;");
