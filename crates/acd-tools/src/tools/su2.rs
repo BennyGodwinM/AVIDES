@@ -248,10 +248,10 @@ pub fn geo_script(m: &AircraftModel, cfd: &CfdOptions) -> String {
     let _ = writeln!(
         s,
         "wing[] = Surface In BoundingBox{{-e, -e, {:.4}, {:.4}, {:.4}, {:.4}}};",
-        -wz,
+        -wz - e_pad(),
         wx1 + e_pad(),
         half + e_pad(),
-        wz
+        wz + e_pad()
     );
     let _ = writeln!(
         s,

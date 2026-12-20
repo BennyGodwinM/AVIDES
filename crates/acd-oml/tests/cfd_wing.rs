@@ -74,3 +74,20 @@ fn gmsh_meshes_the_su2_geometry() {
     let _ = std::fs::remove_dir_all(&dir);
     assert!(ok, "gmsh failed: {txt}");
 }
+
+#[test]
+fn the_wing_box_has_slack_around_the_lofted_surface() {
+    // A spline surface can overshoot its section points by a little; a box that is exactly the
+    // point extent left two wing patches without a boundary marker (SU2 then diverged).
+    let m = model();
+    let (_, _, wz) = m.wing_loft.as_ref().unwrap().bounds();
+    let su = su2::geo_script(&m, &CfdOptions::default());
+    let line = su.lines().find(|l| l.starts_with("wing[] =")).unwrap();
+    let nums: Vec<f64> = line
+        .split(['{', '}', ','])
+        .skip(1)
+        .filter_map(|t| t.trim().parse().ok())
+        .collect();
+    // -e, -e are text; the numbers are zlo, xhi, yhi, zhi.
+    assert!(nums[0] <= -wz - 0.005 && nums[3] >= wz + 0.005, "{line}");
+}
