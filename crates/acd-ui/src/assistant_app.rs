@@ -177,7 +177,7 @@ impl App {
             units: format!("{:?}", self.units),
             project_toml: toml::to_string_pretty(&self.project).unwrap_or_default(),
             solution: solution_digest(self.results.first().map(|r| &r.1)),
-            status: self.status.clone(),
+            status: self.status.text.clone(),
         }
     }
 
@@ -249,7 +249,7 @@ impl App {
     fn set_project_quiet(&mut self, p: Project, msg: String) {
         self.units = p.units;
         self.project = p;
-        self.status = msg;
+        self.say(msg);
         self.dirty = true;
     }
 
