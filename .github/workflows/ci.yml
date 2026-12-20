@@ -96,7 +96,9 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y xvfb libxkbcommon-x11-0 libgl1-mesa-dri libegl1
       - run: cargo build -p acd-ui --locked
       - name: Visit every tab under software GL
-        run: LIBGL_ALWAYS_SOFTWARE=1 ACD_UI_SELFTEST=1 xvfb-run -a -s "-screen 0 1400x850x24" ./target/debug/acd-ui
+        # After the last tab it stays idle for 10 s and counts the passes egui draws: a timer that keeps
+        # repainting shows up here. First measurement was 2 (limit 8 leaves room for runner noise).
+        run: LIBGL_ALWAYS_SOFTWARE=1 ACD_UI_SELFTEST=1 ACD_UI_IDLE_SECS=10 ACD_UI_IDLE_MAX=8 xvfb-run -a -s "-screen 0 1400x850x24" ./target/debug/acd-ui
       - name: Layout at small desktop sizes (no tab may run past the window edge)
         run: |
           pip install --quiet pillow numpy
