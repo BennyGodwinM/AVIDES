@@ -476,6 +476,58 @@ fn left_column(ui: &mut egui::Ui, st: &mut State, action: &mut Option<Action>) {
     });
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Group {
+    /// A real aircraft redesigned from its published requirements (cited benchmark).
+    Real,
+    /// A layout concept with illustrative, uncited numbers.
+    Layout,
+    /// A class or feature demo built on typical values.
+    Demo,
+}
+
+impl Group {
+    fn heading(self) -> (&'static str, &'static str) {
+        match self {
+            Group::Real => (
+                "Real aircraft, from public requirements",
+                "Each is redesigned from published requirements only; sources and how the result compares are in the Benchmarks guide page.",
+            ),
+            Group::Layout => (
+                "Layout concepts (illustrative numbers)",
+                "Show how an unconventional layout is set up. The numbers are illustrative, not from a real aircraft.",
+            ),
+            Group::Demo => (
+                "Class and feature demos (typical values)",
+                "Starting points that show a feature. They use typical class values and are not a design of any real aircraft.",
+            ),
+        }
+    }
+    fn tag(self) -> &'static str {
+        match self {
+            Group::Real => "Real aircraft",
+            Group::Layout => "Illustrative",
+            Group::Demo => "Typical values",
+        }
+    }
+}
+
+fn group_of(e: &(&'static str, String, String)) -> Group {
+    if e.2.starts_with("BENCHMARK") {
+        return Group::Real;
+    }
+    let stem = generated::ALL
+        .iter()
+        .find(|(_, t)| std::ptr::eq(*t, e.0))
+        .map(|(s, _)| *s)
+        .unwrap_or("");
+    if stem.starts_with("layout_") || stem.starts_with("oml_rotorcraft_") {
+        Group::Layout
+    } else {
+        Group::Demo
+    }
+}
+
 fn right_column(ui: &mut egui::Ui, st: &mut State, action: &mut Option<Action>) {
     theme::card(ui, "Guided tutorials", |ui| {
         for (i, t) in tab_learn::TUTORIALS.iter().enumerate() {
@@ -501,18 +553,42 @@ fn right_column(ui: &mut egui::Ui, st: &mut State, action: &mut Option<Action>) 
         ui.add_space(6.0);
         let q = st.filter.trim().to_lowercase();
         let mut shown = 0;
-        for (text, name, blurb) in &st.examples {
-            if !q.is_empty()
-                && !name.to_lowercase().contains(&q)
-                && !blurb.to_lowercase().contains(&q)
-            {
+        for g in [Group::Real, Group::Layout, Group::Demo] {
+            let items: Vec<&(&'static str, String, String)> = st
+                .examples
+                .iter()
+                .filter(|e| group_of(e) == g)
+                .filter(|(_, name, blurb)| {
+                    q.is_empty()
+                        || name.to_lowercase().contains(&q)
+                        || blurb.to_lowercase().contains(&q)
+                })
+                .collect();
+            if items.is_empty() {
                 continue;
             }
-            shown += 1;
-            if row(ui, name, blurb, "").clicked() {
-                *action = Some(Action::Example(text));
+            shown += items.len();
+            let (title, note) = g.heading();
+            let draw = |ui: &mut egui::Ui, action: &mut Option<Action>| {
+                ui.label(RichText::new(note).small().weak());
+                ui.add_space(4.0);
+                for (text, name, blurb) in &items {
+                    if row(ui, name, blurb, g.tag()).clicked() {
+                        *action = Some(Action::Example(text));
+                    }
+                    ui.add_space(3.0);
+                }
+            };
+            if g == Group::Real || !q.is_empty() {
+                ui.label(RichText::new(format!("{title} ({})", items.len())).strong());
+                draw(ui, action);
+                ui.add_space(6.0);
+            } else {
+                egui::CollapsingHeader::new(format!("{title} ({})", items.len()))
+                    .id_salt(("start_group", title))
+                    .default_open(false)
+                    .show(ui, |ui| draw(ui, action));
             }
-            ui.add_space(3.0);
         }
         if shown == 0 {
             ui.label(RichText::new("No example matches.").weak().small());
@@ -559,5 +635,13 @@ mod tests {
         let v = bundled_examples();
         assert!(v.len() >= 10, "found {}", v.len());
         assert!(v.iter().all(|e| !e.1.is_empty()));
+    }
+
+    #[test]
+    fn real_aircraft_are_grouped_first_and_layouts_labelled() {
+        let v = bundled_examples();
+        let real = v.iter().filter(|e| group_of(e) == Group::Real).count();
+        assert!(real >= 7, "real aircraft: {real}");
+        assert!(v.iter().any(|e| group_of(e) == Group::Layout));
     }
 }
