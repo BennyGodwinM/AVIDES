@@ -103,6 +103,43 @@ fn profile_xs() -> Vec<f64> {
         .collect()
 }
 
+/// Bundled coordinate files (UIUC Airfoil Coordinates Database, see `assets/airfoils/README.md`):
+/// display name and Selig `.dat` text.
+pub const LIBRARY: &[(&str, &str)] = &[
+    ("Clark Y", include_str!("../assets/airfoils/clarky.dat")),
+    ("Eppler 387", include_str!("../assets/airfoils/e387.dat")),
+    ("SD7037", include_str!("../assets/airfoils/sd7037.dat")),
+    ("S1223", include_str!("../assets/airfoils/s1223.dat")),
+    ("MH 32", include_str!("../assets/airfoils/mh32.dat")),
+    (
+        "NACA 64A010",
+        include_str!("../assets/airfoils/naca64a010.dat"),
+    ),
+    ("RAE 2822", include_str!("../assets/airfoils/rae2822.dat")),
+    ("GOE 795", include_str!("../assets/airfoils/goe795.dat")),
+    (
+        "Wortmann FX 63-137",
+        include_str!("../assets/airfoils/fx63137.dat"),
+    ),
+    (
+        "NASA NLF(1)-1015",
+        include_str!("../assets/airfoils/nlf1015.dat"),
+    ),
+];
+
+fn norm(s: &str) -> String {
+    s.chars()
+        .filter(|c| c.is_alphanumeric())
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
+/// Text of a bundled airfoil by name (case, spaces and dashes ignored), if there is one.
+pub fn library_text(name: &str) -> Option<&'static str> {
+    let k = norm(name);
+    LIBRARY.iter().find(|(n, _)| norm(n) == k).map(|(_, t)| *t)
+}
+
 /// A section shape that is not the generated NACA 4-digit one: any NACA 4- or 5-digit airfoil or
 /// the coordinates of a real airfoil file, stored as the upper and lower ordinates (chord units)
 /// on one fixed set of stations so that two profiles can be blended point by point.

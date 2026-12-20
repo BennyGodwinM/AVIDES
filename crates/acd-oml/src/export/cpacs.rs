@@ -183,11 +183,39 @@ pub fn cpacs(a: &Airframe, timestamp: &str) -> String {
 
     // Airfoils: one NACA 4-digit per distinct (thickness, camber, camber position).
     let mut airfoils: BTreeMap<(i64, i64, i64), (String, [f64; 3])> = BTreeMap::new();
+    // Real airfoils (library, file or NACA 5-digit): one entry per distinct shape.
+    let mut real: Vec<(String, airfoil::Profile)> = Vec::new();
     let mut wing_ids = Vec::new();
     for s in &a.surfaces {
         let uid = ids.make(&s.name);
         let mut sec_af = Vec::new();
-        for sec in &s.sections {
+        for (si, sec) in s.sections.iter().enumerate() {
+            if s.profiles.len() == s.sections.len() {
+                let p = &s.profiles[si];
+                let at = match real.iter().position(|(_, q)| q == p) {
+                    Some(i) => i,
+                    None => {
+                        let slug: String = p
+                            .name
+                            .chars()
+                            .map(|c| {
+                                if c.is_alphanumeric() {
+                                    c.to_ascii_lowercase()
+                                } else {
+                                    '_'
+                                }
+                            })
+                            .collect();
+                        real.push((
+                            format!("airfoil_{:04}_{slug}", airfoils.len() + real.len() + 1),
+                            p.clone(),
+                        ));
+                        real.len() - 1
+                    }
+                };
+                sec_af.push(real[at].0.clone());
+                continue;
+            }
             let k = (key(sec.tc), key(sec.camber), key(sec.camber_pos));
             let n = airfoils.len();
             let e = airfoils.entry(k).or_insert_with(|| {
@@ -206,6 +234,9 @@ pub fn cpacs(a: &Airframe, timestamp: &str) -> String {
     }
     // uIDs of the airfoils must not collide with other uIDs: reserve them.
     for (uid, _) in airfoils.values() {
+        ids.make(uid);
+    }
+    for (uid, _) in &real {
         ids.make(uid);
     }
     let mut profiles: BTreeMap<i64, (String, f64)> = BTreeMap::new();
@@ -270,6 +301,23 @@ pub fn cpacs(a: &Airframe, timestamp: &str) -> String {
             ),
         );
         let pts = airfoil::outline(*t, *m, *p, AIRFOIL_POINTS);
+        x.open("pointList");
+        x.vector("x", &pts.iter().map(|q| q[0]).collect::<Vec<_>>());
+        x.vector("y", &vec![0.0; pts.len()]);
+        x.vector("z", &pts.iter().map(|q| q[1]).collect::<Vec<_>>());
+        x.close("pointList");
+        x.close("wingAirfoil");
+    }
+    for (uid, p) in &real {
+        x.ind();
+        let _ = writeln!(x.s, "<wingAirfoil uID=\"{uid}\">");
+        x.depth += 1;
+        x.text("name", &p.name);
+        x.text(
+            "description",
+            &format!("Section coordinates, t/c {}", num(p.thickness())),
+        );
+        let pts = p.outline(AIRFOIL_POINTS);
         x.open("pointList");
         x.vector("x", &pts.iter().map(|q| q[0]).collect::<Vec<_>>());
         x.vector("y", &vec![0.0; pts.len()]);
