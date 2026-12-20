@@ -68,6 +68,14 @@ wing fuel volume from your wing, checks the gear as you placed it, and moves the
 items (below). The area rule and the fuselage tank still come from the automatic layout and are marked as such in
 the report notes.
 
+## Undo, redo, copy and paste
+
+Every edit in the builder can be undone: **Undo** and **Redo** under the component list, or Ctrl+Z and Ctrl+Shift+Z
+(Ctrl+Y); on a Mac use Cmd. Edits that follow each other within about half a second (dragging a value, typing) count as one
+step, and the history keeps the last 200. **Copy** and **Paste** (Ctrl+C, Ctrl+V) copy the selected component with all its
+settings and paste it as a new one with a unique name; Ctrl+D duplicates and Delete removes the selected component. The shortcuts
+work when no text box has the keyboard. Loading, importing or syncing a different project starts a new history.
+
 ## Airfoils
 
 A wing's section is a NACA 4-digit shape from its thickness and camber until you give it an airfoil. Type a NACA
