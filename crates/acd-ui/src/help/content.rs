@@ -2620,7 +2620,7 @@ pub const TOPICS: &[Topic] = &[
         summary: "The parts the airframe is built from: wings, tails, bodies, rotors and gear.",
         effect: "Each row is one component. Add opens the preset menu; a new part is sized and placed from the parts already there (a tail near the aft end of the fuselage, a nacelle under the wing). The tick shows or hides a part without deleting it. Duplicate copies the selected part with a new name; Up and Down change the order, which only affects the list. Click a part in the list, or click it in the 3D view, to edit it. A red ! beside a part is an input error and the part is left out of the build; a yellow ? is a warning.",
         pitfalls: "Names must be unique because the analysis tables and the 3D picking use them. Hidden parts do not count in any area, volume or drag number.",
-        related: &["builder.properties", "builder.view"],
+        related: &["builder.properties", "builder.view", "builder.history"],
         ..E
     },
     Topic {
@@ -2630,6 +2630,15 @@ pub const TOPICS: &[Topic] = &[
         effect: "Position is the root leading edge of a wing, the nose of a body, the hub of a rotor, or the strut attachment of a gear leg, in the aircraft axes: x aft from the nose, y to starboard, z up. Roll cants a wing about the x axis (90 stands it up as a fin, a V-tail uses about 40); incidence is the wing's pitch. Wings take a root chord and airfoil plus any number of segments; bodies take length, section size and nose and tail shaping; rotors take radius, blades and the hover and cruise thrust axes. Lengths follow the unit system chosen at the top of the app.",
         pitfalls: "Yaw is not modelled. A body built from the automatic layout keeps its stations until you press Convert to parametric, which replaces them with a simpler shape.",
         related: &["builder.segments", "builder.components"],
+        ..E
+    },
+    Topic {
+        key: "builder.history",
+        title: "Undo, redo, copy and paste",
+        summary: "Step back through your edits, and copy components with all their settings.",
+        effect: "Undo and Redo (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y; Cmd on a Mac) step through the last 200 edits of the configuration; quick successive edits such as dragging a value are one step. Copy and Paste (Ctrl+C, Ctrl+V) duplicate the selected component under a new name, Ctrl+D duplicates it in place and Delete removes it. The shortcuts act when no text box has the keyboard.",
+        pitfalls: "The history belongs to the builder: it is cleared when a different project is loaded, imported or synced, and it does not cover changes made in other tabs (for example Use in the sizing). Ctrl+V needs something on the system clipboard to reach the app; Copy puts the component's name there, and the Paste button always works.",
+        related: &["builder.components"],
         ..E
     },
     Topic {
