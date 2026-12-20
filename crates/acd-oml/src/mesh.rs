@@ -184,6 +184,144 @@ fn half_surface(s: &Surface, mirror: bool, n_chord: usize, n_span: usize) -> Mes
     m
 }
 
+fn poly_area(p: &[[f64; 2]]) -> f64 {
+    let n = p.len();
+    0.5 * (0..n)
+        .map(|i| {
+            let (a, b) = (p[i], p[(i + 1) % n]);
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum::<f64>()
+        .abs()
+}
+
+/// Span stations of a surface between `y0` and its tip: `per_seg` steps in every segment (so the
+/// kinks of the piecewise-linear planform are hit), as (y, weight) midpoint-rule pairs.
+fn span_steps(s: &Surface, y0: f64, per_seg: usize) -> Vec<(f64, f64)> {
+    let mut out = vec![];
+    for w in s.sections.windows(2) {
+        let (a, b) = (w[0].y.max(y0), w[1].y);
+        if b <= a {
+            continue;
+        }
+        for i in 0..per_seg {
+            let h = (b - a) / per_seg as f64;
+            out.push((a + (i as f64 + 0.5) * h, h));
+        }
+    }
+    out
+}
+
+/// Cross-section area normal to the span at station `y` (m2): the area of the airfoil outline
+/// (real profile or NACA shape) scaled by the local chord.
+pub fn section_area(s: &Surface, y: f64) -> f64 {
+    let c = s.chord_at(y);
+    c * c * poly_area(&s.outline_at(y, 48))
+}
+
+/// Area of the airfoil outline between chord fractions `x0` and `x1` (chord units), by clipping
+/// the outline polygon.
+fn clipped_area(p: &[[f64; 2]], x0: f64, x1: f64) -> f64 {
+    let clip = |pts: Vec<[f64; 2]>, keep: &dyn Fn(f64) -> bool, edge: f64| -> Vec<[f64; 2]> {
+        let n = pts.len();
+        let mut out = vec![];
+        for i in 0..n {
+            let (a, b) = (pts[i], pts[(i + 1) % n]);
+            let (ka, kb) = (keep(a[0]), keep(b[0]));
+            if ka {
+                out.push(a);
+            }
+            if ka != kb {
+                let t = (edge - a[0]) / (b[0] - a[0]);
+                out.push([edge, a[1] + t * (b[1] - a[1])]);
+            }
+        }
+        out
+    };
+    let q = clip(p.to_vec(), &|x| x >= x0, x0);
+    if q.len() < 3 {
+        return 0.0;
+    }
+    let q = clip(q, &|x| x <= x1, x1);
+    if q.len() < 3 {
+        return 0.0;
+    }
+    poly_area(&q)
+}
+
+/// Wing box volume for fuel (m3, both halves): the part of the real section between the chord
+/// fractions `x0` and `x1`, from span station `y0` to `y1`, times `fill` (sealing, ribs, vents).
+pub fn surface_box_volume(s: &Surface, y0: f64, y1: f64, x0: f64, x1: f64, fill: f64) -> f64 {
+    if y1 <= y0 {
+        return 0.0;
+    }
+    let sides = if s.symmetric { 2.0 } else { 1.0 };
+    let n = 60;
+    let h = (y1 - y0) / n as f64;
+    let v: f64 = (0..n)
+        .map(|i| {
+            let y = y0 + (i as f64 + 0.5) * h;
+            let c = s.chord_at(y);
+            c * c * clipped_area(&s.outline_at(y, 48), x0, x1) * h
+        })
+        .sum();
+    sides * fill * v
+}
+
+/// Volume enclosed by the surface (m3, both halves of a symmetric one): the integral of the
+/// section area over the span. Exact for the sheared, canted and yawed lofts the builder makes.
+pub fn surface_volume(s: &Surface) -> f64 {
+    let sides = if s.symmetric { 2.0 } else { 1.0 };
+    let v: f64 = span_steps(s, 0.0, 12)
+        .into_iter()
+        .map(|(y, h)| section_area(s, y) * h)
+        .sum();
+    v * sides
+}
+
+/// Wetted area (m2) of the surface outside span station `y0` (the fuselage side): the area of
+/// the lofted skin between consecutive sections plus the tip cap, both halves of a symmetric one.
+/// The root of an unmirrored fin or boom attachment is not wetted.
+pub fn surface_wetted(s: &Surface, y0: f64) -> f64 {
+    let sides = if s.symmetric { 2.0 } else { 1.0 };
+    let tri = |a: V3, b: V3, c: V3| {
+        let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let n = [
+            u[1] * w[2] - u[2] * w[1],
+            u[2] * w[0] - u[0] * w[2],
+            u[0] * w[1] - u[1] * w[0],
+        ];
+        0.5 * (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt()
+    };
+    let mut ys: Vec<f64> = vec![];
+    for (y, h) in span_steps(s, y0, 12) {
+        if ys.is_empty() {
+            ys.push(y - 0.5 * h);
+        }
+        ys.push(y + 0.5 * h);
+    }
+    if ys.len() < 2 {
+        return 0.0;
+    }
+    let rows: Vec<Vec<V3>> = ys
+        .iter()
+        .map(|&y| section_row(s, y, false, &s.outline_at(y, 48)))
+        .collect();
+    let mut a = 0.0;
+    for r in rows.windows(2) {
+        let n = r[0].len();
+        for i in 0..n {
+            let j = (i + 1) % n;
+            a += tri(r[0][i], r[0][j], r[1][i]) + tri(r[0][j], r[1][j], r[1][i]);
+        }
+    }
+    // Tip cap.
+    let y_tip = *ys.last().unwrap();
+    let cap = s.chord_at(y_tip).powi(2) * poly_area(&s.outline_at(y_tip, 48));
+    (a + cap) * sides
+}
+
 pub fn surface_mesh(s: &Surface, n_chord: usize, n_span: usize) -> Mesh {
     let mut m = half_surface(s, false, n_chord, n_span);
     if s.symmetric {

@@ -25,9 +25,7 @@
 use crate::airfoil;
 use crate::design::Design;
 use crate::model::*;
-use acd_core::aero_buildup::{
-    wing_wetted_area, AeroBuildupSpec, DragBuildup, DragComponent, Shape,
-};
+use acd_core::aero_buildup::{AeroBuildupSpec, DragBuildup, DragComponent, Shape};
 use serde::{Deserialize, Serialize};
 
 fn yes() -> bool {
@@ -1448,26 +1446,10 @@ impl Summary {
                 }
             }
             exposed *= sides;
-            let a = &s.sections[0];
-            let t = s.sections.last().unwrap();
-            let tc_root = s.interp(cut, |q| q.tc);
-            let taper = t.chord / a.chord.max(1e-9);
-            let tau = t.tc / tc_root.max(1e-9);
-            // Eqs. 7.11 and 7.12 take the exposed planform area of the whole surface.
-            let wet = wing_wetted_area(exposed, tc_root, taper, tau);
-            let vol = {
-                // Thickness integral: 0.68 * tc * c^2 per unit span (NACA 4-digit area 0.685 tc c^2).
-                let mut v = 0.0;
-                for w in s.sections.windows(2) {
-                    let n = 12;
-                    for i in 0..n {
-                        let y = w[0].y + (i as f64 + 0.5) / n as f64 * (w[1].y - w[0].y);
-                        let c = s.chord_at(y);
-                        v += 0.685 * s.interp(y, |q| q.tc) * c * c * (w[1].y - w[0].y) / n as f64;
-                    }
-                }
-                v * sides
-            };
+            // Wetted area and volume from the lofted sections (real airfoils included), not the
+            // Raymer planform estimates (Eqs. 7.11 and 7.12, thickness integral 0.685 tc c^2).
+            let wet = crate::mesh::surface_wetted(s, cut);
+            let vol = crate::mesh::surface_volume(s);
             comps.push(ComponentInfo {
                 name: s.name.clone(),
                 kind: s.role.label(),
@@ -1940,7 +1922,17 @@ pub fn apply(mut d: Design, c: &Configuration) -> Design {
         let half_w = af
             .fuselage()
             .map_or(0.0, |f| 0.5 * f.at(w.root_le[0]).width);
-        let cap = crate::design::wing_tank_volume(w, half_w);
+        // The tank is the real section between 15 and 65 % chord, from the fuselage side to 85 % of
+        // the semi-span, 90 % sealed and 85 % usable (the same rules as the automatic layout, applied
+        // to the drawn airfoil).
+        let cap = crate::mesh::surface_box_volume(
+            w,
+            half_w,
+            0.85 * w.semi_span(),
+            0.15,
+            0.65,
+            0.9 * 0.85,
+        );
         let f = &mut d.report.fuel;
         let v_wing = f.required_m3.min(cap);
         let v_fus = (f.required_m3 - v_wing).max(0.0);
@@ -2687,6 +2679,57 @@ mod tests {
             .validate()
             .iter()
             .any(|x| x.error && x.text.contains("increase")));
+    }
+
+    #[test]
+    fn volume_and_wetted_area_come_from_the_sections() {
+        // A rectangular NACA 0012 wing: area 0.6851 t c^2 per span, Raymer's wetted 2 S (1 + 0.25 t).
+        let c = 1.0;
+        let b = 8.0;
+        let mut w = WingSpec::from_planform(SurfaceRole::Wing, c * b, b / c, 1.0, 0.0);
+        w.tc = 0.12;
+        w.camber = 0.0;
+        let mut cfg = Configuration::default();
+        cfg.components.push(Component {
+            name: "W".into(),
+            origin: [0.0; 3],
+            roll_deg: 0.0,
+            pitch_deg: 0.0,
+            yaw_deg: 0.0,
+            parent: None,
+            visible: true,
+            spec: Spec::Wing(w),
+        });
+        let af = cfg.to_airframe();
+        let sum = Summary::of(&af);
+        let info = &sum.components[0];
+        assert!(
+            (info.volume_m3 - 0.6851 * 0.12 * c * c * b).abs() < 0.02 * 0.0822 * b,
+            "volume {}",
+            info.volume_m3
+        );
+        let raymer = 2.0 * c * b * (1.0 + 0.25 * 0.12);
+        assert!(
+            (info.wetted_m2 - raymer).abs() < 0.04 * raymer,
+            "wetted {} vs {raymer}",
+            info.wetted_m2
+        );
+        // A thicker real section adds volume and wetted area.
+        let Spec::Wing(w) = &mut cfg.components[0].spec else {
+            unreachable!()
+        };
+        w.airfoil = Some(AirfoilSpec::naca("0021"));
+        let thick = Summary::of(&cfg.to_airframe());
+        assert!(thick.components[0].volume_m3 > 1.6 * info.volume_m3);
+        assert!(thick.components[0].wetted_m2 > info.wetted_m2);
+        // Fuel box: 50 % of the chord of a 12 % section holds about 0.46 t c^2 per span.
+        let s = &af.surfaces[0];
+        let v = crate::mesh::surface_box_volume(s, 0.0, s.semi_span(), 0.15, 0.65, 1.0);
+        assert!(
+            (v / (0.12 * b * c * c) - 0.5 * 0.94).abs() < 0.05,
+            "box {}",
+            v / (0.12 * b)
+        );
     }
 
     #[test]

@@ -135,8 +135,11 @@ file and leaves a project that already has one alone.
 
 ## Assumptions
 
-* Exposed wing area removes the part inside the centre-line fuselage at the wing root; wetted areas use
-  Raymer Eqs. 7.11 and 7.12 for surfaces and the integrated section perimeter for bodies.
+* Exposed wing area removes the part inside the centre-line fuselage at the wing root; wetted areas
+  are the area of the lofted skin (the drawn sections, real airfoils included, from the fuselage side to the tip, plus
+  the tip cap) for surfaces and the integrated section perimeter for bodies. Surface volumes are the integral of the
+  section area along the span. Both follow the airfoil you choose; the earlier Raymer estimates (Eqs. 7.11, 7.12 and
+  0.685 t c²) are no longer used in the builder.
 * Interference factors in the drag buildup are typical values (1.0 wing and fuselage, 1.05 tails, 1.3
   nacelles, booms and pylons), not computed. Gear and stores are not added to the drag.
 * The neutral point comes from the bundled vortex-lattice solver on the lifting surfaces, moved
@@ -178,7 +181,7 @@ Without items the automatic layout's masses stay where that layout put them and 
 
 Two more checks now follow your geometry:
 
-* **Fuel volume.** The wing tank capacity is the box between 15 % and 65 % chord, 90 % of the local thickness, from
+* **Fuel volume.** The wing tank capacity is the part of the drawn section between 15 % and 65 % chord, 90 % sealed, from
   the fuselage side to 85 % of the semi-span of your reference wing, 85 % usable (Raymer ch. 10 rule of thumb, the same
   as the automatic layout). Fuel beyond that goes in the fuselage tank, whose capacity still comes from the automatic
   layout; the report says when it does not fit.
