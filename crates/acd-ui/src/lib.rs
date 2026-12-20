@@ -2597,6 +2597,12 @@ impl eframe::App for App {
         if touch::note_input(ctx) {
             theme::apply(ctx, self.dark);
         }
+        // Safety net: whatever swapped egui's style (a system appearance change, a gesture the
+        // platform turns into one), put ours back the same frame instead of flashing the other theme.
+        if ctx.style().visuals.dark_mode != (self.dark && theme::access().scheme.is_dark()) {
+            theme::apply(ctx, self.dark);
+            ctx.request_repaint();
+        }
         self.mdo.tick(ctx);
         self.updater.show(ctx);
         if let Some((t0, n)) = &mut self.fps {

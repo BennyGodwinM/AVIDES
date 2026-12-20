@@ -100,6 +100,12 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
     console.log("theme system", scheme, "header luminance first frame / after tap:", first.toFixed(0), afterTap.toFixed(0));
     if (first > 110) fail(`system ${scheme}: browser app does not start dark (luminance ${first})`);
     if (Math.abs(first - afterTap) > 25) fail(`system ${scheme}: theme changed on first tap (${first} -> ${afterTap})`);
+    // the system appearance changing mid-session (iPadOS does this at dusk) plus a drag must not flip it
+    await page.emulateMedia({ colorScheme: scheme === "light" ? "dark" : "light" }); await page.waitForTimeout(500);
+    await page.touchscreen.tap(700, 900); await page.waitForTimeout(1200);
+    const afterSystem = await lum(page);
+    if (Math.abs(first - afterSystem) > 25) fail(`system ${scheme}: theme changed when the system appearance changed (${first} -> ${afterSystem})`);
+    await page.emulateMedia({ colorScheme: scheme });
     // flip with the sun/moon button, reload, expect the choice to stick
     await page.touchscreen.tap(573, 30); await page.waitForTimeout(1500);
     const flipped = await lum(page);
