@@ -46,6 +46,7 @@ pub mod propulsion_install;
 pub mod qfd;
 pub mod report;
 pub mod requirements;
+pub mod run_info;
 pub mod sizing;
 pub mod solve;
 pub mod stores;

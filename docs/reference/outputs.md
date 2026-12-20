@@ -56,3 +56,7 @@ Flight loads, structures, subsystems, installation, environment and aeroelastics
 
 The **Reports** tab writes the formats you tick (PDF summary, PDF full buildup, Excel workbook, HTML, JSON, CSV) into the output folder you choose.
 The file names are the same as for `acd run --format`; see [Reports](../workflow/reports.md).
+
+## Run manifest
+
+Each full solve carries a `run_info` block: tool name and version, the project file `schema_version`, a SHA-256 of the project as AVIDES saves it (comments and layout of the original file do not count, any changed field does), the constraint method and the unit system. The HTML report prints it under the header so a result can be tied to the exact input and build. Live solves (sliders, sweeps) skip it for speed.

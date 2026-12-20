@@ -54,6 +54,10 @@ pub struct Solution {
     pub design: Option<DesignPoint>,
     /// Assumptions and limitations that apply to this result.
     pub notes: Vec<String>,
+    /// Run manifest (tool version, input hash, method, units). Set by [`solve_with`]; the live
+    /// solves leave it empty because hashing the project would dominate their cost.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_info: Option<crate::run_info::RunInfo>,
     /// Tier 2 component weight buildup when the project has `[component_weights]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component_weights: Option<crate::component_weights::Buildup>,
@@ -167,6 +171,7 @@ pub fn solve_methods(p: &Project, methods: &[Method]) -> Vec<(Method, Solution)>
 pub fn solve_with(p: &Project, method: Method) -> Solution {
     let mut sol = solve_live_with(p, method);
     sol.complete_stability(p);
+    sol.run_info = Some(crate::run_info::RunInfo::for_project(p, method));
     sol
 }
 
@@ -832,6 +837,7 @@ fn solve_core(p: &Project, method: Method) -> Solution {
         depth: None,
         design_checks: Default::default(),
         notes,
+        run_info: None,
         component_weights,
         stability,
         balance,
