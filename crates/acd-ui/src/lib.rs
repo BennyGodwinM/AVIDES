@@ -18,6 +18,7 @@ mod nav;
 mod notation;
 mod palette;
 mod plat;
+mod plotshell;
 mod prefs;
 mod recovery;
 mod settings_ui;
@@ -2814,6 +2815,13 @@ impl eframe::App for App {
         // eframe reports the CPU time of the previous frame; reading it asks for no extra repaint.
         self.meter.push(frame.info().cpu_usage);
         self.nav.observe(self.tab);
+        if let Some(m) = plotshell::poll(ctx) {
+            if m.starts_with("Cannot") {
+                self.fail(m);
+            } else {
+                self.say(m);
+            }
+        }
         if touch::note_input(ctx) {
             theme::apply(ctx, self.dark);
         }
