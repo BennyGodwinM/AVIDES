@@ -31,8 +31,17 @@ fn d_nl() -> usize {
     120
 }
 
+/// Newest project file format this build reads and writes.
+pub const SCHEMA_VERSION: u32 = 1;
+fn current_schema_version() -> u32 {
+    SCHEMA_VERSION
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Project {
+    /// Project file format version. Files without it are version 1; newer than this app is refused.
+    #[serde(default = "current_schema_version")]
+    pub schema_version: u32,
     pub name: String,
     #[serde(default)]
     pub units: UnitSystem,
@@ -346,7 +355,25 @@ impl Project {
     pub fn from_toml(text: &str) -> Result<Project, ProjectError> {
         // Top-level keys are checked by name; sections owned by other crates are allowed.
         if let Ok(toml::Value::Table(t)) = toml::from_str::<toml::Value>(text) {
-            if let Some(k) = t.keys().find(|k| !KNOWN_SECTIONS.contains(&k.as_str())) {
+            if let Some(v) = t.get("schema_version") {
+                match v.as_integer() {
+                    Some(n) if (1..=i64::from(SCHEMA_VERSION)).contains(&n) => {}
+                    Some(n) if n > i64::from(SCHEMA_VERSION) => {
+                        return Err(ProjectError::Invalid(format!(
+                            "this project uses file format version {n}, but this AVIDES reads up to version {SCHEMA_VERSION}; update AVIDES to open it"
+                        )))
+                    }
+                    _ => {
+                        return Err(ProjectError::Invalid(
+                            "`schema_version` must be a whole number of 1 or more".into(),
+                        ))
+                    }
+                }
+            }
+            if let Some(k) = t
+                .keys()
+                .find(|k| *k != "schema_version" && !KNOWN_SECTIONS.contains(&k.as_str()))
+            {
                 return Err(ProjectError::Invalid(format!(
                     "unknown top-level key `{k}` (expected one of: {})",
                     KNOWN_SECTIONS.join(", ")
@@ -595,6 +622,22 @@ impl Project {
 #[cfg(test)]
 mod aero_cfd_tests {
     use super::*;
+
+    #[test]
+    fn schema_version_defaults_round_trips_and_refuses_newer() {
+        let base = include_str!("../../../examples/class_transport.toml");
+        let p = Project::from_toml(base).unwrap();
+        assert_eq!(p.schema_version, SCHEMA_VERSION);
+        let saved = toml::to_string_pretty(&p).unwrap();
+        assert!(saved.starts_with("schema_version = 1"));
+        let again = Project::from_toml(&saved).unwrap();
+        assert_eq!(toml::to_string_pretty(&again).unwrap(), saved);
+        let newer = format!("schema_version = 99\n{base}");
+        let e = Project::from_toml(&newer).unwrap_err().to_string();
+        assert!(e.contains("version 99"), "{e}");
+        let bad = format!("schema_version = 0\n{base}");
+        assert!(Project::from_toml(&bad).is_err());
+    }
 
     #[test]
     fn cfd_polar_replaces_cd0_and_k1() {

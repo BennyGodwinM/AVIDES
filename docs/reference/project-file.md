@@ -2,7 +2,9 @@
 
 A project is a [TOML](https://toml.io) file. Save it with the **`.avides`** extension: the installer registers it with its own icon and double-clicking one opens it in the app (the Mac and iPad apps declare the same type). The content is plain TOML, so `.toml` files still open everywhere, and the command line accepts any extension. Every dimensional quantity may be a **number in SI**
 or a **string with a unit** (`"5000 ft"`, `"250 kt"`, `"100 psf"`); see [Units](units.md).
-`acd` **ignores keys it does not know**, so a misspelled optional key silently falls back to its default: check spelling against this page when a number seems to have no effect.
+An unknown **top-level** key is an error that lists the accepted names. Inside a table, `acd` ignores keys it does not know in some sections, so a misspelled optional key may silently fall back to its default: check spelling against this page when a number seems to have no effect.
+
+Saving is deterministic: opening and saving a project twice gives byte-identical files (checked in CI over every bundled example).
 
 The bundled projects (`examples\fighter.toml`, `turboprop_trainer.toml`, `tactical_airlifter.toml`,
 `male_uav.toml`) are complete, commented templates.
@@ -11,6 +13,7 @@ The bundled projects (`examples\fighter.toml`, `turboprop_trainer.toml`, `tactic
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
+| `schema_version` | whole number | `1` | Project file format version, written first on save. A file without it is read as version 1. A file with a newer version than your AVIDES reads is refused with a message asking you to update. |
 | `name` | string | required | Shown in reports and the app |
 | `units` | `"si"` or `"imperial"` | `"si"` | Display units |
 | `objective` | `"takeoff_weight"`, `"empty_weight"`, `"fuel_weight"` | `"takeoff_weight"` | What the Rust solver minimizes. (`acd-mdo` has more; see `[mdo]`.) |
