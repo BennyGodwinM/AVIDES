@@ -1,0 +1,1 @@
+Electric powertrain default battery is now 143 Wh/kg at pack level (the certified Velis Electro pack) instead of 250, which Raymer's Table 20.1 gives only at cell level; new `battery_eol_fraction` (default 1.0, 0.8 for an aged pack) scales the usable energy (PH-PWR-01). Projects that relied on the old default now size a heavier battery.

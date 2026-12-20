@@ -68,8 +68,16 @@ const J_PER_WH: f64 = 3600.0;
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct PowertrainInputs {
-    /// Battery pack specific energy, Wh/kg. PLACEHOLDER (Raymer Table 20.1: Li-ion 100 to 265).
+    /// Battery pack specific energy, Wh/kg, at pack level (cells plus casing, mounting and
+    /// management). Default 143: the certified Pipistrel Velis Electro pack, 20 kWh in 140 kg
+    /// (`acd-validation/tests/velis_electro.rs`). Raymer Table 20.1 lists cell-level values (Li-ion
+    /// 100 to 265) and calls them "on the high side" (Sec. 20.10, 6th ed.); Solar Impulse 2 reached
+    /// 243 at pack level (154 kWh in 633 kg). Enter your own figure for a specific pack.
     pub battery_specific_energy: f64,
+    /// End-of-life capacity fraction applied on top of the usable fraction (1.0 = new pack). No
+    /// library source gives a figure, so the default is 1.0; use 0.8 to size for an aged pack, the
+    /// usual end-of-life definition (not from the book library).
+    pub battery_eol_fraction: f64,
     /// Usable fraction of the pack energy (depth of discharge). PLACEHOLDER.
     pub battery_usable_fraction: f64,
     /// Battery pack specific power, W/kg. PLACEHOLDER.
@@ -108,7 +116,8 @@ pub struct PowertrainInputs {
 impl Default for PowertrainInputs {
     fn default() -> Self {
         PowertrainInputs {
-            battery_specific_energy: 250.0,
+            battery_specific_energy: 143.0,
+            battery_eol_fraction: 1.0,
             battery_usable_fraction: 0.90,
             battery_specific_power: 1500.0,
             motor_specific_power: 5.0,
@@ -153,6 +162,7 @@ impl PowertrainInputs {
                 "battery_usable_fraction",
                 Some(self.battery_usable_fraction),
             ),
+            ("battery_eol_fraction", Some(self.battery_eol_fraction)),
             ("inverter_efficiency", Some(self.inverter_efficiency)),
             ("motor_efficiency", Some(self.motor_efficiency)),
             ("gearbox_efficiency", Some(self.gearbox_efficiency)),
@@ -568,7 +578,7 @@ fn masses(
     // Inverter carries the electrical power of the motor.
     let inv_w = motor_w / (inp.motor_efficiency * inp.gearbox_efficiency);
     let loss_kw = inv_w * (1.0 - inp.inverter_efficiency * inp.motor_efficiency) / 1000.0;
-    let e_mass = r * f.battery_wh / (esb * inp.battery_usable_fraction);
+    let e_mass = r * f.battery_wh / (esb * inp.battery_usable_fraction * inp.battery_eol_fraction);
     let p_mass = batt_peak_w / inp.battery_specific_power;
     let battery = if f.battery_wh > 0.0 || batt_peak_w > 0.0 {
         e_mass.max(p_mass)
@@ -712,7 +722,10 @@ fn drop_in(ctx: &PowertrainContext, inp: &PowertrainInputs) -> Option<DropIn> {
         })
         .sum();
     let bf = battery / w0;
-    let e_use = inp.battery_specific_energy * inp.battery_usable_fraction * J_PER_WH;
+    let e_use = inp.battery_specific_energy
+        * inp.battery_usable_fraction
+        * inp.battery_eol_fraction
+        * J_PER_WH;
     let ep = eta_prop(inp, ctx, v);
     // Raymer Eq. 20.4 in SI: R = E_sb eta_b2s eta_p (L/D) (m_b / m) / g.
     let range_m = if bf > 0.0 {
@@ -1029,7 +1042,12 @@ mod tests {
             segments: &seg,
             baseline: &base,
         };
-        let r = analyse(&PowertrainInputs::default(), &ctx).unwrap();
+        // This toy mission only closes with a cell-level 250 Wh/kg pack (the default is 143).
+        let inputs = PowertrainInputs {
+            battery_specific_energy: 250.0,
+            ..PowertrainInputs::default()
+        };
+        let r = analyse(&inputs, &ctx).unwrap();
         let e = &r.cases[0];
         assert!(e.converged && e.w0_kg > 0.0);
         // Electric aircraft is heavier than the fuel design (batteries hold far less energy).
@@ -1053,7 +1071,7 @@ mod tests {
         // More battery share means less fuel.
         let more = PowertrainInputs {
             battery_energy_fraction: 0.6,
-            ..PowertrainInputs::default()
+            ..inputs.clone()
         };
         let r2 = analyse(&more, &ctx).unwrap();
         assert!(r2.cases[2].fuel_kg < p.fuel_kg);

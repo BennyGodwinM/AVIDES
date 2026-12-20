@@ -246,7 +246,7 @@ Electric and hybrid powertrain sizing over the primary mission, report only (CLI
 
 | Key | Meaning |
 |---|---|
-| `battery_specific_energy`, `battery_usable_fraction`, `battery_specific_power` | 250 Wh/kg, 0.90, 1500 W/kg |
+| `battery_specific_energy`, `battery_usable_fraction`, `battery_eol_fraction`, `battery_specific_power` | 143 Wh/kg at pack level (the Velis Electro pack, 20 kWh in 140 kg; Raymer's Table 20.1 values are cell-level and "on the high side"), 0.90, 1.0 (0.8 sizes for an end-of-life pack), 1500 W/kg |
 | `motor_specific_power`, `inverter_specific_power`, `generator_specific_power` | 5, 10 and 5 kW/kg |
 | `cooling_mass_per_kw` | kg per kW of machine loss at peak power (0.10) |
 | `inverter_efficiency`, `motor_efficiency`, `gearbox_efficiency`, `generator_efficiency` | 0.98, 0.95, 0.98, 0.93 |
