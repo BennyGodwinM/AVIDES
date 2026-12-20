@@ -438,10 +438,17 @@ fn left_column(ui: &mut egui::Ui, st: &mut State, action: &mut Option<Action>) {
             }
         });
         ui.add_space(8.0);
-        ui.label(RichText::new("New from an aircraft class").small().weak());
+        ui.label(
+            RichText::new("New from an aircraft class (typical starting values)")
+                .small()
+                .weak(),
+        );
         ui.horizontal_wrapped(|ui| {
             for &c in acd_core::library::classes() {
-                if controls::button(ui, c.label(), Kind::Ghost).clicked() {
+                if controls::button(ui, c.label(), Kind::Ghost)
+                    .on_hover_text("Typical starting values for this class, marked \"default\" until you set them. Not a design of any real aircraft.")
+                    .clicked()
+                {
                     *action = Some(Action::NewClass(c));
                 }
             }

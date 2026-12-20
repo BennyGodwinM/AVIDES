@@ -95,7 +95,7 @@ fn installation_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             if absent(
                 ui,
                 "Inlet pressure recovery, ram, bleed, power-extraction and nozzle losses, installed thrust against uninstalled thrust at each flight condition, rubber-engine scaling and inlet sizing (Raymer ch. 10, Mattingly).",
-                "Load example [installation] values",
+                "Load example installation values",
                 "Example values: the two-engine table of examples/engine_catalog_transport.toml; everything else uses defaults.",
             ) {
                 *action = Some(Action::AddInstallation(Box::new(starter_installation())));

@@ -325,6 +325,12 @@ fn presets_row(st: &mut State, ui: &mut egui::Ui, p: &theme::Pal) {
         }
     });
     ui.add_space(4.0);
+    let note = match st.preset {
+        Some(3) => "Published V-22 data, hover calibrated (see the preset's source notes).",
+        Some(_) => "Example values, not a real aircraft: replace them with your own rotor, engine and mass data.",
+        None => "Your own vertical-lift project.",
+    };
+    ui.label(RichText::new(note).small().weak());
 }
 
 /// Label above a full-width slider. Returns true when edited.

@@ -137,7 +137,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | External tool: FLOWUnsteady rotor-on-wing script (`acd tools run flowunsteady --deck-only`) | {bdg-warning}`template only` Julia script skeleton; runs to completion in the weekly CI smoke (Linux), results not read back or validated yet; see [External tools](../external-tools/index.md) |
 | External tool: RCAIDE conceptual-design mission cross-check (`acd tools run rcaide`) | {bdg-info}`partial` optional `pip install RCAIDE_LEADS` (AGPL-3.0, separate program); one jet run; see [External tools](../external-tools/index.md) |
 | External tool: QBlade (GPL) | {bdg-warning}`detect only` separate program, never run |
-| Start screen (new, open, recent, examples, tutorials) and New project wizard | {bdg-success}`available` see [UI reference](../reference/ui.md) |
+| Start screen (new, open, recent, examples grouped as real aircraft, layout concepts and typical-value demos, tutorials) and New project wizard | {bdg-success}`available` see [UI reference](../reference/ui.md) |
 | Modules per aircraft (only the tools that apply are shown; saved as `[modules]`) | {bdg-success}`available` |
 | Stage rail (six-stage design pipeline) and Next-step bar | {bdg-success}`available` Settings can bring back the flat tab bar |
 | Settings and Preferences window (Ctrl+,) | {bdg-success}`available` desktop and web |

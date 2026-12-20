@@ -159,6 +159,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, c: &Ctx) {
         }
     }
     let p = theme::pal(c.egui);
+    ui.label(RichText::new("Example propeller (a 2-blade light-single design with typical values, not a real product): edit the text below or load your own.").small().weak());
     ui.horizontal_wrapped(|ui| {
         if ui.add_enabled(!state.running, egui::Button::new("Design and analyse")).clicked() {
             run(state, c.egui);

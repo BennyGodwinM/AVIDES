@@ -2608,6 +2608,7 @@ impl App {
         st: stages::Stage,
     ) -> Option<(Color32, &'static str, String)> {
         match st {
+            stages::Stage::Size if draft_ui::pending(&self.project) => None,
             stages::Stage::Size => match self.results.first() {
                 Some((_, sol)) if sol.design.is_some() => {
                     Some((p.good, "✓", "A feasible design point exists".into()))
@@ -2652,6 +2653,12 @@ impl App {
                 "Requirements and inputs set? The next step is to see the constraint diagram and the sized aircraft.".into(),
                 "Next: Size",
                 Tab::Overview,
+                false,
+            ),
+            Stage::Size if draft_ui::pending(&self.project) => (
+                "Set the required inputs (payload mass and design range) to size the aircraft.".into(),
+                "Open the Editor",
+                Tab::Editor,
                 false,
             ),
             Stage::Size if feasible == Some(false) => (
