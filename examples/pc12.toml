@@ -1,0 +1,101 @@
+# BENCHMARK: Pilatus PC-12 PRO-class single-engine turboprop, redesigned from public requirements only.
+# Requirements (Pilatus PC-12 PRO "Just the Facts" 2025, pp. 10-11): range 1765 nmi with 4 passengers (820 lb),
+# takeoff 2485 ft over 50 ft, stall 67 KIAS (landing configuration), rate of climb 1920 ft/min, maximum altitude 30000 ft.
+# No published MTOW, empty weight, wing area, power or fuel appears in this file.
+# Technology factors are class defaults (turboprop_trainer / class_patrol style), not tuned to the aircraft.
+# The cruise speed for the range is an assumption (the document gives only maximum cruise 290 KTAS).
+#
+# EXAMPLE copy of crates/acd-validation/benchmarks/pc12.toml (kept in step by hand) so it opens from the start screen.
+# Published figures and their sources, and how far each was checked: docs/about/benchmarks.md and crates/acd-validation/src/benchmark.rs.
+name = "Pilatus PC-12 PRO-class turboprop single"
+units = "imperial"
+objective = "takeoff_weight"
+
+# Roskam Part I Table 2.15, regional turboprop: the nearest row for a pressurized turboprop utility aircraft
+# (the table has no single-engine turboprop row; the piston rows are far lighter).
+[weight_model]
+kind = "roskam"
+class = "regional_turboprop"
+
+[aero]
+cd0 = 0.025
+k1 = 0.065
+cl_max_clean = 1.5
+cl_max_takeoff = 1.9
+cl_max_landing = 2.2
+delta_cd0_takeoff = 0.015
+
+[propulsion]
+kind = "propeller"
+eta = 0.8
+lapse = "pressure_ratio"
+
+[masses]
+payload = "372 kg"          # 4 passengers x (175 + 30) lb, Roskam Part I Table 2.18
+fixed_fraction = 0.30
+wing_mass_per_area = 20.0
+engine_specific = 450.0
+fuel_reserve_factor = 1.08
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff, climb"
+fraction = 0.975
+
+[[mission]]
+type = "cruise"
+name = "Cruise"
+range = "1765 nmi"
+altitude = "25000 ft"
+speed = "250 kt"
+sfc = "0.48 1/h"
+
+[[mission]]
+type = "loiter"
+name = "Reserve loiter"
+endurance = "45 min"
+sfc = "0.35 1/h"
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing, shutdown"
+fraction = 0.985
+
+[[constraints]]
+name = "Takeoff 2485 ft over 50 ft"
+type = "takeoff_roll"
+altitude = "0 ft"
+distance = "2485 ft"
+obstacle_height = "50 ft"
+beta = 1.0
+
+[[constraints]]
+name = "Stall 67 KIAS, landing configuration"
+type = "stall"
+altitude = "0 ft"
+speed = "67 kt"
+configuration = "landing"
+beta = 0.95
+
+[[constraints]]
+name = "Rate of climb 1920 ft/min at sea level"
+type = "climb"
+altitude = "0 ft"
+speed = "120 kt"
+rate = "1920 ft/min"
+beta = 1.0
+cdr = 0.0
+
+[[constraints]]
+name = "Maximum altitude 30000 ft"
+type = "climb"
+altitude = "30000 ft"
+speed = "140 kt"
+rate = "100 ft/min"
+beta = 0.85
+
+[sweep]
+ws_min = "15 psf"
+ws_max = "60 psf"
+n_ws = 400
+n_loading = 100

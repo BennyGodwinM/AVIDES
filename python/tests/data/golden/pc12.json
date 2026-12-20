@@ -1,0 +1,343 @@
+{
+ "source": "pc12.toml",
+ "project": {
+  "aero": {
+   "cd0": 0.025,
+   "cl_max_clean": 1.5,
+   "cl_max_landing": 2.2,
+   "cl_max_takeoff": 1.9,
+   "delta_cd0_takeoff": 0.015,
+   "k1": 0.065,
+   "k2": 0.0
+  },
+  "aero_buildup": null,
+  "aero_cfd": null,
+  "constraints": [
+   {
+    "altitude": 0.0,
+    "beta": 1.0,
+    "cdr": 0.0,
+    "distance": 757.428,
+    "liftoff_speed_factor": 1.2,
+    "mu": 0.04,
+    "name": "Takeoff 2485 ft over 50 ft",
+    "obstacle_height": 15.24,
+    "rotation_time": 3.0,
+    "type": "takeoff_roll"
+   },
+   {
+    "altitude": 0.0,
+    "beta": 0.95,
+    "cdr": 0.0,
+    "configuration": "landing",
+    "name": "Stall 67 KIAS, landing configuration",
+    "speed": 34.46777777777778,
+    "type": "stall"
+   },
+   {
+    "altitude": 0.0,
+    "beta": 1.0,
+    "cdr": 0.0,
+    "mach": null,
+    "name": "Rate of climb 1920 ft/min at sea level",
+    "rate": 9.7536,
+    "speed": 61.733333333333334,
+    "type": "climb"
+   },
+   {
+    "altitude": 9144.0,
+    "beta": 0.85,
+    "cdr": 0.0,
+    "mach": null,
+    "name": "Maximum altitude 30000 ft",
+    "rate": 0.508,
+    "speed": 72.02222222222223,
+    "type": "climb"
+   }
+  ],
+  "layout": {
+   "kind": "conventional",
+   "lift_system": "none"
+  },
+  "masses": {
+   "engine_specific": 450.0,
+   "fixed_fraction": 0.3,
+   "fuel_reserve_factor": 1.08,
+   "payload": 372.0,
+   "wing_mass_per_area": 20.0
+  },
+  "method": "mattingly",
+  "mission": [
+   {
+    "fraction": 0.975,
+    "name": "Start, taxi, takeoff, climb",
+    "type": "fixed"
+   },
+   {
+    "altitude": 7620.0,
+    "mach": null,
+    "name": "Cruise",
+    "range": 3268780.0,
+    "sfc": 0.00013333333333333334,
+    "speed": 128.61111111111111,
+    "type": "cruise"
+   },
+   {
+    "endurance": 2700.0,
+    "name": "Reserve loiter",
+    "propeller": true,
+    "sfc": 9.722222222222222e-05,
+    "type": "loiter"
+   },
+   {
+    "fraction": 0.985,
+    "name": "Descent, landing, shutdown",
+    "type": "fixed"
+   }
+  ],
+  "name": "Pilatus PC-12 PRO-class turboprop single",
+  "objective": "takeoff_weight",
+  "propulsion": {
+   "eta": 0.8,
+   "kind": "propeller",
+   "lapse": "pressure_ratio"
+  },
+  "schema_version": 1,
+  "sweep": {
+   "loading_max": null,
+   "n_loading": 100,
+   "n_ws": 400,
+   "ws_max": 2872.8155388201503,
+   "ws_min": 718.2038847050376
+  },
+  "units": "imperial",
+  "weight_model": {
+   "class": "regional_turboprop",
+   "kind": "roskam"
+  }
+ },
+ "design": {
+  "ws": 1685.1235327259933,
+  "loading": 26.29384391104063,
+  "objective": 3994.791933496563,
+  "w0": 3994.791933496563,
+  "empty": 2262.7281866775243,
+  "fuel": 1360.063746853831,
+  "active": [
+   "Maximum altitude 30000 ft"
+  ]
+ },
+ "constraint_names": [
+  "Takeoff 2485 ft over 50 ft",
+  "Rate of climb 1920 ft/min at sea level",
+  "Maximum altitude 30000 ft"
+ ],
+ "wing_loading_limits": [
+  [
+   "Stall 67 KIAS, landing configuration",
+   1685.1235327259933
+  ]
+ ],
+ "curve": [
+  {
+   "ws": 718.2038847050376,
+   "required": 22.07915703212577,
+   "per_constraint": [
+    5.2127244948217175,
+    19.551161045116537,
+    22.07915703212577
+   ],
+   "objective": null
+  },
+  {
+   "ws": 766.6710349817772,
+   "required": 21.87485676843782,
+   "per_constraint": [
+    5.490581841358169,
+    19.26556647404469,
+    21.87485676843782
+   ],
+   "objective": null
+  },
+  {
+   "ws": 815.1381852585168,
+   "required": 21.761225314124363,
+   "per_constraint": [
+    5.77569912079533,
+    19.026037859922997,
+    21.761225314124363
+   ],
+   "objective": null
+  },
+  {
+   "ws": 863.6053355352565,
+   "required": 21.722997158557302,
+   "per_constraint": [
+    6.068925605854073,
+    18.8248192791845,
+    21.722997158557302
+   ],
+   "objective": null
+  },
+  {
+   "ws": 912.0724858119961,
+   "required": 21.748151602498726,
+   "per_constraint": [
+    6.371094149668564,
+    18.65580339439503,
+    21.748151602498726
+   ],
+   "objective": null
+  },
+  {
+   "ws": 960.5396360887357,
+   "required": 21.827094120559302,
+   "per_constraint": [
+    6.68304816157862,
+    18.514115530386892,
+    21.827094120559302
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1009.0067863654754,
+   "required": 21.95207366079371,
+   "per_constraint": [
+    7.005668628081971,
+    18.39581762259638,
+    21.95207366079371
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1057.473936642215,
+   "required": 22.11676018556791,
+   "per_constraint": [
+    7.339902405507537,
+    18.297693578927927,
+    22.11676018556791
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1105.9410869189546,
+   "required": 22.315933296409973,
+   "per_constraint": [
+    7.686793277449484,
+    18.21709107988017,
+    22.315933296409973
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1154.4082371956943,
+   "required": 22.54524929627506,
+   "per_constraint": [
+    8.047517717354335,
+    18.15180323024347,
+    22.54524929627506
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1202.8753874724339,
+   "required": 22.801064566013753,
+   "per_constraint": [
+    8.42342799624141,
+    18.099978822264706,
+    22.801064566013753
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1251.3425377491735,
+   "required": 23.080299986864137,
+   "per_constraint": [
+    8.816106371751571,
+    18.0600534529997,
+    23.080299986864137
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1299.8096880259131,
+   "required": 23.380335695332597,
+   "per_constraint": [
+    9.227435850443234,
+    18.030696052593836,
+    23.380335695332597
+   ],
+   "objective": 10203.615193547059
+  },
+  {
+   "ws": 1348.2768383026528,
+   "required": 23.69892853785347,
+   "per_constraint": [
+    9.659695909659881,
+    18.010766945603027,
+    23.69892853785347
+   ],
+   "objective": 7634.07666547712
+  },
+  {
+   "ws": 1396.7439885793924,
+   "required": 24.034146711435977,
+   "per_constraint": [
+    10.115696501599963,
+    17.99928464397176,
+    24.034146711435977
+   ],
+   "objective": 6412.7004923814475
+  },
+  {
+   "ws": 1445.211138856132,
+   "required": 24.384317555807925,
+   "per_constraint": [
+    10.59897242434384,
+    17.99539932187103,
+    24.384317555807925
+   ],
+   "objective": 5652.520356848889
+  },
+  {
+   "ws": 1493.6782891328717,
+   "required": 24.747985509860637,
+   "per_constraint": [
+    11.114076458394356,
+    17.998371454696585,
+    24.747985509860637
+   ],
+   "objective": 5123.28383468939
+  },
+  {
+   "ws": 1542.1454394096113,
+   "required": 25.123877996261587,
+   "per_constraint": [
+    11.657795342883823,
+    18.00755448611864,
+    25.123877996261587
+   ],
+   "objective": 4730.424652269547
+  },
+  {
+   "ws": 1590.612589686351,
+   "required": 25.510877543194805,
+   "per_constraint": [
+    12.217923887909143,
+    18.02238066401908,
+    25.510877543194805
+   ],
+   "objective": 4426.2660221461165
+  },
+  {
+   "ws": 1639.0797399630906,
+   "required": 25.907998852217204,
+   "per_constraint": [
+    12.794574557767321,
+    18.042349389393983,
+    25.907998852217204
+   ],
+   "objective": 4183.6491357039
+  }
+ ]
+}
