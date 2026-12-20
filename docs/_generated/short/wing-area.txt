@@ -10,5 +10,5 @@ Lightweight fighter (example): OpenMDAO 3.46.0, SLSQP, status OPTIMAL
   derivatives    max rel. error 7.5e-10 over 8 pairs (ok)
   top drivers    Climb: fraction e=-2.281; Start, taxi, takeoff: fraction e=-2.281; Descent, landing: fraction e=-2.218; Stall 110 kt: speed e=-1.718; propulsion.throttle_ratio e=-1.146
   vs Rust        objective 0.9586% higher (worse) than Rust, W/S differs 14.882%
-  time           214 ms
+  time           229 ms
 engine         OpenMDAO (Python)

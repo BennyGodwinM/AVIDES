@@ -1,4 +1,4 @@
-My trainer  (solved in 46.4 ms on 4 threads)
+My trainer  (solved in 49.0 ms on 4 threads)
   objective      minimum takeoff weight = 5506.3 lb
   W/S            39.7 psf
   T/W            0.451

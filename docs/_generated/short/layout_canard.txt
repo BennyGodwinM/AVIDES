@@ -1,4 +1,4 @@
-Canard fighter (layout example)  (solved in 1.0 ms on 4 threads)
+Canard fighter (layout example)  (solved in 1.1 ms on 4 threads)
   objective      minimum takeoff weight = 9800.3 lb
   W/S            69.9 psf
   T/W            0.897

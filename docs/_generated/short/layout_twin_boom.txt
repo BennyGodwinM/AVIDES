@@ -1,4 +1,4 @@
-Twin-boom fighter (layout example)  (solved in 0.8 ms on 4 threads)
+Twin-boom fighter (layout example)  (solved in 0.9 ms on 4 threads)
   objective      minimum takeoff weight = 10090.6 lb
   W/S            72.0 psf
   T/W            0.894

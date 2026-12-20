@@ -1,4 +1,4 @@
-Fighter with Raymer statistical empty weight (example)  (solved in 49.2 ms on 4 threads)
+Fighter with Raymer statistical empty weight (example)  (solved in 51.0 ms on 4 threads)
   objective      minimum takeoff weight = 21112.1 lb
   W/S            71.3 psf
   T/W            0.883

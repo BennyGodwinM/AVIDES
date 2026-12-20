@@ -11,6 +11,6 @@ Tactical airlifter (example): OpenMDAO 3.46.0, SLSQP, status OPTIMAL
   top drivers    Start, taxi, takeoff: fraction e=-2.607; Climb: fraction e=-2.607; Descent, landing: fraction e=-2.517; masses.payload e=+1.000; layout.fixed_fraction_factor e=+0.845
   multistart     8/8 feasible, 1 distinct optima
   vs Rust        same optimum as the Rust engine (objective within 1e-6)
-  time           3091 ms
+  time           3302 ms
 engine         OpenMDAO (Python)
 wrote mdo.json, mdo_report.html, mdo_constraints.csv, mdo_sensitivities.csv, mdo_pareto.csv, mdo_parametric.csv to docs/_generated/tactical_airlifter/mdo

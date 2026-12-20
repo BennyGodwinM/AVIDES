@@ -8,7 +8,7 @@
   <a href="https://bennygodwinm.github.io/AVIDES/"><img alt="User guide" src="https://img.shields.io/badge/user%20guide-online-2b6cb0"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green"></a>
   <img alt="Rust" src="https://img.shields.io/badge/built%20with-Rust-b7410e">
-  <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Web%20(macOS%20and%20iPad%20in%20v1.1)-555">
+  <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Web%20(macOS%20and%20iPad%20to%20follow)-555">
 </p>
 
 # AVIDES: Air Vehicle Integrated DEsign Synthesis
@@ -31,7 +31,7 @@ one engine, and bundles a Python/OpenMDAO engine for gradient-based optimization
 
 ![Constraint diagram with the minimum-weight design point](docs/images/diagram.png)
 
-> **Status:** v1.0.0 is released (18 December 2026) and covers the Windows app and the browser version. The Mac and iPad apps are in v1.1. See [`CHANGELOG.md`](CHANGELOG.md) for what each release
+> **Status:** v1.1.0 is released (19 December 2026): the Windows app and the browser version, now with the Configuration builder, the new-project wizard and per-aircraft screens (v1.0.0 shipped on 18 December). The Mac and iPad apps follow after hands-on testing in January. See [`CHANGELOG.md`](CHANGELOG.md) for what each release
 > contains and the [roadmap](#roadmap-and-releases) for what is next. Features marked *partly verified* in the
 > user guide are built from the published method but not yet checked against an independent reference.
 >
@@ -58,7 +58,7 @@ one engine, and bundles a Python/OpenMDAO engine for gradient-based optimization
 
 ## Project status and schedule
 
-**v1.0.0 was released on 18 December 2026** (Windows app and browser version; Mac and iPad are in v1.1). The remaining milestones below are the queued work waves and the v1.0.0 release and docs issues. The block below is refreshed every 12 hours from the
+**v1.1.0 was released on 19 December 2026** (Windows app and browser version; v1.0.0 shipped on 18 December; Mac and iPad follow after hands-on testing in January). The remaining milestones below are the queued work waves and the v1.0.0 release and docs issues. The block below is refreshed every 12 hours from the
 GitHub milestones and releases, using the same progress numbers as the Gantt page (v0.6.0 is the average of the build tracks;
 v0.7.0 to v0.9.0 are the queued work waves); the full Gantt chart is on the
 [roadmap page](https://bennygodwinm.github.io/AVIDES/roadmap/).
@@ -67,7 +67,7 @@ Next after the queued waves is the **Industry readiness** milestone (due 30 Apri
 
 <!-- status:start -->
 
-**Latest release:** [v1.0.1](https://github.com/BennyGodwinM/AVIDES/releases/tag/v1.0.1) (2026-12-19) · **Updated:** 2026-12-19 (UTC, refreshed every 12 hours)
+**Latest release:** [v1.1.0](https://github.com/BennyGodwinM/AVIDES/releases/tag/v1.1.0) (2026-12-19) · **Updated:** 2026-12-20 (UTC, refreshed every 12 hours)
 
 | Milestone | Due | Progress | Items |
 |---|---|---|---|

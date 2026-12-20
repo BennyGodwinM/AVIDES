@@ -1,4 +1,4 @@
-Flying-wing strike aircraft (layout example)  (solved in 0.8 ms on 4 threads)
+Flying-wing strike aircraft (layout example)  (solved in 1.0 ms on 4 threads)
   objective      minimum takeoff weight = 8504.3 lb
   W/S            53.1 psf
   T/W            0.833

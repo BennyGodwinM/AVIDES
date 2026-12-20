@@ -6,8 +6,9 @@ Arguments:
   <PROJECT>  Project file (`.toml`); an optional `[oml]` table holds layout overrides
 
 Options:
-      --out <OUT>          Output directory (created if missing)
-      --class <CLASS>      Aircraft class (e.g. jet_fighter, ga_twin, uav_male); overrides `[oml] class`
-      --formats <FORMATS>  Comma-separated model formats to write (default: all available): see FORMATS
-      --guided             Also print a step-by-step walkthrough of every chosen parameter and its source
-  -h, --help               Print help
+      --out <OUT>            Output directory (created if missing)
+      --class <CLASS>        Aircraft class (e.g. jet_fighter, ga_twin, uav_male); overrides `[oml] class`
+      --formats <FORMATS>    Comma-separated model formats to write (default: all available): see FORMATS
+      --guided               Also print a step-by-step walkthrough of every chosen parameter and its source
+      --write-configuration  Append the automatic layout as a `[configuration]` table to the project file (the Configuration builder then opens with it). Does nothing if the file already has one
+  -h, --help                 Print help
