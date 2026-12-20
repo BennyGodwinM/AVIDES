@@ -198,6 +198,14 @@ fn modules_menu(ui: &mut egui::Ui, p: &mut Project, dirty: &mut bool) {
     });
 }
 
+/// Tabs that can be pinned in the side pane: read-only views that make sense beside an editor.
+const PINNABLE: [(Tab, &str); 4] = [
+    (Tab::Diagram, "the Constraint diagram"),
+    (Tab::Overview, "the Overview"),
+    (Tab::Buildup, "the Weight buildup"),
+    (Tab::Surface, "the 3D surface"),
+];
+
 /// Palette entries drawn from the project's own content: parameters, help topics, recent projects
 /// and constraints. Each says what it is, so a hit is never mistaken for a command.
 fn palette_content(
@@ -374,6 +382,8 @@ struct App {
     unsaved_now: bool,
     /// Tabs visited, for Alt+Left / Alt+Right.
     nav: nav::History<Tab>,
+    /// A tab shown in a side pane next to the main one (not saved).
+    pinned: Option<Tab>,
     unsaved_at: f64,
     /// When the recovery copy was last written, and whether one may exist on disk.
     recovery_at: f64,
@@ -573,6 +583,12 @@ impl App {
             guard: None,
             unsaved_now: false,
             nav: nav::History::new(tab),
+            pinned: std::env::var("ACD_UI_PIN").ok().and_then(|v| {
+                PINNABLE
+                    .iter()
+                    .find(|(t, _)| format!("{t:?}").eq_ignore_ascii_case(&v))
+                    .map(|x| x.0)
+            }),
             unsaved_at: f64::NEG_INFINITY,
             recovery_at: 0.0,
             recovery_dirty: false,
@@ -1806,6 +1822,86 @@ impl App {
         }
     }
 
+    /// The pinned side pane. Returns a tab to jump to when the pane's content asks for one.
+    fn pinned_pane(&mut self, ctx: &egui::Context) -> Option<Tab> {
+        let t = self.pinned?;
+        let room =
+            ctx.content_rect().width() >= 1100.0 && !touch::is_touch() && !touch::compact(ctx);
+        if t == self.tab
+            || !room
+            || self.results.is_empty()
+            || self.gallery.is_some()
+            || (draft_ui::pending(&self.project) && self.tab.needs_sizing())
+        {
+            return None;
+        }
+        let p = theme::pal(ctx);
+        let label = PINNABLE
+            .iter()
+            .find(|(x, _)| *x == t)
+            .map_or("Pinned", |x| x.1);
+        let mut jump = None;
+        let mut close = false;
+        egui::SidePanel::right("pinned_pane")
+            .resizable(true)
+            .default_width(480.0)
+            .min_width(280.0)
+            .max_width((ctx.content_rect().width() * 0.6).max(300.0))
+            .frame(
+                egui::Frame::NONE
+                    .fill(p.bg)
+                    .inner_margin(egui::Margin::same(12))
+                    .stroke(Stroke::new(1.0_f32, p.border)),
+            )
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(format!("Pinned: {label}")).strong());
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if controls::button(ui, "Unpin", controls::Kind::Ghost)
+                            .on_hover_text("Close this pane")
+                            .clicked()
+                        {
+                            close = true;
+                        }
+                    });
+                });
+                ui.separator();
+                match t {
+                    Tab::Diagram => self.diagram_tab(ui),
+                    Tab::Buildup => {
+                        tab_diagram::buildup(ui, &self.results, self.units, &mut self.fleet)
+                    }
+                    Tab::Surface => {
+                        let s = &self.results[0].1;
+                        surface3d::show(ui, s, self.units, &mut self.view, &mut self.surface_pick);
+                    }
+                    Tab::Overview => {
+                        let c = Ctx {
+                            project: &self.project,
+                            solution: self.results.first().map(|r| &r.1),
+                            results: &self.results,
+                            units: self.units,
+                            egui: ctx,
+                            solve_ms: self.last_solve_ms,
+                            solving: self.solving,
+                            project_path: (!self.path_text.is_empty())
+                                .then(|| std::path::Path::new(&self.path_text)),
+                        };
+                        jump = tab_overview::show(&mut self.overview, ui, &c).map(|r| match r {
+                            tab_overview::TabRequest::Diagram => Tab::Diagram,
+                            tab_overview::TabRequest::Surface => Tab::Surface,
+                            tab_overview::TabRequest::Buildup => Tab::Buildup,
+                        });
+                    }
+                    _ => {}
+                }
+            });
+        if close {
+            self.pinned = None;
+        }
+        jump
+    }
+
     fn nav_forward(&mut self) {
         if let Some(t) = self.nav.forward() {
             self.tab = t;
@@ -1889,6 +1985,15 @@ impl App {
             }
             A::Back => self.nav_back(),
             A::Forward => self.nav_forward(),
+            A::Pin(i) => {
+                if let Some((t, label)) = PINNABLE.get(i) {
+                    self.pinned = Some(*t);
+                    self.say(format!(
+                        "{label} is pinned at the right. Close it from its header or the command palette."
+                    ));
+                }
+            }
+            A::Unpin => self.pinned = None,
             A::Param(i) => {
                 if let Some(sym) = acd_core::symbols::SYMBOLS.get(i) {
                     self.goto(Tab::Editor, now);
@@ -3188,6 +3293,7 @@ impl eframe::App for App {
         {
             self.inspector_w = inspector::panel(ctx, self.inspector_left, self.inspector_w);
         }
+        let pin_jump = self.pinned_pane(ctx);
         self.persist_layout(ctx);
         if let Some(b) = &mut self.browser {
             let cur = (!self.path_text.is_empty()).then(|| PathBuf::from(&self.path_text));
@@ -3356,7 +3462,7 @@ impl eframe::App for App {
                 }
             }
         });
-        if let Some(t) = jump {
+        if let Some(t) = jump.or(pin_jump) {
             self.goto(t, now);
         }
         if let Some(a) = learn_req {

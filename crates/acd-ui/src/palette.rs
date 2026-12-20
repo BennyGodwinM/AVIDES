@@ -26,6 +26,9 @@ pub enum Action {
     /// Go back / forward through the tabs visited.
     Back,
     Forward,
+    /// Pin a tab in a side pane (index into `PINNABLE`), or close the pane.
+    Pin(usize),
+    Unpin,
     /// Show this symbol's field in the Editor (index into `acd_core::symbols::SYMBOLS`).
     Param(usize),
     /// Open this help topic (index into `help::content::TOPICS`).
@@ -72,6 +75,14 @@ pub fn show(
     for (i, t) in tabs.iter().enumerate() {
         entries.push((format!("Go to {t}"), "Navigate", Action::Goto(i)));
     }
+    for (i, t) in crate::PINNABLE.iter().enumerate() {
+        entries.push((
+            format!("Pin {} beside this tab", t.1),
+            "Layout",
+            Action::Pin(i),
+        ));
+    }
+    entries.push(("Close the pinned side pane".into(), "Layout", Action::Unpin));
     entries.push(("Back to the previous tab".into(), "Navigate", Action::Back));
     entries.push((
         "Forward to the next tab".into(),
