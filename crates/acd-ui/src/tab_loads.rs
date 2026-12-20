@@ -238,7 +238,7 @@ fn empty_state(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             let vc = starter.vc_eas_ms.unwrap_or(0.0);
             let (v, u) = c.units.show(Dim::Speed, vc);
             if ui
-                .add(egui::Button::new(RichText::new("Load example [loads] values").strong()).fill(p.accent.gamma_multiply(0.35)))
+                .add(egui::Button::new(RichText::new("Load example structural loads values").strong()).fill(p.accent.gamma_multiply(0.35)))
                 .on_hover_text("Adds [loads] with the category and a design cruise speed taken from the sized wing loading. You can edit both in the project file.")
                 .clicked()
             {
@@ -540,7 +540,7 @@ fn aeroelastics_card(ui: &mut egui::Ui, c: &Ctx, comp: &Computed, action: &mut O
             ui.add_space(4.0);
             if crate::controls::button(
                 ui,
-                "Load example [aeroelastics] values",
+                "Load example aeroelastics values",
                 crate::controls::Kind::Primary,
             )
             .clicked()

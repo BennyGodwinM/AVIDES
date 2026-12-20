@@ -171,7 +171,7 @@ fn gear_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             if absent(
                 ui,
                 "Static and braking loads on the nose and main gear over the CG range, tire sizes, and the tip-back, tail-strike, overturn and wing-tip clearance angles (Raymer ch. 11, Roskam Part IV).",
-                "Load example [landing_gear] values",
+                "Load example landing gear values",
                 "Example values: the light-aircraft values of examples/landing_gear_light.toml. Most are typical example numbers, not from a real aircraft; replace them with yours.",
             ) {
                 *action = Some(Action::AddLandingGear(Box::new(starter_gear())));
@@ -299,7 +299,7 @@ fn supersonic_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             if absent(
                 ui,
                 "Cross-section area distribution against the ideal Sears-Haack body of the same length and volume, wave drag by Mach number, and an optional redistribution of the body area.",
-                "Load example [supersonic] values",
+                "Load example supersonic values",
                 "Example values: the fighter values of examples/supersonic_fighter.toml. Most are typical example numbers, not from a real aircraft; replace them with yours.",
             ) {
                 *action = Some(Action::AddSupersonic(Box::new(starter_supersonic())));
@@ -488,7 +488,7 @@ fn materials_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             if absent(
                 ui,
                 "Compare candidate materials (metals and composites) on structure mass, takeoff-mass growth and cost against the baseline, using the first-pass wing box and fuselage shell.",
-                "Load example [materials] values",
+                "Load example materials values",
                 "Example values: the light-aircraft values of examples/materials_light.toml. Most are typical example numbers, not from a real aircraft; replace them with yours.",
             ) {
                 *action = Some(Action::AddMaterials(Box::new(starter_materials())));

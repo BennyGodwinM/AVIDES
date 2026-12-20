@@ -360,7 +360,7 @@ fn multimission_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             if crate::study_ui::absent(
                 ui,
                 "Size the same aircraft for several missions (ferry, strike, training sortie) and see which one sets the takeoff weight and by how much the others fall short of it.",
-                "Load example [[alt_mission]] values",
+                "Load example extra missions values",
                 "Example values: the two extra missions of examples/multimission_trainer.toml (ferry and light strike). Payloads and legs are example numbers, not from a real aircraft; replace them with yours.",
             ) {
                 *action = Some(Action::AddMultiMission(starter_multimission()));
@@ -441,7 +441,7 @@ fn family_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             if crate::study_ui::absent(
                 ui,
                 "Stretch or shrink the fuselage, share the wing between variants and see the weight and fuel cost of commonality against a dedicated design for each.",
-                "Load example [family] values",
+                "Load example aircraft family values",
                 "Example values: examples/family_utility.toml (stretch variants with new and shared wing). The stretch, sharing and payload-per-seat numbers are example numbers, not from a real aircraft; replace them with yours.",
             ) {
                 *action = Some(Action::AddFamily(Box::new(starter_family())));

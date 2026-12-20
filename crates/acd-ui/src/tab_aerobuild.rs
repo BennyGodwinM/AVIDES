@@ -34,7 +34,7 @@ pub fn card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             if absent(
                 ui,
                 "Component drag buildup (Raymer ch. 12): skin friction, form factor and interference for each wetted component, plus leakage and miscellaneous drag, giving CD0 and the induced-drag factor K1. When present it replaces the entered cd0 and k1.",
-                "Load example [aero_buildup] values",
+                "Load example drag buildup values",
                 "Example values: the fighter values of examples/aero_buildup_fighter.toml. Most are typical example numbers, not from a real aircraft; replace them with yours, and adding it changes the sizing.",
             ) {
                 *action = Some(Action::AddAeroBuildup(Box::new(starter())));
