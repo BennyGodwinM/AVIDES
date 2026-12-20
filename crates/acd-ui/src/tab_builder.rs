@@ -242,6 +242,40 @@ fn schedule_cdr(
 
 /// The builder's mass items: where the CG comes from. Without any the CG (and the gear and balance
 /// checks) use the automatic layout's masses.
+/// Control power of the hinged controls, from their geometry.
+fn controls_card(st: &State, ui: &mut egui::Ui) {
+    let Some(b) = &st.built else { return };
+    let rows = config::control_rows(&b.af);
+    if rows.is_empty() {
+        return;
+    }
+    theme::card(ui, "Control surfaces", |ui| {
+        for r in &rows {
+            ui.label(
+                RichText::new(format!(
+                    "{} on {} ({}): {:.0} % span, {:.0} % chord, {:.2} m², tau {:.2}",
+                    r.name,
+                    r.surface,
+                    r.kind.label(),
+                    r.span_frac * 100.0,
+                    r.chord_frac * 100.0,
+                    r.area,
+                    r.tau
+                ))
+                .small(),
+            );
+            if let Some((what, v)) = r.effect {
+                ui.label(RichText::new(format!("   {what}: {v:.3}")).small().weak());
+            }
+        }
+        ui.label(
+            RichText::new("Thin-airfoil tau and Helmbold lift slopes: first estimates, no viscous loss or hinge moments.")
+                .small()
+                .weak(),
+        );
+    });
+}
+
 fn masses_card(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> bool {
     let u = ctx.units;
     let (lk, lu) = u.show(Dim::Length, 1.0);
@@ -1027,11 +1061,95 @@ fn wing_editor(
         w.segments.push(s);
         edited = true;
     }
+    edited |= controls_editor(ui, w);
     edited |= swing_editor(ui, w);
     edited
 }
 
 /// The variable-sweep section: pivot after segment N and the named sweep states.
+/// Hinged trailing-edge controls of a wing: name, kind, span range, chord fraction, deflection.
+fn controls_editor(ui: &mut egui::Ui, w: &mut config::WingSpec) -> bool {
+    let mut edited = false;
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Control surfaces").small().weak());
+        help::tip(ui, "builder.controls");
+    });
+    let mut remove: Option<usize> = None;
+    let role = w.role;
+    for (i, k) in w.controls.iter_mut().enumerate() {
+        egui::CollapsingHeader::new(format!("{} ({})", k.name, k.kind.label()))
+            .id_salt(("builder-ctl", i))
+            .default_open(w.segments.len() <= 2)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Name");
+                    edited |=
+                        controls::text_field(ui, &mut k.name, 120.0, controls::FieldState::Normal)
+                            .changed();
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Kind");
+                    egui::ComboBox::from_id_salt(("builder-ctl-kind", i))
+                        .selected_text(k.kind.label())
+                        .show_ui(ui, |ui| {
+                            for kind in ControlKind::ALL {
+                                edited |= ui
+                                    .selectable_value(&mut k.kind, kind, kind.label())
+                                    .changed();
+                            }
+                        });
+                });
+                edited |= row(ui, "Inboard", &mut k.y0, 100.0, "% span", 0.0, 0.98);
+                edited |= row(ui, "Outboard", &mut k.y1, 100.0, "% span", 0.02, 1.0);
+                edited |= row(ui, "Chord", &mut k.chord_frac, 100.0, "% chord", 0.05, 0.6);
+                edited |= row(
+                    ui,
+                    "Deflection",
+                    &mut k.deflection_deg,
+                    1.0,
+                    "deg",
+                    -45.0,
+                    45.0,
+                );
+                if ui.small_button("Remove").clicked() {
+                    remove = Some(i);
+                }
+            });
+    }
+    if let Some(i) = remove {
+        w.controls.remove(i);
+        edited = true;
+    }
+    ui.horizontal_wrapped(|ui| {
+        let presets: &[(ControlKind, &str, f64, f64, f64)] = match role {
+            SurfaceRole::VerticalTail => &[(ControlKind::Rudder, "Rudder", 0.05, 0.95, 0.3)],
+            SurfaceRole::HorizontalTail | SurfaceRole::Canard => {
+                &[(ControlKind::Elevator, "Elevator", 0.05, 0.95, 0.3)]
+            }
+            _ => &[
+                (ControlKind::Aileron, "Aileron", 0.6, 0.95, 0.25),
+                (ControlKind::Flap, "Flap", 0.1, 0.55, 0.25),
+                (ControlKind::Elevon, "Elevon", 0.1, 0.95, 0.25),
+            ],
+        };
+        for (kind, name, y0, y1, cf) in presets {
+            if ui.small_button(format!("Add {}", kind.label())).clicked() {
+                w.controls.push(Control {
+                    name: name.to_string(),
+                    kind: *kind,
+                    y0: *y0,
+                    y1: *y1,
+                    chord_frac: *cf,
+                    deflection_deg: 0.0,
+                });
+                edited = true;
+            }
+        }
+    });
+    edited
+}
+
 /// Root or tip airfoil: a NACA 4- or 5-digit designation typed in, or an airfoil file.
 fn airfoil_row(
     ui: &mut egui::Ui,
@@ -1447,6 +1565,7 @@ fn analysis(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx, out: &mut Output) -> b
     // Mass items and the CG they give.
     ui.add_space(8.0);
     changed |= masses_card(st, ui, ctx);
+    controls_card(st, ui);
     let Some(b) = &st.built else { return changed };
     // Sweep states of a variable-sweep wing, and the schedule in the sizing.
     if b.sweep_rows.len() > 1 {

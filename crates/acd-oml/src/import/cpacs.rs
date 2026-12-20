@@ -368,6 +368,7 @@ fn parse_wing(
         SurfaceRole::Wing
     };
     Ok(Surface {
+        controls: Vec::new(),
         profiles: Vec::new(),
         name,
         role,

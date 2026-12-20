@@ -2642,6 +2642,15 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "builder.controls",
+        title: "Control surfaces",
+        summary: "Hinged trailing-edge ailerons, flaps, elevators, rudders and elevons on a wing.",
+        effect: "Each control has a span range (percent of the semi-span from the root), a chord fraction behind the hinge line and a deflection (trailing edge down positive). It is drawn on the wing in the 3D view, turned about its hinge; an aileron moves the two halves in opposite senses. The Control surfaces card in the Analysis tab gives its area, the thin-airfoil flap effectiveness tau and an effect per radian: roll power Cl for an aileron, the lift increment for a flap, pitch power Cm for an elevator on the horizontal tail and yaw power Cn for a rudder on the fin.",
+        pitfalls: "The wing mesh itself stays whole, so STL and STEP exports and the lattice solver do not see the gaps or the deflection. Estimates use thin-airfoil theory, Helmbold lift slopes and an assumed tail efficiency of 0.9; viscous loss, flap gap and hinge moments are not included. Leading-edge devices are not modelled.",
+        related: &["builder.segments", "builder.properties"],
+        ..E
+    },
+    Topic {
         key: "builder.segments",
         title: "Wing segments",
         summary: "Each segment is one panel with its own span, tip chord, sweep, dihedral and twist.",
@@ -2681,8 +2690,8 @@ pub const TOPICS: &[Topic] = &[
         key: "builder.stability",
         title: "Neutral point and static margin",
         summary: "From a vortex-lattice solution of the lifting surfaces, about a reference CG you choose.",
-        effect: "The neutral point is where the pitching moment stops changing with angle of attack, found by central differences of the bundled vortex-lattice solver on the wings, canards and tails as built. The static margin is the distance from the reference CG to the neutral point as a fraction of the reference mean aerodynamic chord. The reference CG is a fraction of that chord because the builder has no mass model of its own.",
-        pitfalls: "The fuselage is not in the vortex-lattice model, so its destabilising effect is not included; the margin is optimistic for a fat fuselage. Use the Layout / OML tab for the margin with the layout's own CG.",
+        effect: "The neutral point is where the pitching moment stops changing with angle of attack, found by central differences of the bundled vortex-lattice solver on the wings, canards and tails as built, then moved forward by the fuselage's destabilising moment (Munk's slender-body estimate, the same one the automatic layout uses). The static margin is the distance from the reference CG to the neutral point as a fraction of the reference mean aerodynamic chord. The reference CG is a fraction of that chord unless you give mass items, which then set the CG of the Layout / OML report.",
+        pitfalls: "Only the lifting surfaces are in the vortex-lattice model; the fuselage enters through the Munk term alone, so wing-body interference, propeller and inlet effects are left out and the margin can differ a few percent of the chord from the automatic layout's. The lattice has no airfoil camber yet. Use the Layout / OML tab for the margin with the layout's own CG.",
         related: &["builder.drag"],
         ..E
     },

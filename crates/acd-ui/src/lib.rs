@@ -1,3 +1,8 @@
+mod assistant;
+mod assistant_app;
+mod assistant_edit;
+mod assistant_net;
+mod assistant_store;
 mod controls;
 mod draft_ui;
 mod files;
@@ -359,6 +364,10 @@ struct App {
     /// The project as JSON when the draft's assumed values were last compared (see `sync_draft`).
     draft_snapshot: serde_json::Value,
     learn: tab_learn::State,
+    /// The Ask Claude assistant; created when first opened so no key is read at startup.
+    assistant: Option<Box<assistant::State>>,
+    /// `ACD_UI_ASSISTANT_ASK`: open the assistant and send this question once the first solve is done (QA, docs).
+    assistant_ask: Option<String>,
     dark: bool,
     /// No saved or forced theme: track the system light/dark appearance.
     follow_system: bool,
@@ -546,6 +555,8 @@ impl App {
             editor: Default::default(),
             help: Default::default(),
             learn: Default::default(),
+            assistant: None,
+            assistant_ask: std::env::var("ACD_UI_ASSISTANT_ASK").ok(),
             start: start::State::new(show_start),
             draft_snapshot: serde_json::Value::Null,
             wizard: {
@@ -1753,6 +1764,7 @@ impl App {
             A::Accessibility => self.settings.show(settings_ui::Page::Accessibility),
             A::Settings => self.settings.show(settings_ui::Page::General),
             A::Sync => self.sync.open = true,
+            A::AskClaude => self.assistant_open(None),
             A::Airfoil => self.airfoil.open = true,
             A::Gallery => self.gallery = Some(gallery::State::default()),
             A::Scheme(sc) => {
@@ -1975,6 +1987,21 @@ impl App {
                             ui.close();
                         }
                     });
+                    // Next to the Project menu, not among the right-hand buttons, so those keep their positions.
+                    {
+                        let ask = egui::Button::new(
+                            RichText::new(if compact { "Ask" } else { "Ask Claude" }).strong(),
+                        )
+                        .corner_radius(CornerRadius::same(14))
+                        .min_size(vec2(0.0, touch::target_h(26.0)));
+                        if ui
+                            .add(ask)
+                            .on_hover_text("Ask Claude: help, explanations and changes, using your own API key")
+                            .clicked()
+                        {
+                            self.assistant_toggle();
+                        }
+                    }
                     // Leave room for the buttons on the right; drop the name on very narrow screens.
                     // With the command bar showing, the name stops short of it instead of running underneath.
                     let name_w = if wide_bar {
@@ -2907,6 +2934,12 @@ impl eframe::App for App {
             sync_ui::show(ctx, &mut self.sync, &|| cur.clone(), &self.inbox);
         }
         airfoil_ui::show(ctx, &mut self.airfoil);
+        if !self.results.is_empty() {
+            if let Some(q) = self.assistant_ask.take() {
+                self.assistant_open(Some(q));
+            }
+        }
+        self.assistant_frame(ctx);
         // Hold the first-run tour back while the start screen is up.
         if self.start.open {
             if let Some(t) = help::take_tour(&mut self.help) {

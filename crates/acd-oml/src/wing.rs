@@ -215,6 +215,7 @@ pub fn trapezoid(
         camber_pos,
     };
     Surface {
+        controls: Vec::new(),
         profiles: Vec::new(),
         name: name.into(),
         role,
@@ -256,6 +257,7 @@ pub fn fin(
         camber_pos: 0.4,
     };
     Surface {
+        controls: Vec::new(),
         profiles: Vec::new(),
         name: name.into(),
         role,

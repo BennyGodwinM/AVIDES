@@ -23,6 +23,8 @@ pub enum PartKind {
     Body,
     Rotor,
     Gear,
+    /// A hinged control surface, drawn on top of its wing (3D view only).
+    Control,
 }
 
 impl Mesh {
@@ -448,6 +450,100 @@ pub fn pivot_mesh(r: &Rotor, n: usize) -> Option<Mesh> {
 }
 
 /// All parts of the airframe. `rotors` and `gear` choose whether those are included.
+/// Height of the airfoil outline `pts` (layout of [`airfoil::outline`] with `n` points per side)
+/// at chord fraction `x`, upper or lower side.
+fn outline_y(pts: &[[f64; 2]], n: usize, x: f64, upper: bool) -> f64 {
+    // Upper side runs trailing edge (index 0) to leading edge (index n); lower side continues to the end.
+    let side: Vec<[f64; 2]> = if upper {
+        pts[..=n].iter().rev().copied().collect()
+    } else {
+        pts[n..].to_vec()
+    };
+    for w in side.windows(2) {
+        if x <= w[1][0] {
+            let t = (x - w[0][0]) / (w[1][0] - w[0][0]).max(1e-12);
+            return w[0][1] * (1.0 - t) + w[1][1] * t;
+        }
+    }
+    side.last().map_or(0.0, |p| p[1])
+}
+
+/// Mesh of one hinged control surface of `s` (one half): the part of the airfoil behind the
+/// hinge line, between the control's span stations, turned about the hinge by the deflection
+/// (trailing edge down positive) and lifted a hair off the wing skin so it shows on it.
+fn control_half(s: &Surface, c: &crate::model::Control, mirror: bool, defl_deg: f64) -> Mesh {
+    let semi = s.semi_span();
+    let n = 40;
+    let nx = 8;
+    let xh = (1.0 - c.chord_frac).clamp(0.2, 0.97);
+    let (sd, cd) = defl_deg.to_radians().sin_cos();
+    let mut rows = Vec::new();
+    for k in 0..=6 {
+        let y = (c.y0 + (c.y1 - c.y0) * k as f64 / 6.0).clamp(0.0, 1.0) * semi;
+        let pts = s.outline_at(y, n);
+        let zu = outline_y(&pts, n, xh, true);
+        let zl = outline_y(&pts, n, xh, false);
+        let zh = 0.5 * (zu + zl);
+        let xs: Vec<f64> = (0..=nx)
+            .map(|i| xh + (1.0 - xh) * i as f64 / nx as f64)
+            .collect();
+        let place = |x: f64, z: f64| -> [f64; 2] {
+            let (dx, dz) = (x - xh, (z - zh) * 1.06 + 0.0015 * (z - zh).signum());
+            [xh + dx * cd + dz * sd, zh + dz * cd - dx * sd]
+        };
+        // Trailing edge over the top to the hinge, then back along the underside.
+        let mut ring: Vec<[f64; 2]> = xs
+            .iter()
+            .rev()
+            .map(|&x| place(x, outline_y(&pts, n, x, true)))
+            .collect();
+        ring.extend(
+            xs.iter()
+                .skip(1)
+                .map(|&x| place(x, outline_y(&pts, n, x, false))),
+        );
+        rows.push(section_row(s, y, mirror, &ring));
+    }
+    let mut m = Mesh::quad_grid(&rows, true);
+    for end in [0usize, rows.len() - 1] {
+        let w = rows[0].len();
+        let ring: Vec<u32> = ((end * w) as u32..((end + 1) * w) as u32).collect();
+        m.cap(&ring, false);
+    }
+    m
+}
+
+/// The hinged control surfaces as separate parts named after their wing, for the 3D view only (the
+/// exports keep the whole wing). Ailerons move in opposite senses on the two halves.
+pub fn control_parts(af: &Airframe) -> Vec<Part> {
+    let mut out = Vec::new();
+    for s in &af.surfaces {
+        for c in &s.controls {
+            if c.y1 <= c.y0 || s.sections.len() < 2 {
+                continue;
+            }
+            out.push(Part {
+                name: s.name.clone(),
+                kind: PartKind::Control,
+                mesh: control_half(s, c, false, c.deflection_deg),
+            });
+            if s.symmetric {
+                let d = if c.kind.antisymmetric() {
+                    -c.deflection_deg
+                } else {
+                    c.deflection_deg
+                };
+                out.push(Part {
+                    name: format!("{} (mirror)", s.name),
+                    kind: PartKind::Control,
+                    mesh: control_half(s, c, true, d),
+                });
+            }
+        }
+    }
+    out
+}
+
 pub fn airframe_parts(af: &Airframe, rotors: bool, gear: bool) -> Vec<Part> {
     let mut out = Vec::new();
     for s in &af.surfaces {
