@@ -1,0 +1,1 @@
+Help: F1 opens the guide at the error shown or the current tab; the status line and the engine, tool and no-feasible-design messages link to new 'When something goes wrong' guide topics. Docs in Reference, UI.

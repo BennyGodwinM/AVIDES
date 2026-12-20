@@ -80,6 +80,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
         "Alt Left / Alt Right",
         "Back / forward through the tabs visited",
     ),
+    ("F1", "Help for the error shown, else for this tab"),
     ("Ctrl Z / Ctrl Y", "Undo / redo"),
     ("Ctrl ,", "Open Settings"),
     ("Tab / Shift Tab", "Move keyboard focus"),

@@ -793,7 +793,10 @@ impl App {
                     ),
                 );
             }
-            Err(e) => self.fail(format!("Imported model is not a valid project: {e}")),
+            Err(e) => self.fail_help(
+                format!("Imported model is not a valid project: {e}"),
+                "errors.load",
+            ),
         }
     }
 
@@ -825,6 +828,11 @@ impl App {
     /// Show a result or confirmation on the status line.
     fn say(&mut self, text: impl Into<String>) {
         self.status = status::Status::info(text);
+    }
+
+    /// A failure with a help link to the topic that explains it.
+    fn fail_help(&mut self, text: impl Into<String>, topic: &'static str) {
+        self.status = status::Status::error(text).with_help(topic);
     }
 
     /// Show a failure on the status line (drawn in red).
@@ -859,6 +867,15 @@ impl App {
     /// Standard desktop shortcuts: Cmd on macOS, Ctrl elsewhere. O opens a project, S saves it, 1..9 and 0 pick a tab,
     /// B shows or hides the sidebar.
     fn shortcuts(&mut self, ctx: &egui::Context) {
+        // F1: help for the error on the status line if there is one, else for the tab.
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F1)) {
+            let key = self
+                .status
+                .help
+                .filter(|_| self.status.level == status::Level::Error)
+                .unwrap_or_else(|| help::topic_for_tab(self.tab));
+            help::request(ctx, key);
+        }
         // With the native menu installed its key equivalents own these shortcuts.
         #[cfg(target_os = "macos")]
         if self.menu.is_some() {
@@ -1058,7 +1075,7 @@ impl App {
                 self.mark_saved();
                 self.say("Project downloaded.");
             }
-            Err(e) => self.fail(format!("Could not save project: {e}")),
+            Err(e) => self.fail_help(format!("Could not save project: {e}"), "errors.save"),
         }
     }
 
@@ -1141,7 +1158,7 @@ impl App {
                 self.check_recovery();
                 self.close_start();
             }
-            Err(e) => self.fail(format!("Could not load project: {e}")),
+            Err(e) => self.fail_help(format!("Could not load project: {e}"), "errors.load"),
         }
     }
 
@@ -1277,7 +1294,10 @@ impl App {
 
     fn save(&mut self, path: PathBuf) {
         if self.policy.read_only {
-            self.fail("Saving is turned off by the site policy (read-only).");
+            self.fail_help(
+                "Saving is turned off by the site policy (read-only).",
+                "errors.save",
+            );
             return;
         }
         match self
@@ -1289,7 +1309,7 @@ impl App {
                 self.mark_saved();
                 self.say(format!("Saved {}", path.display()));
             }
-            Err(e) => self.fail(format!("Could not save project: {e}")),
+            Err(e) => self.fail_help(format!("Could not save project: {e}"), "errors.save"),
         }
     }
 
@@ -1729,7 +1749,10 @@ impl App {
                             self.set_project(p, format!("Opened {}", r.name));
                         }
                         Err(e) => {
-                            self.fail(format!("Could not open {}: {e}", r.name));
+                            self.fail_help(
+                                format!("Could not open {}: {e}", r.name),
+                                "errors.load",
+                            );
                             self.start.forget(&r);
                             close = false;
                         }
@@ -2704,6 +2727,9 @@ impl App {
             .frame(frame)
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| {
+                    if let Some(k) = self.status.help {
+                        help::link(ui, k, "What does this mean?");
+                    }
                     let msg =
                         RichText::new(&self.status.text)
                             .small()
@@ -3023,7 +3049,7 @@ impl eframe::App for App {
                         self.set_project(p, format!("Loaded {name}"));
                         self.close_start();
                     }
-                    Err(e) => self.fail(format!("Could not load {name}: {e}")),
+                    Err(e) => self.fail_help(format!("Could not load {name}: {e}"), "errors.load"),
                 }
             }
         }

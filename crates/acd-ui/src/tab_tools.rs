@@ -829,6 +829,7 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
                     }
                 } else {
                     ui.colored_label(GRAY, "not installed");
+                    crate::help::tip(ui, "errors.tool");
                 }
             } else {
                 ui.spinner();

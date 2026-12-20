@@ -393,7 +393,10 @@ fn dashboard(
     let Some(d) = &s.design else {
         theme::card_frame(ui.ctx()).stroke(Stroke::new(1.0_f32, p.bad)).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("No feasible design point").strong().color(p.bad));
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("No feasible design point").strong().color(p.bad));
+                crate::help::link(ui, "errors.infeasible", "What does this mean?");
+            });
             ui.label("Relax a constraint, lower a requirement or widen the sweep range in the editor, then the dashboard fills in.");
             for n in &s.notes {
                 ui.label(RichText::new(n).color(p.warn));
