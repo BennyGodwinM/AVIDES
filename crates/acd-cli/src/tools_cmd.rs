@@ -76,6 +76,11 @@ fn settings_of(project: &Option<PathBuf>) -> Result<ToolSettings, String> {
         Some(p) => {
             let text = std::fs::read_to_string(p)
                 .map_err(|e| format!("cannot read {}: {e}", p.display()))?;
+            for o in ToolSettings::executable_overrides(&text) {
+                eprintln!(
+                    "note: ignored {o} in the project file; set ACD_TOOLS_<NAME>_PATH or use PATH"
+                );
+            }
             ToolSettings::from_project_toml(&text).map_err(|e| e.to_string())
         }
     }

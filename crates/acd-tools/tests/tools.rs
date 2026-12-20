@@ -436,6 +436,12 @@ fn settings_from_project_toml_and_model_from_solution() {
     let with = format!("{text}\n[tools]\nkeep_workdirs = true\n[tools.calculix]\npath = \"/opt/ccx\"\ntimeout_s = 42\n[tools.inputs]\naspect_ratio = 6.0\n");
     let s = ToolSettings::from_project_toml(&with).unwrap();
     assert_eq!(s.calculix.timeout_s, 42);
+    // A project file never chooses the program to run: its `path` is dropped and reported.
+    assert!(s.calculix.path.is_none());
+    assert_eq!(
+        ToolSettings::executable_overrides(&with),
+        vec!["[tools.calculix] path = \"/opt/ccx\"".to_string()]
+    );
     assert!(s.calculix.enabled && s.keep_workdirs);
     assert_eq!(s.inputs.aspect_ratio, 6.0);
     let again = ToolSettings::from_project_toml(&s.to_toml().unwrap()).unwrap();
