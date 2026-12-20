@@ -976,6 +976,7 @@ fn center(st: &mut State, ui: &mut egui::Ui, _ctx: &Ctx) -> bool {
         }
         ui.checkbox(&mut st.view.grid, "Grid");
         ui.checkbox(&mut st.view.wire, "Edges");
+        ui.checkbox(&mut st.view.persp, "Perspective");
         help::tip(ui, "builder.view");
     });
     ui.add_space(4.0);
@@ -989,10 +990,28 @@ fn center(st: &mut State, ui: &mut egui::Ui, _ctx: &Ctx) -> bool {
         } else {
             (avail * 0.58).max(300.0)
         };
-        if let Some(name) = view3d::show(ui, &mut st.view, &b.af, st.rev, sel_name.as_deref(), h) {
+        let gizmo = st
+            .sel
+            .and_then(|i| st.cfg.as_ref()?.components.get(i).map(|c| c.origin));
+        let out = view3d::show(
+            ui,
+            &mut st.view,
+            &b.af,
+            st.rev,
+            sel_name.as_deref(),
+            gizmo,
+            h,
+        );
+        if let Some(name) = out.picked {
             if let Some(cfg) = &st.cfg {
                 st.sel = cfg.components.iter().position(|c| c.name == name);
                 st.right = 0;
+            }
+        }
+        if let (Some(o), Some(i)) = (out.moved, st.sel) {
+            if let Some(c) = st.cfg.as_mut().and_then(|c| c.components.get_mut(i)) {
+                c.origin = o;
+                switched = true;
             }
         }
         ui.add_space(6.0);

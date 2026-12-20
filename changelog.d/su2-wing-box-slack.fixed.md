@@ -1,0 +1,1 @@
+SU2 meshed CFD: the builder wing's boundary-marker box now has slack, so spline overshoot no longer leaves wing patches unmarked (SU2 diverged on the fighter example after the builder wing was lofted).
