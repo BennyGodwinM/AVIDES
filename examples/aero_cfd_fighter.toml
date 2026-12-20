@@ -137,3 +137,879 @@ sweep_quarter_deg = 40
 dihedral_deg = 3
 mach = 0.85
 cg_mac = 0.29
+
+# The automatic layout as editable components (Configuration builder).
+[configuration]
+ground_z = -1.3693950210325507
+name = "Lightweight fighter (example)"
+
+[[configuration.components]]
+camber = 0.0
+camber_pos = 0.4
+name = "Wing"
+origin = [4.978464458236488, 0.0, 0.0]
+pitch_deg = 0.0
+role = "wing"
+roll_deg = 0.0
+root_chord = 2.845176418500894
+root_twist_deg = 0.0
+symmetric = true
+tc = 0.057499999999999996
+type = "wing"
+visible = true
+
+[[configuration.components.segments]]
+camber = 0.0
+camber_pos = 0.4
+dihedral_deg = -2.5
+span = 3.3274969023311245
+sweep_deg = 25.167982321440537
+sweep_loc = 0.0
+tc = 0.0425
+tip_chord = 0.957677184163249
+twist_deg = -1.0
+
+[[configuration.components]]
+camber = 0.0
+camber_pos = 0.4
+name = "Horizontal tail"
+origin = [8.323602239159069, 0.0, 0.1079479858383857]
+pitch_deg = 0.0
+role = "horizontal_tail"
+roll_deg = 0.0
+root_chord = 1.6864013478455389
+root_twist_deg = 0.0
+symmetric = true
+tc = 0.06899999999999999
+type = "wing"
+visible = true
+
+[[configuration.components.segments]]
+camber = 0.0
+camber_pos = 0.4
+dihedral_deg = 2.0
+span = 1.6442413141494008
+sweep_deg = 31.271443597526044
+sweep_loc = 0.0
+tc = 0.051
+tip_chord = 0.5059204043536616
+twist_deg = 0.0
+
+[[configuration.components]]
+camber = 0.0
+camber_pos = 0.4
+name = "Vertical tail"
+origin = [7.735114040421577, 0.0, 0.35885955347915394]
+pitch_deg = 0.0
+role = "vertical_tail"
+roll_deg = 90.0
+root_chord = 2.274889546583031
+root_twist_deg = 0.0
+symmetric = false
+tc = 0.06
+type = "wing"
+visible = true
+
+[[configuration.components.segments]]
+camber = 0.0
+camber_pos = 0.4
+dihedral_deg = 0.0
+span = 1.7744138463347645
+sweep_deg = 45.161250379370195
+sweep_loc = 0.0
+tc = 0.06
+tip_chord = 0.6824668639749093
+twist_deg = 0.0
+
+[[configuration.components]]
+height = 1.2257147249393399
+length = 10.214289374494498
+name = "Fuselage"
+nose_end = 0.0
+nose_exp = 2.0
+nose_length = 0.0
+origin = [0.0, 0.0, 0.0]
+pitch_deg = 0.0
+role = "fuselage"
+roll_deg = 0.0
+section_exp = 2.0
+symmetric = false
+tail_end = 0.0
+tail_exp = 2.0
+tail_length = 0.0
+tail_rise = 0.0
+type = "body"
+visible = true
+width = 1.1349210416104998
+
+[[configuration.components.stations]]
+height = 0.0245142944987868
+n = 2.006
+width = 0.022698420832209996
+x = 0.0
+zc = -0.12257147249393399
+
+[[configuration.components.stations]]
+height = 0.0245142944987868
+n = 2.006
+width = 0.022698420832209996
+x = 0.0069991642972352455
+zc = -0.12208723437010334
+
+[[configuration.components.stations]]
+height = 0.02556361898420725
+n = 2.0062568275792247
+width = 0.023670017577969674
+x = 0.027977472966107617
+zc = -0.1206396807384454
+
+[[configuration.components.stations]]
+height = 0.05088100313487525
+n = 2.0124533879130952
+width = 0.047112039939699306
+x = 0.06287742592073976
+zc = -0.11824428852744759
+
+[[configuration.components.stations]]
+height = 0.08286303180052038
+n = 2.020281154361906
+width = 0.07672502944492628
+x = 0.11160336481594997
+zc = -0.11492683650568788
+
+[[configuration.components.stations]]
+height = 0.12087823068039957
+n = 2.029585570334006
+width = 0.11192428766703663
+x = 0.17402173524012465
+zc = -0.11072338661284244
+
+[[configuration.components.stations]]
+height = 0.16444747442207722
+n = 2.0402493674285136
+width = 0.15226618002044184
+x = 0.24996145277857895
+zc = -0.1056802694447617
+
+[[configuration.components.stations]]
+height = 0.21317596201963718
+n = 2.0521759160632227
+width = 0.19738515001818255
+x = 0.3392143719440443
+zc = -0.0998540871020693
+
+[[configuration.components.stations]]
+height = 0.26672038241319274
+n = 2.065281189085754
+width = 0.24696331704925253
+x = 0.44153585668898326
+zc = -0.09331175304365993
+
+[[configuration.components.stations]]
+height = 0.32477081001434216
+n = 2.0794893306100444
+width = 0.3007137129762427
+x = 0.5566454509359885
+zc = -0.0861305978366261
+
+[[configuration.components.stations]]
+height = 0.3870398205453262
+n = 2.0947299920618514
+width = 0.35837020420863536
+x = 0.6842276472883992
+zc = -0.07839858366768346
+
+[[configuration.components.stations]]
+height = 0.45325554469983503
+n = 2.1109366320264122
+width = 0.4196810599072546
+x = 0.8239327518141436
+zc = -0.07021469258114227
+
+[[configuration.components.stations]]
+height = 0.5231570432996071
+n = 2.1280453842941713
+width = 0.4844046697218584
+x = 0.9753778425324986
+zc = -0.06168959002748588
+
+[[configuration.components.stations]]
+height = 0.5964911352686688
+n = 2.1459942814911166
+width = 0.5523066067302489
+x = 1.1381478189766248
+zc = -0.05294672914436377
+
+[[configuration.components.stations]]
+height = 0.673010178975272
+n = 2.164722712050778
+width = 0.6231575731252518
+x = 1.311796539955091
+zc = -0.04412417919014799
+
+[[configuration.components.stations]]
+height = 0.7524705038850398
+n = 2.184171036353246
+width = 0.6967319480417035
+x = 1.4958480463938697
+zc = -0.035377695618205106
+
+[[configuration.components.stations]]
+height = 0.8346307461333616
+n = 2.204280314989325
+width = 0.7728062464197791
+x = 1.689797865907076
+zc = -0.02688605671302088
+
+[[configuration.components.stations]]
+height = 0.9181770195104731
+n = 2.2249921181885117
+width = 0.8501639069541418
+x = 1.8931143955207104
+zc = -0.01886092837951699
+
+[[configuration.components.stations]]
+height = 0.9894128868064554
+n = 2.246248395376593
+width = 0.9161230433393105
+x = 2.105240358759461
+zc = -0.011567071015628691
+
+[[configuration.components.stations]]
+height = 1.0459067828988222
+n = 2.267991390173197
+width = 0.9684322063877981
+x = 2.3255943331027846
+zc = -0.005371884723469392
+
+[[configuration.components.stations]]
+height = 1.117591254131771
+n = 2.290163590317339
+width = 1.0348067167886768
+x = 2.553572343623624
+zc = -0.0009245478255271787
+
+[[configuration.components.stations]]
+height = 1.1430020033428219
+n = 2.3
+width = 1.0583351882803904
+x = 2.7885495184416995
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.1137810367378254
+n = 2.3
+width = 1.0312787377202086
+x = 3.029881801453895
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.1794365903615116
+n = 2.3
+width = 1.0920709170013996
+x = 3.276907717647278
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.2243565056260184
+n = 2.3
+width = 1.133663431135202
+x = 3.5289501861561234
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.2257147249393399
+n = 2.3
+width = 1.1349210416104998
+x = 3.785318376093504
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.2257147249393399
+n = 2.3
+width = 1.1349210416104998
+x = 4.045309600070738
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.2257147249393399
+n = 2.3
+width = 1.1349210416104998
+x = 4.308211240214669
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.2257147249393399
+n = 2.3
+width = 1.1349210416104998
+x = 4.573302701403734
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.2257147249393399
+n = 2.3
+width = 1.1349210416104998
+x = 4.839857386369094
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.2257147249393399
+n = 2.3
+width = 1.1349210416104998
+x = 5.1071446872472475
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.2257147249393399
+n = 2.3
+width = 1.1349210416104998
+x = 5.374431988125402
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.2257147249393399
+n = 2.3
+width = 1.1349210416104998
+x = 5.640986673090764
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.2257147249393399
+n = 2.3
+width = 1.1349210416104998
+x = 5.906078134279829
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.2257147249393399
+n = 2.3
+width = 1.1349210416104998
+x = 6.168979774423762
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.225621927573908
+n = 2.3
+width = 1.1348351181239886
+x = 6.428970998400994
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.2176302718425587
+n = 2.3
+width = 1.127435436891258
+x = 6.685339188338375
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.208916223485427
+n = 2.3
+width = 1.1193668735976174
+x = 6.9373816568472195
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.2139323177652614
+n = 2.3
+width = 1.1240114053382049
+x = 7.184407573040603
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.222736102141157
+n = 2.3
+width = 1.1321630575381083
+x = 7.425739856052799
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.2235140657265955
+n = 2.3
+width = 1.132883394191292
+x = 7.660717030870873
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.1905843203307305
+n = 2.3
+width = 1.1023928891951207
+x = 7.888695041391712
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.1149343402268845
+n = 2.3
+width = 1.0323466113211892
+x = 8.109049015735037
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.0965694210969466
+n = 2.3
+width = 1.0153420565712468
+x = 8.321174978973787
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.0963125783947283
+n = 2.3
+width = 1.0151042392543779
+x = 8.52449150858742
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.0963125783947283
+n = 2.3
+width = 1.0151042392543779
+x = 8.718441328100628
+zc = 0.0
+
+[[configuration.components.stations]]
+height = 1.063989560498469
+n = 2.2917135015020063
+width = 0.9870653734080829
+x = 8.902492834539407
+zc = 0.000266738098689415
+
+[[configuration.components.stations]]
+height = 0.9661623055116672
+n = 2.2666339930194517
+width = 0.9022043221445594
+x = 9.076141555517873
+zc = 0.0029479356679512404
+
+[[configuration.components.stations]]
+height = 0.8784411907861835
+n = 2.2441453476909725
+width = 0.8261099247844679
+x = 9.238911531962
+zc = 0.00733313835536015
+
+[[configuration.components.stations]]
+height = 0.8006738876834955
+n = 2.224208513747381
+width = 0.7586500426063005
+x = 9.390356622680354
+zc = 0.012774080911676613
+
+[[configuration.components.stations]]
+height = 0.7326386829480309
+n = 2.2067666516149353
+width = 0.6996323486358474
+x = 9.5300617272061
+zc = 0.01884383157597952
+
+[[configuration.components.stations]]
+height = 0.6740430772242628
+n = 2.191744774623826
+width = 0.6488031119184036
+x = 9.65764392355851
+zc = 0.02520801046735009
+
+[[configuration.components.stations]]
+height = 0.6245220763708139
+n = 2.179049310960492
+width = 0.605845715305236
+x = 9.772753517805516
+zc = 0.031588540906762635
+
+[[configuration.components.stations]]
+height = 0.5836359326238236
+n = 2.168567524580409
+width = 0.5703786960072986
+x = 9.875075002550453
+zc = 0.03774866689485265
+
+[[configuration.components.stations]]
+height = 0.5508669503199862
+n = 2.160166696306482
+width = 0.5419529746935952
+x = 9.96432792171592
+zc = 0.0434856883273555
+
+[[configuration.components.stations]]
+height = 0.5256147114501665
+n = 2.1536928998269165
+width = 0.5200477138586713
+x = 10.040267639254374
+zc = 0.04862714655252334
+
+[[configuration.components.stations]]
+height = 0.5071885634123598
+n = 2.14896907581614
+width = 0.5040638012625696
+x = 10.102686009678548
+zc = 0.05302874787513761
+
+[[configuration.components.stations]]
+height = 0.49479508185141
+n = 2.1457918178426016
+width = 0.49331297446875655
+x = 10.15141194857376
+zc = 0.05657322577789343
+
+[[configuration.components.stations]]
+height = 0.4875153210652199
+n = 2.1439255401635147
+width = 0.48699808652319976
+x = 10.186311901528391
+zc = 0.05916972837008301
+
+[[configuration.components.stations]]
+height = 0.4842571301111311
+n = 2.143090253231648
+width = 0.48417174217142805
+x = 10.207290210197263
+zc = 0.06075350164960084
+
+[[configuration.components.stations]]
+height = 0.4836128962298501
+n = 2.142925094052925
+width = 0.4836128962298501
+x = 10.214289374494498
+zc = 0.061285736246966996
+
+[[configuration.components]]
+height = 0.49028588997573597
+length = 2.8
+name = "Canopy"
+nose_end = 0.0
+nose_exp = 2.0
+nose_length = 0.0
+origin = [1.0214289374494498, 0.0, 0.0]
+pitch_deg = 0.0
+role = "pod"
+roll_deg = 0.0
+section_exp = 2.0
+symmetric = false
+tail_end = 0.0
+tail_exp = 2.0
+tail_length = 0.0
+tail_rise = 0.0
+type = "body"
+visible = true
+width = 0.624206572885775
+
+[[configuration.components.stations]]
+height = 0.0245142944987868
+n = 2.0
+width = 0.03121032864428875
+x = 0.0
+zc = 0.0656505949543782
+
+[[configuration.components.stations]]
+height = 0.2407151948382069
+n = 2.0
+width = 0.3064661045393838
+x = 0.2333333333333334
+zc = 0.20204577238474342
+
+[[configuration.components.stations]]
+height = 0.3445766875163717
+n = 2.0
+width = 0.4386971716064918
+x = 0.46666666666666656
+zc = 0.29510290846798276
+
+[[configuration.components.stations]]
+height = 0.41255908274845965
+n = 2.0
+width = 0.5252488322029001
+x = 0.7
+zc = 0.3749426618577757
+
+[[configuration.components.stations]]
+height = 0.4568334344881374
+n = 2.0
+width = 0.5816166411307305
+x = 0.9333333333333331
+zc = 0.44546970811151376
+
+[[configuration.components.stations]]
+height = 0.48206846315982116
+n = 2.0
+width = 0.6137445711525501
+x = 1.166666666666667
+zc = 0.5080491696272582
+
+[[configuration.components.stations]]
+height = 0.49028588997573597
+n = 2.0
+width = 0.624206572885775
+x = 1.4
+zc = 0.5630063659731616
+
+[[configuration.components.stations]]
+height = 0.48206846315982116
+n = 2.0
+width = 0.6137445711525501
+x = 1.6333333333333333
+zc = 0.5984247361503243
+
+[[configuration.components.stations]]
+height = 0.4568334344881374
+n = 2.0
+width = 0.5816166411307305
+x = 1.8666666666666663
+zc = 0.6028216258233905
+
+[[configuration.components.stations]]
+height = 0.41255908274845965
+n = 2.0
+width = 0.5252488322029001
+x = 2.0999999999999996
+zc = 0.589539320301487
+
+[[configuration.components.stations]]
+height = 0.3445766875163717
+n = 2.0
+width = 0.4386971716064918
+x = 2.3333333333333335
+zc = 0.5691446017318607
+
+[[configuration.components.stations]]
+height = 0.24071519483820697
+n = 2.0
+width = 0.3064661045393839
+x = 2.5666666666666664
+zc = 0.5379861539284112
+
+[[configuration.components.stations]]
+height = 0.0245142944987868
+n = 2.0
+width = 0.03121032864428875
+x = 2.8
+zc = 0.46577159547694913
+
+[[configuration.components]]
+height = 0.5008839642986602
+length = 2.6909411233442446
+name = "Chin inlet"
+nose_end = 0.0
+nose_exp = 2.0
+nose_length = 0.0
+origin = [2.8214289374494497, 0.0, 0.0]
+pitch_deg = 0.0
+role = "pod"
+roll_deg = 0.0
+section_exp = 2.0
+symmetric = false
+tail_end = 0.0
+tail_exp = 2.0
+tail_length = 0.0
+tail_rise = 0.0
+type = "body"
+visible = true
+width = 0.6261049553733253
+
+[[configuration.components.stations]]
+height = 0.440777888582821
+n = 2.2
+width = 0.5509723607285263
+x = 0.0
+zc = -0.713034155329402
+
+[[configuration.components.stations]]
+height = 0.5008839642986602
+n = 2.2
+width = 0.6261049553733253
+x = 0.2690941123344244
+zc = -0.713034155329402
+
+[[configuration.components.stations]]
+height = 0.5008839642986602
+n = 2.2
+width = 0.6261049553733253
+x = 0.5381882246688487
+zc = -0.713034155329402
+
+[[configuration.components.stations]]
+height = 0.5008839642986602
+n = 2.2
+width = 0.6261049553733253
+x = 0.8072823370032731
+zc = -0.713034155329402
+
+[[configuration.components.stations]]
+height = 0.5008839642986602
+n = 2.2
+width = 0.6261049553733253
+x = 1.076376449337698
+zc = -0.713034155329402
+
+[[configuration.components.stations]]
+height = 0.5008839642986602
+n = 2.2
+width = 0.6261049553733253
+x = 1.3454705616721219
+zc = -0.713034155329402
+
+[[configuration.components.stations]]
+height = 0.5008839642986602
+n = 2.2
+width = 0.6261049553733253
+x = 1.6145646740065471
+zc = -0.713034155329402
+
+[[configuration.components.stations]]
+height = 0.5008839642986602
+n = 2.2
+width = 0.6261049553733253
+x = 1.8836587863409706
+zc = -0.713034155329402
+
+[[configuration.components.stations]]
+height = 0.5008839642986602
+n = 2.2
+width = 0.6261049553733253
+x = 2.152752898675396
+zc = -0.713034155329402
+
+[[configuration.components.stations]]
+height = 0.27548618036426314
+n = 2.2
+width = 0.34435772545532894
+x = 2.4218470110098202
+zc = -0.713034155329402
+
+[[configuration.components.stations]]
+height = 0.05008839642986612
+n = 2.2
+width = 0.06261049553733265
+x = 2.6909411233442446
+zc = -0.713034155329402
+
+[[configuration.components]]
+name = "Nose gear"
+origin = [1.327857618684284, 0.0, -0.30642868123483497]
+pitch_deg = 0.0
+roll_deg = 0.0
+symmetric = false
+tire_diameter = 0.40534855400212133
+tire_width = 0.10031630748498527
+type = "gear"
+visible = true
+wheel_offset = [0.0, 0.0, -0.860292062796655]
+wheels = 1
+
+[[configuration.components]]
+name = "Main gear"
+origin = [6.3050077810151235, 0.5674605208052499, -0.30642868123483497]
+pitch_deg = 0.0
+roll_deg = 0.0
+symmetric = false
+tire_diameter = 0.5066856925026516
+tire_width = 0.12539538435623157
+type = "gear"
+visible = true
+wheel_offset = [0.0, 0.168253947919475, -0.80962349354639]
+wheels = 1
+
+[[configuration.components]]
+name = "Main gear 2"
+origin = [6.3050077810151235, -0.5674605208052499, -0.30642868123483497]
+pitch_deg = 0.0
+roll_deg = 0.0
+symmetric = false
+tire_diameter = 0.5066856925026516
+tire_width = 0.12539538435623157
+type = "gear"
+visible = true
+wheel_offset = [0.0, -0.168253947919475, -0.80962349354639]
+wheels = 1
+
+[[configuration.masses]]
+group = "Wing"
+mass = 404.92747465227814
+name = "Wing structure"
+x = 6.454083637828229
+y = 0.0
+z = 0.0
+
+[[configuration.masses]]
+group = "Empennage"
+mass = 143.2553408536798
+name = "Tail surfaces"
+x = 8.966113312466158
+y = 0.0
+z = 0.0
+
+[[configuration.masses]]
+group = "Fuselage"
+mass = 320.44539860670375
+name = "Fuselage structure"
+x = 4.596430218522524
+y = 0.0
+z = 0.0
+
+[[configuration.masses]]
+group = "Systems"
+mass = 112.1558895123463
+name = "Avionics"
+x = 0.5107144687247249
+y = 0.0
+z = 0.0
+
+[[configuration.masses]]
+group = "Systems"
+mass = 208.28950909435744
+name = "Systems & equipment"
+x = 4.290001537287689
+y = 0.0
+z = 0.0
+
+[[configuration.masses]]
+group = "Propulsion"
+mass = 473.6192722131625
+name = "Engine 1"
+x = 7.315769665978584
+y = 0.0
+z = 0.0
+
+[[configuration.masses]]
+group = "Landing gear"
+mass = 156.82922761341746
+name = "Main gear"
+x = 6.30508836794419
+y = 0.0
+z = 0.0
+
+[[configuration.masses]]
+group = "Landing gear"
+mass = 17.425469734824162
+name = "Nose gear"
+x = 1.327857618684285
+y = 0.0
+z = 0.0
+
+[[configuration.masses]]
+group = "Payload"
+mass = 95.0
+name = "Crew"
+x = 2.1714289374494498
+y = 0.0
+z = 0.0
+
+[[configuration.masses]]
+group = "Payload"
+mass = 1705.0
+name = "Stores (pylons)"
+x = 6.145507248881588
+y = 0.0
+z = -0.3
+
+[[configuration.masses]]
+group = "Fuel"
+mass = 251.86997212790806
+name = "Wing fuel"
+x = 6.520800475581126
+y = 0.0
+z = 0.0
+
+[[configuration.masses]]
+group = "Fuel"
+mass = 467.5498792973627
+name = "Fuselage fuel"
+x = 5.3360633293805195
+y = 0.0
+z = 0.0

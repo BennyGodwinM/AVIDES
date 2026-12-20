@@ -21,6 +21,10 @@ pub struct OmlArgs {
     /// Also print a step-by-step walkthrough of every chosen parameter and its source.
     #[arg(long)]
     pub guided: bool,
+    /// Append the automatic layout as a `[configuration]` table to the project file (the
+    /// Configuration builder then opens with it). Does nothing if the file already has one.
+    #[arg(long)]
+    pub write_configuration: bool,
 }
 
 type Writer = fn(&Design) -> Result<Vec<u8>, String>;
@@ -110,6 +114,9 @@ pub fn run(a: OmlArgs) -> Result<(), String> {
         "no feasible design point: cannot lay out an airframe (run `acd run` for details)",
     )?;
     let mut d = design(&inp);
+    if a.write_configuration {
+        write_configuration(&a.project, &text, &p, &d)?;
+    }
     if let Some(rel) = inp.overrides.propeller.clone() {
         let base = a
             .project
@@ -153,6 +160,37 @@ pub fn run(a: OmlArgs) -> Result<(), String> {
     if a.guided {
         println!("\n{}", guided(&d));
     }
+    Ok(())
+}
+
+/// Append the automatic layout of `d` to the project file as a `[configuration]` table.
+fn write_configuration(
+    path: &std::path::Path,
+    text: &str,
+    p: &Project,
+    d: &Design,
+) -> Result<(), String> {
+    if p.configuration.is_some() {
+        println!(
+            "{}: already has a [configuration]; left as is",
+            path.display()
+        );
+        return Ok(());
+    }
+    let cfg = acd_oml::config::Configuration::from_airframe(&d.airframe);
+    let value = toml::Value::try_from(&cfg).map_err(|e| e.to_string())?;
+    let mut table = toml::map::Map::new();
+    table.insert("configuration".into(), value);
+    let body = toml::to_string(&toml::Value::Table(table)).map_err(|e| e.to_string())?;
+    let mut out = text.trim_end().to_string();
+    out.push_str("\n\n# The automatic layout as editable components (Configuration builder).\n");
+    out.push_str(&body);
+    fs::write(path, out).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+    println!(
+        "{}: wrote [configuration] ({} components)",
+        path.display(),
+        cfg.components.len()
+    );
     Ok(())
 }
 

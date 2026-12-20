@@ -152,6 +152,7 @@ TOP_LEVEL = {
     "sweep",
     "mdo",
     "oml",  # layout overrides, read by the Rust acd-oml crate; ignored here
+    "configuration",  # builder components, read by the Rust acd-oml crate; sizing uses [aero_buildup] only
     "aero_buildup",
     "aero_cfd",
     "high_lift",

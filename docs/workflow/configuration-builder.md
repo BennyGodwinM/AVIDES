@@ -68,14 +68,23 @@ wing fuel volume from your wing, checks the gear as you placed it, and moves the
 items (below). The area rule and the fuselage tank still come from the automatic layout and are marked as such in
 the report notes.
 
+## Examples and the command line
+
+Every project in `examples/` ships with a `[configuration]` seeded from its automatic layout, so the
+Configuration builder opens with editable parts instead of an empty list (tilt pivots and ranges are kept). To seed
+your own project, run `acd oml project.toml --out out --write-configuration`: it appends the table to the
+file and leaves a project that already has one alone.
+
 ## Assumptions
 
 * Exposed wing area removes the part inside the centre-line fuselage at the wing root; wetted areas use
   Raymer Eqs. 7.11 and 7.12 for surfaces and the integrated section perimeter for bodies.
 * Interference factors in the drag buildup are typical values (1.0 wing and fuselage, 1.05 tails, 1.3
   nacelles, booms and pylons), not computed. Gear and stores are not added to the drag.
-* The neutral point comes from the bundled vortex-lattice solver on the lifting surfaces only, so
-  fuselage effects on the neutral point are not included.
+* The neutral point comes from the bundled vortex-lattice solver on the lifting surfaces, moved
+  forward by the fuselage's destabilizing moment (Munk's slender-body estimate, the one the automatic
+  layout uses). It still leaves out wing-body interference, propeller and inlet effects, so expect it
+  to differ a few percent of MAC from the automatic layout's value.
 
 ## Stability derivatives and the drag in the sizing
 
