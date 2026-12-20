@@ -994,7 +994,7 @@ mod tests {
             f.battery_wh
         );
         let best_ld = {
-            let cl: f64 = 0.707_106_781;
+            let cl: f64 = std::f64::consts::FRAC_1_SQRT_2;
             let v = (2.0 * 1000.0 * G0 / (1.225 * area * cl)).sqrt();
             1000.0 * G0 * v / 14.142_135_62 / (0.8 * inp.eta_b2s())
         };
