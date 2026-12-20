@@ -1,0 +1,1 @@
+The full design report builds about ten times faster (fighter 7.5 s to 0.7 s): its sweeps no longer run the vortex-lattice cross-check on points where only the sizing is read. Report content is unchanged.
