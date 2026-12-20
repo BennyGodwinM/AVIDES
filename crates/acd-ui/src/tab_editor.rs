@@ -797,6 +797,7 @@ mod tests {
             name: "extra".into(),
             endurance: acd_core::units::Qty(900.0),
             sfc: acd_core::units::Qty(0.8 / 3600.0),
+            propeller: None,
         });
         p.validate().unwrap();
         let s = acd_core::solve(&p);

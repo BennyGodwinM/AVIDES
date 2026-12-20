@@ -380,7 +380,15 @@ impl Project {
                 )));
             }
         }
-        let p: Project = toml::from_str(text)?;
+        let mut p: Project = toml::from_str(text)?;
+        if p.propulsion.is_propeller() {
+            // Propeller loiter flies at 0.866 (L/D)max (Raymer p. 41); say so in the segment itself.
+            for s in &mut p.mission {
+                if let Segment::Loiter { propeller, .. } = s {
+                    propeller.get_or_insert(true);
+                }
+            }
+        }
         p.validate()?;
         if let Some(i) = &p.installation {
             i.check().map_err(ProjectError::Invalid)?;
@@ -574,6 +582,7 @@ impl Project {
                     name,
                     endurance,
                     sfc,
+                    ..
                 } => {
                     if !(endurance.0 >= 0.0) || !(sfc.0 > 0.0) {
                         return bad(&format!(
@@ -622,6 +631,30 @@ impl Project {
 #[cfg(test)]
 mod aero_cfd_tests {
     use super::*;
+
+    #[test]
+    fn loiter_inherits_propeller_from_the_propulsion_block() {
+        let base = include_str!("../../../examples/class_transport.toml");
+        let p = Project::from_toml(base).unwrap();
+        assert!(!p.propulsion.is_propeller());
+        let prop = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../examples/male_uav.toml"
+        ))
+        .unwrap();
+        let p = Project::from_toml(&prop).unwrap();
+        assert!(p.propulsion.is_propeller());
+        let loiters: Vec<_> = p
+            .mission
+            .iter()
+            .filter_map(|s| match s {
+                Segment::Loiter { propeller, .. } => Some(*propeller),
+                _ => None,
+            })
+            .collect();
+        assert!(!loiters.is_empty(), "male_uav has a loiter segment");
+        assert!(loiters.iter().all(|l| *l == Some(true)));
+    }
 
     #[test]
     fn schema_version_defaults_round_trips_and_refuses_newer() {

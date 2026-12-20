@@ -21,11 +21,17 @@ pub enum Segment {
         /// Thrust-specific fuel consumption (1/h). For propellers, give the equivalent value.
         sfc: Sfc,
     },
-    /// Loiter at best endurance: `exp(-E c / (L/D)_max)`.
+    /// Loiter at best endurance: `exp(-E c / (L/D))` with `L/D = (L/D)max` for a jet and
+    /// `0.866 (L/D)max` for a propeller aircraft (Raymer 6th ed. p. 41: the most efficient prop
+    /// loiter is at the slower speed where L/D is 86.6 % of the maximum).
     Loiter {
         name: String,
         endurance: Time,
         sfc: Sfc,
+        /// Propeller loiter. Left out, it is taken from the project's propulsion when the file is
+        /// loaded (`true` for a propeller engine) and written out explicitly on save.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        propeller: Option<bool>,
     },
     /// Climb and acceleration to Mach `mach` from Mach 0.1 (Raymer Eqs. 6.9/6.10).
     Climb { name: String, mach: f64 },
@@ -46,6 +52,11 @@ pub enum Segment {
         sfc: Sfc,
     },
 }
+
+/// Propeller loiter flies at `0.866 (L/D)max`: Raymer 6th ed. p. 41 (table of cruise and loiter
+/// L/D for jets and propeller aircraft). Derivation: minimum power is at `CL = sqrt(3 CD0/K1)`,
+/// where `L/D = sqrt(3) / 2 = 0.866` times the maximum.
+pub const PROP_LOITER_LD_FACTOR: f64 = 0.866;
 
 fn one() -> f64 {
     1.0
@@ -110,10 +121,14 @@ pub fn fuel_fraction(segments: &[Segment], aero: &Aero, ws: f64, reserve: f64) -
                 name,
                 endurance,
                 sfc,
+                propeller,
             } => {
                 // Best L/D of CD = CD0 + K1 CL^2 + K2 CL: CD/CL = CD0/CL + K1 CL + K2 is smallest at
                 // CL = sqrt(CD0/K1), so L/D = 1 / (2 sqrt(CD0 K1) + K2) (K2 = 0: the textbook value).
-                let ld = 1.0 / (2.0 * (aero.cd0 * aero.k1).sqrt() + aero.k2).max(1e-3);
+                let mut ld = 1.0 / (2.0 * (aero.cd0 * aero.k1).sqrt() + aero.k2).max(1e-3);
+                if propeller.unwrap_or(false) {
+                    ld *= PROP_LOITER_LD_FACTOR;
+                }
                 (name.clone(), (-endurance.0 * sfc.0 / ld).exp(), Some(ld))
             }
             Segment::Climb { name, mach } => (name.clone(), raymer_climb_fraction(*mach), None),
@@ -154,6 +169,41 @@ mod tests {
     use crate::units::Qty;
 
     #[test]
+    fn propeller_loiter_uses_0866_of_max_ld() {
+        // Hand calculation (Raymer 6th ed. p. 41 and Eq. 6.15 with the 0.866 table entry):
+        // CD0 = 0.02, K1 = 0.08: (L/D)max = 0.5 / sqrt(0.0016) = 12.5, prop loiter L/D = 0.866 * 12.5 = 10.825.
+        // Equivalent sfc 0.8 /h for 1 h: W_end/W_start = exp(-0.8 / 10.825) = 0.92876.
+        let aero = Aero {
+            cd0: 0.02,
+            k1: 0.08,
+            k2: 0.0,
+            cl_max_clean: 1.4,
+            cl_max_takeoff: 1.8,
+            cl_max_landing: 2.2,
+            delta_cd0_takeoff: 0.0,
+            wave: None,
+        };
+        let seg = |prop| {
+            vec![Segment::Loiter {
+                name: "l".into(),
+                endurance: Qty(3600.0),
+                sfc: Qty(0.8 / 3600.0),
+                propeller: prop,
+            }]
+        };
+        let r = fuel_fraction(&seg(Some(true)), &aero, 3000.0, 1.0);
+        assert!((r.segments[0].l_over_d.unwrap() - 10.825).abs() < 1e-9);
+        assert!(
+            (r.end_fraction - 0.92876).abs() < 5e-5,
+            "{}",
+            r.end_fraction
+        );
+        // Jet (and files that say nothing) keep (L/D)max = 12.5.
+        let j = fuel_fraction(&seg(None), &aero, 3000.0, 1.0);
+        assert!((j.segments[0].l_over_d.unwrap() - 12.5).abs() < 1e-9);
+    }
+
+    #[test]
     fn loiter_ld_includes_the_drag_bucket_term() {
         let mut aero = Aero {
             cd0: 0.02,
@@ -169,6 +219,7 @@ mod tests {
             name: "l".into(),
             endurance: Qty(3600.0),
             sfc: Qty(1e-4),
+            propeller: None,
         }];
         let ld0 = fuel_fraction(&seg, &aero, 3000.0, 1.0).segments[0]
             .l_over_d
@@ -269,6 +320,7 @@ mod tests {
             name: "l".into(),
             endurance: Qty(3600.0),
             sfc: Qty(0.8 / 3600.0),
+            propeller: None,
         }];
         let r = fuel_fraction(&seg, &aero, 3000.0, 1.0);
         let ld = 0.5 / (0.02f64 * 0.08).sqrt();

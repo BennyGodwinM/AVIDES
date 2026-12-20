@@ -212,3 +212,23 @@ def test_oswald_efficiency_floor_matches_rust():
     assert raw == pytest.approx(0.41, abs=0.005)
     assert ph.oswald_efficiency(10.0, 35.0) == pytest.approx(0.7)
     assert ph.oswald_efficiency(20.0, 0.0) == pytest.approx(0.7)
+
+
+def test_prop_loiter_uses_0866_of_max_ld():
+    # Hand calculation (Raymer p. 41): CD0 0.02, K1 0.08 -> (L/D)max 12.5, prop loiter 10.825;
+    # 1 h at equivalent sfc 0.8 /h gives exp(-0.8 / 10.825) = 0.92876.
+    p = {
+        "aero": {"cd0": 0.02, "k1": 0.08, "k2": 0.0},
+        "mission": [{"type": "loiter", "name": "l", "endurance": 3600.0, "sfc": 0.8 / 3600.0, "propeller": True}],
+        "masses": {"fuel_reserve_factor": 1.0},
+    }
+    monkey = ph.effective_aero
+    ph.effective_aero = lambda _p: _p["aero"]
+    try:
+        r = ph.fuel_fraction(p, 3000.0)
+        assert r["segments"][0]["l_over_d"] == pytest.approx(10.825)
+        assert r["end_fraction"] == pytest.approx(0.92876, abs=5e-5)
+        p["mission"][0]["propeller"] = False
+        assert ph.fuel_fraction(p, 3000.0)["segments"][0]["l_over_d"] == pytest.approx(12.5)
+    finally:
+        ph.effective_aero = monkey

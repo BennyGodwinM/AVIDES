@@ -895,6 +895,7 @@ mod tests {
                 name: "loiter".into(),
                 endurance: Qty(1800.0),
                 sfc: Qty(0.2 / 3600.0),
+                propeller: None,
             },
         ]
     }
