@@ -2627,8 +2627,8 @@ pub const TOPICS: &[Topic] = &[
         key: "builder.properties",
         title: "Component properties",
         summary: "Position, rotation and shape of the selected component.",
-        effect: "Position is the root leading edge of a wing, the nose of a body, the hub of a rotor, or the strut attachment of a gear leg, in the aircraft axes: x aft from the nose, y to starboard, z up. Roll cants a wing about the x axis (90 stands it up as a fin, a V-tail uses about 40); incidence is the wing's pitch. Wings take a root chord and airfoil plus any number of segments; bodies take length, section size and nose and tail shaping; rotors take radius, blades and the hover and cruise thrust axes. Lengths follow the unit system chosen at the top of the app.",
-        pitfalls: "Yaw is not modelled. A body built from the automatic layout keeps its stations until you press Convert to parametric, which replaces them with a simpler shape.",
+        effect: "Position is the root leading edge of a wing, the nose of a body, the hub of a rotor, or the strut attachment of a gear leg, in the aircraft axes: x aft from the nose, y to starboard, z up. Roll cants a wing about the x axis (90 stands it up as a fin, a V-tail uses about 40); incidence is the wing's pitch. Wings take a root chord and airfoil plus any number of segments; bodies take length, section size and nose and tail shaping; rotors take radius, blades and the hover and cruise thrust axes. Lengths follow the unit system chosen at the top of the app. Attached to makes the position an offset in another component's axes (a pod on a wing, a rotor on a boom) so it moves with it, and yaw turns a wing or a rotor axis about the vertical; the yaw of a parent is inherited.",
+        pitfalls: "Bodies and gear legs do not yaw. A yawed wing is drawn, exported and listed, but the vortex-lattice stability analysis leaves it out (the Analysis tab says so). A body built from the automatic layout keeps its stations until you press Convert to parametric, which replaces them with a simpler shape.",
         related: &["builder.segments", "builder.components"],
         ..E
     },

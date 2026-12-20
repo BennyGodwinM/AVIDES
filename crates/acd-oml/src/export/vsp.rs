@@ -87,6 +87,7 @@ fn surface(s: &mut String, k: usize, sf: &Surface) {
     set(s, &id, "Z_Rel_Location", "XForm", sf.root_le[2]);
     set(s, &id, "X_Rel_Rotation", "XForm", roll);
     set(s, &id, "Y_Rel_Rotation", "XForm", sf.incidence_deg);
+    set(s, &id, "Z_Rel_Rotation", "XForm", sf.yaw_deg);
     let sym = if sf.symmetric && !sf.vertical {
         "SYM_XZ"
     } else {

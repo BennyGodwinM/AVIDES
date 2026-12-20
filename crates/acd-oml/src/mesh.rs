@@ -112,6 +112,10 @@ fn rot_x(p: V3, deg: f64) -> V3 {
     let (s, c) = deg.to_radians().sin_cos();
     [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c]
 }
+pub(crate) fn rot_z(p: V3, deg: f64) -> V3 {
+    let (s, c) = deg.to_radians().sin_cos();
+    [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]]
+}
 fn add(a: V3, b: V3) -> V3 {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
@@ -147,6 +151,11 @@ pub(crate) fn section_row(s: &Surface, y: f64, mirror: bool, pts: &[[f64; 2]]) -
             } else {
                 q0
             }
+        };
+        let q = if s.yaw_deg != 0.0 {
+            rot_z(q, s.yaw_deg)
+        } else {
+            q
         };
         row.push(add(q, s.root_le));
     }

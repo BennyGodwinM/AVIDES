@@ -76,6 +76,12 @@ step, and the history keeps the last 200. **Copy** and **Paste** (Ctrl+C, Ctrl+V
 settings and paste it as a new one with a unique name; Ctrl+D duplicates and Delete removes the selected component. The shortcuts
 work when no text box has the keyboard. Loading, importing or syncing a different project starts a new history.
 
+## Attaching components and yaw
+
+Pick a parent under **Attached to** in the Properties column. The position then is an offset in the parent's axes (turned by its roll, pitch and yaw), added to the parent's own position, so a pod, a rotor or a gear leg follows the wing or boom it hangs on. In the file this is `parent = "Wing"` on the component. Attachments can be chained but not looped; a loop or a missing parent is an error on that component. Renaming a parent keeps its children attached, and deleting it leaves them where they were.
+
+Wings and rotors also take a **Yaw** about the vertical axis (`yaw_deg`), which adds to the parent's. A yawed wing is turned as a whole about its root leading edge, which is how an oblique wing is drawn; it appears in the views, the 3D mesh, the STEP/STL/CPACS/OpenVSP exports and the area and volume figures. The vortex-lattice analysis (neutral point, derivatives) cannot model it yet and leaves the surface out with a note. Bodies and gear legs do not yaw.
+
 ## Airfoils
 
 A wing's section is a NACA 4-digit shape from its thickness and camber until you give it an airfoil. Type a NACA

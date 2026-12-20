@@ -204,6 +204,12 @@ fn surf_pt(s: &Surface, sec: &Section, frac: f64, mirror: bool) -> V3 {
             [lx, yy, sec.z]
         }
     };
+    let q = if s.yaw_deg != 0.0 {
+        let (sn, cs) = s.yaw_deg.to_radians().sin_cos();
+        [q[0] * cs - q[1] * sn, q[0] * sn + q[1] * cs, q[2]]
+    } else {
+        q
+    };
     [
         q[0] + s.root_le[0],
         q[1] + s.root_le[1],

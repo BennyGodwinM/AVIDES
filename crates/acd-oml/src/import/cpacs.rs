@@ -369,6 +369,7 @@ fn parse_wing(
     };
     Ok(Surface {
         controls: Vec::new(),
+        yaw_deg: 0.0,
         profiles: Vec::new(),
         name,
         role,

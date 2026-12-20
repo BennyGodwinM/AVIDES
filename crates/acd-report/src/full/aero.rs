@@ -35,7 +35,7 @@ fn lattice(d: &Design) -> Vec<VSurf> {
     let af = &d.airframe;
     let mut out = Vec::new();
     for sf in &af.surfaces {
-        if sf.sections.len() < 2 || sf.cant_deg.abs() > 1e-9 {
+        if sf.sections.len() < 2 || sf.cant_deg.abs() > 1e-9 || sf.yaw_deg != 0.0 {
             continue;
         }
         let sections: Vec<VSec> = sf

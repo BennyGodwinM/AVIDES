@@ -472,6 +472,21 @@ pub fn show(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Output {
         return out;
     }
     if edited {
+        // A renamed component keeps its children attached.
+        if let (Some(prev), Some(cur)) = (st.hist.last.as_ref(), st.cfg.as_mut()) {
+            if prev.components.len() == cur.components.len() {
+                let renames: Vec<(String, String)> = prev
+                    .components
+                    .iter()
+                    .zip(&cur.components)
+                    .filter(|(a, b)| a.name != b.name)
+                    .map(|(a, b)| (a.name.clone(), b.name.clone()))
+                    .collect();
+                for (old, new) in renames {
+                    cur.rename_refs(&old, &new);
+                }
+            }
+        }
         if !skip_push {
             let now = ui.input(|i| i.time);
             if let (Some(prev), Some(cur)) = (st.hist.last.take(), st.cfg.as_ref()) {
@@ -620,7 +635,7 @@ fn keys_and_history(st: &mut State, ui: &mut egui::Ui, skip_push: &mut bool) -> 
     }
     if del {
         if let Some(i) = st.sel.filter(|i| *i < cfg.components.len()) {
-            cfg.components.remove(i);
+            cfg.remove_component(i);
             st.sel = None;
             edited = true;
         }
@@ -801,7 +816,7 @@ fn component_list(st: &mut State, ui: &mut egui::Ui, remove: &mut bool) -> bool 
             }
             if ui.button("Delete").clicked() {
                 if let (Some(cfg), Some(i)) = (&mut st.cfg, st.sel) {
-                    cfg.components.remove(i);
+                    cfg.remove_component(i);
                     st.sel = None;
                     edited = true;
                 }
@@ -1065,6 +1080,31 @@ fn inspector(st: &mut State, ui: &mut egui::Ui, u: UnitSystem) -> bool {
         });
         return edited;
     };
+    // Possible parents: every other component that does not hang below this one.
+    let me = cfg.components[i].name.clone();
+    let below_me = |cfg: &config::Configuration, mut n: String| {
+        for _ in 0..64 {
+            if n == me {
+                return true;
+            }
+            match cfg
+                .components
+                .iter()
+                .find(|q| q.name == n)
+                .and_then(|q| q.parent.clone())
+            {
+                Some(p) => n = p,
+                None => return false,
+            }
+        }
+        true
+    };
+    let parents: Vec<String> = cfg
+        .components
+        .iter()
+        .map(|q| q.name.clone())
+        .filter(|n| !below_me(cfg, n.clone()))
+        .collect();
     let c = &mut cfg.components[i];
     ui.horizontal(|ui| {
         ui.label("Name");
@@ -1072,6 +1112,31 @@ fn inspector(st: &mut State, ui: &mut egui::Ui, u: UnitSystem) -> bool {
         if r.changed() {
             edited = true;
         }
+    });
+    ui.horizontal(|ui| {
+        ui.label("Attached to");
+        let shown = c.parent.clone().unwrap_or_else(|| "(aircraft)".into());
+        egui::ComboBox::from_id_salt(("builder-parent", i))
+            .selected_text(shown)
+            .show_ui(ui, |ui| {
+                if ui.selectable_label(c.parent.is_none(), "(aircraft)").clicked() {
+                    c.parent = None;
+                    edited = true;
+                }
+                for n in &parents {
+                    if ui
+                        .selectable_label(c.parent.as_deref() == Some(n.as_str()), n)
+                        .clicked()
+                    {
+                        c.parent = Some(n.clone());
+                        edited = true;
+                    }
+                }
+            })
+            .response
+            .on_hover_text(
+                "The position below is then an offset in the parent's axes, and the yaw adds to its.",
+            );
     });
     ui.add_space(2.0);
     ui.label(RichText::new("Position and rotation").small().weak());
@@ -1091,6 +1156,7 @@ fn inspector(st: &mut State, ui: &mut egui::Ui, u: UnitSystem) -> bool {
             180.0,
         );
         edited |= row(ui, "Incidence", &mut c.pitch_deg, 1.0, "deg", -30.0, 30.0);
+        edited |= row(ui, "Yaw", &mut c.yaw_deg, 1.0, "deg", -90.0, 90.0);
     } else if is_rotor {
         edited |= row(
             ui,
@@ -1101,6 +1167,7 @@ fn inspector(st: &mut State, ui: &mut egui::Ui, u: UnitSystem) -> bool {
             -180.0,
             180.0,
         );
+        edited |= row(ui, "Yaw", &mut c.yaw_deg, 1.0, "deg", -180.0, 180.0);
     }
     ui.add_space(6.0);
     ui.separator();

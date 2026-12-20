@@ -144,7 +144,7 @@ fn wing(x: &mut X, sf: &Surface) {
     x.geom(&sf.name, "Wing", |x| {
         // A vertical fin is a wing rolled 90 degrees about x; a V-tail is rolled by its cant.
         let roll = if sf.vertical { 90.0 } else { sf.cant_deg };
-        xform(x, sf.root_le, [roll, sf.incidence_deg, 0.0]);
+        xform(x, sf.root_le, [roll, sf.incidence_deg, sf.yaw_deg]);
         let sym = if sf.symmetric && !sf.vertical {
             2.0
         } else {

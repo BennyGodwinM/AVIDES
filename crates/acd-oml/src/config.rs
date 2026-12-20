@@ -463,6 +463,14 @@ pub struct Component {
     /// Pitch about the y axis, deg: incidence of a wing, nose-up positive.
     #[serde(default)]
     pub pitch_deg: f64,
+    /// Yaw about the vertical axis, deg (positive turns the nose toward +y). Wings turn as a whole
+    /// (an oblique wing), rotors turn their axes; bodies do not yaw.
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub yaw_deg: f64,
+    /// Name of the component this one is attached to: `origin` is then an offset in the parent's
+    /// axes (turned by its roll, pitch and yaw), and the yaw is inherited.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
     /// Hidden components are kept in the file but left out of the build.
     #[serde(default = "yes")]
     pub visible: bool,
@@ -489,6 +497,20 @@ pub struct Configuration {
     /// can be replaced or removed again.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub sweep_cdr: std::collections::BTreeMap<String, f64>,
+}
+
+/// Rotation of `p` by roll about x, then pitch about y (nose up positive), then yaw about z.
+fn rot_zyx(p: V3, roll: f64, pitch: f64, yaw: f64) -> V3 {
+    let (sr, cr) = roll.to_radians().sin_cos();
+    let (sp, cp) = (-pitch).to_radians().sin_cos();
+    let (sy, cy) = yaw.to_radians().sin_cos();
+    let a = [p[0], p[1] * cr - p[2] * sr, p[1] * sr + p[2] * cr];
+    let b = [a[0] * cp + a[2] * sp, a[1], -a[0] * sp + a[2] * cp];
+    [b[0] * cy - b[1] * sy, b[0] * sy + b[1] * cy, b[2]]
+}
+
+fn is_zero_f64(v: &f64) -> bool {
+    *v == 0.0
 }
 
 fn is_zero_usize(v: &usize) -> bool {
@@ -538,6 +560,16 @@ impl Configuration {
             }
             if c.origin.iter().any(|v| !v.is_finite()) {
                 err(&c.name, "position must be finite".into(), true);
+            }
+            if let Some(p) = &c.parent {
+                if p == &c.name || !self.components.iter().any(|q| &q.name == p) {
+                    err(&c.name, format!("parent \"{p}\" does not exist"), true);
+                } else if self.world_of(c).is_none() {
+                    err(&c.name, "parent chain loops back to itself".into(), true);
+                }
+            }
+            if c.yaw_deg != 0.0 && matches!(c.spec, Spec::Body(_) | Spec::Gear(_)) {
+                err(&c.name, "bodies and gear legs do not yaw yet".into(), false);
             }
             match &c.spec {
                 Spec::Wing(w) => {
@@ -747,6 +779,7 @@ impl Configuration {
         }
         Surface {
             controls: w.controls.clone(),
+            yaw_deg: c.yaw_deg,
             profiles,
             name: c.name.clone(),
             role: w.role,
@@ -790,6 +823,51 @@ impl Configuration {
     }
 
     /// Build the airframe with every variable-sweep wing in sweep state `state`.
+    /// World position and yaw of a component: its `origin` is an offset in the parent's axes
+    /// (turned by the parent's roll, pitch and yaw), added to the parent's world position, and the
+    /// yaw adds up along the chain. `None` when the parent chain loops or a parent is missing.
+    pub fn world_of(&self, c: &Component) -> Option<(V3, f64)> {
+        let mut chain = vec![c];
+        while let Some(p) = chain.last().and_then(|q| q.parent.as_ref()) {
+            let q = self.components.iter().find(|q| &q.name == p)?;
+            if chain.iter().any(|x| std::ptr::eq(*x, q)) || chain.len() > 64 {
+                return None;
+            }
+            chain.push(q);
+        }
+        // Walk from the root of the chain down.
+        let mut pos = [0.0; 3];
+        let mut yaw = 0.0;
+        let mut parent: Option<&Component> = None;
+        for q in chain.iter().rev() {
+            match parent {
+                None => pos = q.origin,
+                Some(p) => {
+                    let o = rot_zyx(q.origin, p.roll_deg, p.pitch_deg, yaw);
+                    pos = [pos[0] + o[0], pos[1] + o[1], pos[2] + o[2]];
+                }
+            }
+            yaw += q.yaw_deg;
+            parent = Some(q);
+        }
+        Some((pos, yaw))
+    }
+
+    /// Components with parents resolved to world positions and accumulated yaw.
+    fn resolved(&self) -> Vec<Component> {
+        self.components
+            .iter()
+            .map(|c| {
+                let mut r = c.clone();
+                if let Some((o, y)) = self.world_of(c) {
+                    r.origin = o;
+                    r.yaw_deg = y;
+                }
+                r
+            })
+            .collect()
+    }
+
     pub fn to_airframe_state(&self, state: usize) -> Airframe {
         let bad: std::collections::HashSet<String> = self
             .validate()
@@ -803,8 +881,8 @@ impl Configuration {
             masses: self.masses.clone(),
             ..Default::default()
         };
-        for c in self
-            .components
+        let resolved = self.resolved();
+        for c in resolved
             .iter()
             .filter(|c| c.visible && !bad.contains(&c.name))
         {
@@ -826,7 +904,11 @@ impl Configuration {
                         .collect(),
                 }),
                 Spec::Rotor(r) => {
-                    let v = |deg: f64| [deg.to_radians().cos(), 0.0, deg.to_radians().sin()];
+                    let yaw = c.yaw_deg.to_radians();
+                    let v = |deg: f64| {
+                        let t = deg.to_radians();
+                        [t.cos() * yaw.cos(), t.cos() * yaw.sin(), t.sin()]
+                    };
                     let mk = |name: String, hub: V3| Rotor {
                         name,
                         kind: r.kind,
@@ -904,6 +986,8 @@ impl Configuration {
                 origin: [s.root_le[0], s.root_le[1], s.root_le[2] + r.z],
                 roll_deg: if s.vertical { 90.0 } else { s.cant_deg },
                 pitch_deg: s.incidence_deg,
+                yaw_deg: s.yaw_deg,
+                parent: None,
                 visible: true,
                 spec: Spec::Wing(WingSpec {
                     role: s.role,
@@ -936,6 +1020,8 @@ impl Configuration {
                 origin: [x0, b.y, 0.0],
                 roll_deg: 0.0,
                 pitch_deg: 0.0,
+                yaw_deg: 0.0,
+                parent: None,
                 visible: true,
                 spec: Spec::Body(BodySpec {
                     role: b.role,
@@ -969,6 +1055,8 @@ impl Configuration {
                 origin: r.hub,
                 roll_deg: 0.0,
                 pitch_deg: 0.0,
+                yaw_deg: 0.0,
+                parent: None,
                 visible: true,
                 spec: Spec::Rotor(RotorSpec {
                     kind: r.kind,
@@ -991,6 +1079,8 @@ impl Configuration {
                 origin: g.attach,
                 roll_deg: 0.0,
                 pitch_deg: 0.0,
+                yaw_deg: 0.0,
+                parent: None,
                 visible: true,
                 spec: Spec::Gear(GearSpec {
                     wheel_offset: [
@@ -1425,6 +1515,10 @@ pub fn vlm_surfaces(af: &Airframe) -> (Vec<acd_vlm::Surface>, Vec<String>) {
     let mut out = vec![];
     let mut skipped = vec![];
     for s in &af.surfaces {
+        if s.yaw_deg != 0.0 {
+            skipped.push(format!("{} (yawed surface)", s.name));
+            continue;
+        }
         if s.vertical && s.root_le[1].abs() > 1e-6 {
             skipped.push(format!("{} (vertical surface off the centre line)", s.name));
             continue;
@@ -1885,6 +1979,8 @@ impl Configuration {
             origin,
             roll_deg: 0.0,
             pitch_deg: 0.0,
+            yaw_deg: 0.0,
+            parent: None,
             visible: true,
             spec,
         };
@@ -2027,6 +2123,35 @@ impl Configuration {
         }
     }
 
+    /// Remove component `i`; components attached to it keep their place in the aircraft.
+    pub fn remove_component(&mut self, i: usize) {
+        if i >= self.components.len() {
+            return;
+        }
+        let gone = self.components[i].name.clone();
+        let world: Vec<Option<(V3, f64)>> =
+            self.components.iter().map(|c| self.world_of(c)).collect();
+        for (c, w) in self.components.iter_mut().zip(world) {
+            if c.parent.as_deref() == Some(gone.as_str()) {
+                if let Some((o, y)) = w {
+                    c.origin = o;
+                    c.yaw_deg = y;
+                }
+                c.parent = None;
+            }
+        }
+        self.components.remove(i);
+    }
+
+    /// Point every component attached to `old` at `new` (after a rename).
+    pub fn rename_refs(&mut self, old: &str, new: &str) {
+        for c in &mut self.components {
+            if c.parent.as_deref() == Some(old) {
+                c.parent = Some(new.to_string());
+            }
+        }
+    }
+
     /// A name for a copy of component `i` that no other component uses.
     pub fn unique_name(&self, base: &str) -> String {
         if !self.components.iter().any(|c| c.name == base) {
@@ -2120,6 +2245,8 @@ pub fn starter() -> Configuration {
         origin,
         roll_deg: 0.0,
         pitch_deg: 0.0,
+        yaw_deg: 0.0,
+        parent: None,
         visible: true,
         spec,
     };
@@ -2170,6 +2297,8 @@ mod tests {
             origin: [0.0; 3],
             roll_deg: 0.0,
             pitch_deg: 0.0,
+            yaw_deg: 0.0,
+            parent: None,
             visible: true,
             spec: Spec::Wing(w),
         };
@@ -2183,6 +2312,75 @@ mod tests {
         assert!((s.aspect_ratio() - 8.0).abs() < 1e-9);
         // Quarter-chord sweep is what was asked for.
         assert!((s.sweep_deg_at(0.25) - 10.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn parent_offsets_follow_the_parent_and_yaw_adds_up() {
+        let mut cfg = starter();
+        let n = cfg.components.len();
+        let w = cfg
+            .components
+            .iter()
+            .position(|c| matches!(c.spec, Spec::Wing(_)))
+            .unwrap();
+        let mut pod = cfg.components[w].clone();
+        pod.name = "Pod".into();
+        pod.origin = [1.0, 2.0, 0.0];
+        pod.parent = Some(cfg.components[w].name.clone());
+        pod.yaw_deg = 10.0;
+        let base = cfg.components[w].origin;
+        cfg.components[w].yaw_deg = 20.0;
+        cfg.components.push(pod);
+        assert_eq!(cfg.components.len(), n + 1);
+        let (o, yaw) = cfg.world_of(&cfg.components[n]).unwrap();
+        assert!((yaw - 30.0).abs() < 1e-9);
+        // (1, 2) turned by the parent's 20 degrees yaw, added to its origin.
+        let (s, c) = 20f64.to_radians().sin_cos();
+        assert!((o[0] - (base[0] + c - 2.0 * s)).abs() < 1e-9);
+        assert!((o[1] - (base[1] + s + 2.0 * c)).abs() < 1e-9);
+        // The yawed wing reaches the airframe and the VLM leaves it out with a note.
+        let af = cfg.to_airframe();
+        let ys: Vec<f64> = af.surfaces.iter().map(|s| s.yaw_deg).collect();
+        assert!(ys.iter().any(|y| (*y - 20.0).abs() < 1e-9));
+        let (_, skipped) = vlm_surfaces(&af);
+        assert!(skipped.iter().any(|t| t.contains("yawed")));
+        // Deleting the parent keeps the child where it was.
+        let before = cfg.world_of(&cfg.components[n]).unwrap();
+        cfg.remove_component(w);
+        let after = cfg.world_of(cfg.components.last().unwrap()).unwrap();
+        assert!((before.0[0] - after.0[0]).abs() < 1e-9 && (before.1 - after.1).abs() < 1e-9);
+    }
+
+    #[test]
+    fn parent_loops_are_errors() {
+        let mut cfg = starter();
+        let (a, b) = (
+            cfg.components[0].name.clone(),
+            cfg.components[1].name.clone(),
+        );
+        cfg.components[0].parent = Some(b);
+        cfg.components[1].parent = Some(a);
+        assert!(cfg
+            .validate()
+            .iter()
+            .any(|i| i.error && i.text.contains("loops")));
+        assert!(cfg.world_of(&cfg.components[0]).is_none());
+    }
+
+    #[test]
+    fn yawed_wing_mesh_turns_about_the_root() {
+        let mut cfg = starter();
+        let i = cfg
+            .components
+            .iter()
+            .position(|c| matches!(&c.spec, Spec::Wing(w) if w.role == SurfaceRole::Wing))
+            .unwrap();
+        let flat = crate::mesh::surface_mesh(&cfg.to_airframe().surfaces[0], 8, 6);
+        cfg.components[i].yaw_deg = 30.0;
+        let af = cfg.to_airframe();
+        let turned = crate::mesh::surface_mesh(&af.surfaces[0], 8, 6);
+        let w = |m: &crate::mesh::Mesh| m.v.iter().map(|p| p[1]).fold(f64::MIN, f64::max);
+        assert!(w(&turned) != w(&flat));
     }
 
     #[test]
@@ -2213,6 +2411,8 @@ mod tests {
                 origin: [0.0; 3],
                 roll_deg: 0.0,
                 pitch_deg: 0.0,
+                yaw_deg: 0.0,
+                parent: None,
                 visible: true,
                 spec: Spec::Body(b),
             }],
