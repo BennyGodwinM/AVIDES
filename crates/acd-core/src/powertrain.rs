@@ -16,9 +16,9 @@
 //! * Power required per segment. Level flight with the polar of `[aero]` (the same
 //!   `CD = CD0 + K1 CL^2 + K2 CL` plus wave drag that [`crate::mission::fuel_fraction`] uses):
 //!   thrust power `P = D V = W V / (L/D)` (Raymer 6th ed. Eq. 20.2), shaft power `P / eta_p`.
-//!   Cruise legs use the segment speed and altitude at the current mass; loiter uses the best
-//!   L/D at sea level, the same `(L/D)max` that the loiter weight fraction of
-//!   [`crate::mission`] assumes. Fixed, climb, combat and hover legs have no power model in the
+//!   Cruise legs use the segment speed and altitude at the current mass; loiter flies the
+//!   minimum-power point at sea level (`CL^1.5/CD` maximum, L/D = 0.866 of the maximum for a parabolic
+//!   polar, Raymer 6th ed. p. 41), as the propeller loiter of [`crate::mission`] does. Fixed, climb, combat and hover legs have no power model in the
 //!   mission table, so their shaft energy is the baseline fuel burned in that leg times the fuel
 //!   lower heating value and the baseline engine thermal efficiency (both PLACEHOLDER),
 //!   scaled by the ratio of the current mass to the baseline mass at the start of the leg.
@@ -468,10 +468,15 @@ fn fly(arch: Arch, w0: f64, ctx: &PowertrainContext, inp: &PowertrainInputs) -> 
             Segment::Loiter {
                 name, endurance, ..
             } => {
+                // Every architecture here turns a propeller, so the longest endurance per unit of
+                // energy is at minimum power, `CL^1.5/CD` maximum (Raymer 6th ed. p. 41: L/D is then
+                // 0.866 of the maximum), not at best L/D. Setting d(CD/CL^1.5)/dCL = 0 for
+                // CD = CD0 + K1 CL^2 + K2 CL gives K1 CL^2 - K2 CL - 3 CD0 = 0.
                 let a = isa(0.0);
-                let cl = (ctx.aero.cd0 / ctx.aero.k1).sqrt();
+                let (k1, k2) = (ctx.aero.k1, ctx.aero.k2);
+                let cl = (k2 + (k2 * k2 + 12.0 * k1 * ctx.aero.cd0).sqrt()) / (2.0 * k1);
                 let v = (2.0 * m * G0 / (a.density * area * cl)).sqrt();
-                let ld = 0.5 / (ctx.aero.cd0 * ctx.aero.k1).sqrt();
+                let ld = cl / drag_coefficient(ctx.aero, v / a.sound_speed, cl);
                 let e = m * G0 * v * endurance.0 / ld / eta_prop(inp, ctx, v);
                 (name.clone(), Some(endurance.0), Some(ld), e)
             }
@@ -941,6 +946,59 @@ mod tests {
         let ld = cl / (a.cd0 + a.k1 * cl * cl);
         let expect = 1000.0 * G0 * 100_000.0 / ld / (0.8 * inp.eta_b2s()) / 3600.0;
         assert!((f.battery_wh - expect).abs() / expect < 1e-3);
+    }
+
+    #[test]
+    fn electric_loiter_flies_minimum_power_not_best_ld() {
+        // Hand calculation, CD0 = 0.025, K1 = 0.05, K2 = 0 (Raymer 6th ed. p. 41):
+        // best L/D: CL = sqrt(CD0/K1) = 0.7071, (L/D)max = 0.5/sqrt(CD0 K1) = 14.142;
+        // minimum power: CL = sqrt(3 CD0/K1) = 1.2247, CD = 0.025 + 0.05 * 1.5 = 0.1, L/D = 12.247 = 0.866 (L/D)max.
+        // Power W V / (L/D) with V ~ 1/sqrt(CL) is 0.877 of the best-L/D value.
+        let a = aero();
+        let seg = vec![Segment::Loiter {
+            name: "l".into(),
+            endurance: Qty(3600.0),
+            sfc: Qty(0.2 / 3600.0),
+            propeller: Some(true),
+        }];
+        let ws = 900.0;
+        let base = fuel_fraction(&seg, &a, ws, 1.0);
+        let prop = Propulsion::Propeller {
+            eta: 0.8,
+            lapse: Default::default(),
+            eta_curve: Vec::new(),
+            engine: None,
+        };
+        let ctx = PowertrainContext {
+            w0_kg: 1000.0,
+            empty_kg: 500.0,
+            engine_kg: 50.0,
+            payload_kg: 200.0,
+            fuel_kg: 100.0,
+            ws,
+            installed_w: 100_000.0,
+            fuel_reserve_factor: 1.0,
+            aero: &a,
+            propulsion: &prop,
+            segments: &seg,
+            baseline: &base,
+        };
+        let inp = PowertrainInputs::default();
+        let f = fly(Arch::Electric, 1000.0, &ctx, &inp);
+        let area = 1000.0 * G0 / ws;
+        let v = (2.0 * 1000.0 * G0 / (1.225 * area * 1.224_744_871)).sqrt();
+        let expect = 1000.0 * G0 * v * 3600.0 / 12.247_448_71 / (0.8 * inp.eta_b2s()) / 3600.0;
+        assert!(
+            (f.battery_wh - expect).abs() / expect < 2e-3,
+            "{} vs {expect}",
+            f.battery_wh
+        );
+        let best_ld = {
+            let cl: f64 = 0.707_106_781;
+            let v = (2.0 * 1000.0 * G0 / (1.225 * area * cl)).sqrt();
+            1000.0 * G0 * v / 14.142_135_62 / (0.8 * inp.eta_b2s())
+        };
+        assert!((f.battery_wh / best_ld - 0.877).abs() < 0.005);
     }
 
     #[test]
