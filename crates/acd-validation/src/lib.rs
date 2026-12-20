@@ -26,6 +26,7 @@ pub fn aero(cd0: f64, k1: f64, cl_max: f64) -> Aero {
         cl_max_landing: cl_max,
         delta_cd0_takeoff: 0.0,
         wave: None,
+        ground_effect_h_over_b: None,
     }
 }
 

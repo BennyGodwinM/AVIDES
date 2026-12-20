@@ -458,6 +458,7 @@ impl ResolvedLayout {
             cl_max_landing: a.cl_max_landing * d.cl_max_landing_factor,
             delta_cd0_takeoff: a.delta_cd0_takeoff,
             wave: None,
+            ground_effect_h_over_b: None,
         }
     }
 

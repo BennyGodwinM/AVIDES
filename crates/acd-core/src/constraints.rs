@@ -32,6 +32,28 @@ pub struct Aero {
     /// Transonic wave-drag model of the wing-geometry design space (set by the native optimizer only).
     #[serde(skip)]
     pub wave: Option<Wave>,
+    /// Wing height above the ground over span, `h/b`, for the ground-effect reduction of induced drag
+    /// in the takeoff ground roll. `None` (default) uses the free-air `K1`.
+    #[serde(default)]
+    pub ground_effect_h_over_b: Option<f64>,
+}
+
+impl Aero {
+    /// Induced-drag factor `K1` during the ground roll. With `h/b` given, Nicolai and Carichner
+    /// (Fundamentals of Aircraft and Airship Design Vol. 1, Sec. 10.2, p. 259-260) reduce the
+    /// induced drag by the ground-influence coefficient `sigma = (1 - 1.32 h/b) / (1.05 + 7.4 h/b)`,
+    /// `CDi = K1 CL^2 (1 - sigma)`, stated for `0.033 <= h/b <= 0.25`. `h/b` below the range is held
+    /// at 0.033; above 0.25 the free-air `K1` is used (the book gives no relation there).
+    pub fn k1_ground(&self) -> f64 {
+        match self.ground_effect_h_over_b {
+            Some(hb) if hb > 0.0 && hb <= 0.25 => {
+                let hb = hb.max(0.033);
+                let sigma = (1.0 - 1.32 * hb) / (1.05 + 7.4 * hb);
+                self.k1 * (1.0 - sigma)
+            }
+            _ => self.k1,
+        }
+    }
 }
 
 /// Korn-equation wave drag of a swept wing: `Mdd = kappa/cos - t_c/cos^2 - CL/(10 cos^3)`,
@@ -565,9 +587,12 @@ impl Constraint {
                 let v_to = k * v_s;
                 let m = 0.7 * v_to / a.sound_speed;
                 let cl = aero.cl_max_takeoff / (k * k);
-                let psi =
-                    aero.cd0 + aero.delta_cd0_takeoff + self.cdr + aero.k1 * cl * cl + aero.k2 * cl
-                        - mu * cl;
+                let psi = aero.cd0
+                    + aero.delta_cd0_takeoff
+                    + self.cdr
+                    + aero.k1_ground() * cl * cl
+                    + aero.k2 * cl
+                    - mu * cl;
                 if let Some(h_obs) = obstacle_height {
                     let t = TakeoffGeometry {
                         rho: a.density,
@@ -890,6 +915,7 @@ mod tests {
             cl_max_landing: 2.2,
             delta_cd0_takeoff: 0.01,
             wave: None,
+            ground_effect_h_over_b: None,
         }
     }
     fn cruise() -> Constraint {
@@ -1068,6 +1094,18 @@ mod tests {
     }
 
     #[test]
+    fn ground_effect_k1_matches_nicolai_hand_calc() {
+        // h/b = 0.1: sigma = (1 - 0.132) / (1.05 + 0.74) = 0.48492, so K1 drops to 51.5 %.
+        let mut a = aero();
+        a.ground_effect_h_over_b = Some(0.1);
+        assert!((a.k1_ground() / a.k1 - (1.0 - 0.868 / 1.79)).abs() < 1e-12);
+        a.ground_effect_h_over_b = Some(0.4);
+        assert_eq!(a.k1_ground(), a.k1);
+        a.ground_effect_h_over_b = None;
+        assert_eq!(a.k1_ground(), a.k1);
+    }
+
+    #[test]
     fn takeoff_needs_more_thrust_for_shorter_runs() {
         let a = aero();
         let p = Propulsion::LowBypassMax {
@@ -1203,6 +1241,7 @@ mod tests {
             cl_max_landing: 2.0,
             delta_cd0_takeoff: 0.0,
             wave: None,
+            ground_effect_h_over_b: None,
         }
     }
     /// Hot day offset for 2000 ft PA and 100 F.

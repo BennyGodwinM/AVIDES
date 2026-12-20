@@ -223,6 +223,7 @@ mod tests {
             cl_max_landing: 2.6,
             delta_cd0_takeoff: 0.02,
             wave: None,
+            ground_effect_h_over_b: None,
         };
         let prop = Propulsion::HighBypass {
             throttle_ratio: 1.0,

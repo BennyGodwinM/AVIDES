@@ -135,6 +135,7 @@ fn predicted_field_length(j: &Jet) -> f64 {
         cl_max_landing: j.cl_to,
         delta_cd0_takeoff: 0.020,
         wave: None,
+        ground_effect_h_over_b: None,
     };
     // Required loading falls as the field gets longer: bisect.
     let (mut lo, mut hi) = (300.0_f64, 12_000.0_f64);
