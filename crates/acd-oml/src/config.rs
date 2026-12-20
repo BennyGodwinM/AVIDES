@@ -2807,7 +2807,7 @@ mod tests {
             .position(|c| matches!(&c.spec, Spec::Body(b) if b.role == BodyRole::Nacelle))
             .unwrap();
         let name = cfg.components[i].name.clone();
-        let mut set = |cfg: &mut Configuration, inl: Option<InletSpec>| {
+        let set = |cfg: &mut Configuration, inl: Option<InletSpec>| {
             if let Spec::Body(b) = &mut cfg.components[i].spec {
                 b.inlet = inl;
             }
