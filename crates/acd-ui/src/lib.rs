@@ -20,6 +20,7 @@ mod notation;
 mod palette;
 mod plat;
 mod plotshell;
+mod policy;
 mod prefs;
 mod recovery;
 mod settings_ui;
@@ -384,6 +385,10 @@ struct App {
     nav: nav::History<Tab>,
     /// A tab shown in a side pane next to the main one (not saved).
     pinned: Option<Tab>,
+    /// Site policy (read-only mode, marking banner) from `policy.toml`.
+    policy: policy::Policy,
+    /// The project as loaded or last saved, restored when a read-only policy sees an edit.
+    ro_base: Option<Project>,
     unsaved_at: f64,
     /// When the recovery copy was last written, and whether one may exist on disk.
     recovery_at: f64,
@@ -583,6 +588,8 @@ impl App {
             guard: None,
             unsaved_now: false,
             nav: nav::History::new(tab),
+            policy: policy::Policy::load(),
+            ro_base: None,
             pinned: std::env::var("ACD_UI_PIN").ok().and_then(|v| {
                 PINNABLE
                     .iter()
@@ -1103,6 +1110,7 @@ impl App {
     fn mark_saved(&mut self) {
         self.saved_hash = sig::project_hash(&self.project_now());
         self.unsaved_now = false;
+        self.ro_base = self.policy.read_only.then(|| self.project.clone());
     }
 
     /// True when the project differs from what was last saved or loaded.
@@ -1268,6 +1276,10 @@ impl App {
     }
 
     fn save(&mut self, path: PathBuf) {
+        if self.policy.read_only {
+            self.fail("Saving is turned off by the site policy (read-only).");
+            return;
+        }
         match self
             .project_toml()
             .and_then(|t| std::fs::write(&path, t).map_err(|e| e.to_string()))
@@ -3275,6 +3287,8 @@ impl eframe::App for App {
         if let Some(a) = tab_learn::show_tutorial(ctx, &mut self.learn, here) {
             self.learn_action(a, now);
         }
+        policy::banner(ctx, &self.policy, true);
+        policy::banner(ctx, &self.policy, false);
         self.top_bar(ctx);
         let (clicked, strip) = self.tab_strip(ctx);
         if let Some(t) = clicked {
@@ -3364,7 +3378,13 @@ impl eframe::App for App {
                     });
                 }
                 Tab::Editor => {
-                    if tab_editor::show(&mut self.editor, ui, &mut self.project, self.units) {
+                    let read_only = self.policy.read_only;
+                    let edited = ui
+                        .add_enabled_ui(!read_only, |ui| {
+                            tab_editor::show(&mut self.editor, ui, &mut self.project, self.units)
+                        })
+                        .inner;
+                    if edited {
                         self.needs_solve = true;
                     }
                     let id = egui::Id::new(PRE_IMPORT);
