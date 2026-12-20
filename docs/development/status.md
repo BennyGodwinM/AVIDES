@@ -152,6 +152,14 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Overview warning when results rest on placeholder values | {bdg-success}`available` |
 | Configuration builder: variable-sweep (swing) wings, hinged control surfaces with control power, real airfoils, CPACS and model import, builder geometry feeding fuel volume, gear checks and CG | {bdg-success}`available` see [Configuration builder](../workflow/configuration-builder.md) |
 | Project files carry `schema_version` and save byte-stably | {bdg-success}`available` see [Project file](../reference/project-file.md) |
+| Pinned side pane (diagram, overview, buildup or surface beside any tab) | {bdg-success}`available` see [UI reference](../reference/ui.md) |
+| Plot export (PNG and CSV under the diagram and Pareto plots) | {bdg-success}`available` |
+| Saved and unsaved indicator, unsaved-changes guard, recovery copy after a crash | {bdg-success}`available` |
+| Navigation history, stage shortcuts and palette content search | {bdg-success}`available` |
+| F1 contextual help and guide links on common errors; screen-reader support (AccessKit) on desktop | {bdg-success}`available` |
+| Site policy file: read-only mode and handling-marking banner | {bdg-success}`available` |
+| Run manifest on every full solve (version, input hash, method, units) | {bdg-success}`available` |
+| Builder exports: AVL deck, SU2 and OpenFOAM lofted wing, airfoil library, editable body stations | {bdg-success}`available` |
 | Browser version (WebAssembly app with the native optimizer, reports, DOE, sync and version snapshots) | {bdg-info}`partial` OpenMDAO and external tools need the desktop app; see [Use it in a browser](../getting-started/browser.md) |
 | Auto-update from GitHub Releases (`acd update`, UI check at startup, update dialog with size, time estimate and what's new) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |
