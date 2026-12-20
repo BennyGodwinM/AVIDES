@@ -486,6 +486,9 @@ impl State {
                 sol,
             )?);
         }
+        if matches!(id, ToolId::Su2 | ToolId::Openfoam) && ctx.project.configuration.is_some() {
+            acd_oml::export::cfd::project_builder_wing(&mut m, ctx.project, sol)?;
+        }
         if id == ToolId::Cadquery {
             m.cad = Some(acd_oml::export::cadquery::project_cad_case(
                 ctx.project,

@@ -135,8 +135,15 @@ next to the deck for library, file and blended sections) and a `CONTROL` for eve
 inserted at its span edges; flaps, elevators and rudders deflect both halves alike, ailerons oppositely). Yawed surfaces
 cannot be expressed in AVL and are left out with a note in the result. The result notes say the deck came from the
 builder. Projects without a configuration keep the old deck. The deck was run with AVL 3.40 here and its lift-curve slope
-agrees with the built-in vortex lattice to a few percent; OpenFOAM and SU2 still run the single wing and are the next
-step.
+agrees with the built-in vortex lattice to a few percent.
+
+### Running SU2 and OpenFOAM on the builder wing
+
+When the project has a configuration, the SU2 and OpenFOAM decks loft the builder's reference wing through its own
+sections (real airfoil coordinates, twist, sweep and dihedral, each section ruled to the next) instead of the NACA 00xx
+root and tip trapezoid, and take span, area, chords, sweep and thickness ratio from the builder. The reference wing must
+be symmetric, with no cant or yaw; otherwise the run stops with a message. Gmsh meshes the lofted wing (checked here);
+SU2 and OpenFOAM themselves were not run on it.
 
 ## Examples and the command line
 
