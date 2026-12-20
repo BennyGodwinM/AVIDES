@@ -105,8 +105,8 @@ fn solar_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             if absent(
                 ui,
                 "Whether the array can charge enough battery during the day to fly the night: energy balance, battery mass, the array that just closes it and the margin through the seasons.",
-                "Add starter [solar] table",
-                "Starter: the HALE values of examples/solar_hale_uav.toml. Most are PLACEHOLDERs.",
+                "Load example [solar] values",
+                "Example values: the HALE values of examples/solar_hale_uav.toml. Most are typical example numbers, not from a real aircraft; replace them with yours.",
             ) {
                 *action = Some(Action::AddSolar(Box::new(starter_solar())));
             }
@@ -301,8 +301,8 @@ fn powertrain_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             if absent(
                 ui,
                 "Re-size the design with a battery-electric, series hybrid or parallel hybrid powertrain and compare takeoff mass, battery and machine mass and energy against the fuel baseline.",
-                "Add starter [powertrain] table",
-                "Starter: the trainer values of examples/powertrain_trainer.toml. Most are PLACEHOLDERs.",
+                "Load example [powertrain] values",
+                "Example values: the trainer values of examples/powertrain_trainer.toml. Most are typical example numbers, not from a real aircraft; replace them with yours.",
             ) {
                 *action = Some(Action::AddPowertrain(Box::new(starter_powertrain())));
             }

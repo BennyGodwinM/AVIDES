@@ -412,8 +412,8 @@ fn carrier_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             if absent(
                 ui,
                 "Catapult launch speed and wind over deck, arrested landing (approach, sink rate, stroke) and takeoff ground roll over a deck or an unprepared surface.",
-                "Add starter [carrier] table",
-                "Starter: the trainer values of examples/carrier_trainer.toml (catapult end speed 110 kt, ship 25 kt, 10 kt headwind). Most are PLACEHOLDERs.",
+                "Load example [carrier] values",
+                "Example values: the trainer values of examples/carrier_trainer.toml (catapult end speed 110 kt, ship 25 kt, 10 kt headwind). Most are typical example numbers, not from a real aircraft; replace them with yours.",
             ) {
                 *action = Some(Action::AddCarrier(Box::new(starter_carrier())));
             }
@@ -566,8 +566,8 @@ fn ir_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             if absent(
                 ui,
                 "Band intensity of the plume, hot tailpipe and heated skin, and the range at which a detector sees it, with and without atmospheric absorption.",
-                "Add starter [ir_signature] table",
-                "Starter: the lightweight-fighter values of examples/ir_signature_fighter.toml (900 K exhaust, MWIR and LWIR bands). Most are PLACEHOLDERs.",
+                "Load example [ir_signature] values",
+                "Example values: the lightweight-fighter values of examples/ir_signature_fighter.toml (900 K exhaust, MWIR and LWIR bands). Most are typical example numbers, not from a real aircraft; replace them with yours.",
             ) {
                 *action = Some(Action::AddIrSignature(Box::new(starter_ir())));
             }
@@ -741,8 +741,8 @@ fn concepts_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             if absent(
                 ui,
                 "Morphological matrix of the configuration options, Pugh scoring against a datum and AHP criterion weights, ranked into a short list.",
-                "Add starter [concepts] table",
-                "Starter: the four functions (wing, tail, engine, gear) and four criteria of examples/concepts_light.toml. The option scores are example judgments, replace them with yours.",
+                "Load example [concepts] values",
+                "Example values: the four functions (wing, tail, engine, gear) and four criteria of examples/concepts_light.toml. The option scores are example judgments, replace them with yours.",
             ) {
                 *action = Some(Action::AddConcepts(Box::new(starter_concepts())));
             }
@@ -862,8 +862,8 @@ fn qfd_card(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             if absent(
                 ui,
                 "House of quality: customer needs with importance weights related to engineering characteristics (0, 1, 3, 9), ranked by relative importance.",
-                "Add starter [qfd] table",
-                "Starter: the five needs and five characteristics of examples/qfd_light.toml. Weights and targets are PLACEHOLDERs.",
+                "Load example [qfd] values",
+                "Example values: the five needs and five characteristics of examples/qfd_light.toml. Weights and targets are example numbers, not from a real aircraft; replace them with yours.",
             ) {
                 *action = Some(Action::AddQfd(Box::new(starter_qfd())));
             }
