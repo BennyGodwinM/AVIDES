@@ -65,6 +65,13 @@ pub struct State {
     status: String,
     /// 0 = properties of the selected component, 1 = analysis of the whole configuration.
     right: usize,
+    /// "Airfoil file" was clicked for the root (`false`) or tip (`true`) of the selected wing.
+    airfoil_req: Option<bool>,
+    /// The wing and end an airfoil file picked in the browser is for.
+    #[cfg(target_arch = "wasm32")]
+    airfoil_target: Option<(usize, bool)>,
+    #[cfg(target_arch = "wasm32")]
+    inbox: crate::plat::web::Inbox,
 }
 
 impl Default for State {
@@ -82,11 +89,53 @@ impl Default for State {
             alt_m: 0.0,
             status: String::new(),
             right: 0,
+            airfoil_req: None,
+            #[cfg(target_arch = "wasm32")]
+            airfoil_target: None,
+            #[cfg(target_arch = "wasm32")]
+            inbox: Default::default(),
         }
     }
 }
 
 impl State {
+    /// Use the text of an airfoil file as the root or tip airfoil of wing `idx`.
+    #[cfg(any(windows, target_os = "macos", target_arch = "wasm32"))]
+    fn set_airfoil_text(&mut self, idx: usize, tip: bool, text: &str) -> bool {
+        let spec = match acd_oml::airfoil::Profile::from_dat(text) {
+            Ok(p) => config::AirfoilSpec {
+                name: p.name,
+                coords: Some(text.to_string()),
+            },
+            Err(e) => {
+                self.status = format!("Airfoil file not used: {e}");
+                return false;
+            }
+        };
+        let Some(Spec::Wing(w)) = self
+            .cfg
+            .as_mut()
+            .and_then(|c| c.components.get_mut(idx))
+            .map(|c| &mut c.spec)
+        else {
+            return false;
+        };
+        if tip {
+            w.airfoil_tip = Some(spec);
+            if w.airfoil.is_none() {
+                w.airfoil = Some(config::AirfoilSpec::naca(&acd_oml::airfoil::designation(
+                    w.tc,
+                    w.camber,
+                    w.camber_pos,
+                )));
+            }
+        } else {
+            w.airfoil = Some(spec);
+        }
+        self.status = "Airfoil loaded from the file".into();
+        true
+    }
+
     fn rebuild(&mut self) {
         self.rev += 1;
         let Some(cfg) = &self.cfg else {
@@ -319,6 +368,16 @@ pub fn show(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Output {
     }
     let mut edited = false;
     let mut remove = false;
+    #[cfg(target_arch = "wasm32")]
+    {
+        let files: Vec<_> = st.inbox.lock().unwrap().drain(..).collect();
+        for (_, bytes) in files {
+            if let Some((i, tip)) = st.airfoil_target.take() {
+                let t = String::from_utf8_lossy(&bytes).into_owned();
+                edited |= st.set_airfoil_text(i, tip, &t);
+            }
+        }
+    }
     if st.cfg.is_none() {
         let seeded = empty_state(st, ui, ctx);
         if !seeded {
@@ -794,7 +853,17 @@ fn inspector(st: &mut State, ui: &mut egui::Ui, u: UnitSystem) -> bool {
     ui.separator();
     ui.add_space(4.0);
     match &mut c.spec {
-        Spec::Wing(w) => edited |= wing_editor(ui, w, lk, lu, st.built.as_ref(), &c.name),
+        Spec::Wing(w) => {
+            edited |= wing_editor(
+                ui,
+                w,
+                lk,
+                lu,
+                st.built.as_ref(),
+                &c.name,
+                &mut st.airfoil_req,
+            )
+        }
         Spec::Body(b) => edited |= body_editor(ui, b, lk, lu),
         Spec::Rotor(r) => edited |= rotor_editor(ui, r, lk, lu),
         Spec::Gear(g) => {
@@ -814,6 +883,24 @@ fn inspector(st: &mut State, ui: &mut egui::Ui, u: UnitSystem) -> bool {
                 .changed();
         }
     }
+    if let Some(tip) = st.airfoil_req.take() {
+        #[cfg(target_arch = "wasm32")]
+        {
+            st.airfoil_target = Some((i, tip));
+            crate::plat::web::pick(st.inbox.clone(), ui.ctx().clone(), &["dat", "txt"]);
+        }
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some(path) = rfd::FileDialog::new()
+            .add_filter("Airfoil coordinates", &["dat", "txt"])
+            .pick_file()
+        {
+            match std::fs::read_to_string(&path) {
+                Ok(t) => edited |= st.set_airfoil_text(i, tip, &t),
+                Err(e) => st.status = format!("Could not read {}: {e}", path.display()),
+            }
+        }
+        let _ = tip;
+    }
     edited
 }
 
@@ -824,6 +911,7 @@ fn wing_editor(
     lu: &str,
     built: Option<&Built>,
     name: &str,
+    airfoil_req: &mut Option<bool>,
 ) -> bool {
     let mut edited = false;
     ui.label(RichText::new("Surface").small().weak());
@@ -869,17 +957,22 @@ fn wing_editor(
     ui.add_space(4.0);
     ui.label(RichText::new("Root station").small().weak());
     edited |= pos_row(ui, "Root chord", &mut w.root_chord, lk, lu, 0.02, 100.0);
-    edited |= row(ui, "Thickness t/c", &mut w.tc, 100.0, "%", 0.02, 0.6);
-    edited |= row(ui, "Camber", &mut w.camber, 100.0, "%", 0.0, 0.1);
-    edited |= row(
-        ui,
-        "Camber position",
-        &mut w.camber_pos,
-        100.0,
-        "%c",
-        0.1,
-        0.9,
-    );
+    edited |= airfoil_row(ui, "Airfoil", &mut w.airfoil, airfoil_req, false);
+    if w.airfoil.is_some() {
+        edited |= airfoil_row(ui, "Tip airfoil", &mut w.airfoil_tip, airfoil_req, true);
+    } else {
+        edited |= row(ui, "Thickness t/c", &mut w.tc, 100.0, "%", 0.02, 0.6);
+        edited |= row(ui, "Camber", &mut w.camber, 100.0, "%", 0.0, 0.1);
+        edited |= row(
+            ui,
+            "Camber position",
+            &mut w.camber_pos,
+            100.0,
+            "%c",
+            0.1,
+            0.9,
+        );
+    }
     edited |= row(ui, "Twist", &mut w.root_twist_deg, 1.0, "deg", -20.0, 20.0);
     ui.add_space(6.0);
     ui.horizontal(|ui| {
@@ -900,7 +993,9 @@ fn wing_editor(
                 edited |= row(ui, "Dihedral", &mut s.dihedral_deg, 1.0, "deg", -80.0, 80.0);
                 edited |= row(ui, "Tip twist", &mut s.twist_deg, 1.0, "deg", -20.0, 20.0);
                 let mut tc = s.tc.unwrap_or(w_tc_hint());
-                if s.tc.is_some() || ui.small_button("Set tip thickness").clicked() {
+                if w.airfoil.is_none()
+                    && (s.tc.is_some() || ui.small_button("Set tip thickness").clicked())
+                {
                     if s.tc.is_none() {
                         s.tc = Some(0.12);
                         tc = 0.12;
@@ -937,6 +1032,71 @@ fn wing_editor(
 }
 
 /// The variable-sweep section: pivot after segment N and the named sweep states.
+/// Root or tip airfoil: a NACA 4- or 5-digit designation typed in, or an airfoil file.
+fn airfoil_row(
+    ui: &mut egui::Ui,
+    label: &str,
+    slot: &mut Option<config::AirfoilSpec>,
+    req: &mut Option<bool>,
+    tip: bool,
+) -> bool {
+    let mut edited = false;
+    ui.horizontal(|ui| {
+        ui.label(label);
+        let from_file = slot.as_ref().is_some_and(|a| a.coords.is_some());
+        if from_file {
+            ui.label(RichText::new(slot.as_ref().map_or("", |a| a.name.as_str())).small());
+        } else {
+            let mut t = slot.as_ref().map(|a| a.name.clone()).unwrap_or_default();
+            let r = ui.add(
+                egui::TextEdit::singleline(&mut t)
+                    .hint_text(if tip { "same as root" } else { "NACA 23012" })
+                    .desired_width(110.0),
+            );
+            if r.changed() {
+                *slot = if t.trim().is_empty() {
+                    None
+                } else {
+                    Some(config::AirfoilSpec::naca(&t))
+                };
+                edited = true;
+            }
+        }
+        if ui.small_button("File…").clicked() {
+            *req = Some(tip);
+        }
+        if slot.is_some() && ui.small_button("×").on_hover_text("Clear").clicked() {
+            *slot = None;
+            edited = true;
+        }
+    });
+    if let Some(a) = slot.as_ref() {
+        match a.profile() {
+            Ok(p) => {
+                let (m, xm) = p.camber();
+                ui.label(
+                    RichText::new(format!(
+                        "t/c {:.1} %, camber {:.1} % at {:.0} % chord",
+                        p.thickness() * 100.0,
+                        if m.abs() < 5e-4 { 0.0 } else { m * 100.0 },
+                        xm * 100.0
+                    ))
+                    .small()
+                    .weak(),
+                );
+            }
+            Err(e) => {
+                ui.label(
+                    RichText::new(format!("Not used yet: {e}"))
+                        .small()
+                        .color(theme::pal(ui.ctx()).warn),
+                );
+            }
+        }
+    }
+    edited
+}
+
 fn swing_editor(ui: &mut egui::Ui, w: &mut config::WingSpec) -> bool {
     let mut edited = false;
     ui.add_space(6.0);

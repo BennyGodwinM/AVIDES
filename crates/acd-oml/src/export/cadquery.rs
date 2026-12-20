@@ -7,7 +7,6 @@
 //! loft from the left tip through the root to the right tip, so there is no seam at the root; a
 //! canted V-tail is two lofts that CadQuery fuses.
 
-use crate::airfoil;
 use crate::mesh::section_row;
 use crate::model::{Airframe, Surface};
 use acd_tools::tools::cadquery::{CadBody, CadCase, CadStation, CadSurface};
@@ -19,7 +18,7 @@ fn rows(s: &Surface, mirror: bool) -> Vec<Vec<[f64; 3]>> {
     s.sections
         .iter()
         .map(|q| {
-            let pts = airfoil::outline(q.tc, q.camber, q.camber_pos, N_CHORD);
+            let pts = s.outline_at(q.y, N_CHORD);
             section_row(s, q.y, mirror, &pts)
         })
         .collect()

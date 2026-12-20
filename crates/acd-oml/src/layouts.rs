@@ -225,6 +225,7 @@ impl BwbPlan {
     pub fn wing(&self, root_le: V3) -> Surface {
         let cp = self.camber_pos;
         Surface {
+            profiles: Vec::new(),
             name: "Wing (blended wing body)".into(),
             role: SurfaceRole::Wing,
             root_le,
@@ -369,6 +370,7 @@ pub fn dual_wing(a: &DualArgs) -> DualWing {
         let dx_rt = x_join_le - x_r;
         let z_join = a.z_front + 0.5 * gap;
         let mut f = Surface {
+            profiles: Vec::new(),
             name: "Front wing".into(),
             role: SurfaceRole::Wing,
             root_le: [xf, 0.0, a.z_front],
@@ -401,6 +403,7 @@ pub fn dual_wing(a: &DualArgs) -> DualWing {
         };
         f.incidence_deg = wp.incidence_deg;
         let mut r = Surface {
+            profiles: Vec::new(),
             name: "Rear wing".into(),
             role: SurfaceRole::RearWing,
             root_le: [x_r, 0.0, z_rear],
@@ -490,6 +493,7 @@ pub fn dual_wing(a: &DualArgs) -> DualWing {
         let dx_ft_b = semi * tf + 0.25 * cr_f - 0.25 * ct_f;
         let dx_rt = dx_rt_of(tr);
         let f = Surface {
+            profiles: Vec::new(),
             name: "Front wing".into(),
             role: SurfaceRole::Wing,
             root_le: [xf, 0.0, a.z_front],
@@ -521,6 +525,7 @@ pub fn dual_wing(a: &DualArgs) -> DualWing {
             ],
         };
         let r = Surface {
+            profiles: Vec::new(),
             name: "Rear wing".into(),
             role: SurfaceRole::RearWing,
             root_le: [x_r, 0.0, z_rear],
@@ -556,6 +561,7 @@ pub fn dual_wing(a: &DualArgs) -> DualWing {
         let mut conns = Vec::new();
         for (i, sg) in [1.0f64, -1.0].iter().enumerate() {
             conns.push(Surface {
+                profiles: Vec::new(),
                 name: if i == 0 {
                     "Tip connector (right)".into()
                 } else {
