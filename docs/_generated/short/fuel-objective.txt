@@ -1,4 +1,4 @@
-Lightweight fighter (example)  (solved in 47.0 ms on 4 threads)
+Lightweight fighter (example)  (solved in 47.5 ms on 4 threads)
   objective      minimum fuel weight = 1642.5 lb
   W/S            81.9 psf
   T/W            1.044

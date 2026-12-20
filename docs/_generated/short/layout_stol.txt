@@ -1,4 +1,4 @@
-STOL utility (layout example)  (solved in 48.3 ms on 4 threads)
+STOL utility (layout example)  (solved in 47.8 ms on 4 threads)
   objective      minimum takeoff weight = 13033.4 lb
   W/S            20.3 psf
   P/W (W/N)      23.536

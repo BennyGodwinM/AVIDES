@@ -147,6 +147,11 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Narrated video tutorials on the guide site and in the Learn tab | {bdg-success}`available` see [Videos](../tutorials/videos.md) |
 | Real-aircraft starters (C172, F-16, Bixler, V-22) | {bdg-success}`available` |
 | Major and minor grid lines on 2D plots and the 3D surface | {bdg-success}`available` |
+| Ask Claude assistant (bring your own key) | {bdg-success}`available` see [Assistant](../workflow/assistant.md) |
+| Reports tab: one-click full design report | {bdg-success}`available` |
+| Overview warning when results rest on placeholder values | {bdg-success}`available` |
+| Configuration builder: variable-sweep (swing) wings, hinged control surfaces with control power, real airfoils, CPACS and model import, builder geometry feeding fuel volume, gear checks and CG | {bdg-success}`available` see [Configuration builder](../workflow/configuration-builder.md) |
+| Project files carry `schema_version` and save byte-stably | {bdg-success}`available` see [Project file](../reference/project-file.md) |
 | Browser version (WebAssembly app with the native optimizer, reports, DOE, sync and version snapshots) | {bdg-info}`partial` OpenMDAO and external tools need the desktop app; see [Use it in a browser](../getting-started/browser.md) |
 | Auto-update from GitHub Releases (`acd update`, UI check at startup, update dialog with size, time estimate and what's new) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |

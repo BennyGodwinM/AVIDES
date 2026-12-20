@@ -1,4 +1,4 @@
-Blended wing body transport (layout example)  (solved in 7.3 ms on 4 threads)
+Blended wing body transport (layout example)  (solved in 7.6 ms on 4 threads)
   objective      minimum takeoff weight = 65703.6 kg
   W/S            4060.9 N/m²
   T/W            0.253

@@ -1,4 +1,4 @@
-V/STOL vectored-thrust fighter (layout example)  (solved in 82.5 ms on 4 threads)
+V/STOL vectored-thrust fighter (layout example)  (solved in 48.2 ms on 4 threads)
   objective      minimum takeoff weight = 11447.9 lb
   W/S            81.9 psf
   T/W            1.200
