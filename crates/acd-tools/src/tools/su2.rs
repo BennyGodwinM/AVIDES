@@ -14,6 +14,7 @@
 
 use crate::error::ToolError;
 use crate::model::isa_density;
+use crate::model::LoftRing;
 use crate::result::ToolResult;
 use crate::settings::CfdOptions;
 use crate::tool::{Deck, Program, Step, Tool, Verification};
@@ -163,60 +164,70 @@ pub fn geo_script(m: &AircraftModel, cfd: &CfdOptions) -> String {
     let half = m.span / 2.0;
     let tan_le = m.sweep_le_deg.to_radians().tan();
     let mut tag = 1usize;
-    for (w, (y, chord)) in [(0.0, m.root_chord), (half, m.tip_chord)]
-        .into_iter()
-        .enumerate()
-    {
-        let xle = y * tan_le;
-        let xs: Vec<f64> = (0..=NP)
-            .map(|i| 0.5 * (1.0 - (std::f64::consts::PI * i as f64 / NP as f64).cos()))
-            .collect();
-        let mut upper = vec![];
-        let mut lower = vec![];
-        // upper from trailing edge to leading edge, lower from leading edge to trailing edge
-        for &x in xs.iter().rev() {
-            let z = chord * naca_half_thickness(m.thickness_ratio, x);
-            let _ = writeln!(
-                s,
-                "Point({tag}) = {{{:.6}, {y:.6}, {z:.6}, 1}};",
-                xle + chord * x
-            );
-            upper.push(tag);
-            tag += 1;
+    let mut wires = 0usize;
+    if let Some(l) = &m.wing_loft {
+        // The builder's sections: twist, camber, real airfoils and every planform kink.
+        for ring in &l.half {
+            wires += 1;
+            ring_wire(&mut s, &mut tag, ring, wires);
         }
-        let le = *upper.last().unwrap_or(&1);
-        let mut lower_pts = vec![le];
-        for &x in xs.iter().skip(1) {
-            let z = -chord * naca_half_thickness(m.thickness_ratio, x);
-            let _ = writeln!(
-                s,
-                "Point({tag}) = {{{:.6}, {y:.6}, {z:.6}, 1}};",
-                xle + chord * x
-            );
-            lower.push(tag);
-            tag += 1;
+    } else {
+        for (w, (y, chord)) in [(0.0, m.root_chord), (half, m.tip_chord)]
+            .into_iter()
+            .enumerate()
+        {
+            let xle = y * tan_le;
+            let xs: Vec<f64> = (0..=NP)
+                .map(|i| 0.5 * (1.0 - (std::f64::consts::PI * i as f64 / NP as f64).cos()))
+                .collect();
+            let upper: Vec<[f64; 3]> = xs
+                .iter()
+                .rev()
+                .map(|&x| {
+                    [
+                        xle + chord * x,
+                        y,
+                        chord * naca_half_thickness(m.thickness_ratio, x),
+                    ]
+                })
+                .collect();
+            let mut lower: Vec<[f64; 3]> = xs
+                .iter()
+                .map(|&x| {
+                    [
+                        xle + chord * x,
+                        y,
+                        -chord * naca_half_thickness(m.thickness_ratio, x),
+                    ]
+                })
+                .collect();
+            lower[0] = *upper.last().unwrap();
+            wires = w + 1;
+            ring_wire(&mut s, &mut tag, &LoftRing { upper, lower }, wires);
         }
-        lower_pts.extend(lower);
-        // The closed trailing edge: share the first upper point as the last lower point.
-        if let Some(l) = lower_pts.last_mut() {
-            *l = upper[0];
-        }
-        let list = |v: &[usize]| {
-            v.iter()
-                .map(|p| p.to_string())
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
-        let _ = writeln!(s, "Spline({tag}) = {{{}}};", list(&upper));
-        let _ = writeln!(s, "Spline({}) = {{{}}};", tag + 1, list(&lower_pts));
-        let _ = writeln!(s, "Wire({}) = {{{tag}, {}}};", w + 1, tag + 1);
-        tag += 2;
     }
-    let _ = writeln!(s, "ThruSections(1) = {{1, 2}};");
+    let list: Vec<String> = (1..=wires).map(|i| i.to_string()).collect();
+    let _ = writeln!(
+        s,
+        "{}ThruSections(1) = {{{}}};",
+        if wires > 2 { "Ruled " } else { "" },
+        list.join(", ")
+    );
     let mac = m.mac;
     let far = cfd.farfield_chords * mac;
     let x0 = -far;
-    let x1 = m.root_chord + half * tan_le.abs() + far;
+    let (half, wx1_loft, wz_loft) = match &m.wing_loft {
+        Some(l) => {
+            let (y, x, z) = l.bounds();
+            (y, x, z)
+        }
+        None => (
+            half,
+            m.root_chord + half * tan_le.abs(),
+            m.thickness_ratio * m.root_chord,
+        ),
+    };
+    let x1 = wx1_loft + far;
     let y1 = half + far;
     let _ = writeln!(
         s,
@@ -232,8 +243,8 @@ pub fn geo_script(m: &AircraftModel, cfd: &CfdOptions) -> String {
     let _ = writeln!(s, "e = 0.01;");
     // Entities fully inside a bounding box are selected: wing first, then the five far faces,
     // then the symmetry plane (the only remaining face lying in y = 0).
-    let wx1 = m.root_chord + half * tan_le.abs();
-    let wz = m.thickness_ratio * m.root_chord;
+    let wx1 = wx1_loft;
+    let wz = wz_loft;
     let _ = writeln!(
         s,
         "wing[] = Surface In BoundingBox{{-e, -e, {:.4}, {:.4}, {:.4}, {:.4}}};",
@@ -310,6 +321,37 @@ pub fn geo_script(m: &AircraftModel, cfd: &CfdOptions) -> String {
     let _ = writeln!(s, "Mesh.Algorithm3D = 10;");
     let _ = writeln!(s, "Mesh.Optimize = 1;");
     s
+}
+
+/// Points and splines of one section (upper side trailing edge to leading edge, lower side back
+/// to the trailing edge, closed there), then the wire `wire` through both splines.
+pub(crate) fn ring_wire(s: &mut String, tag: &mut usize, ring: &LoftRing, wire: usize) {
+    let mut put = |s: &mut String, p: [f64; 3]| {
+        let _ = writeln!(
+            s,
+            "Point({}) = {{{:.6}, {:.6}, {:.6}, 1}};",
+            *tag, p[0], p[1], p[2]
+        );
+        *tag += 1;
+        *tag - 1
+    };
+    let upper: Vec<usize> = ring.upper.iter().map(|p| put(s, *p)).collect();
+    let mut lower = vec![*upper.last().unwrap()];
+    let n = ring.lower.len();
+    for (i, p) in ring.lower.iter().enumerate().skip(1) {
+        // The closed trailing edge shares the first upper point.
+        lower.push(if i + 1 == n { upper[0] } else { put(s, *p) });
+    }
+    let list = |v: &[usize]| {
+        v.iter()
+            .map(|p| p.to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let _ = writeln!(s, "Spline({}) = {{{}}};", *tag, list(&upper));
+    let _ = writeln!(s, "Spline({}) = {{{}}};", *tag + 1, list(&lower));
+    let _ = writeln!(s, "Wire({wire}) = {{{}, {}}};", *tag, *tag + 1);
+    *tag += 2;
 }
 
 fn e_pad() -> f64 {
