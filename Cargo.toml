@@ -28,3 +28,4 @@ debug = "line-tables-only"
 [profile.release]
 lto = "thin"
 codegen-units = 1
+strip = true

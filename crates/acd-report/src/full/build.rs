@@ -12,7 +12,7 @@ use acd_core::methods::{self, Method};
 use acd_core::mission::Segment;
 use acd_core::pareto::Metric;
 use acd_core::propulsion::Propulsion;
-use acd_core::solve::{solve, DesignPoint};
+use acd_core::solve::{solve, solve_live, DesignPoint};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::weights::{roskam_we_kg, RaymerClass, RoskamClass, WeightModel};
 use acd_core::{Project, Solution};
@@ -985,7 +985,7 @@ fn configuration(c: &Cx) -> Section {
         }
         let mut p2 = c.p.clone();
         p2.layout = acd_core::layout::Layout::new(*k, l.lift_system);
-        let s2 = solve(&p2);
+        let s2 = solve_live(&p2);
         al.push(match &s2.design {
             Some(d2) => vec![
                 k.label().into(),
@@ -4245,7 +4245,7 @@ fn mdo_native(c: &Cx, sec: &mut Section) {
 fn w0_of(p: &Project) -> Option<f64> {
     let mut q = p.clone();
     q.sweep.n_loading = 2;
-    solve(&q).design.map(|d| d.sized.w0)
+    solve_live(&q).design.map(|d| d.sized.w0)
 }
 
 type Tweak = (&'static str, Box<dyn Fn(&mut Project, f64)>);
@@ -4432,7 +4432,7 @@ fn trades(c: &Cx) -> Section {
     for f in [0.5, 0.75, 1.0, 1.25, 1.5, 2.0] {
         let mut q = c.p.clone();
         q.masses.payload.0 *= f;
-        rows.push(match solve(&q).design {
+        rows.push(match solve_live(&q).design {
             Some(x) => vec![
                 c.v(Dim::Mass, f * c.p.masses.payload.0),
                 c.v(Dim::Mass, x.sized.w0),
