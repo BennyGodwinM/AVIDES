@@ -397,7 +397,7 @@ Decision log, report only (`acd decisions`, CLI run output, HTML report, JSON, `
 
 | Table | Purpose |
 |---|---|
-| `[aero_buildup]` | Component drag buildup (skin friction, form factors, Oswald efficiency, Korn wave drag) that replaces `aero.cd0` and `aero.k1`. See [Optimization](../theory/optimization.md) |
+| `[aero_buildup]` | Component drag buildup (skin friction, form factors, Oswald efficiency, Korn wave drag) that replaces `aero.cd0` and `aero.k1`. The sizing polar itself is `CD0 + K1 CL^2` (no wave term); the wave term is a separate Korn/Lock evaluation at the cruise Mach (held at Mach 1.05 above that, see the supersonic tier). See [Optimization](../theory/optimization.md) |
 | `[aero_cfd]` | `cd0`, `k1`, optional `cl_alpha_per_deg` and `source` from the SU2 tool, used as the sizing polar; `[aero_cfd.surrogate]` is the response surface the optimizer uses when wing geometry varies. See [External tools](../external-tools/index.md) |
 | `[high_lift]` | Flap and slat CLmax buildup and flap drag (Raymer Ch. 12): `from_high_lift` (default `false`), `flap_type`, `flap_chord_ratio`, `flap_span_fraction`, deflections, `le_device`, sweep, optional `cl_max_section`. With `from_high_lift = true` it replaces `aero.cl_max_takeoff`/`cl_max_landing` and adds the flap drag to `delta_cd0_takeoff`. See [High-lift buildup](../workflow/high-lift.md) |
 | `[component_weights]` | `method`, `from_sizing` and `[component_weights.inputs]`: component weight buildups (Raymer general aviation, transport and fighter, Roskam Part V, Torenbeek, Nicolai) in the solve, shown as a grouped table in `acd run` and on the Buildup tab |
