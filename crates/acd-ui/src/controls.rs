@@ -165,6 +165,10 @@ pub fn switch(ui: &mut Ui, on: &mut bool) -> Response {
         *on = !*on;
         r.mark_changed();
     }
+    let checked = *on;
+    r.widget_info(|| {
+        egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, checked, "switch")
+    });
     let t = ui
         .ctx()
         .animate_bool_with_time(r.id, *on, theme::DUR as f32 * 0.6);
