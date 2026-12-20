@@ -259,8 +259,17 @@ pub fn mach_critical(mdd: f64) -> f64 {
     mdd - (0.1_f64 / 80.0).cbrt()
 }
 
-/// Wave-drag coefficient, `20 (M - Mcrit)^4` above the critical Mach number, zero below.
+/// Highest Mach number at which the transonic ramp `20 (M - Mcrit)^4` is evaluated. It is a fit to
+/// the drag rise through the transonic range (Malone and Mason 1995; it is not in the book library,
+/// so the limit is a modelling guard, not a quoted value): left unbounded it gives CDw = 0.17 at
+/// M 1.2 and 29 at M 2 for a swept thin wing, which is not physical. Above this Mach number the value
+/// is held, so the term is a floor on the true drag; use the supersonic tier (`[supersonic]`) there.
+pub const WAVE_MODEL_MAX_MACH: f64 = 1.05;
+
+/// Wave-drag coefficient, `20 (M - Mcrit)^4` above the critical Mach number, zero below. Mach is
+/// held at [`WAVE_MODEL_MAX_MACH`] above that value.
 pub fn wave_drag(mach: f64, kappa: f64, tc: f64, sweep_deg: f64, cl: f64) -> f64 {
+    let mach = mach.min(WAVE_MODEL_MAX_MACH);
     let mcrit = mach_critical(mach_drag_divergence(kappa, tc, sweep_deg, cl));
     if mach > mcrit {
         20.0 * (mach - mcrit).powi(4)
@@ -456,6 +465,10 @@ mod tests {
         assert_eq!(wave_drag(0.6, 0.87, 0.10, 30.0, 0.4), 0.0);
         assert!(wave_drag(0.95, 0.87, 0.10, 30.0, 0.4) > 0.0);
         assert!(wave_drag(1.05, 0.87, 0.10, 30.0, 0.4) > wave_drag(0.95, 0.87, 0.10, 30.0, 0.4));
+        // Held above the model limit instead of growing as (M - Mcrit)^4 (0.17 at M 1.2 for H14).
+        let at_limit = wave_drag(WAVE_MODEL_MAX_MACH, 0.87, 0.05, 40.0, 0.4);
+        assert_eq!(wave_drag(2.0, 0.87, 0.05, 40.0, 0.4), at_limit);
+        assert!(at_limit < 0.1);
     }
 
     #[test]
