@@ -1685,16 +1685,195 @@ fn body_editor(ui: &mut egui::Ui, b: &mut config::BodySpec, lk: f64, lu: &str) -
         .on_hover_text("Applies when the component sits off the centre line")
         .changed();
     if !b.stations.is_empty() {
-        ui.label(
-            RichText::new(format!(
-                "{} explicit stations (from the automatic layout or an import).",
-                b.stations.len()
-            ))
+        edited |= stations_editor(ui, b, lk, lu);
+        return edited;
+    }
+    edited |= pos_row(ui, "Length", &mut b.length, lk, lu, 0.05, 200.0);
+    edited |= pos_row(ui, "Width", &mut b.width, lk, lu, 0.02, 50.0);
+    edited |= pos_row(ui, "Height", &mut b.height, lk, lu, 0.02, 50.0);
+    edited |= shape_row(
+        ui,
+        "Section shape",
+        &mut b.section_exp,
+        "builder-sect-shape",
+    );
+    ui.add_space(4.0);
+    ui.label(RichText::new("Nose").small().weak());
+    edited |= pos_row(ui, "Nose length", &mut b.nose_length, lk, lu, 0.0, 200.0);
+    edited |= row(ui, "Nose tip size", &mut b.nose_end, 100.0, "%", 0.0, 1.0);
+    edited |= row(ui, "Nose profile", &mut b.nose_exp, 1.0, "", 1.0, 6.0);
+    ui.label(RichText::new("Tail").small().weak());
+    edited |= pos_row(ui, "Tail length", &mut b.tail_length, lk, lu, 0.0, 200.0);
+    edited |= row(ui, "Tail tip size", &mut b.tail_end, 100.0, "%", 0.0, 1.0);
+    edited |= row(ui, "Tail profile", &mut b.tail_exp, 1.0, "", 1.0, 6.0);
+    edited |= lrow(ui, "Tail rise", &mut b.tail_rise, lk, lu);
+    ui.add_space(4.0);
+    if ui
+        .button("Edit stations")
+        .on_hover_text(
+            "Turn the shaping above into a table of cross-sections you can edit one by one",
+        )
+        .clicked()
+    {
+        b.stations = Configuration::explicit_stations(b);
+        edited = true;
+    }
+    edited
+}
+
+/// Cross-section shapes by superellipse exponent `n` (|y/a|^n + |z/b|^n = 1).
+const SECTION_SHAPES: [(&str, f64); 4] = [
+    ("Diamond", 1.0),
+    ("Ellipse", 2.0),
+    ("Rounded box", 4.0),
+    ("Box", 8.0),
+];
+
+/// A number field for the exponent plus a menu of named shapes.
+fn shape_row(ui: &mut egui::Ui, label: &str, n: &mut f64, id: &str) -> bool {
+    let mut edited = row(ui, label, n, 1.0, "", 1.0, 12.0);
+    ui.horizontal(|ui| {
+        ui.add_space(4.0);
+        let name = SECTION_SHAPES
+            .iter()
+            .find(|(_, v)| (*v - *n).abs() < 1e-9)
+            .map_or("Custom", |(s, _)| *s);
+        egui::ComboBox::from_id_salt(id)
+            .selected_text(name)
+            .show_ui(ui, |ui| {
+                for (s, v) in SECTION_SHAPES {
+                    if ui.selectable_label((*n - v).abs() < 1e-9, s).clicked() {
+                        *n = v;
+                        edited = true;
+                    }
+                }
+            });
+    });
+    edited
+}
+
+/// Table of a body's cross-sections: position from the nose, width, height, centre height and
+/// shape exponent, with insert and delete. Positions are kept increasing.
+fn stations_editor(ui: &mut egui::Ui, b: &mut config::BodySpec, lk: f64, lu: &str) -> bool {
+    let mut edited = false;
+    ui.label(
+        RichText::new(format!("{} cross-sections", b.stations.len()))
             .small()
             .weak(),
-        );
+    );
+    let n = b.stations.len();
+    let mut insert: Option<usize> = None;
+    let mut delete: Option<usize> = None;
+    egui::Grid::new("builder-stations")
+        .num_columns(6)
+        .spacing([3.0, 3.0])
+        .show(ui, |ui| {
+            for h in ["x", "width", "height", "z", "shape", ""] {
+                ui.label(RichText::new(h).small().weak());
+            }
+            ui.end_row();
+            for i in 0..n {
+                let lo = if i > 0 {
+                    b.stations[i - 1].x + 1e-3
+                } else {
+                    0.0
+                };
+                let hi = if i + 1 < n {
+                    b.stations[i + 1].x - 1e-3
+                } else {
+                    f64::INFINITY
+                };
+                let q = &mut b.stations[i];
+                let mut drag = |ui: &mut egui::Ui, v: &mut f64, lo: f64, hi: f64| {
+                    let mut d = *v * lk;
+                    let r = ui.add(
+                        egui::DragValue::new(&mut d)
+                            .speed(0.02)
+                            .range(lo * lk..=hi * lk)
+                            .max_decimals(3),
+                    );
+                    if r.changed() {
+                        *v = d / lk;
+                        edited = true;
+                    }
+                };
+                if i == 0 {
+                    ui.label("0");
+                } else {
+                    drag(ui, &mut q.x, lo, hi);
+                }
+                drag(ui, &mut q.width, 0.0, f64::INFINITY);
+                drag(ui, &mut q.height, 0.0, f64::INFINITY);
+                drag(ui, &mut q.zc, f64::NEG_INFINITY, f64::INFINITY);
+                let r = ui.add(
+                    egui::DragValue::new(&mut q.n)
+                        .speed(0.05)
+                        .range(1.0..=12.0)
+                        .max_decimals(2),
+                );
+                edited |= r.changed();
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    if ui
+                        .small_button("+")
+                        .on_hover_text("Insert a station after this one")
+                        .clicked()
+                    {
+                        insert = Some(i);
+                    }
+                    if n > 2
+                        && ui
+                            .small_button("−")
+                            .on_hover_text("Delete this station")
+                            .clicked()
+                    {
+                        delete = Some(i);
+                    }
+                });
+                ui.end_row();
+            }
+        });
+    ui.label(
+        RichText::new(format!(
+            "x, width, height and z in {lu}; shape 2 = ellipse, larger = boxier"
+        ))
+        .small()
+        .weak(),
+    );
+    if let Some(i) = insert {
+        let a = b.stations[i].clone();
+        let mut q = if let Some(c) = b.stations.get(i + 1) {
+            BodySection {
+                x: 0.5 * (a.x + c.x),
+                width: 0.5 * (a.width + c.width),
+                height: 0.5 * (a.height + c.height),
+                zc: 0.5 * (a.zc + c.zc),
+                n: 0.5 * (a.n + c.n),
+            }
+        } else {
+            a.clone()
+        };
+        if i + 1 == b.stations.len() {
+            let step = if i > 0 {
+                a.x - b.stations[i - 1].x
+            } else {
+                0.1 * b.length
+            };
+            q.x = a.x + step.max(0.05);
+        }
+        b.stations.insert(i + 1, q);
+        edited = true;
+    }
+    if let Some(i) = delete {
+        b.stations.remove(i);
+        edited = true;
+    }
+    if edited {
+        b.length = b.stations.last().map_or(b.length, |q| q.x);
+    }
+    ui.horizontal(|ui| {
         if ui
-            .button("Convert to parametric")
+            .button("Back to parametric")
             .on_hover_text("Replace the stations by length, section and nose and tail shaping")
             .clicked()
         {
@@ -1706,23 +1885,33 @@ fn body_editor(ui: &mut egui::Ui, b: &mut config::BodySpec, lk: f64, lu: &str) -
             b.stations.clear();
             edited = true;
         }
-        return edited;
-    }
-    edited |= pos_row(ui, "Length", &mut b.length, lk, lu, 0.05, 200.0);
-    edited |= pos_row(ui, "Width", &mut b.width, lk, lu, 0.02, 50.0);
-    edited |= pos_row(ui, "Height", &mut b.height, lk, lu, 0.02, 50.0);
-    edited |= row(ui, "Section shape", &mut b.section_exp, 1.0, "", 1.0, 8.0);
-    ui.add_space(4.0);
-    ui.label(RichText::new("Nose").small().weak());
-    edited |= pos_row(ui, "Nose length", &mut b.nose_length, lk, lu, 0.0, 200.0);
-    edited |= row(ui, "Nose tip size", &mut b.nose_end, 100.0, "%", 0.0, 1.0);
-    edited |= row(ui, "Nose profile", &mut b.nose_exp, 1.0, "", 1.0, 6.0);
-    ui.label(RichText::new("Tail").small().weak());
-    edited |= pos_row(ui, "Tail length", &mut b.tail_length, lk, lu, 0.0, 200.0);
-    edited |= row(ui, "Tail tip size", &mut b.tail_end, 100.0, "%", 0.0, 1.0);
-    edited |= row(ui, "Tail profile", &mut b.tail_exp, 1.0, "", 1.0, 6.0);
-    edited |= lrow(ui, "Tail rise", &mut b.tail_rise, lk, lu);
+    });
+    ui.horizontal(|ui| {
+        ui.label("All shapes");
+        let mut n = b.stations.first().map_or(2.0, |q| q.n);
+        if shape_row_menu(ui, &mut n) {
+            for q in &mut b.stations {
+                q.n = n;
+            }
+            edited = true;
+        }
+    });
     edited
+}
+
+fn shape_row_menu(ui: &mut egui::Ui, n: &mut f64) -> bool {
+    let mut changed = false;
+    egui::ComboBox::from_id_salt("builder-all-shapes")
+        .selected_text("Set all…")
+        .show_ui(ui, |ui| {
+            for (s, v) in SECTION_SHAPES {
+                if ui.selectable_label(false, s).clicked() {
+                    *n = v;
+                    changed = true;
+                }
+            }
+        });
+    changed
 }
 
 fn rotor_editor(ui: &mut egui::Ui, r: &mut RotorSpec, lk: f64, lu: &str) -> bool {

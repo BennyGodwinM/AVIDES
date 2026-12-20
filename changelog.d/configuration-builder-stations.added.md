@@ -1,0 +1,1 @@
+Configuration builder: fuselage and other bodies can be edited as a table of cross-sections (position, width, height, centre height, shape exponent) with insert and delete, and the section shape has named presets (diamond, ellipse, rounded box, box).
