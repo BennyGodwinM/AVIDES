@@ -1,0 +1,1 @@
+`acd_core::aero_buildup::trim_drag` estimates the trim-drag increment from the moment balance about the CG (wing induced-drag change plus tail induced drag, Raymer Sec. 12.6). It is a library function; it is not yet applied in sizing (PH-AERO-08).

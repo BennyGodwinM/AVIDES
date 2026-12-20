@@ -300,6 +300,37 @@ impl DragPolar {
     }
 }
 
+/// Inputs of the trim-drag estimate, all referred to the wing: `S`, mean chord `c`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TrimInputs {
+    /// Wing induced-drag factor `K1 = 1 / (pi A e)`.
+    pub k1_wing: f64,
+    /// CG aft of the wing aerodynamic centre, in wing mean chords, `(x_cg - x_ac) / c` (positive aft).
+    pub cg_behind_ac: f64,
+    /// Wing (plus fuselage) pitching moment about its aerodynamic centre, `Cm_ac` (negative for cambered sections).
+    pub cm_ac: f64,
+    /// Tail arm from the CG to the tail aerodynamic centre, in wing mean chords.
+    pub tail_arm: f64,
+    /// Tail area over wing area, `S_t / S`.
+    pub tail_area_ratio: f64,
+    /// Tail induced-drag factor `1 / (pi A_t e_t)` on the tail's own area and lift coefficient.
+    pub k_tail: f64,
+}
+
+/// Trim drag increment `Delta CD` at lift coefficient `cl` (wing reference area) from the balance
+/// of moments about the CG (Raymer 6th ed., Sec. 12.6 "Trim Drag" and Ch. 16): the tail lift
+/// `CL_t S_t/S = (CL h - Cm_ac) / l_t` (h = CG behind the aerodynamic centre, `l_t` the tail arm, both
+/// in mean chords) is carried by the tail, so the wing flies at `CL - CL_t S_t/S`; the increment is
+/// the wing induced drag change plus the tail's own induced drag,
+/// `K1 (CL - CLt)^2 + k_t CLt^2 (S/S_t) - K1 CL^2`. A tail download (`CLt < 0`) raises the wing lift
+/// and the drag. The deflected-surface parasite drag and the downwash tilt of the tail force
+/// (which reduces trim drag slightly) are not included.
+pub fn trim_drag(cl: f64, t: &TrimInputs) -> f64 {
+    let clt = (cl * t.cg_behind_ac - t.cm_ac) / t.tail_arm;
+    let clw = cl - clt;
+    t.k1_wing * (clw * clw - cl * cl) + t.k_tail * clt * clt / t.tail_area_ratio
+}
+
 /// Complete polar at a condition: parasite drag from the buildup, K1 from the wing planform.
 pub fn polar(
     b: &DragBuildup,
@@ -351,6 +382,30 @@ pub fn ft(x: f64) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn trim_drag_hand_calc() {
+        // CL 0.5, CG 0.05 c behind the ac, Cm_ac -0.05, tail arm 3 c:
+        // CLt S_t/S = (0.5 * 0.05 + 0.05) / 3 = 0.025 (up-load), wing CL 0.475.
+        // K1 = 0.05: 0.05 (0.475^2 - 0.5^2) = 0.05 (0.225625 - 0.25) = -0.00121875.
+        // Tail: k_t = 0.08, S_t/S = 0.2, CLt_t = 0.125: 0.08 * 0.025^2 / 0.2 = 0.00025.
+        let t = TrimInputs {
+            k1_wing: 0.05,
+            cg_behind_ac: 0.05,
+            cm_ac: -0.05,
+            tail_arm: 3.0,
+            tail_area_ratio: 0.2,
+            k_tail: 0.08,
+        };
+        assert!((trim_drag(0.5, &t) - (-0.00121875 + 0.00025)).abs() < 1e-12);
+        // A tail download (CG far forward) costs drag: h = -0.2, Cm_ac 0 -> CLt = -0.0333.
+        let down = TrimInputs {
+            cg_behind_ac: -0.2,
+            cm_ac: 0.0,
+            ..t
+        };
+        assert!(trim_drag(0.5, &down) > 0.0);
+    }
+
     #[test]
     fn cd_at_mach_adds_hand_computed_wave_drag() {
         // t/c 0.10, no sweep, CL 0.5, kappa 0.87: Mdd = 0.87 - 0.10 - 0.05 = 0.72,
