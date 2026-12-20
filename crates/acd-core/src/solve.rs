@@ -416,6 +416,16 @@ fn solve_core(p: &Project, method: Method) -> Solution {
         let gr = 0.618_033_988_749_895;
         let (mut c, mut d) = (b - gr * (b - a), a + gr * (b - a));
         let (mut fc, mut fd) = (f(c), f(d));
+        // The feasible region can end inside the bracket (a ceiling or lift-coefficient limit that
+        // goes impossible beyond some wing loading), with the best design right at that edge. The
+        // search then converges onto the edge, and its final midpoint can land just past it, so the
+        // best feasible point seen along the way is kept rather than only the last midpoint.
+        let mut best = (ws_grid[i], curve[i].objective.unwrap_or(f64::INFINITY));
+        for (x, fx) in [(c, fc), (d, fd)] {
+            if fx < best.1 {
+                best = (x, fx);
+            }
+        }
         for _ in 0..80 {
             if fc < fd {
                 b = d;
@@ -423,21 +433,24 @@ fn solve_core(p: &Project, method: Method) -> Solution {
                 fd = fc;
                 c = b - gr * (b - a);
                 fc = f(c);
+                if fc < best.1 {
+                    best = (c, fc);
+                }
             } else {
                 a = c;
                 c = d;
                 fc = fd;
                 d = a + gr * (b - a);
                 fd = f(d);
+                if fd < best.1 {
+                    best = (d, fd);
+                }
             }
         }
-        let ws = 0.5 * (a + b);
-        // Keep the grid optimum if refinement somehow did worse.
-        let ws = if f(ws) <= curve[i].objective.unwrap_or(f64::INFINITY) {
-            ws
-        } else {
-            ws_grid[i]
-        };
+        let mid = 0.5 * (a + b);
+        // The converged midpoint, unless something seen along the way was better (or it fell
+        // outside the feasible region).
+        let ws = if f(mid) <= best.1 { mid } else { best.0 };
         let bd = bound(ws);
         let req = bd.required?;
         let sized = size(ws, req)?;

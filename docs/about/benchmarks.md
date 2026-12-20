@@ -248,10 +248,10 @@ Comparison:
 
 | Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
 |---|---|---|---|---|---|---|---|
-| MTOW | 10500 lb | 12569 lb | +19.7% | 15% | FAIL | US Air Force MQ-9 Reaper fact sheet, af.mil/About-Us/Fact-Sheets/Display/Article/104470 (fetched 2026-12-17) | web |
-| OEW | 4900 lb | 6164 lb | +25.8% | 15% | FAIL | same, empty weight | web |
-| Power | 900 hp | 2405 hp | +167.2% | 25% | FAIL | same, Honeywell TPE331-10GD, 900 shaft horsepower maximum | web |
-| Fuel | 4000 lb | 4804 lb | +20.1% | 20% | FAIL | same, fuel capacity 4,000 lb (602 gal) | web |
+| MTOW | 10500 lb | 12536 lb | +19.4% | 15% | FAIL | US Air Force MQ-9 Reaper fact sheet, af.mil/About-Us/Fact-Sheets/Display/Article/104470 (fetched 2026-12-17) | web |
+| OEW | 4900 lb | 6145 lb | +25.4% | 15% | FAIL | same, empty weight | web |
+| Power | 900 hp | 2402 hp | +166.9% | 25% | FAIL | same, Honeywell TPE331-10GD, 900 shaft horsepower maximum | web |
+| Fuel | 4000 lb | 4790 lb | +19.8% | 20% | pass | same, fuel capacity 4,000 lb (602 gal) | web |
 | Wing area | not compared | | | | | not printed on the Air Force or manufacturer fact sheets | |
 
 ### Pilatus PC-12 PRO (pressurized turboprop single)
@@ -287,8 +287,9 @@ Rows marked FAIL are real misses, not bugs in the table. `acd benchmark` exits w
 test lists the documented misses per case (`known_misses`) and fails if a new miss appears or a listed one starts to
 pass, so this page cannot drift from the code. No input was changed to hide a miss.
 
-- **MQ-9A Reaper** now misses on every weight (MTOW +20 percent, empty weight +26, fuel +20) and installed power is
-  167 percent high. Until 2026-12-20 the weights passed (within 4, 2 and 11 percent), but only because the propeller
+- **MQ-9A Reaper** now misses on MTOW (+19 percent) and empty weight (+25); fuel (+20) only just passes, and installed power is
+  167 percent high. (On 2026-12-20 a search fix, issue 689, moved the optimum 0.27 percent: the wing-loading search had
+  fallen back to a grid point because the ceiling lift limit makes the design infeasible just beyond the best point.) Until 2026-12-20 the weights passed (within 4, 2 and 11 percent), but only because the propeller
   loiter was flown at the maximum L/D; Raymer p. 41 says a propeller loiter is most efficient at 0.866 of it, and with
   that correction the 23 h on-station loiter needs about 15 percent more exponent, which compounds to a much heavier
   aircraft. The earlier agreement was a compensating error, and the loiter sfc (0.23 1/h, an equivalent value taken
@@ -316,7 +317,7 @@ pass, so this page cannot drift from the code. No input was changed to hide a mi
 
   | Ceiling (at 0.65 W0) | MTOW | Wing area | Power | Active constraint |
   |---|---|---|---|---|
-  | 50000 ft (General Atomics MQ-9A page) | 12569 lb | not recomputed | 2405 hp | ceiling |
+  | 50000 ft (General Atomics MQ-9A page) | 12536 lb | not recomputed | 2402 hp | ceiling |
   | 45000 ft (General Atomics Block 5 datasheet) | 9251 lb | 291 ft2 | 1394 hp | ceiling |
   | 40000 ft | 7732 lb | 192 ft2 | 916 hp | ceiling |
 
