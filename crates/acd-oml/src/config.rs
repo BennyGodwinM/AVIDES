@@ -319,6 +319,32 @@ pub struct BodySpec {
     /// Engine inlet of a nacelle or fuselage: capture, throat and engine-face areas.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inlet: Option<InletSpec>,
+    /// A canopy or other fairing that rises above the top line of the fuselage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub canopy: Option<CanopySpec>,
+}
+
+/// A canopy: the section is raised above its top line over `length`, by `height` at the peak
+/// (a sin^2 bump), with the bottom line unchanged. It changes the area distribution, volume and
+/// wetted area of the fuselage, so it reaches the drag build-up and the area rule.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CanopySpec {
+    /// Where the canopy starts, measured from the body's nose (m).
+    pub start: f64,
+    pub length: f64,
+    /// Rise of the top line at the peak (m).
+    pub height: f64,
+}
+
+impl CanopySpec {
+    fn rise_at(&self, x: f64) -> f64 {
+        let t = (x - self.start) / self.length.max(1e-9);
+        if (0.0..=1.0).contains(&t) {
+            self.height * (std::f64::consts::PI * t).sin().powi(2)
+        } else {
+            0.0
+        }
+    }
 }
 
 /// An engine inlet by its three areas (m2), for the checks and the report; the shape of the lip
@@ -363,6 +389,7 @@ impl BodySpec {
             tail_rise: 0.0,
             stations: vec![],
             inlet: None,
+            canopy: None,
         }
     }
     pub fn nacelle(length: f64, diameter: f64) -> Self {
@@ -382,10 +409,49 @@ impl BodySpec {
             tail_rise: 0.0,
             stations: vec![],
             inlet: None,
+            canopy: None,
         }
     }
-    /// The body's stations with x measured from its own nose.
+    /// The body's stations with x measured from its own nose, with the canopy (if any) raised.
     pub fn local_stations(&self) -> Vec<BodySection> {
+        let mut st = self.base_stations();
+        let Some(c) = self.canopy.filter(|c| c.length > 0.0 && c.height != 0.0) else {
+            return st;
+        };
+        // Sample the canopy span at 12 points (and its ends) so the bump is resolved.
+        let lerp = |st: &[BodySection], x: f64| -> BodySection {
+            let i = st.iter().position(|q| q.x >= x).unwrap_or(st.len() - 1);
+            if i == 0 || st[i].x <= x {
+                return BodySection { x, ..st[i].clone() };
+            }
+            let (a, b) = (&st[i - 1], &st[i]);
+            let f = (x - a.x) / (b.x - a.x).max(1e-12);
+            BodySection {
+                x,
+                width: a.width + f * (b.width - a.width),
+                height: a.height + f * (b.height - a.height),
+                zc: a.zc + f * (b.zc - a.zc),
+                n: a.n + f * (b.n - a.n),
+            }
+        };
+        let x0 = st.first().map_or(0.0, |q| q.x);
+        for k in 0..=12 {
+            let x = x0 + c.start + c.length * k as f64 / 12.0;
+            if x <= st.last().map_or(0.0, |q| q.x) && !st.iter().any(|q| (q.x - x).abs() < 1e-9) {
+                let q = lerp(&st, x);
+                let at = st.iter().position(|q| q.x > x).unwrap_or(st.len());
+                st.insert(at, q);
+            }
+        }
+        for q in &mut st {
+            let r = c.rise_at(q.x - x0);
+            q.height += r;
+            q.zc += r / 2.0;
+        }
+        st
+    }
+
+    fn base_stations(&self) -> Vec<BodySection> {
         if !self.stations.is_empty() {
             return self.stations.clone();
         }
@@ -815,6 +881,21 @@ impl Configuration {
                             "length, width and height must be positive".into(),
                             true,
                         );
+                    }
+                    if let Some(k) = &b.canopy {
+                        if b.role != BodyRole::Fuselage {
+                            err(&c.name, "a canopy belongs on a fuselage".into(), false);
+                        }
+                        if !(k.length > 0.0
+                            && k.start >= 0.0
+                            && k.start + k.length <= b.length + 1e-9)
+                        {
+                            err(
+                                &c.name,
+                                "canopy must lie within the body's length".into(),
+                                true,
+                            );
+                        }
                     }
                     if let Some(i) = &b.inlet {
                         if !(i.capture_m2 > 0.0 && i.throat_m2 > 0.0 && i.face_m2 > 0.0) {
@@ -1260,6 +1341,7 @@ impl Configuration {
                     section_exp: 2.0,
                     tail_rise: 0.0,
                     inlet: None,
+                    canopy: None,
                     stations: b
                         .sections
                         .iter()
@@ -2797,6 +2879,45 @@ pub fn starter() -> Configuration {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_canopy_raises_the_top_line_and_adds_volume() {
+        let mut b = BodySpec::fuselage(8.0, 1.2, 1.4);
+        let v0: f64 = b.local_stations().iter().map(|q| q.width * q.height).sum();
+        b.canopy = Some(CanopySpec {
+            start: 2.0,
+            length: 2.0,
+            height: 0.4,
+        });
+        let st = b.local_stations();
+        let mid = st.iter().find(|q| (q.x - 3.0).abs() < 1e-9).unwrap();
+        assert!(
+            (mid.height - 1.8).abs() < 1e-9 && (mid.zc - 0.2).abs() < 1e-9,
+            "{mid:?}"
+        );
+        assert!(st.windows(2).all(|w| w[1].x >= w[0].x));
+        assert!(st.iter().map(|q| q.width * q.height).sum::<f64>() > v0);
+        // Outside the canopy nothing changes.
+        assert!(st
+            .iter()
+            .filter(|q| q.x < 1.99 || q.x > 4.01)
+            .all(|q| q.zc.abs() < 1e-9));
+        // A canopy past the end is an error.
+        let mut cfg = Configuration::default();
+        let mut c = cfg.new_component(Preset::Fuselage);
+        if let Spec::Body(bb) = &mut c.spec {
+            bb.canopy = Some(CanopySpec {
+                start: bb.length,
+                length: 1.0,
+                height: 0.2,
+            });
+        }
+        cfg.components.push(c);
+        assert!(cfg
+            .validate()
+            .iter()
+            .any(|i| i.error && i.text.contains("canopy")));
+    }
 
     #[test]
     fn inlet_areas_are_checked_against_raymers_throat_guide() {

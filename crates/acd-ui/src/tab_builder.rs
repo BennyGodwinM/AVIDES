@@ -1798,6 +1798,7 @@ fn body_editor(ui: &mut egui::Ui, b: &mut config::BodySpec, lk: f64, lu: &str) -
         .on_hover_text("Applies when the component sits off the centre line")
         .changed();
     edited |= inlet_editor(ui, b, lk, lu);
+    edited |= canopy_editor(ui, b, lk, lu);
     if !b.stations.is_empty() {
         edited |= stations_editor(ui, b, lk, lu);
         return edited;
@@ -1830,7 +1831,38 @@ fn body_editor(ui: &mut egui::Ui, b: &mut config::BodySpec, lk: f64, lu: &str) -
         .clicked()
     {
         b.stations = Configuration::explicit_stations(b);
+        b.canopy = None; // already part of the stations
         edited = true;
+    }
+    edited
+}
+
+/// A canopy bump on a fuselage: start, length and rise above the top line.
+fn canopy_editor(ui: &mut egui::Ui, b: &mut config::BodySpec, lk: f64, lu: &str) -> bool {
+    if b.role != BodyRole::Fuselage {
+        return false;
+    }
+    let mut edited = false;
+    let mut on = b.canopy.is_some();
+    if ui
+        .checkbox(&mut on, "Canopy")
+        .on_hover_text("Raises the top line over a length (sin\u{b2} bump); it changes the fuselage's area distribution, volume and wetted area")
+        .changed()
+    {
+        edited = true;
+        b.canopy = on.then(|| {
+            let l = b.local_stations().last().map_or(b.length, |q| q.x);
+            config::CanopySpec {
+                start: 0.2 * l,
+                length: 0.2 * l,
+                height: 0.25 * b.height.max(0.1),
+            }
+        });
+    }
+    if let Some(c) = &mut b.canopy {
+        edited |= row(ui, "Starts at", &mut c.start, lk, lu, 0.0, 200.0);
+        edited |= row(ui, "Length", &mut c.length, lk, lu, 0.01, 200.0);
+        edited |= row(ui, "Rise", &mut c.height, lk, lu, -10.0, 10.0);
     }
     edited
 }
