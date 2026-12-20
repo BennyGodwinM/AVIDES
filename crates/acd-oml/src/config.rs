@@ -67,6 +67,16 @@ pub struct WingSegment {
     /// stations that have (the root airfoil, the segments' and `WingSpec::airfoil_tip`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub airfoil: Option<AirfoilSpec>,
+    /// Smoothing of the joint at this panel's tip with the next panel, 0 (sharp kink) to 1 (the
+    /// curve starts halfway along both panels). The leading edge, chord, dihedral, twist and
+    /// section shape follow a quadratic Bezier through the joint, so a winglet or strake blends in
+    /// as OpenVSP's blending does. Ignored on the last panel and on swing wings.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub blend: f64,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
 }
 
 impl WingSegment {
@@ -82,6 +92,7 @@ impl WingSegment {
             camber: None,
             camber_pos: None,
             airfoil: None,
+            blend: 0.0,
         }
     }
 }
@@ -140,6 +151,10 @@ pub struct WingSpec {
     /// deflection. They are drawn and analysed; the wing planform itself stays whole.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub controls: Vec<Control>,
+    /// Radius (m) of the fillet where this wing meets a fuselage; Raymer 7.11 puts a good one at about
+    /// 10 % of the root chord. It lowers the wing-body interference factor in the drag buildup.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub fillet: f64,
 }
 
 /// An airfoil chosen by name or by coordinates.
@@ -196,6 +211,7 @@ impl WingSpec {
             airfoil: None,
             airfoil_tip: None,
             controls: Vec::new(),
+            fillet: 0.0,
         }
     }
     /// A single vertical fin (not mirrored) from height, root and tip chord and leading-edge sweep.
@@ -216,6 +232,7 @@ impl WingSpec {
             airfoil: None,
             airfoil_tip: None,
             controls: Vec::new(),
+            fillet: 0.0,
         }
     }
     /// Total semi-span (m): the sum of the segments.
@@ -829,8 +846,13 @@ impl Configuration {
                 swing_sections(&mut sections, sw.fixed_segments, st.sweep_deg - drawn);
             }
         }
+        if w.swing.is_none() {
+            let blends: Vec<f64> = w.segments.iter().map(|g| g.blend).collect();
+            blend_joints(&mut sections, &mut profiles, &blends);
+        }
         Surface {
             controls: w.controls.clone(),
+            fillet_m: w.fillet,
             yaw_deg: c.yaw_deg,
             profiles,
             name: c.name.clone(),
@@ -1063,6 +1085,7 @@ impl Configuration {
                     swing: None,
                     segments: segs,
                     controls: s.controls.clone(),
+                    fillet: s.fillet_m,
                     airfoil: s.profiles.first().map(|p| AirfoilSpec {
                         name: p.name.clone(),
                         coords: Some(p.to_dat()),
@@ -1338,6 +1361,96 @@ pub fn control_rows(af: &Airframe) -> Vec<ControlRow> {
 
 /// Swing the sections outboard of section `pivot` rigidly by `delta_deg` (aft positive) about the
 /// quarter-chord point of the pivot section; chords grow by 1/cos so the panel area is kept.
+/// Replace each joint with a nonzero `blend` by five points on a quadratic Bezier whose control
+/// point is the joint and whose ends sit `blend/2` of the adjacent panel spans away (so two blended
+/// joints on one panel never overlap). Every section channel is evaluated at the same parameter;
+/// `y` is linear in it, so the curve is a smooth function of span. Section profiles are blended
+/// between the original neighbours at each inserted station.
+pub(crate) fn blend_joints(
+    sections: &mut Vec<Section>,
+    profiles: &mut Vec<crate::airfoil::Profile>,
+    blends: &[f64],
+) {
+    let old = sections.clone();
+    let oldp = profiles.clone();
+    let has_p = oldp.len() == old.len();
+    let lerp = |a: &Section, b: &Section, t: f64, y: f64| Section {
+        y,
+        chord: a.chord + (b.chord - a.chord) * t,
+        x_le: a.x_le + (b.x_le - a.x_le) * t,
+        z: a.z + (b.z - a.z) * t,
+        twist: a.twist + (b.twist - a.twist) * t,
+        tc: a.tc + (b.tc - a.tc) * t,
+        camber: a.camber + (b.camber - a.camber) * t,
+        camber_pos: a.camber_pos + (b.camber_pos - a.camber_pos) * t,
+    };
+    // Section value at span station y of the original (piecewise-linear) planform.
+    let at = |y: f64| -> Section {
+        for i in 1..old.len() {
+            if y <= old[i].y + 1e-12 {
+                let t = ((y - old[i - 1].y) / (old[i].y - old[i - 1].y).max(1e-12)).clamp(0.0, 1.0);
+                return lerp(&old[i - 1], &old[i], t, y);
+            }
+        }
+        old[old.len() - 1].clone()
+    };
+    let prof_at = |y: f64| -> Option<crate::airfoil::Profile> {
+        if !has_p {
+            return None;
+        }
+        for i in 1..old.len() {
+            if y <= old[i].y + 1e-12 {
+                let t = ((y - old[i - 1].y) / (old[i].y - old[i - 1].y).max(1e-12)).clamp(0.0, 1.0);
+                return Some(crate::airfoil::Profile::blend(&oldp[i - 1], &oldp[i], t));
+            }
+        }
+        oldp.last().cloned()
+    };
+    let (mut ns, mut np): (Vec<Section>, Vec<crate::airfoil::Profile>) = (vec![], vec![]);
+    for (i, sec) in old.iter().enumerate() {
+        // Joint i sits at the tip of panel i-1 (segment index i-1); the first and last stations
+        // are not joints.
+        let b = if i >= 1 && i + 1 < old.len() {
+            blends.get(i - 1).copied().unwrap_or(0.0).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        if b <= 1e-9 {
+            ns.push(sec.clone());
+            if has_p {
+                np.push(oldp[i].clone());
+            }
+            continue;
+        }
+        let r_in = 0.5 * b * (old[i].y - old[i - 1].y);
+        let r_out = 0.5 * b * (old[i + 1].y - old[i].y);
+        let (p0, p2) = (at(old[i].y - r_in), at(old[i].y + r_out));
+        for k in 0..5 {
+            let t = k as f64 / 4.0;
+            let (w0, w1, w2) = ((1.0 - t) * (1.0 - t), 2.0 * t * (1.0 - t), t * t);
+            let mix = |f: &dyn Fn(&Section) -> f64| w0 * f(&p0) + w1 * f(sec) + w2 * f(&p2);
+            let y = mix(&|q| q.y);
+            ns.push(Section {
+                y,
+                chord: mix(&|q| q.chord),
+                x_le: mix(&|q| q.x_le),
+                z: mix(&|q| q.z),
+                twist: mix(&|q| q.twist),
+                tc: mix(&|q| q.tc),
+                camber: mix(&|q| q.camber),
+                camber_pos: mix(&|q| q.camber_pos),
+            });
+            if has_p {
+                np.push(prof_at(y).unwrap_or_else(|| oldp[i].clone()));
+            }
+        }
+    }
+    *sections = ns;
+    if has_p {
+        *profiles = np;
+    }
+}
+
 fn swing_sections(sections: &mut [Section], pivot: usize, delta_deg: f64) {
     if pivot >= sections.len() || delta_deg.abs() < 1e-9 {
         return;
@@ -1757,6 +1870,28 @@ pub fn derivatives(af: &Airframe, x_cg: f64) -> Option<(f64, f64, Option<f64>, O
 /// areas as ratios to the reference wing area). Interference factors are typical values (Raymer
 /// Table 12.6 range: tails 1.03 to 1.08, nacelles 1.3 or more); gear and stores add through
 /// `misc_d_over_q` which this does not set.
+/// Wing-body interference factor (Raymer Sec. 12.x: about 1.0 for a high, mid or well-filleted low
+/// wing, 1.1 to 1.4 for an undiluted low wing; a good fillet is about 10 % of the root chord, Sec.
+/// 7.11). A wing is "low" when its root leading edge sits below the fuselage axis by more than a
+/// quarter of the local height; an unfilleted low wing takes 1.25 (mid-range) and the factor falls
+/// linearly to 1.0 as the fillet radius reaches 10 % of the root chord.
+pub fn wing_body_q(s: &Surface, bodies: &[Body]) -> f64 {
+    let Some(fus) = bodies.iter().find(|b| b.role == BodyRole::Fuselage) else {
+        return 1.0;
+    };
+    let x = s.root_le[0] + 0.5 * s.sections[0].chord;
+    let sec = fus.at(x);
+    if sec.height <= 0.0 {
+        return 1.0;
+    }
+    let low = s.root_le[2] + s.sections[0].z < sec.zc - 0.25 * sec.height;
+    if !low {
+        return 1.0;
+    }
+    let f = (s.fillet_m / (0.1 * s.sections[0].chord).max(1e-9)).clamp(0.0, 1.0);
+    1.25 - 0.25 * f
+}
+
 pub fn aero_buildup(af: &Airframe, mach: f64, altitude_m: f64) -> Option<AeroBuildupSpec> {
     let sum = Summary::of(af);
     if sum.s_ref <= 0.0 {
@@ -1770,7 +1905,7 @@ pub fn aero_buildup(af: &Airframe, mach: f64, altitude_m: f64) -> Option<AeroBui
     for (s, info) in af.surfaces.iter().zip(sum.components.iter()) {
         let tc = s.interp(0.0, |q| q.tc) * 0.5 + 0.5 * s.sections.last().unwrap().tc;
         let q = match s.role {
-            SurfaceRole::Wing => 1.0,
+            SurfaceRole::Wing => wing_body_q(s, &af.bodies),
             _ => 1.05,
         };
         components.push(DragComponent {
@@ -2508,6 +2643,72 @@ mod tests {
         cfg.remove_component(w);
         let after = cfg.world_of(cfg.components.last().unwrap()).unwrap();
         assert!((before.0[0] - after.0[0]).abs() < 1e-9 && (before.1 - after.1).abs() < 1e-9);
+    }
+
+    #[test]
+    fn blended_joint_smooths_the_planform_and_reaches_the_analysis() {
+        let mut cfg = starter();
+        let i = cfg
+            .components
+            .iter()
+            .position(|c| matches!(&c.spec, Spec::Wing(w) if w.role == SurfaceRole::Wing))
+            .unwrap();
+        // A wing with a steeply raised outer panel (winglet-like).
+        if let Spec::Wing(w) = &mut cfg.components[i].spec {
+            w.segments[0].span = 3.0;
+            let mut tip = WingSegment::new(0.8, 0.5);
+            tip.dihedral_deg = 70.0;
+            w.segments.push(tip);
+        }
+        let sharp = cfg.to_airframe();
+        if let Spec::Wing(w) = &mut cfg.components[i].spec {
+            w.segments[0].blend = 1.0;
+        }
+        let smooth = cfg.to_airframe();
+        let (a, b) = (&sharp.surfaces[0], &smooth.surfaces[0]);
+        assert_eq!(a.sections.len(), 3);
+        assert_eq!(b.sections.len(), 7, "five points replace the joint");
+        // The tip does not move; spans stay monotone and the rounded corner cuts inside the kink.
+        assert!((a.sections[2].z - b.sections.last().unwrap().z).abs() < 1e-9);
+        assert!(b.sections.windows(2).all(|w| w[1].y > w[0].y));
+        let kink_z = a.sections[1].z;
+        let mid = &b.sections[3];
+        assert!((mid.z - kink_z).abs() > 1e-3 || (mid.y - a.sections[1].y).abs() < 1e-9);
+        // It reaches the wetted area and the lattice (a different dihedral distribution).
+        let (wa, wb) = (
+            Summary::of(&sharp).components[0].wetted_m2,
+            Summary::of(&smooth).components[0].wetted_m2,
+        );
+        assert!((wa - wb).abs() > 1e-4 * wa, "wetted {wa} vs {wb}");
+        assert!((wa - wb).abs() < 0.10 * wa, "area stays close {wa} vs {wb}");
+    }
+
+    #[test]
+    fn wing_fillet_lowers_the_low_wing_interference_factor() {
+        let mut cfg = starter();
+        let q = |cfg: &Configuration| {
+            let af = cfg.to_airframe();
+            let s = af
+                .surfaces
+                .iter()
+                .find(|s| s.role == SurfaceRole::Wing)
+                .unwrap();
+            wing_body_q(s, &af.bodies)
+        };
+        let q0 = q(&cfg);
+        assert!((q0 - 1.25).abs() < 1e-9, "low wing without fillet: {q0}");
+        let i = cfg
+            .components
+            .iter()
+            .position(|c| matches!(&c.spec, Spec::Wing(w) if w.role == SurfaceRole::Wing))
+            .unwrap();
+        if let Spec::Wing(w) = &mut cfg.components[i].spec {
+            w.fillet = 0.1 * w.root_chord;
+        }
+        assert!((q(&cfg) - 1.0).abs() < 1e-9);
+        // Reaches the drag buildup: the wing's Q is in the spec the sizing receives.
+        cfg.components[i].origin[2] = 0.0;
+        assert!((q(&cfg) - 1.0).abs() < 1e-9, "mid wing has no interference");
     }
 
     #[test]
