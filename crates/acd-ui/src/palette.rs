@@ -23,7 +23,23 @@ pub enum Action {
     Density(Density),
     Units(bool),
     ResetExample,
+    /// Go back / forward through the tabs visited.
+    Back,
+    Forward,
+    /// Show this symbol's field in the Editor (index into `acd_core::symbols::SYMBOLS`).
+    Param(usize),
+    /// Open this help topic (index into `help::content::TOPICS`).
+    Help(usize),
+    /// Open this recent project (index into the start screen's list).
+    Recent(usize),
+    /// Show this constraint on the Requirements tab (index into the project's constraints).
+    Constraint(usize),
 }
+
+/// Groups whose hits come from the project's content; only the best few of each are listed.
+const CONTENT_GROUPS: [&str; 4] = ["Parameter", "Help topic", "Recent project", "Requirement"];
+/// Content hits kept per group.
+const CONTENT_SHOWN: usize = 5;
 
 #[derive(Default)]
 pub struct State {
@@ -45,12 +61,23 @@ fn score(query: &str, text: &str) -> Option<usize> {
 }
 
 /// Show the palette; returns the chosen action. `tabs` are the tab labels in order.
-pub fn show(ctx: &egui::Context, st: &mut Option<State>, tabs: &[&str]) -> Option<Action> {
+pub fn show(
+    ctx: &egui::Context,
+    st: &mut Option<State>,
+    tabs: &[&str],
+    content: &dyn Fn() -> Vec<(String, &'static str, Action)>,
+) -> Option<Action> {
     let s = st.as_mut()?;
     let mut entries: Vec<(String, &str, Action)> = Vec::new();
     for (i, t) in tabs.iter().enumerate() {
         entries.push((format!("Go to {t}"), "Navigate", Action::Goto(i)));
     }
+    entries.push(("Back to the previous tab".into(), "Navigate", Action::Back));
+    entries.push((
+        "Forward to the next tab".into(),
+        "Navigate",
+        Action::Forward,
+    ));
     entries.push(("Run optimizer".into(), "Action", Action::Optimize));
     entries.push(("Show or hide sidebar".into(), "View", Action::ToggleSidebar));
     entries.push((
@@ -118,11 +145,25 @@ pub fn show(ctx: &egui::Context, st: &mut Option<State>, tabs: &[&str]) -> Optio
         Action::ResetExample,
     ));
 
+    // Content (parameters, help topics, recent projects, requirements) is only searched once there is
+    // something to match, so an empty palette stays a short list of commands.
+    if s.query.trim().chars().count() >= 2 {
+        entries.extend(content());
+    }
     let mut hits: Vec<(usize, &(String, &str, Action))> = entries
         .iter()
         .filter_map(|e| score(&s.query, &e.0).map(|sc| (sc, e)))
         .collect();
     hits.sort_by_key(|(sc, _)| *sc);
+    let mut shown: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    hits.retain(|(_, e)| {
+        if !CONTENT_GROUPS.contains(&e.1) {
+            return true;
+        }
+        let n = shown.entry(e.1).or_default();
+        *n += 1;
+        *n <= CONTENT_SHOWN
+    });
     let n = hits.len();
     let (down, up, enter, esc) = ctx.input(|i| {
         (
@@ -149,7 +190,7 @@ pub fn show(ctx: &egui::Context, st: &mut Option<State>, tabs: &[&str]) -> Optio
         .show(ctx, |ui| {
             let r = ui.add(
                 egui::TextEdit::singleline(&mut s.query)
-                    .hint_text("Type a command or tab name…")
+                    .hint_text("Type a command, tab, parameter or help topic…")
                     .desired_width(f32::INFINITY)
                     .frame(false),
             );

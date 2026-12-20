@@ -340,10 +340,13 @@ pub fn opt_num_note(
 
 /// One form row inside a `Grid`: label with help tip, then the widget.
 pub fn row(ui: &mut Ui, label: &str, topic: &str, add: impl FnOnce(&mut Ui) -> bool) -> bool {
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 3.0;
-        help::labelled(ui, label, topic);
-    });
+    let label_resp = ui
+        .horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 3.0;
+            help::labelled(ui, label, topic);
+        })
+        .response;
+    crate::focus::row(ui, label, &label_resp);
     let c = add(ui);
     ui.end_row();
     c

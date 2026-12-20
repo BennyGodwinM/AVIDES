@@ -70,7 +70,16 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("Ctrl S", "Save the project"),
     ("Ctrl Shift S", "Quick snapshot"),
     ("Ctrl B", "Show or hide the sidebar"),
-    ("Ctrl 1 to 0", "Jump to tab 1 to 10"),
+    ("Ctrl 1 to 7", "Jump to a stage (Define to Learn)"),
+    ("Ctrl Alt 1 to 9", "Jump to a tab of the current stage"),
+    (
+        "Ctrl Tab / Ctrl Shift Tab",
+        "Next / previous tab of the stage",
+    ),
+    (
+        "Alt Left / Alt Right",
+        "Back / forward through the tabs visited",
+    ),
     ("Ctrl Z / Ctrl Y", "Undo / redo"),
     ("Ctrl ,", "Open Settings"),
     ("Tab / Shift Tab", "Move keyboard focus"),

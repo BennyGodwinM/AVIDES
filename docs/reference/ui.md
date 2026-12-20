@@ -32,7 +32,7 @@ Vertical lift, Propeller), **5 Analyze** (Loads and structures, Performance, Ene
 Tools) and **6 Deliver** (Reports, Versions), plus **Learn**. Click a stage to see its tabs; it returns
 to the tab you last used there. Ctrl+1 to Ctrl+6 jump between stages. The stages guide but never lock:
 every tab is always reachable, and the command palette (Ctrl+K) finds any of them. Settings >
-General > Navigation brings back the single flat tab bar (then Ctrl+1 to Ctrl+0 pick tabs again).
+General > Navigation brings back the single flat tab bar (then Ctrl+1 to Ctrl+7 pick the first seven tabs again).
 
 Stages show a mark when it means something: **Size** gets a check when a feasible design point exists
 and a cross when none does; **Optimize** gets a check while the optimizer result matches the project and
@@ -101,7 +101,10 @@ Cmd on macOS, Ctrl on Windows and Linux. On macOS every item is also in the nati
 | Cmd+E (macOS menu) | Export report (opens the Reports tab) |
 | Cmd+B | Show or hide the sidebar |
 | Cmd+Shift+L (macOS menu) | Switch dark and light theme |
-| Cmd+1 ... Cmd+9, Cmd+0 | Open tab 1 to 10 |
+| Cmd+1 ... Cmd+7 | Jump to a stage (the tab you last used there; in the flat tab bar, tab 1 to 7) |
+| Cmd+Alt+1 ... Cmd+Alt+9 | Open the nth tab of the current stage |
+| Cmd+Tab, Cmd+Shift+Tab | Next, previous tab of the current stage |
+| Alt+Left, Alt+Right (mouse back, forward) | Go back, forward through the tabs you visited (last 50) |
 | Cmd+Q, Cmd+W (macOS) | Quit, close the window |
 
 Dropping a `.toml` project file on the window opens it. Without a saved choice the theme follows the system appearance.
@@ -265,3 +268,7 @@ The status bar shows **Saved**, **Unsaved edits** or **New project**, and the wi
 ## Frame diagnostics
 
 The command palette entry **Frame diagnostics (timing)** opens a small window with the median, 95th percentile and worst CPU time per frame over the last 120 frames, and the live solve time. It reads the timing eframe already measures, so it does not cause extra repaints. For development, `ACD_UI_SELFTEST=1 ACD_UI_IDLE_SECS=10` makes the self-test stay idle after visiting every tab and print how many passes egui drew meanwhile (`ACD_UI_IDLE_MAX=N` fails the run above N); `ACD_UI_FPS=1` prints frames per second once a second without forcing repaints.
+
+## Searching the project from the palette
+
+Type two or more characters in the command palette (Ctrl+K) and, besides tabs and actions, it lists up to five of each: **Parameter** (every symbol, by key, name or unit; choosing one opens the Editor, opens its sections and outlines the matching row for a few seconds), **Help topic**, **Recent project** and **Requirement** (opens the Requirements tab). Each hit is labelled with its kind. **Back** and **Forward** are also palette entries. Navigation history holds tabs only.
