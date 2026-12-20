@@ -92,8 +92,14 @@ between root and tip. The 3D view, the STL and smooth STEP exports and the 3-vie
 section's thickness and camber (which the wetted-area and volume analysis uses) follow it. In the file the airfoil is
 stored as `airfoil = { name = "...", coords = "<the .dat text>" }` (or just `name`, for a designation).
 
-Limits: the designation field knows 4- and 5-digit sections only (6-series and others come from a file); CPACS export
-and the report's section plot still draw the NACA 4-digit shape; the vortex-lattice panels are flat, so camber enters as the section's zero-lift angle (thin-airfoil theory on the
+The **Library** menu next to the airfoil field fills in one of ten bundled coordinate sets from the UIUC Airfoil
+Coordinates Database (Clark Y, Eppler 387, SD7037, S1223, MH 32, NACA 64A010, RAE 2822, GOE 795, Wortmann FX 63-137,
+NASA NLF(1)-1015); the name is stored, and typing one of these names in the field works too. Each segment of a wing
+can have its own **Tip airfoil**: stations without one blend between the nearest stations that have, so a wing can run
+from a thick root section through a mid-span section to a thin tip. The CPACS export writes the real section
+coordinates and the report's airfoil plot draws them.
+
+Limits: the designation field knows 4- and 5-digit sections only (6-series and others come from a file or the library); the vortex-lattice panels are flat, so camber enters as the section's zero-lift angle (thin-airfoil theory on the
 camber line, an effective incidence of `-alpha_L0`), which gives the right CL at zero angle of attack and the lift
 distribution; the pitching moment about the quarter chord is approximate. Thickness is not seen. The Analysis tab shows
 **CL at alpha 0** and **Cm at alpha 0** from this.

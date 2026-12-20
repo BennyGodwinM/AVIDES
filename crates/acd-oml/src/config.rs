@@ -65,6 +65,10 @@ pub struct WingSegment {
     pub camber: Option<f64>,
     #[serde(default)]
     pub camber_pos: Option<f64>,
+    /// Real airfoil at the tip of this panel; stations without one blend between the nearest
+    /// stations that have (the root airfoil, the segments' and `WingSpec::airfoil_tip`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub airfoil: Option<AirfoilSpec>,
 }
 
 impl WingSegment {
@@ -79,6 +83,7 @@ impl WingSegment {
             tc: None,
             camber: None,
             camber_pos: None,
+            airfoil: None,
         }
     }
 }
@@ -160,7 +165,14 @@ impl AirfoilSpec {
     pub fn profile(&self) -> Result<crate::airfoil::Profile, String> {
         match &self.coords {
             Some(t) => crate::airfoil::Profile::from_dat(t),
-            None => crate::airfoil::Profile::naca(&self.name),
+            None => match crate::airfoil::library_text(&self.name) {
+                Some(t) => {
+                    let mut p = crate::airfoil::Profile::from_dat(t)?;
+                    p.name = self.name.trim().to_string();
+                    Ok(p)
+                }
+                None => crate::airfoil::Profile::naca(&self.name),
+            },
         }
     }
 }
@@ -757,18 +769,43 @@ impl Configuration {
         // Real airfoils: one blended profile per section; thickness and camber follow it.
         let mut profiles = Vec::new();
         if let Some(root) = w.airfoil.as_ref().and_then(|a| a.profile().ok()) {
-            let tip = w
-                .airfoil_tip
-                .as_ref()
-                .and_then(|a| a.profile().ok())
-                .unwrap_or_else(|| root.clone());
-            let semi = sections.last().map_or(0.0, |q| q.y).max(1e-9);
-            for q in sections.iter_mut() {
-                let p = crate::airfoil::Profile::blend(&root, &tip, (q.y / semi).clamp(0.0, 1.0));
+            // Anchors: the root, each segment's own airfoil, and the tip airfoil on the last
+            // section; the sections between anchors blend by span position.
+            let n = sections.len();
+            let mut anchors: Vec<Option<crate::airfoil::Profile>> = vec![None; n];
+            anchors[0] = Some(root.clone());
+            for (k, seg) in w.segments.iter().enumerate() {
+                if let Some(p) = seg.airfoil.as_ref().and_then(|a| a.profile().ok()) {
+                    anchors[k + 1] = Some(p);
+                }
+            }
+            if anchors[n - 1].is_none() {
+                if let Some(p) = w.airfoil_tip.as_ref().and_then(|a| a.profile().ok()) {
+                    anchors[n - 1] = Some(p);
+                }
+            }
+            if anchors[n - 1].is_none() {
+                anchors[n - 1] = Some(root.clone());
+            }
+            for i in 0..n {
+                let p = match &anchors[i] {
+                    Some(p) => p.clone(),
+                    None => {
+                        let lo = (0..i).rev().find(|k| anchors[*k].is_some()).unwrap_or(0);
+                        let hi = (i + 1..n).find(|k| anchors[*k].is_some()).unwrap_or(n - 1);
+                        let (ya, yb) = (sections[lo].y, sections[hi].y);
+                        let t = ((sections[i].y - ya) / (yb - ya).max(1e-12)).clamp(0.0, 1.0);
+                        crate::airfoil::Profile::blend(
+                            anchors[lo].as_ref().unwrap(),
+                            anchors[hi].as_ref().unwrap(),
+                            t,
+                        )
+                    }
+                };
                 let (m, xm) = p.camber();
-                q.tc = p.thickness();
-                q.camber = m;
-                q.camber_pos = xm;
+                sections[i].tc = p.thickness();
+                sections[i].camber = m;
+                sections[i].camber_pos = xm;
                 profiles.push(p);
             }
         }
@@ -979,6 +1016,17 @@ impl Configuration {
                 g.camber = Some(b.camber);
                 g.camber_pos = Some(b.camber_pos);
                 segs.push(g);
+            }
+            // Keep the real airfoils of the inner stations too (the tip one is `airfoil_tip`).
+            if s.profiles.len() == sec.len() && segs.len() > 1 {
+                let last = segs.len() - 1;
+                for (k, g) in segs.iter_mut().enumerate().take(last) {
+                    let p = &s.profiles[k + 1];
+                    g.airfoil = Some(AirfoilSpec {
+                        name: p.name.clone(),
+                        coords: Some(p.to_dat()),
+                    });
+                }
             }
             let r = &sec[0];
             components.push(Component {
@@ -2516,6 +2564,50 @@ mod tests {
                 .abs()
                 < 6e-4
         );
+    }
+
+    #[test]
+    fn library_airfoils_parse_and_per_segment_airfoils_blend() {
+        for (name, text) in crate::airfoil::LIBRARY {
+            let p =
+                crate::airfoil::Profile::from_dat(text).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert!(p.thickness() > 0.04 && p.thickness() < 0.25, "{name}");
+        }
+        let mut cfg = starter();
+        let i = cfg
+            .components
+            .iter()
+            .position(|c| matches!(&c.spec, Spec::Wing(w) if w.role == SurfaceRole::Wing))
+            .unwrap();
+        if let Spec::Wing(w) = &mut cfg.components[i].spec {
+            let seg = w.segments[0].clone();
+            w.segments
+                .push(WingSegment::new(seg.span * 0.5, seg.tip_chord * 0.6));
+            w.airfoil = Some(AirfoilSpec::naca("clark y"));
+            w.segments[0].airfoil = Some(AirfoilSpec::naca("SD7037"));
+            w.airfoil_tip = Some(AirfoilSpec::naca("0009"));
+        }
+        let af = cfg.to_airframe();
+        let s = af
+            .surfaces
+            .iter()
+            .find(|s| s.name == cfg.components[i].name)
+            .unwrap();
+        assert_eq!(s.profiles.len(), 3);
+        assert_eq!(s.profiles[0].name, "clark y");
+        assert!(s.profiles[1].name.eq_ignore_ascii_case("sd7037"));
+        // Clark Y is about 11.7 % thick, the 0009 tip 9 %.
+        assert!(
+            (s.sections[0].tc - 0.117).abs() < 0.01,
+            "{}",
+            s.sections[0].tc
+        );
+        assert!((s.sections[2].tc - 0.09).abs() < 0.005);
+        // The shape reaches the CPACS file and reads back.
+        let xml = crate::export::cpacs::cpacs(&af, "2026-12-20T00:00:00");
+        assert!(xml.contains("clark_y") && xml.contains("sd7037"));
+        let back = crate::import::cpacs::airframe(&xml).unwrap();
+        assert_eq!(back.surfaces.len(), af.surfaces.len());
     }
 
     #[test]
