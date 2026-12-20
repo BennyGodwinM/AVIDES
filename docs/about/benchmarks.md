@@ -292,8 +292,14 @@ pass, so this page cannot drift from the code. No input was changed to hide a mi
   loiter was flown at the maximum L/D; Raymer p. 41 says a propeller loiter is most efficient at 0.866 of it, and with
   that correction the 23 h on-station loiter needs about 15 percent more exponent, which compounds to a much heavier
   aircraft. The earlier agreement was a compensating error, and the loiter sfc (0.23 1/h, an equivalent value taken
-  from the class defaults) was not retuned to restore it. Whether that equivalent sfc is itself too high for the real
-  engine is open and should be checked against a sourced figure before anything is changed.
+  from the class defaults) was not retuned to restore it. Checked against a published figure: the
+  Wikipedia TPE331 page, citing the Honeywell TPE331-10 brochure (April 2006), lists 0.534 lb/(hp h) for the TPE331-10
+  (the rating is not stated and is probably takeoff, so part-power loiter would be no better). Equivalent sfc is
+  V c_bhp / (550 eta_p) (Raymer Eq. 6.15): at 0.534 lb/(hp h), eta_p 0.8 and a loiter speed of 112 kt it is 0.23 1/h, so the
+  input already agrees with the published fuel consumption, and retuning it would not be justified. The 112 kt loiter
+  speed is our assumption (the fact sheets print none), and the Honeywell brochure itself could not be fetched here, so
+  the value rests on the Wikipedia citation. The misses therefore come from elsewhere in the model (aerodynamics,
+  weight closure), not from the sfc.
   Root cause of the power miss (unchanged): Root cause (checked by re-running the project with other ceilings): the ceiling requirement
   is the active constraint and fixes both wing loading and power, because no published stall or field requirement
   binds (the 5000 ft runway needs about a third of the power). The published ceiling is ambiguous, so the answer
