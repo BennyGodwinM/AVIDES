@@ -278,7 +278,8 @@ pub fn wave_drag(mach: f64, kappa: f64, tc: f64, sweep_deg: f64, cl: f64) -> f64
     }
 }
 
-/// Drag polar `CD = CD0 + K1 CL^2 + CDwave` assembled from a buildup.
+/// Drag polar `CD = CD0 + K1 CL^2` assembled from a buildup; [`DragPolar::cd_at_mach`] adds the
+/// wave term `CDwave` when the wing's Korn parameters are given.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DragPolar {
     pub cd0: f64,
@@ -286,8 +287,16 @@ pub struct DragPolar {
 }
 
 impl DragPolar {
+    /// Subsonic drag without the wave term: `CD0 + K1 CL^2`.
     pub fn cd(&self, cl: f64) -> f64 {
         self.cd0 + self.k1 * cl * cl
+    }
+
+    /// Drag including the transonic wave term of [`wave_drag`] at `mach` for a wing with Korn airfoil
+    /// factor `kappa` (about 0.95 for supercritical sections, Torenbeek 2013 Eq. 10.46), thickness ratio `tc` and
+    /// quarter-chord sweep.
+    pub fn cd_at_mach(&self, cl: f64, mach: f64, kappa: f64, tc: f64, sweep_deg: f64) -> f64 {
+        self.cd(cl) + wave_drag(mach, kappa, tc, sweep_deg, cl)
     }
 }
 
@@ -342,6 +351,22 @@ pub fn ft(x: f64) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn cd_at_mach_adds_hand_computed_wave_drag() {
+        // t/c 0.10, no sweep, CL 0.5, kappa 0.87: Mdd = 0.87 - 0.10 - 0.05 = 0.72,
+        // Mcrit = 0.72 - (0.1/80)^(1/3) = 0.72 - 0.10772 = 0.61228, CDw(M 0.8) = 20 (0.18772)^4.
+        let p = DragPolar {
+            cd0: 0.02,
+            k1: 0.05,
+        };
+        let cdw = 20.0 * (0.8_f64 - (0.72 - (0.1_f64 / 80.0).cbrt())).powi(4);
+        assert!((cdw - 0.02484).abs() < 1e-4);
+        let cd = p.cd_at_mach(0.5, 0.8, 0.87, 0.10, 0.0);
+        assert!((cd - (p.cd(0.5) + cdw)).abs() < 1e-12);
+        // Below the critical Mach number the wave term vanishes.
+        assert_eq!(p.cd_at_mach(0.5, 0.5, 0.87, 0.10, 0.0), p.cd(0.5));
+    }
+
     use super::*;
 
     #[test]
