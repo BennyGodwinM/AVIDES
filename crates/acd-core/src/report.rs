@@ -1298,6 +1298,9 @@ pub fn html_with(
         u,
         env!("CARGO_PKG_VERSION")
     );
+    if let Some(r) = &s.run_info {
+        let _ = write!(h, "<p><small>Run: {}</small></p>", esc(&r.one_line()));
+    }
     for n in &s.notes {
         let _ = write!(h, "<p><i>Note: {}</i></p>", esc(n));
     }
