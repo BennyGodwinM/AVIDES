@@ -86,6 +86,20 @@ pub mod web {
         cb.forget();
     }
 
+    /// Remove a value from localStorage.
+    pub fn local_remove(key: &str) {
+        if let Some(s) = storage() {
+            let _ = s.remove_item(key);
+        }
+    }
+
+    /// Set the browser tab's title.
+    pub fn set_title(title: &str) {
+        if let Some(d) = web_sys::window().and_then(|w| w.document()) {
+            d.set_title(title);
+        }
+    }
+
     /// Keep a value in localStorage; silently ignored if the browser refuses (private mode, full).
     pub fn local_set(key: &str, value: &str) {
         if let Some(s) = storage() {

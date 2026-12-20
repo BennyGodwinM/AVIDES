@@ -257,3 +257,7 @@ When the open project has edits that are not saved, closing the window, opening 
 ## Status line
 
 Messages at the bottom of the window carry a severity that the app states, not one guessed from the wording: results are dim, warnings amber and failures red (hover for the full text).
+
+## Saved state and recovery
+
+The status bar shows **Saved**, **Unsaved edits** or **New project**, and the window (or browser tab) title gains a dot while there are unsaved edits. While edits are unsaved, AVIDES refreshes a recovery copy every 20 seconds: `<name>.avides.autosave` beside the project file (your file itself is never touched), or in the configuration folder for a project that has no file yet; in the browser the copy is kept in the browser's storage. The copy is removed when you save or exit normally. After a crash, the next time you open that project AVIDES offers **Recover unsaved work**, with the time of the copy and what differs from the saved file. The optional autosave in Settings still writes the project file itself.
