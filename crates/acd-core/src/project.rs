@@ -565,12 +565,23 @@ impl Project {
                     range,
                     sfc,
                     mach,
+                    speed,
                     ..
                 } => {
                     if let Some(m) = mach {
                         if !(*m > 0.0) {
                             return bad(&format!("mission segment '{name}' needs mach > 0"));
                         }
+                    }
+                    if let Some(v) = speed {
+                        if !(v.0 > 0.0) {
+                            return bad(&format!("mission segment '{name}' needs speed > 0"));
+                        }
+                    }
+                    if mach.is_none() && speed.is_none() {
+                        return bad(&format!(
+                            "mission segment '{name}' needs a cruise mach or speed"
+                        ));
                     }
                     if !(range.0 >= 0.0) || !(sfc.0 > 0.0) {
                         return bad(&format!(
@@ -714,5 +725,24 @@ mod military_tests {
                 .is_err()
         );
         assert!(Project::from_toml(&text.replace("count = 4", "count = 0")).is_err());
+    }
+}
+
+#[cfg(test)]
+mod cruise_speed_tests {
+    use super::*;
+
+    #[test]
+    fn non_positive_or_missing_cruise_speed_is_rejected() {
+        let base = include_str!("../../../examples/c172.toml");
+        assert!(Project::from_toml(base).is_ok());
+        for (from, to) in [
+            ("speed = \"124 kt\"", "speed = \"-124 kt\""),
+            ("speed = \"124 kt\"", "speed = \"0 kt\""),
+        ] {
+            assert!(base.contains(from));
+            let e = Project::from_toml(&base.replace(from, to)).unwrap_err();
+            assert!(e.to_string().contains("speed > 0"), "{e}");
+        }
     }
 }
