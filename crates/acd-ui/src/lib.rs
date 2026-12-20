@@ -15,6 +15,7 @@ mod settings_ui;
 mod sig;
 mod stages;
 mod start;
+mod status;
 mod study_ui;
 mod surface3d;
 #[cfg(not(target_arch = "wasm32"))]
@@ -47,6 +48,7 @@ mod tab_studies_edit_qfd;
 mod tab_surrogate;
 mod tab_vehicle;
 mod tab_vlm;
+mod unsaved;
 mod view3d;
 mod wizard;
 /// Key under which the editor leaves the project as it was before a requirements import (see `editor::sections`).
@@ -185,17 +187,6 @@ fn modules_menu(ui: &mut egui::Ui, p: &mut Project, dirty: &mut bool) {
     });
 }
 
-/// True when a status-line message reports a failure (it is then drawn in the warning colour).
-fn status_is_problem(s: &str) -> bool {
-    let l = s.to_ascii_lowercase();
-    l.contains("could not")
-        || l.contains("cannot")
-        || l.starts_with("error")
-        || l.contains("failed")
-        || l.contains("no feasible")
-        || l.contains("infeasible")
-}
-
 /// The app tab a tutorial step points at.
 fn goto_tab(g: tab_learn::Goto) -> Tab {
     use tab_learn::Goto;
@@ -331,7 +322,15 @@ struct App {
     path_text: String,
     /// In-app project browser (iOS / `ACD_UI_TOUCH=1`), replacing the native file dialogs.
     browser: Option<files::Browser>,
-    status: String,
+    status: status::Status,
+    /// Fingerprint of the project as last saved or loaded (see `unsaved`).
+    saved_hash: u64,
+    /// An action waiting for the user's answer to the unsaved-changes dialog.
+    guard: Option<unsaved::Pending>,
+    #[cfg(target_arch = "wasm32")]
+    unsaved_checked: f64,
+    /// Set while a guarded action is being carried out after the user chose Save or Discard.
+    skip_guard: bool,
     view: surface3d::View,
     surface_pick: Option<(f64, f64)>,
     pareto: tab_pareto::State,
@@ -409,28 +408,29 @@ impl App {
         let mut project = Project::from_toml(EXAMPLE).expect("bundled example is valid");
         // Screenshot and demo aid: ACD_UI_PROJECT=<file.toml> starts with that project. A file that
         // cannot be loaded is reported in the status bar (and on stderr), never silently ignored.
-        let mut env_status = None;
+        let mut env_status: Option<status::Status> = None;
         match env_project(std::env::var_os("ACD_UI_PROJECT").as_deref()) {
             EnvProject::Unset => {}
             EnvProject::Loaded(loaded, msg) => {
                 project = *loaded;
-                env_status = Some(msg);
+                env_status = Some(status::Status::info(msg));
             }
             EnvProject::Failed(msg) => {
                 eprintln!("{msg}");
-                env_status = Some(msg);
+                env_status = Some(status::Status::error(msg));
             }
         }
         let mut tab = Tab::Overview;
         let mut path_text = String::new();
-        let mut status = env_status.unwrap_or_else(|| "Example project loaded.".to_string());
+        let mut status =
+            env_status.unwrap_or_else(|| status::Status::info("Example project loaded."));
         // Browser: pick up where the last visit left off.
         #[cfg(target_arch = "wasm32")]
         if let Some(p) =
             plat::web::local_get("avides.project").and_then(|t| Project::from_toml(&t).ok())
         {
             project = p;
-            status = "Restored your last project from this browser.".into();
+            status = status::Status::info("Restored your last project from this browser.");
         }
         // The start screen opens on a plain launch; scripted starts (a file, a tab name, the self-test,
         // ACD_UI_PROJECT) go straight to the app. ACD_UI_START=1 forces it for screenshots.
@@ -445,9 +445,9 @@ impl App {
                 Ok(p) => {
                     project = p;
                     path_text = path.display().to_string();
-                    status = format!("Loaded {}", path.display());
+                    status = status::Status::info(format!("Loaded {}", path.display()));
                 }
-                Err(e) => status = format!("Could not load project: {e}"),
+                Err(e) => status = status::Status::error(format!("Could not load project: {e}")),
             },
             StartArg::None => {}
         }
@@ -515,6 +515,11 @@ impl App {
                 b
             }),
             status,
+            saved_hash: 0,
+            guard: None,
+            #[cfg(target_arch = "wasm32")]
+            unsaved_checked: f64::NEG_INFINITY,
+            skip_guard: false,
             view: surface3d::View::default(),
             surface_pick: None,
             pareto: Default::default(),
@@ -612,6 +617,7 @@ impl App {
         }
         let first = app.project.clone();
         app.vtol.adopt(&first);
+        app.mark_saved();
         app
     }
 
@@ -650,7 +656,7 @@ impl App {
         }
         #[cfg(not(any(windows, target_os = "macos", target_arch = "wasm32")))]
         {
-            self.status = "Type the model path in the sidebar and press Import.".into();
+            self.say("Type the model path in the sidebar and press Import.");
         }
     }
 
@@ -671,7 +677,7 @@ impl App {
         let (m, exact) = match m {
             Ok(m) => m,
             Err(e) => {
-                self.status = format!("Could not import model: {e}");
+                self.fail(format!("Could not import model: {e}"));
                 return;
             }
         };
@@ -696,7 +702,7 @@ impl App {
                     ),
                 );
             }
-            Err(e) => self.status = format!("Imported model is not a valid project: {e}"),
+            Err(e) => self.fail(format!("Imported model is not a valid project: {e}")),
         }
     }
 
@@ -725,6 +731,16 @@ impl App {
         self.draft_snapshot = now;
     }
 
+    /// Show a result or confirmation on the status line.
+    fn say(&mut self, text: impl Into<String>) {
+        self.status = status::Status::info(text);
+    }
+
+    /// Show a failure on the status line (drawn in red).
+    fn fail(&mut self, text: impl Into<String>) {
+        self.status = status::Status::error(text);
+    }
+
     fn set_project(&mut self, mut p: Project, msg: String) {
         self.draft_snapshot = serde_json::to_value(&p).unwrap_or_default();
         self.studies_hist.clear();
@@ -744,8 +760,9 @@ impl App {
         self.log_pending = None;
         self.log_label = None;
         self.project = p;
-        self.status = msg;
+        self.say(msg);
         self.dirty = true;
+        self.mark_saved();
     }
 
     /// Standard desktop shortcuts: Cmd on macOS, Ctrl elsewhere. O opens a project, S saves it, 1..9 and 0 pick a tab,
@@ -875,7 +892,7 @@ impl App {
             A::Cut => ctx.input_mut(|i| i.events.push(egui::Event::Cut)),
             A::Copy => ctx.input_mut(|i| i.events.push(egui::Event::Copy)),
             // eframe exposes no clipboard read, so the menu item cannot paste on its own.
-            A::Paste => self.status = "Press Cmd+V to paste into a text field.".into(),
+            A::Paste => self.say("Press Cmd+V to paste into a text field."),
             A::ToggleSidebar => self.sidebar_open = !self.sidebar_open,
             A::ToggleTheme => self.set_dark(ctx, !self.dark),
             A::Tab(i) => {
@@ -904,14 +921,15 @@ impl App {
     fn download_project(&mut self) {
         let mut p = self.project.clone();
         p.units = self.units;
-        self.status = match toml::to_string_pretty(&p) {
+        match toml::to_string_pretty(&p) {
             Ok(t) => {
                 self.remember_web(&p.name.clone(), &t);
                 plat::web::download("project.avides", t.into_bytes());
-                "Project downloaded.".into()
+                self.mark_saved();
+                self.say("Project downloaded.");
             }
-            Err(e) => format!("Could not save project: {e}"),
-        };
+            Err(e) => self.fail(format!("Could not save project: {e}")),
+        }
     }
 
     /// Open a project file with the platform's file dialog (browser: upload).
@@ -933,7 +951,7 @@ impl App {
                 b.open = true;
                 b.refresh();
             } else {
-                self.status = "Type the project path in the sidebar and press Load.".into();
+                self.say("Type the project path in the sidebar and press Load.");
             }
         }
     }
@@ -954,11 +972,35 @@ impl App {
         if !self.path_text.is_empty() {
             self.save(PathBuf::from(self.path_text.clone()));
         } else {
-            self.status = "Type a path in the sidebar, then press Save.".into();
+            self.say("Type a path in the sidebar, then press Save.");
         }
     }
 
+    /// Remember the project as it is now as the saved state.
+    fn mark_saved(&mut self) {
+        self.saved_hash = sig::project_hash(&self.project_now());
+    }
+
+    /// True when the project differs from what was last saved or loaded.
+    fn unsaved(&self) -> bool {
+        sig::project_hash(&self.project_now()) != self.saved_hash
+    }
+
+    /// True when a guarded action must wait for the user: there are unsaved edits and nobody is scripting the app.
+    fn needs_confirm(&self) -> bool {
+        !self.skip_guard && self.selftest.is_none() && self.shot.is_none() && self.unsaved()
+    }
+
+    /// Load a project file, asking first when the open project has unsaved edits.
     fn load(&mut self, path: PathBuf) {
+        if self.needs_confirm() {
+            self.guard = Some(unsaved::Pending::Load(path));
+            return;
+        }
+        self.load_now(path);
+    }
+
+    fn load_now(&mut self, path: PathBuf) {
         match read_project(&path) {
             Ok(p) => {
                 self.path_text = path.display().to_string();
@@ -966,7 +1008,7 @@ impl App {
                 self.set_project(p, format!("Loaded {}", path.display()));
                 self.close_start();
             }
-            Err(e) => self.status = format!("Could not load project: {e}"),
+            Err(e) => self.fail(format!("Could not load project: {e}")),
         }
     }
 
@@ -1065,9 +1107,9 @@ impl App {
                 self.log_label = Some(format!("Restored to before: {what}"));
                 self.log_pending = Some(web_time::Instant::now());
                 self.dirty = true;
-                self.status = format!("Restored to before: {what}");
+                self.say(format!("Restored to before: {what}"));
             }
-            Err(e) => self.status = format!("Could not restore: {e}"),
+            Err(e) => self.fail(format!("Could not restore: {e}")),
         }
     }
 
@@ -1101,16 +1143,17 @@ impl App {
     }
 
     fn save(&mut self, path: PathBuf) {
-        self.status = match self
+        match self
             .project_toml()
             .and_then(|t| std::fs::write(&path, t).map_err(|e| e.to_string()))
         {
             Ok(()) => {
                 self.start.note(start::recent_from_path(&path));
-                format!("Saved {}", path.display())
+                self.mark_saved();
+                self.say(format!("Saved {}", path.display()));
             }
-            Err(e) => format!("Could not save project: {e}"),
-        };
+            Err(e) => self.fail(format!("Could not save project: {e}")),
+        }
     }
 
     fn poll_worker(&mut self) {
@@ -1305,7 +1348,7 @@ impl App {
  p.units = if prefs::get().default_si { UnitSystem::Si } else { UnitSystem::Imperial };
  self.set_project(p, format!("New {} project (starting values are placeholders, edit them).", c.label()))
  }
-                            Err(e) => self.status = format!("Could not create project: {e}"),
+                            Err(e) => self.fail(format!("Could not create project: {e}")),
                         }
                     }
                 }
@@ -1507,6 +1550,15 @@ impl App {
     fn start_action(&mut self, ctx: &egui::Context, a: start::Action, now: f64) {
         use start::Action as A;
         let mut close = true;
+        // Anything that replaces the open project waits for an answer when there are unsaved edits.
+        if matches!(
+            a,
+            A::New | A::NewClass(_) | A::Recent(_) | A::Example(_) | A::Tutorial(_)
+        ) && self.needs_confirm()
+        {
+            self.guard = Some(unsaved::Pending::Start(Box::new(a)));
+            return;
+        }
         match a {
             A::Continue => {}
             A::New => self.wizard.start(),
@@ -1521,7 +1573,7 @@ impl App {
                         ),
                     );
                 }
-                Err(e) => self.status = format!("Could not create project: {e}"),
+                Err(e) => self.fail(format!("Could not create project: {e}")),
             },
             A::Open => {
                 // The screen stays up behind the dialog; loading the chosen file closes it (`close_start`).
@@ -1540,14 +1592,14 @@ impl App {
                             self.set_project(p, format!("Opened {}", r.name));
                         }
                         Err(e) => {
-                            self.status = format!("Could not open {}: {e}", r.name);
+                            self.fail(format!("Could not open {}: {e}", r.name));
                             self.start.forget(&r);
                             close = false;
                         }
                     }
                 } else {
                     self.load(PathBuf::from(&r.path));
-                    if self.status.starts_with("Could not load") {
+                    if self.status.level == status::Level::Error {
                         self.start.forget(&r);
                         close = false;
                     }
@@ -1560,7 +1612,7 @@ impl App {
                     self.set_project(p, format!("Opened example: {name}"));
                 }
                 Err(e) => {
-                    self.status = format!("Could not open the example: {e}");
+                    self.fail(format!("Could not open the example: {e}"));
                     close = false;
                 }
             },
@@ -1609,7 +1661,7 @@ impl App {
                         let t = goto_tab(first);
                         self.goto(t, now);
                     }
-                    Err(m) => self.status = format!("Could not open the tutorial project: {m}"),
+                    Err(m) => self.fail(format!("Could not open the tutorial project: {m}")),
                 }
             }
             Action::Open(id) => match acd_core::learn::find(&id).map(|e| (e.load_project(), e)) {
@@ -1618,8 +1670,8 @@ impl App {
                     self.set_project(p, format!("Opened worked example: {}", e.title));
                     self.goto(Tab::Diagram, now);
                 }
-                Some((Err(m), _)) => self.status = format!("Could not open example: {m}"),
-                None => self.status = format!("Unknown example {id}"),
+                Some((Err(m), _)) => self.fail(format!("Could not open example: {m}")),
+                None => self.fail(format!("Unknown example {id}")),
             },
         }
     }
@@ -1725,6 +1777,9 @@ impl App {
                 } else {
                     UnitSystem::Imperial
                 };
+            }
+            A::ResetExample if self.needs_confirm() => {
+                self.guard = Some(unsaved::Pending::ResetExample);
             }
             A::ResetExample => {
                 self.set_project(
@@ -1861,7 +1916,7 @@ impl App {
  p.units = if prefs::get().default_si { UnitSystem::Si } else { UnitSystem::Imperial };
  self.set_project(p, format!("New {} project (starting values are placeholders, edit them).", c.label()))
  },
-                                            Err(e) => self.status = format!("Could not create project: {e}"),
+                                            Err(e) => self.fail(format!("Could not create project: {e}")),
                                         }
                                         ui.close();
                                     }
@@ -2365,16 +2420,18 @@ impl App {
             .frame(frame)
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| {
-                    let problem = status_is_problem(&self.status);
-                    let msg = RichText::new(&self.status).small().color(if problem {
-                        p.bad
-                    } else {
-                        p.dim
-                    });
+                    let msg =
+                        RichText::new(&self.status.text)
+                            .small()
+                            .color(match self.status.level {
+                                status::Level::Error => p.bad,
+                                status::Level::Warn => p.warn,
+                                status::Level::Info => p.dim,
+                            });
                     // A message that says something went wrong is red, not dim, and the full text
                     // is on hover when the line is too short for it.
                     ui.add(egui::Label::new(msg).truncate())
-                        .on_hover_text(&self.status);
+                        .on_hover_text(&self.status.text);
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         let threads = crate::plat::threads();
                         let state = if self.solving {
@@ -2597,6 +2654,16 @@ impl eframe::App for App {
         if touch::note_input(ctx) {
             theme::apply(ctx, self.dark);
         }
+        self.guard_ui(ctx);
+        #[cfg(target_arch = "wasm32")]
+        {
+            // The browser asks before closing the tab while there are unsaved edits; checked twice a second.
+            let t = ctx.input(|i| i.time);
+            if t - self.unsaved_checked > 0.5 {
+                self.unsaved_checked = t;
+                plat::web::set_unsaved(self.unsaved());
+            }
+        }
         self.mdo.tick(ctx);
         self.updater.show(ctx);
         if let Some((t0, n)) = &mut self.fps {
@@ -2641,7 +2708,7 @@ impl eframe::App for App {
                         self.set_project(p, format!("Loaded {name}"));
                         self.close_start();
                     }
-                    Err(e) => self.status = format!("Could not load {name}: {e}"),
+                    Err(e) => self.fail(format!("Could not load {name}: {e}")),
                 }
             }
         }
@@ -2781,9 +2848,11 @@ impl eframe::App for App {
             .solve_started
             .is_some_and(|t| t.elapsed().as_millis() > 120);
         if quick_snapshot {
-            self.status = self
-                .versions
-                .quick_snapshot(&self.project, self.units, &self.path_text);
+            self.status = status::Status::info(self.versions.quick_snapshot(
+                &self.project,
+                self.units,
+                &self.path_text,
+            ));
         }
         if self.solving && !busy {
             ctx.request_repaint_after(std::time::Duration::from_millis(130));
@@ -3029,7 +3098,7 @@ impl eframe::App for App {
                         Tab::Studies => studies_action = tab_studies::show(ui, &c, &self.studies_hist),
                         Tab::Requirements => {
                             if let Some(name) = tab_requirements::show(&mut self.requirements, ui, &c) {
-                                self.status = format!("Constraint '{name}' is in the Editor under Constraints.");
+                                self.say(format!("Constraint '{name}' is in the Editor under Constraints."));
                                 tab_editor::focus_constraint(ui.ctx(), &name);
                                 jump = Some(Tab::Editor);
                             }
@@ -3059,26 +3128,26 @@ impl eframe::App for App {
         }
         if let Some(tab_uncertainty::Action::SetSpec(spec)) = unc_action {
             if spec.write_to(&mut self.project).is_ok() {
-                self.status = "Uncertainty inputs stored in the project.".into();
+                self.say("Uncertainty inputs stored in the project.");
             }
         }
         if let Some(a) = loads_action {
-            self.status = tab_loads::apply(&mut self.project, a);
+            self.status = status::Status::info(tab_loads::apply(&mut self.project, a));
         }
         if let Some(a) = propenv_action {
-            self.status = tab_propenv::apply(&mut self.project, a);
+            self.status = status::Status::info(tab_propenv::apply(&mut self.project, a));
             self.dirty = true;
         }
         if let Some(a) = vehicle_action {
-            self.status = tab_vehicle::apply(&mut self.project, a);
+            self.status = status::Status::info(tab_vehicle::apply(&mut self.project, a));
             self.dirty = true;
         }
         if let Some(a) = energy_action {
-            self.status = tab_energy::apply(&mut self.project, a);
+            self.status = status::Status::info(tab_energy::apply(&mut self.project, a));
             self.dirty = true;
         }
         if let Some(a) = perf_action {
-            self.status = tab_perf::apply(&mut self.project, a);
+            self.status = status::Status::info(tab_perf::apply(&mut self.project, a));
             // The cards read the solved report, so re-solve to show (or drop) the new section.
             self.dirty = true;
         }
@@ -3097,13 +3166,14 @@ impl eframe::App for App {
         }
         if let Some(a) = studies_action {
             let (now, dragging) = ctx.input(|i| (i.time, i.pointer.any_down()));
-            self.status = self.studies_hist.apply(&mut self.project, a, now, dragging);
+            self.status =
+                status::Status::info(self.studies_hist.apply(&mut self.project, a, now, dragging));
             // The cards read the solved report, so re-solve to show (or drop) the new section.
             self.dirty = true;
         }
         if let Some((p, msg)) = suggested {
             self.project = p;
-            self.status = msg;
+            self.say(msg);
             self.dirty = true;
         }
         if let Some((e, curve)) = eta_apply {
@@ -3112,15 +3182,15 @@ impl eframe::App for App {
             {
                 if curve.is_empty() {
                     *eta = (e * 1000.0).round() / 1000.0;
-                    self.status = format!(
+                    self.status = status::Status::info(format!(
                         "Propeller efficiency set to {:.3} from the propeller design",
                         *eta
-                    );
+                    ));
                 } else {
-                    self.status = format!(
+                    self.status = status::Status::info(format!(
                         "Propeller efficiency curve set ({} points) from the propeller design",
                         curve.len()
-                    );
+                    ));
                     *eta_curve = curve;
                 }
                 self.dirty = true;
@@ -3134,19 +3204,20 @@ impl eframe::App for App {
                 acd_versions::AutoReason::BulkEdit,
             );
             let mut q = self.project.clone();
-            self.status = match acd_core::requirements::apply_program(&mut q, &class, &prog) {
+            match acd_core::requirements::apply_program(&mut q, &class, &prog) {
                 Ok(a) => {
                     self.project = q;
                     self.dirty = true;
-                    a.warning.unwrap_or_else(|| {
-                        format!(
+                    match a.warning {
+                        Some(w) => self.status = status::Status::warn(w),
+                        None => self.say(format!(
                             "Added {} program case(s) for {class}; see Editor, Constraints.",
                             a.added.len()
-                        )
-                    })
+                        )),
+                    }
                 }
-                Err(e) => e.to_string(),
-            };
+                Err(e) => self.fail(e.to_string()),
+            }
         }
         if let Some(oml) = oml_apply {
             self.project.oml = oml;
@@ -3163,7 +3234,7 @@ impl eframe::App for App {
                 &self.path_text,
                 acd_versions::AutoReason::BulkEdit,
             );
-            self.status = match &ab {
+            let msg: String = match &ab {
                 Some(a) => {
                     let p = a.polar();
                     format!(
@@ -3173,6 +3244,7 @@ impl eframe::App for App {
                 }
                 None => "The sizing uses the typed CD0 and K1 again.".into(),
             };
+            self.say(msg);
             self.project.aero_buildup = ab;
             self.dirty = true;
         }
@@ -3206,10 +3278,10 @@ impl eframe::App for App {
                 &self.path_text,
                 acd_versions::AutoReason::BulkEdit,
             );
-            self.status = format!(
+            self.say(format!(
                 "CFD polar applied: CD0 {:.4}, K1 {:.3}",
                 polar.cd0, polar.k1
-            );
+            ));
             self.project.aero_cfd = Some(polar);
             self.dirty = true;
         }
@@ -3247,7 +3319,7 @@ impl eframe::App for App {
                     );
                     self.tab = Tab::Overview;
                 }
-                Err(e) => self.status = format!("Could not create project: {e}"),
+                Err(e) => self.fail(format!("Could not create project: {e}")),
             }
         }
         // A project that does not use the open tab's module falls back to the Overview.
@@ -3653,20 +3725,5 @@ mod start_tests {
         std::fs::write(&d, EXAMPLE).unwrap();
         assert!(read_project(&d).is_ok());
         assert!(read_project(std::path::Path::new("/no/such.toml")).is_err());
-    }
-}
-
-#[cfg(test)]
-mod status_tests {
-    use super::status_is_problem;
-
-    #[test]
-    fn failures_are_flagged_and_normal_messages_are_not() {
-        assert!(status_is_problem(
-            "Could not save project: permission denied"
-        ));
-        assert!(status_is_problem("Optimizer failed: x"));
-        assert!(!status_is_problem("Saved C:/a.avides"));
-        assert!(!status_is_problem("Loaded examples/class_fighter.toml"));
     }
 }

@@ -353,7 +353,8 @@ impl App {
                     if !self.settings.last_text.is_empty() {
                         let path = std::path::PathBuf::from(self.path_text.clone());
                         if std::fs::write(&path, &t).is_ok() {
-                            self.status = format!("Autosaved {}", path.display());
+                            self.mark_saved();
+                            self.say(format!("Autosaved {}", path.display()));
                         }
                     }
                     self.settings.last_text = t;

@@ -57,6 +57,35 @@ pub mod web {
         storage()?.get_item(key).ok()?
     }
 
+    thread_local! {
+        static UNSAVED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        static LISTENER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    /// Tell the browser whether the project has unsaved edits: it then asks before the tab is closed
+    /// or reloaded (`beforeunload`).
+    pub fn set_unsaved(on: bool) {
+        UNSAVED.with(|u| u.set(on));
+        if LISTENER.with(|l| l.replace(true)) {
+            return;
+        }
+        let Some(w) = web_sys::window() else {
+            return;
+        };
+        let cb = wasm_bindgen::closure::Closure::<dyn FnMut(web_sys::Event)>::new(
+            |e: web_sys::Event| {
+                if UNSAVED.with(|u| u.get()) {
+                    e.prevent_default();
+                }
+            },
+        );
+        let _ = w.add_event_listener_with_callback(
+            "beforeunload",
+            wasm_bindgen::JsCast::unchecked_ref(cb.as_ref()),
+        );
+        cb.forget();
+    }
+
     /// Keep a value in localStorage; silently ignored if the browser refuses (private mode, full).
     pub fn local_set(key: &str, value: &str) {
         if let Some(s) = storage() {
