@@ -250,7 +250,7 @@ impl App {
         self.units = p.units;
         self.project = p;
         self.say(msg);
-        self.dirty = true;
+        self.needs_solve = true;
     }
 
     fn assistant_send(&mut self, ctx: &egui::Context, st: &mut State, q: String) {
@@ -536,7 +536,7 @@ impl App {
                     "solution": snap.solution,
                     "status_line": snap.status,
                     "optimizer_running": self.mdo.is_running(),
-                    "unsaved_changes": self.dirty,
+                    "unsaved_changes": self.unsaved_now,
                     "notes": sol.as_ref().map(|s| s.notes.iter().take(12).cloned().collect::<Vec<_>>()).unwrap_or_default(),
                 }).to_string())
             }

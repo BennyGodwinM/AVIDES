@@ -16,6 +16,7 @@ mod notation;
 mod palette;
 mod plat;
 mod prefs;
+mod recovery;
 mod settings_ui;
 mod sig;
 mod stages;
@@ -321,7 +322,8 @@ struct App {
     tab: Tab,
     worker: Worker,
     generation: u64,
-    dirty: bool,
+    /// The inputs changed since the last solve was started (not the same as unsaved edits).
+    needs_solve: bool,
     solving: bool,
     last_solve_ms: f64,
     path_text: String,
@@ -332,6 +334,14 @@ struct App {
     saved_hash: u64,
     /// An action waiting for the user's answer to the unsaved-changes dialog.
     guard: Option<unsaved::Pending>,
+    /// `unsaved()`, refreshed a few times a second; drives the title, the header chip and recovery copies.
+    unsaved_now: bool,
+    unsaved_at: f64,
+    /// When the recovery copy was last written, and whether one may exist on disk.
+    recovery_at: f64,
+    recovery_dirty: bool,
+    recovery_offer: Option<recovery::Offer>,
+    title_set: String,
     #[cfg(target_arch = "wasm32")]
     unsaved_checked: f64,
     /// Set while a guarded action is being carried out after the user chose Save or Discard.
@@ -505,7 +515,7 @@ impl App {
             tab,
             worker: Worker::spawn(cc.egui_ctx.clone()),
             generation: 0,
-            dirty: true,
+            needs_solve: true,
             solving: false,
             last_solve_ms: 0.0,
             path_text,
@@ -519,6 +529,12 @@ impl App {
             status,
             saved_hash: 0,
             guard: None,
+            unsaved_now: false,
+            unsaved_at: f64::NEG_INFINITY,
+            recovery_at: 0.0,
+            recovery_dirty: false,
+            recovery_offer: None,
+            title_set: String::new(),
             #[cfg(target_arch = "wasm32")]
             unsaved_checked: f64::NEG_INFINITY,
             skip_guard: false,
@@ -615,12 +631,15 @@ impl App {
         if let Some(arg) = std::env::args_os().nth(1) {
             let path = PathBuf::from(arg);
             if path.is_file() {
+                // Nothing is unsaved yet: without this the guard would ask before opening the file.
+                app.mark_saved();
                 app.load(path);
             }
         }
         let first = app.project.clone();
         app.vtol.adopt(&first);
         app.mark_saved();
+        app.check_recovery();
         app
     }
 
@@ -764,7 +783,7 @@ impl App {
         self.log_label = None;
         self.project = p;
         self.say(msg);
-        self.dirty = true;
+        self.needs_solve = true;
         self.mark_saved();
     }
 
@@ -982,6 +1001,7 @@ impl App {
     /// Remember the project as it is now as the saved state.
     fn mark_saved(&mut self) {
         self.saved_hash = sig::project_hash(&self.project_now());
+        self.unsaved_now = false;
     }
 
     /// True when the project differs from what was last saved or loaded.
@@ -1009,6 +1029,7 @@ impl App {
                 self.path_text = path.display().to_string();
                 self.start.note(start::recent_from_path(&path));
                 self.set_project(p, format!("Loaded {}", path.display()));
+                self.check_recovery();
                 self.close_start();
             }
             Err(e) => self.fail(format!("Could not load project: {e}")),
@@ -1109,7 +1130,7 @@ impl App {
                 self.project = p;
                 self.log_label = Some(format!("Restored to before: {what}"));
                 self.log_pending = Some(web_time::Instant::now());
-                self.dirty = true;
+                self.needs_solve = true;
                 self.say(format!("Restored to before: {what}"));
             }
             Err(e) => self.fail(format!("Could not restore: {e}")),
@@ -1259,7 +1280,7 @@ impl App {
         self.solving = true;
         self.solve_started
             .get_or_insert_with(web_time::Instant::now);
-        self.dirty = false;
+        self.needs_solve = false;
     }
 
     fn controls(&mut self, ui: &mut egui::Ui) {
@@ -1526,7 +1547,7 @@ impl App {
                 ch |= lslider(ui, "engine T/W", &mut m.engine_specific, 2.0..=15.0);
             });
         if ch {
-            self.dirty = true;
+            self.needs_solve = true;
         }
     }
 }
@@ -2206,7 +2227,7 @@ impl App {
                         let pill_idx = ui.painter().add(egui::Shape::Noop);
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 2.0;
-                            modules_menu(ui, &mut self.project, &mut self.dirty);
+                            modules_menu(ui, &mut self.project, &mut self.needs_solve);
                             ui.add_space(4.0);
                             let shown = Tab::shown();
                             let in_order: Vec<(Tab, &'static str)> = if rail_on {
@@ -2444,6 +2465,13 @@ impl App {
                         .on_hover_text(&self.status.text);
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         let threads = crate::plat::threads();
+                        let (chip, col) = if self.unsaved_now {
+                            ("\u{25cf} Unsaved edits", p.warn)
+                        } else if self.path_text.is_empty() {
+                            ("New project", p.dim)
+                        } else {
+                            ("\u{2713} Saved", p.good)
+                        };
                         let state = if self.solving {
                             "solving".to_string()
                         } else {
@@ -2457,6 +2485,9 @@ impl App {
                         if ctx.animate_bool_with_time(Id::new("busy-ind"), busy, 0.15) > 0.01 {
                             ui.add(egui::Spinner::new().size(12.0).color(p.accent));
                         }
+                        ui.label(RichText::new(chip).small().color(col)).on_hover_text(
+                            "Whether the open project matches the file on disk (the window title shows a dot while it does not).",
+                        );
                     });
                 });
             });
@@ -2637,6 +2668,13 @@ fn note_overflow(tab: &str, content_w: f32, avail_w: f32) {
 }
 
 impl eframe::App for App {
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // A normal exit (including a deliberate discard) leaves no recovery copy behind.
+        if self.selftest.is_none() && self.shot.is_none() {
+            recovery::clear(&self.path_text);
+        }
+    }
+
     /// Test aid: ACD_UI_HOVER=x,y keeps the pointer at that point (screenshots of hover states).
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         if let Some(pos) = std::env::var("ACD_UI_HOVER").ok().and_then(|s| {
@@ -2658,6 +2696,8 @@ impl eframe::App for App {
             theme::apply(ctx, self.dark);
         }
         self.guard_ui(ctx);
+        self.recovery_ui(ctx);
+        self.recovery_tick(ctx);
         #[cfg(target_arch = "wasm32")]
         {
             // The browser asks before closing the tab while there are unsaved edits; checked twice a second.
@@ -2842,7 +2882,7 @@ impl eframe::App for App {
                 ctx.request_repaint_after(std::time::Duration::from_millis(50));
             }
         }
-        if self.dirty {
+        if self.needs_solve {
             self.sync_draft();
             self.request_solve();
         }
@@ -2882,7 +2922,7 @@ impl eframe::App for App {
                     self.project.aero.k1 *= 1.05;
                     self.project.aero.cl_max_clean += 0.1;
                 }
-                self.dirty = true;
+                self.needs_solve = true;
             }
             if t > 5.5
                 && self.demo_edits == 2
@@ -3020,7 +3060,7 @@ impl eframe::App for App {
                 }
                 Tab::Editor => {
                     if tab_editor::show(&mut self.editor, ui, &mut self.project, self.units) {
-                        self.dirty = true;
+                        self.needs_solve = true;
                     }
                     let id = egui::Id::new(PRE_IMPORT);
                     if let Some(before) = ui
@@ -3145,20 +3185,20 @@ impl eframe::App for App {
         }
         if let Some(a) = propenv_action {
             self.status = status::Status::info(tab_propenv::apply(&mut self.project, a));
-            self.dirty = true;
+            self.needs_solve = true;
         }
         if let Some(a) = vehicle_action {
             self.status = status::Status::info(tab_vehicle::apply(&mut self.project, a));
-            self.dirty = true;
+            self.needs_solve = true;
         }
         if let Some(a) = energy_action {
             self.status = status::Status::info(tab_energy::apply(&mut self.project, a));
-            self.dirty = true;
+            self.needs_solve = true;
         }
         if let Some(a) = perf_action {
             self.status = status::Status::info(tab_perf::apply(&mut self.project, a));
             // The cards read the solved report, so re-solve to show (or drop) the new section.
-            self.dirty = true;
+            self.needs_solve = true;
         }
         if studies_action.is_none() && self.tab == Tab::Studies && !ctx.wants_keyboard_input() {
             use egui::{Key, Modifiers};
@@ -3178,12 +3218,12 @@ impl eframe::App for App {
             self.status =
                 status::Status::info(self.studies_hist.apply(&mut self.project, a, now, dragging));
             // The cards read the solved report, so re-solve to show (or drop) the new section.
-            self.dirty = true;
+            self.needs_solve = true;
         }
         if let Some((p, msg)) = suggested {
             self.project = p;
             self.say(msg);
-            self.dirty = true;
+            self.needs_solve = true;
         }
         if let Some((e, curve)) = eta_apply {
             if let acd_core::propulsion::Propulsion::Propeller { eta, eta_curve, .. } =
@@ -3202,7 +3242,7 @@ impl eframe::App for App {
                     ));
                     *eta_curve = curve;
                 }
-                self.dirty = true;
+                self.needs_solve = true;
             }
         }
         if let Some((class, prog)) = self.requirements.take_pending() {
@@ -3216,7 +3256,7 @@ impl eframe::App for App {
             match acd_core::requirements::apply_program(&mut q, &class, &prog) {
                 Ok(a) => {
                     self.project = q;
-                    self.dirty = true;
+                    self.needs_solve = true;
                     match a.warning {
                         Some(w) => self.status = status::Status::warn(w),
                         None => self.say(format!(
@@ -3230,11 +3270,11 @@ impl eframe::App for App {
         }
         if let Some(oml) = oml_apply {
             self.project.oml = oml;
-            self.dirty = true;
+            self.needs_solve = true;
         }
         if let Some(cfg) = builder_apply.configuration {
             self.project.configuration = cfg;
-            self.dirty = true;
+            self.needs_solve = true;
         }
         if let Some(ab) = builder_apply.aero_buildup {
             self.versions.auto_snapshot(
@@ -3255,7 +3295,7 @@ impl eframe::App for App {
             };
             self.say(msg);
             self.project.aero_buildup = ab;
-            self.dirty = true;
+            self.needs_solve = true;
         }
         if let Some(deltas) = builder_apply.constraint_cdr {
             for (name, d) in deltas {
@@ -3263,7 +3303,7 @@ impl eframe::App for App {
                     c.cdr += d;
                 }
             }
-            self.dirty = true;
+            self.needs_solve = true;
         }
         if let Some(c) = cfd_options {
             // Keep the Tools tab's mesh and solver options in the project's `[tools.cfd]` table.
@@ -3277,7 +3317,7 @@ impl eframe::App for App {
                 tools.insert("cfd".into(), v);
                 self.project.tools = Some(toml::Value::Table(tools));
                 self.tools.project_tools_stored(&self.project);
-                self.dirty = true;
+                self.needs_solve = true;
             }
         }
         if let Some(polar) = cfd_apply {
@@ -3292,7 +3332,7 @@ impl eframe::App for App {
                 polar.cd0, polar.k1
             ));
             self.project.aero_cfd = Some(polar);
-            self.dirty = true;
+            self.needs_solve = true;
         }
         // The start screen draws last, over everything, and is the only thing that reacts while up.
         if let Some(a) = start::show(ctx, &mut self.start) {
