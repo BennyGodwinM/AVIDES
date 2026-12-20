@@ -28,4 +28,10 @@ debug = "line-tables-only"
 [profile.release]
 lto = "thin"
 codegen-units = 1
+<<<<<<< HEAD
 strip = true
+=======
+# Symbols live in the PDB on Windows; stripping shrinks the release binary by about 12 % at no cost
+# (second-pass audit OPT-08). panic = "abort" is deliberately not set: acd-ui and acd-pyembed use catch_unwind.
+strip = "symbols"
+>>>>>>> origin/main

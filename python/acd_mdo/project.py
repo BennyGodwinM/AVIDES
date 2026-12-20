@@ -581,6 +581,10 @@ def normalise(raw: dict) -> dict:
             seg["propeller"] = (p["propulsion"]["kind"] == "propeller") if flag is None else bool(flag)
         if t == "cruise" and seg["mach"] is None and seg["speed"] is None:
             raise ProjectError(f"mission[{i}] needs 'mach' or 'speed'")
+        if t == "cruise" and seg["mach"] is not None and not seg["mach"] > 0:
+            raise ProjectError(f"mission segment '{seg['name']}' needs mach > 0")
+        if t == "cruise" and seg["speed"] is not None and not seg["speed"] > 0:
+            raise ProjectError(f"mission segment '{seg['name']}' needs speed > 0")
         if t == "fixed" and not 0 < seg["fraction"] <= 1:
             raise ProjectError(f"mission segment '{seg['name']}': fraction must be in (0, 1], got {seg['fraction']}")
         if t == "cruise" and not (seg["range"] >= 0 and seg["sfc"] > 0):
