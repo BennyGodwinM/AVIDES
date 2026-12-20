@@ -1,0 +1,1 @@
+- Configuration builder: undo and redo (Ctrl+Z, Ctrl+Shift+Z), copy and paste of components (Ctrl+C, Ctrl+V), Ctrl+D to duplicate and Delete to remove the selected component, with buttons under the component list.

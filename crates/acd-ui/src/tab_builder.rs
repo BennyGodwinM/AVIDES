@@ -48,6 +48,27 @@ pub struct Output {
     pub constraint_cdr: Option<Vec<(String, f64)>>,
 }
 
+/// Edit history of the builder: whole-configuration snapshots (they are small), a few hundred deep.
+#[derive(Default)]
+struct History {
+    undo: Vec<Configuration>,
+    redo: Vec<Configuration>,
+    /// The configuration after the last edit (the state an undo returns to).
+    last: Option<Configuration>,
+    /// Time of the last pushed snapshot: edits closer than this are one step (a drag, typing).
+    pushed_at: f64,
+}
+
+const HISTORY_DEPTH: usize = 200;
+/// Edits within this many seconds of each other count as one undo step.
+const HISTORY_MERGE_S: f64 = 0.6;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HistReq {
+    Undo,
+    Redo,
+}
+
 pub struct State {
     cfg: Option<Configuration>,
     /// The project's `[configuration]` as last read or written (None until the first frame).
@@ -65,6 +86,14 @@ pub struct State {
     status: String,
     /// 0 = properties of the selected component, 1 = analysis of the whole configuration.
     right: usize,
+    /// Undo and redo stacks of whole configurations, and the configuration as of the last edit.
+    hist: History,
+    /// A copied component, for Paste.
+    clipboard: Option<config::Component>,
+    /// Copy (`true`) or Paste (`false`) asked for by a button.
+    clipboard_req: Option<bool>,
+    /// Undo or redo asked for by a button (keys are read in `show`).
+    hist_req: Option<HistReq>,
     /// "Airfoil file" was clicked for the root (`false`) or tip (`true`) of the selected wing.
     airfoil_req: Option<bool>,
     /// The wing and end an airfoil file picked in the browser is for.
@@ -89,6 +118,10 @@ impl Default for State {
             alt_m: 0.0,
             status: String::new(),
             right: 0,
+            hist: History::default(),
+            clipboard: None,
+            clipboard_req: None,
+            hist_req: None,
             airfoil_req: None,
             #[cfg(target_arch = "wasm32")]
             airfoil_target: None,
@@ -393,6 +426,11 @@ pub fn show(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Output {
     if st.synced.as_ref() != Some(&ctx.project.configuration) {
         st.cfg = Configuration::from_project(ctx.project).ok().flatten();
         st.synced = Some(ctx.project.configuration.clone());
+        // A configuration that came from outside (import, load, sync) starts a new history.
+        st.hist = History {
+            last: st.cfg.clone(),
+            ..History::default()
+        };
         // Screenshot aid: ACD_UI_BUILDER_SEL=<index> starts with that component selected.
         st.sel = std::env::var("ACD_UI_BUILDER_SEL")
             .ok()
@@ -421,14 +459,35 @@ pub fn show(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Output {
     } else {
         edited |= main(st, ui, ctx, &mut remove, &mut out);
     }
+    let mut skip_push = false;
+    if st.cfg.is_some() && !remove {
+        edited |= keys_and_history(st, ui, &mut skip_push);
+    }
     if remove {
         st.cfg = None;
         st.synced = Some(None);
         st.built = None;
+        st.hist = History::default();
         out.configuration = Some(None);
         return out;
     }
     if edited {
+        if !skip_push {
+            let now = ui.input(|i| i.time);
+            if let (Some(prev), Some(cur)) = (st.hist.last.take(), st.cfg.as_ref()) {
+                if prev != *cur {
+                    if now - st.hist.pushed_at > HISTORY_MERGE_S || st.hist.undo.is_empty() {
+                        st.hist.undo.push(prev);
+                        if st.hist.undo.len() > HISTORY_DEPTH {
+                            st.hist.undo.remove(0);
+                        }
+                    }
+                    st.hist.pushed_at = now;
+                    st.hist.redo.clear();
+                }
+            }
+        }
+        st.hist.last = st.cfg.clone();
         st.rebuild();
         if let Some(c) = &st.cfg {
             if let Ok(v) = c.to_value() {
@@ -438,6 +497,135 @@ pub fn show(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Output {
         }
     }
     out
+}
+
+/// Keyboard shortcuts of the builder (when no text box has the keyboard) and the undo, redo, copy
+/// and paste buttons. Returns true when the configuration changed.
+fn keys_and_history(st: &mut State, ui: &mut egui::Ui, skip_push: &mut bool) -> bool {
+    let mut edited = false;
+    let mut req = st.hist_req.take();
+    let mut copy = false;
+    let mut paste = false;
+    let mut dup = false;
+    let mut del = false;
+    if !ui.ctx().wants_keyboard_input() {
+        ui.input(|i| {
+            // Read the modifiers each key event carries: a quick press and release can finish
+            // inside one frame, after which `i.modifiers` is already empty.
+            for e in &i.events {
+                match e {
+                    egui::Event::Key {
+                        key,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } => match key {
+                        egui::Key::Z if modifiers.command => {
+                            req = Some(if modifiers.shift {
+                                HistReq::Redo
+                            } else {
+                                HistReq::Undo
+                            });
+                        }
+                        egui::Key::Y if modifiers.command => req = Some(HistReq::Redo),
+                        egui::Key::D if modifiers.command => dup = true,
+                        egui::Key::Delete => del = true,
+                        _ => {}
+                    },
+                    egui::Event::Copy => copy = true,
+                    egui::Event::Paste(_) => paste = true,
+                    _ => {}
+                }
+            }
+        });
+    }
+    if st.clipboard_req == Some(true) {
+        copy = true;
+    }
+    if st.clipboard_req == Some(false) {
+        paste = true;
+    }
+    st.clipboard_req = None;
+    if let Some(r) = req {
+        let h = &mut st.hist;
+        let (from, to) = match r {
+            HistReq::Undo => (&mut h.undo, &mut h.redo),
+            HistReq::Redo => (&mut h.redo, &mut h.undo),
+        };
+        let sel_name = st
+            .sel
+            .and_then(|i| st.cfg.as_ref().and_then(|c| c.components.get(i)))
+            .map(|c| c.name.clone());
+        let swapped = match (from.pop(), st.cfg.take()) {
+            (Some(prev), Some(cur)) => {
+                to.push(cur);
+                st.cfg = Some(prev);
+                true
+            }
+            (None, cur) => {
+                st.cfg = cur;
+                false
+            }
+            (Some(prev), None) => {
+                from.push(prev);
+                false
+            }
+        };
+        if swapped {
+            *skip_push = true;
+            edited = true;
+            // Keep the selection on the same component (by name) when it still exists.
+            st.sel = sel_name.and_then(|n| {
+                st.cfg
+                    .as_ref()
+                    .and_then(|c| c.components.iter().position(|k| k.name == n))
+            });
+            st.status = match r {
+                HistReq::Undo => "Undone".into(),
+                HistReq::Redo => "Redone".into(),
+            };
+        }
+    }
+    let Some(cfg) = &mut st.cfg else {
+        return edited;
+    };
+    if copy {
+        if let Some(c) = st.sel.and_then(|i| cfg.components.get(i)) {
+            st.clipboard = Some(c.clone());
+            st.status = format!("Copied {}", c.name);
+            // Also put the name on the system clipboard: Ctrl+V only reaches the app when there is
+            // something to paste.
+            ui.ctx().copy_text(c.name.clone());
+        }
+    }
+    if paste {
+        if let Some(mut c) = st.clipboard.clone() {
+            c.name = cfg.unique_name(&c.name);
+            let at = st
+                .sel
+                .map_or(cfg.components.len(), |i| (i + 1).min(cfg.components.len()));
+            cfg.components.insert(at, c);
+            st.sel = Some(at);
+            edited = true;
+        }
+    }
+    if dup {
+        if let Some(i) = st.sel.filter(|i| *i < cfg.components.len()) {
+            let mut c = cfg.components[i].clone();
+            c.name = cfg.unique_name(&c.name);
+            cfg.components.insert(i + 1, c);
+            st.sel = Some(i + 1);
+            edited = true;
+        }
+    }
+    if del {
+        if let Some(i) = st.sel.filter(|i| *i < cfg.components.len()) {
+            cfg.components.remove(i);
+            st.sel = None;
+            edited = true;
+        }
+    }
+    edited
 }
 
 /// First-run screen. Returns true when a configuration was created.
@@ -619,6 +807,37 @@ fn component_list(st: &mut State, ui: &mut egui::Ui, remove: &mut bool) -> bool 
                 }
             }
         });
+    });
+    ui.horizontal_wrapped(|ui| {
+        let (u, r) = (!st.hist.undo.is_empty(), !st.hist.redo.is_empty());
+        if ui
+            .add_enabled(u, egui::Button::new("Undo"))
+            .on_hover_text("Ctrl+Z")
+            .clicked()
+        {
+            st.hist_req = Some(HistReq::Undo);
+        }
+        if ui
+            .add_enabled(r, egui::Button::new("Redo"))
+            .on_hover_text("Ctrl+Shift+Z or Ctrl+Y")
+            .clicked()
+        {
+            st.hist_req = Some(HistReq::Redo);
+        }
+        if ui
+            .add_enabled(st.sel.is_some(), egui::Button::new("Copy"))
+            .on_hover_text("Ctrl+C")
+            .clicked()
+        {
+            st.clipboard_req = Some(true);
+        }
+        if ui
+            .add_enabled(st.clipboard.is_some(), egui::Button::new("Paste"))
+            .on_hover_text("Ctrl+V")
+            .clicked()
+        {
+            st.clipboard_req = Some(false);
+        }
     });
     ui.add_space(6.0);
     let n = st.cfg.as_ref().map_or(0, |c| c.components.len());
