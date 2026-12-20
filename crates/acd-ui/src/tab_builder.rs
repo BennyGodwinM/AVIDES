@@ -71,6 +71,29 @@ enum HistReq {
     Redo,
 }
 
+/// Settings of the Pattern menu (lengths in metres).
+struct PatternUi {
+    circular: bool,
+    n: f64,
+    step: [f64; 3],
+    axis: usize,
+    centre: [f64; 3],
+    total_deg: f64,
+}
+
+impl Default for PatternUi {
+    fn default() -> Self {
+        Self {
+            circular: false,
+            n: 3.0,
+            step: [0.0, 2.0, 0.0],
+            axis: 2,
+            centre: [0.0; 3],
+            total_deg: 360.0,
+        }
+    }
+}
+
 pub struct State {
     cfg: Option<Configuration>,
     /// The project's `[configuration]` as last read or written (None until the first frame).
@@ -96,6 +119,8 @@ pub struct State {
     clipboard_req: Option<bool>,
     /// Undo or redo asked for by a button (keys are read in `show`).
     hist_req: Option<HistReq>,
+    /// Settings of the Pattern menu.
+    pattern: PatternUi,
     /// "Airfoil file" was clicked for the root (`false`) or tip (`true`) of the selected wing.
     airfoil_req: Option<bool>,
     /// The wing and end an airfoil file picked in the browser is for.
@@ -124,6 +149,7 @@ impl Default for State {
             clipboard: None,
             clipboard_req: None,
             hist_req: None,
+            pattern: PatternUi::default(),
             airfoil_req: None,
             #[cfg(target_arch = "wasm32")]
             airfoil_target: None,
@@ -738,7 +764,8 @@ fn main(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx, remove: &mut bool, out: &m
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         ui.set_width(236.0);
-                        edited |= component_list(st, ui, remove);
+                        let (lk, lu) = u.show(Dim::Length, 1.0);
+                        edited |= component_list(st, ui, remove, lk, lu);
                     });
             },
         );
@@ -785,7 +812,7 @@ fn main(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx, remove: &mut bool, out: &m
 // Component list
 // ---------------------------------------------------------------------------------------------
 
-fn component_list(st: &mut State, ui: &mut egui::Ui, remove: &mut bool) -> bool {
+fn component_list(st: &mut State, ui: &mut egui::Ui, remove: &mut bool, lk: f64, lu: &str) -> bool {
     let mut edited = false;
     let p = theme::pal(ui.ctx());
     ui.horizontal(|ui| {
@@ -819,6 +846,66 @@ fn component_list(st: &mut State, ui: &mut egui::Ui, remove: &mut bool) -> bool 
                     edited = true;
                 }
             }
+            ui.menu_button("Pattern", |ui| {
+                ui.set_min_width(210.0);
+                let pt = &mut st.pattern;
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut pt.circular, false, "Linear");
+                    ui.selectable_value(&mut pt.circular, true, "Circular");
+                });
+                row(ui, "Copies in all", &mut pt.n, 1.0, "", 2.0, 64.0);
+                if pt.circular {
+                    ui.horizontal(|ui| {
+                        ui.label("About axis");
+                        for (k, l) in ["x", "y", "z"].iter().enumerate() {
+                            ui.selectable_value(&mut pt.axis, k, *l);
+                        }
+                    });
+                    for (k, l) in ["Centre x", "Centre y", "Centre z"].iter().enumerate() {
+                        row(ui, l, &mut pt.centre[k], lk, lu, -1000.0, 1000.0);
+                    }
+                    row(
+                        ui,
+                        "Total angle",
+                        &mut pt.total_deg,
+                        1.0,
+                        "deg",
+                        -360.0,
+                        360.0,
+                    );
+                } else {
+                    for (k, l) in ["Step x", "Step y", "Step z"].iter().enumerate() {
+                        row(ui, l, &mut pt.step[k], lk, lu, -1000.0, 1000.0);
+                    }
+                }
+                ui.label(
+                    egui::RichText::new("Counts the original as copy 1.")
+                        .small()
+                        .weak(),
+                );
+                if ui.button("Make copies").clicked() {
+                    if let (Some(cfg), Some(i)) = (&mut st.cfg, st.sel) {
+                        let kind = if pt.circular {
+                            config::Pattern::Circular {
+                                axis: pt.axis,
+                                centre: pt.centre,
+                                total_deg: pt.total_deg,
+                            }
+                        } else {
+                            config::Pattern::Linear { step: pt.step }
+                        };
+                        let copies = cfg.pattern_copies(i, pt.n.round() as usize, &kind);
+                        if !copies.is_empty() {
+                            let at = i + 1;
+                            for (k, c) in copies.into_iter().enumerate() {
+                                cfg.components.insert(at + k, c);
+                            }
+                            edited = true;
+                        }
+                    }
+                    ui.close();
+                }
+            });
             if ui.button("Delete").clicked() {
                 if let (Some(cfg), Some(i)) = (&mut st.cfg, st.sel) {
                     cfg.remove_component(i);

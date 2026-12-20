@@ -235,3 +235,7 @@ Two more checks now follow your geometry:
   main load at both CG limits, tip-back, overturn, tail strike, wingtip, nacelle and pod clearance) but are never
   moved or resized: the nose gear is the foremost leg, the main gear the aftmost legs (at least 0.3 m behind). A
   taildragger or a configuration with fewer than two legs at different x keeps the automatic check.
+
+## Patterns
+
+Select a component and open **Pattern** in the component list. *Linear* repeats it `n` times in all (the original counts as the first) at a fixed step in x, y and z. *Circular* turns each copy a further `total angle / n` (a full 360 degrees) or `total angle / (n - 1)` (a partial arc) about the x, y or z axis through a centre point; the copy's own roll, pitch or yaw turns with it, so a ring of lift rotors can be made from one. The copies are ordinary components named "Name 2", "Name 3" and so on, kept on the same parent, and one Undo removes them all. Rotors keep their own thrust axis, so a circular array about x or y does not tilt the thrust direction.
