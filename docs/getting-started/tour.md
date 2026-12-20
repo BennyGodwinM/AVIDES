@@ -1,7 +1,7 @@
 # A tour of the window
 
 The desktop app, `acd-ui.exe`, has one window: a **sidebar** on the left (the project and the
-inputs you change most often) and **stages** and **tabs** across the top: the design pipeline Define, Size, Optimize, Configure, Analyze and Deliver (plus Learn), each with its own tabs (25 in all; this tour covers the main ones, and the [desktop app reference](../reference/ui.md) lists every tab, including Design studies, Performance, Energy, Vehicle studies and Propulsion). It is built with
+inputs you change most often) and **stages** and **tabs** across the top: the design pipeline Define, Size, Optimize, Configure, Analyze and Deliver (plus Learn), each with its own tabs (26 in all; this tour covers the main ones, and the [desktop app reference](../reference/ui.md) lists every tab, including Design studies, Performance, Energy, Vehicle studies and Propulsion). It is built with
 [egui](https://github.com/emilk/egui), draws everything itself, and looks the same on every
 machine. Anything that changes re-solves the project on a background thread, so the window never
 freezes; if you drag a slider faster than the solver can follow, stale results are dropped and

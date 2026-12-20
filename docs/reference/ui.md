@@ -20,15 +20,15 @@ The start screen on launch: new project and class presets, recent projects, guid
 | Menu button (top left) | Show or hide the sidebar |
 | **? Guide** (top right) | Open the in-app guide (search, topics, equations, **Quick tour**) |
 | Moon / sun icon | Switch dark and light theme (remembered) |
-| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Design studies, Performance, Energy, Vehicle studies, Propulsion, Trade study, Sensitivity, Uncertainty, Surrogates, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
+| Stages and tabs | Six stages plus Learn, 26 tabs in all (listed under [The design pipeline](#the-design-pipeline)) |
 | Status bar | Messages and the solve time ("solved in 1.2 ms on 4 threads") |
 
 ## The design pipeline
 
 The top of the window is a stage rail: **1 Define** (Requirements, Editor, Aircraft database),
 **2 Size** (Overview, Diagram, 3D surface, Buildup), **3 Optimize** (OpenMDAO, Trade study,
-Sensitivity, Uncertainty, Surrogates, Design studies), **4 Configure** (Layout / OML, Vertical lift,
-Propeller), **5 Analyze** (Loads and structures, Performance, Energy, Vehicle studies, Propulsion,
+Sensitivity, Uncertainty, Surrogates, Design studies), **4 Configure** (Configuration builder, Layout / OML,
+Vertical lift, Propeller), **5 Analyze** (Loads and structures, Performance, Energy, Vehicle studies, Propulsion,
 Tools) and **6 Deliver** (Reports, Versions), plus **Learn**. Click a stage to see its tabs; it returns
 to the tab you last used there. Ctrl+1 to Ctrl+6 jump between stages. The stages guide but never lock:
 every tab is always reachable, and the command palette (Ctrl+K) finds any of them. Settings >
