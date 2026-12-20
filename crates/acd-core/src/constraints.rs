@@ -50,6 +50,7 @@ impl Aero {
         let Some(w) = self.wave else { return 0.0 };
         let cs = w.cos_sweep;
         let mdd = w.kappa / cs - w.tc / (cs * cs) - cl / (10.0 * cs * cs * cs);
+        let m = m.min(crate::aero_buildup::WAVE_MODEL_MAX_MACH);
         let x = m - (mdd - (0.1f64 / 80.0).powf(1.0 / 3.0));
         if x > 0.0 {
             20.0 * x.powi(4)
