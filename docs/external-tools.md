@@ -24,7 +24,7 @@ Tools: `aswing`, `dust`, `mbdyn`, `mystran`, `calculix` (alias `ccx`).
 work_root = "D:/acd-runs"      # optional
 [tools.calculix]
 enabled = true
-path = "C:/ccx/ccx_2.21.exe"   # file, or a directory containing the executable
+# path is ignored in a project file (security): set ACD_TOOLS_CALCULIX_PATH, the Tools tab, or use PATH
 timeout_s = 600
 extra_args = []
 [[tools.calculix.scan]]        # optional log scraping: first number after the text

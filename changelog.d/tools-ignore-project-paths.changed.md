@@ -1,0 +1,1 @@
+A project file can no longer choose which external program runs: `path` and `helper_path` under `[tools.*]` are ignored. Set the program in the Tools tab, with `ACD_TOOLS_<NAME>_PATH` (and `_HELPER_PATH`), or put it on `PATH`.

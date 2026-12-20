@@ -365,7 +365,7 @@ impl State {
         self.settings = project
             .tools
             .as_ref()
-            .and_then(|v| v.clone().try_into::<ToolSettings>().ok())
+            .and_then(|v| ToolSettings::from_tools_value(v).ok())
             .unwrap_or_default();
         self.loaded_tools = now;
     }
@@ -373,7 +373,7 @@ impl State {
     fn settings_with_paths(&self) -> ToolSettings {
         let mut s = self.settings.clone();
         for (i, id) in ToolId::ALL.iter().enumerate() {
-            // An empty override box keeps the path the project file sets under `[tools.NAME]`.
+            // An empty override box leaves the search to PATH: a project file's own `path` is never used.
             let t = self.paths[i].trim();
             if !t.is_empty() {
                 s.config_mut(*id).path = Some(PathBuf::from(t));
@@ -468,7 +468,7 @@ impl State {
                     .project
                     .tools
                     .clone()
-                    .and_then(|t| t.try_into::<ToolSettings>().ok())
+                    .and_then(|t| ToolSettings::from_tools_value(&t).ok())
                     .and_then(|t| t.propeller);
             }
             m.attach_propeller(&s).map_err(|e| e.to_string())?;

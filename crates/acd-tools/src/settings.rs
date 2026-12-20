@@ -316,16 +316,65 @@ impl ToolSettings {
     }
 
     /// Read the optional `[tools]` table of a project file (all defaults when absent).
+    ///
+    /// A project file never chooses which program runs: `path` and `helper_path` found in it are
+    /// dropped (see [`ToolSettings::executable_overrides`]) so that opening a downloaded or synced
+    /// project and pressing Run cannot start a program the file names. Executable paths come from
+    /// the per-user settings file and `PATH` only.
     pub fn from_project_toml(text: &str) -> Result<ToolSettings, ToolError> {
         let table: toml::Table =
             toml::from_str(text).map_err(|e| ToolError::Settings(e.to_string()))?;
         match table.get("tools") {
             None => Ok(ToolSettings::default()),
-            Some(v) => v
-                .clone()
-                .try_into()
-                .map_err(|e: toml::de::Error| ToolError::Settings(e.to_string())),
+            Some(v) => ToolSettings::from_tools_value(v),
         }
+    }
+
+    /// Settings from an already parsed `[tools]` value of a project, with the executable paths
+    /// of the file dropped (see [`ToolSettings::from_project_toml`]).
+    pub fn from_tools_value(v: &toml::Value) -> Result<ToolSettings, ToolError> {
+        let mut s: ToolSettings = v
+            .clone()
+            .try_into()
+            .map_err(|e: toml::de::Error| ToolError::Settings(e.to_string()))?;
+        for id in ToolId::ALL {
+            let c = s.config_mut(id);
+            c.path = None;
+            c.helper_path = None;
+            // The user's own choice: `ACD_TOOLS_<NAME>_PATH` and `ACD_TOOLS_<NAME>_HELPER_PATH`,
+            // for example `ACD_TOOLS_CALCULIX_PATH=C:\ccx\ccx.exe`.
+            let name = format!("{id:?}").to_uppercase();
+            let env = |suffix: &str| {
+                std::env::var_os(format!("ACD_TOOLS_{name}_{suffix}"))
+                    .filter(|v| !v.is_empty())
+                    .map(PathBuf::from)
+            };
+            c.path = env("PATH");
+            c.helper_path = env("HELPER_PATH");
+        }
+        Ok(s)
+    }
+
+    /// The `path` / `helper_path` entries a project file sets under `[tools.*]`. They are ignored
+    /// by [`ToolSettings::from_project_toml`]; list them to tell the user why.
+    pub fn executable_overrides(text: &str) -> Vec<String> {
+        let Ok(table) = toml::from_str::<toml::Table>(text) else {
+            return vec![];
+        };
+        let Some(toml::Value::Table(tools)) = table.get("tools") else {
+            return vec![];
+        };
+        let mut out = vec![];
+        for (name, v) in tools {
+            if let toml::Value::Table(t) = v {
+                for key in ["path", "helper_path"] {
+                    if let Some(toml::Value::String(p)) = t.get(key) {
+                        out.push(format!("[tools.{name}] {key} = \"{p}\""));
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// Standalone settings file text (TOML) under a `[tools]` table.

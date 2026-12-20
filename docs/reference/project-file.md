@@ -409,8 +409,11 @@ Decision log, report only (`acd decisions`, CLI run output, HTML report, JSON, `
 
 ## `[tools]` (optional)
 
-Paths and inputs for the external analysis programs, in `[tools]`, `[tools.<tool>]` and `[tools.inputs]`. Ignored by the
-solver; used by `acd tools` and the Tools tab. See [Using the tools](../external-tools.md).
+Settings and inputs for the external analysis programs, in `[tools]`, `[tools.<tool>]` and `[tools.inputs]`. Ignored by the
+solver; used by `acd tools` and the Tools tab. See [Using the tools](../external-tools.md). **A project file cannot choose which
+program runs:** `path` and `helper_path` in it are ignored, so opening a downloaded or synced project cannot start a program
+the file names. Set the program in the Tools tab, in the environment (`ACD_TOOLS_<NAME>_PATH` and
+`ACD_TOOLS_<NAME>_HELPER_PATH`, for example `ACD_TOOLS_CALCULIX_PATH`) or by putting it on `PATH`.
 
 ## `[mdo]` (optional)
 
