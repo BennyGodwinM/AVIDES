@@ -316,6 +316,33 @@ pub struct BodySpec {
     /// above are ignored; this is how imported and automatically laid-out bodies are kept exactly.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stations: Vec<BodySection>,
+    /// Engine inlet of a nacelle or fuselage: capture, throat and engine-face areas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inlet: Option<InletSpec>,
+}
+
+/// An engine inlet by its three areas (m2), for the checks and the report; the shape of the lip
+/// and diffuser is not modelled.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct InletSpec {
+    /// Capture (highlight) area at the cowl lip.
+    pub capture_m2: f64,
+    /// Minimum flow area in the duct.
+    pub throat_m2: f64,
+    /// Engine-face (compressor-face) area.
+    pub face_m2: f64,
+}
+
+impl InletSpec {
+    /// Throat over engine face. Raymer ("Aircraft Design: A Conceptual Approach" 6th ed., ch. 10,
+    /// external-compression inlets): the throat area should be about 70 to 80 % of the engine
+    /// front-face area.
+    pub fn throat_to_face(&self) -> f64 {
+        self.throat_m2 / self.face_m2.max(1e-12)
+    }
+    pub fn contraction(&self) -> f64 {
+        self.capture_m2 / self.throat_m2.max(1e-12)
+    }
 }
 
 impl BodySpec {
@@ -335,6 +362,7 @@ impl BodySpec {
             section_exp: 2.0,
             tail_rise: 0.0,
             stations: vec![],
+            inlet: None,
         }
     }
     pub fn nacelle(length: f64, diameter: f64) -> Self {
@@ -353,6 +381,7 @@ impl BodySpec {
             section_exp: 2.0,
             tail_rise: 0.0,
             stations: vec![],
+            inlet: None,
         }
     }
     /// The body's stations with x measured from its own nose.
@@ -787,6 +816,39 @@ impl Configuration {
                             true,
                         );
                     }
+                    if let Some(i) = &b.inlet {
+                        if !(i.capture_m2 > 0.0 && i.throat_m2 > 0.0 && i.face_m2 > 0.0) {
+                            err(&c.name, "inlet areas must be positive".into(), true);
+                        } else {
+                            let r = i.throat_to_face();
+                            if !(0.7..=0.8).contains(&r) {
+                                err(
+                                    &c.name,
+                                    format!(
+                                        "inlet throat is {:.0} % of the engine face; Raymer suggests about 70 to 80 % for external compression",
+                                        r * 100.0
+                                    ),
+                                    false,
+                                );
+                            }
+                            if i.capture_m2 < i.throat_m2 {
+                                err(
+                                    &c.name,
+                                    "inlet capture area is below the throat area".into(),
+                                    false,
+                                );
+                            }
+                            let amax = b.width * b.height * std::f64::consts::FRAC_PI_4;
+                            if b.stations.is_empty() && i.capture_m2 > amax * 1.001 {
+                                err(
+                                    &c.name,
+                                    "inlet capture area is larger than the body's own section"
+                                        .into(),
+                                    false,
+                                );
+                            }
+                        }
+                    }
                     if !b.stations.is_empty() {
                         if b.stations.len() < 2 {
                             err(&c.name, "needs at least two stations".into(), true);
@@ -1197,6 +1259,7 @@ impl Configuration {
                     tail_exp: 2.0,
                     section_exp: 2.0,
                     tail_rise: 0.0,
+                    inlet: None,
                     stations: b
                         .sections
                         .iter()
@@ -2734,6 +2797,46 @@ pub fn starter() -> Configuration {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inlet_areas_are_checked_against_raymers_throat_guide() {
+        let mut cfg = starter();
+        let i = cfg
+            .components
+            .iter()
+            .position(|c| matches!(&c.spec, Spec::Body(b) if b.role == BodyRole::Nacelle))
+            .unwrap();
+        let name = cfg.components[i].name.clone();
+        let mut set = |cfg: &mut Configuration, inl: Option<InletSpec>| {
+            if let Spec::Body(b) = &mut cfg.components[i].spec {
+                b.inlet = inl;
+            }
+            cfg.validate()
+                .into_iter()
+                .filter(|x| x.component == name && x.text.contains("inlet"))
+                .collect::<Vec<_>>()
+        };
+        let good = InletSpec {
+            capture_m2: 0.20,
+            throat_m2: 0.15,
+            face_m2: 0.20,
+        };
+        assert!(set(&mut cfg, Some(good)).is_empty());
+        let bad = InletSpec {
+            throat_m2: 0.19,
+            ..good
+        };
+        assert_eq!(set(&mut cfg, Some(bad)).len(), 1);
+        let neg = InletSpec {
+            capture_m2: 0.0,
+            ..good
+        };
+        assert!(set(&mut cfg, Some(neg)).iter().any(|x| x.error));
+        // The inlet survives the file round trip.
+        set(&mut cfg, Some(good));
+        let back: Configuration = toml::Value::try_from(&cfg).unwrap().try_into().unwrap();
+        assert_eq!(back.components[i], cfg.components[i]);
+    }
 
     #[test]
     fn drag_inputs_change_cd0_and_default_to_the_old_build_up() {

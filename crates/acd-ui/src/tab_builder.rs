@@ -1797,6 +1797,7 @@ fn body_editor(ui: &mut egui::Ui, b: &mut config::BodySpec, lk: f64, lu: &str) -
         .checkbox(&mut b.symmetric, "Mirrored about the centre line")
         .on_hover_text("Applies when the component sits off the centre line")
         .changed();
+    edited |= inlet_editor(ui, b, lk, lu);
     if !b.stations.is_empty() {
         edited |= stations_editor(ui, b, lk, lu);
         return edited;
@@ -1830,6 +1831,44 @@ fn body_editor(ui: &mut egui::Ui, b: &mut config::BodySpec, lk: f64, lu: &str) -
     {
         b.stations = Configuration::explicit_stations(b);
         edited = true;
+    }
+    edited
+}
+
+/// Engine inlet of a nacelle or fuselage: capture, throat and engine-face areas.
+fn inlet_editor(ui: &mut egui::Ui, b: &mut config::BodySpec, lk: f64, lu: &str) -> bool {
+    let mut edited = false;
+    ui.add_space(4.0);
+    let mut on = b.inlet.is_some();
+    if ui
+        .checkbox(&mut on, "Engine inlet")
+        .on_hover_text("Capture, throat and engine-face areas, checked against Raymer's 70 to 80 % throat-to-face guide")
+        .changed()
+    {
+        edited = true;
+        b.inlet = on.then(|| {
+            let a = std::f64::consts::FRAC_PI_4 * b.width * b.height * 0.8;
+            config::InletSpec {
+                capture_m2: a,
+                throat_m2: a * 0.75,
+                face_m2: a,
+            }
+        });
+    }
+    if let Some(i) = &mut b.inlet {
+        let (ak, au) = (lk * lk, format!("{lu}\u{b2}"));
+        edited |= row(ui, "Capture area", &mut i.capture_m2, ak, &au, 0.0, 100.0);
+        edited |= row(ui, "Throat area", &mut i.throat_m2, ak, &au, 0.0, 100.0);
+        edited |= row(ui, "Engine face area", &mut i.face_m2, ak, &au, 0.0, 100.0);
+        ui.label(
+            RichText::new(format!(
+                "Throat / face {:.0} %, capture / throat {:.2}",
+                i.throat_to_face() * 100.0,
+                i.contraction()
+            ))
+            .small()
+            .weak(),
+        );
     }
     edited
 }
