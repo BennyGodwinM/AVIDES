@@ -1,0 +1,1 @@
+Solar/HALE battery default is now 143 Wh/kg at pack level (was 250, a cell-level figure); Solar Impulse 2 reached 243 at pack level, so enter your own for a purpose-built pack (PH-PWR-03). Solar designs using the default size a heavier battery.

@@ -232,7 +232,7 @@ Solar and HALE UAV energy balance at cruise power, report only (CLI, HTML report
 | `cell_coverage`, `cell_efficiency`, `array_efficiency` | Cells over wing area (0.75), cell efficiency at 1000 W/m2 (0.22), wiring and tracker efficiency (0.92) |
 | `clear_sky_transmittance` | Beam transmittance for one sea-level air mass (0.76) |
 | `array_mass_per_area` | kg/m2 of covered area including installation (0.6) |
-| `battery_specific_energy`, `battery_round_trip`, `battery_usable_fraction` | 250 Wh/kg, 0.92, 0.90 |
+| `battery_specific_energy`, `battery_round_trip`, `battery_usable_fraction` | 143 Wh/kg at pack level (Velis Electro; Solar Impulse 2 reached 243), 0.92, 0.90 |
 | `battery_mass` | Fitted battery; omitted: sized for the night |
 | `drive_efficiency` | Battery to thrust power (0.72) |
 | `payload_power_w`, `avionics_power_w` | Constant electrical loads |
