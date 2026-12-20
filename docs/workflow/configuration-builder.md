@@ -247,3 +247,7 @@ The Analysis tab has a **Drag inputs** card for what the geometry cannot say: le
 ## Engine inlet
 
 A nacelle or fuselage can carry an **Engine inlet**: capture (highlight), throat and engine-face areas, saved as `inlet = { capture_m2, throat_m2, face_m2 }` on the body. The builder checks the areas: all positive, throat at about 70 to 80 % of the engine face (Raymer, *Aircraft Design: A Conceptual Approach*, ch. 10, external-compression inlets), capture not below the throat, and capture not larger than the body's own section. The lip and diffuser shape are not modelled, and the inlet does not yet change drag, installed thrust or the area rule; it is geometry data and checks only.
+
+## Canopy
+
+A fuselage can carry a **Canopy**: from `start` (measured from the nose) over `length`, the top line rises by up to `height` as a sin² bump while the bottom line stays put (`canopy = { start, length, height }` on the body). Because it is part of the fuselage's cross-sections it changes the area distribution, volume and wetted area, so it reaches the drag build-up and the area-rule check, and it shows in the 3D view and the three-view. It is not a separate drag category, and the bump shape is a simple one, not a measured canopy contour. "Edit stations" bakes the canopy into the station table and clears the canopy setting.
