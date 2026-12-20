@@ -370,7 +370,6 @@ struct App {
     assistant_ask: Option<String>,
     dark: bool,
     /// No saved or forced theme: track the system light/dark appearance.
-    follow_system: bool,
     #[cfg(target_os = "macos")]
     menu: Option<macmenu::Menu>,
     sidebar_open: bool,
@@ -463,14 +462,8 @@ impl App {
         touch::init();
         let env_theme = std::env::var("ACD_THEME").ok();
         let saved = theme::load_pref();
-        // Browser: never follow the system appearance (iPadOS flips it automatically at dusk, which
-        // made the theme change by itself). The scheme chosen in the app is saved in localStorage,
-        // and the default is the dark Graphite scheme.
-        #[cfg(target_arch = "wasm32")]
-        let follow_system = false;
-        #[cfg(not(target_arch = "wasm32"))]
-        let follow_system =
-            saved.is_none() && !matches!(env_theme.as_deref(), Some("light" | "dark"));
+        // The appearance is the user's setting only. The system appearance is read once here for
+        // the first run on desktop; it is never followed afterwards (iPadOS flips it by itself at dusk).
         let system = cc.egui_ctx.system_theme().map(|t| t == egui::Theme::Dark);
         #[cfg(target_arch = "wasm32")]
         let dark = theme::load_access().scheme.is_dark();
@@ -568,7 +561,6 @@ impl App {
                 w
             },
             dark,
-            follow_system,
             #[cfg(target_os = "macos")]
             menu,
             // Screenshot aid: ACD_UI_SETTINGS=1..8 opens Settings on that page.
@@ -1729,15 +1721,6 @@ impl App {
         {
             self.load(p);
         }
-        if self.follow_system {
-            if let Some(t) = ctx.system_theme() {
-                let dark = t == egui::Theme::Dark;
-                if dark != self.dark {
-                    self.dark = dark;
-                    theme::apply(ctx, dark);
-                }
-            }
-        }
     }
 
     fn run_action(&mut self, ctx: &egui::Context, a: palette::Action, now: f64) {
@@ -1770,18 +1753,12 @@ impl App {
             A::Scheme(sc) => {
                 let mut a = theme::access();
                 a.scheme = sc;
-                self.dark = sc.is_dark();
-                theme::save_pref(self.dark);
-                theme::set_access(a);
-                theme::save_access(&a);
-                theme::apply(ctx, self.dark);
+                self.commit_appearance(ctx, a);
             }
             A::Density(d) => {
                 let mut a = theme::access();
                 a.density = d;
-                theme::set_access(a);
-                theme::save_access(&a);
-                theme::apply(ctx, self.dark);
+                self.commit_appearance(ctx, a);
             }
             A::Units(si) => {
                 self.units = if si {
@@ -1802,19 +1779,25 @@ impl App {
         }
     }
 
+    /// The ONLY way the appearance changes while the app runs: a choice by the user (theme button,
+    /// palette, Settings). It updates the saved setting, `self.dark` and egui's style together.
+    /// Nothing else may touch egui's theme or visuals; `tests/theme_owner.rs` enforces that.
+    pub(crate) fn commit_appearance(&mut self, ctx: &egui::Context, a: theme::Access) {
+        self.dark = a.scheme.is_dark();
+        theme::save_pref(self.dark);
+        theme::set_access(a);
+        theme::save_access(&a);
+        theme::apply(ctx, self.dark);
+    }
+
     fn set_dark(&mut self, ctx: &egui::Context, dark: bool) {
-        self.dark = dark;
-        self.follow_system = false;
         let mut a = theme::access();
         a.scheme = if dark {
             theme::Scheme::Graphite
         } else {
             theme::Scheme::Paper
         };
-        theme::set_access(a);
-        theme::save_access(&a);
-        theme::apply(ctx, dark);
-        theme::save_pref(dark);
+        self.commit_appearance(ctx, a);
     }
 
     fn top_bar(&mut self, ctx: &egui::Context) {
@@ -2671,13 +2654,6 @@ impl eframe::App for App {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        // The first frames: egui applies the system theme's style over ours (the browser showed the
-        // light theme until the first tap), so re-apply ours and paint again.
-        static EARLY: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        if EARLY.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 4 {
-            theme::apply(ctx, self.dark);
-            ctx.request_repaint();
-        }
         if touch::note_input(ctx) {
             theme::apply(ctx, self.dark);
         }
@@ -2690,12 +2666,6 @@ impl eframe::App for App {
                 self.unsaved_checked = t;
                 plat::web::set_unsaved(self.unsaved());
             }
-        }
-        // Safety net: whatever swapped egui's style (a system appearance change, a gesture the
-        // platform turns into one), put ours back the same frame instead of flashing the other theme.
-        if ctx.style().visuals.dark_mode != (self.dark && theme::access().scheme.is_dark()) {
-            theme::apply(ctx, self.dark);
-            ctx.request_repaint();
         }
         self.mdo.tick(ctx);
         self.updater.show(ctx);

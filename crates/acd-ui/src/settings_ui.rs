@@ -324,14 +324,8 @@ impl App {
     }
 
     fn apply_access(&mut self, ctx: &egui::Context, before: theme::Access, a: theme::Access) {
-        if a.scheme != before.scheme {
-            self.dark = a.scheme.is_dark();
-            theme::save_pref(self.dark);
-        }
         if a != before {
-            theme::set_access(a);
-            theme::save_access(&a);
-            theme::apply(ctx, self.dark);
+            self.commit_appearance(ctx, a);
         }
     }
 
