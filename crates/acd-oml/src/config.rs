@@ -126,6 +126,39 @@ pub struct WingSpec {
     #[serde(default)]
     pub root_twist_deg: f64,
     pub segments: Vec<WingSegment>,
+    /// A real airfoil for the root (and, with `airfoil_tip`, a different one at the tip, blended
+    /// between): a NACA 4- or 5-digit designation or the coordinates of an airfoil file. When set,
+    /// the sections' thickness and camber follow it and the per-segment `tc` and `camber` are ignored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub airfoil: Option<AirfoilSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub airfoil_tip: Option<AirfoilSpec>,
+}
+
+/// An airfoil chosen by name or by coordinates.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AirfoilSpec {
+    /// A NACA designation ("NACA 23012") or, with `coords`, the name of the file's airfoil.
+    pub name: String,
+    /// The text of a Selig `.dat` file (chord units); the designation is not used then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coords: Option<String>,
+}
+
+impl AirfoilSpec {
+    pub fn naca(designation: &str) -> Self {
+        AirfoilSpec {
+            name: designation.trim().to_string(),
+            coords: None,
+        }
+    }
+    /// The section shape, or why it cannot be built.
+    pub fn profile(&self) -> Result<crate::airfoil::Profile, String> {
+        match &self.coords {
+            Some(t) => crate::airfoil::Profile::from_dat(t),
+            None => crate::airfoil::Profile::naca(&self.name),
+        }
+    }
 }
 
 impl WingSpec {
@@ -146,6 +179,8 @@ impl WingSpec {
             root_twist_deg: 0.0,
             swing: None,
             segments: vec![seg],
+            airfoil: None,
+            airfoil_tip: None,
         }
     }
     /// A single vertical fin (not mirrored) from height, root and tip chord and leading-edge sweep.
@@ -163,6 +198,8 @@ impl WingSpec {
             root_twist_deg: 0.0,
             swing: None,
             segments: vec![seg],
+            airfoil: None,
+            airfoil_tip: None,
         }
     }
     /// Total semi-span (m): the sum of the segments.
@@ -504,6 +541,15 @@ impl Configuration {
                     if !(w.root_chord > 0.0) {
                         err(&c.name, "root chord must be positive".into(), true);
                     }
+                    for (which, a) in [("airfoil", &w.airfoil), ("tip airfoil", &w.airfoil_tip)] {
+                        if let Some(Err(e)) = a.as_ref().map(|a| a.profile()) {
+                            err(
+                                &c.name,
+                                format!("{which}: {e}; the NACA fields are used"),
+                                false,
+                            );
+                        }
+                    }
                     if !(0.02..=0.6).contains(&w.tc) {
                         err(
                             &c.name,
@@ -651,12 +697,31 @@ impl Configuration {
             camp = s.camber_pos.unwrap_or(camp);
             sections.push(mk(y, chord, xle, z, s.twist_deg, tc, cam, camp));
         }
+        // Real airfoils: one blended profile per section; thickness and camber follow it.
+        let mut profiles = Vec::new();
+        if let Some(root) = w.airfoil.as_ref().and_then(|a| a.profile().ok()) {
+            let tip = w
+                .airfoil_tip
+                .as_ref()
+                .and_then(|a| a.profile().ok())
+                .unwrap_or_else(|| root.clone());
+            let semi = sections.last().map_or(0.0, |q| q.y).max(1e-9);
+            for q in sections.iter_mut() {
+                let p = crate::airfoil::Profile::blend(&root, &tip, (q.y / semi).clamp(0.0, 1.0));
+                let (m, xm) = p.camber();
+                q.tc = p.thickness();
+                q.camber = m;
+                q.camber_pos = xm;
+                profiles.push(p);
+            }
+        }
         if let (Some(sw), Some(drawn)) = (&w.swing, w.drawn_swing_sweep()) {
             if let Some(st) = sw.states.get(state) {
                 swing_sections(&mut sections, sw.fixed_segments, st.sweep_deg - drawn);
             }
         }
         Surface {
+            profiles,
             name: c.name.clone(),
             role: w.role,
             root_le: c.origin,
@@ -824,6 +889,16 @@ impl Configuration {
                     root_twist_deg: r.twist,
                     swing: None,
                     segments: segs,
+                    airfoil: s.profiles.first().map(|p| AirfoilSpec {
+                        name: p.name.clone(),
+                        coords: Some(p.to_dat()),
+                    }),
+                    airfoil_tip: s.profiles.last().filter(|_| s.profiles.len() > 1).map(|p| {
+                        AirfoilSpec {
+                            name: p.name.clone(),
+                            coords: Some(p.to_dat()),
+                        }
+                    }),
                 }),
             });
         }
@@ -2301,6 +2376,67 @@ twist_deg = -2.0
         assert!(rows[0].span > rows[1].span && rows[1].span > rows[2].span);
         assert!(rows.iter().all(|r| r.cd0.is_some() && r.x_np.is_some()));
         assert!(rows[2].x_np.unwrap() > rows[0].x_np.unwrap());
+    }
+
+    #[test]
+    fn real_airfoils_set_the_sections_and_the_mesh() {
+        let mut cfg = starter();
+        let wing = cfg
+            .components
+            .iter_mut()
+            .find_map(|c| match &mut c.spec {
+                Spec::Wing(w) if w.role == SurfaceRole::Wing => Some(w),
+                _ => None,
+            })
+            .unwrap();
+        wing.airfoil = Some(AirfoilSpec::naca("NACA 23015"));
+        wing.airfoil_tip = Some(AirfoilSpec::naca("0009"));
+        assert!(
+            cfg.validate().iter().all(|i| !i.error),
+            "{:?}",
+            cfg.validate()
+        );
+        let af = cfg.to_airframe();
+        let w = af
+            .surfaces
+            .iter()
+            .find(|s| s.role == SurfaceRole::Wing)
+            .unwrap();
+        assert_eq!(w.profiles.len(), w.sections.len());
+        assert!(
+            (w.sections[0].tc - 0.15).abs() < 0.003,
+            "{}",
+            w.sections[0].tc
+        );
+        assert!((w.sections.last().unwrap().tc - 0.09).abs() < 0.003);
+        // The 3D mesh uses the profile: a half-way section sits between the two thicknesses.
+        let mid = w.outline_at(0.5 * w.semi_span(), 30);
+        let t_mid = mid.iter().map(|q| q[1]).fold(f64::MIN, f64::max)
+            - mid.iter().map(|q| q[1]).fold(f64::MAX, f64::min);
+        assert!(t_mid > 0.09 && t_mid < 0.15, "{t_mid}");
+        // The table round-trips with the airfoils in it.
+        let again: Configuration = cfg.to_value().unwrap().try_into().unwrap();
+        assert_eq!(again, cfg);
+        // Seeding from the airframe keeps the shapes as coordinates.
+        let seeded = Configuration::from_airframe(&af).to_airframe();
+        let w2 = seeded
+            .surfaces
+            .iter()
+            .find(|s| s.role == SurfaceRole::Wing)
+            .unwrap();
+        assert!((w2.sections[0].tc - w.sections[0].tc).abs() < 0.002);
+        // A bad designation is an error, not a panic.
+        if let Some(Spec::Wing(w)) = cfg.components.iter_mut().find_map(|c| match &mut c.spec {
+            Spec::Wing(w) if w.role == SurfaceRole::Wing => Some(&mut c.spec),
+            _ => None,
+        }) {
+            w.airfoil = Some(AirfoilSpec::naca("NACA 99"));
+        }
+        assert!(cfg
+            .validate()
+            .iter()
+            .any(|i| !i.error && i.text.contains("airfoil")));
+        let _ = cfg.to_airframe();
     }
 
     /// `cargo test -p acd-oml --lib print_swing_starter -- --ignored --nocapture`: the swing-wing

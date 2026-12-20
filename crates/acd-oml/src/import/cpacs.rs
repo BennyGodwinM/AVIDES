@@ -368,6 +368,7 @@ fn parse_wing(
         SurfaceRole::Wing
     };
     Ok(Surface {
+        profiles: Vec::new(),
         name,
         role,
         root_le: tr,

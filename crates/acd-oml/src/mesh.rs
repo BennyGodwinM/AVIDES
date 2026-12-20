@@ -159,12 +159,7 @@ fn half_surface(s: &Surface, mirror: bool, n_chord: usize, n_span: usize) -> Mes
         // Cosine spacing in span for tip resolution.
         let u = 0.5 * (1.0 - (std::f64::consts::PI * k as f64 / n_span as f64).cos());
         let y = u * semi;
-        let pts = airfoil::outline(
-            s.interp(y, |q| q.tc),
-            s.interp(y, |q| q.camber),
-            s.interp(y, |q| q.camber_pos),
-            n_chord,
-        );
+        let pts = s.outline_at(y, n_chord);
         let row = section_row(s, y, mirror, &pts);
         rows.push(row);
     }
@@ -203,10 +198,7 @@ pub fn surface_mesh(s: &Surface, n_chord: usize, n_span: usize) -> Mesh {
 }
 
 fn half_row_len(s: &Surface, n_chord: usize) -> usize {
-    let tc = s.interp(0.0, |q| q.tc);
-    let cam = s.interp(0.0, |q| q.camber);
-    let cp = s.interp(0.0, |q| q.camber_pos);
-    airfoil::outline(tc, cam, cp, n_chord).len()
+    s.outline_at(0.0, n_chord).len()
 }
 
 fn superellipse_pt(w: f64, h: f64, n: f64, th: f64) -> (f64, f64) {

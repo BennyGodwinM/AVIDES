@@ -68,6 +68,20 @@ wing fuel volume from your wing, checks the gear as you placed it, and moves the
 items (below). The area rule and the fuselage tank still come from the automatic layout and are marked as such in
 the report notes.
 
+## Airfoils
+
+A wing's section is a NACA 4-digit shape from its thickness and camber until you give it an airfoil. Type a NACA
+4- or 5-digit designation (`NACA 2412`, `23012`) in **Airfoil**, or press **File…** and pick the coordinates of any
+airfoil as a Selig-style `.dat` file (a name line, then x and y in chord units from the trailing edge over the top
+to the leading edge and back along the bottom). **Tip airfoil** is optional; the shape is blended point by point
+between root and tip. The 3D view, the STL and smooth STEP exports and the 3-view show the real outline, and each
+section's thickness and camber (which the wetted-area and volume analysis uses) follow it. In the file the airfoil is
+stored as `airfoil = { name = "...", coords = "<the .dat text>" }` (or just `name`, for a designation).
+
+Limits: the designation field knows 4- and 5-digit sections only (6-series and others come from a file); CPACS export
+and the report's section plot still draw the NACA 4-digit shape; the vortex-lattice sees camber and thickness, not the
+outline.
+
 ## Examples and the command line
 
 Every project in `examples/` ships with a `[configuration]` seeded from its automatic layout, so the

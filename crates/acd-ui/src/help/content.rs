@@ -2633,12 +2633,21 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "builder.airfoil",
+        title: "Airfoils",
+        summary: "Give a wing a real section: a NACA 4- or 5-digit designation or an airfoil file.",
+        effect: "Type a designation such as NACA 2412 or 23012 in Airfoil, or press File… to read the coordinates of any airfoil (a Selig-style .dat file: a name line, then x and y columns in chord units, trailing edge over the top to the leading edge and back). The tip airfoil is optional; the shape is blended point by point between the root and the tip along the span, so the 3D view, the STL and smooth STEP files and the 3-view all show it. Thickness and camber of each section, and with them the wetted area and volume of the analysis, follow the airfoil.",
+        pitfalls: "NACA 6-series and other families need their coordinates from a file; the designation field only knows 4- and 5-digit sections. A designation or file that cannot be read is flagged and the NACA fields stay in use. The blend assumes both airfoils are drawn in chord units. The vortex-lattice and the drag buildup see the thickness and camber, not the outline. CPACS and the report's section plot still draw the NACA 4-digit shape.",
+        related: &["builder.segments", "builder.properties"],
+        ..E
+    },
+    Topic {
         key: "builder.segments",
         title: "Wing segments",
         summary: "Each segment is one panel with its own span, tip chord, sweep, dihedral and twist.",
         effect: "A wing is a root chord plus a list of segments. Span is the lateral (projected) span of the panel; sweep is measured at the chord fraction in Sweep at (25 % is the quarter chord, 0 % the leading edge); dihedral tilts the panel; tip twist is the absolute twist at the outer end. Add segment appends a panel; use several for a crank, a strake or a winglet (a short last segment with a large dihedral). The read-out above the fields shows the span, area, aspect ratio, taper, quarter-chord sweep and mean aerodynamic chord of the finished wing.",
-        pitfalls: "Thickness and camber carry on from the previous station unless you set the tip thickness. The airfoil is a NACA 4-digit shape.",
-        related: &["builder.properties"],
+        pitfalls: "Thickness and camber carry on from the previous station unless you set the tip thickness. Without an airfoil the section is a NACA 4-digit shape from the thickness and camber fields; with one (see Airfoils) those fields and the per-segment tip thickness are ignored.",
+        related: &["builder.properties", "builder.airfoil"],
         ..E
     },
     Topic {

@@ -6,6 +6,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+acd-airfoil = { path = "../acd-airfoil" }
 acd-core = { path = "../acd-core" }
 acd-tools = { path = "../acd-tools" }
 acd-vlm = { path = "../acd-vlm" }
