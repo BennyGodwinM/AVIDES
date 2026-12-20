@@ -723,7 +723,7 @@ struct MattinglyLanding {
 impl MattinglyLanding {
     fn psi(&self, aero: &Aero) -> f64 {
         let cl = BRAKING_CL_FRACTION * self.cl_max / (self.k_td * self.k_td);
-        aero.cd0 + self.cd_extra + aero.k1 * cl * cl + aero.k2 * cl - self.mu_b * cl
+        aero.cd0 + self.cd_extra + aero.k1_ground() * cl * cl + aero.k2 * cl - self.mu_b * cl
     }
 
     /// Braking roll `S_B` at landing wing loading `w = beta W_TO/S`.
@@ -1103,6 +1103,29 @@ mod tests {
         assert_eq!(a.k1_ground(), a.k1);
         a.ground_effect_h_over_b = None;
         assert_eq!(a.k1_ground(), a.k1);
+    }
+
+    #[test]
+    fn ground_effect_lowers_landing_braking_psi() {
+        let free = aero();
+        let mut ge = aero();
+        ge.ground_effect_h_over_b = Some(0.1);
+        let l = MattinglyLanding {
+            rho: 1.225,
+            beta: 1.0,
+            cl_max: 2.0,
+            k_td: 1.15,
+            t_fr: 2.0,
+            mu_b: 0.4,
+            reverse: 0.0,
+            cd_extra: 0.0,
+        };
+        // Less induced drag in the braking roll lowers psi, so the same roll needs a lower weight
+        // loading cap: psi_ge < psi_free by K1 (1 - (1 - sigma)) CL^2 with CL = 0.8 CLmax / k_td^2.
+        let cl = 0.8 * 2.0 / (1.15 * 1.15);
+        let d = l.psi(&free) - l.psi(&ge);
+        let sigma = (1.0 - 1.32 * 0.1) / (1.05 + 7.4 * 0.1);
+        assert!((d - free.k1 * sigma * cl * cl).abs() < 1e-12);
     }
 
     #[test]
