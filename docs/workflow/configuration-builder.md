@@ -86,6 +86,15 @@ Wings and rotors also take a **Yaw** about the vertical axis (`yaw_deg`), which 
 
 A body (fuselage, nacelle, boom, pod) is parametric by default: length, width, height, nose and tail shaping and a **Section shape**. The shape is the superellipse exponent `n` of the cross-section (`|y/a|^n + |z/b|^n = 1`): 1 is a diamond, 2 an ellipse, 4 a rounded box, 8 nearly a box; the menu next to it names these. Press **Edit stations** to turn the shaping into a table of cross-sections, one row per station with its position from the nose, width, height, centre height `z` and shape exponent. Change a number, **+** inserts a station halfway to the next, **−** deletes one (two stay), and **Set all…** gives every station the same shape. Positions must increase; a table that does not is an error and the body is left out until fixed. **Back to parametric** replaces the table by the shaping fields again. The area, volume, wetted area, area-rule distribution, drag buildup and the views all follow the stations.
 
+## The 3D view
+
+Drag to orbit, scroll or pinch to zoom, right-drag or two-finger drag to pan, double-click to reset. Surfaces and
+bodies are smooth-shaded; tick **Perspective** for a foreshortened view. Hovering a part names it and a click selects
+it. The selected component shows a **move gizmo**: three coloured arrows (x aft, y starboard, z up). Drag an arrow to
+move the component's origin along that axis in 1 mm steps; it is the same edit as typing into the x, y, z fields, so
+the analyses follow and **Undo** reverses it. The view has no depth buffer (it runs the same on the desktop and the
+web), so triangles are sorted far to near and a wing passing through a fuselage can show a seam.
+
 ## Blends and wing-body fillets
 
 **Blend to next** on a segment (0 to 100 %) rounds the joint at that panel's tip with the next panel. The leading

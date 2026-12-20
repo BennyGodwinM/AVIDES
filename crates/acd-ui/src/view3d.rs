@@ -1,6 +1,11 @@
 //! Orbit 3D view of an airframe: shaded triangles from `acd_oml::mesh`, depth-sorted and drawn
 //! with the egui painter (no GPU API, so it runs the same in the desktop and web builds).
 //!
+//! Meshes are Gouraud-shaded from averaged vertex normals; a perspective option foreshortens with
+//! distance. Hovering a part names it. The selected component gets a move gizmo (three axis
+//! arrows) whose drag edits its origin. The painter has no depth buffer, so triangles are still
+//! sorted far to near (a wing crossing a fuselage can show a seam where the two interleave).
+//!
 //! Drag rotates, scroll or pinch zooms, a secondary drag or two-finger drag pans, a click picks the
 //! component under the pointer, double-click resets the view.
 
@@ -11,6 +16,9 @@ use eframe::egui::{
     self, epaint::Vertex, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Vec2,
 };
 
+/// Revision, parts and per-part vertex normals.
+type MeshCache = (u64, Vec<Part>, Vec<Vec<[f32; 3]>>);
+
 pub struct View3d {
     pub yaw: f32,
     pub pitch: f32,
@@ -18,8 +26,12 @@ pub struct View3d {
     pub pan: Vec2,
     pub wire: bool,
     pub grid: bool,
+    /// Perspective projection instead of orthographic.
+    pub persp: bool,
+    /// Axis (0 x, 1 y, 2 z) of the move gizmo being dragged.
+    drag_axis: Option<usize>,
     /// Parts of the airframe at low resolution, rebuilt when `rev` changes.
-    cache: Option<(u64, Vec<Part>)>,
+    cache: Option<MeshCache>,
 }
 
 impl Default for View3d {
@@ -31,6 +43,8 @@ impl Default for View3d {
             pan: Vec2::ZERO,
             wire: false,
             grid: true,
+            persp: false,
+            drag_axis: None,
             cache: None,
         }
     }
@@ -38,10 +52,11 @@ impl Default for View3d {
 
 impl View3d {
     pub fn reset(&mut self) {
-        let (w, g) = (self.wire, self.grid);
+        let (w, g, p) = (self.wire, self.grid, self.persp);
         *self = View3d::default();
         self.wire = w;
         self.grid = g;
+        self.persp = p;
     }
     /// Standard views: 0 isometric, 1 top, 2 side, 3 front.
     pub fn preset(&mut self, which: usize) {
@@ -59,8 +74,17 @@ impl View3d {
 struct Tri {
     depth: f32,
     p: [Pos2; 3],
-    color: Color32,
+    color: [Color32; 3],
     part: usize,
+}
+
+/// What the user did in the view this frame.
+#[derive(Default)]
+pub struct Out {
+    /// A component was clicked.
+    pub picked: Option<String>,
+    /// The move gizmo dragged the selected component's origin to this position (m).
+    pub moved: Option<[f64; 3]>,
 }
 
 fn base_color(kind: PartKind, pal: &theme::Pal) -> Color32 {
@@ -86,8 +110,9 @@ pub fn show(
     af: &Airframe,
     rev: u64,
     selected: Option<&str>,
+    gizmo: Option<[f64; 3]>,
     height: f32,
-) -> Option<String> {
+) -> Out {
     let pal = theme::pal(ui.ctx());
     let size = egui::vec2(ui.available_width(), height);
     let (resp, painter) = ui.allocate_painter(size, Sense::click_and_drag());
@@ -101,14 +126,14 @@ pub fn show(
     );
     let painter = painter.with_clip_rect(rect);
 
-    // Input.
+    let mut out = Out::default();
+    // Input. (Gizmo drags are handled after the projection is known, below.)
+    if v.drag_axis.is_some() && !resp.dragged() {
+        v.drag_axis = None;
+    }
     if let Some(mt) = ui.input(|i| i.multi_touch()) {
         v.zoom = (v.zoom * mt.zoom_delta).clamp(0.2, 8.0);
         v.pan += mt.translation_delta;
-    } else if resp.dragged_by(egui::PointerButton::Primary) {
-        let d = resp.drag_delta();
-        v.yaw += d.x * 0.01;
-        v.pitch = (v.pitch + d.y * 0.01).clamp(-1.55, 1.55);
     } else if resp.dragged_by(egui::PointerButton::Secondary)
         || resp.dragged_by(egui::PointerButton::Middle)
     {
@@ -132,14 +157,19 @@ pub fn show(
             FontId::proportional(14.0),
             pal.dim,
         );
-        return None;
+        return out;
     }
 
     // Meshes at modest resolution; rebuilt only after an edit.
     if v.cache.as_ref().map(|c| c.0) != Some(rev) {
-        v.cache = Some((rev, build_parts(af)));
+        let parts = build_parts(af);
+        let normals = parts.iter().map(vertex_normals).collect();
+        v.cache = Some((rev, parts, normals));
     }
-    let parts = &v.cache.as_ref().unwrap().1;
+    let (parts, normals) = {
+        let c = v.cache.as_ref().unwrap();
+        (&c.1, &c.2)
+    };
 
     // Centre and scale from the bounding box.
     let (x0, x1, yh, z0, z1) = crate::tab_oml_view::bbox(af);
@@ -150,14 +180,21 @@ pub fn show(
     let (sy, cy) = v.yaw.sin_cos();
     let (sp, cp) = v.pitch.sin_cos();
     // Screen right = aircraft x (aft) turned by the yaw; up = z lifted by the pitch.
+    let cam = 2.4 * diag.max(1e-3);
+    let persp = v.persp;
     let proj = |p: [f64; 3]| -> (Pos2, f32) {
         let (x, y, z) = (p[0] as f32 - c[0], p[1] as f32 - c[1], p[2] as f32 - c[2]);
         let xr = x * cy - y * sy;
         let yr = x * sy + y * cy;
         let up = z * cp + yr * sp;
         let depth = yr * cp - z * sp;
+        let k = if persp {
+            cam / (cam + depth).max(0.2 * cam)
+        } else {
+            1.0
+        };
         (
-            Pos2::new(origin.x + xr * scale, origin.y - up * scale),
+            Pos2::new(origin.x + xr * scale * k, origin.y - up * scale * k),
             depth,
         )
     };
@@ -230,8 +267,25 @@ pub fn show(
                     continue;
                 }
             }
-            let k = (0.35 + 0.65 * (nv[0] * light[0] + nv[1] * light[1] + nv[2] * light[2]).abs())
-                .clamp(0.2, 1.1);
+            let lit = |nv: [f32; 3]| {
+                (0.35 + 0.65 * (nv[0] * light[0] + nv[1] * light[1] + nv[2] * light[2]).abs())
+                    .clamp(0.2, 1.1)
+            };
+            let smooth = part.kind != PartKind::Control && part.kind != PartKind::Gear;
+            let vk = |i: usize| -> f32 {
+                if !smooth {
+                    return lit(nv);
+                }
+                let m = normals[pi][i];
+                let yr = m[0] * sy + m[1] * cy;
+                // Keep the face's side: a smoothed normal flipped against the face is flipped back.
+                let mv = [
+                    m[0] * cy - m[1] * sy,
+                    m[2] * cp + yr * sp,
+                    -(yr * cp - m[2] * sp),
+                ];
+                lit(mv)
+            };
             let (pa, da) = pts[t[0] as usize];
             let (pb, db) = pts[t[1] as usize];
             let (pc, dc) = pts[t[2] as usize];
@@ -244,7 +298,11 @@ pub fn show(
             tris.push(Tri {
                 depth: (da + db + dc) / 3.0 - bias,
                 p: [pa, pb, pc],
-                color: shade(base, k),
+                color: [
+                    shade(base, vk(t[0] as usize)),
+                    shade(base, vk(t[1] as usize)),
+                    shade(base, vk(t[2] as usize)),
+                ],
                 part: pi,
             });
         }
@@ -254,11 +312,11 @@ pub fn show(
     let white = egui::epaint::WHITE_UV;
     for t in &tris {
         let i = mesh.vertices.len() as u32;
-        for q in t.p {
+        for (q, col) in t.p.into_iter().zip(t.color) {
             mesh.vertices.push(Vertex {
                 pos: q,
                 uv: white,
-                color: t.color,
+                color: col,
             });
         }
         mesh.indices.extend_from_slice(&[i, i + 1, i + 2]);
@@ -295,18 +353,113 @@ pub fn show(
         );
     }
 
-    // Pick: the nearest triangle under a click (a drag that moved is not a click).
-    if resp.clicked() {
-        if let Some(pos) = resp.interact_pointer_pos() {
-            for t in tris.iter().rev() {
-                if in_tri(pos, t.p) {
-                    return Some(base_name(&parts[t.part].name).to_string());
-                }
+    // Move gizmo on the selected component: three axis arrows; dragging one moves its origin
+    // along that axis (1 mm steps).
+    if let Some(g) = gizmo {
+        let (o, _) = proj(g);
+        let len = 0.16 * diag as f64;
+        let ends: Vec<Pos2> = (0..3)
+            .map(|a| {
+                let mut e = g;
+                e[a] += len;
+                proj(e).0
+            })
+            .collect();
+        if resp.drag_started_by(egui::PointerButton::Primary) {
+            if let Some(pp) = ui.input(|i| i.pointer.press_origin()) {
+                let near = |a: Pos2, b: Pos2| {
+                    let (ab, ap) = (b - a, pp - a);
+                    let t = (ap.dot(ab) / ab.length_sq().max(1e-6)).clamp(0.0, 1.0);
+                    (pp - (a + ab * t)).length()
+                };
+                v.drag_axis = (0..3)
+                    .map(|a| (a, near(o, ends[a])))
+                    .filter(|(_, d)| *d < 9.0)
+                    .min_by(|a, b| a.1.total_cmp(&b.1))
+                    .map(|(a, _)| a);
+            }
+        }
+        if let (Some(a), true) = (v.drag_axis, resp.dragged()) {
+            let sdir = ends[a] - o;
+            let d = resp.drag_delta();
+            let along = d.dot(sdir) / sdir.length_sq().max(1e-6) * len as f32;
+            let mut ng = g;
+            ng[a] = ((g[a] + along as f64) * 1000.0).round() / 1000.0;
+            if ng != g {
+                out.moved = Some(ng);
+            }
+        }
+        for (a, end) in ends.iter().enumerate() {
+            let col = theme::series_color(a);
+            let active = v.drag_axis == Some(a);
+            let w = if active { 3.2_f32 } else { 2.0_f32 };
+            painter.line_segment([o, *end], Stroke::new(w, col));
+            painter.circle_filled(*end, if active { 5.0 } else { 4.0 }, col);
+        }
+        if let Some(pp) = resp.hover_pos() {
+            let hit = (0..3).any(|a| {
+                let (ab, ap) = (ends[a] - o, pp - o);
+                let t = (ap.dot(ab) / ab.length_sq().max(1e-6)).clamp(0.0, 1.0);
+                (pp - (o + ab * t)).length() < 9.0
+            });
+            if hit {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
             }
         }
     }
+
+    // Orbit unless a gizmo axis took the drag (a touch gesture zooms and pans instead).
+    if v.drag_axis.is_none()
+        && ui.input(|i| i.multi_touch()).is_none()
+        && resp.dragged_by(egui::PointerButton::Primary)
+    {
+        let d = resp.drag_delta();
+        v.yaw += d.x * 0.01;
+        v.pitch = (v.pitch + d.y * 0.01).clamp(-1.55, 1.55);
+    }
+
+    // Pick: the nearest triangle under a click (a drag that moved is not a click); hovering names
+    // the part under the pointer.
+    let under = |pos: Pos2| {
+        tris.iter()
+            .rev()
+            .find(|t| in_tri(pos, t.p))
+            .map(|t| base_name(&parts[t.part].name).to_string())
+    };
+    if resp.clicked() {
+        if let Some(pos) = resp.interact_pointer_pos() {
+            out.picked = under(pos);
+        }
+    } else if v.drag_axis.is_none() && !resp.dragged() {
+        if let Some(name) = resp.hover_pos().and_then(under) {
+            let at = resp.hover_pos().unwrap() + Vec2::new(12.0, 12.0);
+            painter.text(
+                at,
+                Align2::LEFT_TOP,
+                name,
+                FontId::proportional(12.0),
+                pal.text,
+            );
+        }
+    }
     let _ = Rect::NOTHING;
-    None
+    out
+}
+
+/// Area-weighted vertex normals of a part's mesh (shared vertices smooth, split ones stay sharp).
+fn vertex_normals(part: &Part) -> Vec<[f32; 3]> {
+    let m = &part.mesh;
+    let mut n = vec![[0.0f64; 3]; m.v.len()];
+    for t in &m.t {
+        let (a, b, c) = (m.v[t[0] as usize], m.v[t[1] as usize], m.v[t[2] as usize]);
+        let f = cross3(sub3(b, a), sub3(c, a));
+        for i in t {
+            for k in 0..3 {
+                n[*i as usize][k] += f[k];
+            }
+        }
+    }
+    n.into_iter().map(norm3_f).collect()
 }
 
 /// Parts keep their component's name; mirrored halves and tilt pivots are suffixed.
@@ -401,6 +554,25 @@ mod tests {
         ];
         assert!(in_tri(Pos2::new(2.0, 2.0), t));
         assert!(!in_tri(Pos2::new(8.0, 8.0), t));
+    }
+
+    #[test]
+    fn smooth_normals_are_unit_and_point_outward_on_a_body() {
+        let af = acd_oml::config::starter().to_airframe();
+        let parts = build_parts(&af);
+        let p = parts.iter().find(|p| p.name == "Fuselage").unwrap();
+        let n = vertex_normals(p);
+        assert_eq!(n.len(), p.mesh.v.len());
+        let mut outward = 0;
+        for (v, m) in p.mesh.v.iter().zip(&n) {
+            let l = (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]).sqrt();
+            assert!((l - 1.0).abs() < 1e-3 || l < 1e-3);
+            // Radial direction from the fuselage axis (y, z) at mid-body.
+            if v[0] > 2.0 && v[0] < 6.0 && (m[1] as f64 * v[1] + m[2] as f64 * v[2]) > 0.0 {
+                outward += 1;
+            }
+        }
+        assert!(outward > 10);
     }
 
     #[test]
