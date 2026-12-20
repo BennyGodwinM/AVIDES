@@ -340,7 +340,7 @@ fn write_wing(x: &mut X, ids: &mut Ids, s: &Surface, uid: &str, af: &[String]) {
     x.depth += 1;
     x.text("name", &s.name);
     let rot_x = if s.vertical { 90.0 } else { s.cant_deg };
-    x.transformation([1.0, 1.0, 1.0], [rot_x, 0.0, 0.0], s.root_le);
+    x.transformation([1.0, 1.0, 1.0], [rot_x, 0.0, s.yaw_deg], s.root_le);
     let sec_uids: Vec<String> = (0..s.sections.len())
         .map(|i| ids.make(&format!("{uid}_sec{}", i + 1)))
         .collect();

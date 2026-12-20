@@ -216,6 +216,7 @@ pub fn trapezoid(
     };
     Surface {
         controls: Vec::new(),
+        yaw_deg: 0.0,
         profiles: Vec::new(),
         name: name.into(),
         role,
@@ -258,6 +259,7 @@ pub fn fin(
     };
     Surface {
         controls: Vec::new(),
+        yaw_deg: 0.0,
         profiles: Vec::new(),
         name: name.into(),
         role,

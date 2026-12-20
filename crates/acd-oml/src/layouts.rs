@@ -226,6 +226,7 @@ impl BwbPlan {
         let cp = self.camber_pos;
         Surface {
             controls: Vec::new(),
+            yaw_deg: 0.0,
             profiles: Vec::new(),
             name: "Wing (blended wing body)".into(),
             role: SurfaceRole::Wing,
@@ -372,6 +373,7 @@ pub fn dual_wing(a: &DualArgs) -> DualWing {
         let z_join = a.z_front + 0.5 * gap;
         let mut f = Surface {
             controls: Vec::new(),
+            yaw_deg: 0.0,
             profiles: Vec::new(),
             name: "Front wing".into(),
             role: SurfaceRole::Wing,
@@ -406,6 +408,7 @@ pub fn dual_wing(a: &DualArgs) -> DualWing {
         f.incidence_deg = wp.incidence_deg;
         let mut r = Surface {
             controls: Vec::new(),
+            yaw_deg: 0.0,
             profiles: Vec::new(),
             name: "Rear wing".into(),
             role: SurfaceRole::RearWing,
@@ -497,6 +500,7 @@ pub fn dual_wing(a: &DualArgs) -> DualWing {
         let dx_rt = dx_rt_of(tr);
         let f = Surface {
             controls: Vec::new(),
+            yaw_deg: 0.0,
             profiles: Vec::new(),
             name: "Front wing".into(),
             role: SurfaceRole::Wing,
@@ -530,6 +534,7 @@ pub fn dual_wing(a: &DualArgs) -> DualWing {
         };
         let r = Surface {
             controls: Vec::new(),
+            yaw_deg: 0.0,
             profiles: Vec::new(),
             name: "Rear wing".into(),
             role: SurfaceRole::RearWing,
@@ -567,6 +572,7 @@ pub fn dual_wing(a: &DualArgs) -> DualWing {
         for (i, sg) in [1.0f64, -1.0].iter().enumerate() {
             conns.push(Surface {
                 controls: Vec::new(),
+                yaw_deg: 0.0,
                 profiles: Vec::new(),
                 name: if i == 0 {
                     "Tip connector (right)".into()

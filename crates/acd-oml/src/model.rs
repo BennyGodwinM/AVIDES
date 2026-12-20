@@ -117,6 +117,10 @@ pub struct Surface {
     pub vertical: bool,
     pub cant_deg: f64,
     pub incidence_deg: f64,
+    /// Yaw about the vertical axis through the root leading edge, deg (nose right positive in the
+    /// top view means +y; applied to the whole surface, mirror half included).
+    #[serde(default)]
+    pub yaw_deg: f64,
     pub sections: Vec<Section>,
     /// A section shape per entry of `sections` (same length) when the surface uses real airfoils;
     /// empty means the NACA 4-digit shape of each section's `tc`, `camber` and `camber_pos`.
