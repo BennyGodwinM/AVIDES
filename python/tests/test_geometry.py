@@ -203,3 +203,12 @@ def test_three_geometry_variables_with_the_structures_box():
     assert r["status"] == "optimal" and r["derivative_check"]["ok"], r["derivative_check"]
     g = r["design"]["geometry"]
     assert 1.0 < g["aspect_ratio"] < 8.0
+
+
+def test_oswald_efficiency_floor_matches_rust():
+    # Raymer Eq. (12.49) at A = 10, LE 35 deg gives 0.41 by hand; Raymer p. 444 says typical e is
+    # 0.7 to 0.85, so the engine uses the 0.7 floor (same as acd-core).
+    raw = 4.61 * (1 - 0.045 * 10**0.68) * np.cos(np.radians(35.0)) ** 0.15 - 3.1
+    assert raw == pytest.approx(0.41, abs=0.005)
+    assert ph.oswald_efficiency(10.0, 35.0) == pytest.approx(0.7)
+    assert ph.oswald_efficiency(20.0, 0.0) == pytest.approx(0.7)

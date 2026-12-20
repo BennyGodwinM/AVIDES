@@ -207,9 +207,14 @@ impl DragBuildup {
     }
 }
 
-/// Raymer's empirical Oswald efficiency, Eqs. 12.48 (straight) and 12.49 (swept, LE sweep >= 30 deg),
-/// interpolated linearly in sweep between 0 and 30 deg. Not valid for sailplane aspect ratios.
-pub fn oswald_efficiency(aspect_ratio: f64, le_sweep_deg: f64) -> f64 {
+/// Lowest Oswald efficiency used: Raymer (6th ed., p. 444, Eq. 12.47 text) says `e` "is typically
+/// between 0.7 and 0.85", so a lower value is taken as the formula leaving its validity range.
+pub const OSWALD_E_FLOOR: f64 = 0.7;
+
+/// Raymer's raw empirical Oswald efficiency, Eqs. 12.48 (straight) and 12.49 (swept, LE sweep >= 30 deg),
+/// interpolated linearly in sweep between 0 and 30 deg. Not valid for sailplane aspect ratios and
+/// falls far below real aircraft for swept wings of moderate aspect ratio (A = 10, 35 deg gives 0.41).
+pub fn oswald_efficiency_raw(aspect_ratio: f64, le_sweep_deg: f64) -> f64 {
     let lam = le_sweep_deg.abs();
     let x = 1.0 - 0.045 * aspect_ratio.powf(0.68);
     let straight = 1.78 * x - 0.64;
@@ -220,6 +225,22 @@ pub fn oswald_efficiency(aspect_ratio: f64, le_sweep_deg: f64) -> f64 {
         let t = lam / 30.0;
         (1.0 - t) * straight + t * swept
     }
+}
+
+/// Oswald efficiency used by the buildup: the raw Raymer value, but never below [`OSWALD_E_FLOOR`].
+pub fn oswald_efficiency(aspect_ratio: f64, le_sweep_deg: f64) -> f64 {
+    oswald_efficiency_raw(aspect_ratio, le_sweep_deg).max(OSWALD_E_FLOOR)
+}
+
+/// A warning when the Raymer formula was outside its range for this planform and the floor was applied.
+pub fn oswald_note(aspect_ratio: f64, le_sweep_deg: f64) -> Option<String> {
+    let raw = oswald_efficiency_raw(aspect_ratio, le_sweep_deg);
+    (raw < OSWALD_E_FLOOR).then(|| {
+        format!(
+            "Induced drag: Raymer's Oswald formula (Eqs. 12.48/12.49) gives e = {raw:.2} for A = {aspect_ratio:.1}, LE sweep {:.0} deg, which is below the typical 0.7 to 0.85 (Raymer p. 444) and outside its valid range; e = {OSWALD_E_FLOOR} was used. Enter your own `k1` in [aero] if you know the planform better.",
+            le_sweep_deg.abs()
+        )
+    })
 }
 
 /// Induced-drag factor `K1 = 1 / (pi A e)` (Eq. 12.47).
@@ -353,13 +374,29 @@ mod tests {
 
     #[test]
     fn oswald_matches_raymer_example_range() {
-        // A = 8, straight wing: 1.78 (1 - 0.045 8^0.68) - 0.64
+        // A = 8, straight wing: 1.78 (1 - 0.045 8^0.68) - 0.64 = 0.811 (Raymer Eq. 12.48)
         let e = oswald_efficiency(8.0, 0.0);
         assert!((e - (1.78 * (1.0 - 0.045 * 8f64.powf(0.68)) - 0.64)).abs() < 1e-12);
-        let swept30 =
-            4.61 * (1.0 - 0.045 * 8f64.powf(0.68)) * (30f64 * PI / 180.0).cos().powf(0.15) - 3.1;
-        assert!((oswald_efficiency(8.0, 30.0) - swept30).abs() < 1e-12);
+        assert!((0.80..0.82).contains(&e), "{e}");
         assert!((k1(8.0, 0.0) - 1.0 / (PI * 8.0 * e)).abs() < 1e-15);
+    }
+
+    #[test]
+    fn oswald_floor_hand_calculated() {
+        // Hand calculation, A = 10, LE sweep 35 deg: A^0.68 = 4.786, x = 1 - 0.045*4.786 = 0.7846,
+        // cos35^0.15 = 0.9705, e = 4.61*0.7846*0.9705 - 3.1 = 0.410 (Eq. 12.49). Raymer p. 444 says
+        // typical e is 0.7 to 0.85, so the floor applies.
+        let raw = oswald_efficiency_raw(10.0, 35.0);
+        assert!((raw - 0.41).abs() < 0.005, "{raw}");
+        assert_eq!(oswald_efficiency(10.0, 35.0), OSWALD_E_FLOOR);
+        assert!(oswald_note(10.0, 35.0).is_some());
+        // Inside the range nothing changes and no warning is given.
+        assert!(oswald_note(8.0, 0.0).is_none());
+        // Induced drag factor at the floor: 1/(pi*10*0.7) = 0.04547.
+        assert!((k1(10.0, 35.0) - 0.045473).abs() < 1e-5);
+        // Sailplane aspect ratio: raw is far below the band, floor + warning.
+        assert!(oswald_efficiency_raw(20.0, 0.0) < 0.55);
+        assert_eq!(oswald_efficiency(20.0, 0.0), OSWALD_E_FLOOR);
     }
 
     #[test]

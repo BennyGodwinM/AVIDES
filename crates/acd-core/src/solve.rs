@@ -461,6 +461,12 @@ fn solve_core(p: &Project, method: Method) -> Solution {
     });
 
     let mut notes = Vec::new();
+    if let Some(b) = &p.aero_buildup {
+        notes.extend(crate::aero_buildup::oswald_note(
+            b.aspect_ratio,
+            b.le_sweep_deg,
+        ));
+    }
     if p.layout.kind != crate::layout::LayoutKind::Conventional
         && p.layout
             .kind
