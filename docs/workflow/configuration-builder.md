@@ -86,6 +86,22 @@ Wings and rotors also take a **Yaw** about the vertical axis (`yaw_deg`), which 
 
 A body (fuselage, nacelle, boom, pod) is parametric by default: length, width, height, nose and tail shaping and a **Section shape**. The shape is the superellipse exponent `n` of the cross-section (`|y/a|^n + |z/b|^n = 1`): 1 is a diamond, 2 an ellipse, 4 a rounded box, 8 nearly a box; the menu next to it names these. Press **Edit stations** to turn the shaping into a table of cross-sections, one row per station with its position from the nose, width, height, centre height `z` and shape exponent. Change a number, **+** inserts a station halfway to the next, **−** deletes one (two stay), and **Set all…** gives every station the same shape. Positions must increase; a table that does not is an error and the body is left out until fixed. **Back to parametric** replaces the table by the shaping fields again. The area, volume, wetted area, area-rule distribution, drag buildup and the views all follow the stations.
 
+## Blends and wing-body fillets
+
+**Blend to next** on a segment (0 to 100 %) rounds the joint at that panel's tip with the next panel. The leading
+edge, chord, dihedral, twist and section shape follow a smooth curve (a quadratic Bezier through the joint, starting
+at most halfway along each neighbouring panel), so a winglet or strake joins the wing the way OpenVSP's blending
+does instead of with a kink. The rounded wing is what every analysis sees: wetted area and volume, the lattice,
+the AVL and CFD decks and the exports all use the smoothed planform. It is not offered on swing wings. In the file:
+`blend = 0.5` on the segment.
+
+**Body fillet** on a wing is the radius (m) of the fillet where it meets the fuselage. Raymer (Sec. 7.11) puts a
+good fillet at about 10 % of the root chord. It changes the wing-body interference factor Q in the drag buildup
+(Raymer Sec. 12: about 1.0 for a high, mid or well-filleted low wing and 1.1 to 1.4 for a plain low wing; the builder
+takes 1.25 for a plain low wing and falls linearly to 1.0 at a 10 % fillet). A wing counts as low when its root sits
+more than a quarter of the local fuselage height below the fuselage axis. The fillet is not drawn in the 3D view
+yet. In the file: `fillet = 0.12` on the wing.
+
 ## Airfoils
 
 A wing's section is a NACA 4-digit shape from its thickness and camber until you give it an airfoil. Type a NACA

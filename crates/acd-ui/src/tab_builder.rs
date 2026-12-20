@@ -1299,12 +1299,16 @@ fn wing_editor(
         );
     }
     edited |= row(ui, "Twist", &mut w.root_twist_deg, 1.0, "deg", -20.0, 20.0);
+    if w.role == SurfaceRole::Wing {
+        edited |= pos_row(ui, "Body fillet", &mut w.fillet, lk, lu, 0.0, 5.0);
+    }
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         ui.label(RichText::new("Segments").small().weak());
         help::tip(ui, "builder.segments");
     });
     let n = w.segments.len();
+    let has_swing = w.swing.is_some();
     let mut remove: Option<usize> = None;
     for (i, s) in w.segments.iter_mut().enumerate() {
         egui::CollapsingHeader::new(format!("Segment {}", i + 1))
@@ -1317,6 +1321,9 @@ fn wing_editor(
                 edited |= row(ui, "Sweep at", &mut s.sweep_loc, 100.0, "%c", 0.0, 1.0);
                 edited |= row(ui, "Dihedral", &mut s.dihedral_deg, 1.0, "deg", -80.0, 80.0);
                 edited |= row(ui, "Tip twist", &mut s.twist_deg, 1.0, "deg", -20.0, 20.0);
+                if i + 1 < n && !has_swing {
+                    edited |= row(ui, "Blend to next", &mut s.blend, 100.0, "%", 0.0, 1.0);
+                }
                 let mut tc = s.tc.unwrap_or(w_tc_hint());
                 if w.airfoil.is_none()
                     && (s.tc.is_some() || ui.small_button("Set tip thickness").clicked())

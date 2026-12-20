@@ -202,6 +202,7 @@ fn surface(s: &ImportedSurface, af: &mut Airframe, notes: &mut Vec<String>, assu
         .collect();
     af.surfaces.push(Surface {
         controls: Vec::new(),
+        fillet_m: 0.0,
         yaw_deg: 0.0,
         profiles: Vec::new(),
         name: s.name.clone(),

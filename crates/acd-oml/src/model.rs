@@ -129,6 +129,9 @@ pub struct Surface {
     /// Hinged control surfaces (drawn in the 3D view; the wing mesh itself stays whole).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub controls: Vec<Control>,
+    /// Wing-body fillet radius (m); lowers the interference factor of a low wing (Raymer 12.x).
+    #[serde(default)]
+    pub fillet_m: f64,
 }
 
 impl Surface {
