@@ -1,0 +1,1 @@
+Configuration builder: **Blend to next** rounds the joint between wing panels (winglets, strakes) and **Body fillet** lowers the wing-body interference factor of a low wing in the drag buildup (Raymer 12 and 7.11). Both reach the analysis, the decks and the exports.
