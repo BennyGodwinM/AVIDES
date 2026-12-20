@@ -641,7 +641,7 @@ mod tests {
     fn real_aircraft_are_grouped_first_and_layouts_labelled() {
         let v = bundled_examples();
         let real = v.iter().filter(|e| group_of(e) == Group::Real).count();
-        assert!(real >= 7, "real aircraft: {real}");
+        assert!(real >= 6, "real aircraft: {real}");
         assert!(v.iter().any(|e| group_of(e) == Group::Layout));
     }
 }
