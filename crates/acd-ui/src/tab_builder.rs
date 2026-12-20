@@ -31,6 +31,8 @@ struct Built {
 
 #[derive(Clone, Copy)]
 struct Derivs {
+    cl0: Option<f64>,
+    cm0: Option<f64>,
     cl_alpha: f64,
     cm_alpha: f64,
     cn_beta: Option<f64>,
@@ -200,6 +202,7 @@ impl State {
         };
         let x_cg = sum.x_ac_ref - 0.25 * sum.mac_ref + self.cg_frac * sum.mac_ref;
         let derivs = config::derivatives(&af, x_cg);
+        let zero = config::zero_alpha(&af, x_cg);
         let sweep_rows = if cfg.sweep_states() > 1 {
             config::sweep_table(cfg, x_cg, self.mach, self.alt_m)
         } else {
@@ -215,6 +218,8 @@ impl State {
             cd0_parts,
             spec,
             derivs: derivs.map(|d| Derivs {
+                cl0: zero.map(|z| z.0),
+                cm0: zero.map(|z| z.1),
                 cl_alpha: d.0,
                 cm_alpha: d.1,
                 cn_beta: d.2,
@@ -1802,6 +1807,12 @@ fn analysis(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx, out: &mut Output) -> b
             rows.push(("Parasite drag CD0", format!("{cd0:.4}"), None));
         }
         if let Some(d) = b.derivs {
+            if let Some(v) = d.cl0 {
+                rows.push(("CL at alpha 0", format!("{v:.3}"), None));
+            }
+            if let Some(v) = d.cm0 {
+                rows.push(("Cm at alpha 0", format!("{v:.3}"), None));
+            }
             rows.push(("CL alpha", format!("{:.2} /rad", d.cl_alpha), None));
             rows.push(("Cm alpha", format!("{:.2} /rad", d.cm_alpha), None));
             if let Some(v) = d.cn_beta {

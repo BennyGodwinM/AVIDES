@@ -2655,7 +2655,7 @@ pub const TOPICS: &[Topic] = &[
         title: "Control surfaces",
         summary: "Hinged trailing-edge ailerons, flaps, elevators, rudders and elevons on a wing.",
         effect: "Each control has a span range (percent of the semi-span from the root), a chord fraction behind the hinge line and a deflection (trailing edge down positive). It is drawn on the wing in the 3D view, turned about its hinge; an aileron moves the two halves in opposite senses. The Control surfaces card in the Analysis tab gives its area, the thin-airfoil flap effectiveness tau and an effect per radian: roll power Cl for an aileron, the lift increment for a flap, pitch power Cm for an elevator on the horizontal tail and yaw power Cn for a rudder on the fin.",
-        pitfalls: "The wing mesh itself stays whole, so STL and STEP exports and the lattice solver do not see the gaps or the deflection. Estimates use thin-airfoil theory, Helmbold lift slopes and an assumed tail efficiency of 0.9; viscous loss, flap gap and hinge moments are not included. Leading-edge devices are not modelled.",
+        pitfalls: "The wing mesh itself stays whole, so STL and STEP exports do not see the gaps or the deflection. Flaps, elevators and elevons with a deflection do enter the lattice analysis (CL and Cm at alpha 0); ailerons and rudders do not. Estimates use thin-airfoil theory, Helmbold lift slopes and an assumed tail efficiency of 0.9; viscous loss, flap gap and hinge moments are not included. Leading-edge devices are not modelled.",
         related: &["builder.segments", "builder.properties"],
         ..E
     },

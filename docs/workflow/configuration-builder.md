@@ -93,8 +93,10 @@ section's thickness and camber (which the wetted-area and volume analysis uses) 
 stored as `airfoil = { name = "...", coords = "<the .dat text>" }` (or just `name`, for a designation).
 
 Limits: the designation field knows 4- and 5-digit sections only (6-series and others come from a file); CPACS export
-and the report's section plot still draw the NACA 4-digit shape; the vortex-lattice sees camber and thickness, not the
-outline.
+and the report's section plot still draw the NACA 4-digit shape; the vortex-lattice panels are flat, so camber enters as the section's zero-lift angle (thin-airfoil theory on the
+camber line, an effective incidence of `-alpha_L0`), which gives the right CL at zero angle of attack and the lift
+distribution; the pitching moment about the quarter chord is approximate. Thickness is not seen. The Analysis tab shows
+**CL at alpha 0** and **Cm at alpha 0** from this.
 
 ## Control surfaces
 
@@ -109,8 +111,10 @@ The **Control surfaces** card in the Analysis tab gives each control's area, the
 `Cl` for an aileron (Nelson's strip integral with the Helmbold lift slope), the lift increment for a flap, pitch power
 `Cm` for an elevator on the horizontal tail (tail volume coefficient, tail efficiency 0.9) and yaw power `Cn` for a
 rudder on the fin. These are first estimates: no viscous loss, flap gap or hinge moments, and leading-edge devices are
-not modelled. The wing mesh itself stays whole, so STL and STEP exports and the vortex-lattice solver do not see the
-gaps or the deflection yet.
+not modelled. The wing mesh itself stays whole, so STL and STEP exports do not see the
+gaps or the deflection. Flaps, elevators and elevons with a deflection enter the vortex-lattice as an effective
+incidence step of `tau * deflection` over their span range (so **CL at alpha 0** and **Cm at alpha 0** move with them);
+ailerons and rudders are antisymmetric and the symmetric lattice leaves them out with a note.
 
 ## Examples and the command line
 

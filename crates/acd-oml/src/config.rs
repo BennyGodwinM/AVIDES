@@ -1523,10 +1523,11 @@ pub fn vlm_surfaces(af: &Airframe) -> (Vec<acd_vlm::Surface>, Vec<String>) {
             skipped.push(format!("{} (vertical surface off the centre line)", s.name));
             continue;
         }
-        let secs: Vec<acd_vlm::Section> = s
+        let mut secs: Vec<acd_vlm::Section> = s
             .sections
             .iter()
-            .map(|q| {
+            .enumerate()
+            .map(|(i, q)| {
                 let (y, z) = if s.vertical {
                     (q.y, s.root_le[2])
                 } else {
@@ -1538,10 +1539,34 @@ pub fn vlm_surfaces(af: &Airframe) -> (Vec<acd_vlm::Surface>, Vec<String>) {
                     y,
                     z,
                     chord: q.chord,
-                    twist_deg: q.twist + s.incidence_deg,
+                    // The panels are flat: camber enters as the zero-lift angle (an effective
+                    // incidence of -alpha_L0), which keeps CL0 and the lift distribution.
+                    twist_deg: q.twist + s.incidence_deg - s.alpha_l0_deg(i),
                 }
             })
             .collect();
+        if !s.vertical {
+            let semi = s.semi_span();
+            for k in &s.controls {
+                let symmetric = matches!(
+                    k.kind,
+                    crate::model::ControlKind::Flap
+                        | crate::model::ControlKind::Elevator
+                        | crate::model::ControlKind::Elevon
+                );
+                if k.deflection_deg == 0.0 || !symmetric {
+                    if k.deflection_deg != 0.0 {
+                        skipped.push(format!(
+                            "{} on {} (antisymmetric or yaw control, not in the lattice)",
+                            k.name, s.name
+                        ));
+                    }
+                    continue;
+                }
+                let d = flap_effectiveness(k.chord_frac) * k.deflection_deg;
+                step_twist(&mut secs, s, semi * k.y0, semi * k.y1, d);
+            }
+        }
         out.push(acd_vlm::Surface {
             name: s.name.clone(),
             sections: secs,
@@ -1552,6 +1577,71 @@ pub fn vlm_surfaces(af: &Airframe) -> (Vec<acd_vlm::Surface>, Vec<String>) {
         });
     }
     (out, skipped)
+}
+
+/// Add `d` degrees of incidence to the span range `[y0, y1]` (offsets along the section axis, as
+/// `Surface::sections[].y`) of a lattice surface: sections are inserted at the edges so the step
+/// stays sharp, with the geometry interpolated linearly.
+fn step_twist(secs: &mut Vec<acd_vlm::Section>, s: &Surface, y0: f64, y1: f64, d: f64) {
+    let semi = s.semi_span().max(1e-9);
+    let eps = 1e-3 * semi;
+    let mut cuts = vec![y0 - eps, y0, y1, y1 + eps];
+    cuts.retain(|y| *y > 1e-9 && *y <= semi + 1e-9);
+    let ys: Vec<f64> = s.sections.iter().map(|q| q.y).collect();
+    let mut all: Vec<(f64, acd_vlm::Section)> =
+        ys.iter().copied().zip(secs.iter().copied()).collect();
+    for y in cuts {
+        if all.iter().any(|(a, _)| (a - y).abs() < 1e-9) {
+            continue;
+        }
+        let k = all.iter().position(|(a, _)| *a > y).unwrap_or(0);
+        if k == 0 {
+            continue;
+        }
+        let (ya, a) = all[k - 1];
+        let (yb, b) = all[k];
+        let t = (y - ya) / (yb - ya).max(1e-12);
+        let l = |u: f64, v: f64| u + (v - u) * t;
+        all.insert(
+            k,
+            (
+                y,
+                acd_vlm::Section {
+                    xle: l(a.xle, b.xle),
+                    y: l(a.y, b.y),
+                    z: l(a.z, b.z),
+                    chord: l(a.chord, b.chord),
+                    twist_deg: l(a.twist_deg, b.twist_deg),
+                },
+            ),
+        );
+    }
+    for (y, sec) in all.iter_mut() {
+        if *y >= y0 - 1e-9 && *y <= y1 + 1e-9 {
+            sec.twist_deg += d;
+        }
+    }
+    *secs = all.into_iter().map(|(_, q)| q).collect();
+}
+
+/// Lift and pitching-moment coefficients at zero angle of attack about `x_cg` from the lattice
+/// (camber and control deflections included), plus the fuselage's pitching moment is not added:
+/// it vanishes at zero angle of attack in the slender-body estimate.
+pub fn zero_alpha(af: &Airframe, x_cg: f64) -> Option<(f64, f64)> {
+    let sum = Summary::of(af);
+    if sum.s_ref <= 0.0 {
+        return None;
+    }
+    let (surfs, _) = vlm_surfaces(af);
+    let cond = acd_vlm::Condition {
+        alpha_deg: 0.0,
+        sref: sum.s_ref,
+        cref: sum.mac_ref,
+        bref: sum.b_ref,
+        xref: [x_cg, 0.0, 0.0],
+    };
+    let r = acd_vlm::solve(&surfs, &cond).ok()?;
+    Some((r.cl, r.cm))
 }
 
 /// Fuselage pitching-moment slope `Cm_alpha` (per radian, positive is destabilizing) from Munk's
@@ -2349,6 +2439,83 @@ mod tests {
         cfg.remove_component(w);
         let after = cfg.world_of(cfg.components.last().unwrap()).unwrap();
         assert!((before.0[0] - after.0[0]).abs() < 1e-9 && (before.1 - after.1).abs() < 1e-9);
+    }
+
+    #[test]
+    fn camber_and_flap_deflection_reach_the_lattice() {
+        let mut cfg = starter();
+        let i = cfg
+            .components
+            .iter()
+            .position(|c| matches!(&c.spec, Spec::Wing(w) if w.role == SurfaceRole::Wing))
+            .unwrap();
+        let x_cg = 5.0;
+        let base = {
+            let Spec::Wing(w) = &mut cfg.components[i].spec else {
+                unreachable!()
+            };
+            w.airfoil = Some(AirfoilSpec {
+                name: "0012".into(),
+                coords: None,
+            });
+            zero_alpha(&cfg.to_airframe(), x_cg).unwrap()
+        };
+        assert!(base.0.abs() < 0.01, "symmetric wing: CL0 {}", base.0);
+        // Camber raises CL0 and makes the moment more nose-down.
+        if let Spec::Wing(w) = &mut cfg.components[i].spec {
+            w.airfoil = Some(AirfoilSpec {
+                name: "4412".into(),
+                coords: None,
+            });
+        }
+        let cam = zero_alpha(&cfg.to_airframe(), x_cg).unwrap();
+        assert!(cam.0 > base.0 + 0.2, "CL0 {} -> {}", base.0, cam.0);
+        // A flap over part of the span adds lift, less than a full-span twist of the same size.
+        if let Spec::Wing(w) = &mut cfg.components[i].spec {
+            w.airfoil = Some(AirfoilSpec {
+                name: "0012".into(),
+                coords: None,
+            });
+            w.controls = vec![crate::model::Control {
+                name: "Flap".into(),
+                kind: crate::model::ControlKind::Flap,
+                y0: 0.1,
+                y1: 0.6,
+                chord_frac: 0.25,
+                deflection_deg: 20.0,
+            }];
+        }
+        let flap = zero_alpha(&cfg.to_airframe(), x_cg).unwrap();
+        assert!(flap.0 > 0.1 && flap.0 < 0.8, "flap CL0 {}", flap.0);
+        // Ailerons are antisymmetric: they leave the symmetric lift alone and are reported.
+        if let Spec::Wing(w) = &mut cfg.components[i].spec {
+            w.controls[0].kind = crate::model::ControlKind::Aileron;
+        }
+        let af = cfg.to_airframe();
+        assert!(zero_alpha(&af, x_cg).unwrap().0.abs() < 0.01);
+        assert!(vlm_surfaces(&af)
+            .1
+            .iter()
+            .any(|t| t.contains("antisymmetric")));
+    }
+
+    #[test]
+    fn thin_airfoil_zero_lift_angle_matches_the_naca_camber_line() {
+        let p = crate::airfoil::Profile::naca("4412").unwrap();
+        let a = crate::airfoil::alpha_l0_naca(0.04, 0.4);
+        assert!(
+            (p.alpha_l0() - a).abs() < 0.0015,
+            "{} vs {}",
+            p.alpha_l0(),
+            a
+        );
+        assert!(
+            crate::airfoil::Profile::naca("0012")
+                .unwrap()
+                .alpha_l0()
+                .abs()
+                < 6e-4
+        );
     }
 
     #[test]
