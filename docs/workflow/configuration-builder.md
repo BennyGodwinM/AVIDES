@@ -82,6 +82,22 @@ Limits: the designation field knows 4- and 5-digit sections only (6-series and o
 and the report's section plot still draw the NACA 4-digit shape; the vortex-lattice sees camber and thickness, not the
 outline.
 
+## Control surfaces
+
+Under a wing's segments, **Add aileron / flap / elevon** (on a horizontal tail **Add elevator**, on a fin **Add rudder**)
+puts a hinged trailing-edge control on it. Each control has a span range (percent of the semi-span from the root), a
+chord fraction behind the hinge line and a deflection (trailing edge down positive). It is drawn on the wing in the
+3D view, turned about its hinge; an aileron moves the two halves in opposite senses. In the file it is a
+`[[configuration.components.controls]]` entry with `kind`, `y0`, `y1`, `chord_frac` and `deflection_deg`.
+
+The **Control surfaces** card in the Analysis tab gives each control's area, the thin-airfoil flap effectiveness `tau`
+(Glauert: `1 - (theta - sin theta)/pi`, `theta = acos(2 cf - 1)`) and its effect per radian of deflection: roll power
+`Cl` for an aileron (Nelson's strip integral with the Helmbold lift slope), the lift increment for a flap, pitch power
+`Cm` for an elevator on the horizontal tail (tail volume coefficient, tail efficiency 0.9) and yaw power `Cn` for a
+rudder on the fin. These are first estimates: no viscous loss, flap gap or hinge moments, and leading-edge devices are
+not modelled. The wing mesh itself stays whole, so STL and STEP exports and the vortex-lattice solver do not see the
+gaps or the deflection yet.
+
 ## Examples and the command line
 
 Every project in `examples/` ships with a `[configuration]` seeded from its automatic layout, so the

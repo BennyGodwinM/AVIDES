@@ -133,6 +133,10 @@ pub struct WingSpec {
     pub airfoil: Option<AirfoilSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub airfoil_tip: Option<AirfoilSpec>,
+    /// Hinged trailing-edge controls: span range (fractions of the semi-span), chord fraction and
+    /// deflection. They are drawn and analysed; the wing planform itself stays whole.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub controls: Vec<Control>,
 }
 
 /// An airfoil chosen by name or by coordinates.
@@ -181,6 +185,7 @@ impl WingSpec {
             segments: vec![seg],
             airfoil: None,
             airfoil_tip: None,
+            controls: Vec::new(),
         }
     }
     /// A single vertical fin (not mirrored) from height, root and tip chord and leading-edge sweep.
@@ -200,6 +205,7 @@ impl WingSpec {
             segments: vec![seg],
             airfoil: None,
             airfoil_tip: None,
+            controls: Vec::new(),
         }
     }
     /// Total semi-span (m): the sum of the segments.
@@ -550,6 +556,25 @@ impl Configuration {
                             );
                         }
                     }
+                    for k in &w.controls {
+                        if !(0.0..=1.0).contains(&k.y0)
+                            || !(0.0..=1.0).contains(&k.y1)
+                            || k.y1 <= k.y0
+                        {
+                            err(
+                                &c.name,
+                                format!("{}: span range must run from 0 to 1 of the semi-span, inboard to outboard", k.name),
+                                false,
+                            );
+                        }
+                        if !(0.05..=0.6).contains(&k.chord_frac) {
+                            err(
+                                &c.name,
+                                format!("{}: chord fraction should be 0.05 to 0.6", k.name),
+                                false,
+                            );
+                        }
+                    }
                     if !(0.02..=0.6).contains(&w.tc) {
                         err(
                             &c.name,
@@ -721,6 +746,7 @@ impl Configuration {
             }
         }
         Surface {
+            controls: w.controls.clone(),
             profiles,
             name: c.name.clone(),
             role: w.role,
@@ -889,6 +915,7 @@ impl Configuration {
                     root_twist_deg: r.twist,
                     swing: None,
                     segments: segs,
+                    controls: s.controls.clone(),
                     airfoil: s.profiles.first().map(|p| AirfoilSpec {
                         name: p.name.clone(),
                         coords: Some(p.to_dat()),
@@ -1051,6 +1078,109 @@ pub struct Summary {
     pub extents: (f64, f64, f64),
     pub tail: Option<TailVolumes>,
     pub notes: Vec<String>,
+}
+
+/// One hinged control surface and what it does, estimated from its geometry.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ControlRow {
+    pub surface: String,
+    pub name: String,
+    pub kind: ControlKind,
+    /// Area of the control (both halves of a symmetric surface), m2.
+    pub area: f64,
+    pub chord_frac: f64,
+    pub span_frac: f64,
+    /// Thin-airfoil flap effectiveness `tau`.
+    pub tau: f64,
+    /// The effect and its name, per radian of deflection (None where the layout lacks the data).
+    pub effect: Option<(&'static str, f64)>,
+}
+
+/// Thin-airfoil effectiveness of a plain flap that is a fraction `cf` of the chord
+/// (Glauert): `tau = 1 - (theta - sin theta) / pi`, `theta = acos(2 cf - 1)`.
+pub fn flap_effectiveness(cf: f64) -> f64 {
+    let th = (2.0 * cf.clamp(0.0, 1.0) - 1.0).acos();
+    1.0 - (th - th.sin()) / std::f64::consts::PI
+}
+
+/// Lift-curve slope per radian of an unswept finite wing of aspect ratio `ar` (Helmbold).
+fn helmbold(ar: f64) -> f64 {
+    2.0 * std::f64::consts::PI * ar / (2.0 + (4.0 + ar * ar).sqrt())
+}
+
+/// Area and first moment `c y dy` of the strip of `s` between the span fractions (one half).
+fn strip(s: &Surface, y0: f64, y1: f64) -> (f64, f64) {
+    let semi = s.semi_span();
+    let (a, b) = (y0.clamp(0.0, 1.0) * semi, y1.clamp(0.0, 1.0) * semi);
+    let n = 40;
+    let (mut area, mut mom) = (0.0, 0.0);
+    for i in 0..n {
+        let y = a + (i as f64 + 0.5) / n as f64 * (b - a);
+        let c = s.chord_at(y);
+        area += c * (b - a) / n as f64;
+        mom += c * y * (b - a) / n as f64;
+    }
+    (area, mom)
+}
+
+/// Control effectiveness of every hinged control on the airframe (see [`ControlRow`]): aileron roll
+/// power `Cl_da`, elevator pitch power `Cm_de`, rudder yaw power `Cn_dr` and the flap lift
+/// increment, all per radian. Thin-airfoil `tau` and Helmbold lift slopes, so use them as first
+/// estimates: no viscous loss, flap-gap or hinge-moment effects, and `eta` is taken as 0.9.
+pub fn control_rows(af: &Airframe) -> Vec<ControlRow> {
+    let sum = Summary::of(af);
+    let eta = 0.9;
+    let mut out = Vec::new();
+    for s in &af.surfaces {
+        for c in &s.controls {
+            let (a, mom) = strip(s, c.y0, c.y1);
+            let sides = if s.symmetric { 2.0 } else { 1.0 };
+            let area = sides * a * c.chord_frac;
+            let tau = flap_effectiveness(c.chord_frac);
+            let cla = helmbold(s.aspect_ratio().max(0.2));
+            let effect = match c.kind {
+                ControlKind::Aileron if sum.s_ref > 0.0 && sum.b_ref > 0.0 && s.symmetric => {
+                    Some((
+                        "Cl per rad (roll)",
+                        2.0 * cla * tau * mom / (sum.s_ref * sum.b_ref),
+                    ))
+                }
+                ControlKind::Flap if sum.s_ref > 0.0 => {
+                    Some(("dCL per rad", cla * tau * sides * a / sum.s_ref))
+                }
+                ControlKind::Elevator | ControlKind::Elevon
+                    if s.role == SurfaceRole::HorizontalTail =>
+                {
+                    sum.tail.as_ref().map(|t| {
+                        (
+                            "Cm per rad (pitch)",
+                            -cla * tau * eta * t.horizontal * (c.y1 - c.y0),
+                        )
+                    })
+                }
+                ControlKind::Rudder if s.role == SurfaceRole::VerticalTail => {
+                    sum.tail.as_ref().map(|t| {
+                        (
+                            "Cn per rad (yaw)",
+                            -cla * tau * eta * t.vertical * (c.y1 - c.y0),
+                        )
+                    })
+                }
+                _ => None,
+            };
+            out.push(ControlRow {
+                surface: s.name.clone(),
+                name: c.name.clone(),
+                kind: c.kind,
+                area,
+                chord_frac: c.chord_frac,
+                span_frac: c.y1 - c.y0,
+                tau,
+                effect,
+            });
+        }
+    }
+    out
 }
 
 /// Swing the sections outboard of section `pivot` rigidly by `delta_deg` (aft positive) about the
@@ -2437,6 +2567,83 @@ twist_deg = -2.0
             .iter()
             .any(|i| !i.error && i.text.contains("airfoil")));
         let _ = cfg.to_airframe();
+    }
+
+    #[test]
+    fn control_surfaces_are_drawn_and_estimated() {
+        assert!((flap_effectiveness(0.25) - 0.61).abs() < 0.02);
+        assert!(
+            (flap_effectiveness(1.0) - 1.0).abs() < 1e-9 && flap_effectiveness(0.0).abs() < 1e-9
+        );
+        let mut cfg = starter();
+        for c in cfg.components.iter_mut() {
+            if let Spec::Wing(w) = &mut c.spec {
+                let (kind, name, y0, y1, cf) = match w.role {
+                    SurfaceRole::Wing => (ControlKind::Aileron, "Aileron", 0.6, 0.95, 0.25),
+                    SurfaceRole::HorizontalTail => {
+                        (ControlKind::Elevator, "Elevator", 0.05, 0.95, 0.3)
+                    }
+                    SurfaceRole::VerticalTail => (ControlKind::Rudder, "Rudder", 0.05, 0.95, 0.3),
+                    _ => continue,
+                };
+                w.controls.push(Control {
+                    name: name.into(),
+                    kind,
+                    y0,
+                    y1,
+                    chord_frac: cf,
+                    deflection_deg: 15.0,
+                });
+            }
+        }
+        assert!(
+            cfg.validate().iter().all(|i| !i.error),
+            "{:?}",
+            cfg.validate()
+        );
+        let af = cfg.to_airframe();
+        let rows = control_rows(&af);
+        assert_eq!(rows.len(), 3, "{rows:?}");
+        let get = |k: ControlKind| rows.iter().find(|r| r.kind == k).unwrap();
+        let roll = get(ControlKind::Aileron).effect.unwrap().1;
+        let pitch = get(ControlKind::Elevator).effect.unwrap().1;
+        let yaw = get(ControlKind::Rudder).effect.unwrap().1;
+        assert!((0.05..0.5).contains(&roll), "Cl_da {roll}");
+        assert!((-3.0..-0.2).contains(&pitch), "Cm_de {pitch}");
+        assert!((-0.6..-0.02).contains(&yaw), "Cn_dr {yaw}");
+        assert!(get(ControlKind::Aileron).area > 0.1);
+        // Drawn: a part per half, and a deflected aileron differs between the halves.
+        let parts = crate::mesh::control_parts(&af);
+        assert!(parts.len() >= 4);
+        assert!(parts
+            .iter()
+            .all(|p| p.kind == crate::mesh::PartKind::Control
+                && p.mesh.v.iter().all(|v| v.iter().all(|c| c.is_finite()))));
+        let ail: Vec<_> = parts
+            .iter()
+            .filter(|p| p.name.starts_with("Wing"))
+            .collect();
+        assert_eq!(ail.len(), 2);
+        let zmin = |m: &crate::mesh::Mesh| m.v.iter().map(|v| v[2]).fold(f64::MAX, f64::min);
+        assert!(
+            (zmin(&ail[0].mesh) - zmin(&ail[1].mesh)).abs() > 0.02,
+            "opposite sense"
+        );
+        // Round trip, and the airframe seeds back with its controls.
+        let again: Configuration = cfg.to_value().unwrap().try_into().unwrap();
+        assert_eq!(again, cfg);
+        assert_eq!(
+            Configuration::from_airframe(&af).to_airframe().surfaces[0]
+                .controls
+                .len()
+                + Configuration::from_airframe(&af).to_airframe().surfaces[1]
+                    .controls
+                    .len()
+                + Configuration::from_airframe(&af).to_airframe().surfaces[2]
+                    .controls
+                    .len(),
+            3
+        );
     }
 
     /// `cargo test -p acd-oml --lib print_swing_starter -- --ignored --nocapture`: the swing-wing

@@ -69,6 +69,7 @@ fn base_color(kind: PartKind, pal: &theme::Pal) -> Color32 {
         PartKind::Body => pal.dim,
         PartKind::Rotor => theme::series_color(2),
         PartKind::Gear => pal.border,
+        PartKind::Control => theme::series_color(3),
     }
 }
 
@@ -186,12 +187,22 @@ pub fn show(
     let mut tris: Vec<Tri> = Vec::new();
     for (pi, part) in parts.iter().enumerate() {
         let sel = selected == Some(base_name(&part.name));
-        let base = if sel {
+        let base = if sel && part.kind != PartKind::Control {
             pal.warn
         } else {
             base_color(part.kind, &pal)
         };
         let pts: Vec<(Pos2, f32)> = part.mesh.v.iter().map(|q| proj(*q)).collect();
+        // A control surface is a thin shell on the wing: draw only its viewer-facing side so the
+        // far side does not show through between the triangles of the near side.
+        let cen = if part.kind == PartKind::Control && !part.mesh.v.is_empty() {
+            let n = part.mesh.v.len() as f64;
+            part.mesh.v.iter().fold([0.0; 3], |a, q| {
+                [a[0] + q[0] / n, a[1] + q[1] / n, a[2] + q[2] / n]
+            })
+        } else {
+            [0.0; 3]
+        };
         for t in &part.mesh.t {
             let (a, b, cc) = (
                 part.mesh.v[t[0] as usize],
@@ -207,13 +218,31 @@ pub fn show(
                 n[2] * cp + yr * sp,
                 -(yr * cp - n[2] * sp),
             ];
+            if part.kind == PartKind::Control {
+                let mid = [
+                    (a[0] + b[0] + cc[0]) / 3.0 - cen[0],
+                    (a[1] + b[1] + cc[1]) / 3.0 - cen[1],
+                    (a[2] + b[2] + cc[2]) / 3.0 - cen[2],
+                ];
+                let out = n[0] as f64 * mid[0] + n[1] as f64 * mid[1] + n[2] as f64 * mid[2];
+                let away = if out >= 0.0 { nv[2] } else { -nv[2] };
+                if away > 0.0 {
+                    continue;
+                }
+            }
             let k = (0.35 + 0.65 * (nv[0] * light[0] + nv[1] * light[1] + nv[2] * light[2]).abs())
                 .clamp(0.2, 1.1);
             let (pa, da) = pts[t[0] as usize];
             let (pb, db) = pts[t[1] as usize];
             let (pc, dc) = pts[t[2] as usize];
+            // Control surfaces sit on the wing skin: draw them just in front of it.
+            let bias = if part.kind == PartKind::Control {
+                0.03 * diag
+            } else {
+                0.0
+            };
             tris.push(Tri {
-                depth: (da + db + dc) / 3.0,
+                depth: (da + db + dc) / 3.0 - bias,
                 p: [pa, pb, pc],
                 color: shade(base, k),
                 part: pi,
@@ -327,6 +356,7 @@ fn build_parts(af: &Airframe) -> Vec<Part> {
             mesh: tire_mesh(g.wheel, g.tire_diameter, g.tire_width * g.wheels as f64, 20),
         });
     }
+    out.extend(acd_oml::mesh::control_parts(af));
     let _ = airframe_parts;
     out
 }
