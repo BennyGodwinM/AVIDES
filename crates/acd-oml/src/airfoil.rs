@@ -50,6 +50,11 @@ pub fn cl_at_zero_alpha(m: f64, p: f64) -> f64 {
     -2.0 * PI * alpha_l0
 }
 
+/// Zero-lift angle of attack (rad) of the NACA 4-digit camber line `m`, `p`.
+pub fn alpha_l0_naca(m: f64, p: f64) -> f64 {
+    -cl_at_zero_alpha(m, p) / (2.0 * PI)
+}
+
 /// Camber fraction giving `cl_design` at zero angle of attack, camber at 40 % chord, limited to 6 %.
 pub fn camber_for_cl(cl_design: f64) -> (f64, f64) {
     let p = 0.4;
@@ -184,6 +189,23 @@ impl Profile {
             }
         }
         best
+    }
+
+    /// Zero-lift angle of attack (rad, negative for positive camber) from thin-airfoil theory,
+    /// `alpha_L0 = -(1/pi) integral dz/dx (cos(theta) - 1) dtheta`, on the camber line
+    /// `(yu + yl) / 2`.
+    pub fn alpha_l0(&self) -> f64 {
+        let xs = profile_xs();
+        let n = xs.len();
+        let zc: Vec<f64> = (0..n).map(|i| 0.5 * (self.yu[i] + self.yl[i])).collect();
+        let mut a = 0.0;
+        for i in 0..n - 1 {
+            let dx = (xs[i + 1] - xs[i]).max(1e-12);
+            let slope = (zc[i + 1] - zc[i]) / dx;
+            let th = std::f64::consts::PI * (i as f64 + 0.5) / (n - 1) as f64;
+            a += slope * (th.cos() - 1.0) * std::f64::consts::PI / (n - 1) as f64;
+        }
+        -a / std::f64::consts::PI
     }
 
     /// Point-by-point blend: `f = 0` is `a`, `f = 1` is `b`.

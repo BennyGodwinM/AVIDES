@@ -158,6 +158,17 @@ impl Surface {
     }
 
     /// Semi-span (m) measured along the span coordinate.
+    /// Zero-lift angle of attack (deg, negative for positive camber) of section `i`.
+    pub fn alpha_l0_deg(&self, i: usize) -> f64 {
+        let a = if self.profiles.len() == self.sections.len() {
+            self.profiles[i].alpha_l0()
+        } else {
+            let q = &self.sections[i];
+            crate::airfoil::alpha_l0_naca(q.camber, q.camber_pos)
+        };
+        a.to_degrees()
+    }
+
     pub fn semi_span(&self) -> f64 {
         self.sections.last().map(|s| s.y).unwrap_or(0.0)
     }
