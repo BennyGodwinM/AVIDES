@@ -126,6 +126,18 @@ gaps or the deflection. Flaps, elevators and elevons with a deflection enter the
 incidence step of `tau * deflection` over their span range (so **CL at alpha 0** and **Cm at alpha 0** move with them);
 ailerons and rudders are antisymmetric and the symmetric lattice leaves them out with a note.
 
+## Running AVL on the builder geometry
+
+When the project has a `[configuration]`, the AVL tool (Tools tab, or `acd tools run avl project.toml`) no longer builds
+its single-trapezoid wing with sized tails. The deck holds every lifting surface of your airframe with all of its
+stations and their dihedral, sweep and twist, the real airfoil of each station (a NACA code, or a coordinate file written
+next to the deck for library, file and blended sections) and a `CONTROL` for every hinged control surface (stations are
+inserted at its span edges; flaps, elevators and rudders deflect both halves alike, ailerons oppositely). Yawed surfaces
+cannot be expressed in AVL and are left out with a note in the result. The result notes say the deck came from the
+builder. Projects without a configuration keep the old deck. The deck was run with AVL 3.40 here and its lift-curve slope
+agrees with the built-in vortex lattice to a few percent; OpenFOAM and SU2 still run the single wing and are the next
+step.
+
 ## Examples and the command line
 
 Every project in `examples/` ships with a `[configuration]` seeded from its automatic layout, so the

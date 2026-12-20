@@ -480,6 +480,12 @@ impl State {
                 sol,
             )?);
         }
+        if id == ToolId::Avl && ctx.project.configuration.is_some() {
+            m.lattice = Some(acd_oml::export::avl::project_lattice_case(
+                ctx.project,
+                sol,
+            )?);
+        }
         if id == ToolId::Cadquery {
             m.cad = Some(acd_oml::export::cadquery::project_cad_case(
                 ctx.project,

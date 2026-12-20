@@ -22,6 +22,65 @@ use crate::{AircraftModel, ToolConfig, ToolId};
 use std::fmt::Write;
 use std::path::Path;
 
+/// The lifting surfaces of the airframe in aircraft axes, as the AVL deck needs them. Built by
+/// `acd_oml::export::avl`.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize, PartialEq)]
+pub struct LatticeCase {
+    /// Reference wing of the airframe: area (m2), mean aerodynamic chord and span (m), and x of
+    /// the MAC leading edge in aircraft axes. The deck's moment and trim reference use them
+    /// (the sizing numbers of the model belong to the sizing wing).
+    pub s_ref: f64,
+    pub mac: f64,
+    pub span: f64,
+    pub x_mac_le: f64,
+    pub surfaces: Vec<LatticeSurface>,
+    /// Airfoil coordinate files the sections refer to (file name, Selig `.dat` text).
+    pub airfoil_files: Vec<(String, String)>,
+    /// Surfaces left out and why (for the result notes).
+    pub skipped: Vec<String>,
+}
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
+pub struct LatticeSurface {
+    pub name: String,
+    /// Mirrored about y = 0 (AVL `YDUPLICATE`).
+    pub symmetric: bool,
+    pub sections: Vec<LatticeSection>,
+    pub controls: Vec<LatticeControl>,
+}
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
+pub struct LatticeSection {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub chord: f64,
+    /// Incidence of the section, deg (twist plus the surface incidence).
+    pub twist_deg: f64,
+    pub airfoil: LatticeAirfoil,
+}
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
+pub enum LatticeAirfoil {
+    /// NACA 4-digit code (`AVL NACA`).
+    Naca(String),
+    /// A file of [`LatticeCase::airfoil_files`] (`AVL AFILE`).
+    File(String),
+}
+
+/// A hinged control. `y0` and `y1` are positions along the section axis (`LatticeSection::y`
+/// for a wing, `z` for a fin); sections are inserted there.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
+pub struct LatticeControl {
+    pub name: String,
+    pub y0: f64,
+    pub y1: f64,
+    /// Hinge position as a fraction of the chord from the leading edge.
+    pub hinge: f64,
+    /// 1 deflects both halves the same way (flap, elevator), -1 oppositely (aileron).
+    pub sign_dup: f64,
+}
+
 pub struct Avl;
 pub const GEOMETRY: &str = "aircraft.avl";
 pub const STABILITY: &str = "stability.txt";
@@ -39,8 +98,12 @@ impl Tool for Avl {
 
     fn build_deck(&self, m: &AircraftModel, cfg: &ToolConfig) -> Result<Deck, ToolError> {
         let geometry = super::primary_input(m, cfg, || avl_geometry(m))?;
+        let mut files = vec![(GEOMETRY.to_string(), geometry)];
+        if let Some(l) = &m.lattice {
+            files.extend(l.airfoil_files.iter().cloned());
+        }
         Ok(Deck {
-            files: vec![(GEOMETRY.to_string(), geometry)],
+            files,
             steps: vec![Step {
                 label: "avl (stability)".into(),
                 program: Program::Main,
@@ -67,7 +130,7 @@ impl Tool for Avl {
         r.cd = Some(st.cd_induced);
         r.artifacts.push(dir.join(STABILITY));
         let cg = m.cg_stability_x();
-        let sm = (st.x_np - cg) / m.mac;
+        let sm = (st.x_np - cg) / ref_dims(m).1;
         let put = |r: &mut ToolResult, k: &str, v: f64| {
             r.extra.insert(k.to_string(), v);
         };
@@ -90,6 +153,15 @@ impl Tool for Avl {
         if let Some(s) = st.spiral {
             put(&mut r, "spiral_criterion", s);
         }
+        if let Some(l) = &m.lattice {
+            r.notes.push(format!(
+                "AVL deck built from the {} lifting surfaces of the AVIDES airframe (real airfoils and control surfaces)",
+                l.surfaces.len()
+            ));
+            for t in &l.skipped {
+                r.notes.push(format!("not in the AVL deck: {t}"));
+            }
+        }
         r.notes.push(
             "AVL model has wing and tails only (no fuselage): inviscid, so drag is induced drag only"
                 .into(),
@@ -101,7 +173,16 @@ impl Tool for Avl {
 /// Cruise lift coefficient of the model: n W / (q S).
 pub fn cruise_cl(m: &AircraftModel) -> f64 {
     let q = 0.5 * isa_density(m.altitude_m) * m.speed_ms * m.speed_ms;
-    (m.load_factor.max(0.1) * m.weight_n() / (q * m.area)).clamp(0.05, 1.8)
+    (m.load_factor.max(0.1) * m.weight_n() / (q * ref_dims(m).0)).clamp(0.05, 1.8)
+}
+
+/// Reference (area, MAC, span) of the deck: the airframe's reference wing when the model carries
+/// a [`LatticeCase`], else the sizing wing.
+pub fn ref_dims(m: &AircraftModel) -> (f64, f64, f64) {
+    match &m.lattice {
+        Some(l) if l.s_ref > 0.0 => (l.s_ref, l.mac, l.span),
+        _ => (m.area, m.mac, m.span),
+    }
 }
 
 /// Mach number at the model's cruise condition (capped below 0.85, AVL is subcritical).
@@ -130,15 +211,105 @@ fn section(s: &mut String, x: f64, y: f64, z: f64, chord: f64, naca: Option<&str
     }
 }
 
-/// The AVL geometry file: wing, horizontal tail, fin.
+fn avl_name(s: &str) -> String {
+    let n: String = s
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { '_' })
+        .collect();
+    if n.is_empty() {
+        "x".into()
+    } else {
+        n
+    }
+}
+
+/// One lattice surface: stations at every section and at the edges of its controls, with the
+/// real airfoil of each station and the CONTROL lines of the controls that span it.
+fn lattice_surface(s: &mut String, sf: &LatticeSurface) {
+    let vertical = sf
+        .sections
+        .windows(2)
+        .all(|w| (w[1].y - w[0].y).abs() < 1e-9);
+    // Axis position of a section: y for a wing, z for a fin.
+    let ax = |q: &LatticeSection| if vertical { q.z } else { q.y };
+    let mut cuts: Vec<f64> = sf.sections.iter().map(ax).collect();
+    for k in &sf.controls {
+        cuts.push(k.y0);
+        cuts.push(k.y1);
+    }
+    cuts.sort_by(|a, b| a.total_cmp(b));
+    cuts.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+    let _ = writeln!(s, "SURFACE\n{}\n12 1.0 20 -1.5", avl_name(&sf.name));
+    if sf.symmetric && !vertical {
+        let _ = writeln!(s, "YDUPLICATE\n0.0");
+    }
+    for a in cuts {
+        // The section at axis position `a`: interpolated between its neighbours.
+        let k = sf
+            .sections
+            .iter()
+            .position(|q| ax(q) >= a - 1e-9)
+            .unwrap_or(sf.sections.len() - 1);
+        let (lo, hi) = if k == 0 {
+            (&sf.sections[0], &sf.sections[0])
+        } else {
+            (&sf.sections[k - 1], &sf.sections[k])
+        };
+        let t = if (ax(hi) - ax(lo)).abs() < 1e-12 {
+            0.0
+        } else {
+            ((a - ax(lo)) / (ax(hi) - ax(lo))).clamp(0.0, 1.0)
+        };
+        let l = |u: f64, v: f64| u + (v - u) * t;
+        let _ = writeln!(
+            s,
+            "SECTION\n{:.5} {:.5} {:.5} {:.5} {:.4}",
+            l(lo.x, hi.x),
+            l(lo.y, hi.y),
+            l(lo.z, hi.z),
+            l(lo.chord, hi.chord),
+            l(lo.twist_deg, hi.twist_deg)
+        );
+        // The airfoil of the nearer defining section.
+        match if t < 0.5 { &lo.airfoil } else { &hi.airfoil } {
+            LatticeAirfoil::Naca(n) => {
+                let _ = writeln!(s, "NACA\n{n}");
+            }
+            LatticeAirfoil::File(f) => {
+                let _ = writeln!(s, "AFILE\n{f}");
+            }
+        }
+        for c in &sf.controls {
+            if a >= c.y0 - 1e-6 && a <= c.y1 + 1e-6 {
+                let _ = writeln!(
+                    s,
+                    "CONTROL\n{} 1.0 {:.4} 0.0 0.0 0.0 {:.1}",
+                    avl_name(&c.name),
+                    c.hinge,
+                    c.sign_dup
+                );
+            }
+        }
+    }
+}
+
+/// The AVL geometry file: wing, horizontal tail, fin (or, with a [`LatticeCase`], every lifting
+/// surface of the airframe).
 pub fn avl_geometry(m: &AircraftModel) -> String {
     let mut s = String::new();
     let _ = writeln!(s, "{}", m.name);
     let _ = writeln!(s, "{:.5}", mach(m));
     let _ = writeln!(s, "0 0 0.0");
-    let _ = writeln!(s, "{:.5} {:.5} {:.5}", m.area, m.mac, m.span);
+    let (a, c, b) = ref_dims(m);
+    let _ = writeln!(s, "{a:.5} {c:.5} {b:.5}");
     let _ = writeln!(s, "{:.5} 0.0 0.0", m.cg_stability_x());
     let _ = writeln!(s, "0.0");
+    if let Some(l) = &m.lattice {
+        for sf in &l.surfaces {
+            lattice_surface(&mut s, sf);
+        }
+        return s;
+    }
     let half = m.span / 2.0;
     let tan_le = m.sweep_le_deg.to_radians().tan();
     let dz = half * m.dihedral_deg.to_radians().tan();

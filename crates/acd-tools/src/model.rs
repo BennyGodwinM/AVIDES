@@ -77,6 +77,11 @@ pub struct AircraftModel {
     /// (`acd_oml::export::flowunsteady::project_flowu_case`), `None` otherwise.
     #[serde(default)]
     pub flowunsteady: Option<crate::tools::flowunsteady::FlowuCase>,
+    /// The lifting surfaces of the AVIDES airframe (every station, real airfoils, control
+    /// surfaces) for the AVL deck; set by the caller (`acd_oml::export::avl::lattice_case`). The
+    /// deck falls back to the single-trapezoid wing and sized tails when `None`.
+    #[serde(default)]
+    pub lattice: Option<crate::tools::avl::LatticeCase>,
 }
 
 /// What the AVIDES sizing says about the design mission, in SI units.
@@ -206,6 +211,7 @@ impl AircraftModel {
             geometry: None,
             cad: None,
             flowunsteady: None,
+            lattice: None,
         })
     }
 
@@ -300,12 +306,19 @@ impl AircraftModel {
 
     /// x of the wing MAC leading edge (m from the root leading edge).
     pub fn x_mac_le(&self) -> f64 {
+        if let Some(l) = self.lattice.as_ref().filter(|l| l.s_ref > 0.0) {
+            return l.x_mac_le;
+        }
         self.y_mac() * self.sweep_le_deg.to_radians().tan()
     }
 
     /// x of the centre of gravity used for stability (m from the root leading edge).
     pub fn cg_stability_x(&self) -> f64 {
-        self.x_mac_le() + self.cg_frac_mac * self.mac
+        let mac = match &self.lattice {
+            Some(l) if l.s_ref > 0.0 => l.mac,
+            _ => self.mac,
+        };
+        self.x_mac_le() + self.cg_frac_mac * mac
     }
 
     /// Total weight (N).

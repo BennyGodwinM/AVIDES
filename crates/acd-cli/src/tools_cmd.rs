@@ -181,6 +181,11 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
             if id == ToolId::Cadquery {
                 model.cad = Some(acd_oml::export::cadquery::project_cad_case(&p, &sol)?);
             }
+            if id == ToolId::Avl && p.configuration.is_some() {
+                // The configuration builder's surfaces, airfoils and controls instead of the
+                // single trapezoid wing and sized tails.
+                model.lattice = Some(acd_oml::export::avl::project_lattice_case(&p, &sol)?);
+            }
             if id == ToolId::Flowunsteady {
                 let mut case = acd_oml::export::flowunsteady::project_flowu_case(&p, &sol)?;
                 case.transition = settings.inputs.flowunsteady_transition;
