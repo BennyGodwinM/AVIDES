@@ -1,3 +1,4 @@
+# TYPICAL-VALUE DEMO: class-typical numbers (many marked PLACEHOLDER below) that show a feature; not a design of any real aircraft.
 # Same project as examples/class_transport.toml plus the tool tables for the RCAIDE cross-check:
 # `acd tools run rcaide examples/class_transport_rcaide.toml` (needs `pip install RCAIDE_LEADS`,
 # AGPL-3.0, see docs/external-tools/index.md). Takes about six minutes. The wing numbers in

@@ -1,3 +1,4 @@
+# TYPICAL-VALUE DEMO: class-typical numbers (many marked PLACEHOLDER below) that show a feature; not a design of any real aircraft.
 # CLASS: carrier-capable jet trainer, as carrier_trainer.toml, but with the carrier design checks
 # that are wing-loading ceilings switched on as optimizer constraints ([mdo.check_constraints]).
 # The sink-rate capability is tightened to 2.5 m/s (PLACEHOLDER) so the approach sink rate limits the

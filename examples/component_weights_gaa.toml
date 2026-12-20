@@ -1,3 +1,4 @@
+# TYPICAL-VALUE DEMO: class-typical numbers (many marked PLACEHOLDER below) that show a feature; not a design of any real aircraft.
 # Light single-engine GA aircraft with a Tier 2 component weight buildup (Raymer section 15.3.3,
 # Eqs. 15.46 to 15.59). Sizing uses the simple weight model; the buildup is reported alongside and
 # does not feed back. With from_sizing = true the design gross weight (w_dg, w_l) and wing area (sw)

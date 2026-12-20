@@ -1,3 +1,4 @@
+# TYPICAL-VALUE DEMO: class-typical numbers (many marked PLACEHOLDER below) that show a feature; not a design of any real aircraft.
 # CLASS: light aircraft / utility (single-engine piston, 4 seats), as balance_light.toml, with the
 # static margin and tail volume checks of [stability] switched on as optimizer constraints
 # ([mdo.check_constraints], section "stability") while the wing aspect ratio is a design variable.

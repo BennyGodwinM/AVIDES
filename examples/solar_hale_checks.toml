@@ -1,3 +1,4 @@
+# TYPICAL-VALUE DEMO: class-typical numbers (many marked PLACEHOLDER below) that show a feature; not a design of any real aircraft.
 # As solar_hale_uav.toml, but the solar "Cruise CL over 0.9 CLmax" check is an optimizer constraint
 # ([mdo.check_constraints], section "solar"): W/S <= 0.9 CLmax q at the solar cruise point (20 km,
 # 21 m/s, a PLACEHOLDER below the 24 m/s cruise constraint), so it limits the wing loading before
