@@ -249,3 +249,11 @@ The state is saved in the project file as `[draft]` (`class`, `defaults`, `requi
 ## Placeholder warnings
 
 When results depend on placeholder values, the Overview tab shows an orange warning under the project title: an unconventional layout whose factors are partly placeholders (the Layout tab lists the sources), or a payload-range study with a placeholder tank capacity. The same notes appear on the Buildup tab. Replace the placeholders with your own data before relying on the result.
+
+## Unsaved changes
+
+When the open project has edits that are not saved, closing the window, opening another project (the Open dialog, a dropped file, a recent project), starting a new one, loading an example or resetting the example asks first: **Save**, **Discard changes** or **Cancel** (Esc). A project you have not changed closes without asking. The browser build asks through the browser's own prompt when you close or reload the tab. Autosave (Settings > Files and autosave) counts as saving.
+
+## Status line
+
+Messages at the bottom of the window carry a severity that the app states, not one guessed from the wording: results are dim, warnings amber and failures red (hover for the full text).

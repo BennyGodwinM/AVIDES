@@ -62,7 +62,7 @@ keyring = { version = "3", default-features = false, features = ["windows-native
 eframe = { version = "0.33", default-features = false, features = ["default_fonts", "glow"] }
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlCanvasElement", "Storage", "Navigator", "Request", "RequestInit", "RequestMode", "RequestCache", "Response", "Headers", "Location", "Performance", "ReadableStream", "ReadableStreamDefaultReader", "AbortController", "AbortSignal"] }
+web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlCanvasElement", "Storage", "Navigator", "Request", "RequestInit", "RequestMode", "RequestCache", "Response", "Headers", "Location", "Performance", "Event", "EventTarget", "ReadableStream", "ReadableStreamDefaultReader", "AbortController", "AbortSignal"] }
 js-sys = "0.3"
 # Opens and seals encrypted projects in the browser (pure Rust: Argon2id + XChaCha20-Poly1305).
 acd-sync = { path = "../acd-sync" }
