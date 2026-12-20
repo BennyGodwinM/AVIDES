@@ -186,6 +186,10 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
                 // single trapezoid wing and sized tails.
                 model.lattice = Some(acd_oml::export::avl::project_lattice_case(&p, &sol)?);
             }
+            if matches!(id, ToolId::Su2 | ToolId::Openfoam) && p.configuration.is_some() {
+                // The builder's wing sections instead of the NACA 00xx trapezoid.
+                acd_oml::export::cfd::project_builder_wing(&mut model, &p, &sol)?;
+            }
             if id == ToolId::Flowunsteady {
                 let mut case = acd_oml::export::flowunsteady::project_flowu_case(&p, &sol)?;
                 case.transition = settings.inputs.flowunsteady_transition;

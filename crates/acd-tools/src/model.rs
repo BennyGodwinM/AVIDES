@@ -82,6 +82,41 @@ pub struct AircraftModel {
     /// deck falls back to the single-trapezoid wing and sized tails when `None`.
     #[serde(default)]
     pub lattice: Option<crate::tools::avl::LatticeCase>,
+    /// The reference wing's real sections for the Gmsh geometry of SU2 and OpenFOAM (the
+    /// scalar wing fields then describe the same wing); set by the caller
+    /// (`acd_oml::export::cfd::apply_builder_wing`), `None` for the single-trapezoid wing.
+    #[serde(default)]
+    pub wing_loft: Option<WingLoft>,
+}
+
+/// Sections of a half wing from the root (y = 0) to the tip, with the root leading edge at the
+/// origin, for the CFD geometry.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct WingLoft {
+    pub half: Vec<LoftRing>,
+}
+
+/// One section outline: the upper side from the trailing edge to the leading edge, and the
+/// lower side from the leading edge back to the trailing edge (they share both ends).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct LoftRing {
+    pub upper: Vec<[f64; 3]>,
+    pub lower: Vec<[f64; 3]>,
+}
+
+impl WingLoft {
+    /// Half span, largest x and largest |z| of the sections.
+    pub fn bounds(&self) -> (f64, f64, f64) {
+        let (mut y, mut x, mut z) = (0.0f64, 0.0f64, 0.0f64);
+        for r in &self.half {
+            for p in r.upper.iter().chain(&r.lower) {
+                y = y.max(p[1].abs());
+                x = x.max(p[0]);
+                z = z.max(p[2].abs());
+            }
+        }
+        (y, x, z)
+    }
 }
 
 /// What the AVIDES sizing says about the design mission, in SI units.
@@ -212,6 +247,7 @@ impl AircraftModel {
             cad: None,
             flowunsteady: None,
             lattice: None,
+            wing_loft: None,
         })
     }
 
