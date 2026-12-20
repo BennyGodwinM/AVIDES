@@ -272,3 +272,7 @@ The command palette entry **Frame diagnostics (timing)** opens a small window wi
 ## Searching the project from the palette
 
 Type two or more characters in the command palette (Ctrl+K) and, besides tabs and actions, it lists up to five of each: **Parameter** (every symbol, by key, name or unit; choosing one opens the Editor, opens its sections and outlines the matching row for a few seconds), **Help topic**, **Recent project** and **Requirement** (opens the Requirements tab). Each hit is labelled with its kind. **Back** and **Forward** are also palette entries. Navigation history holds tabs only.
+
+## Exporting a plot
+
+The Constraint diagram and the Pareto front have an **Export** row under the plot. **PNG** saves the plot as it looks on screen, axes included, and **CSV** saves the plotted numbers in the display units (the diagram: W/S, one column per requirement, and the envelope of the first method; the Pareto plot: the two objectives of every front point). On Windows and macOS and in the browser a save dialog or download opens; on other desktops the file is written to the folder the app was started from. The status line says where it went.

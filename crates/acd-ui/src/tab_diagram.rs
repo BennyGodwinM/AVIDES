@@ -179,6 +179,31 @@ pub fn diagram(
                 }
             })
     });
+    if let Some((_, s)) = results.first() {
+        crate::plotshell::bar(ui, "constraint-diagram", plot_resp.response.rect, || {
+            let mut out = crate::plotshell::csv_row(
+                &std::iter::once(format!("W/S ({unit})"))
+                    .chain(s.constraint_names.iter().cloned())
+                    .chain(std::iter::once(format!("envelope ({})", s.axis_label)))
+                    .collect::<Vec<_>>(),
+            );
+            for c in &s.curve {
+                let mut row = vec![format!("{}", c.ws * k)];
+                for i in 0..s.constraint_names.len() {
+                    row.push(
+                        c.per_constraint
+                            .get(i)
+                            .copied()
+                            .flatten()
+                            .map_or(String::new(), |v| format!("{v}")),
+                    );
+                }
+                row.push(c.required.map_or(String::new(), |v| format!("{v}")));
+                out.push_str(&crate::plotshell::csv_row(&row));
+            }
+            out
+        });
+    }
     if let Some(a) = hovered {
         plot_resp
             .response

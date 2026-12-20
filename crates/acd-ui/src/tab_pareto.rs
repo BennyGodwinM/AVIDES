@@ -411,7 +411,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             .legend(Legend::default().position(egui_plot::Corner::RightTop))
             .x_axis_label(format!("{} ({xu})", c.result.objectives[xi].label()))
             .y_axis_label(format!("{} ({yu})", c.result.objectives[yi].label()))
-            .height((ui.available_height() - 8.0).max(260.0))
+            .height((ui.available_height() - 38.0).max(260.0))
             .show(ui, |pu| {
                 if k == 2 {
                     pu.line(
@@ -522,6 +522,20 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                 picked = best.map(|b| b.0);
             }
         }
+
+        crate::plotshell::bar(ui, "pareto-front", resp.response.rect, || {
+            let mut out = crate::plotshell::csv_row(&[
+                format!("{} ({xu})", c.result.objectives[xi].label()),
+                format!("{} ({yu})", c.result.objectives[yi].label()),
+            ]);
+            for p in &pts {
+                out.push_str(&crate::plotshell::csv_row(&[
+                    format!("{}", p[0]),
+                    format!("{}", p[1]),
+                ]));
+            }
+            out
+        });
 
         // Details.
         let ui = &mut cols[1];
