@@ -392,7 +392,7 @@ pub fn su2_config(m: &AircraftModel, cfd: &CfdOptions, alpha_deg: f64, tag: &str
     let _ = writeln!(s, "NUM_METHOD_GRAD= WEIGHTED_LEAST_SQUARES");
     let _ = writeln!(s, "CFL_NUMBER= 5.0");
     let _ = writeln!(s, "CFL_ADAPT= YES");
-    let _ = writeln!(s, "CFL_ADAPT_PARAM= ( 0.5, 1.2, 1.0, 100.0 )");
+    let _ = writeln!(s, "CFL_ADAPT_PARAM= ( 0.5, 1.2, 1.0, 25.0 )");
     let _ = writeln!(s, "LINEAR_SOLVER= FGMRES");
     let _ = writeln!(s, "LINEAR_SOLVER_PREC= ILU");
     let _ = writeln!(s, "LINEAR_SOLVER_ERROR= 1E-6");
