@@ -1,0 +1,1 @@
+The SU2 and OpenFOAM decks now loft the configuration builder's wing sections (airfoils, twist, sweep, dihedral) and take the wing reference numbers from the builder when the project has a configuration.

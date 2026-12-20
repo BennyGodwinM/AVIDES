@@ -22,12 +22,13 @@
 
 use crate::error::ToolError;
 use crate::model::isa_density;
+use crate::model::LoftRing;
 use crate::result::ToolResult;
 use crate::settings::CfdOptions;
 use crate::tool::{find_executable, Deck, DetectSource, Program, Step, Tool, Verification};
 use crate::tools::su2::{
-    alpha_tag, fit_polar, geo_script, isa_temperature, mach, naca_half_thickness, PolarPoint,
-    GAMMA, R_AIR,
+    alpha_tag, fit_polar, geo_script, isa_temperature, mach, naca_half_thickness, ring_wire,
+    PolarPoint, GAMMA, R_AIR,
 };
 use crate::{AircraftModel, ToolConfig, ToolId};
 use std::fmt::Write;
@@ -279,56 +280,59 @@ pub fn wing_stl_geo(m: &AircraftModel, cfd: &CfdOptions) -> String {
     );
     let _ = writeln!(s, "SetFactory(\"OpenCASCADE\");");
     let mut tag = 1usize;
-    let sections = [
-        (-half, half, m.tip_chord),
-        (0.0, 0.0, m.root_chord),
-        (half, half, m.tip_chord),
-    ];
-    for (w, (y, yle, chord)) in sections.into_iter().enumerate() {
-        let xle = yle * tan_le;
-        let xs: Vec<f64> = (0..=NP)
-            .map(|i| 0.5 * (1.0 - (std::f64::consts::PI * i as f64 / NP as f64).cos()))
-            .collect();
-        let mut upper = vec![];
-        let mut lower = vec![];
-        for &x in xs.iter().rev() {
-            let z = chord * naca_half_thickness(m.thickness_ratio, x);
-            let _ = writeln!(
-                s,
-                "Point({tag}) = {{{:.6}, {y:.6}, {z:.6}, 1}};",
-                xle + chord * x
-            );
-            upper.push(tag);
-            tag += 1;
-        }
-        let le = *upper.last().unwrap_or(&1);
-        let mut lower_pts = vec![le];
-        for &x in xs.iter().skip(1) {
-            let z = -chord * naca_half_thickness(m.thickness_ratio, x);
-            let _ = writeln!(
-                s,
-                "Point({tag}) = {{{:.6}, {y:.6}, {z:.6}, 1}};",
-                xle + chord * x
-            );
-            lower.push(tag);
-            tag += 1;
-        }
-        lower_pts.extend(lower);
-        if let Some(l) = lower_pts.last_mut() {
-            *l = upper[0];
-        }
-        let list = |v: &[usize]| {
-            v.iter()
-                .map(|p| p.to_string())
-                .collect::<Vec<_>>()
-                .join(", ")
+    let mut wires = 0usize;
+    if let Some(l) = &m.wing_loft {
+        // The builder's sections, mirrored to the left half: tip (left), ..., root, ..., tip.
+        let mirror = |r: &LoftRing| LoftRing {
+            upper: r.upper.iter().map(|p| [p[0], -p[1], p[2]]).collect(),
+            lower: r.lower.iter().map(|p| [p[0], -p[1], p[2]]).collect(),
         };
-        let _ = writeln!(s, "Spline({tag}) = {{{}}};", list(&upper));
-        let _ = writeln!(s, "Spline({}) = {{{}}};", tag + 1, list(&lower_pts));
-        let _ = writeln!(s, "Wire({}) = {{{tag}, {}}};", w + 1, tag + 1);
-        tag += 2;
+        let mut rings: Vec<LoftRing> = l.half.iter().skip(1).rev().map(mirror).collect();
+        rings.extend(l.half.iter().cloned());
+        for ring in &rings {
+            wires += 1;
+            ring_wire(&mut s, &mut tag, ring, wires);
+        }
+    } else {
+        let sections = [
+            (-half, half, m.tip_chord),
+            (0.0, 0.0, m.root_chord),
+            (half, half, m.tip_chord),
+        ];
+        for (y, yle, chord) in sections {
+            let xle = yle * tan_le;
+            let xs: Vec<f64> = (0..=NP)
+                .map(|i| 0.5 * (1.0 - (std::f64::consts::PI * i as f64 / NP as f64).cos()))
+                .collect();
+            let upper: Vec<[f64; 3]> = xs
+                .iter()
+                .rev()
+                .map(|&x| {
+                    [
+                        xle + chord * x,
+                        y,
+                        chord * naca_half_thickness(m.thickness_ratio, x),
+                    ]
+                })
+                .collect();
+            let mut lower: Vec<[f64; 3]> = xs
+                .iter()
+                .map(|&x| {
+                    [
+                        xle + chord * x,
+                        y,
+                        -chord * naca_half_thickness(m.thickness_ratio, x),
+                    ]
+                })
+                .collect();
+            lower[0] = *upper.last().unwrap();
+            wires += 1;
+            ring_wire(&mut s, &mut tag, &LoftRing { upper, lower }, wires);
+        }
     }
-    let _ = writeln!(s, "Ruled ThruSections(1) = {{1, 2, 3}};");
+    let list: Vec<String> = (1..=wires).map(|i| i.to_string()).collect();
+    let _ = writeln!(s, "Ruled ThruSections(1) = {{{}}};", list.join(", "));
+
     let _ = writeln!(
         s,
         "Physical Surface(\"wing\") = {{Boundary{{ Volume{{1}}; }}}};"

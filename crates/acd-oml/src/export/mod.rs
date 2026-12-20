@@ -1,6 +1,7 @@
 //! Exports from the airframe model. Each format lives in its own module.
 pub mod avl;
 pub mod cadquery;
+pub mod cfd;
 pub mod cpacs;
 pub mod flowunsteady;
 pub mod iges;
