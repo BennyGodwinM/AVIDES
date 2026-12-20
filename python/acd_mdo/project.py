@@ -61,7 +61,7 @@ CONSTRAINT_FIELDS = {
 SEGMENT_FIELDS = {
     "fixed": {"fraction": None},
     "cruise": {"range": None, "altitude": None, "mach": "opt", "speed": "opt", "sfc": None},
-    "loiter": {"endurance": None, "sfc": None},
+    "loiter": {"endurance": None, "sfc": None},  # plus the optional boolean `propeller` (see below)
     "climb": {"mach": None},
     "combat": {"duration": None, "thrust_ratio": None, "sfc": None},
     "hover": {"duration": None, "thrust_ratio": 1.0, "sfc": None},
@@ -572,9 +572,13 @@ def normalise(raw: dict) -> dict:
         t = s.get("type")
         if t not in SEGMENT_FIELDS:
             raise ProjectError(f"mission[{i}].type must be one of {sorted(SEGMENT_FIELDS)}")
-        _strict(f"mission[{i}] ({t})", s, {"type", "name", *SEGMENT_FIELDS[t]})
+        _strict(f"mission[{i}] ({t})", s, {"type", "name", *SEGMENT_FIELDS[t], *(("propeller",) if t == "loiter" else ())})
         seg = {"type": t, "name": str(s.get("name", f"segment {i}"))}
         seg.update(_fill(f"mission[{i}]", s, SEGMENT_FIELDS[t], SEGMENT_DIMS))
+        if t == "loiter":
+            # Propeller loiter flies at 0.866 (L/D)max (Raymer p. 41); default from the propulsion block, like acd-core.
+            flag = s.get("propeller")
+            seg["propeller"] = (p["propulsion"]["kind"] == "propeller") if flag is None else bool(flag)
         if t == "cruise" and seg["mach"] is None and seg["speed"] is None:
             raise ProjectError(f"mission[{i}] needs 'mach' or 'speed'")
         if t == "fixed" and not 0 < seg["fraction"] <= 1:

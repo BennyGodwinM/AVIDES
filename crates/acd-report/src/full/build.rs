@@ -385,6 +385,7 @@ fn seg_desc(s: &Segment, us: UnitSystem) -> (String, String) {
             name,
             endurance,
             sfc,
+            ..
         } => (
             name.clone(),
             format!(

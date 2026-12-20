@@ -632,6 +632,7 @@ fn seg_presets() -> Vec<(&'static str, Segment)> {
                 name: "Loiter".into(),
                 endurance: Qty(1800.0),
                 sfc: sfc(0.6),
+                propeller: None,
             },
         ),
         (
@@ -929,12 +930,16 @@ pub fn mission(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
         }
         ui.horizontal(|ui| {
             ui.label("Add segment:");
-            for (label, seg) in seg_presets() {
+            for (label, mut seg) in seg_presets() {
                 let c = SEG_COLORS[seg_kind(&seg).1];
                 if ui
                     .add(egui::Button::new(RichText::new(label).color(c)).small())
                     .clicked()
                 {
+                    if let Segment::Loiter { propeller, .. } = &mut seg {
+                        // A propeller loiter flies at 0.866 (L/D)max (Raymer p. 41).
+                        *propeller = Some(p.propulsion.is_propeller());
+                    }
                     p.mission.push(seg);
                     ch = true;
                 }

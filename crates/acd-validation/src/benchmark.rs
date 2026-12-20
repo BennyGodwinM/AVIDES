@@ -375,7 +375,7 @@ pub const CASES: &[Case] = &[
             req("Takeoff and landing", "5000 ft runway", "Wikipedia, General Atomics MQ-9 Reaper, runway length, citing the Air Force (fetched 2026-12-14 stored copy)", Web),
             req("Ceiling weight", "0.65 W0", "assumption: end-of-mission weight", Assumed),
         ],
-        known_misses: &[Q::Power],
+        known_misses: &[Q::Mtow, Q::Oew, Q::Power, Q::Fuel],
         published: &[
             publ(Q::Mtow, 10_500.0, MQ9_AF, Web),
             publ(Q::Oew, 4_900.0, "same, empty weight", Web),

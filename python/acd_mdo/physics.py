@@ -891,6 +891,10 @@ def _raymer_climb(m):
     return 0.991 - 0.007 * m - 0.01 * m * m
 
 
+# Propeller loiter flies at 0.866 (L/D)max: Raymer 6th ed. p. 41.
+PROP_LOITER_LD_FACTOR = 0.866
+
+
 def fuel_fraction(p: dict, ws) -> dict:
     aero = effective_aero(p)
     beta = 1.0
@@ -923,6 +927,8 @@ def fuel_fraction(p: dict, ws) -> dict:
         else:
             # Best L/D of CD = CD0 + K1 CL^2 + K2 CL: 1 / (2 sqrt(CD0 K1) + K2), like the Rust engine.
             ld = 1.0 / np.maximum(2.0 * np.sqrt(aero["cd0"] * aero["k1"]) + aero["k2"], 1e-3)
+            if s.get("propeller"):
+                ld = ld * PROP_LOITER_LD_FACTOR
             frac = np.exp(-s["endurance"] * s["sfc"] / ld)
         beta = beta * frac
         segs.append({"name": s["name"], "fraction": frac, "l_over_d": ld})

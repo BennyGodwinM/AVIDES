@@ -60,7 +60,7 @@ Every kind also accepts an optional `engine = "<id>"` from the bundled engine ca
 |---|---|
 | `fixed` | `name`, `fraction` |
 | `cruise` | `name`, `range`, `altitude`, `mach` or `speed`, `sfc` |
-| `loiter` | `name`, `endurance`, `sfc` |
+| `loiter` | `name`, `endurance`, `sfc`, optional `propeller` (true/false; default: true when `[propulsion]` is a propeller). A propeller loiter flies at 0.866 of the maximum L/D (Raymer p. 41), a jet at the maximum. |
 | `climb` | `name`, `mach` |
 | `combat` | `name`, `duration`, `thrust_ratio`, `sfc` |
 | `hover` | `name`, `duration`, `thrust_ratio` (default 1), `sfc` |

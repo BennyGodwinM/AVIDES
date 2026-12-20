@@ -231,7 +231,7 @@ Comparison:
 
 ### General Atomics MQ-9A Reaper (MALE UAS, turboprop)
 
-Project file: `crates/acd-validation/benchmarks/mq9.toml`. Simple weight closure (class_uas_male defaults). Root cause of the power miss: the ceiling is the active constraint, and it sets both wing loading and power, because no published stall or field requirement binds (the 5000 ft runway needs only a third of the power). The published ceiling is ambiguous (50000 ft on the General Atomics page, 45000 ft on its Block 5 datasheet, none on the Air Force sheet), and the sized aircraft swings with it: see the sensitivity table below the results. The model is not at fault: the required power follows from L/D, propeller efficiency and the turboprop lapse at that altitude; the benchmark input is under-determined. The 50000 ft figure (the page the endurance and speed come from) is used, at 0.65 W0, the end-of-mission weight of the sized mission. Runway is 5000 ft (Wikipedia, citing the Air Force). Payload is derived from the Air Force fact sheet weights (MTOW less empty weight less fuel), as in the Cessna 172S case, so weights are partly constrained by it. The fact sheets print no wing area, so only weights, power and fuel are compared.
+Project file: `crates/acd-validation/benchmarks/mq9.toml`. Simple weight closure (class_uas_male defaults). Since the 0.866 loiter correction the weights miss as well (see the notes below the results). Root cause of the power miss: the ceiling is the active constraint, and it sets both wing loading and power, because no published stall or field requirement binds (the 5000 ft runway needs only a third of the power). The published ceiling is ambiguous (50000 ft on the General Atomics page, 45000 ft on its Block 5 datasheet, none on the Air Force sheet), and the sized aircraft swings with it: see the sensitivity table below the results. The model is not at fault: the required power follows from L/D, propeller efficiency and the turboprop lapse at that altitude; the benchmark input is under-determined. The 50000 ft figure (the page the endurance and speed come from) is used, at 0.65 W0, the end-of-mission weight of the sized mission. Runway is 5000 ft (Wikipedia, citing the Air Force). Payload is derived from the Air Force fact sheet weights (MTOW less empty weight less fuel), as in the Cessna 172S case, so weights are partly constrained by it. The fact sheets print no wing area, so only weights, power and fuel are compared.
 
 Requirements given to AVIDES:
 
@@ -248,10 +248,10 @@ Comparison:
 
 | Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
 |---|---|---|---|---|---|---|---|
-| MTOW | 10500 lb | 10144 lb | -3.4% | 15% | pass | US Air Force MQ-9 Reaper fact sheet, af.mil/About-Us/Fact-Sheets/Display/Article/104470 (fetched 2026-12-17) | web |
-| OEW | 4900 lb | 4975 lb | +1.5% | 15% | pass | same, empty weight | web |
-| Power | 900 hp | 1941 hp | +115.7% | 25% | FAIL | same, Honeywell TPE331-10GD, 900 shaft horsepower maximum | web |
-| Fuel | 4000 lb | 3568 lb | -10.8% | 20% | pass | same, fuel capacity 4,000 lb (602 gal) | web |
+| MTOW | 10500 lb | 12569 lb | +19.7% | 15% | FAIL | US Air Force MQ-9 Reaper fact sheet, af.mil/About-Us/Fact-Sheets/Display/Article/104470 (fetched 2026-12-17) | web |
+| OEW | 4900 lb | 6164 lb | +25.8% | 15% | FAIL | same, empty weight | web |
+| Power | 900 hp | 2405 hp | +167.2% | 25% | FAIL | same, Honeywell TPE331-10GD, 900 shaft horsepower maximum | web |
+| Fuel | 4000 lb | 4804 lb | +20.1% | 20% | FAIL | same, fuel capacity 4,000 lb (602 gal) | web |
 | Wing area | not compared | | | | | not printed on the Air Force or manufacturer fact sheets | |
 
 ### Pilatus PC-12 PRO (pressurized turboprop single)
@@ -287,17 +287,23 @@ Rows marked FAIL are real misses, not bugs in the table. `acd benchmark` exits w
 test lists the documented misses per case (`known_misses`) and fails if a new miss appears or a listed one starts to
 pass, so this page cannot drift from the code. No input was changed to hide a miss.
 
-- **MQ-9A Reaper** gets MTOW within 4 percent, empty weight within 2 percent and fuel within 11 percent, but installed
-  power is 116 percent high. Root cause (checked by re-running the project with other ceilings): the ceiling requirement
+- **MQ-9A Reaper** now misses on every weight (MTOW +20 percent, empty weight +26, fuel +20) and installed power is
+  167 percent high. Until 2026-12-20 the weights passed (within 4, 2 and 11 percent), but only because the propeller
+  loiter was flown at the maximum L/D; Raymer p. 41 says a propeller loiter is most efficient at 0.866 of it, and with
+  that correction the 23 h on-station loiter needs about 15 percent more exponent, which compounds to a much heavier
+  aircraft. The earlier agreement was a compensating error, and the loiter sfc (0.23 1/h, an equivalent value taken
+  from the class defaults) was not retuned to restore it. Whether that equivalent sfc is itself too high for the real
+  engine is open and should be checked against a sourced figure before anything is changed.
+  Root cause of the power miss (unchanged): Root cause (checked by re-running the project with other ceilings): the ceiling requirement
   is the active constraint and fixes both wing loading and power, because no published stall or field requirement
   binds (the 5000 ft runway needs about a third of the power). The published ceiling is ambiguous, so the answer
   swings with it:
 
   | Ceiling (at 0.65 W0) | MTOW | Wing area | Power | Active constraint |
   |---|---|---|---|---|
-  | 50000 ft (General Atomics MQ-9A page) | 10144 lb | 408 ft2 | 1941 hp | ceiling |
-  | 45000 ft (General Atomics Block 5 datasheet) | 7869 lb | 248 ft2 | 1186 hp | ceiling |
-  | 40000 ft | 6746 lb | 167 ft2 | 799 hp | ceiling |
+  | 50000 ft (General Atomics MQ-9A page) | 12569 lb | not recomputed | 2405 hp | ceiling |
+  | 45000 ft (General Atomics Block 5 datasheet) | 9251 lb | 291 ft2 | 1394 hp | ceiling |
+  | 40000 ft | 7732 lb | 192 ft2 | 916 hp | ceiling |
 
   Published: MTOW 10500 lb, power 900 hp. The MTOW closeness at 50000 ft is therefore partly a coincidence of the
   ceiling choice, not evidence that the method is within 4 percent for this class. The model is consistent: the power

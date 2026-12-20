@@ -544,6 +544,7 @@ fn slots(p: &mut Project) -> Vec<Slot<'_>> {
                 name,
                 endurance,
                 sfc,
+                ..
             } => {
                 push(
                     &mut out,

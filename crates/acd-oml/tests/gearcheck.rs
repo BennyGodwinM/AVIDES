@@ -167,11 +167,11 @@ fn typical_designs_pass() {
 
 /// Examples whose forward-CG nose load cannot meet Raymer's 20 % limit with a tricycle gear: the CG
 /// range is too wide for the fuselage (bomber, blended wing body: wheelbase) or the tall gear under a
-/// large propeller needs the main gear far aft for the 15 deg tipback angle (male UAS, turboprop
-/// trainer). The row is marked infeasible with a note and nothing else fails.
-const NOSE_LOAD_INFEASIBLE: [&str; 4] = [
+/// large propeller needs the main gear far aft for the 15 deg tipback angle (turboprop trainer). The
+/// male UAS used to be here; with the propeller loiter at 0.866 L/D max its fuel and CG range changed
+/// and it now passes. The row is marked infeasible with a note and nothing else fails.
+const NOSE_LOAD_INFEASIBLE: [&str; 3] = [
     "class_bomber.toml",
-    "class_uas_male.toml",
     "layout_blended_wing_body.toml",
     "turboprop_trainer.toml",
 ];
