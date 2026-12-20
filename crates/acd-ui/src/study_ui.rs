@@ -1,5 +1,5 @@
 //! Small building blocks shared by the report-only study tabs (Performance, Energy): the empty
-//! state with an "Add starter" button, the "Remove section" button, the "no report" notice, the
+//! state with an "Load example values" button, the "Remove section" button, the "no report" notice, the
 //! checks table and a key/value table.
 
 use crate::{controls, theme, Ctx};

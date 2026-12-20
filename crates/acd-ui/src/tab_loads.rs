@@ -238,7 +238,7 @@ fn empty_state(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             let vc = starter.vc_eas_ms.unwrap_or(0.0);
             let (v, u) = c.units.show(Dim::Speed, vc);
             if ui
-                .add(egui::Button::new(RichText::new("Add a starter [loads] table").strong()).fill(p.accent.gamma_multiply(0.35)))
+                .add(egui::Button::new(RichText::new("Load example [loads] values").strong()).fill(p.accent.gamma_multiply(0.35)))
                 .on_hover_text("Adds [loads] with the category and a design cruise speed taken from the sized wing loading. You can edit both in the project file.")
                 .clicked()
             {
@@ -247,7 +247,7 @@ fn empty_state(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             ui.add_space(4.0);
             ui.label(
                 RichText::new(format!(
-                    "Starter: category {}, design cruise {v:.0} {u} EAS (FAR 23.335(a): 33 sqrt(W/S) kt). Everything else uses defaults.",
+                    "Example values: category {}, design cruise {v:.0} {u} EAS (FAR 23.335(a): 33 sqrt(W/S) kt). Everything else uses defaults.",
                     category_label(starter.category)
                 ))
                 .small()
@@ -540,7 +540,7 @@ fn aeroelastics_card(ui: &mut egui::Ui, c: &Ctx, comp: &Computed, action: &mut O
             ui.add_space(4.0);
             if crate::controls::button(
                 ui,
-                "Add starter [aeroelastics] table",
+                "Load example [aeroelastics] values",
                 crate::controls::Kind::Primary,
             )
             .clicked()
@@ -548,7 +548,7 @@ fn aeroelastics_card(ui: &mut egui::Ui, c: &Ctx, comp: &Computed, action: &mut O
                 *action = Some(Action::AddAeroelastics(Box::new(starter_aeroelastics())));
             }
             ui.add_space(2.0);
-            ui.label(RichText::new("Starter: examples/aeroelastics_light.toml; every number is a PLACEHOLDER (replace with ground vibration or FE values). Edit the inputs in the Editor tab.").small().weak());
+            ui.label(RichText::new("Example values: examples/aeroelastics_light.toml; every number is an example, not from a real aircraft (replace with ground vibration or FE values). Edit the inputs in the Editor tab.").small().weak());
             return;
         }
         match &comp.aeroelastics {
