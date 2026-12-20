@@ -1,1 +1,0 @@
-The full design report is about ten times faster (the fighter takes 0.7 s instead of 7.5 s) because the alternative-layout, trade and payload tables no longer run the vortex-lattice cross-check they never print, and release builds are stripped of symbols, so the program files are smaller. Report contents are unchanged.
