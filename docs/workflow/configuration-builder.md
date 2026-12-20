@@ -239,3 +239,7 @@ Two more checks now follow your geometry:
 ## Patterns
 
 Select a component and open **Pattern** in the component list. *Linear* repeats it `n` times in all (the original counts as the first) at a fixed step in x, y and z. *Circular* turns each copy a further `total angle / n` (a full 360 degrees) or `total angle / (n - 1)` (a partial arc) about the x, y or z axis through a centre point; the copy's own roll, pitch or yaw turns with it, so a ring of lift rotors can be made from one. The copies are ordinary components named "Name 2", "Name 3" and so on, kept on the same parent, and one Undo removes them all. Rotors keep their own thrust axis, so a circular array about x or y does not tilt the thrust direction.
+
+## Drag inputs
+
+The Analysis tab has a **Drag inputs** card for what the geometry cannot say: leakage and protuberance drag (default 3 % of the total), an extra drag area D/q for landing gear, stores and excrescences (added to CD0 as D/q divided by the reference area, flat with Mach), skin roughness (0 = smooth), and the interference factor Q and laminar fraction of each part. A blank edit keeps the computed value (Q 1.25 to 1.0 for a wing from the fillet, 1.05 tails, 1.3 nacelles and pylons, 1.0 fuselage). The values are saved in the project as `[configuration.drag]`, reach CD0 and K1 in the Analysis tab, and are written to `[aero_buildup]` by **Use in the sizing**. A manual form-factor value is not offered yet: the form factor still comes from the book equation for the part's shape.

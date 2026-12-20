@@ -212,7 +212,7 @@ impl State {
         } else {
             None
         };
-        let spec = config::aero_buildup(&af, self.mach, self.alt_m);
+        let spec = config::aero_buildup_with(&af, self.mach, self.alt_m, &cfg.drag);
         let (cd0, cd0_parts) = match &spec {
             Some(spec) => {
                 let par = spec.buildup.parasite(1.0, spec.mach, spec.altitude_m, 0.0);
@@ -2471,6 +2471,10 @@ fn analysis(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx, out: &mut Output) -> b
             .weak(),
         );
     });
+    if let Some(cfg) = st.cfg.as_mut() {
+        ui.add_space(8.0);
+        changed |= drag_inputs_card(ui, cfg, b.spec.as_ref(), ak, au, p.dim);
+    }
     if !b.issues.is_empty() || !b.sum.notes.is_empty() {
         ui.add_space(8.0);
         theme::card(ui, "Checks", |ui| {
@@ -2488,6 +2492,82 @@ fn analysis(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx, out: &mut Output) -> b
             }
         });
     }
+    changed
+}
+
+/// What the geometry cannot say about drag: leakage, extra drag area (gear, stores, excrescences),
+/// skin roughness, and Q and laminar fraction per part. Empty fields keep the computed values.
+fn drag_inputs_card(
+    ui: &mut egui::Ui,
+    cfg: &mut Configuration,
+    spec: Option<&acd_core::aero_buildup::AeroBuildupSpec>,
+    ak: f64,
+    au: &str,
+    dim: egui::Color32,
+) -> bool {
+    let mut changed = false;
+    theme::card(ui, "Drag inputs", |ui| {
+        let d = &mut cfg.drag;
+        let mut leak = d.leakage_fraction.unwrap_or(0.03) * 100.0;
+        if row(ui, "Leakage", &mut leak, 1.0, "%", 0.0, 20.0) {
+            d.leakage_fraction = Some(leak / 100.0);
+            changed = true;
+        }
+        changed |= row(
+            ui,
+            "Extra drag area",
+            &mut d.extra_d_over_q,
+            ak,
+            au,
+            0.0,
+            100.0,
+        );
+        let mut k = d.roughness_m.unwrap_or(0.0) * 1e6;
+        if row(ui, "Skin roughness", &mut k, 1.0, "um", 0.0, 500.0) {
+            d.roughness_m = (k > 0.0).then_some(k * 1e-6);
+            changed = true;
+        }
+        ui.label(
+            RichText::new(
+                "Extra drag area D/q is for landing gear, stores and excrescences, which have no geometry here. Roughness 0 = smooth.",
+            )
+            .small()
+            .weak(),
+        );
+        if let Some(spec) = spec {
+            ui.add_space(4.0);
+            egui::Grid::new("builder-drag-parts")
+                .num_columns(3)
+                .spacing([10.0, 3.0])
+                .show(ui, |ui| {
+                    for h in ["Part", "Q", "Laminar %"] {
+                        ui.label(RichText::new(h).small().color(dim));
+                    }
+                    ui.end_row();
+                    let names: Vec<(String, f64)> = spec
+                        .buildup
+                        .components
+                        .iter()
+                        .map(|c| (c.name.clone(), c.q))
+                        .collect();
+                    for (name, q_now) in names {
+                        ui.label(&name);
+                        let mut q = q_now;
+                        if controls::num_field(ui, &mut q, "", 0.5..=3.0).changed() {
+                            d.part_mut(&name).q = Some(q);
+                            changed = true;
+                        }
+                        let mut lam = d.part(&name).and_then(|p| p.laminar).unwrap_or(0.0) * 100.0;
+                        if controls::num_field(ui, &mut lam, "", 0.0..=100.0).changed() {
+                            d.part_mut(&name).laminar = Some(lam / 100.0);
+                            changed = true;
+                        }
+                        ui.end_row();
+                    }
+                });
+            d.tidy();
+        }
+    });
     changed
 }
 

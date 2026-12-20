@@ -505,6 +505,64 @@ pub struct Component {
     pub spec: Spec,
 }
 
+/// Drag build-up inputs of the builder (what the geometry alone cannot say). All default to the
+/// values the build-up used before these inputs existed (zero extra drag, 3 % leakage, no roughness).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct DragInputs {
+    /// Leakage and protuberance drag as a fraction of the total (Raymer 12.5); `None` = 3 %.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub leakage_fraction: Option<f64>,
+    /// Extra drag area `D/q` (m2) for what has no geometry here: landing gear, stores, antennas,
+    /// excrescences. It adds to CD0 as `D/q / S_ref` and is flat with Mach and altitude.
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub extra_d_over_q: f64,
+    /// Skin roughness `k` (m) for the rough-skin skin-friction cutoff; `None` = smooth.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roughness_m: Option<f64>,
+    /// Per-component interference factor and laminar fraction, by component name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<PartDrag>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PartDrag {
+    pub component: String,
+    /// Interference factor Q; `None` keeps the computed one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub q: Option<f64>,
+    /// Laminar fraction 0..1; `None` keeps 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub laminar: Option<f64>,
+}
+
+impl DragInputs {
+    pub fn is_default(&self) -> bool {
+        *self == DragInputs::default()
+    }
+
+    pub fn part(&self, name: &str) -> Option<&PartDrag> {
+        self.parts.iter().find(|p| p.component == name)
+    }
+
+    /// The entry for `name`, made when missing.
+    pub fn part_mut(&mut self, name: &str) -> &mut PartDrag {
+        if let Some(i) = self.parts.iter().position(|p| p.component == name) {
+            return &mut self.parts[i];
+        }
+        self.parts.push(PartDrag {
+            component: name.to_string(),
+            q: None,
+            laminar: None,
+        });
+        self.parts.last_mut().unwrap()
+    }
+
+    /// Drop entries that set nothing.
+    pub fn tidy(&mut self) {
+        self.parts.retain(|p| p.q.is_some() || p.laminar.is_some());
+    }
+}
+
 /// How [`Configuration::pattern_copies`] places the copies.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Pattern {
@@ -533,6 +591,9 @@ pub struct Configuration {
     /// drawn geometry).
     #[serde(default, skip_serializing_if = "is_zero_usize")]
     pub sweep_state: usize,
+    /// Drag build-up inputs (leakage, extra drag area, roughness, per-part Q and laminar fraction).
+    #[serde(default, skip_serializing_if = "DragInputs::is_default")]
+    pub drag: DragInputs,
     /// Drag added to each sizing constraint by the sweep schedule (constraint name to CD), so it
     /// can be replaced or removed again.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -1213,6 +1274,7 @@ impl Configuration {
             masses: af.masses.clone(),
             sweep_state: 0,
             sweep_cdr: Default::default(),
+            drag: Default::default(),
         }
     }
 
@@ -1906,6 +1968,16 @@ pub fn wing_body_q(s: &Surface, bodies: &[Body]) -> f64 {
 }
 
 pub fn aero_buildup(af: &Airframe, mach: f64, altitude_m: f64) -> Option<AeroBuildupSpec> {
+    aero_buildup_with(af, mach, altitude_m, &DragInputs::default())
+}
+
+/// [`aero_buildup`] with the builder's drag inputs applied.
+pub fn aero_buildup_with(
+    af: &Airframe,
+    mach: f64,
+    altitude_m: f64,
+    inp: &DragInputs,
+) -> Option<AeroBuildupSpec> {
     let sum = Summary::of(af);
     if sum.s_ref <= 0.0 {
         return None;
@@ -1970,12 +2042,22 @@ pub fn aero_buildup(af: &Airframe, mach: f64, altitude_m: f64) -> Option<AeroBui
             laminar: 0.0,
         });
     }
+    for c in &mut components {
+        if let Some(p) = inp.part(&c.name) {
+            if let Some(q) = p.q {
+                c.q = q.max(0.5);
+            }
+            if let Some(l) = p.laminar {
+                c.laminar = l.clamp(0.0, 1.0);
+            }
+        }
+    }
     Some(AeroBuildupSpec {
         buildup: DragBuildup {
             components,
-            misc_d_over_q: 0.0,
-            leakage_fraction: 0.03,
-            roughness: None,
+            misc_d_over_q: inp.extra_d_over_q / sum.s_ref,
+            leakage_fraction: inp.leakage_fraction.unwrap_or(0.03),
+            roughness: inp.roughness_m.map(acd_core::aero_buildup::Roughness),
         },
         mach,
         altitude_m,
@@ -2015,7 +2097,7 @@ pub fn sweep_table(c: &Configuration, x_cg: f64, mach: f64, altitude_m: f64) -> 
             });
             let m = swing.and_then(|s| s.mach).unwrap_or(mach);
             let np = neutral_point(&af, x_cg);
-            let pol = aero_buildup(&af, m, altitude_m).map(|b| b.polar());
+            let pol = aero_buildup_with(&af, m, altitude_m, &c.drag).map(|b| b.polar());
             SweepRow {
                 name: c.sweep_state_name(i).unwrap_or_default(),
                 sweep_deg: swing.map(|s| s.sweep_deg),
@@ -2645,12 +2727,59 @@ pub fn starter() -> Configuration {
         masses: vec![],
         sweep_state: 0,
         sweep_cdr: Default::default(),
+        drag: Default::default(),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn drag_inputs_change_cd0_and_default_to_the_old_build_up() {
+        let cfg = starter();
+        let af = cfg.to_airframe();
+        let base = aero_buildup(&af, 0.2, 0.0).unwrap().polar().cd0;
+        let same = aero_buildup_with(&af, 0.2, 0.0, &DragInputs::default())
+            .unwrap()
+            .polar()
+            .cd0;
+        assert_eq!(base, same);
+        let s_ref = Summary::of(&af).s_ref;
+        let inp = DragInputs {
+            extra_d_over_q: 0.1 * s_ref,
+            leakage_fraction: Some(0.0),
+            ..Default::default()
+        };
+        let with = aero_buildup_with(&af, 0.2, 0.0, &inp).unwrap().polar().cd0;
+        // 0.1 of CD0 area added, leakage removed: the difference is not the leakage-free parasite.
+        let no_leak = aero_buildup_with(
+            &af,
+            0.2,
+            0.0,
+            &DragInputs {
+                leakage_fraction: Some(0.0),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .polar()
+        .cd0;
+        assert!((with - no_leak - 0.1).abs() < 1e-9, "{with} {no_leak}");
+        assert!(no_leak < base);
+        // A wing Q override raises CD0; a laminar fraction lowers it.
+        let mut q = DragInputs::default();
+        q.part_mut("Wing").q = Some(1.5);
+        assert!(aero_buildup_with(&af, 0.2, 0.0, &q).unwrap().polar().cd0 > base);
+        let mut l = DragInputs::default();
+        l.part_mut("Wing").laminar = Some(0.3);
+        assert!(aero_buildup_with(&af, 0.2, 0.0, &l).unwrap().polar().cd0 < base);
+        // Round trip through the file.
+        let mut c2 = cfg.clone();
+        c2.drag = q;
+        let back: Configuration = toml::Value::try_from(&c2).unwrap().try_into().unwrap();
+        assert_eq!(back.drag, c2.drag);
+    }
 
     #[test]
     fn linear_and_circular_patterns_place_copies() {
