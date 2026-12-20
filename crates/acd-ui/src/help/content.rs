@@ -2651,6 +2651,15 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "builder.masses",
+        title: "Mass items, fuel and gear checks",
+        summary: "Your parts decide the wing fuel volume and the gear check; your mass items decide the CG.",
+        effect: "With a configuration, the Layout / OML report takes the wing tank capacity from your reference wing (the box between 15 % and 65 % chord, 90 % of the local thickness, out to 85 % of the semi-span, 85 % usable), checks the gear as you placed it (the foremost leg is the nose gear, the aftmost legs the mains) with the same clearance table as the automatic gear, and moves the allowed CG range with the CG of your mass items. Without mass items of your own the automatic layout's masses are used and do not follow your parts. Copy from the automatic layout gives you the items to move.",
+        pitfalls: "The fuselage tank capacity and the gear loads still come from the automatic layout and the sizing weight. The check does not move or resize your gear: edit the leg in the Components list. A taildragger arrangement is not checked (it needs a nose leg and a main leg at least 0.3 m apart).",
+        related: &["builder.components", "builder.stability"],
+        ..E
+    },
+    Topic {
         key: "builder.view",
         title: "The 3D view and three-view",
         summary: "Drag to orbit, scroll to zoom, click a part to select it.",

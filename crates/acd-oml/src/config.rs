@@ -1431,7 +1431,83 @@ pub fn apply(mut d: Design, c: &Configuration) -> Design {
     af.compartments = d.airframe.compartments.clone();
     af.blades = d.airframe.blades.clone();
     let sum = Summary::of(&af);
+    // The CG from the builder's own mass items, when it has any: the allowed CG range moves with
+    // the CG (rigidly, so seeded from the automatic layout it comes back unchanged).
+    let mut notes: Vec<String> = vec![];
+    let builder_masses = !c.masses.is_empty();
+    if builder_masses {
+        let shift = af.cg()[0] - d.airframe.cg()[0];
+        d.report.stability.x_cg_fwd += shift;
+        d.report.stability.x_cg_aft += shift;
+        if shift.abs() > 1e-6 {
+            notes.push(format!(
+                "CG from the builder's {} mass items is {:+.2} m from the automatic layout's; the CG range moved with it.",
+                c.masses.len(),
+                shift
+            ));
+        }
+    }
+    // Wing fuel volume from the builder's reference wing; the fuselage tank stays as laid out.
+    if let Some(w) = af
+        .surfaces
+        .iter()
+        .find(|s| Some(&s.name) == sum.reference.as_ref())
+    {
+        let half_w = af
+            .fuselage()
+            .map_or(0.0, |f| 0.5 * f.at(w.root_le[0]).width);
+        let cap = crate::design::wing_tank_volume(w, half_w);
+        let f = &mut d.report.fuel;
+        let v_wing = f.required_m3.min(cap);
+        let v_fus = (f.required_m3 - v_wing).max(0.0);
+        f.wing_capacity_m3 = cap;
+        f.wing_m3 = v_wing;
+        f.fuselage_m3 = v_fus;
+        f.ok = v_fus <= f.fuselage_capacity_m3 + 1e-9;
+        for l in d.report.lines.iter_mut().filter(|l| l.group == "Fuel") {
+            match l.name.as_str() {
+                "Wing tank capacity" => l.value = cap,
+                "In fuselage" => l.value = v_fus,
+                _ => {}
+            }
+        }
+        notes.push(format!(
+            "Wing tank capacity {:.2} m3 from the builder's {} (required {:.2} m3){}.",
+            cap,
+            w.name,
+            f.required_m3,
+            if f.ok {
+                String::new()
+            } else {
+                format!(
+                    "; the fuselage tank ({:.2} m3) cannot take the remaining {:.2} m3",
+                    f.fuselage_capacity_m3, v_fus
+                )
+            }
+        ));
+    }
+    // The gear as placed in the builder, checked with the same table as the automatic gear.
+    let mut gear_checked = false;
+    if let Some(fus) = af.fuselage() {
+        let gi = crate::gear::GearInput {
+            class: d.inputs.class,
+            w0: d.inputs.w0,
+            x_cg_aft: d.report.stability.x_cg_aft,
+            x_cg_fwd: d.report.stability.x_cg_fwd,
+            z_cg: af.cg()[2],
+            fuselage: fus,
+            lowest: None,
+            taildragger: false,
+        };
+        if let Some(chk) = crate::gear::check_legs(&gi, &af) {
+            d.report.gear = chk;
+            gear_checked = true;
+        }
+    }
     let r = &mut d.report;
+    for n in notes {
+        r.notes.push(n);
+    }
     r.extents = af.extents();
     r.stability.mac = sum.mac_ref;
     if let Some(w) = af
@@ -1459,10 +1535,19 @@ pub fn apply(mut d: Design, c: &Configuration) -> Design {
             i.text
         ));
     }
-    r.notes.push(
-        "Geometry comes from the configuration builder; masses, fuel volume, gear and area-rule checks still come from the automatic layout."
-            .into(),
-    );
+    r.notes.push(format!(
+        "Geometry comes from the configuration builder; {}{}the area-rule check still comes from the automatic layout.",
+        if builder_masses {
+            "the CG comes from its mass items, "
+        } else {
+            "the masses (and so the CG) still come from the automatic layout, "
+        },
+        if gear_checked {
+            "the gear is checked as placed (nose and main legs), "
+        } else {
+            "the gear check still comes from the automatic layout (it needs a nose leg and a main leg), "
+        }
+    ));
     r.wing_airfoil = c
         .components
         .iter()

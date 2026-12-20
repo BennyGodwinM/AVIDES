@@ -63,8 +63,10 @@ Every component also has `origin` (m), `roll_deg` (90 stands a wing up as a fin;
 V-tail), `pitch_deg` (incidence of a wing, thrust-axis pitch of a rotor) and `visible`. Yaw is not modelled.
 Axes: x aft from the nose, y to starboard, z up.
 
-When `[configuration]` is present it replaces the geometry of the automatic layout. Masses, fuel volume, gear
-checks and the area rule still come from the automatic layout and are marked as such in the report notes.
+When `[configuration]` is present it replaces the geometry of the automatic layout. The report then takes the
+wing fuel volume from your wing, checks the gear as you placed it, and moves the allowed CG range with your mass
+items (below). The area rule and the fuselage tank still come from the automatic layout and are marked as such in
+the report notes.
 
 ## Assumptions
 
@@ -97,3 +99,23 @@ The swing-wing starter in its 68-degree dash state, with the sweep states in the
 :::
 
 Click the schedule button again after the sizing changes (the extra drag depends on the wing loading and the constraint's dynamic pressure); it replaces what it added before.
+
+## Mass items, fuel volume and gear checks
+
+The **Mass items and CG** card in the Analysis tab lists the builder's own mass items (`masses` in
+`[configuration]`: name, group, mass and x, y, z in the aircraft axes). **Copy from the automatic layout** gives you
+the items the automatic layout placed (propulsion, fuel, payload, structure, gear) to move; **Add item** adds your own.
+With items, the Layout / OML report uses their CG: the allowed CG range keeps the width the automatic layout found
+and moves rigidly with the CG, so seeding from the automatic layout changes nothing until you move something.
+Without items the automatic layout's masses stay where that layout put them and do not follow your parts.
+
+Two more checks now follow your geometry:
+
+* **Fuel volume.** The wing tank capacity is the box between 15 % and 65 % chord, 90 % of the local thickness, from
+  the fuselage side to 85 % of the semi-span of your reference wing, 85 % usable (Raymer ch. 10 rule of thumb, the same
+  as the automatic layout). Fuel beyond that goes in the fuselage tank, whose capacity still comes from the automatic
+  layout; the report says when it does not fit.
+* **Landing gear.** The legs you placed are checked with the same clearance table as the automatic gear (nose and
+  main load at both CG limits, tip-back, overturn, tail strike, wingtip, nacelle and pod clearance) but are never
+  moved or resized: the nose gear is the foremost leg, the main gear the aftmost legs (at least 0.3 m behind). A
+  taildragger or a configuration with fewer than two legs at different x keeps the automatic check.
