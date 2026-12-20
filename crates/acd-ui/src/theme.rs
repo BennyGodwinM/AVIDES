@@ -959,6 +959,7 @@ pub fn icon_button(
         egui::Sense::click(),
     );
     let resp = resp.on_hover_text(tip);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tip));
     let p = pal(ui.ctx());
     let a = ui
         .ctx()

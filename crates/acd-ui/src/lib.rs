@@ -1,3 +1,4 @@
+mod a11y;
 mod assistant;
 mod assistant_app;
 mod assistant_edit;
@@ -1965,6 +1966,13 @@ impl App {
                     Rect::NOTHING
                 };
                 let resp = ui.interact(bar, Id::new("cmd-bar"), Sense::click());
+                resp.widget_info(|| {
+                    egui::WidgetInfo::labeled(
+                        egui::WidgetType::Button,
+                        true,
+                        "Search or run a command",
+                    )
+                });
                 let hv = ctx.animate_bool_with_time(Id::new("cmd-bar-h"), resp.hovered(), 0.12);
                 if wide_bar {
                     ui.painter().rect(
@@ -2378,6 +2386,14 @@ impl App {
                                     ),
                                     Sense::click(),
                                 );
+                                resp.widget_info(|| {
+                                    egui::WidgetInfo::selected(
+                                        egui::WidgetType::SelectableLabel,
+                                        true,
+                                        selected,
+                                        label.to_string(),
+                                    )
+                                });
                                 let h = ctx.animate_bool_with_time(
                                     Id::new(("tab-h", label)),
                                     resp.hovered() && !selected,
@@ -2759,6 +2775,14 @@ impl App {
                     let h = ui
                         .interact(edge, Id::new("sidebar-resize"), Sense::click_and_drag())
                         .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
+                    h.widget_info(|| {
+                        egui::WidgetInfo::labeled(
+                            egui::WidgetType::Slider,
+                            true,
+                            "Sidebar width (drag the edge)",
+                        )
+                    });
+                    let h = h.on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
                     if h.dragged() {
                         let nw =
                             (sidebar_w() + h.drag_delta().x).clamp(SIDEBAR_MIN_W, SIDEBAR_MAX_W);

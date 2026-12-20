@@ -272,6 +272,9 @@ fn row(ui: &mut egui::Ui, title: &str, detail: &str, tag: &str) -> egui::Respons
     let p = theme::pal(ui.ctx());
     let h = touch::target_h(44.0);
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::click());
+    resp.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{title}. {detail}"))
+    });
     let hv = ui
         .ctx()
         .animate_bool_with_time(resp.id.with("hv"), resp.hovered(), 0.12);
