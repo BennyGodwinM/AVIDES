@@ -56,6 +56,55 @@ pub struct Section {
     pub camber_pos: f64,
 }
 
+/// What a hinged control surface is for; sets the analysis and whether it moves symmetrically.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ControlKind {
+    Aileron,
+    Flap,
+    Elevator,
+    Rudder,
+    /// Pitch and roll on a tailless wing (drawn as a symmetric elevator).
+    Elevon,
+}
+
+impl ControlKind {
+    pub const ALL: [ControlKind; 5] = [
+        ControlKind::Aileron,
+        ControlKind::Flap,
+        ControlKind::Elevator,
+        ControlKind::Rudder,
+        ControlKind::Elevon,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            ControlKind::Aileron => "aileron",
+            ControlKind::Flap => "flap",
+            ControlKind::Elevator => "elevator",
+            ControlKind::Rudder => "rudder",
+            ControlKind::Elevon => "elevon",
+        }
+    }
+    /// The two halves of a symmetric surface move in opposite senses (roll control).
+    pub fn antisymmetric(self) -> bool {
+        matches!(self, ControlKind::Aileron)
+    }
+}
+
+/// A hinged trailing-edge control surface on a lifting surface: a span range (fractions of the
+/// semi-span from the root), the chord fraction behind the hinge line and a deflection (deg,
+/// trailing edge down positive; for an aileron the starboard one).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Control {
+    pub name: String,
+    pub kind: ControlKind,
+    pub y0: f64,
+    pub y1: f64,
+    pub chord_frac: f64,
+    #[serde(default)]
+    pub deflection_deg: f64,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Surface {
     pub name: String,
@@ -73,6 +122,9 @@ pub struct Surface {
     /// empty means the NACA 4-digit shape of each section's `tc`, `camber` and `camber_pos`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub profiles: Vec<crate::airfoil::Profile>,
+    /// Hinged control surfaces (drawn in the 3D view; the wing mesh itself stays whole).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub controls: Vec<Control>,
 }
 
 impl Surface {

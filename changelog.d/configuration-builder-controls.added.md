@@ -1,0 +1,1 @@
+- Configuration builder: hinged control surfaces (aileron, flap, elevator, rudder, elevon) on wings and tails, with span range, chord fraction and deflection. They are drawn turned about their hinge in the 3D view, and a Control surfaces card estimates their roll, lift, pitch and yaw power from the geometry.
