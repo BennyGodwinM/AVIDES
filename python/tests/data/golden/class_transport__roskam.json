@@ -116,7 +116,7 @@
     "type": "fixed"
    }
   ],
-  "name": "Transport / tanker / cargo class preset (generic placeholders)",
+  "name": "Transport / tanker / cargo class preset (typical values)",
   "objective": "takeoff_weight",
   "propulsion": {
    "kind": "high_bypass",

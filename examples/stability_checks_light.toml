@@ -14,7 +14,7 @@
 # NOT read: FAR Part 23 text (Roskam Part VII App. A, beyond the readable pages), so no FAR 23
 # compliance is claimed. Every requirement value is a PLACEHOLDER: edit it.
 # Propeller sfc = cbhp V / (550 eta_p) at the segment speed.
-name = "Light utility aircraft with stability checks as constraints (generic placeholders)"
+name = "Light utility aircraft with stability checks as constraints (typical values)"
 units = "imperial"
 objective = "takeoff_weight"
 
@@ -208,7 +208,7 @@ checks = ["Static margin at this CG", "Horizontal tail volume coefficient", "Ver
 # The automatic layout as editable components (Configuration builder).
 [configuration]
 ground_z = -1.38848172643248
-name = "Light utility aircraft with stability checks as constraints (generic placeholders)"
+name = "Light utility aircraft with stability checks as constraints (typical values)"
 
 [[configuration.components]]
 camber = 0.06

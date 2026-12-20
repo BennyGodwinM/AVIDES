@@ -1,6 +1,6 @@
 # TYPICAL-VALUE DEMO: class-typical numbers (many marked PLACEHOLDER below) that show a feature; not a design of any real aircraft.
 # Light twin (FAR 23 cases) with a [subsystems] table: run `acd subsystems examples/subsystems_light_twin.toml`.
-name = "Light utility aircraft class preset (generic placeholders)"
+name = "Light utility aircraft class preset (typical values)"
 units = "imperial"
 objective = "takeoff_weight"
 method = "mattingly"
@@ -236,7 +236,7 @@ phases = ["takeoff_climb", "descent_land"]
 # The automatic layout as editable components (Configuration builder).
 [configuration]
 ground_z = -1.411325911502581
-name = "Light utility aircraft class preset (generic placeholders)"
+name = "Light utility aircraft class preset (typical values)"
 
 [[configuration.components]]
 camber = 0.06

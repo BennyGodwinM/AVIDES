@@ -206,7 +206,7 @@
     "type": "fixed"
    }
   ],
-  "name": "Carrier trainer example (generic placeholders)",
+  "name": "Carrier trainer example (typical values)",
   "objective": "takeoff_weight",
   "propulsion": {
    "kind": "turbojet",

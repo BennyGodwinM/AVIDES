@@ -148,7 +148,7 @@
     "type": "fixed"
    }
   ],
-  "name": "Bomber / strike class preset (generic placeholders)",
+  "name": "Bomber / strike class preset (typical values)",
   "objective": "takeoff_weight",
   "propulsion": {
    "kind": "high_bypass",

@@ -8,7 +8,7 @@
 # Propeller sfc below is the equivalent value c = cbhp V / (550 eta_p) at the segment speed.
 # NOT read: any military patrol/ASW requirement. All mission and constraint numbers are
 # PLACEHOLDERS: edit them.
-name = "Maritime patrol / ASW class preset (generic placeholders)"
+name = "Maritime patrol / ASW class preset (typical values)"
 units = "imperial"
 objective = "takeoff_weight"
 
@@ -144,7 +144,7 @@ cg_mac = 0.44
 # The automatic layout as editable components (Configuration builder).
 [configuration]
 ground_z = -4.833311263945111
-name = "Maritime patrol / ASW class preset (generic placeholders)"
+name = "Maritime patrol / ASW class preset (typical values)"
 
 [[configuration.components]]
 camber = 0.06

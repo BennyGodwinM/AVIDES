@@ -885,7 +885,7 @@
      "z": 0.0
     }
    ],
-   "name": "MALE UAS class preset (generic placeholders)"
+   "name": "MALE UAS class preset (typical values)"
   },
   "constraints": [
    {
@@ -1010,7 +1010,7 @@
     "type": "fixed"
    }
   ],
-  "name": "MALE UAS class preset (generic placeholders)",
+  "name": "MALE UAS class preset (typical values)",
   "objective": "takeoff_weight",
   "propulsion": {
    "eta": 0.8,

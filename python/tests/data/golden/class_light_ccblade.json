@@ -739,7 +739,7 @@
      "z": 0.0
     }
    ],
-   "name": "Light utility aircraft class preset (generic placeholders)"
+   "name": "Light utility aircraft class preset (typical values)"
   },
   "constraints": [
    {
@@ -846,7 +846,7 @@
     "type": "fixed"
    }
   ],
-  "name": "Light utility aircraft class preset (generic placeholders)",
+  "name": "Light utility aircraft class preset (typical values)",
   "objective": "takeoff_weight",
   "propulsion": {
    "eta": 0.8,

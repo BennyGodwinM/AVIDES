@@ -8,7 +8,7 @@
 # 0.4 loiter 1/h). NOT read: FAR 25 / military airlift requirements (Roskam Part VII App. A/B
 # were outside the readable pages). Requirement values below are PLACEHOLDERS: edit them.
 # NOT modelled: one-engine-out climb (needs an engine-count field in the constraint model).
-name = "Transport / tanker / cargo class preset (generic placeholders)"
+name = "Transport / tanker / cargo class preset (typical values)"
 units = "imperial"
 objective = "takeoff_weight"
 
@@ -126,7 +126,7 @@ cg_mac = 0.5
 # The automatic layout as editable components (Configuration builder).
 [configuration]
 ground_z = -4.652824469658514
-name = "Transport / tanker / cargo class preset (generic placeholders)"
+name = "Transport / tanker / cargo class preset (typical values)"
 
 [[configuration.components]]
 camber = 0.047908232451071994
