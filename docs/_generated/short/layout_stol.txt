@@ -1,7 +1,40 @@
-STOL utility (layout example)  (solved in 1.0 ms on 4 threads)
+STOL utility (layout example)  (solved in 48.3 ms on 4 threads)
   objective      minimum takeoff weight = 13033.4 lb
   W/S            20.3 psf
   P/W (W/N)      23.536
   wing area      641.6 ft²
   active         Cruise 180 kt at 10k
   buildup        payload 2645.5 lb | fuel 2169.9 lb | wing 3285.4 lb | engine 1022.5 lb | other 3649.3 lb
+
+Payload-range (Breguet cruise at 3.0 km, 93 m/s; tank capacity is a placeholder, set [performance] tank_capacity)
+  A: max payload   range      553 km  payload    1200 kg  fuel     984 kg  takeoff     5912 kg
+  B: max fuel      range      790 km  payload     905 kg  fuel    1280 kg  takeoff     5912 kg
+  C: ferry         range      857 km  payload       0 kg  fuel    1280 kg  takeoff     5007 kg
+
+Ps map at 5912 kg, n = 1.0: peak 15 m/s at M 0.10, 0.0 km; Ps >= 0 up to 8.4 km (mapped)
+
+Static stability (design level)
+  Horizontal tail area           15.86 m2 (Vh 1.00)
+  Vertical tail area             10.60 m2 (Vv 0.080)
+  Tail arm                       10.42 m
+  Neutral point                  57.2 % MAC
+  CG                             47.0 % MAC
+  Static margin                  10.2 % MAC
+  Aft CG limit (minimum margin)  52.2 % MAC
+  CL_alpha (aircraft)            5.76 per rad
+  Cm_alpha                       -0.585 per rad
+  Cn_beta                        0.118 per rad
+  Cl_beta (dihedral only)        -0.038 per rad
+  Aileron (both)                 3.850 m2, chord ratio 0.20
+  Elevator                       3.686 m2, chord ratio 0.25
+  Rudder                         3.154 m2, chord ratio 0.32
+  Cl_delta_a / Cl_p              0.251 / -0.654 per rad
+  Helix angle p b / 2V           0.134 rad
+  Rudder for 11.5 deg sideslip   18.3 deg
+  VLM neutral point (surfaces only) 69.2 % MAC (handbook 63.9 % MAC)
+  VLM wing aerodynamic centre    25.4 % MAC (handbook uses 25.0 % MAC)
+  VLM static margin              22.2 % MAC at the report CG
+  VLM CL_alpha / Cm_alpha        5.66 / -1.254 per rad
+  VLM Cn_beta (fin) / Cl_beta / CY_beta 0.275 (handbook fin 0.151) / -0.063 / -0.635 per rad
+
+Design checks: 12 pass, 0 warn, 0 fail

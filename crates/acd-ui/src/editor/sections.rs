@@ -31,6 +31,8 @@ pub fn card(
     add: impl FnOnce(&mut Ui) -> bool,
 ) -> bool {
     let mut changed = false;
+    // Screenshot aid: ACD_ED_OPEN=<card id> (for example sec_layout) starts that card open.
+    let open = open || std::env::var("ACD_ED_OPEN").is_ok_and(|v| v == id);
     egui::Frame::new()
         .fill(ui.visuals().faint_bg_color)
         .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
@@ -1488,7 +1490,7 @@ fn constraint_form(ui: &mut Ui, cx: &Cx, pfx: &str, c: &mut Constraint) -> bool 
                 cx,
                 &ps_("cdr"),
                 &mut c.cdr,
-                spec(U::None, Rule::NonNeg).typ(0.0, 0.05),
+                spec(U::None, Rule::Range(-0.2, 0.2)).typ(0.0, 0.05),
             )
         });
     });
@@ -2572,6 +2574,93 @@ fn overrides_ui(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     ch
 }
 
+/// Wing position, tail, engine mount and engine count: the `[oml]` choices that shape the
+/// airframe geometry (3-view, Layout / OML tab, area rule, gear). Left on "Automatic", the class
+/// tables choose. They do not change the sizing, which follows the airframe layout above.
+fn placement_rows(ui: &mut Ui, p: &mut Project) -> bool {
+    use acd_oml::inputs::{EngineMount as M, TailKind as T, WingPos as W};
+    let mut o = acd_oml::Overrides::from_project(p).unwrap_or_default();
+    let before = (o.wing_position, o.tail, o.engine_mount, o.n_engines);
+    grid(ui, "g_place", |ui| {
+        row(ui, "Wing position", "layout.placement", |ui| {
+            pick(
+                ui,
+                "wp",
+                &mut o.wing_position,
+                &[
+                    (None, "Automatic (by class)"),
+                    (Some(W::High), "High wing"),
+                    (Some(W::Mid), "Mid wing"),
+                    (Some(W::Low), "Low wing"),
+                    (Some(W::Shoulder), "Shoulder wing"),
+                    (Some(W::Parasol), "Parasol wing"),
+                ],
+                260.0,
+            )
+        });
+        row(ui, "Tail", "layout.placement", |ui| {
+            pick(
+                ui,
+                "tl",
+                &mut o.tail,
+                &[
+                    (None, "Automatic (by class)"),
+                    (Some(T::Conventional), "Conventional aft tail"),
+                    (Some(T::TTail), "T-tail"),
+                    (Some(T::VTail), "V-tail"),
+                    (Some(T::Cruciform), "Cruciform tail"),
+                    (Some(T::TwinFin), "Twin fins / H-tail"),
+                    (Some(T::None), "No horizontal tail"),
+                ],
+                260.0,
+            )
+        });
+        row(ui, "Engine mount", "layout.placement", |ui| {
+            pick(
+                ui,
+                "em",
+                &mut o.engine_mount,
+                &[
+                    (None, "Automatic (by class)"),
+                    (Some(M::Buried), "Buried in the fuselage"),
+                    (Some(M::WingPods), "Under-wing nacelles"),
+                    (Some(M::AftFuselage), "Aft-fuselage pods"),
+                    (Some(M::Nose), "Nose tractor propeller"),
+                    (Some(M::WingTractor), "Wing tractor propellers"),
+                    (Some(M::Pusher), "Pusher propeller"),
+                ],
+                260.0,
+            )
+        });
+        row(ui, "Engines", "layout.placement", |ui| {
+            pick(
+                ui,
+                "ne",
+                &mut o.n_engines,
+                &[
+                    (None, "Automatic (by class)"),
+                    (Some(1), "1"),
+                    (Some(2), "2"),
+                    (Some(3), "3"),
+                    (Some(4), "4"),
+                    (Some(6), "6"),
+                ],
+                260.0,
+            )
+        });
+    });
+    hint(
+        ui,
+        "Wing position and tail type shape the 3-view and OML (Layout / OML tab) and feed the sizing and stability checks: a high, shoulder or parasol wing is 20 % heavier than a low wing (Sadraey Sec. 5.3.1); a T-tail trims the tail volumes 5 % and sees the free stream (Raymer Sec. 6.4, Sadraey Eq. 6.28). Engine mount only shapes the geometry.",
+    );
+    if before != (o.wing_position, o.tail, o.engine_mount, o.n_engines) {
+        p.oml = crate::tab_oml::encode_overrides(&o);
+        true
+    } else {
+        false
+    }
+}
+
 pub fn layout(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     let sum = format!(
         "{} · {}",
@@ -2615,6 +2704,7 @@ pub fn layout(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     )
                 });
             });
+            ch |= placement_rows(ui, p);
             hint(ui, p.layout.kind.description());
             hint(ui, format!("Source: {}", p.layout.kind.sources()));
             hint(ui, p.layout.lift_system.description());

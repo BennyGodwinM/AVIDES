@@ -1875,7 +1875,7 @@ mod tests {
             let Ok(p) = Project::from_toml(&std::fs::read_to_string(&path).unwrap()) else {
                 continue;
             };
-            let Some(d) = acd_core::solve::solve(&p).design else {
+            let Some(d) = acd_core::solve_live(&p).design else {
                 continue;
             };
             let opts = json!({});

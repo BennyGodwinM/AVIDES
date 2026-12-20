@@ -68,6 +68,48 @@ pub enum TailClass {
     JetTransport,
 }
 
+/// Tail arrangement, which changes the volume coefficients the tail is sized to and the dynamic
+/// pressure it sees.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TailType {
+    #[default]
+    Conventional,
+    TTail,
+    VTail,
+    Cruciform,
+    /// Twin fins on the horizontal tail (H-tail) or on booms.
+    #[serde(alias = "h_tail")]
+    TwinFin,
+}
+
+impl TailType {
+    /// Multipliers on the class's typical (horizontal, vertical) tail volume coefficients.
+    /// Raymer 6th ed. Sec. 6.4 (p. 160): a T-tail's vertical-tail volume coefficient "can be
+    /// reduced by approximately 5%" and its horizontal about 5% as well (end-plate and clean
+    /// airflow); an H-tail's horizontal coefficient is reduced about 5%. Other arrangements keep
+    /// the class value. (A V-tail is sized as a conventional pair and given the sum of both areas,
+    /// Raymer Sec. 6.4, so its projected areas equal the conventional ones.)
+    pub fn volume_factors(self) -> (f64, f64) {
+        match self {
+            TailType::TTail => (0.95, 0.95),
+            TailType::TwinFin => (0.95, 1.0),
+            _ => (1.0, 1.0),
+        }
+    }
+
+    /// Dynamic pressure ratio at the horizontal tail when the project leaves it at the default
+    /// 0.9: a T-tail sits out of the wing wake and "can be considered to be 1" (Sadraey,
+    /// Aircraft Design: A Systems Engineering Approach, Eq. 6.28, p. 276; conventional 0.85 to 0.95).
+    pub fn default_tail_efficiency(self) -> f64 {
+        if self == TailType::TTail {
+            1.0
+        } else {
+            0.9
+        }
+    }
+}
+
 impl TailClass {
     /// Raymer Table 6.4: (horizontal, vertical) tail volume coefficients.
     pub fn typical_volumes(self) -> (f64, f64) {
@@ -153,6 +195,10 @@ pub struct StabilityInputs {
     pub tail_sweep_quarter_deg: f64,
     /// Dynamic pressure ratio at the horizontal tail.
     pub tail_efficiency: f64,
+    /// Tail arrangement; unset takes the `[oml]` tail (else conventional). Scales the typical tail
+    /// volumes and, for a T-tail, the default tail efficiency.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tail_type: Option<TailType>,
     /// Fuselage length (m); zero: 0.75 of the wing span.
     pub fuselage_length_m: f64,
     /// Fuselage equivalent diameter (m); zero: 0.12 of the fuselage length.
@@ -194,6 +240,24 @@ pub struct StabilityInputs {
     pub engine_out_speed_ms: f64,
 }
 
+impl StabilityInputs {
+    /// The class's typical tail volumes scaled for the tail arrangement.
+    pub fn typical_volumes(&self) -> (f64, f64) {
+        let (h, v) = self.class.typical_volumes();
+        let (fh, fv) = self.tail_type.unwrap_or_default().volume_factors();
+        (h * fh, v * fv)
+    }
+
+    /// Tail efficiency used: the input, except that the untouched default 0.9 becomes 1.0 for a T-tail.
+    pub fn effective_tail_efficiency(&self) -> f64 {
+        if (self.tail_efficiency - 0.9).abs() < 1e-12 {
+            self.tail_type.unwrap_or_default().default_tail_efficiency()
+        } else {
+            self.tail_efficiency
+        }
+    }
+}
+
 impl Default for StabilityInputs {
     fn default() -> Self {
         StabilityInputs {
@@ -209,6 +273,7 @@ impl Default for StabilityInputs {
             vtail_aspect_ratio: 1.5,
             tail_sweep_quarter_deg: 10.0,
             tail_efficiency: 0.9,
+            tail_type: None,
             fuselage_length_m: 0.0,
             fuselage_diameter_m: 0.0,
             tail_arm_fuselage_frac: 0.6,
@@ -809,8 +874,41 @@ pub fn roll_damping(cl_a: f64, lambda: f64) -> f64 {
     -cl_a * (1.0 + 3.0 * lambda) / (12.0 * (1.0 + lambda))
 }
 
-/// Analyse the stability of the sized aircraft; `wing_area` is in m2.
+/// Analyse the stability of the sized aircraft, including the vortex-lattice cross-check
+/// (`vlm`); `wing_area` is in m2. The cross-check costs tens of milliseconds, so the result is
+/// memoised per (inputs, wing area); live solves use [`analyse_live`] and complete the report
+/// later.
 pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport, String> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static MEMO: OnceLock<Mutex<HashMap<String, StabilityReport>>> = OnceLock::new();
+    let key = format!("{inp:?}|{:x}", wing_area.to_bits());
+    let memo = MEMO.get_or_init(Default::default);
+    if let Some(r) = memo.lock().ok().and_then(|m| m.get(&key).cloned()) {
+        return Ok(r);
+    }
+    let r = analyse_opts(inp, wing_area, true)?;
+    if let Ok(mut m) = memo.lock() {
+        if m.len() >= 64 {
+            m.clear();
+        }
+        m.insert(key, r.clone());
+    }
+    Ok(r)
+}
+
+/// [`analyse`] without the vortex-lattice cross-check (`vlm` is `None`): the handbook numbers
+/// only, in microseconds. The lattice still runs when `wing_ac_from_vlm` asks for its wing
+/// aerodynamic centre, since that changes the neutral point itself.
+pub fn analyse_live(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport, String> {
+    analyse_opts(inp, wing_area, false)
+}
+
+fn analyse_opts(
+    inp: &StabilityInputs,
+    wing_area: f64,
+    with_vlm: bool,
+) -> Result<StabilityReport, String> {
     inp.check()?;
     if wing_area <= 0.0 || wing_area.is_nan() {
         return Err("wing area must be positive".into());
@@ -821,7 +919,7 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
     let b = (ar * s).sqrt();
     let cr = 2.0 * s / (b * (1.0 + inp.taper));
     let mac = 2.0 / 3.0 * cr * (1.0 + inp.taper + inp.taper * inp.taper) / (1.0 + inp.taper);
-    let (ch0, cv0) = inp.class.typical_volumes();
+    let (ch0, cv0) = inp.typical_volumes();
     let ch = if inp.htail_volume > 0.0 {
         inp.htail_volume
     } else {
@@ -850,7 +948,7 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
     let a_h = lift_slope(inp.htail_aspect_ratio, inp.tail_sweep_quarter_deg, inp.mach);
     let a_v = lift_slope(inp.vtail_aspect_ratio, inp.tail_sweep_quarter_deg, inp.mach);
     let deps = 2.0 * a_w / (pi * ar);
-    let eta = inp.tail_efficiency;
+    let eta = inp.effective_tail_efficiency();
     let tail_term = eta * (sh / s) * a_h * (1.0 - deps);
     let a_total = a_w + tail_term;
 
@@ -860,7 +958,9 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
     let cm_a_fus = 2.0 * 0.9 * v_fus / (s * mac);
     let x_ac_h = 0.25 + arm / mac;
     let geo = vlm_geometry(inp, b, cr, mac, arm, sh, sv);
-    let wing_ac_vlm = vlm_wing_ac(&geo, s, b, mac);
+    let wing_ac_vlm = (with_vlm || inp.wing_ac_from_vlm)
+        .then(|| vlm_wing_ac(&geo, s, b, mac))
+        .flatten();
     let x_ac_w = match (inp.wing_ac_from_vlm, wing_ac_vlm) {
         (true, Some(ac)) => ac,
         _ => inp.wing_ac_mac,
@@ -1057,7 +1157,11 @@ pub fn analyse(inp: &StabilityInputs, wing_area: f64) -> Result<StabilityReport,
         "Control surfaces are sized from handbook ratios and a strip-integral aileron effectiveness (rigid, no sweep, adverse yaw or reversal). Rotation elevator and the military roll-time requirements are not evaluated (engine-out rudder only when `engine_out_*` is given); final sizing needs dynamic analysis (Raymer Sec. 6.6).".to_string(),
         "Dihedral-only Cl_beta and a Munk fuselage term are estimates; run the AVL tool for a vortex-lattice check of the same geometry.".to_string(),
     ];
-    let vlm = vlm_check(inp, &geo, s, b, mac, wing_ac_vlm, x_ac_w, np_surfaces, cn_v);
+    let vlm = if with_vlm {
+        vlm_check(inp, &geo, s, b, mac, wing_ac_vlm, x_ac_w, np_surfaces, cn_v)
+    } else {
+        None
+    };
     Ok(StabilityReport {
         wing_area: s,
         span: b,
@@ -1152,7 +1256,7 @@ pub fn check_margins(
         }
         None => r.static_margin,
     };
-    let (ch0, cv0) = inp.class.typical_volumes();
+    let (ch0, cv0) = inp.typical_volumes();
     let mut out = vec![];
     for n in selected {
         let (v, (lo, hi)) = match n.as_str() {

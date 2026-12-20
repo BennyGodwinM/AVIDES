@@ -13,6 +13,7 @@ pub enum Action {
     Guide,
     StartScreen,
     Accessibility,
+    Settings,
     Sync,
     AskClaude,
     Airfoil,
@@ -68,6 +69,7 @@ pub fn show(ctx: &egui::Context, st: &mut Option<State>, tabs: &[&str]) -> Optio
     ));
     entries.push(("Open the guide".into(), "Help", Action::Guide));
     entries.push(("Show the start screen".into(), "Help", Action::StartScreen));
+    entries.push(("Settings and preferences".into(), "Setup", Action::Settings));
     entries.push((
         "Accessibility settings".into(),
         "View",

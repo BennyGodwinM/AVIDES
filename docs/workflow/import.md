@@ -32,6 +32,12 @@ assumed go to stderr and into comments at the top of the project file.
   `sweep_deg` (quarter chord), `dihedral_deg`, `tc` (mean thickness of the wing airfoils, when known), `twist_deg` (tip
   relative to root, when not zero), `horizontal_tail_volume`, `vertical_tail_volume` and `fuselage_length` (the longest
   body, when the file has one). See [Designing around the imported geometry](#designing-around-the-imported-geometry).
+* `[configuration]` (in the app): every imported surface with all of its sections, and every body, as editable
+  components of the [Configuration builder](configuration-builder.md), so a multi-section wing keeps its sections
+  and the Layout / OML tab, its exports and the builder's analysis use the imported geometry rather than the
+  single-trapezoid `[oml]` summary. A CPACS file brings every wing and fuselage it holds, with all their sections and
+  any mass items, straight from the file's own airframe (not through the reference-wing summary). Remove the
+  configuration in the builder to go back to the automatic layout.
 * `[stability]` ([static stability](stability.md)) with the same geometry, the quarter-chord sweep derived from the
   leading-edge sweep, and the tail arm expressed as a fraction of the default fuselage length. The class
   (`ga_single`) is a placeholder: set the class of your aircraft.

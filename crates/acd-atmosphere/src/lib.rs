@@ -22,9 +22,10 @@ pub struct Atmosphere {
     pub sigma: f64,
 }
 
-/// ISA at geopotential altitude `h` (m). Altitudes outside 0..32 km are clamped.
+/// ISA at geopotential altitude `h` (m). The troposphere formula holds below sea level (below-sea-level
+/// airfields, hot-and-high studies down to -5 km); altitudes outside -5..32 km are clamped.
 pub fn isa(h: f64) -> Atmosphere {
-    let h = h.clamp(0.0, 32_000.0);
+    let h = h.clamp(-5_000.0, 32_000.0);
     let t11 = T0 - LAPSE * 11_000.0;
     let p11 = P0 * (t11 / T0).powf(G0 / (LAPSE * R_AIR));
     let (t, p) = if h <= 11_000.0 {
@@ -75,6 +76,12 @@ pub fn isa_offset(h: f64, delta_isa: f64) -> Atmosphere {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn below_sea_level_is_denser_and_warmer() {
+        let (a, s) = (super::isa(-1000.0), super::isa(0.0));
+        assert!(a.density > s.density && a.temperature > s.temperature);
+    }
+
     use super::*;
     #[test]
     fn sea_level_and_tropopause() {

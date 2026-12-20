@@ -20,12 +20,14 @@ pub mod decisions;
 pub mod depth;
 pub mod design_space;
 pub mod domains;
+pub mod draft;
 pub mod engine_catalog;
 pub mod environment;
 pub mod explain;
 pub mod explain_mdo;
 pub mod family;
 pub mod high_lift;
+pub mod history;
 pub mod infeasible;
 pub mod ir_signature;
 pub mod layout;
@@ -33,6 +35,7 @@ pub mod learn;
 pub mod library;
 pub mod methods;
 pub mod mission;
+pub mod modules;
 pub mod multimission;
 pub mod pareto;
 pub mod performance;
@@ -56,4 +59,6 @@ pub mod weights;
 
 pub use methods::Method;
 pub use project::Project;
-pub use solve::{bake_supersonic_feed, solve, solve_methods, Solution};
+pub use solve::{
+    bake_supersonic_feed, solve, solve_live, solve_methods, solve_methods_live, Solution,
+};

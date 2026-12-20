@@ -14,7 +14,6 @@
 //! Axes of the model: x aft from the nose, y starboard, z up. Views: top (nose left, starboard
 //! down), side (nose left), front (seen from ahead, so starboard is on the left of the sheet).
 
-use crate::airfoil;
 use crate::design::{Design, Stability};
 use crate::mesh;
 use crate::model::*;
@@ -836,7 +835,8 @@ fn draw_surfaces(sv: &mut Svg, c: &Ctx, v: &View, mode: u8) {
         // Root airfoil thickness in the side view of a horizontal surface.
         if mode == 1 && !s.vertical {
             let sec = &s.sections[0];
-            let pts: Vec<V3> = airfoil::outline(sec.tc, sec.camber, sec.camber_pos, 24)
+            let pts: Vec<V3> = s
+                .outline_at(sec.y, 24)
                 .into_iter()
                 .map(|q| {
                     [

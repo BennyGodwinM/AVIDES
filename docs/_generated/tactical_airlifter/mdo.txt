@@ -1,4 +1,4 @@
-Tactical airlifter (example): OpenMDAO 3.45.2, SLSQP, status OPTIMAL
+Tactical airlifter (example): OpenMDAO 3.46.0, SLSQP, status OPTIMAL
   model          mattingly method, conventional layout, simple weights
   objective      takeoff_weight = 124196.1 lb
   W/S            130.2 psf
@@ -6,10 +6,11 @@ Tactical airlifter (example): OpenMDAO 3.45.2, SLSQP, status OPTIMAL
   wing area      953.8 ft²
   buildup        payload 44092.5 lb | fuel 23131.6 lb | wing 10744.1 lb | engine 8969.2 lb | other 37258.8 lb
   active         Takeoff 4500 ft (λ=1.143e+04), 2.0 g turn at 250 kt, 10k [lift coefficient] (λ=8630)
-  KKT            stationarity 7.13e-17, max violation 0.00e+00
-  derivatives    max rel. error 1.2e-09 over 8 pairs (ok)
-  top drivers    Climb: fraction e=-2.607; Start, taxi, takeoff: fraction e=-2.607; Descent, landing: fraction e=-2.517; masses.payload e=+1.000; layout.fixed_fraction_factor e=+0.845
+  KKT            stationarity 0.00e+00, max violation 0.00e+00
+  derivatives    max rel. error 7.8e-10 over 8 pairs (ok)
+  top drivers    Start, taxi, takeoff: fraction e=-2.607; Climb: fraction e=-2.607; Descent, landing: fraction e=-2.517; masses.payload e=+1.000; layout.fixed_fraction_factor e=+0.845
   multistart     8/8 feasible, 1 distinct optima
   vs Rust        same optimum as the Rust engine (objective within 1e-6)
-  time           3287 ms
+  time           3091 ms
+engine         OpenMDAO (Python)
 wrote mdo.json, mdo_report.html, mdo_constraints.csv, mdo_sensitivities.csv, mdo_pareto.csv, mdo_parametric.csv to docs/_generated/tactical_airlifter/mdo

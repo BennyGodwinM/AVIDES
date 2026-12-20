@@ -1,7 +1,14 @@
-Tandem-wing fighter (layout example)  (solved in 1.0 ms on 4 threads)
+Tandem-wing fighter (layout example)  (solved in 0.8 ms on 4 threads)
   objective      minimum takeoff weight = 9766.4 lb
   W/S            71.9 psf
   T/W            0.909
   wing area      135.8 ft²
   active         Takeoff 1500 ft
   buildup        payload 3968.3 lb | fuel 1670.6 lb | wing 934.2 lb | engine 1109.1 lb | other 2084.2 lb
+
+Payload-range (Breguet cruise at 10.7 km, 252 m/s; tank capacity is a placeholder, set [performance] tank_capacity)
+  A: max payload   range     1184 km  payload    1800 kg  fuel     758 kg  takeoff     4430 kg
+  B: max fuel      range     1745 km  payload    1573 kg  fuel     985 kg  takeoff     4430 kg
+  C: ferry         range     2512 km  payload       0 kg  fuel     985 kg  takeoff     2857 kg
+
+Ps map at 4430 kg, n = 1.0: peak 157 m/s at M 0.87, 2.8 km; Ps >= 0 up to 15.0 km (mapped)

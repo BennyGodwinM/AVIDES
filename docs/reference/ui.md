@@ -4,7 +4,14 @@ The [tour](../getting-started/tour.md) explains the window; this page is the com
 
 ## Start screen
 
-On launch (desktop and browser) AVIDES opens a start screen over the app. **New project** and **New from an aircraft class** start a fresh project, **Open…** shows the file dialog (in the browser, an upload), **Recent projects** lists the last eight projects you opened or saved (right-click to remove one; in the browser they are copies kept in that browser), **Examples** lists every bundled example project with a filter box, and **Guided tutorials** starts one, including the three novel-configuration tutorials. **Replay the quick tour** starts the Quick tour, and **Continue to the app** (or Esc) keeps whatever was open. The first-run Quick tour appears after you close the screen. Reopen it from **Project > Start screen** or the command palette; the switch at the bottom turns it off at launch. Starting with a file name, a tab name or `ACD_UI_PROJECT` skips it; `ACD_UI_START=1` forces it.
+On launch (desktop and browser) AVIDES opens a start screen over the app. **New project** opens a short wizard (aircraft class, lift system, propulsion, speed regime; the class pre-fills the answers) and **New from an aircraft class** starts straight from a preset, **Open…** shows the file dialog (in the browser, an upload), **Recent projects** lists the last eight projects you opened or saved (right-click to remove one; in the browser they are copies kept in that browser), **Examples** lists every bundled example project with a filter box, and **Guided tutorials** starts one, including the three novel-configuration tutorials. **Replay the quick tour** starts the Quick tour, and **Continue to the app** (or Esc) keeps whatever was open. The first-run Quick tour appears after you close the screen. Reopen it from **Project > Start screen** or the command palette; the switch at the bottom turns it off at launch. Starting with a file name, a tab name or `ACD_UI_PROJECT` skips it; `ACD_UI_START=1` forces it.
+
+:::{figure} /_static/screenshots/ui-start-screen.png
+:alt: The start screen with New project, Open, recent projects, guided tutorials and examples
+:class: screenshot
+
+The start screen on launch: new project and class presets, recent projects, guided tutorials and the bundled examples.
+:::
 
 ## Window
 
@@ -13,8 +20,26 @@ On launch (desktop and browser) AVIDES opens a start screen over the app. **New 
 | Menu button (top left) | Show or hide the sidebar |
 | **? Guide** (top right) | Open the in-app guide (search, topics, equations, **Quick tour**) |
 | Moon / sun icon | Switch dark and light theme (remembered) |
-| Tabs | Overview, Editor, Diagram, 3D surface, Buildup, Loads and structures, Design studies, Performance, Energy, Vehicle studies, Propulsion, Trade study, Sensitivity, Uncertainty, Surrogates, OpenMDAO, Requirements, Tools, Aircraft database, Versions, Reports |
+| Stages and tabs | Six stages plus Learn, 26 tabs in all (listed under [The design pipeline](#the-design-pipeline)) |
 | Status bar | Messages and the solve time ("solved in 1.2 ms on 4 threads") |
+
+## The design pipeline
+
+The top of the window is a stage rail: **1 Define** (Requirements, Editor, Aircraft database),
+**2 Size** (Overview, Diagram, 3D surface, Buildup), **3 Optimize** (OpenMDAO, Trade study,
+Sensitivity, Uncertainty, Surrogates, Design studies), **4 Configure** (Configuration builder, Layout / OML,
+Vertical lift, Propeller), **5 Analyze** (Loads and structures, Performance, Energy, Vehicle studies, Propulsion,
+Tools) and **6 Deliver** (Reports, Versions), plus **Learn**. Click a stage to see its tabs; it returns
+to the tab you last used there. Ctrl+1 to Ctrl+6 jump between stages. The stages guide but never lock:
+every tab is always reachable, and the command palette (Ctrl+K) finds any of them. Settings >
+General > Navigation brings back the single flat tab bar (then Ctrl+1 to Ctrl+0 pick tabs again).
+
+Stages show a mark when it means something: **Size** gets a check when a feasible design point exists
+and a cross when none does; **Optimize** gets a check while the optimizer result matches the project and
+an exclamation mark once you have edited the project after the run. A thin **Next-step bar** above the
+status line says what usually comes next and offers one button for it (for an infeasible design it
+points you to Requirements; for a stale optimizer result it offers to run it again). Turn the bar off in
+Settings > General.
 
 ## Appearance and navigation
 
@@ -184,3 +209,43 @@ Each card with no table shows what the study does and an **Add starter table** b
 
 
 The first-run quick tour is a panel above the status bar, so it never covers the tab you are looking at. On a compact layout (iPad split view, narrow browser window) step 3 points to the menu button for the sliders instead of the side panel.
+
+
+## Modules: only what applies to the aircraft
+
+The tab bar, the Editor and the Tools tab show only the parts that apply to the open project. Four optional **modules** exist: *Vertical lift* (the Vertical lift tab, FLOWUnsteady), *Propeller* (the Propeller tab, CCBlade and QBlade), *Supersonic* (the area-rule card and its Editor section) and *Electric and solar energy* (the Energy tab and the solar and powertrain Editor sections). A module is on when the project implies it: a VTOL lift system, a propeller engine, a supersonic study or Mach 1.2 or faster constraint, a `[solar]` or `[powertrain]` table. A conventional fighter therefore has no Vertical lift tab.
+
+Turn one on or off on purpose from **Modules** at the left of the tab bar (opening a module's tab from the command palette or a tutorial also turns it on). The choice is saved in the project file as `[modules]`; the new-project wizard writes the same table.
+
+## New-project wizard
+
+**New project** asks for the aircraft class (which pre-fills the rest), the lift system (wing only, VTOL or tilt-rotor, helicopter), propulsion (jet, propeller, electric), speed regime (subsonic, supersonic) and the airframe: the arrangement (conventional, canard, tandem wing, joined wing, box wing, flying wing, blended wing body, twin boom, three-surface), the wing position (high, shoulder, parasol, mid, low), the tail (conventional, T, V, cruciform, twin fins / H-tail, none) and the engine mount (buried, under-wing, aft-fuselage pods, nose tractor, wing tractor, pusher). Leave a choice on *Automatic* and the class tables decide.
+
+The arrangement sets `[layout] kind`, which feeds the sizing. Wing position, tail and engine mount are written to the `[oml]` table and shape the 3-view and OML, the area rule and the gear checks. Edit all of them later in the Editor under **Layout and lift system**, with the Layout / OML tab showing the 3-view. A three-surface layout (canard plus aft tail) is a layout kind of its own; its sizing deltas are placeholders because the books give only qualitative guidance. Sizing and stability use these choices where the books give numbers: a high, shoulder or parasol wing multiplies the wing mass by 1.2 (Sadraey sec. 5.3.1, one flat claim; parasol is a lower bound), a T-tail scales the tail volume coefficients by 0.95 and takes tail efficiency 1.0 (Raymer sec. 6.4 p. 160; Sadraey eq. 6.28 p. 276), twin fins scale the vertical coefficient by 1.0 and the horizontal by 0.95. An explicit `wing_mass_factor` override wins. Engine mount only shapes the geometry.
+
+:::{figure} /_static/screenshots/ui-new-project-wizard.png
+:alt: The New project wizard with aircraft class, lift system, propulsion, speed regime and airframe choices
+:class: screenshot
+
+The New project wizard: pick the class and the rest pre-fills.
+:::
+
+## Configuration builder tab
+
+Build or edit the airframe component by component; see [Configuration builder](../workflow/configuration-builder.md) for the file format and what the numbers mean. The tab has three columns.
+
+* **Components** (left): the list of parts with a show/hide tick, **Add** (preset menu: wing, canard, horizontal, vertical and V-tail, fuselage, nacelle, pod, boom, lift rotor, propeller, tilt rotor, landing gear leg), **Duplicate**, **Delete**, **Up** and **Down**, and **More** (remove the configuration to go back to the automatic layout). A red `!` marks an input error and the part is left out of the build.
+* **3D view and three-view** (centre): drag to orbit, scroll or pinch to zoom, right-drag or two-finger drag to pan, click a part to select it, double-click to reset. **Iso**, **Top**, **Side** and **Front** jump to standard views; **Grid** and **Edges** toggle the ground grid and the triangle edges. The selected part is orange. The layout switch shows both views, the 3D view alone or the three-view alone.
+* **Properties** and **Analysis** (right). Properties edits the selected part in the app's unit system: position, roll and incidence, and the part's shape (wing root and segments, body length, section and nose and tail shaping, rotor radius, blades and axes, gear wheel and tire). Analysis shows length, span, height, wetted area, wing area, aspect ratio, MAC, tail volume coefficients, the vortex-lattice neutral point and static margin about a reference CG you set (percent of the MAC), parasite drag CD0 at a chosen Mach number and altitude, a per-component table and the input checks.
+
+With no `[configuration]` table the tab offers three starting points: **Start from the automatic layout** (copies the layout designed from the sizing into editable parts), **Start from a small airplane** and **Start empty**. Every edit is stored in the project's `[configuration]` table and replaces the geometry of the automatic layout in the Layout / OML tab, its exports and the three-view. Help topics: `builder.components`, `builder.properties`, `builder.segments`, `builder.view`, `builder.stability`, `builder.drag`.
+
+## A new project starts without your numbers
+
+**New project** never fills in a finished aircraft. It uses the class you pick only to supply typical starting values for what you have not set. Until you set the required inputs (payload mass and design range) the app shows a checklist instead of results. Every other value is marked **default** in the Editor (hover for what it is assumed from); changing it, from the Editor, a sidebar slider or the optimizer, removes the mark. The design report lists the assumed values in its "Assumptions and limitations" section. Templates and examples (**New from an aircraft class**, **Examples** on the start screen) still open complete projects.
+
+The state is saved in the project file as `[draft]` (`class`, `defaults`, `required`; JSON pointers into the project) and disappears from view once nothing is assumed.
+
+## Placeholder warnings
+
+When results depend on placeholder values, the Overview tab shows an orange warning under the project title: an unconventional layout whose factors are partly placeholders (the Layout tab lists the sources), or a payload-range study with a placeholder tank capacity. The same notes appear on the Buildup tab. Replace the placeholders with your own data before relying on the result.

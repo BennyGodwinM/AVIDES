@@ -95,6 +95,21 @@ pub fn import_text(file_name: &str, text: &str) -> Result<ImportedModel, String>
     }
 }
 
+/// [`import_text`] that also returns the exact airframe of a CPACS file (every wing and fuselage
+/// with its sections and any mass items), so the Configuration builder can start from the real
+/// geometry instead of the reference-wing summary in the model. `None` for the other formats, whose
+/// surfaces and bodies are already in the model.
+pub fn import_text_with_airframe(
+    file_name: &str,
+    text: &str,
+) -> Result<(ImportedModel, Option<Airframe>), String> {
+    if is_cpacs_file(file_name, text) {
+        read(text).map(|(af, m)| (m, Some(af)))
+    } else {
+        import_text(file_name, text).map(|m| (m, None))
+    }
+}
+
 /// True when the file name and content are a CPACS model.
 pub fn is_cpacs_file(file_name: &str, text: &str) -> bool {
     let lower = file_name.to_ascii_lowercase();

@@ -226,3 +226,79 @@ fn component_weights_absent_is_none_and_from_sizing_overrides() {
     let w = cw.inputs["w_dg"].as_float().unwrap();
     assert!((w - d.sized.w0 / 0.45359237).abs() < 1e-6);
 }
+
+// ---- airframe arrangement and placement -------------------------------------------------
+
+#[test]
+fn three_surface_layout_solves_and_differs_from_conventional() {
+    let base = load("class_light.toml");
+    let mut p = base.clone();
+    p.layout.kind = acd_core::layout::LayoutKind::ThreeSurface;
+    let (a, b) = (w0(&base), w0(&p));
+    assert!(
+        b.is_finite() && (a - b).abs() > 1e-6,
+        "three-surface must change the sizing: {a} vs {b}"
+    );
+}
+
+#[test]
+fn high_wing_is_heavier_than_low_wing_and_the_override_wins() {
+    let base = load("class_light.toml");
+    let with = |pos: &str| {
+        let mut p = base.clone();
+        let mut t = toml::value::Table::new();
+        t.insert("wing_position".into(), toml::Value::String(pos.into()));
+        p.oml = Some(toml::Value::Table(t));
+        p
+    };
+    let (low, high, shoulder) = (w0(&with("low")), w0(&with("high")), w0(&with("shoulder")));
+    assert!((low - w0(&base)).abs() < 1e-9, "low wing is the baseline");
+    assert!(
+        high > low,
+        "high wing (+20% wing structure, Sadraey 5.3.1): {high} vs {low}"
+    );
+    assert!((high - shoulder).abs() < 1e-9);
+    let mut p = with("high");
+    p.layout.overrides.wing_mass_factor = Some(1.0);
+    assert!(
+        (w0(&p) - low).abs() < 1e-9,
+        "[layout] wing_mass_factor wins"
+    );
+}
+
+#[test]
+fn t_tail_scales_tail_volumes_and_efficiency() {
+    use acd_core::stability::{analyse, StabilityInputs, TailType};
+    let conv = StabilityInputs::default();
+    let tt = StabilityInputs {
+        tail_type: Some(TailType::TTail),
+        ..StabilityInputs::default()
+    };
+    let (rc, rt) = (analyse(&conv, 16.0).unwrap(), analyse(&tt, 16.0).unwrap());
+    assert!((rt.htail_volume / rc.htail_volume - 0.95).abs() < 1e-9);
+    assert!((rt.vtail_volume / rc.vtail_volume - 0.95).abs() < 1e-9);
+    assert!((tt.effective_tail_efficiency() - 1.0).abs() < 1e-12);
+    let explicit = StabilityInputs {
+        tail_type: Some(TailType::TTail),
+        tail_efficiency: 0.8,
+        ..StabilityInputs::default()
+    };
+    assert!((explicit.effective_tail_efficiency() - 0.8).abs() < 1e-12);
+}
+
+#[test]
+fn placeholder_layouts_warn_and_conventional_does_not() {
+    let box_wing =
+        acd_core::Project::from_toml(include_str!("../../../examples/layout_box_wing.toml"))
+            .unwrap();
+    let s = acd_core::solve(&box_wing);
+    assert!(
+        s.notes.iter().any(|n| n.starts_with("Placeholder values")),
+        "{:?}",
+        s.notes
+    );
+    let fighter =
+        acd_core::Project::from_toml(include_str!("../../../examples/fighter.toml")).unwrap();
+    let s = acd_core::solve(&fighter);
+    assert!(!s.notes.iter().any(|n| n.starts_with("Placeholder values")));
+}

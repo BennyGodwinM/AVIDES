@@ -152,6 +152,7 @@ TOP_LEVEL = {
     "sweep",
     "mdo",
     "oml",  # layout overrides, read by the Rust acd-oml crate; ignored here
+    "configuration",  # builder components, read by the Rust acd-oml crate; sizing uses [aero_buildup] only
     "aero_buildup",
     "aero_cfd",
     "high_lift",
@@ -167,6 +168,8 @@ TOP_LEVEL = {
     "loads",
     "structures",
     "aeroelastics",  # report-only (Rust: acd aeroelastics); ignored here
+    "modules",  # which app modules are shown (UI only); ignored here
+    "draft",  # new-project assumed values and required inputs (UI only); ignored here
     "stability",
     "technology",
     "performance",  # report-only payload-range inputs (Rust: acd run); ignored here
@@ -183,6 +186,8 @@ TOP_LEVEL = {
     "decision",
     "materials",  # report-only structural materials trade (Rust: acd run); ignored here
     "qfd",  # report-only requirements derivation (Rust: acd run); ignored here
+    "snapshots",  # saved versions kept by the app; ignored here
+    "history",  # edit history kept by the app (who, when, what, why); ignored here
 }
 METHODS = ("mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam")
 STALL_CONFIGS = ("clean", "takeoff", "landing")
@@ -294,6 +299,14 @@ def normalise_weight_model(raw) -> dict:
 # Layout defaults, as in acd-core layout.rs (LayoutKind::deltas). Missing keys are 1.0 (0.0 for delta_cd0).
 LAYOUT_KINDS = {
     "conventional": {},
+    "three_surface": {
+        "cd0_factor": 1.02,
+        "k1_factor": 0.98,
+        "cl_max_clean_factor": 0.97,
+        "cl_max_takeoff_factor": 0.98,
+        "cl_max_landing_factor": 0.98,
+        "fixed_fraction_factor": 1.02,
+    },
     "canard": {"k1_factor": 1.05, "cl_max_clean_factor": 0.95, "cl_max_takeoff_factor": 0.97, "cl_max_landing_factor": 0.97, "fixed_fraction_factor": 0.98},
     "tandem_wing": {
         "cd0_factor": 1.03,
@@ -360,7 +373,7 @@ LIFT_KEYS = ("hover_margin", "disk_loading", "figure_of_merit", "lift_power_spec
 LIFT_DEFAULTS = {"hover_margin": 1.2, "disk_loading": 500.0, "figure_of_merit": 0.7, "lift_power_specific": 2000.0, "stol_distance": 300.0}
 
 
-def normalise_layout(raw) -> tuple[dict, list[dict]]:
+def normalise_layout(raw, oml=None) -> tuple[dict, list[dict]]:
     """Resolve a layout like ``Layout::resolve``. Returns (layout, extra constraints)."""
     if raw is None:
         raw = {}
@@ -386,6 +399,9 @@ def normalise_layout(raw) -> tuple[dict, list[dict]]:
 
     d = {k: (0.0 if k == "delta_cd0" else 1.0) for k in DELTA_KEYS}
     d.update(LAYOUT_KINDS[kind])
+    # A high, shoulder or parasol wing is ~20 % heavier than a low wing (Sadraey Sec. 5.3.1); see layout.rs.
+    if isinstance(oml, dict) and oml.get("wing_position") in ("high", "shoulder", "parasol"):
+        d["wing_mass_factor"] *= 1.2
     lp = {k: float(raw[k]) if raw.get(k) is not None else LIFT_DEFAULTS[k] for k in LIFT_KEYS}
     fraction = 0.0
     extra = []
@@ -632,7 +648,7 @@ def normalise(raw: dict) -> dict:
     sz = normalise_structures(raw.get("structures"), raw.get("loads"))
     if sz is not None:
         p["structures_sizing"] = sz
-    p["layout"], extra = normalise_layout(raw.get("layout"))
+    p["layout"], extra = normalise_layout(raw.get("layout"), raw.get("oml"))
     p["constraints"].extend(extra)
 
     sw = raw.get("sweep") or {}
@@ -656,7 +672,7 @@ def normalise(raw: dict) -> dict:
     if raw.get("carrier") is not None:
         p["carrier"] = carrier_inputs(raw["carrier"])  # only the inputs of the W/S-only checks (see [mdo.check_constraints])
     if raw.get("stability") is not None:
-        p["stability"] = stability_inputs(raw["stability"])  # only what the stability checks of [mdo.check_constraints] read
+        p["stability"] = stability_inputs(raw["stability"], raw.get("oml"))  # only what the stability checks of [mdo.check_constraints] read
     if raw.get("balance") is not None:
         p["balance"] = balance_inputs(raw["balance"])  # the CG range (most aft load state) of the same checks
     if raw.get("solar") is not None:
@@ -1045,7 +1061,7 @@ STABILITY_CLASSES = (
 )
 
 
-def stability_inputs(raw) -> dict:
+def stability_inputs(raw, oml=None) -> dict:
     """The ``[stability]`` inputs the static margin and tail volume checks read, with the Rust defaults.
 
     Mirrors the fields of ``acd_core::stability::StabilityInputs`` used by ``analyse`` for the neutral
@@ -1075,6 +1091,11 @@ def stability_inputs(raw) -> dict:
     out = {"class": cls}
     for k, v in d.items():
         out[k] = _num("stability", k, raw[k], None) if raw.get(k) is not None else v
+    # Tail arrangement ([stability] tail_type, else [oml] tail): scales the typical volumes and the
+    # default tail efficiency, as in acd_vehicle::stability::TailType.
+    tt = raw.get("tail_type") or (oml.get("tail") if isinstance(oml, dict) else None)
+    tt = "twin_fin" if tt == "h_tail" else tt
+    out["tail_type"] = tt if tt in ("conventional", "t_tail", "v_tail", "cruciform", "twin_fin") else "conventional"
     ok = (
         out["aspect_ratio"] > 1.0
         and 0.0 < out["taper"] <= 1.5

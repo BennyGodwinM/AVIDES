@@ -69,9 +69,38 @@ pub struct Surface {
     pub cant_deg: f64,
     pub incidence_deg: f64,
     pub sections: Vec<Section>,
+    /// A section shape per entry of `sections` (same length) when the surface uses real airfoils;
+    /// empty means the NACA 4-digit shape of each section's `tc`, `camber` and `camber_pos`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub profiles: Vec<crate::airfoil::Profile>,
 }
 
 impl Surface {
+    /// Airfoil outline (`n` points per side, see [`crate::airfoil::outline`]) at span station `y`:
+    /// the blend of the section profiles when the surface has them, else the NACA 4-digit shape.
+    pub fn outline_at(&self, y: f64, n: usize) -> Vec<[f64; 2]> {
+        let s = &self.sections;
+        if self.profiles.len() == s.len() && !s.is_empty() {
+            let p = &self.profiles;
+            if y <= s[0].y {
+                return p[0].outline(n);
+            }
+            for i in 1..s.len() {
+                if y <= s[i].y {
+                    let t = (y - s[i - 1].y) / (s[i].y - s[i - 1].y).max(1e-12);
+                    return crate::airfoil::Profile::blend(&p[i - 1], &p[i], t).outline(n);
+                }
+            }
+            return p[s.len() - 1].outline(n);
+        }
+        crate::airfoil::outline(
+            self.interp(y, |q| q.tc),
+            self.interp(y, |q| q.camber),
+            self.interp(y, |q| q.camber_pos),
+            n,
+        )
+    }
+
     /// Semi-span (m) measured along the span coordinate.
     pub fn semi_span(&self) -> f64 {
         self.sections.last().map(|s| s.y).unwrap_or(0.0)
@@ -163,7 +192,7 @@ impl Surface {
 }
 
 /// One station of a body: width and height at `x`, vertical centre `zc`, superellipse exponent.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BodySection {
     pub x: f64,
     pub width: f64,
@@ -351,7 +380,7 @@ pub struct GearLeg {
     pub symmetric: bool,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MassItem {
     pub name: String,
     pub group: String,

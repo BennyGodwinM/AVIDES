@@ -12,7 +12,7 @@
 
 use crate::constraints::{Constraint, ConstraintKind};
 use crate::project::Project;
-use crate::solve::{solve_with, Solution};
+use crate::solve::Solution;
 use crate::units::{Dim, Length, Qty, Speed, UnitSystem};
 use rayon::prelude::*;
 use serde::Serialize;
@@ -263,7 +263,9 @@ fn quick(p: &Project) -> Option<f64> {
     let mut q = p.clone();
     q.sweep.n_ws = q.sweep.n_ws.clamp(40, 200);
     q.sweep.n_loading = 2;
-    solve_with(&q, q.method).design.map(|d| d.objective)
+    crate::solve::solve_live_with(&q, q.method)
+        .design
+        .map(|d| d.objective)
 }
 
 fn with_constraint(p: &Project, idx: usize, c: Constraint) -> Project {

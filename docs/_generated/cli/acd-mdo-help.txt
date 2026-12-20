@@ -1,4 +1,4 @@
-OpenMDAO optimization and constraint analysis for acd projects
+AVIDES OpenMDAO optimization and constraint analysis
 
 Usage: acd-mdo <COMMAND>
 

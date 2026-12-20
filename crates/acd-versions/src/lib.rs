@@ -12,6 +12,7 @@
 
 pub mod attribution;
 pub mod diff;
+pub mod log;
 pub mod markdown;
 pub mod result;
 pub mod store;

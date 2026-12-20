@@ -21,7 +21,7 @@ use acd_core::stability::{Check, Status};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::Project;
 use eframe::egui::{self, RichText};
-use egui_plot::{Bar, BarChart, Legend, Plot};
+use egui_plot::{Bar, BarChart, Legend};
 
 /// The four studies.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -706,7 +706,7 @@ fn ir_chart(ui: &mut egui::Ui, rows: &[(String, [f64; 3], f64, f64, f64)]) {
     }
     theme::plot_scope(ui, |ui| {
         let names2 = names.clone();
-        Plot::new("studies_ir_bars")
+        crate::theme::gplot("studies_ir_bars")
             .height(170.0)
             .legend(Legend::default())
             .y_axis_label("Intensity (W/sr)")

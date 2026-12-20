@@ -343,11 +343,13 @@ pub fn show(
             base: &base_json,
             errors: Cell::new(0),
             parse_err: RefCell::new(None),
+            draft: project.draft.clone(),
+            touched: RefCell::new(Vec::new()),
         };
         toolbar(state, ui);
         let mut sa = egui::ScrollArea::vertical().auto_shrink([false, false]);
         // Screenshot aid: ACD_ED_SCROLL=<pixels> starts scrolled.
-        if ui.ctx().cumulative_pass_nr() < 8 {
+        if ui.ctx().cumulative_pass_nr() < 40 {
             if let Some(y) = std::env::var("ACD_ED_SCROLL")
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok())
@@ -373,12 +375,18 @@ pub fn show(
             edited |= sections::cost(ui, &cx, project);
             edited |= sections::survivability(ui, &cx, project);
             edited |= sections::stores(ui, &cx, project);
-            edited |= sections::solar(ui, &cx, project);
-            edited |= sections::powertrain(ui, &cx, project);
+            if acd_core::modules::is_on(project, acd_core::modules::Module::Electric) {
+                edited |= sections::solar(ui, &cx, project);
+            }
+            if acd_core::modules::is_on(project, acd_core::modules::Module::Electric) {
+                edited |= sections::powertrain(ui, &cx, project);
+            }
             edited |= sections::aeroelastics(ui, &cx, project);
             edited |= sections::performance(ui, &cx, project);
             edited |= sections::landing_gear(ui, &cx, project);
-            edited |= sections::supersonic(ui, &cx, project);
+            if acd_core::modules::is_on(project, acd_core::modules::Module::Supersonic) {
+                edited |= sections::supersonic(ui, &cx, project);
+            }
             edited |= sections::installation(ui, &cx, project);
             edited |= sections::materials(ui, &cx, project);
             edited |= sections::environment(ui, &cx, project);
@@ -392,7 +400,16 @@ pub fn show(
             (0, Ok(())) => None,
             (n, Ok(())) => Some(format!("{n} field(s) need attention (marked in red)")),
         };
+        let touched = std::mem::take(&mut *cx.touched.borrow_mut());
         drop(cx);
+        if !touched.is_empty() {
+            if let Some(d) = &mut project.draft {
+                for t in &touched {
+                    d.mark_set(t);
+                }
+                edited = true;
+            }
+        }
         state.base_json = base_json;
     });
 

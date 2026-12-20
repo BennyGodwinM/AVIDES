@@ -3,9 +3,10 @@ Detect and run external analysis tools (ASWING, DUST, MBDyn, MYSTRAN, CalculiX)
 Usage: acd tools <COMMAND>
 
 Commands:
-  detect  Look for installed tools (configured paths first, then PATH) and probe versions
-  run     Size the project, build the tool's input deck and run it
-  help    Print this message or the help of the given subcommand(s)
+  detect   Look for installed tools (configured paths first, then PATH) and probe versions
+  run      Size the project, build the tool's input deck and run it
+  su2-doe  Run SU2 over a Latin-hypercube of wing geometries and fit a CFD response surface of CD0 and K1 for the optimizer (`[aero_cfd.surrogate]`). Slow: one meshed CFD polar per point
+  help     Print this message or the help of the given subcommand(s)
 
 Options:
   -h, --help  Print help

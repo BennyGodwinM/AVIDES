@@ -111,7 +111,9 @@ pub fn fuel_fraction(segments: &[Segment], aero: &Aero, ws: f64, reserve: f64) -
                 endurance,
                 sfc,
             } => {
-                let ld = 0.5 / (aero.cd0 * aero.k1).sqrt();
+                // Best L/D of CD = CD0 + K1 CL^2 + K2 CL: CD/CL = CD0/CL + K1 CL + K2 is smallest at
+                // CL = sqrt(CD0/K1), so L/D = 1 / (2 sqrt(CD0 K1) + K2) (K2 = 0: the textbook value).
+                let ld = 1.0 / (2.0 * (aero.cd0 * aero.k1).sqrt() + aero.k2).max(1e-3);
                 (name.clone(), (-endurance.0 * sfc.0 / ld).exp(), Some(ld))
             }
             Segment::Climb { name, mach } => (name.clone(), raymer_climb_fraction(*mach), None),
@@ -150,6 +152,41 @@ pub fn fuel_fraction(segments: &[Segment], aero: &Aero, ws: f64, reserve: f64) -
 mod tests {
     use super::*;
     use crate::units::Qty;
+
+    #[test]
+    fn loiter_ld_includes_the_drag_bucket_term() {
+        let mut aero = Aero {
+            cd0: 0.02,
+            k1: 0.08,
+            k2: 0.0,
+            cl_max_clean: 1.4,
+            cl_max_takeoff: 1.8,
+            cl_max_landing: 2.2,
+            delta_cd0_takeoff: 0.0,
+            wave: None,
+        };
+        let seg = vec![Segment::Loiter {
+            name: "l".into(),
+            endurance: Qty(3600.0),
+            sfc: Qty(1e-4),
+        }];
+        let ld0 = fuel_fraction(&seg, &aero, 3000.0, 1.0).segments[0]
+            .l_over_d
+            .unwrap();
+        assert!((ld0 - 0.5 / (0.02_f64 * 0.08).sqrt()).abs() < 1e-12);
+        // Drag bucket: max L/D of CD0 + K1 CL^2 + K2 CL is 1 / (2 sqrt(CD0 K1) + K2).
+        aero.k2 = -0.01;
+        let ld = fuel_fraction(&seg, &aero, 3000.0, 1.0).segments[0]
+            .l_over_d
+            .unwrap();
+        let best = (0..4000)
+            .map(|i| {
+                let cl = 0.001 * (i as f64 + 1.0);
+                cl / (aero.cd0 + aero.k1 * cl * cl + aero.k2 * cl)
+            })
+            .fold(0.0, f64::max);
+        assert!((ld - best).abs() / best < 1e-3, "{ld} vs scan {best}");
+    }
 
     #[test]
     fn climb_and_burn_segments() {

@@ -1,7 +1,41 @@
-MALE ISR UAV (example)  (solved in 1.1 ms on 4 threads)
+MALE ISR UAV (example)  (solved in 54.2 ms on 4 threads)
   objective      minimum takeoff weight = 3498.3 kg
   W/S            958.8 N/m²
   P/W (W/N)      16.242
   wing area      35.8 m²
   active         Climb 500 ft/min at 25k
   buildup        payload 250.0 kg | fuel 1111.4 kg | wing 500.9 kg | engine 516.5 kg | other 1119.5 kg
+
+Payload-range (Breguet cruise at 6.1 km, 77 m/s; tank capacity is a placeholder, set [performance] tank_capacity)
+  A: max payload   range     6065 km  payload     250 kg  fuel    1111 kg  takeoff     3498 kg
+  B: max fuel      range     8411 km  payload       0 kg  fuel    1445 kg  takeoff     3582 kg
+  C: ferry         range     8411 km  payload       0 kg  fuel    1445 kg  takeoff     3582 kg
+
+Ps map at 3498 kg, n = 1.0: peak 11 m/s at M 0.10, 0.0 km; Ps >= 0 up to 9.0 km (mapped)
+
+Static stability (design level)
+  Horizontal tail area           2.31 m2 (Vh 0.50)
+  Vertical tail area             3.18 m2 (Vv 0.040)
+  Tail arm                       11.42 m
+  Neutral point                  21.1 % MAC
+  CG                             6.0 % MAC
+  Static margin                  15.1 % MAC
+  Aft CG limit (minimum margin)  16.1 % MAC
+  CL_alpha (aircraft)            5.65 per rad
+  Cm_alpha                       -0.853 per rad
+  Cn_beta                        0.008 per rad
+  Cl_beta (dihedral only)        -0.042 per rad
+  Aileron (both)                 2.428 m2, chord ratio 0.20
+  Elevator                       0.969 m2, chord ratio 0.45
+  Rudder                         1.183 m2, chord ratio 0.40
+  Cl_delta_a / Cl_p              0.281 / -0.739 per rad
+  Helix angle p b / 2V           0.133 rad
+  Rudder for 11.5 deg sideslip   2.2 deg
+  VLM neutral point (surfaces only) 51.8 % MAC (handbook 49.3 % MAC)
+  VLM wing aerodynamic centre    25.7 % MAC (handbook uses 25.0 % MAC)
+  VLM static margin              45.8 % MAC at the report CG
+  VLM CL_alpha / Cm_alpha        5.77 / -2.643 per rad
+  VLM Cn_beta (fin) / Cl_beta / CY_beta 0.127 (handbook fin 0.075) / -0.047 / -0.282 per rad
+  ! Cn_beta (per rad): 0.008 (outside typical range), expected 0.060 to 0.300
+
+Design checks: 11 pass, 1 warn, 0 fail

@@ -27,7 +27,6 @@
 //! rotation) by more than about 0.2 mm, at most 8 pieces per segment. Pointed ends (nose, tail cone) are
 //! closed by a 0.1 mm planar cap, as in the mesh export, rather than a degenerate edge.
 
-use crate::airfoil;
 use crate::mesh::{blade_rows, blade_to_world, section_row};
 use crate::model::*;
 use std::f64::consts::PI;
@@ -537,12 +536,7 @@ fn loft_airfoil(w: &mut W, name: &str, rows_m: &[Vec<P>]) -> bool {
 fn surface_rows(s: &Surface, mirror: bool, ys: &[f64]) -> Vec<Vec<P>> {
     ys.iter()
         .map(|&y| {
-            let pts = airfoil::outline(
-                s.interp(y, |q| q.tc),
-                s.interp(y, |q| q.camber),
-                s.interp(y, |q| q.camber_pos),
-                N_CHORD,
-            );
+            let pts = s.outline_at(y, N_CHORD);
             section_row(s, y, mirror, &pts)
         })
         .collect()

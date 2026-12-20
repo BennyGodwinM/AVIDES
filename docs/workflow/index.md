@@ -15,6 +15,7 @@ versions
 cloud-sync
 assistant
 layout-and-oml
+configuration-builder
 calibration
 uncertainty
 stability

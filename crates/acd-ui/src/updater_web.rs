@@ -102,6 +102,13 @@ impl Updater {
         }
     }
 
+    /// The browser always loads the newest published build; there is nothing to configure.
+    pub fn auto_check(&self) -> bool {
+        true
+    }
+
+    pub fn set_auto_check(&mut self, _on: bool) {}
+
     pub fn show(&mut self, ctx: &egui::Context) {
         let now = ctx.input(|i| i.time);
         if self.fake && self.found.is_none() {

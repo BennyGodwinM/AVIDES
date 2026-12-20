@@ -1,4 +1,4 @@
-Lightweight fighter (example): OpenMDAO 3.45.2, COBYLA, status OPTIMAL
+Lightweight fighter (example): OpenMDAO 3.46.0, COBYLA, status OPTIMAL
   model          mattingly method, conventional layout, simple weights
   objective      takeoff_weight = 9759.5 lb
   W/S            71.3 psf
@@ -6,8 +6,9 @@ Lightweight fighter (example): OpenMDAO 3.45.2, COBYLA, status OPTIMAL
   wing area      136.8 ft²
   buildup        payload 3968.3 lb | fuel 1669.4 lb | wing 896.9 lb | engine 1077.8 lb | other 2147.1 lb
   active         Takeoff 1500 ft (λ=1204)
-  KKT            stationarity 1.79e-08, max violation 0.00e+00
-  derivatives    max rel. error 1.5e-10 over 8 pairs (ok)
+  KKT            stationarity 1.05e-07, max violation 1.00e-15
+  derivatives    max rel. error 7.3e-10 over 8 pairs (ok)
   top drivers    Start, taxi, takeoff: fraction e=-2.279; Climb: fraction e=-2.279; Descent, landing: fraction e=-2.186; masses.payload e=+1.000; propulsion.throttle_ratio e=-0.959
   vs Rust        same optimum as the Rust engine (objective within 1e-6)
-  time           384 ms
+  time           299 ms
+engine         OpenMDAO (Python)

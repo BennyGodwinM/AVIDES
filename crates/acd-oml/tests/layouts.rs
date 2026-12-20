@@ -4,7 +4,8 @@ use acd_oml::*;
 
 fn run(file: &str) -> Design {
     let path = format!("{}/../../examples/{}", env!("CARGO_MANIFEST_DIR"), file);
-    let p = Project::from_toml(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut p = Project::from_toml(&std::fs::read_to_string(path).unwrap()).unwrap();
+    p.configuration = None;
     let sol = acd_core::solve::solve(&p);
     let inp = OmlInputs::from_solution(&p, &sol, Overrides::default()).expect("feasible");
     design(&inp)

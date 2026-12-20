@@ -1,8 +1,8 @@
 # Contracts and requirements
 
-Generated 2026-12-18 (America/Los_Angeles) by `tools/contracts/gen.py`; machine-readable twin: [`contracts.yaml`](contracts.yaml). Edit rationale in `tools/contracts/curated.yaml`, not here. Target: finish by 2027-01-31.
+Generated 2026-12-19 (America/Los_Angeles) by `tools/contracts/gen.py`; machine-readable twin: [`contracts.yaml`](contracts.yaml). Edit rationale in `tools/contracts/curated.yaml`, not here. Target: finish by 2027-01-31.
 
-Status counts: complete 105, dropped 2, in progress 7, planned 8
+Status counts: complete 105, dropped 2, in progress 7, planned 14
 
 Priority: P0 blocks v1.0.0 / must happen first, P1 needed for the next release or overdue, P2 planned this cycle, P3 queued, P4 later.
 
@@ -31,6 +31,9 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | IF-010 | Release artifacts and versioning | provides | GitHub Releases: Windows zip, MSI, SHA256SUMS (macOS dmg when built); semantic versions | stable | Version in Cargo.toml bumps publish a release automatically. Pre-1.0: minor versions may break interfaces; every break is listed in CHANGELOG.md. Milestones: v0.6.0 Dec 27, v0.7.0 Jan 3, v0.8.0 Jan 17, v0.9.0 Jan 29, v1.0.0 Jan 31 (2027). | Consumers need to pin a version. Interfaces freeze at v1.0.0. |
 | IF-011 | Units | provides | Machine outputs in SI; display units (SI/imperial) affect UI and text reports only | stable | JSON and CSV numbers are SI regardless of display units unless a column name says otherwise. | Avoid unit ambiguity between tools. |
 | IF-012 | External tool hooks (AVIDES calls out) | expects | Optional installed tools: ASWING, DUST, MBDyn, MYSTRAN, CalculiX, AVL, XFOIL, OpenVSP, SU2, Gmsh; OpenMDAO add-ons (pyCycle, Dymos, OpenConcept) | evolving | Missing tools degrade to built-in models; SU2 and Gmsh ship in the installer. | Higher-fidelity tiers use external codes when present. |
+| IF-013 | Run provenance block (planned, issue 612) | provides | Provenance block in solution.json, mdo.json, reports and CSV exports; `acd reproduce RESULT` | planned | Will carry app version and commit, input hash, method choices, solver settings, engine and external tool versions. Not available yet. | Reproducibility for industry users; also gives consumers like ALDER and ORION a reliable version stamp on every result. |
+| IF-014 | Systems-engineering exports (planned, issue 613) | provides | SysML v2 (textual and JSON API), ReqIF with round-trip import, STEP AP242 | planned | Each export will be validated against its schema or a reference importer in CI. Not available yet. | Hand requirements and results to toolchains such as DOORS without retyping. |
+| IF-015 | Batch runner and results database (planned, issue 615) | provides | `acd batch` writing runs to SQLite (server database later); container image | planned | Resumable sweeps; schema to be versioned when built. Not available yet. | Headless large sweeps that other tools can query. |
 
 ## Requirements and roadmap (traceability)
 
@@ -44,6 +47,7 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | v0.9.0 | 2027-01-29 | 2 | 7 |
 | v1.0.0 Release and docs | 2027-01-31 | 0 | 6 |
 | v1.1.0 Mac and iPad | 2027-03-30 | 2 | 0 |
+| Industry readiness | 2027-04-29 | 6 | 0 |
 | v0.1.0 Constraint diagram MVP | - | 0 | 17 |
 | v0.2.0 Methods and mil-spec library | - | 0 | 14 |
 | v0.3.0 Optimization and objectives | - | 0 | 7 |
@@ -64,10 +68,16 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | REQ-175 | Cloud sync of projects and settings across devices | general | P3 | v0.9.0 | #175, #434, #437 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Optional sync of projects, presets and settings across the user's devices (Windows, macOS, iPad). Opt-in, free to use, no account needed for local-only use; design the storage choice first. |
 | REQ-204 | FLOWUnsteady: rotor-on-wing interaction for tiltrotors and eVTOL | integrations | P3 | v0.9.0 | #204, #445, #465, #483, #506, #512, #521 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Rotor and propeller wake interaction analysis through FLOWUnsteady, extending the DUST hook for rotor-on-wing effects. Licence believed MIT. Related: #124. |
 
-## Planned (8)
+## Planned (14)
 
 | ID | Title | Area | Pri | Milestone | Issues / PRs | Source | Why |
 |---|---|---|---|---|---|---|---|
+| REQ-611 | Industry readiness 1/6: Validation dossier | general | P2 | Industry readiness | #611 | Derived need | Industry readiness epic (opened 2026-12-19): users in industry will only trust results with published error bands against cited real-aircraft and textbook data, so every method needs a dossier entry or a listed gap. |
+| REQ-612 | Industry readiness 2/6: Run provenance | general | P2 | Industry readiness | #612 | Derived need | Industry readiness epic: every result must be reproducible. Stamping version, input hash, method choices and tool versions on all outputs lets any number be traced and rerun (`acd reproduce`). |
+| REQ-613 | Industry readiness 3/6: SysML v2, ReqIF and STEP AP242 export | general | P2 | Industry readiness | #613 | Derived need | Industry readiness epic: requirements and results must move into systems-engineering toolchains (SysML v2, ReqIF/DOORS, STEP AP242) without retyping. |
+| REQ-614 | Industry readiness 4/6: Enterprise deployment | general | P2 | Industry readiness | #614 | Derived need | Industry readiness epic: companies need signed installers, silent and offline install, update control and a long-term-support line. Code signing needs a certificate that Benny must supply or buy. |
+| REQ-615 | Industry readiness 5/6: Headless batch and cloud runs | general | P2 | Industry readiness | #615 | Derived need | Industry readiness epic: large DOE and optimization sweeps must run headless, resume after failure and be stored in a queryable results database. |
+| REQ-616 | Industry readiness 6/6: Plug-ins, company presets and sign-off workflows | general | P2 | Industry readiness | #616 | Derived need | Industry readiness epic: companies need custom methods, shared preset libraries and review/sign-off with an audit trail tied to run provenance. |
 | REQ-393 | Add a textbook verification: Raymer Ch. 5 worked example | general | P2 | unscheduled | #393 | Derived need | Pick a numeric worked example from a cited textbook, add a test under crates/acd-validation/tests asserting the book's intermediate values and tolerance, and note the page. See docs/about/validation.md. |
 | REQ-394 | Add a bundled example project for a light turboprop | general | P2 | unscheduled | #394 | Derived need | Add examples/<name>.toml with sourced numbers, regenerate golden fixtures with python python/tools/update_golden.py, and add a docs example page. |
 | REQ-395 | Add a new constraint kind with citation | general | P2 | unscheduled | #395 | Derived need | Add a constraint (for example a service-ceiling variant) in crates/acd-core/src/constraints.rs, mirror it in python/acd_mdo/physics.py, add a test and a doc entry citing the source page. |
@@ -176,7 +186,7 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | REQ-191 | Design-space views and a decision log | general | done | v0.8.0 | #191, #387 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Parallel coordinates and trade views over the design space, plus a decision log recording why each choice was made, exported with the report. |
 | REQ-200 | TiGL and TiXI: CPACS geometry kernel for exact STEP and IGES OML | integrations | done | v0.8.0 | #200, #441 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Use DLR's TiGL and TiXI with CPACS (#193) to produce exact STEP and IGES OMLs from a sized design. Licence believed Apache-2.0 (TiGL) and BSD (TiXI). Related: #122. |
 | REQ-201 | CadQuery and OpenCASCADE OML kernel | integrations | done | v0.8.0 | #201, #444 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Robust B-rep OML geometry through CadQuery/OpenCASCADE so STEP files open cleanly in any CAD tool. CadQuery believed Apache-2.0; OpenCASCADE is LGPL with an exception. Related: #122. |
-| REQ-202 | OpenFOAM RANS path as a second CFD tool | integrations | done | v0.8.0 | #202, #446, #476, #486, #509, #515, #526, #531, #533, #539 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Viscous RANS CFD through OpenFOAM, complementing SU2 Euler runs, feeding the same [aero_cfd] polar. GPL: run as a separate program. Related: #126. |
+| REQ-202 | OpenFOAM RANS path as a second CFD tool | integrations | done | v0.8.0 | #202, #446, #476, #486, #509, #515, #526, #531, #533, #539, #570, #572, #577, #582, #587, #588 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Viscous RANS CFD through OpenFOAM, complementing SU2 Euler runs, feeding the same [aero_cfd] polar. GPL: run as a separate program. Related: #126. |
 | REQ-205 | QBlade or a BEMT library for blade design | integrations | done | v0.8.0 | #205, #474 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Feed blade-element design (#187) with QBlade (GPL, separate program) or a permissive BEMT library such as CCBlade (Apache-2.0, part of WISDEM). |
 | REQ-210 | Multi-mission design (ferry, strike, training in one aircraft) | general | done | v0.8.0 | #210, #311 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Optimize one aircraft against several missions at once, with per-mission buildups and the driving mission highlighted. |
 | REQ-212 | Engine catalog with rubber-engine scaling | general | done | v0.8.0 | #212, #278 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | A catalog of real engines matched to required thrust or power, with rubber-engine scaling around them. Use only data with a redistributable source. |
@@ -192,12 +202,19 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | REQ-038 | Performance benchmarks and multi-threading audit | general | done | v1.0.0 Release and docs | #38, #51, #58 | Benny's requirements interview and roadmap, 2026-12-10/11 | Criterion benchmarks for solve/surface, profiling of UI latency while dragging sliders, and a budget enforced in CI. |
 | REQ-045 | Windows installer (MSI) with file associations and code signing | release | done | v1.0.0 Release and docs | #45, #48 | Benny's requirements interview and roadmap, 2026-12-10/11 | MSI installer (WiX or cargo-wix), .acd/.toml file association, Start menu entries, signed binaries. |
 | REQ-076 | Windows release zip: stale README, empty scipy .whl, no docs/CHANGELOG |  | done | v1.0.0 Release and docs | #76, #82 | QA audit finding, 2026-12-11 | Inspected acd-v0.1.1-windows-x64.zip (108 MB, 7228 files). Contains acd.exe, acd-ui.exe, acd-mdo.exe, runtime (Python 3.12 + OpenMDAO 3.45.2/SciPy/NumPy), engine/acd_mdo, 23 examples (all match repo apart from CRLF). Problems: (1) README.md in the zip is the old v0.1 text ('Not done yet: PDF/Excel export, Raymer/Torenbeek overlays...', 'cargo run' instructions) and contradicts shipped features; (2) runtime/Lib/site-packages/scipy-1.18.1-cp312-cp312-win_amd64.whl is a 0-byte file; (3) 299 __pycache__ dirs shipped; (4) no CHANGELOG, user guide or quick-start in the zip; (5) release exes embed CI |
-| REQ-132 | Keep the user guide, in-app help and README current for v1.0.0 | ui | done | v1.0.0 Release and docs | #132, #524, #532, #537, #543 | Benny 2026-12-12 9:20-9:35 PM PT scope and tool approvals | Benny wants the guides updated and up to date, with the project finished by the weekend of 19 to 20 Dec 2026. Every feature PR should update docs/ and the in-app help (RELEASING.md rule). Before v1.0.0: audit docs against the shipped features (auto-update, SU2/CFD, requirements, layouts, reports), rebuild the site and PDF, and check the Pages deploy and release PDF asset. |
+| REQ-132 | Keep the user guide, in-app help and README current for v1.0.0 | ui | done | v1.0.0 Release and docs | #132, #524, #532, #537, #543, #578 | Benny 2026-12-12 9:20-9:35 PM PT scope and tool approvals | Benny wants the guides updated and up to date, with the project finished by the weekend of 19 to 20 Dec 2026. Every feature PR should update docs/ and the in-app help (RELEASING.md rule). Before v1.0.0: audit docs against the shipped features (auto-update, SU2/CFD, requirements, layouts, reports), rebuild the site and PDF, and check the Pages deploy and release PDF asset. |
 
 ## Change log
 
 Newest first. Every entry says why.
 
+- **2026-12-19** REQ-616: Added (planned, P2, Industry readiness). _Why:_ Priority: third batch.
+- **2026-12-19** REQ-615: Added (planned, P2, Industry readiness). _Why:_ Priority: second batch.
+- **2026-12-19** REQ-614: Added (planned, P2, Industry readiness). _Why:_ Priority: first batch (with 1 and 2).
+- **2026-12-19** REQ-613: Added (planned, P2, Industry readiness). _Why:_ Priority: second batch.
+- **2026-12-19** REQ-612: Added (planned, P2, Industry readiness). _Why:_ Priority: first batch (with 1 and 4).
+- **2026-12-19** REQ-611: Added (planned, P2, Industry readiness). _Why:_ Priority: first batch (with 2 and 4).
+- **2026-12-19** IF-013: Planned interfaces added: run provenance, SysML/ReqIF/AP242 exports, batch results database. _Why:_ Industry readiness epic (issues 611-616) will add them; listed now so consumers can plan around them.
 - **2026-12-18** REQ-202: Status in progress -> complete. _Why:_ GitHub state changed via PR #446, #476, #486, #509, #515, #526, #531, #533, #539; see linked issue/PRs.
 - **2026-12-18** REQ-194: Status in progress -> complete. _Why:_ GitHub state changed via PR #411, #457, #468, #475, #497, #504, #510, #516; see linked issue/PRs.
 - **2026-12-18** REQ-132: Status planned -> complete. _Why:_ GitHub state changed via PR #524, #532, #537, #543; see linked issue/PRs.

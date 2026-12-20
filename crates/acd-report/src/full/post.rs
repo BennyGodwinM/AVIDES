@@ -107,7 +107,38 @@ fn section(s: &mut Section) {
     }
 }
 
+/// Take the placeholder blocks out of the body, so the text reads as finished, and return them
+/// as (section title, note) pairs for the closing appendix.
+fn take_hooks(s: &mut Section, out: &mut Vec<(String, String)>) {
+    let title = s.title.clone();
+    s.blocks.retain(|b| match b {
+        Block::Hook(t) => {
+            out.push((title.clone(), t.clone()));
+            false
+        }
+        _ => true,
+    });
+    for t in s.subs.iter_mut() {
+        take_hooks(t, out);
+    }
+}
+
 pub fn apply(r: &mut Report) {
+    let mut hooks = Vec::new();
+    for s in r.sections.iter_mut() {
+        take_hooks(s, &mut hooks);
+    }
+    if !hooks.is_empty() {
+        let mut a = Section::new("Analyses not included in this report");
+        a.p("These analyses are not part of this report because the project does not yet provide the data they need. Each entry says what to add to the project file to include it.");
+        a.table(
+            "Analyses left out and how to include them",
+            &["Section", "What is not included, and how to include it"],
+            hooks.into_iter().map(|(t, n)| vec![t, n]).collect(),
+            "",
+        );
+        r.appendices.push(a);
+    }
     for s in r.sections.iter_mut().chain(r.appendices.iter_mut()) {
         section(s);
     }

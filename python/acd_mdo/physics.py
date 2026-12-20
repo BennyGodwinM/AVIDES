@@ -39,10 +39,10 @@ class Atmosphere:
 
 
 def isa(h) -> Atmosphere:
-    """ISA at geopotential altitude ``h`` (m), clamped to 0..32 km like the Rust engine."""
+    """ISA at geopotential altitude ``h`` (m), clamped to -5..32 km like the Rust engine."""
     hr = _re(h)
-    if hr < 0.0:
-        h = 0.0 * h
+    if hr < -5_000.0:
+        h = 0.0 * h - 5_000.0
     elif hr > 32_000.0:
         h = 0.0 * h + 32_000.0
     t11 = T0 - LAPSE * 11_000.0
@@ -916,7 +916,8 @@ def fuel_fraction(p: dict, ws) -> dict:
         elif s["type"] in ("combat", "hover"):
             frac = np.exp(-s["sfc"] * s["thrust_ratio"] * s["duration"])
         else:
-            ld = 0.5 / np.sqrt(aero["cd0"] * aero["k1"])
+            # Best L/D of CD = CD0 + K1 CL^2 + K2 CL: 1 / (2 sqrt(CD0 K1) + K2), like the Rust engine.
+            ld = 1.0 / np.maximum(2.0 * np.sqrt(aero["cd0"] * aero["k1"]) + aero["k2"], 1e-3)
             frac = np.exp(-s["endurance"] * s["sfc"] / ld)
         beta = beta * frac
         segs.append({"name": s["name"], "fraction": frac, "l_over_d": ld})
@@ -1379,6 +1380,12 @@ def stability_check_margins(p: dict, ws, w0, empty, fuel):
     cr = 2.0 * s / (b * (1.0 + taper))
     mac = 2.0 / 3.0 * cr * (1.0 + taper + taper * taper) / (1.0 + taper)
     ch0, cv0 = _TAIL_VOLUMES[st["class"]]
+    # Raymer Sec. 6.4 (p. 160): T-tail -5 % on both volumes, H-tail (twin fin) -5 % horizontal.
+    tt = st.get("tail_type", "conventional")
+    ch0 *= 0.95 if tt in ("t_tail", "twin_fin") else 1.0
+    cv0 *= 0.95 if tt == "t_tail" else 1.0
+    # Sadraey Eq. 6.28: a T-tail sees the free stream (eta = 1) when the input is left at 0.9.
+    eta_t = 1.0 if (tt == "t_tail" and abs(st["tail_efficiency"] - 0.9) < 1e-12) else st["tail_efficiency"]
     ch = st["htail_volume"] if st["htail_volume"] > 0.0 else ch0
     cv = st["vtail_volume"] if st["vtail_volume"] > 0.0 else cv0
     lf = st["fuselage_length_m"] if st["fuselage_length_m"] > 0.0 else 0.75 * b
@@ -1388,7 +1395,7 @@ def stability_check_margins(p: dict, ws, w0, empty, fuel):
     a_w = lift_slope(ar, sweep, st["mach"])
     a_h = lift_slope(st["htail_aspect_ratio"], st["tail_sweep_quarter_deg"], st["mach"])
     deps = 2.0 * a_w / (np.pi * ar)
-    tail_term = st["tail_efficiency"] * (sh / s) * a_h * (1.0 - deps)
+    tail_term = eta_t * (sh / s) * a_h * (1.0 - deps)
     a_total = a_w + tail_term
     v_fus = 0.6 * np.pi / 4.0 * df * df * lf
     cm_a_fus = 2.0 * 0.9 * v_fus / (s * mac)

@@ -44,13 +44,13 @@ analysis.
 ## The full engineering design report
 
 `acd run project.toml --full --out DIR` (also `acd report project.toml --full`, `--format full`, or the
-"Full engineering design report" box on the Reports tab) writes a conceptual design report in the
+**Write full design report** button at the top of the Reports tab; the browser version has download buttons for the PDF and HTML) writes a conceptual design report in the
 style of NASA and AIAA design studies. Four files come out of one build:
 
 | File | Contents |
 |---|---|
 | `design_report.html` | Self-contained page with a contents sidebar, numbered sections, SVG figures and print styles |
-| `design_report.pdf` | Title page, contents with page numbers, numbered tables and figures, references. Tables align numbers on the decimal point; charts use the same colour-blind-safe palette as the app. The geometry section draws the sized outer mold line: top, side and front views, airfoil sections, span and fuselage distributions, the area-rule plot and the CG envelope. Bar charts show the mass, drag, fuel-burn and cost breakdowns, and a plot shows the weight-closure convergence |
+| `design_report.pdf` | Title page, contents with page numbers, numbered tables and figures, references. Tables align numbers on the decimal point; charts use the same colour-blind-safe palette as the app. The geometry section draws the sized outer mold line: top, side and front views, airfoil sections, span and fuselage distributions, the area-rule plot and the CG envelope. Bar charts show the mass, drag, fuel-burn and cost breakdowns, and a plot shows the weight-closure convergence. The aerodynamics section adds a vortex-lattice analysis of the sized surfaces and panel-method section polars, and the optimisation section shows the native optimiser's convergence, design variables, constraint margins and sensitivities |
 | `design_report.tex` | LaTeX source (pgfplots figures, longtables, bibliography); build with `pdflatex` twice |
 | `design_report_data.xlsx` | A contents sheet, one sheet per table and one per figure series |
 
@@ -164,3 +164,7 @@ program, regulation or user). It is checked against the solved design point:
 In the app the same matrix is the Compliance view of the Requirements tab, with filter chips
 (All, Sizing, Fail, or one source) and a "Tightest margin first" toggle. On the command line,
 `acd compliance project.toml --sort margin` lists the tightest requirement first.
+
+## Analyses not included
+
+Sections for modules that did not run for a project are no longer shown as inline placeholders. They are listed once, in the closing appendix "Analyses not included in this report", so the body only contains computed results.

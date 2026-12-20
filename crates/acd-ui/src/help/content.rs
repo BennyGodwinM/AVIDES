@@ -72,6 +72,7 @@ pub const AREAS: &[(&str, &str)] = &[
     ("Design versions", "versions"),
     ("Cloud sync", "sync"),
     ("Layout and OML", "oml"),
+    ("Layout and OML", "builder"),
     ("Reference", "units"),
     ("Reference", "glossary"),
 ];
@@ -944,6 +945,34 @@ pub const TOPICS: &[Topic] = &[
         pitfalls: "These are statistical correlations for FAR 23 and 25 airplanes, in ft, lb, hp and knots, with large scatter in the source charts. Propellers get the FAR 23 forms and jets the FAR 25 forms regardless of certification. A takeoff constraint with an obstacle height uses the total distance over 50 ft (props); a landing distance is the FAR 23 total distance (props) or the FAR 25 field length (jets). Reverse thrust, military ground runs (Eq. 3.9) and catapult limits are not implemented.",
         source: "Roskam, Airplane Design Part I: Preliminary Sizing of Airplanes, Ch. 3, Eqs. 3.2 to 3.8, 3.14 and 3.16.",
         related: &["method.mattingly", "method.raymer", "method.nicolai"],
+        doc: RB,
+        ..E
+    },
+    Topic {
+        key: "layout.placement",
+        title: "Wing position, tail and engine mount",
+        summary: "How the airframe is arranged: high, mid or low wing, tail type, and where the engines sit.",
+        effect: "Chosen in the new-project wizard or in the Editor under Layout. They shape the 3-view and OML (Layout / OML tab), the area rule and the gear checks. Left on Automatic, the aircraft class tables choose. The sizing follows the airframe arrangement (conventional, canard, tandem, flying wing ...), not these three.",
+        pitfalls: "A canard, tandem, flying-wing or blended-wing arrangement carries its own lifting surfaces, so the tail choice does not apply there. Three-surface (canard plus aft tail) is its own layout kind, with placeholder sizing deltas. High, shoulder and parasol wings raise the wing mass 20% (Sadraey 5.3.1); a T-tail adjusts the tail volumes and efficiency (Raymer 6.4, Sadraey 6.28).",
+        related: &["layout.conventional", "layout.canard", "guide.modules"],
+        doc: RB,
+        ..E
+    },
+    Topic {
+        key: "guide.modules",
+        title: "Modules: show only what applies",
+        summary: "Vertical lift, propeller, supersonic and electric/solar parts of the app appear only when the aircraft needs them.",
+        effect: "A module is on when the project implies it (VTOL lift system, propeller engine, supersonic study or Mach 1.2+ constraint, solar or powertrain table). The Modules menu at the left of the tab bar turns one on or off on purpose; the choice is saved as [modules] in the project file.",
+        related: &["guide.new_project", "layout.placement"],
+        doc: RB,
+        ..E
+    },
+    Topic {
+        key: "guide.new_project",
+        title: "New-project wizard",
+        summary: "Pick the class, lift system, propulsion, speed regime and airframe; the app starts with the matching modules and layout.",
+        effect: "Choosing a class pre-fills every answer. The answers set the starting modules, the airframe arrangement and the wing position, tail and engine mount. All of it can be changed later in the Editor and the Modules menu.",
+        related: &["guide.modules", "layout.placement"],
         doc: RB,
         ..E
     },
@@ -2582,6 +2611,98 @@ pub const TOPICS: &[Topic] = &[
         pitfalls: "A smooth area curve matters near Mach 1; for subsonic designs the plot is hidden by default.",
         source: "Whitcomb; Sears-Haack; Raymer ch. 12 and 14.",
         related: &["oml.fuselage"],
+        ..E
+    },
+    Topic {
+        key: "builder.components",
+        doc: "workflow/configuration-builder.md",
+        title: "Components",
+        summary: "The parts the airframe is built from: wings, tails, bodies, rotors and gear.",
+        effect: "Each row is one component. Add opens the preset menu; a new part is sized and placed from the parts already there (a tail near the aft end of the fuselage, a nacelle under the wing). The tick shows or hides a part without deleting it. Duplicate copies the selected part with a new name; Up and Down change the order, which only affects the list. Click a part in the list, or click it in the 3D view, to edit it. A red ! beside a part is an input error and the part is left out of the build; a yellow ? is a warning.",
+        pitfalls: "Names must be unique because the analysis tables and the 3D picking use them. Hidden parts do not count in any area, volume or drag number.",
+        related: &["builder.properties", "builder.view"],
+        ..E
+    },
+    Topic {
+        key: "builder.properties",
+        title: "Component properties",
+        summary: "Position, rotation and shape of the selected component.",
+        effect: "Position is the root leading edge of a wing, the nose of a body, the hub of a rotor, or the strut attachment of a gear leg, in the aircraft axes: x aft from the nose, y to starboard, z up. Roll cants a wing about the x axis (90 stands it up as a fin, a V-tail uses about 40); incidence is the wing's pitch. Wings take a root chord and airfoil plus any number of segments; bodies take length, section size and nose and tail shaping; rotors take radius, blades and the hover and cruise thrust axes. Lengths follow the unit system chosen at the top of the app.",
+        pitfalls: "Yaw is not modelled. A body built from the automatic layout keeps its stations until you press Convert to parametric, which replaces them with a simpler shape.",
+        related: &["builder.segments", "builder.components"],
+        ..E
+    },
+    Topic {
+        key: "builder.airfoil",
+        title: "Airfoils",
+        summary: "Give a wing a real section: a NACA 4- or 5-digit designation or an airfoil file.",
+        effect: "Type a designation such as NACA 2412 or 23012 in Airfoil, or press File… to read the coordinates of any airfoil (a Selig-style .dat file: a name line, then x and y columns in chord units, trailing edge over the top to the leading edge and back). The tip airfoil is optional; the shape is blended point by point between the root and the tip along the span, so the 3D view, the STL and smooth STEP files and the 3-view all show it. Thickness and camber of each section, and with them the wetted area and volume of the analysis, follow the airfoil.",
+        pitfalls: "NACA 6-series and other families need their coordinates from a file; the designation field only knows 4- and 5-digit sections. A designation or file that cannot be read is flagged and the NACA fields stay in use. The blend assumes both airfoils are drawn in chord units. The vortex-lattice and the drag buildup see the thickness and camber, not the outline. CPACS and the report's section plot still draw the NACA 4-digit shape.",
+        related: &["builder.segments", "builder.properties"],
+        ..E
+    },
+    Topic {
+        key: "builder.segments",
+        title: "Wing segments",
+        summary: "Each segment is one panel with its own span, tip chord, sweep, dihedral and twist.",
+        effect: "A wing is a root chord plus a list of segments. Span is the lateral (projected) span of the panel; sweep is measured at the chord fraction in Sweep at (25 % is the quarter chord, 0 % the leading edge); dihedral tilts the panel; tip twist is the absolute twist at the outer end. Add segment appends a panel; use several for a crank, a strake or a winglet (a short last segment with a large dihedral). The read-out above the fields shows the span, area, aspect ratio, taper, quarter-chord sweep and mean aerodynamic chord of the finished wing.",
+        pitfalls: "Thickness and camber carry on from the previous station unless you set the tip thickness. Without an airfoil the section is a NACA 4-digit shape from the thickness and camber fields; with one (see Airfoils) those fields and the per-segment tip thickness are ignored.",
+        related: &["builder.properties", "builder.airfoil"],
+        ..E
+    },
+    Topic {
+        key: "builder.sweep",
+        title: "Variable sweep (swing wings)",
+        summary: "Give a wing named sweep states and see each one: geometry, stability and drag.",
+        effect: "Tick Variable sweep on a wing with at least two segments. The panels outboard of the pivot (after the fixed segments) swing rigidly about the quarter-chord point of the pivot station; the drawn segments are the reference, and each state sets an absolute quarter-chord sweep for the swinging panel, optionally with the Mach it flies at. Switch the Sweep state above the 3D view to see and analyse the wing in that state; the Sweep states card in Analysis compares span, aspect ratio, neutral point, static margin about the fixed CG, and CD0 and K1 at each state's Mach. Use the schedule in the sizing writes the active state's buildup as the sizing's CD0 and K1 and adds the other states' extra drag to the constraints that fly in them (nearest Mach; take-off and landing use the most forward state).",
+        pitfalls: "The swing blends at the pivot like a wing glove, so the area changes by a few percent between states. Wing weight, the pivot mechanism and trim drag are not modelled, nor is the CG shift with sweep (the table holds the CG fixed). Extra drag is the zero-lift difference plus the induced-drag difference at the constraint's CL, with no Mach-dependent wave drag beyond the buildup's.",
+        related: &["builder.segments", "builder.sizing", "builder.stability"],
+        ..E
+    },
+    Topic {
+        key: "builder.masses",
+        title: "Mass items, fuel and gear checks",
+        summary: "Your parts decide the wing fuel volume and the gear check; your mass items decide the CG.",
+        effect: "With a configuration, the Layout / OML report takes the wing tank capacity from your reference wing (the box between 15 % and 65 % chord, 90 % of the local thickness, out to 85 % of the semi-span, 85 % usable), checks the gear as you placed it (the foremost leg is the nose gear, the aftmost legs the mains) with the same clearance table as the automatic gear, and moves the allowed CG range with the CG of your mass items. Without mass items of your own the automatic layout's masses are used and do not follow your parts. Copy from the automatic layout gives you the items to move.",
+        pitfalls: "The fuselage tank capacity and the gear loads still come from the automatic layout and the sizing weight. The check does not move or resize your gear: edit the leg in the Components list. A taildragger arrangement is not checked (it needs a nose leg and a main leg at least 0.3 m apart).",
+        related: &["builder.components", "builder.stability"],
+        ..E
+    },
+    Topic {
+        key: "builder.view",
+        title: "The 3D view and three-view",
+        summary: "Drag to orbit, scroll to zoom, click a part to select it.",
+        effect: "Drag rotates the model, scroll or pinch zooms, a right-button drag or two-finger drag pans, a click picks the part under the pointer, and a double-click resets the view. Iso, Top, Side and Front jump to standard views. The selected component is drawn in orange. The three-view below is the same drawing as the Layout / OML tab. Both redraw as you type.",
+        pitfalls: "The 3D view is a software-drawn mesh for judging shape. It is not a CAD surface; use the Layout / OML exports for files.",
+        related: &["builder.components"],
+        ..E
+    },
+    Topic {
+        key: "builder.stability",
+        title: "Neutral point and static margin",
+        summary: "From a vortex-lattice solution of the lifting surfaces, about a reference CG you choose.",
+        effect: "The neutral point is where the pitching moment stops changing with angle of attack, found by central differences of the bundled vortex-lattice solver on the wings, canards and tails as built. The static margin is the distance from the reference CG to the neutral point as a fraction of the reference mean aerodynamic chord. The reference CG is a fraction of that chord because the builder has no mass model of its own.",
+        pitfalls: "The fuselage is not in the vortex-lattice model, so its destabilising effect is not included; the margin is optimistic for a fat fuselage. Use the Layout / OML tab for the margin with the layout's own CG.",
+        related: &["builder.drag"],
+        ..E
+    },
+    Topic {
+        key: "builder.drag",
+        title: "Parasite drag of the built geometry",
+        summary: "Component buildup from wetted areas, flat-plate friction and form factors.",
+        effect: "Every wing, tail and body gets a wetted area from its geometry (the exposed planform, so the part of a wing inside the fuselage is left out), a skin-friction coefficient from its length and the flight condition, and a form factor from its thickness or fineness ratio. CD0 is the sum of the parts divided by the reference wing area, plus a 3 % leakage allowance. Change the Mach number and altitude to see the effect.",
+        pitfalls: "Interference factors are typical values (1.05 for tails, 1.3 for nacelles and booms), not computed. Landing gear, flaps and stores add no drag here. Fully turbulent flow is assumed.",
+        source: "Raymer, Aircraft Design: A Conceptual Approach, ch. 7 (wetted area) and ch. 12 (component drag buildup).",
+        related: &["builder.stability"],
+        ..E
+    },
+    Topic {
+        key: "builder.sizing",
+        title: "Use the built drag in the sizing",
+        summary: "Replaces the typed CD0 and K1 with the values from the built geometry.",
+        effect: "Use in the sizing writes the project's [aero_buildup] table from this geometry: each component's wetted area as a ratio to the wing area, its length, shape and interference factor, plus the Mach number, altitude, aspect ratio and sweep of the reference wing. The sizing then takes CD0 and K1 from the buildup instead of the Editor's typed values and re-solves, so the weight, wing loading and thrust change with the geometry. Stop using it returns to the typed values. A snapshot of the project is saved first so Versions can undo it.",
+        pitfalls: "The ratios do not depend on the sized wing area, so the buildup stays valid when the sizing changes the wing, but the geometry itself does not scale with the sizing: a wing the sizing makes bigger leaves the built tail and fuselage as drawn. Update the builder after a large resize.",
+        related: &["builder.drag"],
         ..E
     },
     Topic {

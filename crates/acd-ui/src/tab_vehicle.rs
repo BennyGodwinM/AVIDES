@@ -16,7 +16,7 @@ use acd_core::supersonic::{SupersonicInputs, SupersonicReport};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::Project;
 use eframe::egui::{self, RichText};
-use egui_plot::{Bar, BarChart, Legend, Line, Plot, PlotPoints};
+use egui_plot::{Bar, BarChart, Legend, Line, PlotPoints};
 
 /// What the tab asks the app to change in the project.
 #[derive(Clone, Debug)]
@@ -127,13 +127,18 @@ pub struct State {
 pub fn show(state: &mut State, ui: &mut egui::Ui, c: &Ctx) -> Option<Action> {
     let mut action = None;
     egui::ScrollArea::vertical().show(ui, |ui| {
+        let ss_on = acd_core::modules::is_on(c.project, acd_core::modules::Module::Supersonic);
         theme::caption(
             ui,
-            "Configuration studies that read the sized design: landing gear layout, supersonic area rule, structural material trades and a vortex-lattice screening of the lifting surfaces. Report only; none changes the sizing. Studies with a table come first.",
+            if ss_on {
+                "Configuration studies that read the sized design: landing gear layout, supersonic area rule, structural material trades and a vortex-lattice screening of the lifting surfaces. Report only; none changes the sizing. Studies with a table come first."
+            } else {
+                "Configuration studies that read the sized design: landing gear layout, structural material trades and a vortex-lattice screening of the lifting surfaces. Report only; none changes the sizing. Studies with a table come first. The supersonic area rule is in the Modules menu."
+            },
             "vehicle.overview",
         );
         ui.add_space(4.0);
-        let mut order = [0_usize, 1, 2];
+        let mut order: Vec<usize> = [0_usize, 1, 2].into_iter().filter(|i| *i != 1 || ss_on).collect();
         let present = |i: usize| match i {
             0 => c.project.landing_gear.is_some(),
             1 => c.project.supersonic.is_some(),
@@ -331,7 +336,7 @@ fn supersonic_body(ui: &mut egui::Ui, u: UnitSystem, r: &SupersonicReport) {
     });
     ui.label(RichText::new("Cross-section area along the body").weak());
     theme::plot_scope(ui, |ui| {
-        Plot::new("veh_area_rule")
+        crate::theme::gplot("veh_area_rule")
             .height(210.0)
             .legend(Legend::default().position(egui_plot::Corner::LeftTop))
             .x_axis_label(format!("Station ({lu})"))
@@ -430,7 +435,7 @@ fn supersonic_body(ui: &mut egui::Ui, u: UnitSystem, r: &SupersonicReport) {
             .map(|m| [m.mach, m.cd_wave_ideal])
             .collect();
         theme::plot_scope(ui, |ui| {
-            Plot::new("veh_ss_mach")
+            crate::theme::gplot("veh_ss_mach")
                 .height(150.0)
                 .legend(Legend::default().position(egui_plot::Corner::LeftTop))
                 .x_axis_label("Mach")
@@ -531,7 +536,7 @@ fn materials_body(ui: &mut egui::Ui, u: UnitSystem, r: &MaterialsReport) {
         .collect();
     theme::plot_scope(ui, |ui| {
         let names2 = names.clone();
-        Plot::new("veh_mat_bars")
+        crate::theme::gplot("veh_mat_bars")
             .height(160.0)
             .y_axis_label("Takeoff mass change (%)")
             .allow_scroll(false)

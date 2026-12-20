@@ -1,7 +1,14 @@
-Flying-wing strike aircraft (layout example)  (solved in 0.9 ms on 4 threads)
+Flying-wing strike aircraft (layout example)  (solved in 0.8 ms on 4 threads)
   objective      minimum takeoff weight = 8504.3 lb
   W/S            53.1 psf
   T/W            0.833
   wing area      160.2 ft²
   active         Takeoff 1500 ft
   buildup        payload 3968.3 lb | fuel 1208.4 lb | wing 944.9 lb | engine 885.9 lb | other 1496.7 lb
+
+Payload-range (Breguet cruise at 10.7 km, 252 m/s; tank capacity is a placeholder, set [performance] tank_capacity)
+  A: max payload   range     1196 km  payload    1800 kg  fuel     548 kg  takeoff     3857 kg
+  B: max fuel      range     1806 km  payload    1636 kg  fuel     713 kg  takeoff     3857 kg
+  C: ferry         range     3366 km  payload       0 kg  fuel     713 kg  takeoff     2222 kg
+
+Ps map at 3857 kg, n = 1.0: peak 171 m/s at M 1.01, 3.8 km; Ps >= 0 up to 15.0 km (mapped)

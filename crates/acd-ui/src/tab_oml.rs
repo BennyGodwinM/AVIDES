@@ -280,7 +280,7 @@ impl Plan {
 pub fn fingerprint(ctx: &Ctx, o: &Overrides) -> Option<String> {
     let d = ctx.solution?.design.as_ref()?;
     Some(format!(
-        "{}|{}|{:.6}|{:.6}|{:.6}|{}|{:?}|{}",
+        "{}|{}|{:.6}|{:.6}|{:.6}|{}|{:?}|{}|{}",
         ctx.project.name,
         serde_json::to_string(o).unwrap_or_default(),
         d.sized.w0,
@@ -291,6 +291,12 @@ pub fn fingerprint(ctx: &Ctx, o: &Overrides) -> Option<String> {
         // The blades are read relative to the project folder.
         ctx.project_path
             .map(|p| p.display().to_string())
+            .unwrap_or_default(),
+        // The builder's components replace the automatic geometry.
+        ctx.project
+            .configuration
+            .as_ref()
+            .map(|c| c.to_string())
             .unwrap_or_default(),
     ))
 }
@@ -1409,11 +1415,11 @@ fn area_card(ui: &mut egui::Ui, d: &Design) {
         ui.label(RichText::new("Not applied (design Mach below 0.95). Turn it on in the Area rule stage to see the distribution.").weak());
         return;
     };
-    use egui_plot::{Legend, Line, Plot, PlotPoints};
+    use egui_plot::{Legend, Line, PlotPoints};
     let pts =
         |y: &Vec<f64>| -> PlotPoints<'_> { a.x.iter().zip(y).map(|(x, y)| [*x, *y]).collect() };
     theme::plot_scope(ui, |ui| {
-        Plot::new("oml-area")
+        crate::theme::gplot("oml-area")
             .height(150.0)
             .legend(Legend::default())
             .x_axis_label("x (m)")

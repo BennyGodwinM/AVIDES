@@ -1,7 +1,41 @@
-Lightweight fighter (example)  (solved in 2.4 ms on 4 threads)
+Lightweight fighter (example)  (solved in 47.0 ms on 4 threads)
   objective      minimum fuel weight = 1642.5 lb
   W/S            81.9 psf
   T/W            1.044
   wing area      120.3 ft²
   active         Takeoff 1500 ft
   buildup        payload 3968.3 lb | fuel 1642.5 lb | wing 788.2 lb | engine 1286.4 lb | other 2167.7 lb
+
+Payload-range (Breguet cruise at 10.7 km, 252 m/s; tank capacity is a placeholder, set [performance] tank_capacity)
+  A: max payload   range     1194 km  payload    1800 kg  fuel     745 kg  takeoff     4469 kg
+  B: max fuel      range     1764 km  payload    1576 kg  fuel     969 kg  takeoff     4469 kg
+  C: ferry         range     2676 km  payload       0 kg  fuel     969 kg  takeoff     2893 kg
+
+Ps map at 4469 kg, n = 1.0: peak 201 m/s at M 0.94, 3.8 km; Ps >= 0 up to 15.0 km (mapped)
+
+Static stability (design level)
+  Horizontal tail area           3.48 m2 (Vh 0.40)
+  Vertical tail area             2.23 m2 (Vv 0.090)
+  Tail arm                       2.69 m
+  Neutral point                  38.6 % MAC
+  CG                             29.0 % MAC
+  Static margin                  9.6 % MAC
+  Aft CG limit (minimum margin)  33.6 % MAC
+  CL_alpha (aircraft)            3.86 per rad
+  Cm_alpha                       -0.370 per rad
+  Cn_beta                        0.171 per rad
+  Cl_beta (dihedral only)        -0.036 per rad
+  Aileron (both)                 0.679 m2, chord ratio 0.20
+  Elevator                       0.970 m2, chord ratio 0.30
+  Rudder                         0.623 m2, chord ratio 0.30
+  Cl_delta_a / Cl_p              0.155 / -0.398 per rad
+  Helix angle p b / 2V           0.136 rad
+  Rudder for 11.5 deg sideslip   22.6 deg
+  VLM neutral point (surfaces only) 47.6 % MAC (handbook 39.8 % MAC)
+  VLM wing aerodynamic centre    31.5 % MAC (handbook uses 25.0 % MAC)
+  VLM static margin              18.6 % MAC at the report CG
+  VLM CL_alpha / Cm_alpha        3.77 / -0.703 per rad
+  VLM Cn_beta (fin) / Cl_beta / CY_beta 0.315 (handbook fin 0.182) / -0.096 / -0.685 per rad
+  ! Rudder for 11.5 deg sideslip (deg): 22.595 (outside typical range), expected <= 20.000
+
+Design checks: 11 pass, 1 warn, 0 fail

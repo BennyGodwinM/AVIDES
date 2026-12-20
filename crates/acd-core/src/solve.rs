@@ -116,9 +116,38 @@ pub struct Solution {
 }
 
 fn linspace(a: f64, b: f64, n: usize) -> Vec<f64> {
+    if n <= 1 {
+        return vec![a; n];
+    }
     (0..n)
         .map(|i| a + (b - a) * i as f64 / (n - 1) as f64)
         .collect()
+}
+
+/// The stability inputs with the tail arrangement taken from `[oml] tail` when `[stability]`
+/// does not set `tail_type`.
+fn with_oml_tail(
+    st: &crate::stability::StabilityInputs,
+    p: &Project,
+) -> crate::stability::StabilityInputs {
+    use crate::stability::TailType;
+    let mut st = st.clone();
+    if st.tail_type.is_none() {
+        st.tail_type = match p
+            .oml
+            .as_ref()
+            .and_then(|o| o.get("tail"))
+            .and_then(|v| v.as_str())
+        {
+            Some("t_tail") => Some(TailType::TTail),
+            Some("v_tail") => Some(TailType::VTail),
+            Some("cruciform") => Some(TailType::Cruciform),
+            Some("twin_fin" | "h_tail") => Some(TailType::TwinFin),
+            Some("conventional") => Some(TailType::Conventional),
+            _ => None,
+        };
+    }
+    st
 }
 
 /// Solve with the method stored in the project (`p.method`).
@@ -136,6 +165,27 @@ pub fn solve_methods(p: &Project, methods: &[Method]) -> Vec<(Method, Solution)>
 /// the wave drag of the area distribution is added to the high-speed constraints and the wing
 /// area is iterated (see `solve_fed`).
 pub fn solve_with(p: &Project, method: Method) -> Solution {
+    let mut sol = solve_live_with(p, method);
+    sol.complete_stability(p);
+    sol
+}
+
+/// [`solve`] without the vortex-lattice stability cross-check: for sliders, sweeps and
+/// optimizer inner loops. Call [`Solution::complete_stability`] to add it.
+pub fn solve_live(p: &Project) -> Solution {
+    solve_live_with(p, p.method)
+}
+
+/// [`solve_methods`] without the stability cross-check; see [`solve_live`].
+pub fn solve_methods_live(p: &Project, methods: &[Method]) -> Vec<(Method, Solution)> {
+    methods
+        .par_iter()
+        .map(|&m| (m, solve_live_with(p, m)))
+        .collect()
+}
+
+/// [`solve_with`] without the stability cross-check; see [`solve_live`].
+pub fn solve_live_with(p: &Project, method: Method) -> Solution {
     match p.supersonic.as_ref().filter(|s| s.feed_constraints) {
         Some(s) => solve_fed(p, method, s),
         None => solve_core(p, method),
@@ -406,6 +456,18 @@ fn solve_core(p: &Project, method: Method) -> Solution {
     });
 
     let mut notes = Vec::new();
+    if p.layout.kind != crate::layout::LayoutKind::Conventional
+        && p.layout
+            .kind
+            .description()
+            .to_lowercase()
+            .contains("placeholder")
+    {
+        notes.push(format!(
+            "Placeholder values: the {} layout factors are partly placeholders (see the Layout tab for sources). Treat results as a first look, not a validated trade.",
+            p.layout.kind.label().to_lowercase()
+        ));
+    }
     if p.propulsion.is_propeller()
         && p.constraints.iter().any(|c| {
             c.enabled
@@ -471,7 +533,7 @@ fn solve_core(p: &Project, method: Method) -> Solution {
         }
     });
     let stability = p.stability.as_ref().and_then(|st| match &design {
-        Some(d) => match crate::stability::analyse(st, d.wing_area) {
+        Some(d) => match crate::stability::analyse_live(&with_oml_tail(st, p), d.wing_area) {
             Ok(r) => Some(r),
             Err(e) => {
                 notes.push(format!("Stability check failed: {e}"));
@@ -857,4 +919,49 @@ fn materials_report(
         structures_given: p.structures.is_some(),
     };
     Some(crate::materials::analyse(inp, &ctx))
+}
+
+impl Solution {
+    /// Add the vortex-lattice cross-check to the stability report of a live solve (see
+    /// [`solve_live`]). The lattice runs at the sized design's wing area and is memoised per
+    /// geometry. Does nothing when there is no stability table, no design, or the report
+    /// already has the cross-check.
+    pub fn complete_stability(&mut self, p: &Project) {
+        let (Some(st), Some(d)) = (&p.stability, &self.design) else {
+            return;
+        };
+        if self.stability.as_ref().is_none_or(|r| r.vlm.is_some()) {
+            return;
+        }
+        if let Ok(full) = crate::stability::analyse(&with_oml_tail(st, p), d.wing_area) {
+            self.stability = Some(full);
+        }
+    }
+}
+
+#[cfg(test)]
+mod live_tests {
+    use super::*;
+
+    fn project() -> Project {
+        Project::from_toml(include_str!("../../../examples/aero_buildup_fighter.toml")).unwrap()
+    }
+
+    #[test]
+    fn live_solve_skips_the_lattice_and_completion_adds_it() {
+        let p = project();
+        let mut live = solve_live(&p);
+        let st = live.stability.as_ref().expect("fighter has [stability]");
+        assert!(st.vlm.is_none(), "live solve must not run the lattice");
+        let full = solve(&p);
+        let fst = full.stability.as_ref().unwrap();
+        assert!(fst.vlm.is_some(), "solve keeps the cross-check");
+        live.complete_stability(&p);
+        assert_eq!(live.stability, full.stability);
+        // Same design either way.
+        assert_eq!(
+            live.design.as_ref().map(|d| d.sized.w0),
+            full.design.as_ref().map(|d| d.sized.w0)
+        );
+    }
 }

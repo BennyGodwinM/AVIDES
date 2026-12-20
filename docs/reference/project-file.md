@@ -15,7 +15,7 @@ The bundled projects (`examples\fighter.toml`, `turboprop_trainer.toml`, `tactic
 | `units` | `"si"` or `"imperial"` | `"si"` | Display units |
 | `objective` | `"takeoff_weight"`, `"empty_weight"`, `"fuel_weight"` | `"takeoff_weight"` | What the Rust solver minimizes. (`acd-mdo` has more; see `[mdo]`.) |
 | `method` | `"mattingly"`, `"torenbeek"`, `"loftin"` | `"mattingly"` | Constraint formulation for takeoff and landing; see [Methods](../theory/methods.md) |
-| `layout` | `"conventional"`, `"canard"`, `"tandem_wing"`, `"flying_wing"`, `"blended_wing_body"`, `"twin_boom"`, or a `[layout]` table | `"conventional"` | Airframe arrangement; see [Layouts](../theory/layouts.md) |
+| `layout` | `"conventional"`, `"canard"`, `"three_surface"`, `"tandem_wing"`, `"flying_wing"`, `"blended_wing_body"`, `"twin_boom"`, or a `[layout]` table | `"conventional"` | Airframe arrangement; see [Layouts](../theory/layouts.md) |
 
 ## `[aero]`
 
@@ -420,7 +420,7 @@ Input distributions for `acd uncertainty` and the Uncertainty tab; ignored by th
 
 Designer overrides for `acd oml`; ignored by the solver and the Python engine. Every key is optional and unknown keys are
 an error. Keys: `class`, `aspect_ratio`, `taper`, `sweep_deg`, `tc`, `twist_deg`, `dihedral_deg`, `wing_position`
-(`high|mid|low`), `tail` (`conventional|t_tail|v_tail|twin_fin|none`), `engine_mount`, `n_engines`, `fuselage_length`,
+(`high|shoulder|parasol|mid|low`), `tail` (`conventional|t_tail|v_tail|cruciform|twin_fin|h_tail|none`), `engine_mount`, `n_engines`, `fuselage_length`,
 `fineness`, `static_margin`, `crew`, `passengers`, `payload_density`, `horizontal_tail_volume`, `vertical_tail_volume`,
 `n_vertical_tails`, `area_rule`, `front_area_fraction`, `n_rotors`, `taildragger`, `notes`. What is left out comes from
 the class tables (Raymer ch. 4 to 6 and 11).
@@ -459,3 +459,18 @@ mach = 0.8
 ws_min = 2000
 ws_max = 6000
 ```
+
+
+## `[modules]`
+
+Optional. Chooses which optional app modules are shown, overriding what the project implies (UI only, never affects sizing). `enabled` and `disabled` are lists drawn from `vertical_lift`, `propeller`, `supersonic`, `electric`.
+
+```toml
+[modules]
+enabled = ["vertical_lift"]
+disabled = ["supersonic"]
+```
+
+## `[draft]`
+
+Written by the new-project wizard. `class` is the preset the starting values came from, `defaults` lists the values still at their assumed starting value and `required` the inputs that must be set before the design is sized (both are JSON pointers such as `/aero/cd0`). The sizing ignores it; the app shows it as "default" badges and a checklist, and the report lists the assumed values.

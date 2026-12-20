@@ -8,7 +8,7 @@ use acd_prop::analysis::{analyze, Analysis};
 use acd_prop::config::PropFile;
 use acd_prop::sweep::SweepRow;
 use eframe::egui::{self, Color32, RichText};
-use egui_plot::{Legend, Line, Plot, PlotPoints, Points, Polygon};
+use egui_plot::{Legend, Line, PlotPoints, Points, Polygon};
 use std::sync::mpsc;
 use web_time::Instant;
 
@@ -387,7 +387,7 @@ fn plot_card(
 ) {
     card(ui, title, |ui| {
         theme::plot_scope(ui, |ui| {
-            Plot::new(id)
+            crate::theme::gplot(id)
                 .height(h)
                 .x_axis_label(xl)
                 .y_axis_label(yl)

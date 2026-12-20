@@ -9,7 +9,8 @@ fn read(rel: &str) -> String {
 }
 
 fn run(layout: &str, rotorcraft: &str) -> (Design, VtolProject) {
-    let p = Project::from_toml(&read(layout)).unwrap();
+    let mut p = Project::from_toml(&read(layout)).unwrap();
+    p.configuration = None;
     let vp = VtolProject::from_toml(&read(rotorcraft)).unwrap();
     let sol = acd_core::solve::solve(&p);
     let ov = Overrides {
@@ -173,7 +174,8 @@ fn quad_tilt_and_mixed_groups_do_not_overlap() {
     push.role = rotorcraft::RotorRole::Cruise;
     vp.rotors.push(extra);
     vp.rotors.push(push);
-    let p = Project::from_toml(&read("examples/layout_vtol_tiltrotor.toml")).unwrap();
+    let mut p = Project::from_toml(&read("examples/layout_vtol_tiltrotor.toml")).unwrap();
+    p.configuration = None;
     let sol = acd_core::solve::solve(&p);
     let ov = Overrides {
         rotorcraft: Some(vp),
@@ -191,7 +193,8 @@ fn quad_tilt_and_mixed_groups_do_not_overlap() {
 
 #[test]
 fn without_rotorcraft_section_nothing_changes() {
-    let p = Project::from_toml(&read("examples/layout_vtol_tiltrotor.toml")).unwrap();
+    let mut p = Project::from_toml(&read("examples/layout_vtol_tiltrotor.toml")).unwrap();
+    p.configuration = None;
     let sol = acd_core::solve::solve(&p);
     let inp = OmlInputs::from_solution(&p, &sol, Overrides::default()).unwrap();
     let d = design(&inp);
@@ -218,7 +221,8 @@ fn oml_rotorcraft_table_in_the_example_projects() {
             8,
         ),
     ] {
-        let p = Project::from_toml(&read(file)).unwrap();
+        let mut p = Project::from_toml(&read(file)).unwrap();
+        p.configuration = None;
         let ov = Overrides::from_project(&p).unwrap();
         assert!(ov.rotorcraft.is_some(), "{file}");
         let sol = acd_core::solve::solve(&p);
@@ -232,7 +236,8 @@ fn oml_rotorcraft_table_in_the_example_projects() {
 fn lift_cruise_with(f: impl FnOnce(&mut VtolProject)) -> Design {
     let mut vp = VtolProject::from_toml(&read("examples-vtol/evtol_lift_cruise.toml")).unwrap();
     f(&mut vp);
-    let p = Project::from_toml(&read("examples/layout_vtol_lift_plus_cruise.toml")).unwrap();
+    let mut p = Project::from_toml(&read("examples/layout_vtol_lift_plus_cruise.toml")).unwrap();
+    p.configuration = None;
     let sol = acd_core::solve::solve(&p);
     let ov = Overrides {
         rotorcraft: Some(vp),
@@ -397,7 +402,8 @@ fn example_projects_close_the_rotorcraft_mass_on_the_takeoff_mass() {
         "examples/oml_rotorcraft_tiltrotor.toml",
         "examples/oml_rotorcraft_lift_cruise.toml",
     ] {
-        let p = Project::from_toml(&read(file)).unwrap();
+        let mut p = Project::from_toml(&read(file)).unwrap();
+        p.configuration = None;
         let ov = Overrides::from_project(&p).unwrap();
         let sol = acd_core::solve::solve(&p);
         let d = design(&OmlInputs::from_solution(&p, &sol, ov).unwrap());
@@ -547,7 +553,8 @@ fn example_lift_cruise_oml_has_pylons_in_every_export() {
         ("examples/layout_vtol_lift_plus_cruise.toml", false),
         ("examples/oml_rotorcraft_lift_cruise.toml", true),
     ] {
-        let p = Project::from_toml(&read(f)).unwrap();
+        let mut p = Project::from_toml(&read(f)).unwrap();
+        p.configuration = None;
         let sol = acd_core::solve::solve(&p);
         let ov = if rc {
             Overrides::from_project(&p).unwrap()

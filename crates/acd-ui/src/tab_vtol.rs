@@ -8,7 +8,7 @@ use acd_core::rotorcraft::{
     disk_loading_sweep, size, DiskLoadingPoint, RotorRole, VtolProject, VtolSolution,
 };
 use eframe::egui::{self, Color32, RichText};
-use egui_plot::{Corner, Legend, Line, LineStyle, Plot, PlotPoint, PlotPoints, Points, VLine};
+use egui_plot::{Corner, Legend, Line, LineStyle, PlotPoint, PlotPoints, Points, VLine};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Display units for this tab. The project and the plots' data stay SI; only what is shown is converted.
@@ -173,6 +173,25 @@ impl Default for State {
 }
 
 impl State {
+    /// Start from the open project's own vertical-lift configuration: a tilt-rotor project opens
+    /// the Tiltrotor preset, lift-plus-cruise the eVTOL preset, with the project's payload and
+    /// name. Other projects keep the default preset. Called whenever a project is loaded.
+    pub fn adopt(&mut self, p: &acd_core::Project) {
+        use acd_core::layout::LiftSystem;
+        let idx = match p.layout.lift_system {
+            LiftSystem::Tiltrotor => 1,
+            LiftSystem::LiftPlusCruise => 2,
+            _ => return,
+        };
+        self.load_preset(idx);
+        self.proj.masses.payload = p.masses.payload.0;
+        self.proj.name = format!("{} (vertical lift)", p.name);
+        self.status = format!(
+            "Started from the open project's {} configuration",
+            PRESETS[idx].0
+        );
+    }
+
     fn load_preset(&mut self, i: usize) {
         if let Ok(p) = VtolProject::from_toml(PRESETS[i].2) {
             self.proj = p;
@@ -668,7 +687,7 @@ fn diagram(st: &mut State, ui: &mut egui::Ui, sol: &VtolSolution, p: &theme::Pal
         .collect();
     let h = 330.0;
     let resp = theme::plot_scope(ui, |ui| {
-        Plot::new("vtol_diagram")
+        crate::theme::gplot("vtol_diagram")
             .height(h)
             .legend(Legend::default().position(Corner::RightBottom))
             .x_axis_label(xlabel)
@@ -775,7 +794,7 @@ fn mass_plot(st: &mut State, ui: &mut egui::Ui, sol: &VtolSolution, p: &theme::P
         .min_by(|a, b| a.gross_mass_kg.total_cmp(&b.gross_mass_kg))
         .map(|d| (d.disk_loading, d.gross_mass_kg));
     theme::plot_scope(ui, |ui| {
-        Plot::new("vtol_mass")
+        crate::theme::gplot("vtol_mass")
             .height(170.0)
             .legend(Legend::default().position(Corner::RightBottom))
             .x_axis_label(xlabel)

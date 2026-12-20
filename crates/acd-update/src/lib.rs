@@ -157,6 +157,23 @@ fn agent() -> ureq::Agent {
         .build()
 }
 
+/// Agent for the installer download: no overall deadline (a large file on a slow link must not be
+/// cut off), but a stalled connection still times out.
+fn download_agent() -> ureq::Agent {
+    ureq::AgentBuilder::new()
+        .user_agent(concat!("acd-updater/", env!("CARGO_PKG_VERSION")))
+        .timeout_connect(std::time::Duration::from_secs(30))
+        .timeout_read(std::time::Duration::from_secs(60))
+        .build()
+}
+
+/// Last path component of a release asset name, so a hostile feed cannot place the download
+/// outside the staging directory.
+fn safe_asset_name(name: &str) -> Option<&str> {
+    let n = name.rsplit(['/', '\\']).next()?;
+    (!n.is_empty() && n != "." && n != ".." && !n.contains(':')).then_some(n)
+}
+
 /// Every published release newer than `current`, newest first (so a user several versions behind
 /// can see everything that changed). Falls back to the latest release alone when the list is
 /// unavailable.
@@ -219,7 +236,7 @@ fn download(
     progress: &mut dyn FnMut(u64, u64),
     cancel: &std::sync::atomic::AtomicBool,
 ) -> Result<String> {
-    let resp = agent()
+    let resp = download_agent()
         .get(url)
         .call()
         .map_err(|e| err("download failed", e))?;
@@ -292,7 +309,9 @@ pub fn download_verified_cancel(
     let want = find_hash(&sums, &asset.name)
         .ok_or_else(|| Error(format!("{} is not listed in SHA256SUMS.txt", asset.name)))?;
     fs::create_dir_all(dir).map_err(|e| err("cannot create download folder", e))?;
-    let dest = dir.join(&asset.name);
+    let name = safe_asset_name(&asset.name)
+        .ok_or_else(|| Error(format!("unsafe asset name {:?}", asset.name)))?;
+    let dest = dir.join(name);
     let got = download(&asset.browser_download_url, &dest, progress, cancel)?;
     if got != want {
         let _ = fs::remove_file(&dest);
@@ -416,9 +435,14 @@ pub fn apply(kind: Kind, pkg: &Path) -> Result<()> {
     }
     let dir = exe.parent().unwrap_or(Path::new(".")).to_path_buf();
     let ps1 = pkg.with_extension("update.ps1");
+    // Windows PowerShell 5.1 reads a script without a BOM as the ANSI code page, which mangles
+    // non-ASCII paths (a user name such as "José"); a UTF-8 BOM makes it read UTF-8.
     fs::write(
         &ps1,
-        helper_script(kind, pkg, &dir, &exe, std::process::id()),
+        format!(
+            "\u{feff}{}",
+            helper_script(kind, pkg, &dir, &exe, std::process::id())
+        ),
     )
     .map_err(|e| err("cannot write update script", e))?;
     if !cfg!(windows) {
@@ -539,6 +563,19 @@ impl Settings {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn asset_names_cannot_escape_the_staging_dir() {
+        assert_eq!(
+            super::safe_asset_name("avides-1.0.zip"),
+            Some("avides-1.0.zip")
+        );
+        assert_eq!(super::safe_asset_name("../../evil.exe"), Some("evil.exe"));
+        assert_eq!(super::safe_asset_name("a\\b\\c.msi"), Some("c.msi"));
+        assert_eq!(super::safe_asset_name(".."), None);
+        assert_eq!(super::safe_asset_name("dir/"), None);
+        assert_eq!(super::safe_asset_name("C:evil"), None);
+    }
+
     use super::*;
     /// Serve a fake release feed and package from a local socket and run check, download and
     /// verification against it (the same path the Windows end-to-end test uses).

@@ -1,7 +1,7 @@
 # A tour of the window
 
 The desktop app, `acd-ui.exe`, has one window: a **sidebar** on the left (the project and the
-inputs you change most often) and **tabs** across the top (twenty in all; this tour covers the main ones, and the [desktop app reference](../reference/ui.md) lists every tab, including Design studies, Performance, Energy, Vehicle studies and Propulsion). It is built with
+inputs you change most often) and **stages** and **tabs** across the top: the design pipeline Define, Size, Optimize, Configure, Analyze and Deliver (plus Learn), each with its own tabs (26 in all; this tour covers the main ones, and the [desktop app reference](../reference/ui.md) lists every tab, including Design studies, Performance, Energy, Vehicle studies and Propulsion). It is built with
 [egui](https://github.com/emilk/egui), draws everything itself, and looks the same on every
 machine. Anything that changes re-solves the project on a background thread, so the window never
 freezes; if you drag a slider faster than the solver can follow, stale results are dropped and
@@ -21,7 +21,7 @@ Three things are always available:
 
 * **The menu button** (top left) shows or hides the sidebar, which gives the plots the whole window.
 * **? Guide** (top right) opens the searchable in-app guide: every equation, symbol and pitfall,
-  with a **Quick tour** of seven steps. Small **?** marks next to controls open the matching topic.
+  with a **Quick tour** of five steps. Small **?** marks next to controls open the matching topic.
   See [In-app help](#in-app-help) below.
 * **The moon icon** switches between the dark and the light theme and remembers your choice.
 
@@ -298,7 +298,7 @@ The in-app guide is a searchable, linked reference of short topics: for each inp
 the equation, what each symbol means, how it changes the design, and where it goes wrong. Every
 topic also links to the matching page of this manual (the `help-*` anchors in the
 [parameter glossary](../reference/parameters.md) and the [help map](../reference/help-map.md)). The first
-time you start the app (desktop or browser) a **Quick tour** walks through seven steps. It appears once:
+time you start the app (desktop or browser) a **Quick tour** walks through five steps, one per stage. It appears once:
 *Skip*, *Done* or *Don't show again* all dismiss it for good, and you can reopen it from the Guide window.
 
 :::{figure} /_static/screenshots/ui-overview-light.png
@@ -307,3 +307,7 @@ time you start the app (desktop or browser) a **Quick tour** walks through seven
 
 The light theme, for printing or bright rooms.
 :::
+
+## When something goes wrong
+
+Failures in the status bar at the bottom are drawn in red (hover for the full text). If the OpenMDAO engine cannot start because Python packages are missing, the message says so in plain words and suggests the **Native Rust engine** or `pip install -r python/requirements.txt`, instead of a raw traceback.

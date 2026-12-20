@@ -137,6 +137,16 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | External tool: FLOWUnsteady rotor-on-wing script (`acd tools run flowunsteady --deck-only`) | {bdg-warning}`template only` Julia script skeleton; runs to completion in the weekly CI smoke (Linux), results not read back or validated yet; see [External tools](../external-tools/index.md) |
 | External tool: RCAIDE conceptual-design mission cross-check (`acd tools run rcaide`) | {bdg-info}`partial` optional `pip install RCAIDE_LEADS` (AGPL-3.0, separate program); one jet run; see [External tools](../external-tools/index.md) |
 | External tool: QBlade (GPL) | {bdg-warning}`detect only` separate program, never run |
+| Start screen (new, open, recent, examples, tutorials) and New project wizard | {bdg-success}`available` see [UI reference](../reference/ui.md) |
+| Modules per aircraft (only the tools that apply are shown; saved as `[modules]`) | {bdg-success}`available` |
+| Stage rail (six-stage design pipeline) and Next-step bar | {bdg-success}`available` Settings can bring back the flat tab bar |
+| Settings and Preferences window (Ctrl+,) | {bdg-success}`available` desktop and web |
+| Edit history (who, when, what, why, restore) and versions stored inside the project file | {bdg-success}`available` see [Versions](../workflow/versions.md) |
+| Configuration builder tab (parametric components, 3D view, live analysis) | {bdg-success}`available` see [Configuration builder](../workflow/configuration-builder.md) |
+| Three-surface layout, cruciform tail, shoulder and parasol wings feeding sizing and stability | {bdg-success}`available` |
+| Narrated video tutorials on the guide site and in the Learn tab | {bdg-success}`available` see [Videos](../tutorials/videos.md) |
+| Real-aircraft starters (C172, F-16, Bixler, V-22) | {bdg-success}`available` |
+| Major and minor grid lines on 2D plots and the 3D surface | {bdg-success}`available` |
 | Browser version (WebAssembly app with the native optimizer, reports, DOE, sync and version snapshots) | {bdg-info}`partial` OpenMDAO and external tools need the desktop app; see [Use it in a browser](../getting-started/browser.md) |
 | Auto-update from GitHub Releases (`acd update`, UI check at startup, update dialog with size, time estimate and what's new) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |
