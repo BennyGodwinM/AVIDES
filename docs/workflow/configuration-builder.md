@@ -243,3 +243,7 @@ Select a component and open **Pattern** in the component list. *Linear* repeats 
 ## Drag inputs
 
 The Analysis tab has a **Drag inputs** card for what the geometry cannot say: leakage and protuberance drag (default 3 % of the total), an extra drag area D/q for landing gear, stores and excrescences (added to CD0 as D/q divided by the reference area, flat with Mach), skin roughness (0 = smooth), and the interference factor Q and laminar fraction of each part. A blank edit keeps the computed value (Q 1.25 to 1.0 for a wing from the fillet, 1.05 tails, 1.3 nacelles and pylons, 1.0 fuselage). The values are saved in the project as `[configuration.drag]`, reach CD0 and K1 in the Analysis tab, and are written to `[aero_buildup]` by **Use in the sizing**. A manual form-factor value is not offered yet: the form factor still comes from the book equation for the part's shape.
+
+## Engine inlet
+
+A nacelle or fuselage can carry an **Engine inlet**: capture (highlight), throat and engine-face areas, saved as `inlet = { capture_m2, throat_m2, face_m2 }` on the body. The builder checks the areas: all positive, throat at about 70 to 80 % of the engine face (Raymer, *Aircraft Design: A Conceptual Approach*, ch. 10, external-compression inlets), capture not below the throat, and capture not larger than the body's own section. The lip and diffuser shape are not modelled, and the inlet does not yet change drag, installed thrust or the area rule; it is geometry data and checks only.
