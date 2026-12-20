@@ -29,6 +29,7 @@ fn run(pack_wh_per_kg: f64) -> f64 {
         cl_max_landing: 2.0,
         delta_cd0_takeoff: 0.0,
         wave: None,
+        ground_effect_h_over_b: None,
     };
     let segs = vec![Segment::Cruise {
         name: "cruise".into(),

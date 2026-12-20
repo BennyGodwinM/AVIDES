@@ -347,7 +347,7 @@ def _mattingly(c: dict, aero: dict, prop: dict, ws) -> ConstraintEval:
         if _re(s_g) < SG_FLOOR_FRACTION * _re(c["distance"]):
             s_g = 0.0 * s_g + SG_FLOOR_FRACTION * c["distance"]
         cl = aero["cl_max_takeoff"] / (k * k)
-        psi = aero["cd0"] + aero["delta_cd0_takeoff"] + c["cdr"] + aero["k1"] * cl * cl + aero["k2"] * cl - mu * cl
+        psi = aero["cd0"] + aero["delta_cd0_takeoff"] + c["cdr"] + k1_ground(aero) * cl * cl + aero["k2"] * cl - mu * cl
         x = psi * k * k * beta / aero["cl_max_takeoff"]
         e = s_g * a.density * G0 * psi / w
         if abs(_re(e)) < 1e-9:
@@ -470,6 +470,16 @@ def _obstacle_required_tw(g: dict, s_to):
     return hi - f / d
 
 
+def k1_ground(aero: dict):
+    """Ground-roll induced-drag factor (Nicolai and Carichner Vol. 1, Sec. 10.2); mirrors `Aero::k1_ground`."""
+    hb = aero.get("ground_effect_h_over_b")
+    if hb is not None and 0.0 < hb <= 0.25:
+        hb = max(hb, 0.033)
+        sigma = (1.0 - 1.32 * hb) / (1.05 + 7.4 * hb)
+        return aero["k1"] * (1.0 - sigma)
+    return aero["k1"]
+
+
 def _takeoff_obstacle(c: dict, aero: dict, prop: dict, a, ws, ev: ConstraintEval) -> ConstraintEval:
     """Takeoff over an obstacle, Mattingly Case 6 with Eqs. (2.26)-(2.30)."""
     beta, k, mu = c["beta"], c["liftoff_speed_factor"], c["mu"]
@@ -477,7 +487,7 @@ def _takeoff_obstacle(c: dict, aero: dict, prop: dict, a, ws, ev: ConstraintEval
     v_to = k * np.sqrt(2.0 * w / (a.density * aero["cl_max_takeoff"]))
     cl = aero["cl_max_takeoff"] / (k * k)
     c0 = aero["cd0"] + aero["delta_cd0_takeoff"] + c["cdr"]
-    psi = c0 + aero["k1"] * cl * cl + aero["k2"] * cl - mu * cl
+    psi = c0 + k1_ground(aero) * cl * cl + aero["k2"] * cl - mu * cl
     clm = TRANSITION_CL_FRACTION * aero["cl_max_takeoff"]
     al_g = alpha_atm(prop, a, 0.7 * v_to / a.sound_speed)
     al_c = alpha_atm(prop, a, v_to / a.sound_speed)

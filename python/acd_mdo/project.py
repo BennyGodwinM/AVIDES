@@ -74,6 +74,7 @@ PROPULSION_DEFAULTS = {
     "propeller": {"eta": 0.8, "lapse": "piston", "eta_curve": []},
 }
 AERO_DEFAULTS = {"k2": 0.0, "delta_cd0_takeoff": 0.0}
+AERO_OPTIONAL = ("ground_effect_h_over_b",)
 AERO_REQUIRED = ("cd0", "k1", "cl_max_clean", "cl_max_takeoff", "cl_max_landing")
 MASS_DEFAULTS = {"fixed_fraction": 0.25, "wing_mass_per_area": 35.0, "engine_specific": 7.0, "fuel_reserve_factor": 1.06}
 OBJECTIVES = ("takeoff_weight", "empty_weight", "fuel_weight", "wing_area", "installed", "cost")
@@ -498,7 +499,7 @@ def normalise(raw: dict) -> dict:
         raise ProjectError(f"method '{p['method']}' is not supported (one of {', '.join(METHODS)})")
 
     aero_raw = raw.get("aero") or {}
-    _strict("aero", aero_raw, (*AERO_REQUIRED, *AERO_DEFAULTS))
+    _strict("aero", aero_raw, (*AERO_REQUIRED, *AERO_DEFAULTS, *AERO_OPTIONAL))
     aero = {}
     for k in AERO_REQUIRED:
         if k not in aero_raw:
@@ -506,6 +507,9 @@ def normalise(raw: dict) -> dict:
         aero[k] = _num("aero", k, aero_raw[k], None)
     for k, d in AERO_DEFAULTS.items():
         aero[k] = _num("aero", k, aero_raw.get(k, d), None)
+    for k in AERO_OPTIONAL:
+        if aero_raw.get(k) is not None:
+            aero[k] = _num("aero", k, aero_raw[k], None)
     if aero["cd0"] <= 0 or aero["k1"] <= 0:
         raise ProjectError("aero.cd0 and aero.k1 must be positive")
     for k in ("cl_max_clean", "cl_max_takeoff", "cl_max_landing"):

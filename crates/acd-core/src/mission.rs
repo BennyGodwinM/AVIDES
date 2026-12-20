@@ -182,6 +182,7 @@ mod tests {
             cl_max_landing: 2.2,
             delta_cd0_takeoff: 0.0,
             wave: None,
+            ground_effect_h_over_b: None,
         };
         let seg = |prop| {
             vec![Segment::Loiter {
@@ -214,6 +215,7 @@ mod tests {
             cl_max_landing: 2.2,
             delta_cd0_takeoff: 0.0,
             wave: None,
+            ground_effect_h_over_b: None,
         };
         let seg = vec![Segment::Loiter {
             name: "l".into(),
@@ -250,6 +252,7 @@ mod tests {
             cl_max_landing: 2.2,
             delta_cd0_takeoff: 0.0,
             wave: None,
+            ground_effect_h_over_b: None,
         };
         let seg = vec![
             Segment::Climb {
@@ -287,6 +290,7 @@ mod tests {
             cl_max_landing: 2.2,
             delta_cd0_takeoff: 0.0,
             wave: None,
+            ground_effect_h_over_b: None,
         };
         let seg = vec![Segment::Cruise {
             name: "c".into(),
@@ -315,6 +319,7 @@ mod tests {
             cl_max_landing: 2.2,
             delta_cd0_takeoff: 0.0,
             wave: None,
+            ground_effect_h_over_b: None,
         };
         let seg = vec![Segment::Loiter {
             name: "l".into(),

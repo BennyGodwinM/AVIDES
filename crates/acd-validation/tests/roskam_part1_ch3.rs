@@ -92,6 +92,7 @@ fn jet_maximum_speed_example_3_6_5() {
         cl_max_landing: 1.6,
         delta_cd0_takeoff: 0.0,
         wave: None,
+        ground_effect_h_over_b: None,
     };
     let p = Propulsion::LowBypassMax {
         throttle_ratio: 1.0,
