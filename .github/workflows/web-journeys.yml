@@ -49,8 +49,12 @@ jobs:
             echo "|---|---|"
             echo "| acd-ui_bg.wasm (raw) | $raw |"
             echo "| acd-ui_bg.wasm (gzip) | $gz |"
-            echo "wasm-opt applied: $opt. Recorded only; no threshold until a baseline from CI exists."
+            echo "wasm-opt applied: $opt. Baseline from CI on 2026-12-20: 27,717,209 raw, 7,855,150 gzip. The gzip limit is 9,000,000."
           } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$gz" -gt 9000000 ]; then
+            echo "::error::acd-ui_bg.wasm is $gz bytes gzipped, above the 9,000,000 limit (baseline 7,855,150). Check what grew, or raise the limit on purpose in this workflow."
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
