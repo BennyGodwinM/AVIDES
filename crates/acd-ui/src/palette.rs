@@ -154,7 +154,8 @@ pub fn show(
         .iter()
         .filter_map(|e| score(&s.query, &e.0).map(|sc| (sc, e)))
         .collect();
-    hits.sort_by_key(|(sc, _)| *sc);
+    // Commands and tabs always come before project content, so a typed command name keeps its place.
+    hits.sort_by_key(|(sc, e)| (CONTENT_GROUPS.contains(&e.1), *sc));
     let mut shown: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
     hits.retain(|(_, e)| {
         if !CONTENT_GROUPS.contains(&e.1) {
