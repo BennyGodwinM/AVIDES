@@ -393,7 +393,7 @@ def _mattingly_landing(c: dict, aero: dict, rho) -> ConstraintEval:
     if _re(decel0) <= 0.0:
         return bad
     cl = BRAKING_CL_FRACTION * cl_max / (k_td * k_td)
-    psi = aero["cd0"] + c["cdr"] + c["chute_cd"] + aero["k1"] * cl * cl + aero["k2"] * cl - mu_b * cl
+    psi = aero["cd0"] + c["cdr"] + c["chute_cd"] + k1_ground(aero) * cl * cl + aero["k2"] * cl - mu_b * cl
     x = psi * k_td * k_td / (cl_max * decel0)
     if _re(x) <= -1.0:
         return bad

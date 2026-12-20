@@ -31,7 +31,7 @@ The bundled projects (`examples\fighter.toml`, `turboprop_trainer.toml`, `tactic
 | `cl_max_takeoff` | required | Takeoff configuration |
 | `cl_max_landing` | required | Landing configuration |
 | `delta_cd0_takeoff` | 0 | Extra $C_{D0}$ in the takeoff configuration |
-| `ground_effect_h_over_b` | none | Wing height over span, 0.033 to 0.25. Reduces $K_1$ in the takeoff ground roll by Nicolai and Carichner's ground-influence coefficient $\sigma=(1-1.32h/b)/(1.05+7.4h/b)$; absent means free air |
+| `ground_effect_h_over_b` | none | Wing height over span, 0.033 to 0.25. Reduces $K_1$ in the takeoff ground roll and the Mattingly landing braking roll (not the Torenbeek takeoff estimate) by Nicolai and Carichner's ground-influence coefficient $\sigma=(1-1.32h/b)/(1.05+7.4h/b)$; absent means free air |
 
 ## `[propulsion]`
 
