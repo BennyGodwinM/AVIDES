@@ -308,7 +308,10 @@ pub fn buildup(
             ui.colored_label(p.warn, n);
         }
         let Some(d) = &s.design else {
-            ui.label("No feasible design point. Relax a constraint or widen the sweep.");
+            ui.horizontal(|ui| {
+                ui.label("No feasible design point. Relax a constraint or widen the sweep.");
+                crate::help::link(ui, "errors.infeasible", "What does this mean?");
+            });
             return;
         };
         let s_ = &d.sized;

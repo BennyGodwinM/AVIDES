@@ -574,7 +574,10 @@ fn engine_status(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                     .map(str::trim)
                     .find(|l| !l.is_empty())
                     .unwrap_or("unknown error");
-                ui.colored_label(RED, "not available");
+                ui.horizontal(|ui| {
+                    ui.colored_label(RED, "not available");
+                    crate::help::link(ui, "errors.engine", "What does this mean?");
+                });
                 ui.label(last);
                 if e.lines().count() > 1 {
                     egui::CollapsingHeader::new("Details").show(ui, |ui| {

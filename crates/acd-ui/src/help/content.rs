@@ -41,6 +41,7 @@ pub const AT: &str = "analysis-tools.md";
 /// Group names in display order, with the key prefix that selects them.
 pub const AREAS: &[(&str, &str)] = &[
     ("Getting started", "guide"),
+    ("When something goes wrong", "errors"),
     ("Reading the views", "diagram"),
     ("Reading the views", "buildup"),
     ("Reading the views", "surface"),
@@ -80,6 +81,7 @@ pub const AREAS: &[(&str, &str)] = &[
 /// Display order of the area groups (deduplicated).
 pub const GROUPS: &[&str] = &[
     "Getting started",
+    "When something goes wrong",
     "Reading the views",
     "Vertical lift",
     "Constraints",
@@ -2738,6 +2740,51 @@ pub const TOPICS: &[Topic] = &[
         effect: "Files are named from the project and written into the folder you choose, on a background thread. STL is a binary triangle mesh of surfaces, bodies, rotors and gear. SVG is an A3 three-view with dimensions and a title block. The OpenVSP script rebuilds the airframe in OpenVSP; it is written but not run against OpenVSP in tests.",
         pitfalls: "Meshes are for visualization and tooling, not for certified geometry exchange.",
         related: &["oml.layout"],
+        ..E
+    },
+    Topic {
+        key: "errors.load",
+        title: "Could not load or open a project",
+        summary: "The file is missing, not a project, or has a value the app does not accept.",
+        effect: "The message after the colon says what was wrong: a line and column for a TOML syntax error, an unknown key (a typo is rejected on purpose so it cannot be ignored silently), or a value outside its range. The project that was open stays open and unchanged.",
+        pitfalls: "Open the file in a text editor and fix the line named; .avides, .acdx and .toml projects are all TOML. A file saved by a newer AVIDES may use keys this version does not know. Compare with an example from the Start screen.",
+        related: &["guide.new_project", "errors.save"],
+        ..E
+    },
+    Topic {
+        key: "errors.save",
+        title: "Could not save the project",
+        summary: "The file or folder cannot be written, or saving is turned off.",
+        effect: "Nothing is written when saving fails, so the unsaved-edits marker stays on. Common causes: the folder is read-only or on a disconnected drive, the file is open in another program, the disk is full, or a site policy file makes the app read-only.",
+        pitfalls: "Use Save As to a folder you can write to. Autosave and the recovery copy write beside the project file, so they fail for the same reason. In the browser, Save downloads a file instead.",
+        related: &["errors.load"],
+        ..E
+    },
+    Topic {
+        key: "errors.engine",
+        title: "The OpenMDAO engine is not available",
+        summary: "The Python optimizer engine did not start, usually because Python or a package is missing.",
+        effect: "The Optimizer tab runs OpenMDAO through Python. The check on that tab lists the Python, OpenMDAO and SciPy versions it found; the last line of the error says what failed. The built-in Rust optimizer needs no Python and runs most problems; the browser and iPad builds use only that one.",
+        pitfalls: "Install Python 3 with `pip install openmdao scipy numpy`, then press Re-check. COBYLA, trust-constr, pyOptSparse and plug-ins need the Python engine.",
+        related: &["mdo.cost"],
+        ..E
+    },
+    Topic {
+        key: "errors.tool",
+        title: "An external tool is not installed",
+        summary: "AVIDES drives other programs (XFOIL, AVL, SU2 and more) and cannot find one.",
+        effect: "The Tools tab looks for each program on your PATH and at the path override you can set for it. A tool that is not found has no working Run button; nothing else in the app depends on it unless you chose it as a method.",
+        pitfalls: "Install the tool, or type its full path in the override box, then reopen the tab. Some tools are bundled with the Windows installer and some are optional downloads.",
+        related: &["errors.engine"],
+        ..E
+    },
+    Topic {
+        key: "errors.infeasible",
+        title: "No feasible design point",
+        summary: "No wing loading and thrust loading satisfy every requirement at once.",
+        effect: "The constraint diagram has no point above all the curves inside the sweep. Either one requirement is too demanding (its curve sits above the others everywhere), or a loading limit such as stall speed or landing distance cuts off the range where the others are met.",
+        pitfalls: "Open the diagram and find the curve that is highest across the whole sweep, then relax that requirement or the aerodynamic or propulsion input behind it. Widening the W/S sweep only helps when the limit is a vertical line at the edge.",
+        related: &["diagram.reading", "constraint.requirements"],
         ..E
     },
     Topic {

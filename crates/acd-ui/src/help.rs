@@ -108,6 +108,41 @@ pub fn tip(ui: &mut egui::Ui, key: &str) {
     }
 }
 
+/// Ask the guide to open `key` on the next frame.
+pub fn request(ctx: &egui::Context, key: &str) {
+    ctx.data_mut(|d| d.insert_temp(request_id(), key.to_string()));
+    ctx.request_repaint();
+}
+
+/// The help topic for what the person is looking at: the tab's own reading guide, else the workflow.
+pub fn topic_for_tab(tab: crate::Tab) -> &'static str {
+    use crate::Tab;
+    match tab {
+        Tab::Diagram => "diagram.reading",
+        Tab::Surface => "surface.reading",
+        Tab::Buildup => "buildup.reading",
+        Tab::Overview => "overview.design_checks",
+        Tab::Requirements => "constraint.requirements_browser",
+        Tab::Layout => "layout.placement",
+        Tab::Vtol => "vtol.reading",
+        _ => "guide.workflow",
+    }
+}
+
+/// A small text link that opens a help topic.
+pub fn link(ui: &mut egui::Ui, key: &str, text: &str) {
+    let Some(t) = topic(key) else { return };
+    let resp = ui
+        .add(egui::Button::new(RichText::new(text).small().underline()).frame(false))
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(t.summary);
+    if resp.clicked() {
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(request_id(), key.to_string()));
+        ui.ctx().request_repaint();
+    }
+}
+
 /// Label followed by a `?` tip, for form rows.
 pub fn labelled(ui: &mut egui::Ui, text: &str, topic: &str) {
     crate::notation::label(ui, text);
@@ -749,6 +784,29 @@ mod tests {
                 (last - settled).abs() < 0.5,
                 "Guide window grew from {settled} to {last} at {ppp}x"
             );
+        }
+    }
+}
+
+#[cfg(test)]
+mod error_topics {
+    #[test]
+    fn every_error_link_has_a_topic() {
+        for k in [
+            "errors.load",
+            "errors.save",
+            "errors.engine",
+            "errors.tool",
+            "errors.infeasible",
+        ] {
+            assert!(super::topic(k).is_some(), "{k}");
+        }
+        for t in [
+            crate::Tab::Diagram,
+            crate::Tab::Optimizer,
+            crate::Tab::Overview,
+        ] {
+            assert!(super::topic(super::topic_for_tab(t)).is_some());
         }
     }
 }

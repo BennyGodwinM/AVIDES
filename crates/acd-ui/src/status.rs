@@ -17,6 +17,8 @@ pub enum Level {
 pub struct Status {
     pub level: Level,
     pub text: String,
+    /// A help topic (key into `help::content::TOPICS`) that explains this message, if there is one.
+    pub help: Option<&'static str>,
 }
 
 impl Status {
@@ -24,18 +26,26 @@ impl Status {
         Status {
             level: Level::Info,
             text: text.into(),
+            help: None,
         }
     }
     pub fn warn(text: impl Into<String>) -> Self {
         Status {
             level: Level::Warn,
             text: text.into(),
+            help: None,
         }
+    }
+    /// The same message with a "What does this mean?" link to a help topic.
+    pub fn with_help(mut self, topic: &'static str) -> Self {
+        self.help = Some(topic);
+        self
     }
     pub fn error(text: impl Into<String>) -> Self {
         Status {
             level: Level::Error,
             text: text.into(),
+            help: None,
         }
     }
 }
@@ -53,5 +63,10 @@ mod tests {
         );
         assert_eq!(Status::error("Optimizer stopped").level, Level::Error);
         assert_eq!(Status::warn("Check the tank").level, Level::Warn);
+        assert_eq!(Status::error("x").help, None);
+        assert_eq!(
+            Status::error("x").with_help("errors.save").help,
+            Some("errors.save")
+        );
     }
 }
