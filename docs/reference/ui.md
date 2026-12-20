@@ -261,3 +261,7 @@ Messages at the bottom of the window carry a severity that the app states, not o
 ## Saved state and recovery
 
 The status bar shows **Saved**, **Unsaved edits** or **New project**, and the window (or browser tab) title gains a dot while there are unsaved edits. While edits are unsaved, AVIDES refreshes a recovery copy every 20 seconds: `<name>.avides.autosave` beside the project file (your file itself is never touched), or in the configuration folder for a project that has no file yet; in the browser the copy is kept in the browser's storage. The copy is removed when you save or exit normally. After a crash, the next time you open that project AVIDES offers **Recover unsaved work**, with the time of the copy and what differs from the saved file. The optional autosave in Settings still writes the project file itself.
+
+## Frame diagnostics
+
+The command palette entry **Frame diagnostics (timing)** opens a small window with the median, 95th percentile and worst CPU time per frame over the last 120 frames, and the live solve time. It reads the timing eframe already measures, so it does not cause extra repaints. For development, `ACD_UI_SELFTEST=1 ACD_UI_IDLE_SECS=10` makes the self-test stay idle after visiting every tab and print how many passes egui drew meanwhile (`ACD_UI_IDLE_MAX=N` fails the run above N); `ACD_UI_FPS=1` prints frames per second once a second without forcing repaints.

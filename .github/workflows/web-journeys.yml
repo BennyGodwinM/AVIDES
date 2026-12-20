@@ -37,6 +37,20 @@ jobs:
           WB=$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | grep version | cut -d'"' -f2)
           wasm-bindgen --version 2>/dev/null | grep -q "$WB" || cargo install wasm-bindgen-cli --version "$WB" --locked --force
           bash tools/build-web.sh web-dist
+      - name: Record the browser build size
+        if: matrix.engine == 'chromium'
+        run: |
+          raw=$(stat -c %s web-dist/acd-ui_bg.wasm)
+          gz=$(gzip -c web-dist/acd-ui_bg.wasm | wc -c)
+          opt=$(command -v wasm-opt >/dev/null && echo yes || echo no)
+          {
+            echo "### Browser build size"
+            echo "| file | bytes |"
+            echo "|---|---|"
+            echo "| acd-ui_bg.wasm (raw) | $raw |"
+            echo "| acd-ui_bg.wasm (gzip) | $gz |"
+            echo "wasm-opt applied: $opt. Recorded only; no threshold until a baseline from CI exists."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v4
         with:
           node-version: 22

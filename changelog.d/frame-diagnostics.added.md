@@ -1,0 +1,1 @@
+Added a Frame diagnostics window (command palette) with median, 95th percentile and worst frame time, a self-test idle-repaint probe (ACD_UI_IDLE_SECS), and the browser build size in the web journeys summary. ACD_UI_FPS no longer forces a repaint every second.
