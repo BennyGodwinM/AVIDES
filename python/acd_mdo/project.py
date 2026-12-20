@@ -138,6 +138,7 @@ def _fill(where: str, raw: dict, spec: dict, dims: dict) -> dict:
 # `component_weights` and `stability` are Rust-side report-only sections; it never affects sizing, so it is accepted and ignored.
 # `component_weights`, `stability`, `balance`, `solar`, `powertrain`, `landing_gear`, `ir_signature`, `decision`, `survivability`, `stores` and `store_options` are Rust-side report-only sections; they never affect sizing, so they are accepted and ignored.
 TOP_LEVEL = {
+    "schema_version",  # file format version; no effect on sizing
     "name",
     "units",
     "objective",
