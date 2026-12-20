@@ -1,0 +1,1 @@
+Start screen: real aircraft with cited data are listed first; the 71 demonstration and class-preset examples are collapsed under a heading that says their numbers are placeholder or illustrative, and each row is tagged. No example file was removed. Docs in Reference, UI.

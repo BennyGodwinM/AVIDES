@@ -44,7 +44,7 @@ pub struct State {
     pub open: bool,
     pub show_on_launch: bool,
     recents: Vec<Recent>,
-    examples: Vec<(&'static str, String, String)>,
+    examples: Vec<Example>,
     /// A tour step held back while the start screen is up.
     pub deferred_tour: Option<usize>,
     filter: String,
@@ -54,10 +54,32 @@ mod generated {
     include!(concat!(env!("OUT_DIR"), "/examples_gen.rs"));
 }
 
-/// Every `examples/*.toml` that is a complete sizing project: (text, name, one-line description).
+/// One bundled example: its text, name, one-line description and a tag.
+/// The tag is empty for a real aircraft with cited data, else says what kind of numbers it holds.
+type Example = (&'static str, String, String, &'static str);
+
+/// Examples that model a real, named aircraft from cited data (file stems in `examples/`).
+const REAL_AIRCRAFT: [&str; 2] = ["c172", "f16"];
+
+/// What kind of numbers an example holds: "" for a real aircraft, else a short tag for the row.
+fn example_tag(stem: &str, name: &str, text: &str) -> &'static str {
+    if REAL_AIRCRAFT.contains(&stem) {
+        ""
+    } else if name.to_lowercase().contains("placeholder")
+        || text.matches("PLACEHOLDER").count() >= 5
+    {
+        "placeholders"
+    } else if stem.starts_with("layout_") || stem.starts_with("oml_") {
+        "unsourced"
+    } else {
+        "illustrative"
+    }
+}
+
+/// Every `examples/*.toml` that is a complete sizing project, real aircraft first.
 /// The list is generated at build time, so a new example file shows up without touching the UI.
-fn bundled_examples() -> Vec<(&'static str, String, String)> {
-    let mut v: Vec<(&'static str, String, String)> = generated::ALL
+fn bundled_examples() -> Vec<Example> {
+    let mut v: Vec<Example> = generated::ALL
         .iter()
         .filter_map(|(stem, text)| {
             let p = acd_core::Project::from_toml(text).ok()?;
@@ -72,7 +94,8 @@ fn bundled_examples() -> Vec<(&'static str, String, String)> {
                 .map(|l| l.trim_start_matches('#').trim())
                 .collect::<Vec<_>>()
                 .join(" ");
-            Some((*text, name, blurb))
+            let tag = example_tag(stem, &name, text);
+            Some((*text, name, blurb, tag))
         })
         .collect();
     // Two files can share a project name: tell them apart by file name.
@@ -84,7 +107,7 @@ fn bundled_examples() -> Vec<(&'static str, String, String)> {
             }
         }
     }
-    v.sort_by_key(|e| e.1.to_lowercase());
+    v.sort_by_key(|e| (!e.3.is_empty(), e.1.to_lowercase()));
     v
 }
 
@@ -500,19 +523,43 @@ fn right_column(ui: &mut egui::Ui, st: &mut State, action: &mut Option<Action>) 
         );
         ui.add_space(6.0);
         let q = st.filter.trim().to_lowercase();
+        let hit = |e: &Example| {
+            q.is_empty() || e.1.to_lowercase().contains(&q) || e.2.to_lowercase().contains(&q)
+        };
         let mut shown = 0;
-        for (text, name, blurb) in &st.examples {
-            if !q.is_empty()
-                && !name.to_lowercase().contains(&q)
-                && !blurb.to_lowercase().contains(&q)
-            {
-                continue;
-            }
+        ui.label(RichText::new("Real aircraft, cited data").small().weak());
+        for e in st.examples.iter().filter(|e| e.3.is_empty() && hit(e)) {
             shown += 1;
-            if row(ui, name, blurb, "").clicked() {
-                *action = Some(Action::Example(text));
+            if row(ui, &e.1, &e.2, "").clicked() {
+                *action = Some(Action::Example(e.0));
             }
             ui.add_space(3.0);
+        }
+        let demos: Vec<&Example> = st
+            .examples
+            .iter()
+            .filter(|e| !e.3.is_empty() && hit(e))
+            .collect();
+        if !demos.is_empty() {
+            ui.add_space(6.0);
+            egui::CollapsingHeader::new(
+                RichText::new(format!(
+                    "Demonstrations and class presets ({}): placeholder or illustrative numbers, not real aircraft",
+                    demos.len()
+                ))
+                .small(),
+            )
+            .id_salt("start-demos")
+            .open(if q.is_empty() { None } else { Some(true) })
+            .show(ui, |ui| {
+                for e in demos {
+                    shown += 1;
+                    if row(ui, &e.1, &e.2, e.3).clicked() {
+                        *action = Some(Action::Example(e.0));
+                    }
+                    ui.add_space(3.0);
+                }
+            });
         }
         if shown == 0 {
             ui.label(RichText::new("No example matches.").weak().small());
@@ -559,5 +606,20 @@ mod tests {
         let v = bundled_examples();
         assert!(v.len() >= 10, "found {}", v.len());
         assert!(v.iter().all(|e| !e.1.is_empty()));
+    }
+
+    #[test]
+    fn real_aircraft_come_first_and_demos_are_tagged() {
+        let v = bundled_examples();
+        let real: Vec<_> = v.iter().take_while(|e| e.3.is_empty()).collect();
+        assert!(real.len() >= 2, "real aircraft first");
+        assert!(v.iter().skip(real.len()).all(|e| !e.3.is_empty()));
+        assert_eq!(example_tag("layout_canard", "Canard", ""), "unsourced");
+        assert_eq!(example_tag("x", "A (placeholders)", ""), "placeholders");
+        assert_eq!(
+            example_tag("x", "A", &"PLACEHOLDER ".repeat(5)),
+            "placeholders"
+        );
+        assert_eq!(example_tag("c172", "Cessna", "PLACEHOLDER"), "");
     }
 }
