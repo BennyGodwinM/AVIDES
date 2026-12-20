@@ -56,11 +56,13 @@ Component types:
 | --- | --- |
 | `wing` | `role` (`wing`, `canard`, `horizontal_tail`, `vertical_tail`, `v_tail`, `rear_wing`, `winglet`), `symmetric`, `root_chord`, `tc`, `camber`, `camber_pos`, `root_twist_deg`, `segments` (any number) |
 | `body` | `role` (`fuselage`, `nacelle`, `boom`, `pylon`, `pod`), `length`, `width`, `height`, `nose_length`, `tail_length`, `nose_end`, `tail_end`, `nose_exp`, `tail_exp`, `section_exp`, `tail_rise`, or explicit `stations` |
-| `rotor` | `kind`, `radius`, `blades`, `axis_hover_deg`, `axis_cruise_deg`, `tilt_deg`, `stowed_in_cruise`, `symmetric` |
+| `rotor` | `kind`, `radius`, `blades`, `axis_hover_deg`, `axis_cruise_deg`, `tilt_deg`, `stowed_in_cruise`, `symmetric`, optional `pivot_offset`, `tilt_axis`, `tilt_range_deg` |
 | `gear` | `wheel_offset`, `tire_diameter`, `tire_width`, `wheels`, `symmetric` |
 
 Every component also has `origin` (m), `roll_deg` (90 stands a wing up as a fin; other values cant it as a
 V-tail), `pitch_deg` (incidence of a wing, thrust-axis pitch of a rotor) and `visible`. Yaw is not modelled.
+
+For a tilting rotor, tick **Tilt pivot and corridor** in the Properties column to edit the pivot offset from the hub, the tilt axis and the tilt range; these keep the conversion-corridor markers and checks.
 Axes: x aft from the nose, y to starboard, z up.
 
 When `[configuration]` is present it replaces the geometry of the automatic layout. The report then takes the

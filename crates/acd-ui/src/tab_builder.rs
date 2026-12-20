@@ -2001,6 +2001,54 @@ fn rotor_editor(ui: &mut egui::Ui, r: &mut RotorSpec, lk: f64, lu: &str) -> bool
     edited |= ui
         .checkbox(&mut r.symmetric, "Mirrored about the centre line")
         .changed();
+    edited |= tilt_pivot_editor(ui, r, lk, lu);
+    edited
+}
+
+/// Tilt pivot of a tilting rotor: pivot offset from the hub, tilt axis and the corridor range.
+fn tilt_pivot_editor(ui: &mut egui::Ui, r: &mut RotorSpec, lk: f64, lu: &str) -> bool {
+    let mut edited = false;
+    let mut on = r.pivot_offset.is_some() || r.tilt_axis.is_some() || r.tilt_range_deg.is_some();
+    if ui
+        .checkbox(&mut on, "Tilt pivot and corridor")
+        .on_hover_text("Pivot offset from the hub, tilt axis and range: keeps the conversion-corridor markers and checks.")
+        .changed()
+    {
+        edited = true;
+        if on {
+            r.pivot_offset = Some([0.0; 3]);
+            r.tilt_axis = Some([0.0, 1.0, 0.0]);
+            r.tilt_range_deg = Some([0.0, 90.0]);
+        } else {
+            r.pivot_offset = None;
+            r.tilt_axis = None;
+            r.tilt_range_deg = None;
+        }
+    }
+    if !on {
+        return edited;
+    }
+    let mut piv = r.pivot_offset.unwrap_or([0.0; 3]);
+    for (i, n) in ["Pivot x", "Pivot y", "Pivot z"].iter().enumerate() {
+        if row(ui, n, &mut piv[i], lk, lu, -50.0, 50.0) {
+            edited = true;
+        }
+    }
+    r.pivot_offset = Some(piv);
+    let mut ax = r.tilt_axis.unwrap_or([0.0, 1.0, 0.0]);
+    for (i, n) in ["Axis x", "Axis y", "Axis z"].iter().enumerate() {
+        if row(ui, n, &mut ax[i], 1.0, "", -1.0, 1.0) {
+            edited = true;
+        }
+    }
+    if ax.iter().all(|v| v.abs() < 1e-9) {
+        ax = [0.0, 1.0, 0.0];
+    }
+    r.tilt_axis = Some(ax);
+    let mut rg = r.tilt_range_deg.unwrap_or([0.0, 90.0]);
+    edited |= row(ui, "Tilt from", &mut rg[0], 1.0, "deg", -180.0, 180.0);
+    edited |= row(ui, "Tilt to", &mut rg[1], 1.0, "deg", -180.0, 180.0);
+    r.tilt_range_deg = Some(rg);
     edited
 }
 
