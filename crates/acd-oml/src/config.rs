@@ -505,6 +505,19 @@ pub struct Component {
     pub spec: Spec,
 }
 
+/// How [`Configuration::pattern_copies`] places the copies.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Pattern {
+    Linear {
+        step: V3,
+    },
+    Circular {
+        axis: usize,
+        centre: V3,
+        total_deg: f64,
+    },
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Configuration {
     #[serde(default)]
@@ -2446,6 +2459,62 @@ impl Configuration {
         }
     }
 
+    /// Copies of component `i` for an array: `n` copies in all (the original counts as the first,
+    /// so `n - 1` new components come back, named "<name> 2", "<name> 3" and so on).
+    /// Linear: each copy is `step` (m) further along. Circular: each copy is turned a further
+    /// `total_deg / n` (or `total_deg / (n - 1)` for a partial arc) about the axis `axis` (0 = x,
+    /// 1 = y, 2 = z) through the point `centre` (m); the part's own roll, pitch or yaw turns with it.
+    /// Attachment names are kept, so copies of a part attached to a parent stay attached.
+    pub fn pattern_copies(&self, i: usize, n: usize, kind: &Pattern) -> Vec<Component> {
+        let Some(src) = self.components.get(i) else {
+            return Vec::new();
+        };
+        let mut taken = self.clone();
+        let mut out = Vec::new();
+        for k in 1..n.clamp(1, 64) {
+            let mut c = src.clone();
+            match *kind {
+                Pattern::Linear { step } => {
+                    for (o, s) in c.origin.iter_mut().zip(step) {
+                        *o += s * k as f64;
+                    }
+                }
+                Pattern::Circular {
+                    axis,
+                    centre,
+                    total_deg,
+                } => {
+                    let full = (total_deg.abs() - 360.0).abs() < 1e-9;
+                    let each = if full || n < 2 {
+                        total_deg / n as f64
+                    } else {
+                        total_deg / (n - 1) as f64
+                    };
+                    let a = (each * k as f64).to_radians();
+                    let (sa, ca) = a.sin_cos();
+                    let ax = axis.min(2);
+                    let (u, v) = match ax {
+                        0 => (1, 2),
+                        1 => (2, 0),
+                        _ => (0, 1),
+                    };
+                    let (du, dv) = (c.origin[u] - centre[u], c.origin[v] - centre[v]);
+                    c.origin[u] = centre[u] + du * ca - dv * sa;
+                    c.origin[v] = centre[v] + du * sa + dv * ca;
+                    match ax {
+                        0 => c.roll_deg += each * k as f64,
+                        1 => c.pitch_deg += each * k as f64,
+                        _ => c.yaw_deg += each * k as f64,
+                    }
+                }
+            }
+            c.name = taken.unique_name(&src.name);
+            taken.components.push(c.clone());
+            out.push(c);
+        }
+        out
+    }
+
     /// A name for a copy of component `i` that no other component uses.
     pub fn unique_name(&self, base: &str) -> String {
         if !self.components.iter().any(|c| c.name == base) {
@@ -2582,6 +2651,48 @@ pub fn starter() -> Configuration {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn linear_and_circular_patterns_place_copies() {
+        let mut cfg = Configuration::default();
+        let mut c = cfg.new_component(Preset::ALL[0]);
+        c.origin = [1.0, 2.0, 0.0];
+        cfg.components.push(c);
+        let lin = cfg.pattern_copies(
+            0,
+            3,
+            &Pattern::Linear {
+                step: [0.0, 0.0, 1.5],
+            },
+        );
+        assert_eq!(lin.len(), 2);
+        assert!((lin[1].origin[2] - 3.0).abs() < 1e-12);
+        assert_ne!(lin[0].name, lin[1].name);
+        // Four rotors round a vertical axis through the origin: 90 deg apart.
+        let circ = cfg.pattern_copies(
+            0,
+            4,
+            &Pattern::Circular {
+                axis: 2,
+                centre: [0.0; 3],
+                total_deg: 360.0,
+            },
+        );
+        assert_eq!(circ.len(), 3);
+        assert!((circ[0].origin[0] + 2.0).abs() < 1e-9 && (circ[0].origin[1] - 1.0).abs() < 1e-9);
+        assert!((circ[2].yaw_deg - 270.0).abs() < 1e-9);
+        // A partial arc of 3 copies spans the whole angle end to end.
+        let arc = cfg.pattern_copies(
+            0,
+            3,
+            &Pattern::Circular {
+                axis: 2,
+                centre: [0.0; 3],
+                total_deg: 90.0,
+            },
+        );
+        assert!((arc[1].yaw_deg - 90.0).abs() < 1e-9);
+    }
 
     #[test]
     fn planform_wing_reproduces_area_and_aspect_ratio() {
