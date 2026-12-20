@@ -4,6 +4,7 @@ mod assistant_edit;
 mod assistant_net;
 mod assistant_store;
 mod controls;
+mod diagnostics;
 mod draft_ui;
 mod files;
 mod gallery;
@@ -413,6 +414,10 @@ struct App {
     #[cfg(target_arch = "wasm32")]
     vlm_due: Option<web_time::Instant>,
     fps: Option<(web_time::Instant, u32)>,
+    meter: diagnostics::Meter,
+    /// Selftest idle probe (ACD_UI_IDLE_SECS): when it started (egui seconds) and the pass counter then.
+    idle_probe: Option<(f64, u64)>,
+    idle_done: bool,
     /// ACD_UI_SELFTEST=1: visit every tab for a few frames once results exist, then exit (CI smoke test).
     selftest: Option<u32>,
     #[cfg(target_arch = "wasm32")]
@@ -608,6 +613,9 @@ impl App {
             #[cfg(target_arch = "wasm32")]
             inbox: Default::default(),
             shot: std::env::var_os("ACD_UI_SHOT").map(|d| (d.into(), 0)),
+            meter: diagnostics::Meter::new(std::env::var_os("ACD_UI_DIAG").is_some()),
+            idle_probe: None,
+            idle_done: false,
             fps: std::env::var_os("ACD_UI_FPS").map(|_| (web_time::Instant::now(), 0)),
         };
         // A project given on the command line brings its own edit history; edits are logged against it.
@@ -1767,6 +1775,7 @@ impl App {
             A::StartScreen => self.start.open = true,
             A::Accessibility => self.settings.show(settings_ui::Page::Accessibility),
             A::Settings => self.settings.show(settings_ui::Page::General),
+            A::Diagnostics => self.meter.open = true,
             A::Sync => self.sync.open = true,
             A::AskClaude => self.assistant_open(None),
             A::Airfoil => self.airfoil.open = true,
@@ -2691,11 +2700,15 @@ impl eframe::App for App {
         egui::Rgba::from(c).to_array()
     }
 
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        // eframe reports the CPU time of the previous frame; reading it asks for no extra repaint.
+        self.meter.push(frame.info().cpu_usage);
         if touch::note_input(ctx) {
             theme::apply(ctx, self.dark);
         }
         self.guard_ui(ctx);
+        self.meter
+            .show(ctx, self.last_solve_ms, crate::plat::threads());
         self.recovery_ui(ctx);
         self.recovery_tick(ctx);
         #[cfg(target_arch = "wasm32")]
@@ -2720,7 +2733,6 @@ impl eframe::App for App {
                 *t0 = web_time::Instant::now();
                 *n = 0;
             }
-            ctx.request_repaint_after(std::time::Duration::from_secs(1));
         }
         save_screenshots(ctx);
         #[cfg(target_os = "macos")]
@@ -2809,6 +2821,49 @@ impl eframe::App for App {
                     ctx.request_repaint_after(std::time::Duration::from_millis(50));
                 } else {
                     self.airfoil.open = false;
+                    // ACD_UI_IDLE_SECS=10: stay idle that long and count the passes egui draws, so a
+                    // timer that keeps repainting shows up as a number (ACD_UI_IDLE_MAX=N fails above N).
+                    if let Some(secs) = std::env::var("ACD_UI_IDLE_SECS")
+                        .ok()
+                        .and_then(|v| v.parse::<f64>().ok())
+                        .filter(|_| !self.idle_done)
+                    {
+                        let now = ctx.input(|i| i.time);
+                        match self.idle_probe {
+                            None => {
+                                self.idle_probe = Some((now, ctx.cumulative_pass_nr()));
+                                ctx.request_repaint_after(std::time::Duration::from_secs_f64(
+                                    secs + 0.5,
+                                ));
+                                return;
+                            }
+                            Some((t0, _)) if now - t0 < secs => {
+                                ctx.request_repaint_after(std::time::Duration::from_secs_f64(
+                                    secs + 0.5 - (now - t0),
+                                ));
+                                return;
+                            }
+                            Some((t0, p0)) => {
+                                self.idle_done = true;
+                                // The pass that woke us is not idle work.
+                                let passes = ctx.cumulative_pass_nr().saturating_sub(p0 + 1);
+                                eprintln!(
+                                    "ACD_UI_SELFTEST: idle passes in {:.1} s: {passes}",
+                                    now - t0
+                                );
+                                if std::env::var("ACD_UI_IDLE_MAX")
+                                    .ok()
+                                    .and_then(|v| v.parse::<u64>().ok())
+                                    .is_some_and(|m| passes > m)
+                                {
+                                    eprintln!(
+                                        "ACD_UI_SELFTEST: idle repaint count above ACD_UI_IDLE_MAX"
+                                    );
+                                    std::process::exit(1);
+                                }
+                            }
+                        }
+                    }
                     eprintln!(
                         "ACD_UI_SELFTEST: visited {} tabs without a panic",
                         Tab::shown().len()
