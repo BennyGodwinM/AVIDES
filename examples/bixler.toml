@@ -1,3 +1,4 @@
+# TYPICAL-VALUE DEMO: class-typical numbers (many marked PLACEHOLDER below) that show a feature; not a design of any real aircraft.
 # EXAMPLE: Hobbyking Bixler 2 class, 1.5 m electric foam glider. Sized with the ordinary weight closure; the battery
 # (about 0.19 kg) is counted inside fixed_fraction and the propulsion is a motor + ESC + prop mass, so the fuel line
 # stays near zero. This is a small-model sizing demo, not an energy model.

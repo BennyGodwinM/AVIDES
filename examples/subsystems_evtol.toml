@@ -1,3 +1,4 @@
+# TYPICAL-VALUE DEMO: class-typical numbers (many marked PLACEHOLDER below) that show a feature; not a design of any real aircraft.
 # Lift + cruise VTOL: separate lift rotors sized by hover power (momentum theory,
 # P/W = margin sqrt(DL / 2 rho) / FM) and carried as a lift-system mass fraction. disk_loading, figure_of_merit, hover_margin are
 # PLACEHOLDERS (see docs/research-brief.md); edit them for your rotor.

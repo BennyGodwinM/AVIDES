@@ -1,3 +1,4 @@
+# ILLUSTRATIVE LAYOUT EXAMPLE: the numbers show how this layout is set up; they are not from a real aircraft and are not cited.
 # Lightweight multirole fighter, afterburning low-bypass turbofan. Inputs may be plain
 # numbers (SI) or strings with units, e.g. "5000 ft", "1000 ft/min", "100 psf".
 name = "Flying-wing strike aircraft (layout example)"

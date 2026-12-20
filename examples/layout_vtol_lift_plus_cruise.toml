@@ -1,3 +1,4 @@
+# ILLUSTRATIVE LAYOUT EXAMPLE: the numbers show how this layout is set up; they are not from a real aircraft and are not cited.
 # Lift + cruise VTOL: separate lift rotors sized by hover power (momentum theory,
 # P/W = margin sqrt(DL / 2 rho) / FM) and carried as a lift-system mass fraction. disk_loading, figure_of_merit, hover_margin are
 # PLACEHOLDERS (see docs/research-brief.md); edit them for your rotor.

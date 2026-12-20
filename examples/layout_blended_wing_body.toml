@@ -1,3 +1,4 @@
+# ILLUSTRATIVE LAYOUT EXAMPLE: the numbers show how this layout is set up; they are not from a real aircraft and are not cited.
 # Blended-wing-body transport, high-bypass turbofan, Raymer jet-transport empty weight.
 # CD0 and K1 factors for the BWB are derived from Torenbeek (2013) Table 5.2.
 name = "Blended wing body transport (layout example)"

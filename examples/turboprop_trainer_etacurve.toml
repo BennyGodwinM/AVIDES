@@ -1,3 +1,4 @@
+# TYPICAL-VALUE DEMO: class-typical numbers (many marked PLACEHOLDER below) that show a feature; not a design of any real aircraft.
 # Two-seat turboprop trainer. Propeller aircraft are sized on power loading P/W (W/N).
 # The [mdo] table configures `acd mdo` (the OpenMDAO engine); `acd run` ignores it.
 name = "Turboprop trainer with a speed-dependent propeller efficiency (example)"

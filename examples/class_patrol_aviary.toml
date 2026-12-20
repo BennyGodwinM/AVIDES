@@ -1,3 +1,4 @@
+# TYPICAL-VALUE DEMO: class-typical numbers (many marked PLACEHOLDER below) that show a feature; not a design of any real aircraft.
 # Same project as examples/class_patrol.toml plus the tool tables for the NASA Aviary cross-check
 # of a propeller aircraft: `acd tools run aviary examples/class_patrol_aviary.toml`
 # (needs `pip install aviary` AND pyOptSparse with IPOPT, see docs/external-tools/index.md).

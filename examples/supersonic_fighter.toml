@@ -1,3 +1,4 @@
+# TYPICAL-VALUE DEMO: class-typical numbers (many marked PLACEHOLDER below) that show a feature; not a design of any real aircraft.
 # Lightweight supersonic fighter with a supersonic first look (report only): Sears-Haack and
 # Raymer Eq. 12.45 wave drag from a cross-section table, an area-rule check and a Mach drag table.
 # Inputs may be plain numbers (SI) or strings with units, e.g. "5000 ft", "1000 ft/min", "100 psf".

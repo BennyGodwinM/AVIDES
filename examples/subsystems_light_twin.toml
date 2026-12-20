@@ -1,3 +1,4 @@
+# TYPICAL-VALUE DEMO: class-typical numbers (many marked PLACEHOLDER below) that show a feature; not a design of any real aircraft.
 # Light twin (FAR 23 cases) with a [subsystems] table: run `acd subsystems examples/subsystems_light_twin.toml`.
 name = "Light utility aircraft class preset (generic placeholders)"
 units = "imperial"

@@ -1,3 +1,4 @@
+# TYPICAL-VALUE DEMO: class-typical numbers (many marked PLACEHOLDER below) that show a feature; not a design of any real aircraft.
 # Medium tactical airlifter, four high-bypass turbofans, short semi-prepared fields.
 # Used by the user guide's full project example. Inputs may be plain SI numbers or unit strings.
 name = "Tactical airlifter (example)"

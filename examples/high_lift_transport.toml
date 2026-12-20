@@ -1,3 +1,4 @@
+# TYPICAL-VALUE DEMO: class-typical numbers (many marked PLACEHOLDER below) that show a feature; not a design of any real aircraft.
 # High-lift buildup on a jet transport: double-slotted Fowler-style flaps plus slats.
 # `from_high_lift = true` replaces aero.cl_max_takeoff / cl_max_landing with the buildup and adds the
 # flap profile drag to aero.delta_cd0_takeoff (so that value must hold gear and other drag only).
