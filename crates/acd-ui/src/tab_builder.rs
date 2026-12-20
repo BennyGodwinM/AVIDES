@@ -1330,6 +1330,41 @@ fn wing_editor(
                         edited = true;
                     }
                 }
+                if w.airfoil.is_some() {
+                    ui.horizontal(|ui| {
+                        ui.label("Tip airfoil");
+                        let mut t = s
+                            .airfoil
+                            .as_ref()
+                            .map(|a| a.name.clone())
+                            .unwrap_or_default();
+                        let r = ui.add(
+                            egui::TextEdit::singleline(&mut t)
+                                .hint_text("blend")
+                                .desired_width(100.0),
+                        );
+                        if r.changed() {
+                            s.airfoil = if t.trim().is_empty() {
+                                None
+                            } else {
+                                Some(config::AirfoilSpec::naca(&t))
+                            };
+                            edited = true;
+                        }
+                        edited |= library_menu(ui, ("seg-lib", i), &mut s.airfoil);
+                        if s.airfoil.is_some() && ui.small_button("×").clicked() {
+                            s.airfoil = None;
+                            edited = true;
+                        }
+                    });
+                    if let Some(Err(e)) = s.airfoil.as_ref().map(|a| a.profile()) {
+                        ui.label(
+                            RichText::new(format!("Not used yet: {e}"))
+                                .small()
+                                .color(theme::pal(ui.ctx()).warn),
+                        );
+                    }
+                }
                 if n > 1 && ui.small_button("Remove this segment").clicked() {
                     remove = Some(i);
                 }
@@ -1442,6 +1477,31 @@ fn controls_editor(ui: &mut egui::Ui, w: &mut config::WingSpec) -> bool {
 }
 
 /// Root or tip airfoil: a NACA 4- or 5-digit designation typed in, or an airfoil file.
+/// A menu of the bundled airfoils; picking one fills `slot` with its name.
+fn library_menu(
+    ui: &mut egui::Ui,
+    id: impl std::hash::Hash,
+    slot: &mut Option<config::AirfoilSpec>,
+) -> bool {
+    let mut edited = false;
+    egui::ComboBox::from_id_salt(id)
+        .selected_text("Library")
+        .width(48.0)
+        .show_ui(ui, |ui| {
+            for (name, _) in acd_oml::airfoil::LIBRARY {
+                if ui.selectable_label(false, *name).clicked() {
+                    *slot = Some(config::AirfoilSpec::naca(name));
+                    edited = true;
+                }
+            }
+        })
+        .response
+        .on_hover_text(
+            "Bundled airfoils (UIUC coordinate database). NACA sections: type the designation.",
+        );
+    edited
+}
+
 fn airfoil_row(
     ui: &mut egui::Ui,
     label: &str,
@@ -1460,7 +1520,7 @@ fn airfoil_row(
             let r = ui.add(
                 egui::TextEdit::singleline(&mut t)
                     .hint_text(if tip { "same as root" } else { "NACA 23012" })
-                    .desired_width(110.0),
+                    .desired_width(88.0),
             );
             if r.changed() {
                 *slot = if t.trim().is_empty() {
@@ -1471,6 +1531,7 @@ fn airfoil_row(
                 edited = true;
             }
         }
+        edited |= library_menu(ui, ("root-lib", tip), slot);
         if ui.small_button("File…").clicked() {
             *req = Some(tip);
         }

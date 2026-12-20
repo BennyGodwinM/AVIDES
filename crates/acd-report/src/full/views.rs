@@ -423,15 +423,15 @@ pub(super) fn figures(d: &Design, si: bool) -> Vec<Figure> {
     ];
     // Airfoil sections (root and tip of the wing, root of the horizontal tail).
     let mut sec_fig = Figure {
-        caption: "Airfoil sections used for the lofted surfaces (NACA 4-digit family), to scale"
-            .into(),
+        caption: "Airfoil sections used for the lofted surfaces, to scale".into(),
         x_label: "x/c".into(),
         y_label: "z/c".into(),
         equal: true,
         ..Default::default()
     };
-    let mut add = |name: String, s: &Section| {
-        let pts: Vec<(f64, f64)> = acd_oml::airfoil::outline(s.tc, s.camber, s.camber_pos, 60)
+    let mut add = |name: String, sf: &Surface, y: f64| {
+        let pts: Vec<(f64, f64)> = sf
+            .outline_at(y, 60)
             .into_iter()
             .map(|q| (q[0], q[1]))
             .collect();
@@ -439,15 +439,15 @@ pub(super) fn figures(d: &Design, si: bool) -> Vec<Figure> {
     };
     if let Some(w) = wing(d) {
         if let (Some(a), Some(b)) = (w.sections.first(), w.sections.last()) {
-            add(format!("Wing root, t/c = {:.3}", a.tc), a);
+            add(format!("Wing root, t/c = {:.3}", a.tc), w, a.y);
             if w.sections.len() > 1 {
-                add(format!("Wing tip, t/c = {:.3}", b.tc), b);
+                add(format!("Wing tip, t/c = {:.3}", b.tc), w, b.y);
             }
         }
     }
     if let Some(t) = af.surface(SurfaceRole::HorizontalTail) {
         if let Some(a) = t.sections.first() {
-            add(format!("Horizontal tail root, t/c = {:.3}", a.tc), a);
+            add(format!("Horizontal tail root, t/c = {:.3}", a.tc), t, a.y);
         }
     }
     if !sec_fig.series.is_empty() {
