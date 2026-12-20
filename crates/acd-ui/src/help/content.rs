@@ -2708,7 +2708,7 @@ pub const TOPICS: &[Topic] = &[
         key: "builder.drag",
         title: "Parasite drag of the built geometry",
         summary: "Component buildup from wetted areas, flat-plate friction and form factors.",
-        effect: "Every wing, tail and body gets a wetted area from its geometry (the exposed planform, so the part of a wing inside the fuselage is left out), a skin-friction coefficient from its length and the flight condition, and a form factor from its thickness or fineness ratio. CD0 is the sum of the parts divided by the reference wing area, plus a 3 % leakage allowance. Change the Mach number and altitude to see the effect.",
+        effect: "Every wing, tail and body gets a wetted area from its geometry (the lofted skin of the drawn sections, so the part of a wing inside the fuselage is left out and a real airfoil counts), a skin-friction coefficient from its length and the flight condition, and a form factor from its thickness or fineness ratio. CD0 is the sum of the parts divided by the reference wing area, plus a 3 % leakage allowance. Change the Mach number and altitude to see the effect.",
         pitfalls: "Interference factors are typical values (1.05 for tails, 1.3 for nacelles and booms), not computed. Landing gear, flaps and stores add no drag here. Fully turbulent flow is assumed.",
         source: "Raymer, Aircraft Design: A Conceptual Approach, ch. 7 (wetted area) and ch. 12 (component drag buildup).",
         related: &["builder.stability"],
