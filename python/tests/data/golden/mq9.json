@@ -1,0 +1,305 @@
+{
+ "source": "mq9.toml",
+ "project": {
+  "aero": {
+   "cd0": 0.022,
+   "cl_max_clean": 1.4,
+   "cl_max_landing": 2.0,
+   "cl_max_takeoff": 1.8,
+   "delta_cd0_takeoff": 0.01,
+   "k1": 0.028,
+   "k2": 0.0
+  },
+  "aero_buildup": null,
+  "aero_cfd": null,
+  "constraints": [
+   {
+    "altitude": 0.0,
+    "beta": 1.0,
+    "cdr": 0.0,
+    "distance": 1524.0,
+    "liftoff_speed_factor": 1.2,
+    "mu": 0.04,
+    "name": "Takeoff 5000 ft",
+    "rotation_time": 3.0,
+    "type": "takeoff_roll"
+   },
+   {
+    "altitude": 0.0,
+    "beta": 0.7,
+    "cdr": 0.0,
+    "decel_g": 0.2,
+    "distance": 1524.0,
+    "name": "Landing 5000 ft",
+    "touchdown_speed_factor": 1.15,
+    "type": "landing_roll"
+   },
+   {
+    "altitude": 6096.0,
+    "beta": 0.8,
+    "cdr": 0.0,
+    "mach": null,
+    "name": "Maximum speed 240 kt at 20000 ft",
+    "speed": 123.46666666666667,
+    "type": "cruise"
+   },
+   {
+    "altitude": 15240.0,
+    "beta": 0.65,
+    "cdr": 0.0,
+    "mach": null,
+    "name": "Ceiling 50000 ft",
+    "rate": 0.508,
+    "speed": 77.16666666666667,
+    "type": "climb"
+   }
+  ],
+  "layout": {
+   "kind": "conventional",
+   "lift_system": "none"
+  },
+  "masses": {
+   "engine_specific": 350.0,
+   "fixed_fraction": 0.3,
+   "fuel_reserve_factor": 1.1,
+   "payload": 726.0,
+   "wing_mass_per_area": 12.0
+  },
+  "method": "mattingly",
+  "mission": [
+   {
+    "fraction": 0.98,
+    "name": "Start, taxi, takeoff",
+    "type": "fixed"
+   },
+   {
+    "fraction": 0.985,
+    "name": "Climb",
+    "type": "fixed"
+   },
+   {
+    "altitude": 6096.0,
+    "mach": null,
+    "name": "Transit to orbit",
+    "range": 555600.0,
+    "sfc": 8.055555555555556e-05,
+    "speed": 77.16666666666667,
+    "type": "cruise"
+   },
+   {
+    "endurance": 82800.0,
+    "name": "On-station loiter",
+    "propeller": true,
+    "sfc": 6.38888888888889e-05,
+    "type": "loiter"
+   },
+   {
+    "altitude": 6096.0,
+    "mach": null,
+    "name": "Return",
+    "range": 555600.0,
+    "sfc": 8.055555555555556e-05,
+    "speed": 77.16666666666667,
+    "type": "cruise"
+   },
+   {
+    "fraction": 0.98,
+    "name": "Descent, landing, shutdown",
+    "type": "fixed"
+   }
+  ],
+  "name": "MQ-9A Reaper-class MALE UAS",
+  "objective": "takeoff_weight",
+  "propulsion": {
+   "eta": 0.8,
+   "kind": "propeller",
+   "lapse": "pressure_ratio"
+  },
+  "schema_version": 1,
+  "sweep": {
+   "loading_max": null,
+   "n_loading": 100,
+   "n_ws": 300,
+   "ws_max": 3000.0,
+   "ws_min": 400.0
+  },
+  "units": "si",
+  "weight_model": {
+   "kind": "simple"
+  }
+ },
+ "design": {
+  "ws": 1191.304347826087,
+  "loading": 32.07681419832595,
+  "objective": 5701.282800771783,
+  "w0": 5701.282800771783,
+  "empty": 2796.0821447181497,
+  "fuel": 2179.200656053633,
+  "active": [
+   "Ceiling 50000 ft"
+  ]
+ },
+ "constraint_names": [
+  "Takeoff 5000 ft",
+  "Maximum speed 240 kt at 20000 ft",
+  "Ceiling 50000 ft"
+ ],
+ "wing_loading_limits": [
+  [
+   "Landing 5000 ft",
+   7910.574196434696
+  ]
+ ],
+ "curve": [
+  {
+   "ws": 400.0,
+   "required": 83.14758410150006,
+   "per_constraint": [
+    1.4077153288876723,
+    83.14758410150006,
+    34.82794306017201
+   ],
+   "objective": null
+  },
+  {
+   "ws": 573.9130434782609,
+   "required": 58.272706918969476,
+   "per_constraint": [
+    1.8675117246978592,
+    58.272706918969476,
+    30.369395637884356
+   ],
+   "objective": null
+  },
+  {
+   "ws": 747.8260869565217,
+   "required": 45.05562056877449,
+   "per_constraint": [
+    2.3485283230073764,
+    45.05562056877449,
+    29.369641593553315
+   ],
+   "objective": null
+  },
+  {
+   "ws": 921.7391304347826,
+   "required": 36.89757552317797,
+   "per_constraint": [
+    2.8541242476062294,
+    36.89757552317797,
+    29.87087335475061
+   ],
+   "objective": 9496.086082992404
+  },
+  {
+   "ws": 1095.6521739130435,
+   "required": 31.389504494275872,
+   "per_constraint": [
+    3.38540264532826,
+    31.389504494275872,
+    31.158335775986565
+   ],
+   "objective": 6133.1214533702905
+  },
+  {
+   "ws": 1269.5652173913045,
+   "required": null,
+   "per_constraint": [
+    3.94260102765988,
+    27.44237706424857,
+    null
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1443.4782608695652,
+   "required": null,
+   "per_constraint": [
+    4.525582203203619,
+    24.49199675157507,
+    null
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1617.391304347826,
+   "required": null,
+   "per_constraint": [
+    5.134039490457552,
+    22.216832228076708,
+    null
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1791.304347826087,
+   "required": null,
+   "per_constraint": [
+    5.767591644617107,
+    20.42021870078986,
+    null
+   ],
+   "objective": null
+  },
+  {
+   "ws": 1965.2173913043478,
+   "required": null,
+   "per_constraint": [
+    6.425829624420621,
+    18.975107232667217,
+    null
+   ],
+   "objective": null
+  },
+  {
+   "ws": 2139.130434782609,
+   "required": null,
+   "per_constraint": [
+    7.108340459154996,
+    17.79576561415654,
+    null
+   ],
+   "objective": null
+  },
+  {
+   "ws": 2313.0434782608695,
+   "required": null,
+   "per_constraint": [
+    7.814719543073615,
+    16.822245758879188,
+    null
+   ],
+   "objective": null
+  },
+  {
+   "ws": 2486.9565217391305,
+   "required": null,
+   "per_constraint": [
+    8.544576821584698,
+    16.01136827594705,
+    null
+   ],
+   "objective": null
+  },
+  {
+   "ws": 2660.8695652173915,
+   "required": null,
+   "per_constraint": [
+    9.297539657222483,
+    15.331242504115965,
+    null
+   ],
+   "objective": null
+  },
+  {
+   "ws": 2834.782608695652,
+   "required": null,
+   "per_constraint": [
+    10.073253861134877,
+    14.757803711281445,
+    null
+   ],
+   "objective": null
+  }
+ ]
+}
