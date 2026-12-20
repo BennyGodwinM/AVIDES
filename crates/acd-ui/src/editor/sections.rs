@@ -61,13 +61,17 @@ pub fn card(
                     },
                 );
             }
-            let r = egui::CollapsingHeader::new(job)
+            let mut header = egui::CollapsingHeader::new(job)
                 .id_salt(id)
-                .default_open(open)
-                .show(ui, |ui| {
-                    ui.add_space(2.0);
-                    add(ui)
-                });
+                .default_open(open);
+            // The palette asked for a field: open every section until its row is found.
+            if crate::focus::searching(ui.ctx()) {
+                header = header.open(Some(true));
+            }
+            let r = header.show(ui, |ui| {
+                ui.add_space(2.0);
+                add(ui)
+            });
             changed = r.body_returned.unwrap_or(false);
         });
     ui.add_space(6.0);

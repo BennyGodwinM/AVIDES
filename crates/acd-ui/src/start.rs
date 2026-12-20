@@ -251,6 +251,10 @@ impl State {
         save_recents(&self.recents);
     }
 
+    pub fn recent_list(&self) -> &[Recent] {
+        &self.recents
+    }
+
     pub fn recent_count(&self) -> usize {
         self.recents.len()
     }

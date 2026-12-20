@@ -7,12 +7,14 @@ mod controls;
 mod diagnostics;
 mod draft_ui;
 mod files;
+mod focus;
 mod gallery;
 mod help;
 mod history_ui;
 mod inspector;
 mod layout;
 mod macmenu;
+mod nav;
 mod notation;
 mod palette;
 mod plat;
@@ -194,6 +196,37 @@ fn modules_menu(ui: &mut egui::Ui, p: &mut Project, dirty: &mut bool) {
     });
 }
 
+/// Palette entries drawn from the project's own content: parameters, help topics, recent projects
+/// and constraints. Each says what it is, so a hit is never mistaken for a command.
+fn palette_content(
+    project: &Project,
+    start: &start::State,
+) -> Vec<(String, &'static str, palette::Action)> {
+    use palette::Action as A;
+    let mut v = Vec::new();
+    for (i, s) in acd_core::symbols::SYMBOLS.iter().enumerate() {
+        v.push((
+            format!("{} {} ({})", s.key, s.name, s.unit),
+            "Parameter",
+            A::Param(i),
+        ));
+    }
+    for (i, t) in help::content::TOPICS.iter().enumerate() {
+        v.push((t.title.to_string(), "Help topic", A::Help(i)));
+    }
+    for (i, r) in start.recent_list().iter().enumerate() {
+        v.push((format!("Open {}", r.name), "Recent project", A::Recent(i)));
+    }
+    for (i, c) in project.constraints.iter().enumerate() {
+        v.push((
+            format!("Constraint {}", c.name),
+            "Requirement",
+            A::Constraint(i),
+        ));
+    }
+    v
+}
+
 /// The app tab a tutorial step points at.
 fn goto_tab(g: tab_learn::Goto) -> Tab {
     use tab_learn::Goto;
@@ -337,6 +370,8 @@ struct App {
     guard: Option<unsaved::Pending>,
     /// `unsaved()`, refreshed a few times a second; drives the title, the header chip and recovery copies.
     unsaved_now: bool,
+    /// Tabs visited, for Alt+Left / Alt+Right.
+    nav: nav::History<Tab>,
     unsaved_at: f64,
     /// When the recovery copy was last written, and whether one may exist on disk.
     recovery_at: f64,
@@ -535,6 +570,7 @@ impl App {
             saved_hash: 0,
             guard: None,
             unsaved_now: false,
+            nav: nav::History::new(tab),
             unsaved_at: f64::NEG_INFINITY,
             recovery_at: 0.0,
             recovery_dirty: false,
@@ -805,7 +841,7 @@ impl App {
         }
         use egui::{Key, Modifiers};
         let cmd = Modifiers::COMMAND;
-        let (open, save, side, tab) = ctx.input_mut(|i| {
+        let (open, save, side, stage, in_stage, cycle, back, fwd) = ctx.input_mut(|i| {
             let digits = [
                 Key::Num1,
                 Key::Num2,
@@ -816,28 +852,67 @@ impl App {
                 Key::Num7,
                 Key::Num8,
                 Key::Num9,
-                Key::Num0,
             ];
-            let tab = digits.iter().position(|k| i.consume_key(cmd, *k));
+            // Ctrl+Alt+digit first, so Ctrl+digit does not also fire on the same key press.
+            let in_stage = digits
+                .iter()
+                .position(|k| i.consume_key(cmd | Modifiers::ALT, *k));
+            let stage = digits.iter().position(|k| i.consume_key(cmd, *k));
+            let cycle = if i.consume_key(cmd | Modifiers::SHIFT, Key::Tab) {
+                Some(false)
+            } else if i.consume_key(cmd, Key::Tab) {
+                Some(true)
+            } else {
+                None
+            };
+            let back = i.consume_key(Modifiers::ALT, Key::ArrowLeft)
+                || i.pointer.button_pressed(egui::PointerButton::Extra1);
+            let fwd = i.consume_key(Modifiers::ALT, Key::ArrowRight)
+                || i.pointer.button_pressed(egui::PointerButton::Extra2);
             (
                 i.consume_key(cmd, Key::O),
                 i.consume_key(cmd, Key::S),
                 i.consume_key(cmd, Key::B),
-                tab,
+                stage,
+                in_stage,
+                cycle,
+                back,
+                fwd,
             )
         });
-        if !prefs::get().flat_tabs {
-            if let Some(st) = tab.and_then(|k| stages::Stage::ALL.get(k)) {
-                let i = stages::Stage::ALL.iter().position(|s| s == st).unwrap_or(0);
-                if let Some(t) = self.stage_last[i]
-                    .filter(|t| t.visible(&self.project))
-                    .or_else(|| st.tabs().iter().copied().find(|t| t.visible(&self.project)))
-                {
-                    self.tab = t;
-                }
+        // Ctrl+1 to 7: the stages, in both the staged and the flat tab bar.
+        if let Some(st) = stage.and_then(|k| stages::Stage::ALL.get(k)) {
+            let i = stages::Stage::ALL.iter().position(|s| s == st).unwrap_or(0);
+            if let Some(t) = self.stage_last[i]
+                .filter(|t| t.visible(&self.project))
+                .or_else(|| st.tabs().iter().copied().find(|t| t.visible(&self.project)))
+            {
+                self.tab = t;
             }
-        } else if let Some(t) = tab.and_then(|k| Tab::ALL.get(k)) {
-            self.tab = t.0;
+        }
+        // The tabs of the stage that is showing, in strip order.
+        let strip: Vec<Tab> = stages::Stage::of(self.tab)
+            .tabs()
+            .iter()
+            .copied()
+            .filter(|t| t.visible(&self.project))
+            .collect();
+        // Ctrl+Alt+1 to 9: the nth tab of the current stage.
+        if let Some(t) = in_stage.and_then(|k| strip.get(k)) {
+            self.tab = *t;
+        }
+        // Ctrl+Tab / Ctrl+Shift+Tab: the next / previous tab of the strip.
+        if let Some(next) = cycle {
+            if let Some(i) = strip.iter().position(|t| *t == self.tab) {
+                let n = strip.len();
+                self.tab = strip[if next { (i + 1) % n } else { (i + n - 1) % n }];
+            }
+        }
+        if back {
+            self.nav_back();
+        }
+        if fwd {
+            self.nav_forward();
         }
         if side {
             self.sidebar_open = !self.sidebar_open;
@@ -1722,6 +1797,19 @@ impl App {
         }
     }
 
+    /// Step back through the tabs visited (Alt+Left, mouse back button, palette).
+    fn nav_back(&mut self) {
+        if let Some(t) = self.nav.back() {
+            self.tab = t;
+        }
+    }
+
+    fn nav_forward(&mut self) {
+        if let Some(t) = self.nav.forward() {
+            self.tab = t;
+        }
+    }
+
     fn goto(&mut self, t: Tab, now: f64) {
         // Going to a module's tab on purpose (palette, tutorial, tour) turns that module on.
         if let Some(m) = t.module() {
@@ -1796,6 +1884,28 @@ impl App {
                 } else {
                     UnitSystem::Imperial
                 };
+            }
+            A::Back => self.nav_back(),
+            A::Forward => self.nav_forward(),
+            A::Param(i) => {
+                if let Some(sym) = acd_core::symbols::SYMBOLS.get(i) {
+                    self.goto(Tab::Editor, now);
+                    focus::request(ctx, sym.key);
+                }
+            }
+            A::Help(i) => {
+                if let Some(t) = help::content::TOPICS.get(i) {
+                    help::open(&mut self.help, t.key);
+                }
+            }
+            A::Recent(i) => {
+                if let Some(r) = self.start.recent_list().get(i).cloned() {
+                    self.start_action(ctx, start::Action::Recent(r), now);
+                }
+            }
+            A::Constraint(i) => {
+                let _ = i;
+                self.goto(Tab::Requirements, now);
             }
             A::ResetExample if self.needs_confirm() => {
                 self.guard = Some(unsaved::Pending::ResetExample);
@@ -2703,6 +2813,7 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         // eframe reports the CPU time of the previous frame; reading it asks for no extra repaint.
         self.meter.push(frame.info().cpu_usage);
+        self.nav.observe(self.tab);
         if touch::note_input(ctx) {
             theme::apply(ctx, self.dark);
         }
@@ -2963,7 +3074,8 @@ impl eframe::App for App {
             };
         }
         let labels: Vec<&str> = Tab::ALL.iter().map(|(_, l)| *l).collect();
-        if let Some(a) = palette::show(ctx, &mut self.palette, &labels) {
+        let content = || palette_content(&self.project, &self.start);
+        if let Some(a) = palette::show(ctx, &mut self.palette, &labels, &content) {
             self.run_action(ctx, a, now);
         }
         // Screenshot aid: ACD_UI_DEMO_EDIT=1 makes two edits a few seconds apart.
@@ -3829,5 +3941,23 @@ mod start_tests {
         std::fs::write(&d, EXAMPLE).unwrap();
         assert!(read_project(&d).is_ok());
         assert!(read_project(std::path::Path::new("/no/such.toml")).is_err());
+    }
+}
+
+#[cfg(test)]
+mod palette_content_tests {
+    use super::*;
+
+    #[test]
+    fn content_search_finds_parameters_and_topics() {
+        let start = start::State::new(false);
+        let v = palette_content(
+            &Project::from_toml(include_str!("../../../examples/fighter.toml")).unwrap(),
+            &start,
+        );
+        assert!(v
+            .iter()
+            .any(|(l, g, _)| *g == "Parameter" && l.to_lowercase().contains("cd0")));
+        assert!(v.iter().any(|(_, g, _)| *g == "Help topic"));
     }
 }
