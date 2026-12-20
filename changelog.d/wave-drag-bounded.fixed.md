@@ -1,0 +1,1 @@
+The transonic wave-drag ramp (Korn/Lock) is now held at Mach 1.05 instead of growing without limit (it gave a drag coefficient of 29 at Mach 2 for a thin swept wing). Beyond Mach 1.05 use the supersonic tier.

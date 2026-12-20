@@ -178,6 +178,9 @@ def _mach_speed(a, mach, speed):
     return 0.0, 0.0
 
 
+WAVE_MODEL_MAX_MACH = 1.05  # Korn/Lock ramp is a transonic fit: held above this Mach (see acd_core::aero_buildup)
+
+
 def wave_drag(aero: dict, m, cl):
     """Wave-drag coefficient for the geometry model; zero without geometry.
 
@@ -193,6 +196,7 @@ def wave_drag(aero: dict, m, cl):
         return 0.0
     cs = wv["cos"]
     mdd = wv["kappa"] / cs - wv["tc"] / cs**2 - cl / (10.0 * cs**3)
+    m = m if _re(m) <= WAVE_MODEL_MAX_MACH else WAVE_MODEL_MAX_MACH  # mirrors acd_core::aero_buildup::WAVE_MODEL_MAX_MACH
     x = m - (mdd - (0.1 / 80.0) ** (1.0 / 3.0))
     return 20.0 * x**4 if _re(x) > 0.0 else 0.0 * x
 

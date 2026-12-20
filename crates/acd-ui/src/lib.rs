@@ -514,6 +514,26 @@ impl App {
                 && std::env::var_os("ACD_UI_SELFTEST").is_none()
                 && std::env::var_os("ACD_UI_PROJECT").is_none()
                 && std::env::args().nth(1).is_none_or(|a| a.is_empty()));
+        // Behind a plain-launch start screen there is no finished aircraft: a blank project (the class
+        // only supplies typical starting values, marked "default"). Opening or creating a project
+        // replaces it; "Continue to the app" lands on the checklist for the missing inputs.
+        if show_start
+            && start::launch_enabled()
+            && std::env::var_os("ACD_UI_PROJECT").is_none()
+            && std::env::var_os("ACD_UI_START").is_none()
+            && status.text.starts_with("Example project loaded")
+        {
+            if let Ok(mut p) = library::instantiate(library::classes()[0], &Params::default()) {
+                p.name = "New project".into();
+                p.draft = Some(acd_core::draft::Draft::from_class(
+                    library::classes()[0],
+                    &p,
+                ));
+                project = p;
+                status =
+                    status::Status::info("New project: set the required inputs to see results.");
+            }
+        }
         match startup_arg(std::env::args().nth(1).as_deref()) {
             StartArg::Tab(t) => tab = t,
             StartArg::Project(path) => match read_project(&path) {

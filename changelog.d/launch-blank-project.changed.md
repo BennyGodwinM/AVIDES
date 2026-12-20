@@ -1,0 +1,1 @@
+On a plain launch the app no longer sits on a sized example behind the start screen: it starts as a blank project that asks for the required inputs. Examples are still one click away on the start screen.
