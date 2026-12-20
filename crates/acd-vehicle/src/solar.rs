@@ -90,7 +90,10 @@ pub struct SolarInputs {
     /// Array mass per covered area including installation, kg/m2. PLACEHOLDER (Raymer: 0.3 kg/m2
     /// cells, installation "almost doubling" it).
     pub array_mass_per_area: f64,
-    /// Battery pack specific energy, Wh/kg. PLACEHOLDER (Raymer Table 20.1: Li-ion 100 to 265).
+    /// Battery pack specific energy, Wh/kg, at pack level. Default 143: the certified Pipistrel
+    /// Velis Electro pack (20 kWh in 140 kg). Raymer Table 20.1 values are cell-level and "on the
+    /// high side"; Solar Impulse 2 reached 243 at pack level (154 kWh in 633 kg), so a HALE
+    /// design with a purpose-built pack should enter its own figure.
     pub battery_specific_energy: f64,
     /// Battery charge-discharge round-trip efficiency. PLACEHOLDER.
     pub battery_round_trip: f64,
@@ -124,7 +127,7 @@ impl Default for SolarInputs {
             array_efficiency: 0.92,
             clear_sky_transmittance: 0.76,
             array_mass_per_area: 0.6,
-            battery_specific_energy: 250.0,
+            battery_specific_energy: 143.0,
             battery_round_trip: 0.92,
             battery_usable_fraction: 0.90,
             battery_mass: None,
