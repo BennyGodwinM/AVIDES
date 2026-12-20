@@ -97,6 +97,16 @@ impl App {
             self.unsaved_now = self.unsaved();
         }
         self.sync_title(ctx);
+        // A read-only policy: whatever slipped through to the project is taken back.
+        if self.unsaved_now && self.policy.read_only {
+            if let Some(base) = self.ro_base.clone() {
+                self.project = base;
+                self.needs_solve = true;
+                self.mark_saved();
+                self.say("Read-only by site policy: the edit was discarded.");
+                return;
+            }
+        }
         if self.selftest.is_some() || self.shot.is_some() {
             return;
         }

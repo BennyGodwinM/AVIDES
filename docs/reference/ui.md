@@ -284,3 +284,16 @@ The desktop app now exposes its interface to the operating system's accessibilit
 ## Pinned side pane
 
 Open the command palette (Ctrl+K) and choose **Pin the Constraint diagram beside this tab** (also the Overview, the Weight buildup and the 3D surface) to keep a second view at the right while you work in another tab, for example the diagram next to the Editor, so every edit shows live. Drag the pane's left edge to resize it, **Unpin** (or **Close the pinned side pane** in the palette) closes it. The pane shows only when the window is at least 1100 px wide and is not a touch layout; it hides while the pinned tab is the main one, and it is not saved with the project or the layout. `ACD_UI_PIN=diagram` starts with one pinned.
+
+## Site policy: read-only mode and handling marking
+
+An administrator can place a `policy.toml` on the machine to lock AVIDES down and label it:
+
+```toml
+read_only = true
+[marking]
+text = "CUI // PROPRIETARY"
+color = "red"        # green, blue, amber, red or purple (default amber)
+```
+
+AVIDES looks for the file named by the `ACD_POLICY` environment variable, then `%ProgramData%\AVIDES\policy.toml` (Windows), `/Library/Application Support/AVIDES/policy.toml` (macOS) or `/etc/avides/policy.toml` (Linux). The browser build has none. With a `[marking]` a coloured banner with the text runs across the top and the bottom of the window; hover it to see which file set it. With `read_only = true` the Editor is greyed out, saving and autosave are refused, and any edit that gets through another tab or control is undone at once with the status line "Read-only by site policy: the edit was discarded." Viewing, solving, plots, exports and reports still work, and so does changing units. A policy file that exists but cannot be read, has an unknown key or a bad value fails closed: the app starts read-only with a red "POLICY FILE INVALID" banner (the tooltip gives the reason). The policy is a convenience lock for a shared machine, not a security boundary: a user who can write the file or run another copy of the app can bypass it.
