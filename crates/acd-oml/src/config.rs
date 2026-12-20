@@ -38,6 +38,46 @@ fn two() -> f64 {
     2.0
 }
 
+/// Which two of span, area and aspect ratio the user holds as the independent ones; the third is
+/// derived (and not editable) while the driver is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum PlanformDriver {
+    #[default]
+    SpanArea,
+    SpanAspect,
+    AreaAspect,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlanformVar {
+    Span,
+    Area,
+    AspectRatio,
+}
+
+impl PlanformDriver {
+    pub const ALL: [PlanformDriver; 3] = [
+        PlanformDriver::SpanArea,
+        PlanformDriver::SpanAspect,
+        PlanformDriver::AreaAspect,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            PlanformDriver::SpanArea => "Span and area",
+            PlanformDriver::SpanAspect => "Span and aspect ratio",
+            PlanformDriver::AreaAspect => "Area and aspect ratio",
+        }
+    }
+    /// The number this driver derives.
+    pub fn derived(self) -> PlanformVar {
+        match self {
+            PlanformDriver::SpanArea => PlanformVar::AspectRatio,
+            PlanformDriver::SpanAspect => PlanformVar::Area,
+            PlanformDriver::AreaAspect => PlanformVar::Span,
+        }
+    }
+}
+
 /// One wing panel between two stations.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct WingSegment {
@@ -214,6 +254,59 @@ impl WingSpec {
             fillet: 0.0,
         }
     }
+    /// Projected span `b`, planform area `S` (both halves when mirrored) and aspect ratio `b^2/S`
+    /// of the drawn panels (a swing wing as drawn).
+    pub fn planform_numbers(&self) -> (f64, f64, f64) {
+        let mut half = 0.0;
+        let mut area = 0.0;
+        let mut c0 = self.root_chord;
+        for sg in &self.segments {
+            half += sg.span;
+            area += 0.5 * (c0 + sg.tip_chord) * sg.span;
+            c0 = sg.tip_chord;
+        }
+        let m = if self.symmetric { 2.0 } else { 1.0 };
+        let (b, s) = (m * half, m * area);
+        (b, s, if s > 0.0 { b * b / s } else { 0.0 })
+    }
+
+    /// Scale every panel's span by `kb` and every chord by `kc` (sweep angles, dihedral and
+    /// twist stay; the area scales by `kb * kc`, the aspect ratio by `kb / kc`).
+    pub fn scale_planform(&mut self, kb: f64, kc: f64) {
+        self.root_chord *= kc;
+        for sg in &mut self.segments {
+            sg.span *= kb;
+            sg.tip_chord *= kc;
+        }
+    }
+
+    /// Set one planform number while the driver keeps the other independent one; the third number
+    /// follows. Returns false when the value is not usable (not positive) or nothing is drawn.
+    pub fn set_planform(&mut self, driver: PlanformDriver, which: PlanformVar, value: f64) -> bool {
+        let (b, s, ar) = self.planform_numbers();
+        if !(value.is_finite() && value > 0.0 && b > 0.0 && s > 0.0) {
+            return false;
+        }
+        let cur = match which {
+            PlanformVar::Span => b,
+            PlanformVar::Area => s,
+            PlanformVar::AspectRatio => ar,
+        };
+        let r = value / cur;
+        let (kb, kc) = match (driver, which) {
+            (PlanformDriver::SpanArea, PlanformVar::Span) => (r, 1.0 / r),
+            (PlanformDriver::SpanArea, PlanformVar::Area) => (1.0, r),
+            (PlanformDriver::SpanAspect, PlanformVar::Span) => (r, r),
+            (PlanformDriver::SpanAspect, PlanformVar::AspectRatio) => (1.0, 1.0 / r),
+            (PlanformDriver::AreaAspect, PlanformVar::Area) => (r.sqrt(), r.sqrt()),
+            (PlanformDriver::AreaAspect, PlanformVar::AspectRatio) => (r.sqrt(), 1.0 / r.sqrt()),
+            // The derived number is not editable under this driver.
+            _ => return false,
+        };
+        self.scale_planform(kb, kc);
+        true
+    }
+
     /// A single vertical fin (not mirrored) from height, root and tip chord and leading-edge sweep.
     pub fn fin(height: f64, root_chord: f64, tip_chord: f64, le_sweep: f64) -> Self {
         let mut seg = WingSegment::new(height, tip_chord);
@@ -2879,6 +2972,38 @@ pub fn starter() -> Configuration {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn planform_driver_holds_the_two_independent_numbers() {
+        let w0 = WingSpec::from_planform(SurfaceRole::Wing, 20.0, 8.0, 0.4, 5.0);
+        let near = |a: f64, b: f64| (a - b).abs() < 1e-9 * b.abs().max(1.0);
+        let (b0, s0, ar0) = w0.planform_numbers();
+        assert!(near(s0, 20.0) && near(ar0, 8.0) && near(b0, 160.0_f64.sqrt()));
+        // Span and area held: editing the span changes AR only.
+        let mut w = w0.clone();
+        assert!(w.set_planform(PlanformDriver::SpanArea, PlanformVar::Span, 14.0));
+        let (b, s, ar) = w.planform_numbers();
+        assert!(near(b, 14.0) && near(s, 20.0) && near(ar, 14.0 * 14.0 / 20.0));
+        // Span and AR held: editing the span keeps AR (the area follows).
+        let mut w = w0.clone();
+        assert!(w.set_planform(PlanformDriver::SpanAspect, PlanformVar::Span, 14.0));
+        let (b, s, ar) = w.planform_numbers();
+        assert!(near(b, 14.0) && near(ar, 8.0) && near(s, 14.0 * 14.0 / 8.0));
+        // Editing the derived number is refused.
+        let mut w = w0.clone();
+        assert!(!w.set_planform(PlanformDriver::SpanArea, PlanformVar::AspectRatio, 9.0));
+        // Area and AR held: editing the area keeps AR; editing AR keeps the area.
+        let mut w = w0.clone();
+        assert!(w.set_planform(PlanformDriver::AreaAspect, PlanformVar::Area, 30.0));
+        let (_, s, ar) = w.planform_numbers();
+        assert!(near(s, 30.0) && near(ar, 8.0));
+        assert!(w.set_planform(PlanformDriver::AreaAspect, PlanformVar::AspectRatio, 10.0));
+        let (_, s, ar) = w.planform_numbers();
+        assert!(near(s, 30.0) && near(ar, 10.0));
+        // Taper and sweep stay as they were.
+        assert!(near(w.segments[0].tip_chord / w.root_chord, 0.4));
+        assert!(!w.set_planform(PlanformDriver::SpanArea, PlanformVar::Span, -1.0));
+    }
 
     #[test]
     fn a_canopy_raises_the_top_line_and_adds_volume() {

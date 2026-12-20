@@ -1386,6 +1386,8 @@ fn wing_editor(
         );
     }
     ui.add_space(4.0);
+    edited |= planform_driver(ui, w, name, lk, lu);
+    ui.add_space(4.0);
     ui.label(RichText::new("Root station").small().weak());
     edited |= pos_row(ui, "Root chord", &mut w.root_chord, lk, lu, 0.02, 100.0);
     edited |= airfoil_row(ui, "Airfoil", &mut w.airfoil, airfoil_req, false);
@@ -1834,6 +1836,79 @@ fn body_editor(ui: &mut egui::Ui, b: &mut config::BodySpec, lk: f64, lu: &str) -
         b.canopy = None; // already part of the stations
         edited = true;
     }
+    edited
+}
+
+/// Planform driver: pick which two of span, area and aspect ratio are the independent ones; the
+/// third is derived and shown but not editable. An edit scales every panel's span and chord
+/// together (taper, sweep, dihedral and twist stay).
+fn planform_driver(
+    ui: &mut egui::Ui,
+    w: &mut config::WingSpec,
+    name: &str,
+    lk: f64,
+    lu: &str,
+) -> bool {
+    use config::{PlanformDriver, PlanformVar};
+    let mut edited = false;
+    let id = egui::Id::new(("builder-planform-driver", name));
+    let mut drv: PlanformDriver = ui.data_mut(|d| d.get_temp(id)).unwrap_or_default();
+    ui.label(RichText::new("Planform driver").small().weak());
+    ui.horizontal(|ui| {
+        ui.label("Independent");
+        egui::ComboBox::from_id_salt(id)
+            .selected_text(drv.label())
+            .show_ui(ui, |ui| {
+                for d in PlanformDriver::ALL {
+                    ui.selectable_value(&mut drv, d, d.label());
+                }
+            });
+    });
+    ui.data_mut(|d| d.insert_temp(id, drv));
+    let (b, s, ar) = w.planform_numbers();
+    let rows = [
+        (PlanformVar::Span, "Span", b * lk, lu.to_string()),
+        (
+            PlanformVar::Area,
+            "Area",
+            s * lk * lk,
+            format!("{lu}\u{b2}"),
+        ),
+        (PlanformVar::AspectRatio, "Aspect ratio", ar, String::new()),
+    ];
+    for (var, label, shown, unit) in rows {
+        if var == drv.derived() {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(format!("{label} (derived)")).weak());
+                ui.label(format!("{shown:.3} {unit}"));
+            });
+        } else {
+            let mut v = shown;
+            ui.horizontal(|ui| {
+                ui.allocate_ui_with_layout(
+                    vec2(108.0, 18.0),
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| ui.add(egui::Label::new(label).truncate()),
+                );
+                if controls::num_field(ui, &mut v, &unit, 0.0..=1.0e6).changed() {
+                    // Back to metres (area in square metres).
+                    let si = match var {
+                        PlanformVar::Span => v / lk,
+                        PlanformVar::Area => v / (lk * lk),
+                        PlanformVar::AspectRatio => v,
+                    };
+                    edited |= w.set_planform(drv, var, si);
+                }
+            });
+        }
+    }
+    ui.label(
+        RichText::new(
+            "An edit scales every panel's span and chord together; taper and sweep stay.",
+        )
+        .small()
+        .weak(),
+    );
     edited
 }
 
