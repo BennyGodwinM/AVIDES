@@ -124,14 +124,9 @@ pub fn alpha_tag(a: f64) -> String {
     }
 }
 
-/// ISA temperature (K) up to 20 km.
+/// ISA temperature (K), from the shared atmosphere model.
 pub fn isa_temperature(h: f64) -> f64 {
-    let h = h.clamp(0.0, 20_000.0);
-    if h <= 11_000.0 {
-        288.15 - 0.0065 * h
-    } else {
-        216.65
-    }
+    acd_core::atmosphere::isa(h).temperature
 }
 
 /// Freestream Mach number: the option, or speed over the ISA speed of sound.

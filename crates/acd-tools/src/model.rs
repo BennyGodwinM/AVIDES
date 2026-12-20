@@ -455,15 +455,9 @@ impl AircraftModel {
     }
 }
 
-/// ISA density (kg/m3), troposphere and lower stratosphere (to 20 km).
+/// ISA density (kg/m3) from the shared atmosphere model (-5 to 32 km, the same one the sizing uses).
 pub fn isa_density(h: f64) -> f64 {
-    let h = h.clamp(0.0, 20_000.0);
-    if h <= 11_000.0 {
-        let t = 288.15 - 0.0065 * h;
-        1.225 * (t / 288.15).powf(4.256_88)
-    } else {
-        0.363_91 * (-(h - 11_000.0) / 6_341.6).exp()
-    }
+    acd_core::atmosphere::isa(h).density
 }
 
 #[cfg(test)]
@@ -513,5 +507,8 @@ pub(crate) mod tests {
     fn isa() {
         assert!((isa_density(0.0) - 1.225).abs() < 1e-3);
         assert!((isa_density(11000.0) - 0.3639).abs() < 2e-3);
+        // The old private ISA clamped at 20 km (0.0880 kg/m3); the 1976 standard atmosphere gives 0.03947 at 25 km.
+        assert!((isa_density(25_000.0) - 0.03947).abs() < 1e-4);
+        assert!(isa_density(-1000.0) > 1.225);
     }
 }
