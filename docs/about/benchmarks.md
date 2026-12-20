@@ -294,12 +294,21 @@ pass, so this page cannot drift from the code. No input was changed to hide a mi
   aircraft. The earlier agreement was a compensating error, and the loiter sfc (0.23 1/h, an equivalent value taken
   from the class defaults) was not retuned to restore it. Checked against a published figure: the
   Wikipedia TPE331 page, citing the Honeywell TPE331-10 brochure (April 2006), lists 0.534 lb/(hp h) for the TPE331-10
-  (the rating is not stated and is probably takeoff, so part-power loiter would be no better). Equivalent sfc is
-  V c_bhp / (550 eta_p) (Raymer Eq. 6.15): at 0.534 lb/(hp h), eta_p 0.8 and a loiter speed of 112 kt it is 0.23 1/h, so the
-  input already agrees with the published fuel consumption, and retuning it would not be justified. The 112 kt loiter
-  speed is our assumption (the fact sheets print none), and the Honeywell brochure itself could not be fetched here, so
-  the value rests on the Wikipedia citation. The misses therefore come from elsewhere in the model (aerodynamics,
-  weight closure), not from the sfc.
+  (the rating is not stated and is probably takeoff). Equivalent sfc is V c_bhp / (550 eta_p) (Raymer Eq. 6.15), so it
+  depends on loiter speed. At 0.534 lb/(hp h), eta_p 0.8 and 112 kt it is 0.23 1/h, the value in the project file, but
+  the 112 kt was our assumption and migflug.com (MQ-9 page, fetched 2026-12-20) says crews loiter at 150 to 170 kt, which
+  would give about 0.31 to 0.35 1/h and make the weight misses larger, not smaller. The 0.23 1/h is therefore not
+  confirmed by a published loiter speed, and the Honeywell brochure itself could not be fetched here. The sfc is not
+  what removes the overshoot; see the weight breakdown in the next section for where it comes from.
+  **Where the weight overshoot comes from** (2026-12-20, from the sized design): payload 726 kg (fixed by the input), fuel
+  2179 kg (0.382 of MTOW; the published 4000 lb is 0.381, so the fuel fraction matches), wing 563 kg (46.9 m2 at
+  12 kg/m2), engine 522 kg (1.79 MW installed) and other 1710 kg (the class default `fixed_fraction` 0.30). Empty weight
+  is 0.490 of MTOW against the published 0.467. MTOW closes as payload / (1 - empty fraction - fuel fraction), so those
+  2.3 points of empty fraction move MTOW from 4.8 t (10600 lb with the published empty fraction) to 5.7 t: the closure
+  amplifies a 5 percent empty-weight difference into 20 percent. Two inputs drive the excess: the 50000 ft ceiling
+  requirement sets a 47 m2 wing and 1.79 MW (2405 hp), against 900 hp published, and the class-default `fixed_fraction`
+  and `wing_mass_per_area` are not fitted to this aircraft. The real wing area is not published (migflug.com: "General
+  Atomics has never released a wing area for any Reaper"), so wing loading cannot be checked directly.
   Root cause of the power miss (unchanged): Root cause (checked by re-running the project with other ceilings): the ceiling requirement
   is the active constraint and fixes both wing loading and power, because no published stall or field requirement
   binds (the 5000 ft runway needs about a third of the power). The published ceiling is ambiguous, so the answer

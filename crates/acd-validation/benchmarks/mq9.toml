@@ -50,7 +50,7 @@ sfc = "0.29 1/h"
 type = "loiter"
 name = "On-station loiter"
 endurance = "23 h"
-sfc = "0.23 1/h"  # equivalent sfc V c_bhp/(550 eta) = 112 kt x 0.534 lb/hp/h / (550 x 0.8), see docs/about/benchmarks.md
+sfc = "0.23 1/h"  # equivalent sfc V c_bhp/(550 eta): 0.23 only if loiter is at 112 kt; published loiter is 150-170 kt (0.31-0.35), see docs/about/benchmarks.md
 
 [[mission]]
 type = "cruise"
