@@ -788,21 +788,26 @@ def effective_aero(p: dict) -> dict:
     return out
 
 
+OSWALD_E_FLOOR = 0.7  # Raymer 6th ed. p. 444: e "is typically between 0.7 and 0.85"
+
+
 def oswald_efficiency(ar, sweep_deg):
     """Raymer 6th ed. Eqs. (12.48) and (12.49), p. 444: empirical Oswald efficiency.
 
     Straight wing: ``1.78 (1 - 0.045 A^0.68) - 0.64``; swept (LE sweep >= 30 deg):
     ``4.61 (1 - 0.045 A^0.68) cos(LE)^0.15 - 3.1``; linear interpolation in sweep between 0 and 30.
-    The single ``sweep`` input is used as the leading-edge sweep. Valid for "normal" AR (not sailplanes).
+    The single ``sweep`` input is used as the leading-edge sweep. Valid for "normal" AR (not sailplanes); a result below 0.7 (the low end of Raymer's typical band, e.g. 0.41 at A=10, 35 deg) is replaced by 0.7, as in the Rust engine.
     """
     lam = sweep_deg if _re(sweep_deg) >= 0.0 else -sweep_deg
     x = 1.0 - 0.045 * ar**0.68
     e_straight = 1.78 * x - 0.64
     e_swept = 4.61 * x * np.cos(lam * (np.pi / 180.0)) ** 0.15 - 3.1
     if _re(lam) >= 30.0:
-        return e_swept
-    t = lam / 30.0
-    return (1.0 - t) * e_straight + t * e_swept
+        e = e_swept
+    else:
+        t = lam / 30.0
+        e = (1.0 - t) * e_straight + t * e_swept
+    return e if _re(e) >= OSWALD_E_FLOOR else OSWALD_E_FLOOR * (e * 0.0 + 1.0)
 
 
 def geometry_scales(g: dict) -> dict:

@@ -540,12 +540,13 @@ fn oswald_efficiency(ar: f64, sweep_deg: f64) -> f64 {
     let x = 1.0 - 0.045 * ar.powf(0.68);
     let straight = 1.78 * x - 0.64;
     let swept = 4.61 * x * (lam * std::f64::consts::PI / 180.0).cos().powf(0.15) - 3.1;
-    if lam >= 30.0 {
+    let e = if lam >= 30.0 {
         swept
     } else {
         let t = lam / 30.0;
         (1.0 - t) * straight + t * swept
-    }
+    };
+    e.max(0.7) // floor at the low end of Raymer's typical 0.7 to 0.85 (p. 444), as acd-core does
 }
 
 impl Geometry {

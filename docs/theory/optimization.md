@@ -121,7 +121,7 @@ bounds to the range you believe, and compare against a design you trust. The Rus
 
 An optional `[aero_buildup]` table replaces `aero.cd0` and `aero.k1` with a Tier 2 buildup: component skin friction and form
 factors ({cite:t}`raymer2018` Eqs. 12.26 to 12.33), Korn/Lock wave drag, and an induced-drag factor from the empirical Oswald
-efficiency (Eqs. 12.47 to 12.49). Component areas are ratios to the wing area, so the buildup stays valid as wing loading
+efficiency (Eqs. 12.47 to 12.49). Raymer's swept-wing formula falls far below real aircraft for moderate aspect ratios (A = 10, 35 deg sweep gives e = 0.41 by hand) and is not valid for sailplanes, while the book states that e is typically 0.7 to 0.85 (p. 444), so the value used never goes below 0.7 and a note in the result says when the floor applied. For a sailplane or HALE wing enter your own `k1` in `[aero]`. Component areas are ratios to the wing area, so the buildup stays valid as wing loading
 changes. See `examples/aero_buildup_fighter.toml`. When it is combined with `[mdo.geometry]`, the optimizer drives the buildup
 directly: the geometry thickness goes to the wing components' form factor (`wing_components` in `[mdo.geometry]` names them;
 default: lifting components whose name contains "wing"), their max-thickness sweep follows the leading-edge sweep, and aspect

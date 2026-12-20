@@ -1,0 +1,1 @@
+Induced drag in the drag buildup no longer doubles for swept wings of moderate aspect ratio: Raymer's Oswald formula gave e = 0.41 at A = 10 and 35 deg sweep, so it is now floored at 0.7 (the low end of Raymer's typical 0.7 to 0.85) with a warning in the result notes. The Python and native optimizers match.
