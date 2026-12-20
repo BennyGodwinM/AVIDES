@@ -1407,7 +1407,7 @@
      "z": 0.0
     }
    ],
-   "name": "Turboprop transport (patrol class preset) with Aviary cross-check inputs (generic placeholders)"
+   "name": "Turboprop transport (patrol class preset) with Aviary cross-check inputs (typical values)"
   },
   "constraints": [
    {
@@ -1533,7 +1533,7 @@
     "type": "fixed"
    }
   ],
-  "name": "Turboprop transport (patrol class preset) with Aviary cross-check inputs (generic placeholders)",
+  "name": "Turboprop transport (patrol class preset) with Aviary cross-check inputs (typical values)",
   "objective": "takeoff_weight",
   "propulsion": {
    "eta": 0.8,

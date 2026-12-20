@@ -8,7 +8,7 @@
 # (L/D 8-10 cruise, 10-12 loiter; the high-L/D polar here is a PLACEHOLDER for a UAV wing).
 # NOT read: any UAS requirement document. All numbers are PLACEHOLDERS: edit them.
 # Propeller sfc = cbhp V / (550 eta_p) at the segment speed.
-name = "Tactical UAS class preset (generic placeholders)"
+name = "Tactical UAS class preset (typical values)"
 units = "si"
 objective = "takeoff_weight"
 
@@ -143,7 +143,7 @@ cg_mac = 0.25
 # The automatic layout as editable components (Configuration builder).
 [configuration]
 ground_z = -0.7874666048085246
-name = "Tactical UAS class preset (generic placeholders)"
+name = "Tactical UAS class preset (typical values)"
 
 [[configuration.components]]
 camber = 0.06

@@ -731,7 +731,7 @@
      "z": 0.0
     }
    ],
-   "name": "Tactical UAS class preset (generic placeholders)"
+   "name": "Tactical UAS class preset (typical values)"
   },
   "constraints": [
    {
@@ -856,7 +856,7 @@
     "type": "fixed"
    }
   ],
-  "name": "Tactical UAS class preset (generic placeholders)",
+  "name": "Tactical UAS class preset (typical values)",
   "objective": "takeoff_weight",
   "propulsion": {
    "eta": 0.8,

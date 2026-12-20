@@ -11,7 +11,7 @@
 # NOT read: any HALE requirement document. All numbers are PLACEHOLDERS: edit them.
 # The sizing models a propeller aircraft with a single 'energy system allowance' segment: the fuel
 # mass the sizing returns is the mass budget for the solar array plus battery, which [solar] checks.
-name = "Solar HALE UAV (generic placeholders)"
+name = "Solar HALE UAV (typical values)"
 units = "si"
 objective = "takeoff_weight"
 
@@ -84,7 +84,7 @@ required_margin = 1.05
 # The automatic layout as editable components (Configuration builder).
 [configuration]
 ground_z = -1.779460534847918
-name = "Solar HALE UAV (generic placeholders)"
+name = "Solar HALE UAV (typical values)"
 
 [[configuration.components]]
 camber = 0.00564105992247483

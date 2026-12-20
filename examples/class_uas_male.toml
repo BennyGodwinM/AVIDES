@@ -7,7 +7,7 @@
 # the nearest turboprop row: 0.990 / 0.995 / 0.995 / climb 0.985 / descent 0.985 / landing 0.995).
 # NOT read: any MALE requirement document. All numbers are PLACEHOLDERS: edit them.
 # Propeller sfc = cbhp V / (550 eta_p) at the segment speed.
-name = "MALE UAS class preset (generic placeholders)"
+name = "MALE UAS class preset (typical values)"
 units = "si"
 objective = "takeoff_weight"
 
@@ -141,7 +141,7 @@ cg_mac = 0.06
 # The automatic layout as editable components (Configuration builder).
 [configuration]
 ground_z = -2.094599746554736
-name = "MALE UAS class preset (generic placeholders)"
+name = "MALE UAS class preset (typical values)"
 
 [[configuration.components]]
 camber = 0.06

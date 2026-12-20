@@ -739,7 +739,7 @@
      "z": 0.0
     }
    ],
-   "name": "Electric and hybrid trainer (generic placeholders)"
+   "name": "Electric and hybrid trainer (typical values)"
   },
   "constraints": [
    {
@@ -821,7 +821,7 @@
     "type": "fixed"
    }
   ],
-  "name": "Electric and hybrid trainer (generic placeholders)",
+  "name": "Electric and hybrid trainer (typical values)",
   "objective": "takeoff_weight",
   "powertrain": {
    "battery_energy_fraction": 0.3,

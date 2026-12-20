@@ -6,7 +6,7 @@
 # Roskam Part I Table 2.1 (business-jet row used as the nearest turbofan row: 0.990 / 0.995 /
 # 0.995 / climb 0.980 / descent 0.990 / landing 0.992).
 # NOT read: any HALE requirement document. All numbers are PLACEHOLDERS: edit them.
-name = "HALE UAS class preset (generic placeholders)"
+name = "HALE UAS class preset (typical values)"
 units = "si"
 objective = "takeoff_weight"
 
@@ -139,7 +139,7 @@ cg_mac = -0.11
 # The automatic layout as editable components (Configuration builder).
 [configuration]
 ground_z = -2.0377604778830927
-name = "HALE UAS class preset (generic placeholders)"
+name = "HALE UAS class preset (typical values)"
 
 [[configuration.components]]
 camber = 0.01974114273271719

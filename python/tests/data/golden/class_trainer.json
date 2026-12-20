@@ -146,7 +146,7 @@
     "type": "fixed"
    }
   ],
-  "name": "Jet trainer class preset (generic placeholders)",
+  "name": "Jet trainer class preset (typical values)",
   "objective": "takeoff_weight",
   "propulsion": {
    "kind": "turbojet",

@@ -50,7 +50,7 @@
     "type": "fixed"
    }
   ],
-  "name": "Solar HALE UAV (generic placeholders)",
+  "name": "Solar HALE UAV (typical values)",
   "objective": "takeoff_weight",
   "propulsion": {
    "eta": 0.85,

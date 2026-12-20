@@ -731,7 +731,7 @@
      "z": 0.0
     }
    ],
-   "name": "Bixler 2 class electric foam glider (placeholders)"
+   "name": "Bixler 2 class electric foam glider (example values)"
   },
   "constraints": [
    {
@@ -803,7 +803,7 @@
     "type": "fixed"
    }
   ],
-  "name": "Bixler 2 class electric foam glider (placeholders)",
+  "name": "Bixler 2 class electric foam glider (example values)",
   "objective": "takeoff_weight",
   "propulsion": {
    "eta": 0.55,

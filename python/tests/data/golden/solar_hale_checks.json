@@ -59,7 +59,7 @@
     "type": "fixed"
    }
   ],
-  "name": "Solar HALE UAV with the cruise CL check as a constraint (generic placeholders)",
+  "name": "Solar HALE UAV with the cruise CL check as a constraint (typical values)",
   "objective": "takeoff_weight",
   "propulsion": {
    "eta": 0.85,

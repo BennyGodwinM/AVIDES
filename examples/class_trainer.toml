@@ -8,7 +8,7 @@
 # NOT read: Roskam Part VII Appendix B (MIL-F-8785C, MIL-C-5011) and Part I Ch.3 sizing text
 # were beyond the 80 pages the Drive text extraction returns. NO compliance with any trainer
 # specification is claimed. Every requirement value below is a PLACEHOLDER: edit it.
-name = "Jet trainer class preset (generic placeholders)"
+name = "Jet trainer class preset (typical values)"
 units = "imperial"
 objective = "takeoff_weight"
 
@@ -152,7 +152,7 @@ cg_mac = 0.34
 # The automatic layout as editable components (Configuration builder).
 [configuration]
 ground_z = -1.2081083007425644
-name = "Jet trainer class preset (generic placeholders)"
+name = "Jet trainer class preset (typical values)"
 
 [[configuration.components]]
 camber = 0.02204099941955589

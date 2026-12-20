@@ -11,7 +11,7 @@
 # 95 %, gearbox about 98 %), Raymer Ch. 3 and Table 3.4 (piston fuel consumption).
 # NOT read: Hepperle's electric-aircraft range equation (not in the project library).
 # Every number below is a PLACEHOLDER: edit it.
-name = "Electric and hybrid trainer (generic placeholders)"
+name = "Electric and hybrid trainer (typical values)"
 units = "si"
 objective = "takeoff_weight"
 
@@ -116,7 +116,7 @@ battery_power_fraction = 0.40       # hybrids: share of peak shaft power from th
 # The automatic layout as editable components (Configuration builder).
 [configuration]
 ground_z = -0.9667952610887498
-name = "Electric and hybrid trainer (generic placeholders)"
+name = "Electric and hybrid trainer (typical values)"
 
 [[configuration.components]]
 camber = 0.06

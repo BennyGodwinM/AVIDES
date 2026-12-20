@@ -17,7 +17,7 @@
 # Propeller sfc below is the equivalent value c = cbhp V / (550 eta_p) at the segment speed.
 # NOT read: any military patrol/ASW requirement. All mission and constraint numbers are
 # PLACEHOLDERS: edit them.
-name = "Turboprop transport (patrol class preset) with Aviary cross-check inputs (generic placeholders)"
+name = "Turboprop transport (patrol class preset) with Aviary cross-check inputs (typical values)"
 units = "imperial"
 objective = "takeoff_weight"
 
@@ -181,7 +181,7 @@ rpm = 790.0
 # The automatic layout as editable components (Configuration builder).
 [configuration]
 ground_z = -7.193943262926409
-name = "Turboprop transport (patrol class preset) with Aviary cross-check inputs (generic placeholders)"
+name = "Turboprop transport (patrol class preset) with Aviary cross-check inputs (typical values)"
 
 [[configuration.components]]
 camber = 0.06

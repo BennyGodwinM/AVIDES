@@ -9,7 +9,7 @@
 # NOT PUBLISHED (so everything else is a PLACEHOLDER): wing area (about 0.28 m2 assumed from a 0.19 m mean chord),
 # polar, CLmax and stall speed. Compare the sized wing area and takeoff mass with about 0.28 m2 and about 0.95 kg
 # (760 g, plus battery if it is not included) before any payload. The aerodynamics are low-Reynolds foam-wing guesses, not measurements. Edit them.
-name = "Bixler 2 class electric foam glider (placeholders)"
+name = "Bixler 2 class electric foam glider (example values)"
 units = "si"
 objective = "takeoff_weight"
 
@@ -90,7 +90,7 @@ n_loading = 100
 # The automatic layout as editable components (Configuration builder).
 [configuration]
 ground_z = -0.7914822207310537
-name = "Bixler 2 class electric foam glider (placeholders)"
+name = "Bixler 2 class electric foam glider (example values)"
 
 [[configuration.components]]
 camber = 0.06

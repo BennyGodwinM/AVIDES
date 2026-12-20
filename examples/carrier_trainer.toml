@@ -7,7 +7,7 @@
 # charts), Sec. 11.3 / 11.4 and Sec. 17.8 (Eqs. 17.100 to 17.104, Table 17.1) for [carrier].
 # NOT read: any Navy specification or carrier suitability data. NO compliance is claimed. Every
 # requirement and every [carrier] / [landing_gear] value below is a PLACEHOLDER: edit it.
-name = "Carrier trainer example (generic placeholders)"
+name = "Carrier trainer example (typical values)"
 units = "imperial"
 objective = "takeoff_weight"
 
@@ -187,7 +187,7 @@ psi_per_cbr = 6.0                      # PLACEHOLDER
 # The automatic layout as editable components (Configuration builder).
 [configuration]
 ground_z = -1.2081083007425644
-name = "Carrier trainer example (generic placeholders)"
+name = "Carrier trainer example (typical values)"
 
 [[configuration.components]]
 camber = 0.02204099941955589

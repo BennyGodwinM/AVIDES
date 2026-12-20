@@ -116,7 +116,7 @@
     "type": "fixed"
    }
   ],
-  "name": "Transport class preset with RCAIDE cross-check inputs (generic placeholders)",
+  "name": "Transport class preset with RCAIDE cross-check inputs (typical values)",
   "objective": "takeoff_weight",
   "propulsion": {
    "kind": "high_bypass",

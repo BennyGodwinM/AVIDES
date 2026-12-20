@@ -134,7 +134,7 @@
     "type": "fixed"
    }
   ],
-  "name": "HALE UAS class preset (generic placeholders)",
+  "name": "HALE UAS class preset (typical values)",
   "objective": "takeoff_weight",
   "propulsion": {
    "kind": "high_bypass",

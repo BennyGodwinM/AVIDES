@@ -1407,7 +1407,7 @@
      "z": 0.0
     }
    ],
-   "name": "Maritime patrol / ASW class preset (generic placeholders)"
+   "name": "Maritime patrol / ASW class preset (typical values)"
   },
   "constraints": [
    {
@@ -1533,7 +1533,7 @@
     "type": "fixed"
    }
   ],
-  "name": "Maritime patrol / ASW class preset (generic placeholders)",
+  "name": "Maritime patrol / ASW class preset (typical values)",
   "objective": "takeoff_weight",
   "propulsion": {
    "eta": 0.8,
