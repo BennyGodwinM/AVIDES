@@ -1,1 +1,1 @@
-The four video tutorials are now full explainers (7 to 13 minutes) recorded on 1.1: real aircraft photos, typeset LaTeX equations, a natural Kokoro voice, and the theory behind each screen. The recorder gained photo and LaTeX cards.
+The four video tutorials are now full explainers (7 to 13 minutes) recorded on 1.1: real aircraft photos, in 4K, typeset LaTeX equations, a natural Kokoro voice, and the theory behind each screen. The recorder gained photo and LaTeX cards.
