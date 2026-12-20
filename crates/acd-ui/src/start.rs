@@ -198,7 +198,7 @@ pub fn web_key(name: &str) -> String {
     format!("avides.recent.{h:08x}")
 }
 
-fn launch_enabled() -> bool {
+pub(crate) fn launch_enabled() -> bool {
     #[cfg(target_arch = "wasm32")]
     {
         crate::plat::web::local_get("avides.start_off").as_deref() != Some("1")
