@@ -9,6 +9,83 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 
 ## [Unreleased]
 
+## [1.2.0] - Physics corrections, Ask Claude, accessibility and safer project files - 2026-12-21
+
+v1.2.0 corrects several physics results, so numbers will move: propeller aircraft now loiter at 0.866 of maximum L/D (more fuel, heavier designs for long loiters) and the drag buildup no longer gives an unrealistically low Oswald efficiency for swept wings. Results that use a CFD polar say that absolute CD0 from CFD is not validated. It also adds Ask Claude (an in-app assistant that uses your own API key), screen-reader support, a start screen with real cited aircraft, and a faster full report. Project files now carry a version and a run manifest, and a project file can no longer choose which external program runs.
+
+### Added
+- Desktop screen-reader support (AccessKit): the app's own widgets (command bar, tabs, icon buttons, start rows, switches, sidebar edge) now have names and roles. Docs in Reference, UI.
+- Ask Claude: an in-app assistant that uses the user's own Anthropic API key (desktop and web). It answers questions about the open design and the methods behind it, explains errors and infeasible results, and can read the project and result, search the help and user guide, open tabs, edit parameters and constraints (every edit listed in the chat with Undo), and, after approval, run the optimizer or write reports. Streams answers, shows which tools ran, has model, effort and spend-limit settings, stores the key in the OS credential store (browser: session storage unless remembered), and sends nothing until you press Send. New crate `acd-assistant`; docs in Workflow, Ask Claude.
+- Configuration builder: **Blend to next** rounds the joint between wing panels (winglets, strakes) and **Body fillet** lowers the wing-body interference factor of a low wing in the drag buildup (Raymer 12 and 7.11). Both reach the analysis, the decks and the exports.
+- Fuselages can carry a canopy (start, length, rise) that reshapes the cross-sections, volume and wetted area.
+- The builder has a Drag inputs card: leakage, extra drag area, skin roughness, and Q and laminar fraction per part, saved as [configuration.drag] and used in CD0 and the sizing.
+- Nacelles and fuselages can carry an engine inlet (capture, throat and engine-face areas) with checks against Raymer's 70 to 80 % throat guide.
+- Mass items can be made from the built geometry with Raymer's Table 15.2 quick weights (wing, tails, fuselage) for fighter, transport/bomber or general-aviation classes.
+- The builder has a Pattern menu: linear and circular arrays of the selected component.
+- Wings have a planform driver: choose which two of span, area and aspect ratio are independent; the third is derived.
+- The builder's rotor editor now has rows for the tilt pivot offset, tilt axis and tilt range.
+- Configuration builder: ten bundled airfoils (Clark Y, E387, SD7037, S1223, MH 32, NACA 64A010, RAE 2822, GOE 795, FX 63-137, NLF(1)-1015), a tip airfoil per wing segment, and real section coordinates in the CPACS export and the report's airfoil plot.
+- Configuration builder: wings can use a real airfoil. Type a NACA 4- or 5-digit designation or load an airfoil `.dat` file for the root and, optionally, a different tip airfoil; the shape blends along the span and shows in the 3D view, STL and smooth STEP exports and the 3-view, and the sections' thickness and camber follow it.
+- Configuration builder: airfoil camber and flap, elevator and elevon deflections now reach the vortex-lattice analysis (new "CL at alpha 0" and "Cm at alpha 0" rows in the Analysis tab).
+- Configuration builder: hinged control surfaces (aileron, flap, elevator, rudder, elevon) on wings and tails, with span range, chord fraction and deflection. They are drawn turned about their hinge in the 3D view, and a Control surfaces card estimates their roll, lift, pitch and yaw power from the geometry.
+- Every example project now ships with a `[configuration]` table, so the Configuration builder opens with the example's parts. New `acd oml --write-configuration` seeds your own project the same way. The builder keeps tilt pivots and ranges, and its neutral point now includes the fuselage's destabilizing moment, so seeded designs report a static margin close to the automatic layout's.
+- Configuration builder: the report now takes the wing fuel volume from the built wing, checks the landing gear as placed (nose and main legs, same clearance table as the automatic gear), and uses the CG of the builder's own mass items (new Mass items and CG card, with a copy from the automatic layout).
+- Configuration builder: components can be attached to a parent (position is an offset in the parent's axes, yaw is inherited) and wings and rotors take a yaw angle; a yawed wing is drawn and exported, and left out of the vortex-lattice analysis with a note.
+- Configuration builder: fuselage and other bodies can be edited as a table of cross-sections (position, width, height, centre height, shape exponent) with insert and delete, and the section shape has named presets (diamond, ellipse, rounded box, box).
+- Configuration builder: undo and redo (Ctrl+Z, Ctrl+Shift+Z), copy and paste of components (Ctrl+C, Ctrl+V), Ctrl+D to duplicate and Delete to remove the selected component, with buttons under the component list.
+- Added a Frame diagnostics window (command palette) with median, 95th percentile and worst frame time, a self-test idle-repaint probe (ACD_UI_IDLE_SECS), and the browser build size in the web journeys summary. ACD_UI_FPS no longer forces a repaint every second.
+- Takeoff ground roll can include ground effect: set `ground_effect_h_over_b` in `[aero]` (wing height over span, 0.033 to 0.25) and the induced-drag factor K1 is reduced by Nicolai and Carichner's ground-influence coefficient during the roll (PH-AERO-08). Off by default, so existing results do not change.
+- Help: F1 opens the guide at the error shown or the current tab; the status line and the engine, tool and no-feasible-design messages link to new 'When something goes wrong' guide topics. Docs in Reference, UI.
+- Navigation: Back and Forward through visited tabs (Alt+Left/Right, mouse buttons, palette), Ctrl+1 to 7 jump to a stage, Ctrl+Alt+1 to 9 pick a tab of the stage, Ctrl+Tab cycles; the command palette also searches parameters (lands on the outlined Editor row), help topics, recent projects and requirements. Docs in Reference, UI.
+- Pinned side pane: pin the Constraint diagram, Overview, Weight buildup or 3D surface beside any other tab from the command palette (resizable, Unpin button). Docs in Reference, UI.
+- Plot export: Export row (PNG of the plot with axes, CSV of the plotted data in display units) under the Constraint diagram and the Pareto front. Docs in Reference, UI.
+- `DragPolar::cd_at_mach` adds the Korn/Lock wave-drag term to the polar; `DragPolar::cd` is documented as the subsonic `CD0 + K1 CL^2` (PH-AERO-08).
+- Project files now carry a `schema_version` (written first on save); a file from a newer AVIDES is refused with a clear message, and saving is checked to be byte-stable.
+- The rotor induced-power factor kappa is now an input (`induced_power_factor` on a rotor group, default 1.15 as before), and its range is cited to Austin, Eq. 3.7.
+- Every full solve now records a run manifest (AVIDES version, SHA-256 of the saved project, method, units); it appears in the HTML report and in `acd run --json` output.
+- The status bar shows Saved or Unsaved edits and the window title gets a dot while edits are unsaved. A recovery copy (name.avides.autosave beside the project, never over it) is kept while edits are unsaved, and after a crash the next open offers to recover it with a list of what differs. Fixes a bug where opening a project by double-click asked about unsaved changes at start-up.
+- Site policy file (policy.toml): read-only mode (Editor disabled, saving refused, stray edits undone) and a coloured handling-marking banner at the top and bottom of the window. Docs in Reference, UI.
+- `acd_core::aero_buildup::trim_drag` estimates the trim-drag increment from the moment balance about the CG (wing induced-drag change plus tail induced drag, Raymer Sec. 12.6). It is a library function; it is not yet applied in sizing (PH-AERO-08).
+
+### Changed
+- Electric powertrain default battery is now 143 Wh/kg at pack level (the certified Velis Electro pack) instead of 250, which Raymer's Table 20.1 gives only at cell level; new `battery_eol_fraction` (default 1.0, 0.8 for an aged pack) scales the usable energy (PH-PWR-01). Projects that relied on the old default now size a heavier battery.
+- Configuration builder 3D view: smooth shading, a Perspective option, a part-name tooltip on hover and a move gizmo (drag an axis arrow to move the selected component, undoable).
+- Results that use a CFD polar (`[aero_cfd]`) now carry a note that it replaces the drag buildup and that absolute CFD CD0 is not validated, with an extra warning for Euler runs without skin friction.
+- AVL tool: projects with a `[configuration]` now run every lifting surface of the configuration builder (all stations, real airfoils, control surfaces) instead of the single-trapezoid wing and sized tails.
+- The SU2 and OpenFOAM decks now loft the configuration builder's wing sections (airfoils, twist, sweep, dihedral) and take the wing reference numbers from the builder when the project has a configuration.
+- Configuration builder: wing and tail volume, wetted area and the wing fuel tank now come from the drawn sections (real airfoils included) instead of the Raymer planform estimates.
+- The desktop app reference and the tour now list the 26 tabs by stage, including the Configuration builder.
+- `aero.ground_effect_h_over_b` now also lowers induced drag in the Mattingly landing braking roll (PH-AERO-08). Off by default.
+- Every bundled example project now starts with a header line saying whether its numbers are a cited real-aircraft benchmark, illustrative layout numbers or class-typical demo values; the start screen shows that line as the example's description.
+- On a plain launch the app no longer sits on a sized example behind the start screen: it starts as a blank project that asks for the required inputs. Examples are still one click away on the start screen.
+- The "Add starter ... table" buttons on the Studies, Vehicle, Energy, Performance, Loads and Drag buildup tabs are now "Load example ... values", and each says the numbers are typical examples, not from a real aircraft, to replace with your own.
+- The MQ-9A benchmark now reports its weight misses (MTOW +20 %, empty weight +26 %, fuel +20 %) after the propeller loiter correction; they passed before only because loiter was flown at maximum L/D.
+- The MQ-9 benchmark page now shows that its loiter sfc agrees with the published TPE331-10 fuel consumption, so the weight misses are not an sfc error.
+- CI now fails if the app keeps repainting while idle (more than 8 passes in 10 s in the self-test) or if the gzipped browser build grows past 9,000,000 bytes (baseline 7,855,150).
+- The Propeller and Vertical lift tabs now say plainly that what they open with is an example (typical values, not a real aircraft or product), except the published V-22 preset.
+- Example projects no longer say "placeholders" in their names: "(generic placeholders)" is now "(typical values)" and "(placeholders)" is "(example values)". Python parity fixtures updated to match.
+- The full design report builds about ten times faster (fighter 7.5 s to 0.7 s): its sweeps no longer run the vortex-lattice cross-check on points where only the sizing is read. Report content is unchanged.
+- Solar/HALE battery default is now 143 Wh/kg at pack level (was 250, a cell-level figure); Solar Impulse 2 reached 243 at pack level, so enter your own for a purpose-built pack (PH-PWR-03). Solar designs using the default size a heavier battery.
+- Start screen: the Examples list now shows real, cited aircraft first (Cessna 172S, Boeing 737-800 and 777-200, F-16A, MQ-9A, PC-12 and T-46A classes, redesigned from published requirements) and collapses layout concepts and typical-value feature demos into labelled groups. Four more benchmark aircraft are now available as examples.
+- Release binaries are stripped of symbols (about 12 % smaller download).
+- Web and desktop: the appearance now has a single owner (the user's own setting). Removed following the system appearance at runtime and the per-frame theme guard; a test fails if any other code touches egui's theme.
+- A project file can no longer choose which external program runs: `path` and `helper_path` under `[tools.*]` are ignored. Set the program in the Tools tab, with `ACD_TOOLS_<NAME>_PATH` (and `_HELPER_PATH`), or put it on `PATH`.
+- Closing the window, opening or starting another project now asks to save first when there are unsaved edits (the browser asks before the tab closes). Status-line messages carry a stated severity (info, warning, error) instead of one guessed from the wording.
+- The four video tutorials are now full explainers (7 to 13 minutes) recorded on 1.1: real aircraft photos, in 4K, typeset LaTeX equations, a natural Kokoro voice, and the theory behind each screen. The recorder gained photo and LaTeX cards.
+
+### Fixed
+- A blank new project no longer shows a green "Size" tick or "Sized." in the next-step bar before the required inputs are set (it now asks for payload and range and opens the Editor). The "Load example" buttons use plain table names, and the start screen's class buttons say they give typical starting values.
+- Configuration builder: the help text for the neutral point said the fuselage is left out; it now says the fuselage enters through Munk's moment, as the analysis does.
+- Electric and hybrid loiter now flies at minimum power (L/D 0.866 of the maximum for a parabolic polar) instead of best L/D, which overstated the energy of a loiter leg by about 14 %.
+- Induced drag in the drag buildup no longer doubles for swept wings of moderate aspect ratio: Raymer's Oswald formula gave e = 0.41 at A = 10 and 35 deg sweep, so it is now floored at 0.7 (the low end of Raymer's typical 0.7 to 0.85) with a warning in the result notes. The Python and native optimizers match.
+- Propeller loiter now flies at 0.866 of the maximum L/D (Raymer p. 41), so loiter fuel for propeller aircraft is about 15 % higher in the exponent than before. Loiter segments take this from the propulsion block (a new optional `propeller` key on the segment overrides it); jets are unchanged. The Python engine matches.
+- A mission cruise segment with a zero or negative speed (or no speed or Mach at all) is now rejected with a clear message instead of producing a nonsense design.
+- The wing-loading search now keeps the best feasible point when the feasible region ends inside its bracket (for example a ceiling lift-coefficient limit). Before, it could fall back to a coarser grid point and report a design up to 0.3 percent heavier than the true optimum (found on the MQ-9A benchmark, issue 689); the OpenMDAO optimizer already found the better point. The MQ-9A benchmark is back in the start-screen examples.
+- SU2 meshed CFD: the builder wing's boundary-marker box now has slack, so spline overshoot no longer leaves wing patches unmarked (SU2 diverged on the fighter example after the builder wing was lofted).
+- External-tool decks (AVL, XFOIL, SU2, OpenFOAM) use the same standard atmosphere as the sizing, so a 25 km HALE case no longer gets the 20 km air density (about 2.2 times too high) and below-sea-level airfields are no longer clamped to sea level.
+- The transonic wave-drag ramp (Korn/Lock) is now held at Mach 1.05 instead of growing without limit (it gave a drag coefficient of 29 at Mach 2 for a thin swept wing). Beyond Mach 1.05 use the supersonic tier.
+- Web: the app now restores its own theme the same frame if anything swaps egui's style, so dragging the 3D plot (or any gesture) can no longer flip the colours.
+
 ## [1.1.0] - Configuration builder, new-project wizard and per-aircraft screens - 2026-12-19
 
 v1.1.0 adds the Configuration builder: build the airframe component by component (wings with sections, variable-sweep swing wings, tails, canards, fuselages, nacelles, rotors, gear) in a live 3D view with the three-view, with stability and drag computed from your geometry and feeding the sizing; imported OpenVSP, AVL, XFLR5 and CPACS models open in it. It also brings the new-project wizard with an airframe step, modules that show only the screens an aircraft needs, a start screen, version history, and many fixes and speed-ups.
@@ -701,7 +778,8 @@ First release: Windows only, free and open source (MIT).
 [0.6.2]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.0...v0.6.1
 [1.0.0]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.5...v1.0.0
-[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/BennyGodwinM/AVIDES/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/BennyGodwinM/AVIDES/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/BennyGodwinM/AVIDES/compare/v1.0.0...v1.0.1
 [0.6.0]: https://github.com/BennyGodwinM/AVIDES/compare/v0.2.4...v0.6.0

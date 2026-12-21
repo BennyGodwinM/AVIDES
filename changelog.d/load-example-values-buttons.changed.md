@@ -1,1 +1,0 @@
-The "Add starter ... table" buttons on the Studies, Vehicle, Energy, Performance, Loads and Drag buildup tabs are now "Load example ... values", and each says the numbers are typical examples, not from a real aircraft, to replace with your own.

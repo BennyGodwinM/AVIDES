@@ -1,1 +1,0 @@
-Navigation: Back and Forward through visited tabs (Alt+Left/Right, mouse buttons, palette), Ctrl+1 to 7 jump to a stage, Ctrl+Alt+1 to 9 pick a tab of the stage, Ctrl+Tab cycles; the command palette also searches parameters (lands on the outlined Editor row), help topics, recent projects and requirements. Docs in Reference, UI.

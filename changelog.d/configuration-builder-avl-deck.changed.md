@@ -1,1 +1,0 @@
-AVL tool: projects with a `[configuration]` now run every lifting surface of the configuration builder (all stations, real airfoils, control surfaces) instead of the single-trapezoid wing and sized tails.

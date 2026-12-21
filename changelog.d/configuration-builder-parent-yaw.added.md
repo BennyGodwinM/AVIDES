@@ -1,1 +1,0 @@
-Configuration builder: components can be attached to a parent (position is an offset in the parent's axes, yaw is inherited) and wings and rotors take a yaw angle; a yawed wing is drawn and exported, and left out of the vortex-lattice analysis with a note.

@@ -1,1 +1,0 @@
-The status bar shows Saved or Unsaved edits and the window title gets a dot while edits are unsaved. A recovery copy (name.avides.autosave beside the project, never over it) is kept while edits are unsaved, and after a crash the next open offers to recover it with a list of what differs. Fixes a bug where opening a project by double-click asked about unsaved changes at start-up.

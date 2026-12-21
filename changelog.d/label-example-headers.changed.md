@@ -1,1 +1,0 @@
-Every bundled example project now starts with a header line saying whether its numbers are a cited real-aircraft benchmark, illustrative layout numbers or class-typical demo values; the start screen shows that line as the example's description.

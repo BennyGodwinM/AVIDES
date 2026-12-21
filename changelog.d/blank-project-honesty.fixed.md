@@ -1,1 +1,0 @@
-A blank new project no longer shows a green "Size" tick or "Sized." in the next-step bar before the required inputs are set (it now asks for payload and range and opens the Editor). The "Load example" buttons use plain table names, and the start screen's class buttons say they give typical starting values.

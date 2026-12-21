@@ -1,1 +1,0 @@
-- Configuration builder: wings can use a real airfoil. Type a NACA 4- or 5-digit designation or load an airfoil `.dat` file for the root and, optionally, a different tip airfoil; the shape blends along the span and shows in the 3D view, STL and smooth STEP exports and the 3-view, and the sections' thickness and camber follow it.

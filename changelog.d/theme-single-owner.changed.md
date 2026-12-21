@@ -1,1 +1,0 @@
-Web and desktop: the appearance now has a single owner (the user's own setting). Removed following the system appearance at runtime and the per-frame theme guard; a test fails if any other code touches egui's theme.
