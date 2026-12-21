@@ -18,8 +18,6 @@ use serde::{Deserialize, Serialize};
 
 /// Wing maximum lift coefficient used when `[wing] cl_max` is absent (unverified: typical flapped tiltrotor wing 1.5-2).
 pub const DEFAULT_CL_MAX: f64 = 1.5;
-/// Induced-power factor, same value as `rotorcraft::edgewise_power` (Leishman ch. 5; Johnson ch. 4).
-const KAPPA: f64 = 1.15;
 /// Rotor `C_T/sigma` above which a warning is raised (unverified: stall onset ~0.12-0.15; Johnson ch. 5 / Leishman ch. 5).
 pub const CT_SIGMA_WARN: f64 = 0.12;
 /// Rotor `C_T/sigma` above which the design is flagged as beyond the usual limit (unverified).
@@ -193,6 +191,8 @@ pub struct CorridorContext {
     pub tilt_area: f64,
     pub sigma: f64,
     pub cd0b: f64,
+    /// Induced-power factor of the tilting rotors (see `RotorGroup::induced_power_factor`).
+    pub kappa: f64,
     pub tip: f64,
 }
 
@@ -219,8 +219,9 @@ impl CorridorContext {
             }
             s / n
         };
-        let (mut cd, mut tip, mut n) = (0.0, 0.0, 0.0);
+        let (mut cd, mut tip, mut n, mut kappa) = (0.0, 0.0, 0.0, 0.0);
         for r in p.rotors.iter().filter(|r| r.role == RotorRole::Tilt) {
+            kappa += r.count as f64 * r.induced_power_factor;
             cd += r.count as f64 * r.cd0_blade;
             tip += r.count as f64 * r.tip_speed;
             n += r.count as f64;
@@ -237,6 +238,7 @@ impl CorridorContext {
             tilt_area: area_total * rs.n_tilt as f64 / rs.n_lift as f64,
             sigma: tilt_sigma,
             cd0b: cd / n,
+            kappa: kappa / n,
             tip: tip / n,
         })
     }
@@ -249,7 +251,7 @@ impl CorridorContext {
         let (vax, vpl) = (v * tilt.sin(), v * tilt.cos());
         let mut vi = vh;
         for _ in 0..200 {
-            vi = 0.5 * vi + 0.5 * KAPPA * vh * vh / (vpl * vpl + (vax + vi).powi(2)).sqrt();
+            vi = 0.5 * vi + 0.5 * self.kappa * vh * vh / (vpl * vpl + (vax + vi).powi(2)).sqrt();
         }
         let mu = vpl / self.tip;
         let prof = self.sigma * self.cd0b / 8.0
