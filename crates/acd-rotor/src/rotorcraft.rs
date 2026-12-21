@@ -51,6 +51,11 @@ pub struct RotorGroup {
     /// Mean blade profile drag coefficient.
     #[serde(default = "d_cd0b")]
     pub cd0_blade: f64,
+    /// Induced-power factor kappa (actual induced power over the ideal momentum value). Austin,
+    /// "Unmanned Aircraft Systems: UAV Design, Development and Deployment", Eq. 3.7: it varies from
+    /// about 1.05 to 1.2, 1.1 usually being appropriate for moderate disk loading. Default 1.15.
+    #[serde(default = "d_kappa")]
+    pub induced_power_factor: f64,
     /// Propeller efficiency when the rotor tilts or is a cruise rotor.
     #[serde(default = "d_eta")]
     pub prop_efficiency: f64,
@@ -112,6 +117,11 @@ fn d_sigma() -> f64 {
 }
 fn d_tip() -> f64 {
     200.0
+}
+/// Default induced-power factor, inside the 1.05 to 1.2 range of Austin Eq. 3.7 (his usual value is 1.1).
+pub const DEFAULT_KAPPA: f64 = 1.15;
+fn d_kappa() -> f64 {
+    DEFAULT_KAPPA
 }
 fn d_cd0b() -> f64 {
     0.010
@@ -340,6 +350,9 @@ impl VtolProject {
             if r.count == 0 || !(r.figure_of_merit > 0.0 && r.figure_of_merit <= 1.0) {
                 return bad("rotor count must be >= 1 and figure_of_merit in (0, 1]");
             }
+            if !(r.induced_power_factor >= 1.0 && r.induced_power_factor <= 2.0) {
+                return bad("rotor induced_power_factor must be between 1 (ideal) and 2; typical 1.05 to 1.2");
+            }
             if !(r.solidity > 0.0 && r.tip_speed > 0.0 && r.cd0_blade > 0.0) {
                 return bad("rotor solidity, tip_speed and cd0_blade must be positive");
             }
@@ -449,8 +462,8 @@ pub fn climb_power(thrust: f64, rho: f64, area: f64, vc: f64, fm: f64) -> f64 {
 
 /// Edgewise-rotor forward-flight power (W) in level flight, rotor thrust `thrust` (N) held vertical.
 ///
-/// Induced velocity by fixed-point iteration of `vi = kappa vh^2 / sqrt(V^2 + vi^2)` with kappa = 1.15
-/// (Leishman Eq. 5.xx; Johnson 4.x), profile `P0 = sigma cd0/8 rho A (OmegaR)^3 (1 + 4.65 mu^2)`.
+/// Induced velocity by fixed-point iteration of `vi = kappa vh^2 / sqrt(V^2 + vi^2)`, with the induced-power
+/// factor `kappa` an input (default 1.15; 1.05 to 1.2 in Austin Eq. 3.7), profile `P0 = sigma cd0/8 rho A (OmegaR)^3 (1 + 4.65 mu^2)`.
 #[allow(clippy::too_many_arguments)]
 pub fn edgewise_power(
     thrust: f64,
@@ -461,8 +474,8 @@ pub fn edgewise_power(
     cd0b: f64,
     tip: f64,
     parasite_area: f64,
+    kappa: f64,
 ) -> f64 {
-    let kappa = 1.15;
     let vh = hover_induced_velocity(thrust, rho, area);
     let mut vi = vh;
     for _ in 0..80 {
@@ -596,6 +609,16 @@ pub fn group_sizes(p: &VtolProject, area: f64) -> Result<Vec<GroupSize>, VtolErr
             }
         })
         .collect())
+}
+
+/// Mean induced-power factor of the hover-capable rotors.
+fn lift_kappa(p: &VtolProject) -> f64 {
+    let (mut k, mut n) = (0.0, 0.0);
+    for r in p.rotors.iter().filter(|r| r.role != RotorRole::Cruise) {
+        k += r.count as f64 * r.induced_power_factor;
+        n += r.count as f64;
+    }
+    k / n
 }
 
 /// Disk area of the hover-capable rotors and number of them.
@@ -738,6 +761,7 @@ fn cruise_power(
     f: f64,
     v: f64,
 ) -> (f64, f64) {
+    let kappa = lift_kappa(p);
     let prop_eta = p
         .rotors
         .iter()
@@ -755,15 +779,19 @@ fn cruise_power(
             let mut pw = d * v / prop_eta;
             if rotor_lift > 0.0 && !tilted {
                 // Compound: unloaded edgewise rotor carrying the rest of the weight.
-                pw += edgewise_power(rotor_lift, ac.density, area, v, sigma, cd0b, tip, 0.0);
+                pw += edgewise_power(
+                    rotor_lift, ac.density, area, v, sigma, cd0b, tip, 0.0, kappa,
+                );
             } else if rotor_lift > 0.0 {
-                pw += edgewise_power(rotor_lift, ac.density, area, v, sigma, cd0b, tip, 0.0);
+                pw += edgewise_power(
+                    rotor_lift, ac.density, area, v, sigma, cd0b, tip, 0.0, kappa,
+                );
             }
             (pw, weight * w.cruise_lift_fraction.max(1e-9) / d)
         }
         None => {
             // Pure edgewise rotor must also tilt its disc to produce propulsive force; add the drag work.
-            let pw = edgewise_power(weight, ac.density, area, v, sigma, cd0b, tip, f);
+            let pw = edgewise_power(weight, ac.density, area, v, sigma, cd0b, tip, f, kappa);
             (pw, weight * v / pw)
         }
     }
@@ -1000,7 +1028,7 @@ cruise_range = 800000.0
         let t = 20_000.0;
         let a = 80.0;
         let f = 1.2;
-        let p = |v| edgewise_power(t, 1.225, a, v, 0.08, 0.01, 210.0, f);
+        let p = |v| edgewise_power(t, 1.225, a, v, 0.08, 0.01, 210.0, f, DEFAULT_KAPPA);
         let hover = hover_power(t, 1.225, a, 0.7) * 0.7 * 1.15; // ideal x kappa
         assert!(p(25.0) < p(1.0), "induced power must fall with speed");
         assert!(
@@ -1258,6 +1286,26 @@ cruise_range = 20000.0
 #[cfg(test)]
 mod example_tests {
     use super::*;
+
+    #[test]
+    fn induced_power_factor_scales_induced_power() {
+        // Hand calculation: T = 10 kN, rho 1.225, A = 40 m2, V = 60 m/s, no profile or parasite power
+        // (sigma = 0, no parasite area). Then P = T vi with vi = kappa vh^2 / sqrt(V^2 + vi^2).
+        let t = 10_000.0;
+        let vh = hover_induced_velocity(t, 1.225, 40.0);
+        let p = |k| edgewise_power(t, 1.225, 40.0, 60.0, 0.0, 0.01, 210.0, 0.0, k);
+        let solve = |k: f64| {
+            let mut vi = vh;
+            for _ in 0..200 {
+                vi = 0.5 * vi + 0.5 * k * vh * vh / (3600.0 + vi * vi).sqrt();
+            }
+            t * vi
+        };
+        for k in [1.05, 1.15, 1.2] {
+            assert!((p(k) - solve(k)).abs() < 1e-6 * solve(k), "{k}");
+        }
+        assert!(p(1.2) > p(1.05));
+    }
 
     #[test]
     fn every_vtol_example_sizes() {

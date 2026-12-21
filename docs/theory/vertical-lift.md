@@ -30,7 +30,7 @@ eVTOL and a battery quadcopter. They are placeholder-grade: edit the rotor, mass
 - **Weight closure**: structure fraction, powerplant weight from installed power divided by its specific
   power, and fuel or battery energy from hover and cruise power, iterated to convergence.
 
-Constants (the 4.65, kappa, default FM, solidity) are textbook values and are all editable inputs.
+Constants (the 4.65, default FM, solidity) are textbook values and are editable inputs. The induced-power factor kappa is the rotor-group key `induced_power_factor` (default 1.15; Austin, *Unmanned Aircraft Systems*, Eq. 3.7, gives 1.05 to 1.2 with 1.1 usual for moderate disk loading; values outside 1 to 2 are rejected). The 4.65 and the default solidity and figure of merit are still placeholders until checked against Leishman or Johnson, which are not in the project library.
 Several defaults are placeholders until checked against the cited chapters.
 
 ## The constraint diagram for vertical lift
