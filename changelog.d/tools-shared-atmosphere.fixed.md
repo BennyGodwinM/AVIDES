@@ -1,1 +1,0 @@
-External-tool decks (AVL, XFOIL, SU2, OpenFOAM) use the same standard atmosphere as the sizing, so a 25 km HALE case no longer gets the 20 km air density (about 2.2 times too high) and below-sea-level airfields are no longer clamped to sea level.

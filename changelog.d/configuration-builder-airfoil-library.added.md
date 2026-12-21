@@ -1,1 +1,0 @@
-Configuration builder: ten bundled airfoils (Clark Y, E387, SD7037, S1223, MH 32, NACA 64A010, RAE 2822, GOE 795, FX 63-137, NLF(1)-1015), a tip airfoil per wing segment, and real section coordinates in the CPACS export and the report's airfoil plot.

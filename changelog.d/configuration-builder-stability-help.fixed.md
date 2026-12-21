@@ -1,1 +1,0 @@
-- Configuration builder: the help text for the neutral point said the fuselage is left out; it now says the fuselage enters through Munk's moment, as the analysis does.

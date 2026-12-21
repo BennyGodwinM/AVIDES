@@ -1,1 +1,0 @@
-Closing the window, opening or starting another project now asks to save first when there are unsaved edits (the browser asks before the tab closes). Status-line messages carry a stated severity (info, warning, error) instead of one guessed from the wording.

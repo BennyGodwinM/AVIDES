@@ -1,1 +1,0 @@
-Propeller loiter now flies at 0.866 of the maximum L/D (Raymer p. 41), so loiter fuel for propeller aircraft is about 15 % higher in the exponent than before. Loiter segments take this from the propulsion block (a new optional `propeller` key on the segment overrides it); jets are unchanged. The Python engine matches.

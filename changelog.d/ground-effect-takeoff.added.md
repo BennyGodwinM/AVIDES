@@ -1,1 +1,0 @@
-Takeoff ground roll can include ground effect: set `ground_effect_h_over_b` in `[aero]` (wing height over span, 0.033 to 0.25) and the induced-drag factor K1 is reduced by Nicolai and Carichner's ground-influence coefficient during the roll (PH-AERO-08). Off by default, so existing results do not change.
