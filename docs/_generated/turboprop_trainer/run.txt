@@ -1,22 +1,22 @@
-Turboprop trainer (example)  (solved in 46.5 ms on 4 threads)
-  objective      minimum takeoff weight = 4616.7 lb
+Turboprop trainer (example)  (solved in 48.9 ms on 4 threads)
+  objective      minimum takeoff weight = 4729.1 lb
   W/S            28.6 psf
   P/W (W/N)      40.149
-  wing area      161.6 ft²
+  wing area      165.6 ft²
   active         Cruise 280 kt at 15k
-  buildup        payload 992.1 lb | fuel 1099.4 lb | wing 728.2 lb | engine 411.9 lb | other 1385.0 lb
+  buildup        payload 992.1 lb | fuel 1150.4 lb | wing 746.0 lb | engine 421.9 lb | other 1418.7 lb
 
 Payload-range (Breguet cruise at 4.6 km, 134 m/s; tank capacity is a placeholder, set [performance] tank_capacity)
-  A: max payload   range     1400 km  payload     450 kg  fuel     499 kg  takeoff     2094 kg
-  B: max fuel      range     1973 km  payload     300 kg  fuel     648 kg  takeoff     2094 kg
-  C: ferry         range     2120 km  payload       0 kg  fuel     648 kg  takeoff     1794 kg
+  A: max payload   range     1440 km  payload     450 kg  fuel     522 kg  takeoff     2145 kg
+  B: max fuel      range     2029 km  payload     293 kg  fuel     678 kg  takeoff     2145 kg
+  C: ferry         range     2173 km  payload       0 kg  fuel     678 kg  takeoff     1852 kg
 
-Ps map at 2094 kg, n = 1.0: peak 30 m/s at M 0.14, 0.0 km; Ps >= 0 up to 9.0 km (mapped)
+Ps map at 2145 kg, n = 1.0: peak 30 m/s at M 0.14, 0.0 km; Ps >= 0 up to 9.0 km (mapped)
 
 Static stability (design level)
-  Horizontal tail area           2.47 m2 (Vh 0.50)
-  Vertical tail area             1.33 m2 (Vv 0.040)
-  Tail arm                       4.61 m
+  Horizontal tail area           2.53 m2 (Vh 0.50)
+  Vertical tail area             1.37 m2 (Vv 0.040)
+  Tail arm                       4.67 m
   Neutral point                  39.7 % MAC
   CG                             30.0 % MAC
   Static margin                  9.7 % MAC
@@ -25,9 +25,9 @@ Static stability (design level)
   Cm_alpha                       -0.489 per rad
   Cn_beta                        0.049 per rad
   Cl_beta (dihedral only)        -0.055 per rad
-  Aileron (both)                 1.041 m2, chord ratio 0.20
-  Elevator                       1.034 m2, chord ratio 0.45
-  Rudder                         0.496 m2, chord ratio 0.40
+  Aileron (both)                 1.066 m2, chord ratio 0.20
+  Elevator                       1.060 m2, chord ratio 0.45
+  Rudder                         0.509 m2, chord ratio 0.40
   Cl_delta_a / Cl_p              0.248 / -0.656 per rad
   Helix angle p b / 2V           0.132 rad
   Rudder for 11.5 deg sideslip   13.9 deg

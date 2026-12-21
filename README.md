@@ -67,7 +67,7 @@ Next after the queued waves is the **Industry readiness** milestone (due 30 Apri
 
 <!-- status:start -->
 
-**Latest release:** [v1.1.0](https://github.com/BennyGodwinM/AVIDES/releases/tag/v1.1.0) (2026-12-19) · **Updated:** 2026-12-20 (UTC, refreshed every 12 hours)
+**Latest release:** [v1.1.0](https://github.com/BennyGodwinM/AVIDES/releases/tag/v1.1.0) (2026-12-19) · **Updated:** 2026-12-21 (UTC, refreshed every 12 hours)
 
 | Milestone | Due | Progress | Items |
 |---|---|---|---|

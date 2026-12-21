@@ -1,4 +1,4 @@
-VTOL tiltrotor (layout example)  (solved in 0.7 ms on 4 threads)
+VTOL tiltrotor (layout example)  (solved in 1.5 ms on 4 threads)
   objective      minimum takeoff weight = 8553.3 lb
   W/S            36.1 psf
   P/W (W/N)      23.469

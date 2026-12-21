@@ -1,16 +1,16 @@
 Turboprop trainer (example): OpenMDAO 3.46.0, SLSQP, status OPTIMAL
   model          mattingly method, conventional layout, simple weights
-  objective      takeoff_weight = 4616.7 lb
+  objective      takeoff_weight = 4729.1 lb
   W/S            28.6 psf
   P/W (W/N)      40.1495
-  wing area      161.6 ft²
-  buildup        payload 992.1 lb | fuel 1099.4 lb | wing 728.2 lb | engine 411.9 lb | other 1385.0 lb
-  active         Cruise 280 kt at 15k (λ=869.4), Stall 75 kt (λ=3638)
+  wing area      165.6 ft²
+  buildup        payload 992.1 lb | fuel 1150.4 lb | wing 746.0 lb | engine 421.9 lb | other 1418.7 lb
+  active         Cruise 280 kt at 15k (λ=912.3), Stall 75 kt (λ=3813)
   KKT            stationarity 0.00e+00, max violation 0.00e+00
-  derivatives    max rel. error 3.3e-10 over 8 pairs (ok)
-  top drivers    Start, taxi, takeoff, climb: fraction e=-4.548; Descent, landing: fraction e=-3.918; Stall 75 kt: speed e=-3.474; aero.cl_max_clean e=-1.737; layout.cl_max_clean_factor e=-1.737
+  derivatives    max rel. error 3.2e-10 over 8 pairs (ok)
+  top drivers    Start, taxi, takeoff, climb: fraction e=-4.633; Descent, landing: fraction e=-3.989; Stall 75 kt: speed e=-3.555; aero.cl_max_clean e=-1.778; layout.cl_max_clean_factor e=-1.778
   multistart     6/6 feasible, 1 distinct optima
   vs Rust        same optimum as the Rust engine (objective within 1e-6)
-  time           2800 ms
+  time           2726 ms
 engine         OpenMDAO (Python)
 wrote mdo.json, mdo_report.html, mdo_constraints.csv, mdo_sensitivities.csv, mdo_pareto.csv, mdo_parametric.csv to docs/_generated/turboprop_trainer/mdo

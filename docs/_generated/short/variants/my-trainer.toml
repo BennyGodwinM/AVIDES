@@ -36,7 +36,7 @@ kind = "simple"
 
 [configuration]
 ground_z = -1.2081083007425644
-name = "Jet trainer class preset (generic placeholders)"
+name = "Jet trainer class preset (typical values)"
 
 [[configuration.components]]
 camber = 0.02204099941955589

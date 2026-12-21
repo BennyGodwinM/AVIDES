@@ -10,5 +10,5 @@ Lightweight fighter (example): OpenMDAO 3.46.0, COBYLA, status OPTIMAL
   derivatives    max rel. error 7.3e-10 over 8 pairs (ok)
   top drivers    Start, taxi, takeoff: fraction e=-2.279; Climb: fraction e=-2.279; Descent, landing: fraction e=-2.186; masses.payload e=+1.000; propulsion.throttle_ratio e=-0.959
   vs Rust        same optimum as the Rust engine (objective within 1e-6)
-  time           351 ms
+  time           312 ms
 engine         OpenMDAO (Python)
