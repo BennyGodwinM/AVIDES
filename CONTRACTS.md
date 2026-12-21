@@ -1,8 +1,8 @@
 # Contracts and requirements
 
-Generated 2026-12-19 (America/Los_Angeles) by `tools/contracts/gen.py`; machine-readable twin: [`contracts.yaml`](contracts.yaml). Edit rationale in `tools/contracts/curated.yaml`, not here. Target: finish by 2027-01-31.
+Generated 2026-12-21 (America/Los_Angeles) by `tools/contracts/gen.py`; machine-readable twin: [`contracts.yaml`](contracts.yaml). Edit rationale in `tools/contracts/curated.yaml`, not here. Target: finish by 2027-01-31.
 
-Status counts: complete 105, dropped 2, in progress 7, planned 14
+Status counts: complete 106, dropped 2, in progress 7, planned 14
 
 Priority: P0 blocks v1.0.0 / must happen first, P1 needed for the next release or overdue, P2 planned this cycle, P3 queued, P4 later.
 
@@ -94,7 +94,7 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | CON-002 | Flight dynamics and trim simulation | scope | done | none |  | Benny, 2026-12-10 22:50 PT | Originally planned as a fidelity tier after sizing (trim, MIL-STD-1797). **Removed because:** Benny said to forget flight dynamics and keep the app to design only (sizing, constraint analysis, MDO). |
 | REQ-489 | SU2 tool: Euler wing run gives negative zero-lift drag (CD about -0.109) | integrations | done | unscheduled | #489 | Derived need | Real SU2 8.1.0 run on class_light (12 chord elements, 400 iterations) and the fighter example: CD at alpha 0 is about -0.109 (and -0.09 on a finer mesh), independent of geometry; CL at alpha 0 is about 0 and the lift slope is plausible (0.062 per degree). Induced drag from the fit is also off (Oswald e about 0.15). Suspects: a boundary marker or normal-orientation problem in the Gmsh half-wing mesh (root cap labelled both wing and symmetry in wing.geo), or the force reference. PR for this issue withholds the polar. Needs a debug of the mesh markers (check surface normals and the marker element **Removed because:** Closed as a duplicate: the negative zero-lift drag finding was handled in PR 480 (issue comment, 2026-12-17). |
 
-## Complete (on main) (105)
+## Complete (on main) (106)
 
 | ID | Title | Area | Pri | Milestone | Issues / PRs | Source | Why |
 |---|---|---|---|---|---|---|---|
@@ -107,6 +107,7 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | CON-009 | App name AVIDES (Air Vehicle Integrated DEsign Synthesis) | branding | done | none | #254, #145 | Benny, 2026-12-12 11:13 PM PT | SYNAPSE was rejected because of name clashes; Benny wants no conflicts. Logo: Pareto front (option 10). |
 | CON-010 | Release policy: semver tied to milestones, auto-release on version bump | release | done | none | #8, #9 | Benny, 2026-12-10/11 | Sessions cannot push tags and Benny does not want to tag by hand; Benny wants early and frequent releases. |
 | CON-013 | Merge discipline: merge main, fmt, clippy -D warnings, goldens; never merge red | process | done | none |  | Benny, 2026-12-12 10:57 PM PT (branch protection) | Benny enabled required checks on main. |
+| REQ-689 | MQ-9A benchmark: OpenMDAO optimum differs from Rust by 0.27% (w0 5686 vs 5701) | mdo | done | unscheduled | #689, #708 | Derived need | Found while adding benchmarks as start-screen examples (PR 685). python/tests/test_parity.py::test_optimum_matches_rust fails for benchmarks/mq9.toml (expected 1e-8 on w0, got 2.7e-3). So the Python engine and the Rust solver disagree on this project (a MALE UAS endurance case); examples/mq9.toml was left out until fixed. To reproduce: copy crates/acd-validation/benchmarks/mq9.toml to examples/, run python/tools/update_golden.py, run the parity test. |
 | CON-001 | Fixed-wing constraint diagram first, then full MDO | scope | done | v0.1.0 Constraint diagram MVP | #3, #6 | Benny, 2026-12-10 | The constraint diagram is the cheapest useful first result; MDO builds on the same physics so both stay in parity. |
 | REQ-003 | Constraint diagram engine (acd-core) with Mattingly master equation | core | done | v0.1.0 Constraint diagram MVP | #3, #1 | Benny's requirements interview and roadmap, 2026-12-10/11 | Tier 1 constraint engine: ISA atmosphere, Mattingly lapse models (high/low bypass, turbojet, piston/turboprop), master-equation constraints (cruise, turn, climb, Ps, takeoff roll, landing, stall), parallel sweep and min-objective design point. |
 | REQ-004 | CLI (`acd`) for running projects and exporting results | cli | done | v0.1.0 Constraint diagram MVP | #4, #1 | Benny's requirements interview and roadmap, 2026-12-10/11 | `acd run project.toml` with JSON/CSV/HTML output, unit selection, and a non-zero exit code on infeasible designs. |
@@ -186,7 +187,7 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 | REQ-191 | Design-space views and a decision log | general | done | v0.8.0 | #191, #387 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Parallel coordinates and trade views over the design space, plus a decision log recording why each choice was made, exported with the report. |
 | REQ-200 | TiGL and TiXI: CPACS geometry kernel for exact STEP and IGES OML | integrations | done | v0.8.0 | #200, #441 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Use DLR's TiGL and TiXI with CPACS (#193) to produce exact STEP and IGES OMLs from a sized design. Licence believed Apache-2.0 (TiGL) and BSD (TiXI). Related: #122. |
 | REQ-201 | CadQuery and OpenCASCADE OML kernel | integrations | done | v0.8.0 | #201, #444 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Robust B-rep OML geometry through CadQuery/OpenCASCADE so STEP files open cleanly in any CAD tool. CadQuery believed Apache-2.0; OpenCASCADE is LGPL with an exception. Related: #122. |
-| REQ-202 | OpenFOAM RANS path as a second CFD tool | integrations | done | v0.8.0 | #202, #446, #476, #486, #509, #515, #526, #531, #533, #539, #570, #572, #577, #582, #587, #588 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Viscous RANS CFD through OpenFOAM, complementing SU2 Euler runs, feeding the same [aero_cfd] polar. GPL: run as a separate program. Related: #126. |
+| REQ-202 | OpenFOAM RANS path as a second CFD tool | integrations | done | v0.8.0 | #202, #446, #476, #486, #509, #515, #526, #531, #533, #539, #570, #572, #577, #582, #587, #588, #638 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Viscous RANS CFD through OpenFOAM, complementing SU2 Euler runs, feeding the same [aero_cfd] polar. GPL: run as a separate program. Related: #126. |
 | REQ-205 | QBlade or a BEMT library for blade design | integrations | done | v0.8.0 | #205, #474 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Feed blade-element design (#187) with QBlade (GPL, separate program) or a permissive BEMT library such as CCBlade (Apache-2.0, part of WISDEM). |
 | REQ-210 | Multi-mission design (ferry, strike, training in one aircraft) | general | done | v0.8.0 | #210, #311 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | Optimize one aircraft against several missions at once, with per-mission buildups and the driving mission highlighted. |
 | REQ-212 | Engine catalog with rubber-engine scaling | general | done | v0.8.0 | #212, #278 | Benny's queued asks 2026-12-12 9:43-9:51 PM PT | A catalog of real engines matched to required thrust or power, with rubber-engine scaling around them. Use only data with a redistributable source. |
@@ -208,6 +209,7 @@ Direction is from AVIDES: *provides* = AVIDES emits it, *accepts* = AVIDES reads
 
 Newest first. Every entry says why.
 
+- **2026-12-21** REQ-689: Added (complete, done, unscheduled). _Why:_ Found while adding benchmarks as start-screen examples (PR 685). python/tests/test_parity.py::test_optimum_matches_rust fails for benchmarks/mq9.toml (expected 1e-8 on w0, got 2.7e-3). So the Python engine and the Rust solver disagree on this project (a MALE UAS endurance case); examples/mq9.toml wa
 - **2026-12-19** REQ-616: Added (planned, P2, Industry readiness). _Why:_ Priority: third batch.
 - **2026-12-19** REQ-615: Added (planned, P2, Industry readiness). _Why:_ Priority: second batch.
 - **2026-12-19** REQ-614: Added (planned, P2, Industry readiness). _Why:_ Priority: first batch (with 1 and 2).
