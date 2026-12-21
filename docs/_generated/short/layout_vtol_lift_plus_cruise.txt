@@ -1,4 +1,4 @@
-VTOL lift + cruise (layout example)  (solved in 0.7 ms on 4 threads)
+VTOL lift + cruise (layout example)  (solved in 1.8 ms on 4 threads)
   objective      minimum takeoff weight = 11859.5 lb
   W/S            36.1 psf
   P/W (W/N)      20.747

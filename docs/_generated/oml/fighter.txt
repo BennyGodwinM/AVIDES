@@ -32,8 +32,8 @@ Balance
   Static margin (forward CG)              15.224  % MAC
 Fuel
   Required volume                          0.975  m3
-  Wing tank capacity                       0.326  m3
-  In fuselage                              0.649  m3
+  Wing tank capacity                       0.296  m3
+  In fuselage                              0.679  m3
 Gear
   Wheelbase                                4.996  m
   Track                                    1.478  m
@@ -57,5 +57,5 @@ Notes
   - Gear fix: lengthen the struts from 1.19 to 1.38 m (ground clearance).
   - Supersonic design (Mmax 1.20): leading-edge sweep 25 deg from 0.75 (90 deg - Mach angle 56 deg).
   - Section: NACA 0405 mean (root 0.057, tip 0.043), design section cl 0.29.
-  - Wing tank capacity 0.33 m3 from the builder's Wing (required 0.97 m3).
+  - Wing tank capacity 0.30 m3 from the builder's Wing (required 0.97 m3); the fuselage tank (0.65 m3) cannot take the remaining 0.68 m3.
   - Geometry comes from the configuration builder; the CG comes from its mass items, the gear is checked as placed (nose and main legs), the area-rule check still comes from the automatic layout.

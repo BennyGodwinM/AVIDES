@@ -1,4 +1,4 @@
-Tandem-wing fighter (layout example)  (solved in 0.9 ms on 4 threads)
+Tandem-wing fighter (layout example)  (solved in 2.0 ms on 4 threads)
   objective      minimum takeoff weight = 9766.4 lb
   W/S            71.9 psf
   T/W            0.909

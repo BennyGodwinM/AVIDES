@@ -160,6 +160,11 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Site policy file: read-only mode and handling-marking banner | {bdg-success}`available` |
 | Run manifest on every full solve (version, input hash, method, units) | {bdg-success}`available` |
 | Builder exports: AVL deck, SU2 and OpenFOAM lofted wing, airfoil library, editable body stations | {bdg-success}`available` |
+| Launch on a blank project; start screen lists real cited aircraft first, demos collapsed and labelled; every example file labelled (benchmark, illustrative layout or typical-value demo) | {bdg-success}`available` see [UI reference](../reference/ui.md) |
+| Builder additions: planform driver, canopy, engine inlets with checks, linear and circular patterns, tilt pivot rows, drag build-up inputs, structure masses from geometry (Raymer Table 15.2), smooth 3D shading and move gizmo | {bdg-success}`available` see [Configuration builder](../workflow/configuration-builder.md) |
+| Performance model fixes: ground effect in takeoff and landing rolls, wave term `cd_at_mach`, trim drag from the moment balance, minimum-power electric loiter, pack-level battery default 143 Wh/kg with end-of-life fraction | {bdg-success}`available` |
+| A project file cannot choose which external program runs | {bdg-success}`available` security hardening |
+| Four narrated explainer videos on the guide site | {bdg-success}`available` see [Videos](../tutorials/videos.md) |
 | Browser version (WebAssembly app with the native optimizer, reports, DOE, sync and version snapshots) | {bdg-info}`partial` OpenMDAO and external tools need the desktop app; see [Use it in a browser](../getting-started/browser.md) |
 | Auto-update from GitHub Releases (`acd update`, UI check at startup, update dialog with size, time estimate and what's new) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |

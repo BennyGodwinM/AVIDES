@@ -1,4 +1,4 @@
-Lightweight fighter (example)  (solved in 49.0 ms on 4 threads)
+Lightweight fighter (example)  (solved in 48.0 ms on 4 threads)
   objective      minimum takeoff weight = 9052.9 lb
   W/S            81.9 psf
   T/W            0.760

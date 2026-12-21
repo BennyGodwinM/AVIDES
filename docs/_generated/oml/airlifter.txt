@@ -32,8 +32,8 @@ Balance
   Static margin (forward CG)              78.979  % MAC
 Fuel
   Required volume                         13.509  m3
-  Wing tank capacity                       8.329  m3
-  In fuselage                              5.180  m3
+  Wing tank capacity                       7.598  m3
+  In fuselage                              5.911  m3
 Gear
   Wheelbase                               21.510  m
   Track                                    4.871  m
@@ -56,5 +56,5 @@ Notes
   - Overall: length 47.30 m, span 28.24 m, height 10.20 m.
   - Subsonic sweep 26.5 deg: smallest value that puts the Korn drag-divergence Mach (kappa 0.87, t/c 0.110, CL 0.67) at 0.74.
   - Section: NACA 6411 mean (root 0.127, tip 0.093), design section cl 0.84.
-  - Wing tank capacity 8.33 m3 from the builder's Wing (required 13.51 m3); the fuselage tank (3.93 m3) cannot take the remaining 5.18 m3.
+  - Wing tank capacity 7.60 m3 from the builder's Wing (required 13.51 m3); the fuselage tank (3.93 m3) cannot take the remaining 5.91 m3.
   - Geometry comes from the configuration builder; the CG comes from its mass items, the gear is checked as placed (nose and main legs), the area-rule check still comes from the automatic layout.

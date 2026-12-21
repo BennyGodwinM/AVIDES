@@ -26,7 +26,7 @@ Lightweight fighter (example): baseline takeoff mass = 9760 lb, inputs varied -1
  24  Stall 110 kt: stall speed                      110.0 kt       +0.2%      +0.0%    -0.012   -0.097
  25  Takeoff 1500 ft: rolling friction                0.0400       -0.1%      +0.1%    +0.006   +0.006
  26  takeoff CD0 increment                            0.0120       -0.0%      +0.0%    +0.001   +0.001
- 27  CLmax clean                                       1.600       +0.0%      +0.0%    -0.000   -0.000
+ 27  CLmax clean                                       1.600       +0.0%      -0.0%    -0.000   -0.000
  28  CLmax landing                                     2.400       +0.0%      +0.0%    +0.000   +0.000
  29  Landing 2500 ft: weight fraction beta             0.700       +0.0%      +0.0%    +0.000   +0.000
  30  Landing 2500 ft: braking friction                 0.400       +0.0%      +0.0%    +0.000   +0.000
