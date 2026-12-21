@@ -38,6 +38,65 @@ fn two() -> f64 {
     2.0
 }
 
+/// Group name of the mass items made from the geometry.
+pub const GEOMETRY_MASS_GROUP: &str = "Structure (Raymer Table 15.2)";
+
+/// Aircraft class of Raymer's Table 15.2 quick weights.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum WeightClass {
+    #[default]
+    Fighter,
+    TransportBomber,
+    GeneralAviation,
+}
+
+pub struct ClassWeights {
+    pub wing: f64,
+    pub horizontal_tail: f64,
+    pub vertical_tail: f64,
+    pub fuselage: f64,
+}
+
+impl WeightClass {
+    pub const ALL: [WeightClass; 3] = [
+        WeightClass::Fighter,
+        WeightClass::TransportBomber,
+        WeightClass::GeneralAviation,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            WeightClass::Fighter => "Fighter",
+            WeightClass::TransportBomber => "Transport or bomber",
+            WeightClass::GeneralAviation => "General aviation",
+        }
+    }
+    /// Raymer Table 15.2 in kg/m2 (the table's lb/ft2 values are 9, 4, 5.3 and 4.8 for fighters, 10, 5.5, 5.5
+    /// and 5 for transports and bombers, 2.5, 2, 2 and 1.4 for general aviation); wings and tails
+    /// per exposed planform area, the fuselage per wetted area.
+    pub fn kg_per_m2(self) -> ClassWeights {
+        match self {
+            WeightClass::Fighter => ClassWeights {
+                wing: 44.0,
+                horizontal_tail: 20.0,
+                vertical_tail: 26.0,
+                fuselage: 23.0,
+            },
+            WeightClass::TransportBomber => ClassWeights {
+                wing: 49.0,
+                horizontal_tail: 27.0,
+                vertical_tail: 27.0,
+                fuselage: 24.0,
+            },
+            WeightClass::GeneralAviation => ClassWeights {
+                wing: 12.0,
+                horizontal_tail: 10.0,
+                vertical_tail: 10.0,
+                fuselage: 7.0,
+            },
+        }
+    }
+}
+
 /// Which two of span, area and aspect ratio the user holds as the independent ones; the third is
 /// derived (and not editable) while the driver is on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -1516,6 +1575,68 @@ impl Configuration {
         }
     }
 
+    /// Structure mass items from the built geometry, Raymer's quick method (Table 15.2, "Approximate
+    /// Empty Weight Buildup"): wings and tails by exposed planform area, the fuselage by wetted
+    /// area, each placed at the table's location (40 % of the MAC for lifting surfaces, 45 % of the
+    /// length for a fuselage). Canards and rear wings use the wing value, winglets the vertical
+    /// tail value; nacelles, booms, pods, gear and rotors get no item (the table has no value
+    /// for them). The items are a snapshot of the geometry at the time of the call.
+    pub fn geometry_mass_items(&self, class: WeightClass) -> Vec<MassItem> {
+        let af = self.to_airframe();
+        let sum = Summary::of(&af);
+        let k = class.kg_per_m2();
+        let mut out = vec![];
+        for (s, info) in af.surfaces.iter().zip(sum.components.iter()) {
+            let per = match s.role {
+                SurfaceRole::Wing | SurfaceRole::Canard | SurfaceRole::RearWing => k.wing,
+                SurfaceRole::HorizontalTail | SurfaceRole::VTail => k.horizontal_tail,
+                SurfaceRole::VerticalTail | SurfaceRole::Winglet => k.vertical_tail,
+            };
+            let (mac, y_mac, xle) = s.mac();
+            let y = if s.symmetric {
+                0.0
+            } else {
+                s.root_le[1] + y_mac
+            };
+            out.push(MassItem {
+                name: format!("{} structure (Raymer)", s.name),
+                group: GEOMETRY_MASS_GROUP.into(),
+                mass: per * info.exposed_m2,
+                x: s.root_le[0] + xle + 0.4 * mac,
+                y,
+                z: s.root_le[2],
+            });
+        }
+        for (b, info) in af
+            .bodies
+            .iter()
+            .zip(sum.components.iter().skip(af.surfaces.len()))
+        {
+            if b.role != BodyRole::Fuselage {
+                continue;
+            }
+            let (x0, x1) = (b.x_start(), b.x_start() + b.length());
+            let zc = b.sections.iter().map(|q| q.zc).sum::<f64>() / b.sections.len().max(1) as f64;
+            out.push(MassItem {
+                name: format!("{} structure (Raymer)", b.name),
+                group: GEOMETRY_MASS_GROUP.into(),
+                mass: k.fuselage * info.wetted_m2,
+                x: x0 + 0.45 * (x1 - x0),
+                y: b.y,
+                z: zc,
+            });
+        }
+        out
+    }
+
+    /// Replace the items made by [`Self::geometry_mass_items`] (same group) by fresh ones from the
+    /// current geometry; other mass items are kept.
+    pub fn refresh_geometry_masses(&mut self, class: WeightClass) {
+        self.masses.retain(|m| m.group != GEOMETRY_MASS_GROUP);
+        let items = self.geometry_mass_items(class);
+        self.masses.extend(items);
+    }
+
     /// Analysis summary of the built airframe.
     pub fn summary(&self) -> Summary {
         Summary::of(&self.to_airframe())
@@ -2972,6 +3093,61 @@ pub fn starter() -> Configuration {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn geometry_masses_follow_raymers_table_and_replace_themselves() {
+        let mut cfg = starter();
+        let items = cfg.geometry_mass_items(WeightClass::GeneralAviation);
+        let sum = cfg.summary();
+        let wing = items
+            .iter()
+            .find(|m| m.name == "Wing structure (Raymer)")
+            .unwrap();
+        let wi = sum.components.iter().find(|c| c.name == "Wing").unwrap();
+        assert!((wing.mass - 12.0 * wi.exposed_m2).abs() < 1e-9);
+        let fus = items
+            .iter()
+            .find(|m| m.name == "Fuselage structure (Raymer)")
+            .unwrap();
+        let fi = sum
+            .components
+            .iter()
+            .find(|c| c.name == "Fuselage")
+            .unwrap();
+        assert!((fus.mass - 7.0 * fi.wetted_m2).abs() < 1e-9);
+        // The fuselage item sits at 45 % of the length, the wing's at 40 % of its MAC.
+        assert!((fus.x - 0.45 * 8.4).abs() < 1e-6, "{}", fus.x);
+        // Gear and nacelles get nothing; refreshing twice does not duplicate and keeps other items.
+        assert!(!items
+            .iter()
+            .any(|m| m.name.contains("Nacelle") || m.name.contains("gear")));
+        cfg.masses.push(MassItem {
+            name: "Payload".into(),
+            group: "Other".into(),
+            mass: 50.0,
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        });
+        cfg.refresh_geometry_masses(WeightClass::Fighter);
+        cfg.refresh_geometry_masses(WeightClass::Fighter);
+        assert_eq!(
+            cfg.masses
+                .iter()
+                .filter(|m| m.group == GEOMETRY_MASS_GROUP)
+                .count(),
+            items.len()
+        );
+        assert!(cfg.masses.iter().any(|m| m.name == "Payload"));
+        assert!(
+            cfg.masses
+                .iter()
+                .find(|m| m.name == "Wing structure (Raymer)")
+                .unwrap()
+                .mass
+                > wing.mass
+        );
+    }
 
     #[test]
     fn planform_driver_holds_the_two_independent_numbers() {

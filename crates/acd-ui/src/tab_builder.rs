@@ -434,12 +434,35 @@ fn masses_card(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> bool {
                     changed = true;
                 }
             }
+            let cid = egui::Id::new("builder-weight-class");
+            let mut class: config::WeightClass = ui.data_mut(|d| d.get_temp(cid)).unwrap_or_default();
+            egui::ComboBox::from_id_salt(cid)
+                .selected_text(class.label())
+                .show_ui(ui, |ui| {
+                    for c in config::WeightClass::ALL {
+                        ui.selectable_value(&mut class, c, c.label());
+                    }
+                });
+            ui.data_mut(|d| d.insert_temp(cid, class));
+            if ui
+                .button("Structure from geometry")
+                .on_hover_text("Adds or refreshes wing, tail and fuselage structure items from the built areas with Raymer's Table 15.2 quick weights (a snapshot: press again after changing the geometry)")
+                .clicked()
+            {
+                cfg.refresh_geometry_masses(class);
+                changed = true;
+            }
             if !cfg.masses.is_empty() && ui.button("Remove all").clicked() {
                 cfg.masses.clear();
                 changed = true;
             }
             help::tip(ui, "builder.masses");
         });
+        ui.label(
+            RichText::new("Structure from geometry adds its own items: remove the automatic layout's structure items first so the weight is not counted twice.")
+                .small()
+                .color(p.dim),
+        );
         ui.label(
             RichText::new("Fuel volume comes from your wing, the gear is checked as placed in the Components list, and the allowed CG range keeps the automatic layout's width.")
                 .small()
