@@ -26,6 +26,28 @@ pub struct AeroCfd {
     pub surrogate: Option<Surrogate>,
 }
 
+impl AeroCfd {
+    /// Notes for the result: the CFD polar replaces `[aero]` and `[aero_buildup]`, and absolute CD0
+    /// from the CFD tools is not validated (PH-VAL-01). The NACA 0012 check at M 0.15, Re 6e6 gives
+    /// CD 0.00809 (NASA Turbulence Modeling Resource, SST); the OpenFOAM tool missed it by 11 % or
+    /// more (docs/external-tools/index.md), and an Euler run has no skin friction at all.
+    pub fn notes(&self) -> Vec<String> {
+        let src = if self.source.trim().is_empty() {
+            "no source recorded".to_string()
+        } else {
+            format!("source: {}", self.source.trim())
+        };
+        let mut v = vec![format!(
+            "The drag polar comes from a CFD run ({src}) and replaces [aero] and [aero_buildup]. Absolute CD0 from the CFD tools is not validated (the OpenFOAM tool misses the NASA NACA 0012 CD of 0.00809 by 11 % or more); use it to compare designs, not as an absolute drag level."
+        )];
+        let low = self.source.to_lowercase();
+        if low.contains("euler") && !low.contains("friction") {
+            v.push("This polar looks like an Euler run without a skin-friction add-on, so its CD0 leaves out friction drag and is too low.".to_string());
+        }
+        v
+    }
+}
+
 /// Quadratic response surface in normalised coordinates `u = 2 (x - lo) / (hi - lo) - 1`.
 /// Terms, in order: 1, u1..un, u1^2..un^2, then the cross terms u_i u_j (i < j).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -221,6 +243,22 @@ impl AeroCfd {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn cfd_polar_gets_a_validation_note_and_euler_gets_a_second_one() {
+        let mut c = super::AeroCfd {
+            cd0: 0.02,
+            k1: 0.05,
+            cl_alpha_per_deg: None,
+            source: "SU2 Euler, 3 angles".into(),
+            surrogate: None,
+        };
+        let n = c.notes();
+        assert_eq!(n.len(), 2);
+        assert!(n[0].contains("SU2 Euler") && n[0].contains("not validated"));
+        c.source = "SU2 RANS + friction".into();
+        assert_eq!(c.notes().len(), 1);
+    }
+
     use super::*;
     #[test]
     fn rejects_nonsense() {

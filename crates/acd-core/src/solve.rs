@@ -474,6 +474,9 @@ fn solve_core(p: &Project, method: Method) -> Solution {
     });
 
     let mut notes = Vec::new();
+    if let Some(c) = &p.aero_cfd {
+        notes.extend(c.notes());
+    }
     if let Some(b) = &p.aero_buildup {
         notes.extend(crate::aero_buildup::oswald_note(
             b.aspect_ratio,
