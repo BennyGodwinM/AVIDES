@@ -204,9 +204,31 @@ mod http {
         let status = status.to_string();
         std::thread::spawn(move || {
             let (mut c, _) = l.accept().unwrap();
-            let mut buf = vec![0u8; 65536];
-            let n = c.read(&mut buf).unwrap();
-            let req = String::from_utf8_lossy(&buf[..n]).to_lowercase();
+            // Read the whole request (headers, then Content-Length bytes of
+            // body). A single read can return only part of it, and closing
+            // with unread bytes makes the OS reset the connection, which the
+            // client then sees as a transport error instead of the reply.
+            let mut buf: Vec<u8> = Vec::new();
+            let mut chunk = [0u8; 8192];
+            loop {
+                let n = c.read(&mut chunk).unwrap();
+                if n == 0 {
+                    break;
+                }
+                buf.extend_from_slice(&chunk[..n]);
+                let text = String::from_utf8_lossy(&buf).to_lowercase();
+                if let Some(h) = text.find("\r\n\r\n") {
+                    let len = text[..h]
+                        .lines()
+                        .find_map(|l| l.strip_prefix("content-length:"))
+                        .and_then(|v| v.trim().parse::<usize>().ok())
+                        .unwrap_or(0);
+                    if buf.len() >= h + 4 + len {
+                        break;
+                    }
+                }
+            }
+            let req = String::from_utf8_lossy(&buf).to_lowercase();
             // The key and version go in headers, never in the URL or body.
             assert!(req.contains("x-api-key: sk-ant-test"));
             assert!(req.contains("anthropic-version: 2023-06-01"));
