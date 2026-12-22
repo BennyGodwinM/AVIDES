@@ -379,6 +379,14 @@ Infrared signature first look, report only (CLI, HTML report, JSON, `ir_signatur
 | `max_detection_range_km` | Optional goal: warn when a band is detected from farther |
 | `[[ir_signature.band]]` | `name`, `lambda_min_um`, `lambda_max_um`, `nei_w_m2`, `snr`, `extinction_per_km` for each band, e.g. 3 to 5 and 8 to 12 um |
 
+## `[marking]` (optional)
+
+Text printed on every exported report. `banner` (for example a classification or handling marking), `distribution`
+(distribution statement) and `export_control` (export-control notice) are all optional. The filled ones are joined with
+` | ` at the top and bottom of PDF pages, in the header of Excel sheets, on the HTML and LaTeX reports and as `#`
+comment lines at the top of CSV files. AVIDES does not classify anything; it prints what you type. In the app the three
+fields are in the Project card of the Editor.
+
 ## `[[decision]]` (optional, repeatable)
 
 Decision log, report only (`acd decisions`, CLI run output, HTML report, JSON, `decisions.csv`). Needs no sized design point. See [Decision log and design space](../workflow/decisions.md) and `examples/decisions_light.toml`.

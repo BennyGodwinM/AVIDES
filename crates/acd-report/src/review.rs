@@ -1340,6 +1340,7 @@ fn to_pdf(d: &Pkg, r: &ReportInput, kind: ReviewKind) -> Vec<u8> {
     }
     let name = r.solution.name.clone();
     pdf::footer(&mut b.doc, &name);
+    crate::stamp::Stamp::of(r).pdf(&mut b.doc);
     b.doc.finish()
 }
 
@@ -1478,17 +1479,30 @@ pub fn write_review(
         out.push(p);
         Ok(())
     };
-    put("review.md", to_markdown(&pkg).as_bytes())?;
-    put("review.html", to_html(&pkg, r).as_bytes())?;
+    let mark = crate::stamp::Stamp::of(r);
+    let md = match &mark.banner {
+        Some(b) => format!(
+            "**{b}**\n\n{}\n**{b}**\n\n{}\n",
+            to_markdown(&pkg),
+            mark.run
+        ),
+        None => format!("{}\n{}\n", to_markdown(&pkg), mark.run),
+    };
+    put("review.md", md.as_bytes())?;
+    put("review.html", mark.html(&to_html(&pkg, r)).as_bytes())?;
     put("review.pdf", &to_pdf(&pkg, r, o.kind))?;
     put(
         "constraint_diagram.svg",
         acd_core::report::diagram_svg(r.project, r.solution, r.units).as_bytes(),
     )?;
     if !a.traces.is_empty() {
-        put("requirements_trace.csv", trace_csv(&a).as_bytes())?;
+        put(
+            "requirements_trace.csv",
+            mark.csv(&trace_csv(&a)).as_bytes(),
+        )?;
     }
     put("design_buildup.pdf", &crate::buildup_pdf(r))?;
+    put("run_info.json", crate::stamp::sidecar(r)?.as_bytes())?;
     Ok(out)
 }
 

@@ -14,6 +14,7 @@ pub mod full;
 mod pdf;
 mod pdfw;
 mod review;
+pub mod stamp;
 mod view;
 mod xlsx;
 
@@ -103,7 +104,12 @@ pub fn xlsx(r: &ReportInput) -> Result<Vec<u8>, ReportError> {
 
 /// Self-contained HTML report (wraps `acd_core::report::html`).
 pub fn html(r: &ReportInput) -> String {
-    acd_core::report::html_with(r.project, r.solution, r.units, r.design_space)
+    stamp::Stamp::of(r).html(&acd_core::report::html_with(
+        r.project,
+        r.solution,
+        r.units,
+        r.design_space,
+    ))
 }
 
 pub fn json(r: &ReportInput) -> Result<String, ReportError> {
@@ -1004,9 +1010,13 @@ pub fn write_all(
 ) -> Result<Vec<PathBuf>, ReportError> {
     std::fs::create_dir_all(dir)?;
     let mut written = Vec::new();
+    let mark = stamp::Stamp::of(r);
     let mut put = |name: &str, bytes: &[u8]| -> Result<(), ReportError> {
         let p = dir.join(name);
-        std::fs::write(&p, bytes)?;
+        match std::str::from_utf8(bytes) {
+            Ok(text) if name.ends_with(".csv") => std::fs::write(&p, mark.csv(text))?,
+            _ => std::fs::write(&p, bytes)?,
+        }
         written.push(p);
         Ok(())
     };
@@ -1091,5 +1101,6 @@ pub fn write_all(
             }
         }
     }
+    put("run_info.json", stamp::sidecar(r)?.as_bytes())?;
     Ok(written)
 }
