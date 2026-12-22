@@ -449,7 +449,21 @@ fn search_margin(
 pub fn design(inp: &OmlInputs) -> Design {
     let d = design_auto(inp);
     match &inp.configuration {
-        Some(c) => crate::config::apply(d, c),
+        Some(c) => {
+            let mut d = crate::config::apply(d, c);
+            let o = &inp.overrides;
+            if inp.layout != LayoutKind::Conventional
+                || o.wing_position.is_some()
+                || o.tail.is_some()
+                || o.engine_mount.is_some()
+            {
+                d.report.notes.push(
+                    "The drawing and exports follow the [configuration] components, which may not show the chosen arrangement, wing position, tail or engine mount. Remove [configuration] to draw the automatic layout for those choices."
+                        .into(),
+                );
+            }
+            d
+        }
         None => d,
     }
 }
