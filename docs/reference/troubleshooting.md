@@ -24,6 +24,10 @@
 `constraint '...' has an unreasonable beta`
 : `beta` must be above 0 and at most 1.2.
 
+`constraint '...': distance must be positive` (or another input name)
+: The value cannot happen physically: a negative or zero distance, speed, Mach number or load
+  factor, or `nan`/`inf`. Correct the named input. Altitudes must lie between -5 and 86 km.
+
 `No feasible design point found.`
 : See [When no design exists](../workflow/reading-results.md).
 
