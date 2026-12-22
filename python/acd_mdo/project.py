@@ -295,7 +295,15 @@ def normalise_weight_model(raw) -> dict:
             raise ProjectError(f"weight_model.class must be one of {sorted(FITTED_CLASSES)}")
         a, c = FITTED_CLASSES[raw["class"]]
         # Same closure form as Raymer's table, with no composite or sweep factor.
-        return {"kind": "raymer", "class": raw["class"], "a": a, "c": c, "composite": False, "variable_sweep": False, **{k: _opt_num(w, raw, k) for k in _ADJUST}}
+        return {
+            "kind": "raymer",
+            "class": raw["class"],
+            "a": a,
+            "c": c,
+            "composite": False,
+            "variable_sweep": False,
+            **{k: _opt_num(w, raw, k) for k in _ADJUST},
+        }
     if kind in ("roskam", "roskam_custom"):
         if kind == "roskam":
             _strict(w, raw, {"kind", "class", *_ADJUST})
