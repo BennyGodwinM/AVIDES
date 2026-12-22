@@ -2,6 +2,7 @@
 
 use acd_core::units::UnitSystem;
 use acd_core::Project;
+use acd_versions::baseline;
 use acd_versions::result::{format_delta, format_metric};
 use acd_versions::store::{split_ref, Snapshot, Store};
 use acd_versions::{attribute, compare, markdown, summarize, Comparison, ResultSummary};
@@ -43,6 +44,30 @@ enum SnapCmd {
         /// Also tag the snapshot (a tag names one snapshot, like a git tag).
         #[arg(long)]
         tag: Option<String>,
+    },
+    /// Save the project file as a baseline: a snapshot that cannot be changed or deleted.
+    Baseline {
+        project: PathBuf,
+        #[arg(long)]
+        name: String,
+        /// Review gate, for example SRR, SFR, PDR or CDR.
+        #[arg(long)]
+        gate: String,
+        #[arg(long, default_value = "")]
+        note: String,
+    },
+    /// Check the hash of every baseline; exits non-zero when one was changed.
+    Verify { project: PathBuf },
+    /// Difference report between two baselines (Markdown): inputs, results and requirement status.
+    Report {
+        project: PathBuf,
+        a: String,
+        b: String,
+        /// Write to this file instead of the terminal.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long, value_enum)]
+        units: Option<Units>,
     },
     /// List the snapshots, newest first, with their lineage and headline result.
     List {
@@ -159,6 +184,72 @@ pub fn run_snapshot(a: SnapshotArgs) -> Result<(), String> {
             );
             Ok(())
         }
+        SnapCmd::Baseline {
+            project,
+            name,
+            gate,
+            note,
+        } => {
+            let (text, _) = read_project(&project)?;
+            let s = Store::for_project(&project)
+                .baseline(&text, &name, &gate, &note)
+                .map_err(err)?;
+            let b = s.baseline.as_ref().expect("just made");
+            println!(
+                "baseline {} \"{}\" ({}) locked, sha256 {}",
+                s.id, s.name, b.gate, b.sha256
+            );
+            Ok(())
+        }
+        SnapCmd::Verify { project } => {
+            let st = Store::for_project(&project);
+            let all = st.list().map_err(err)?;
+            let base = st.baselines().map_err(err)?;
+            if base.is_empty() {
+                println!("no baselines");
+            }
+            let mut bad = 0;
+            for s in &base {
+                match baseline::verify(s, &all) {
+                    Ok(()) => println!("{} \"{}\": verified", s.id, s.name),
+                    Err(e) => {
+                        bad += 1;
+                        println!("{} \"{}\": FAILED, {e}", s.id, s.name);
+                    }
+                }
+            }
+            if bad == 0 {
+                Ok(())
+            } else {
+                Err(format!("{bad} baseline(s) failed the check"))
+            }
+        }
+        SnapCmd::Report {
+            project,
+            a,
+            b,
+            out,
+            units,
+        } => {
+            let st = Store::for_project(&project);
+            let all = st.list().map_err(err)?;
+            let (a, b) = (st.get(&a).map_err(err)?, st.get(&b).map_err(err)?);
+            for s in [&a, &b] {
+                if s.baseline.is_none() {
+                    return Err(format!("'{}' is not a baseline", s.name));
+                }
+            }
+            let u = sys(units, b.project().map_err(err)?.units);
+            let text = baseline::report(&a, &b, &all, u).map_err(err)?;
+            match out {
+                Some(f) => {
+                    fs::write(&f, text).map_err(|e| format!("{}: {e}", f.display()))?;
+                    println!("wrote {}", f.display());
+                }
+                None => print!("{text}"),
+            }
+            Ok(())
+        }
         SnapCmd::List { project, json } => {
             let st = Store::for_project(&project);
             let all = st.list().map_err(err)?;
@@ -182,8 +273,12 @@ pub fn run_snapshot(a: SnapshotArgs) -> Result<(), String> {
                     .iter()
                     .flat_map(|c| [*c, ' '])
                     .collect();
+                let locked = s
+                    .baseline
+                    .as_ref()
+                    .map_or(String::new(), |b| format!("  [baseline {}]", b.gate));
                 println!(
-                    "{graph}{} {:<22} {}{}{}  {}{}",
+                    "{graph}{} {:<22} {}{}{}{locked}  {}{}",
                     s.id,
                     s.name,
                     when(s),

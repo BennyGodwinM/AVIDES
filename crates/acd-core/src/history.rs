@@ -60,6 +60,9 @@ pub struct EmbeddedSnapshot {
     pub toml: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub summary: Option<toml::Value>,
+    /// Present when the version is a locked baseline.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub baseline: Option<toml::Value>,
 }
 
 /// Drop the oldest entries beyond [`MAX_ENTRIES`].

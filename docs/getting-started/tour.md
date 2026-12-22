@@ -21,7 +21,7 @@ Three things are always available:
 
 * **The menu button** (top left) shows or hides the sidebar, which gives the plots the whole window.
 * **? Guide** (top right) opens the searchable in-app guide: every equation, symbol and pitfall,
-  with a **Quick tour** of five steps. Small **?** marks next to controls open the matching topic.
+  with an optional **Quick tour** of five steps. Small **?** marks next to controls open the matching topic.
   See [In-app help](#in-app-help) below.
 * **The moon icon** switches between the dark and the light theme and remembers your choice.
 
@@ -87,6 +87,9 @@ thrust, cruise L/D, spare margin), each with its change since the last edit, a s
 constraint diagram and of the weight buildup, and the constraint margins. The headline names the
 **driving constraint**, the one that sets the design point, and a **spare margin** says how much the
 next constraint has to spare. Click a card's *open* link to jump to its tab.
+
+Most tabs below are listed only with the **Advanced** switch at the right of the step bar on; see
+[the step bar](../reference/ui.md#the-design-pipeline).
 
 (tab-mission)=
 ## Tab: Mission
@@ -306,9 +309,10 @@ The **Guide** window open on the takeoff roll constraint: equation, symbols, eff
 The in-app guide is a searchable, linked reference of short topics: for each input or constraint,
 the equation, what each symbol means, how it changes the design, and where it goes wrong. Every
 topic also links to the matching page of this manual (the `help-*` anchors in the
-[parameter glossary](../reference/parameters.md) and the [help map](../reference/help-map.md)). The first
-time you start the app (desktop or browser) a **Quick tour** walks through five steps. It appears once:
-*Skip*, *Done* or *Don't show again* all dismiss it for good, and you can reopen it from the Guide window.
+[parameter glossary](../reference/parameters.md) and the [help map](../reference/help-map.md)). A short
+**Quick tour** of the window can be started from the Guide window or the start screen; *Skip*, *Done* or
+*Don't show again* close it. To learn the workflow itself, take the **Design a four-seat light aircraft**
+tutorial from the start screen.
 
 :::{figure} /_static/screenshots/ui-overview-light.png
 :alt: The Overview tab in the light theme

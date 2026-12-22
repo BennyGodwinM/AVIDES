@@ -219,6 +219,17 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "project.targets",
+        title: "Requirement targets",
+        summary: "Limits your design is judged against: takeoff mass, empty mass, cruise range and cost per aircraft.",
+        effect: "The Baseline history view and the baseline difference report show each measure with its margin to the target. Sizing and the optimizer do not read them.",
+        pitfalls: "A baseline keeps the targets it was saved with, so changing one here does not rewrite history.",
+        source: "No book source: these are your requirements. The cost estimate is Raymer's DAPCA IV.",
+        related: &[],
+        doc: "workflow/versions.md",
+        ..E
+    },
+    Topic {
         key: "buildup.reading",
         title: "Reading the weight buildup",
         summary: "A breakdown of takeoff mass into payload, fuel, wing, engine, fixed structure and lift system at the chosen design point.",
@@ -2156,6 +2167,39 @@ pub const TOPICS: &[Topic] = &[
         source: "docs/getting-started/tour.md.",
         related: &["guide.workflow"],
         doc: "getting-started/tour.md",
+        ..E
+    },
+    Topic {
+        key: "constraint.compliance",
+        title: "Reading the compliance matrix",
+        summary: "Every requirement at the solved design point: what it asks, what the design gives, the margin and a status.",
+        effect: "Open Requirement sets and its Compliance view. A row marked Sizing (active) pins the design point; a row marked FAIL is not met. Filter with the chips, tick Tightest margin first to sort, and click a requirement to jump to its number in the Editor.",
+        pitfalls: "",
+        source: "docs/requirements-library.md.",
+        related: &["guide.workflow"],
+        doc: "requirements-library.md",
+        ..E
+    },
+    Topic {
+        key: "overview.explain",
+        title: "Explain this design",
+        summary: "What each requirement costs in weight, and what would move the design point.",
+        effect: "On the Diagram tab open Explain this design. Each card shows ACTIVE or the slack, and the weight cost of one percent tighter, found by re-sizing the design. Below them are the limit that pins wing loading and the changes that would save the most weight.",
+        pitfalls: "",
+        source: "docs/workflow/assistant.md.",
+        related: &["guide.workflow"],
+        doc: "workflow/assistant.md",
+        ..E
+    },
+    Topic {
+        key: "method.compare",
+        title: "Comparing textbook methods",
+        summary: "Draw several textbooks on one diagram to see where they disagree.",
+        effect: "With Advanced on, pick the main method in the sidebar and tick others under Overlay methods on the diagram. A wide gap on one requirement is where the books model it differently. Switch the main method and read the Overview to see the design point under each.",
+        pitfalls: "",
+        source: "docs/theory/methods.md.",
+        related: &["guide.workflow"],
+        doc: "theory/methods.md",
         ..E
     },
     Topic {

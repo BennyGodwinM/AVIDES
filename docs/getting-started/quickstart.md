@@ -57,7 +57,7 @@ The first screen of `report.html`: constraint diagram, design point and weight b
 ## 3. Open the desktop app
 
 Double-click `acd-ui.exe`, or run it from a terminal. It opens on the same fighter project, on the Overview tab, with
-everything already solved (a short **Quick tour** appears the first time). Open the **Diagram** tab and drag the **CLmax takeoff** slider: the takeoff curve moves, the
+everything already solved (the start screen offers the **Design a four-seat light aircraft** tutorial). Open the **Diagram** tab and drag the **CLmax takeoff** slider: the takeoff curve moves, the
 design point slides, and the buildup updates in a few milliseconds because every re-solve runs
 on a background thread.
 

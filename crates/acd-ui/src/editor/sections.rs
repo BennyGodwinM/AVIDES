@@ -116,7 +116,7 @@ fn pick<T: PartialEq + Copy>(
 
 // ---------------------------------------------------------------- project
 
-pub fn project_card(ui: &mut Ui, p: &mut Project) -> bool {
+pub fn project_card(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     let mut ch = false;
     card(ui, "sec_project", "Project", &p.name.clone(), true, |ui| {
         grid(ui, "g_project", |ui| {
@@ -155,9 +155,66 @@ pub fn project_card(ui: &mut Ui, p: &mut Project) -> bool {
             });
         });
         ui.add(egui::Label::new(RichText::new(p.method.citation()).weak().small()).wrap());
+        ch |= target_rows(ui, cx, p);
         ch |= marking_rows(ui, p);
         ch
     });
+    ch
+}
+
+/// The `[targets]` the tracked measures are judged against; the table is dropped when none is set.
+fn target_rows(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
+    let mut t = p.targets.clone().unwrap_or_default();
+    let mut max_w0 = t.max_takeoff_mass.map(|x| x.0);
+    let mut max_empty = t.max_empty_mass.map(|x| x.0);
+    let mut min_range = t.min_range.map(|x| x.0);
+    let mut max_cost = t.max_unit_cost;
+    let mass = spec(U::Dim(Dim::Mass), Rule::Pos);
+    let mut ch = false;
+    ui.add_space(6.0);
+    grid(ui, "g_targets", |ui| {
+        for (label, path, v, default, s) in [
+            (
+                "Max takeoff mass",
+                "/targets/max_takeoff_mass",
+                &mut max_w0,
+                10_000.0,
+                mass,
+            ),
+            (
+                "Max empty mass",
+                "/targets/max_empty_mass",
+                &mut max_empty,
+                5_000.0,
+                mass,
+            ),
+            (
+                "Min cruise range",
+                "/targets/min_range",
+                &mut min_range,
+                1_000_000.0,
+                spec(U::Range, Rule::Pos),
+            ),
+            (
+                "Max cost per aircraft",
+                "/targets/max_unit_cost",
+                &mut max_cost,
+                10_000_000.0,
+                spec(U::Label("USD"), Rule::Pos),
+            ),
+        ] {
+            ch |= row(ui, label, "project.targets", |ui| {
+                opt_num_note(ui, cx, path, v, default, s, Some("no target"))
+            });
+        }
+    });
+    if ch {
+        t.max_takeoff_mass = max_w0.map(acd_core::units::Qty);
+        t.max_empty_mass = max_empty.map(acd_core::units::Qty);
+        t.min_range = min_range.map(acd_core::units::Qty);
+        t.max_unit_cost = max_cost;
+        p.targets = (t != Default::default()).then_some(t);
+    }
     ch
 }
 

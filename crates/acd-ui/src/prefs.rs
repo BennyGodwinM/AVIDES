@@ -32,6 +32,8 @@ pub struct Prefs {
     pub next_bar: bool,
     /// Show the old flat tab bar instead of the stage rail (expert mode).
     pub flat_tabs: bool,
+    /// The Advanced switch: show every tool, not only what the six steps need.
+    pub advanced: bool,
     /// Name recorded in the edit history.
     pub author: String,
 }
@@ -48,6 +50,7 @@ impl Default for Prefs {
             autosave_mins: 5,
             next_bar: true,
             flat_tabs: false,
+            advanced: false,
             author: default_author(),
         }
     }
@@ -93,6 +96,7 @@ pub fn parse(text: &str) -> Prefs {
             "author" if !v.is_empty() => p.author = v.to_string(),
             "next_bar" => p.next_bar = v != "false",
             "flat_tabs" => p.flat_tabs = v == "true",
+            "advanced" => p.advanced = v == "true",
             "thousands" => p.thousands = v != "false",
             "autosave" => p.autosave = v == "true",
             "autosave_mins" => {
@@ -112,8 +116,8 @@ pub fn render(p: &Prefs) -> String {
         Decimals::Fixed(n) => n.to_string(),
     };
     format!(
-        "show_start={}\ndefault_si={}\ndefault_class={}\ndecimals={}\nthousands={}\nautosave={}\nautosave_mins={}\nnext_bar={}\nflat_tabs={}\nauthor={}\n",
-        p.show_start, p.default_si, p.default_class, dec, p.thousands, p.autosave, p.autosave_mins, p.next_bar, p.flat_tabs, p.author.replace('\n', " ")
+        "show_start={}\ndefault_si={}\ndefault_class={}\ndecimals={}\nthousands={}\nautosave={}\nautosave_mins={}\nnext_bar={}\nflat_tabs={}\nadvanced={}\nauthor={}\n",
+        p.show_start, p.default_si, p.default_class, dec, p.thousands, p.autosave, p.autosave_mins, p.next_bar, p.flat_tabs, p.advanced, p.author.replace('\n', " ")
     )
 }
 
@@ -157,6 +161,7 @@ mod tests {
             autosave_mins: 10,
             next_bar: false,
             flat_tabs: true,
+            advanced: true,
             author: "Ann Lee".into(),
         };
         assert_eq!(parse(&render(&p)), p);

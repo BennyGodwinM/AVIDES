@@ -101,6 +101,7 @@ pub struct State {
     dir: String,
     rx: Option<mpsc::Receiver<Outcome>>,
     outcome: Option<Outcome>,
+    baselines: crate::report_baselines::State,
     /// A report of this project was written or downloaded.
     saved: bool,
 }
@@ -114,6 +115,7 @@ impl Default for State {
                 dir: d.join("Reports").display().to_string(),
                 rx: None,
                 outcome: None,
+                baselines: Default::default(),
                 saved: false,
             };
         }
@@ -126,6 +128,7 @@ impl Default for State {
             dir: base.join("acd-reports").display().to_string(),
             rx: None,
             outcome: None,
+            baselines: Default::default(),
             saved: false,
         }
     }
@@ -279,6 +282,8 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     #[cfg(target_arch = "wasm32")]
     {
         web_downloads(state, ui, ctx, sol);
+        ui.add_space(10.0);
+        crate::report_baselines::card(&mut state.baselines, ui, ctx, "");
         return;
     }
     #[allow(unreachable_code)]
@@ -286,8 +291,34 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     let u = ctx.units;
     let pareto = tab_pareto::last_result();
 
+    egui::ScrollArea::vertical()
+        .auto_shrink(false)
+        .show(ui, |ui| {
     ui.columns(2, |cols| {
         let ui = &mut cols[0];
+        // The result of the last write goes first, so it is seen without scrolling.
+        match &state.outcome {
+            Some(Ok(files)) => {
+                ui.add_space(6.0);
+                ui.colored_label(
+                    Color32::from_rgb(89, 161, 79),
+                    format!("Wrote {} files:", files.len()),
+                );
+                for f in files {
+                    ui.monospace(f.display().to_string());
+                }
+                if crate::touch::forced() {
+                    ui.weak("Find the files in the Files app under On My iPad > Aircraft Designer > Reports.");
+                } else if ui.button("Open folder").clicked() {
+                    open_folder(Path::new(state.dir.trim()));
+                }
+            }
+            Some(Err(e)) => {
+                ui.add_space(6.0);
+                ui.colored_label(Color32::from_rgb(225, 87, 89), format!("Error: {e}"));
+            }
+            None => {}
+        }
         crate::theme::card(ui, "Full design report", |ui| {
             ui.label("The complete NASA-style conceptual design report: requirements, sizing, aero, propulsion, weights, stability, performance, cost, trades, risks and references (HTML, PDF, LaTeX and Excel data).");
             ui.add_space(4.0);
@@ -308,6 +339,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                 });
             }
         });
+        if crate::advanced::on() {
         ui.add_space(10.0);
         crate::theme::card(ui, "Other formats", |ui| {
         ui.checkbox(&mut state.sel.pdf_summary, "PDF summary (one page)");
@@ -319,6 +351,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         ui.checkbox(&mut state.sel.full, "Full engineering design report (HTML, PDF, LaTeX, Excel data)")
             .on_hover_text("NASA-style conceptual design report: requirements, mission, constraint derivations, sizing, aero, propulsion, weights, stability, performance, loads, geometry, cost, MDO, trades, risk, references and appendices.");
         });
+        }
         ui.add_space(10.0);
         crate::theme::card(ui, "Output", |ui| {
         ui.horizontal(|ui| {
@@ -343,6 +376,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         };
         ui.add_space(6.0);
         ui.horizontal(|ui| {
+            if crate::advanced::on() {
             let ok = state.sel.any() && !state.dir.trim().is_empty() && !busy;
             if ui
                 .add_enabled(ok, egui::Button::new(RichText::new("Write reports").strong()))
@@ -381,34 +415,16 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                         });
                 }
             }
+            }
             if busy {
                 ui.spinner();
                 ui.label("writing…");
             }
         });
-        match &state.outcome {
-            Some(Ok(files)) => {
-                ui.add_space(6.0);
-                ui.colored_label(
-                    Color32::from_rgb(89, 161, 79),
-                    format!("Wrote {} files:", files.len()),
-                );
-                for f in files {
-                    ui.monospace(f.display().to_string());
-                }
-                if crate::touch::forced() {
-                    ui.weak("Find the files in the Files app under On My iPad > Aircraft Designer > Reports.");
-                } else if ui.button("Open folder").clicked() {
-                    open_folder(Path::new(state.dir.trim()));
-                }
-            }
-            Some(Err(e)) => {
-                ui.add_space(6.0);
-                ui.colored_label(Color32::from_rgb(225, 87, 89), format!("Error: {e}"));
-            }
-            None => {}
-        }
         });
+
+        ui.add_space(10.0);
+        crate::report_baselines::card(&mut state.baselines, ui, ctx, &state.dir);
 
         crate::touch::companion_note(ui);
 
@@ -469,6 +485,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         }
         });
     });
+        });
 }
 
 #[cfg(test)]
@@ -541,53 +558,55 @@ fn web_downloads(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, sol: &acd_core
     ui.label(RichText::new("Download a report").strong());
     ui.label("Reports are built in your browser and saved through its download dialog.");
     ui.add_space(6.0);
-    ui.horizontal_wrapped(|ui| {
-        if ui.button("PDF summary").clicked() {
-            download(
-                &format!("{stem}_summary.pdf"),
-                acd_report::summary_pdf(&input),
-            );
-        }
-        if ui.button("PDF full buildup").clicked() {
-            download(
-                &format!("{stem}_buildup.pdf"),
-                acd_report::buildup_pdf(&input),
-            );
-        }
-        if ui.button("Excel workbook").clicked() {
-            match acd_report::xlsx(&input) {
-                Ok(b) => download(&format!("{stem}.xlsx"), b),
-                Err(e) => state.outcome = Some(Err(e.to_string())),
+    if crate::advanced::on() {
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("PDF summary").clicked() {
+                download(
+                    &format!("{stem}_summary.pdf"),
+                    acd_report::summary_pdf(&input),
+                );
             }
-        }
-        if ui.button("HTML").clicked() {
-            download(
-                &format!("{stem}.html"),
-                acd_report::html(&input).into_bytes(),
-            );
-        }
-        if ui.button("JSON").clicked() {
-            match acd_report::json(&input) {
-                Ok(t) => download(&format!("{stem}.json"), t.into_bytes()),
-                Err(e) => state.outcome = Some(Err(e.to_string())),
+            if ui.button("PDF full buildup").clicked() {
+                download(
+                    &format!("{stem}_buildup.pdf"),
+                    acd_report::buildup_pdf(&input),
+                );
             }
-        }
-        if ui.button("CSV (curve)").clicked() {
-            download(
-                &format!("{stem}_curve.csv"),
-                acd_report::stamp::Stamp::of(&input)
-                    .csv(&acd_report::curve_csv(&input))
-                    .into_bytes(),
-            );
-        }
-        if ui.button("Run manifest").clicked() {
-            match acd_report::stamp::sidecar(&input) {
-                Ok(t) => download("run_info.json", t.into_bytes()),
-                Err(e) => state.outcome = Some(Err(e.to_string())),
+            if ui.button("Excel workbook").clicked() {
+                match acd_report::xlsx(&input) {
+                    Ok(b) => download(&format!("{stem}.xlsx"), b),
+                    Err(e) => state.outcome = Some(Err(e.to_string())),
+                }
             }
-        }
-    });
-    ui.add_space(10.0);
+            if ui.button("HTML").clicked() {
+                download(
+                    &format!("{stem}.html"),
+                    acd_report::html(&input).into_bytes(),
+                );
+            }
+            if ui.button("JSON").clicked() {
+                match acd_report::json(&input) {
+                    Ok(t) => download(&format!("{stem}.json"), t.into_bytes()),
+                    Err(e) => state.outcome = Some(Err(e.to_string())),
+                }
+            }
+            if ui.button("CSV (curve)").clicked() {
+                download(
+                    &format!("{stem}_curve.csv"),
+                    acd_report::stamp::Stamp::of(&input)
+                        .csv(&acd_report::curve_csv(&input))
+                        .into_bytes(),
+                );
+            }
+            if ui.button("Run manifest").clicked() {
+                match acd_report::stamp::sidecar(&input) {
+                    Ok(t) => download("run_info.json", t.into_bytes()),
+                    Err(e) => state.outcome = Some(Err(e.to_string())),
+                }
+            }
+        });
+        ui.add_space(10.0);
+    }
     ui.label(RichText::new("Full design report").strong());
     ui.horizontal_wrapped(|ui| {
         if ui

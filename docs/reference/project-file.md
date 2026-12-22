@@ -381,6 +381,12 @@ Infrared signature first look, report only (CLI, HTML report, JSON, `ir_signatur
 | `max_detection_range_km` | Optional goal: warn when a band is detected from farther |
 | `[[ir_signature.band]]` | `name`, `lambda_min_um`, `lambda_max_um`, `nei_w_m2`, `snr`, `extinction_per_km` for each band, e.g. 3 to 5 and 8 to 12 um |
 
+## `[targets]` (optional)
+
+Requirement targets that baselines are compared with: `max_takeoff_mass`, `max_empty_mass`, `min_range` (mission cruise
+range) and `max_unit_cost` (USD, Raymer DAPCA IV). Each is optional and takes a unit, like other quantities. Sizing and
+the optimizer do not read them. See [baselines](../workflow/versions.md).
+
 ## `[marking]` (optional)
 
 Text printed on every exported report. `banner` (for example a classification or handling marking), `distribution`

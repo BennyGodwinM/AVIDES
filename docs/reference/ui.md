@@ -4,7 +4,7 @@ The [tour](../getting-started/tour.md) explains the window; this page is the com
 
 ## Start screen
 
-On launch (desktop and browser) AVIDES opens a start screen over the app. **New project** opens a short wizard (aircraft class, lift system, propulsion, speed regime; the class pre-fills the answers) and **New from an aircraft class** starts straight from a preset, **Open…** shows the file dialog (in the browser, an upload), **Recent projects** lists the last eight projects you opened or saved (right-click to remove one; in the browser they are copies kept in that browser), **Examples** lists the bundled example projects in three groups with a filter box: **Real aircraft, from public requirements** (Cessna 172S, Boeing 737-800 and 777-200, F-16A, MQ-9A, PC-12 and T-46A classes, each redesigned from published requirements only, with sources in the Benchmarks page) is open and listed first; **Layout concepts (illustrative numbers)** and **Class and feature demos (typical values)** are collapsed, and every row in them is tagged, and every example file starts with a header line (BENCHMARK, ILLUSTRATIVE LAYOUT EXAMPLE or TYPICAL-VALUE DEMO) saying what its numbers are, so it is clear they are not designs of real aircraft, and **Guided tutorials** starts one, including the three novel-configuration tutorials. **Replay the quick tour** starts the Quick tour, and **Continue to the app** (or Esc) keeps whatever was open. Behind the start screen sits a blank project, not a sized aircraft: **Continue to the app** lands on the checklist of required inputs. The first-run Quick tour appears after you close the screen. Reopen it from **Project > Start screen** or the command palette; the switch at the bottom turns it off at launch. Starting with a file name, a tab name or `ACD_UI_PROJECT` skips it; `ACD_UI_START=1` forces it.
+On launch (desktop and browser) AVIDES opens a start screen over the app. **New project** opens a short wizard (aircraft class, lift system, propulsion, speed regime; the class pre-fills the answers) and **New from an aircraft class** starts straight from a preset, **Open…** shows the file dialog (in the browser, an upload), **Recent projects** lists the last eight projects you opened or saved (right-click to remove one; in the browser they are copies kept in that browser), **Examples** lists the bundled example projects in three groups with a filter box: **Real aircraft, from public requirements** (Cessna 172S, Boeing 737-800 and 777-200, F-16A, MQ-9A, PC-12 and T-46A classes, each redesigned from published requirements only, with sources in the Benchmarks page) is open and listed first; **Layout concepts (illustrative numbers)** and **Class and feature demos (typical values)** are collapsed, and every row in them is tagged, and every example file starts with a header line (BENCHMARK, ILLUSTRATIVE LAYOUT EXAMPLE or TYPICAL-VALUE DEMO) saying what its numbers are, so it is clear they are not designs of real aircraft, and **Guided tutorials** starts one, the four-seat light aircraft first. **Quick tour** walks round the window, and **Continue to the app** (or Esc) keeps whatever was open. Behind the start screen sits a blank project, not a sized aircraft: **Continue to the app** lands on the checklist of required inputs. Reopen it from **Project > Start screen** or the command palette; the switch at the bottom turns it off at launch. Starting with a file name, a tab name or `ACD_UI_PROJECT` skips it; `ACD_UI_START=1` forces it.
 
 :::{figure} /_static/screenshots/ui-start-screen.png
 :alt: The start screen with New project, Open, recent projects, guided tutorials and examples
@@ -43,6 +43,23 @@ step is done. The steps guide but never lock: you can click any step, and the co
 any tab. Ticks for Configuration, Shape and Report are kept for the current session. Ctrl+1 to Ctrl+8 jump
 between the entries of the bar. Settings > General > Navigation brings back the single flat tab bar, and the
 bottom bar can be turned off there too.
+
+### The Advanced switch
+
+**Advanced**, at the right of the step bar, is off for a new project. Off, each step shows what it needs to be
+finished; on, every tool is listed. Nothing is removed: the command palette, a button that leads to a tool, or a
+keyboard shortcut still opens it. The choice is remembered, and a project that already holds the inputs of an
+advanced tool (uncertainty, loads, structures, performance, a fitted or statistical weight model and the like)
+opens with it on.
+
+| Step | Always | With Advanced on |
+|---|---|---|
+| Requirements | Mission, Requirement sets | Editor, Aircraft database |
+| Size | Diagram, Overview, Buildup | 3D surface, method overlays and weight-model choice in the sidebar |
+| Optimize | Run button, result and active constraints | Optimizer settings, Trade study, Sensitivity, Uncertainty, Surrogates, Design studies |
+| Shape | Layout / OML | Configuration builder, Propeller |
+| Report | Full design report | Other formats, Versions |
+| Elsewhere | Help | Analyze, Ask Claude, Sync, the Modules menu |
 
 **Mission**, the first screen of a new project, holds the payload, range, cruise, reserve and each performance
 requirement with its speed or distance and altitude. Values marked *typical* are the class's starting values;
@@ -218,7 +235,7 @@ Shows the four report-only studies that have no effect on the sizing, with the s
 Each card with no table shows what the study does and an **Load example values** button; the starter copies the values of `examples/carrier_trainer.toml`, `ir_signature_fighter.toml`, `concepts_light.toml` or `qfd_light.toml` (many are PLACEHOLDERs, which the report notes say). **Remove section** deletes the table again. Both change the open project only; save it to keep the change. The cards of a project that has the table also have a collapsed **Inputs** area. Carrier and infrared have one control per input (units follow the unit system, values are range-checked, optional inputs have an enable checkbox, and the infrared bands have **Add band**, **Duplicate** and **Remove**). Concepts edits functions and options (add, remove, rename, reorder, datum radio), the -2 to 2 scores per criterion, the criteria, the AHP judgements as a Saaty drop-down matrix whose lower triangle is the reciprocal, and the incompatible pairs. QFD edits needs and weights, characteristics (unit, direction, target, link text), the 0/1/3/9 matrix and the correlation roof by clicking cells. Removing an item also removes the scores, comparisons or matrix cells that name it, and validation errors show in red under the area. Every edit re-solves the report live, so no TOML editing is needed. The tab has its own **Undo** and **Redo** (buttons, Ctrl+Z and Ctrl+Y): rapid edits join into one step and only the four study tables are restored, so edits made on other tabs are never undone. The Editor tab's undo history still restarts after an edit made here, and the tab's own history is cleared when you open another project. On a narrow window each card scrolls sideways when a result table is wider than the window. Help topics: `studies.overview`, `studies.carrier`, `studies.carrier_inputs`, `studies.ir`, `studies.ir_inputs`, `studies.concepts`, `studies.concepts_inputs`, `studies.qfd`, `studies.qfd_inputs`.
 
 
-The first-run quick tour is a panel above the status bar, so it never covers the tab you are looking at. On a compact layout (iPad split view, narrow browser window) step 3 points to the menu button for the sliders instead of the side panel.
+The quick tour is a panel above the status bar, so it never covers the tab you are looking at. On a compact layout (iPad split view, narrow browser window) step 3 points to the menu button for the sliders instead of the side panel.
 
 
 ## Modules: only what applies to the aircraft

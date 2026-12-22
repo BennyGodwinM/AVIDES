@@ -15,6 +15,11 @@ const ENGINE = arg("engine", "chromium");
 fs.mkdirSync(OUT, { recursive: true });
 
 const ONLY = arg("only", "");   // "", "theme", "flows", "tabs" or "optimizer" to run one section
+// The journeys visit every tool, so they run with the Advanced switch on.
+const advanced = (ctx) => ctx.addInitScript(() => {
+  if (!localStorage.getItem("avides.prefs")) localStorage.setItem("avides.prefs", "advanced=true\n");
+});
+
 const VIEWPORTS = ONLY ? {} : {
   "ipad-portrait": [820, 1180], "ipad-landscape": [1180, 820],
   "ipad-split-half": [507, 1180], "ipad-slide-over": [320, 1180], "desktop": [1440, 900],
@@ -26,6 +31,7 @@ const launchOpts = ENGINE === "chromium"
 
 async function open(browser, name, [w, h], extra = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, ...extra });
+  await advanced(ctx);
   const page = await ctx.newPage();
   const errs = [];
   page.on("pageerror", (e) => errs.push("pageerror: " + e.message.split("\n")[0]));
@@ -92,6 +98,7 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
   // on the first tap (the first frame used to be light), and a choice made in the app survives a reload.
   for (const scheme of ONLY && ONLY !== "theme" ? [] : ["light", "dark"]) {
     const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, colorScheme: scheme, hasTouch: true });
+    await advanced(ctx);
     const page = await ctx.newPage();
     await page.goto(URL_, { waitUntil: "load" }); await page.waitForTimeout(9000);
     const first = await lum(page);
@@ -119,6 +126,7 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
   if (!ONLY || ONLY === "flows") {
     console.log("== project flows");
     const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, acceptDownloads: true });
+    await advanced(ctx);
     const page = await ctx.newPage();
     const errs = [];
     page.on("pageerror", (e) => errs.push(e.message.split("\n")[0]));
@@ -176,6 +184,7 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
   if (!ONLY || ONLY === "flows") {
     console.log("== units and reports");
     const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, acceptDownloads: true });
+    await advanced(ctx);
     const page = await ctx.newPage();
     const errs = [];
     page.on("pageerror", (e) => errs.push(e.message.split("\n")[0]));
@@ -218,17 +227,14 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
     console.log("== design tabs");
     for (const [vn, vp] of [["portrait", [820, 1180]], ["landscape", [1180, 820]]]) {
       const ctx = await browser.newContext({ viewport: { width: vp[0], height: vp[1] }, deviceScaleFactor: 2, hasTouch: true });
+      await advanced(ctx);
       const page = await ctx.newPage();
       const errs = [];
       page.on("pageerror", (e) => errs.push(e.message.split("\n")[0]));
       page.on("console", (m) => { if (/panicked/.test(m.text())) errs.push(m.text().split("\n").slice(0, 2).join(" ")); });
       await page.goto(URL_, { waitUntil: "load" }); await page.waitForTimeout(ENGINE === "webkit" ? 20000 : 10000);
       const tap = async (x, y, w = 700) => { await page.touchscreen.tap(x, y); await page.waitForTimeout(w); };
-      // The first-run Quick tour: Skip dismisses it for good (remembered in localStorage across reloads).
       await tap(vp[0] - 100, 5); // the first tap only wakes the page
-      await tap(...(vp[0] > 1000 ? [1012, 767] : [652, 1127]), 900);
-      if (!(await page.evaluate(() => localStorage.getItem("avides.tour_done")))) fail(`Quick tour (${vn}): Skip was not remembered`);
-      await page.screenshot({ path: `${OUT}/${ENGINE}-tour-skipped-${vn}.png` });
       const searchX = vp[0] > 1000 ? 590 : vp[0] - 193; // landscape has a command field, portrait an icon
       for (const [label, query, wait] of [["oml", "layout", 12000], ["vtol", "vertical lift", 3000], ["sync", "sync", 2000]]) {
         const before = await frameHash(page);
@@ -267,13 +273,14 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
   if (!ONLY || ONLY === "optimizer") {
     console.log("== optimizer tab");
     const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 1, hasTouch: true, acceptDownloads: true });
+    await advanced(ctx);
     const page = await ctx.newPage();
     const errs = [];
     page.on("pageerror", (e) => errs.push(e.message.split("\n")[0]));
     page.on("console", (m) => { if (/panicked/.test(m.text())) errs.push(m.text().split("\n").slice(0, 2).join(" ")); });
     await page.goto(URL_, { waitUntil: "load" }); await page.waitForTimeout(ENGINE === "webkit" ? 20000 : 10000);
     const tap = async (x, y, w = 800) => { await page.touchscreen.tap(x, y); await page.waitForTimeout(w); };
-    await tap(1080, 5); await tap(1012, 767, 900);   // wake the page, skip the tour
+    await tap(1080, 5);   // wake the page
     await tap(590, 30); await page.keyboard.type("openmdao"); await page.waitForTimeout(400);
     await page.keyboard.press("Enter"); await page.waitForTimeout(1500);
     const closed = await frameHash(page);
