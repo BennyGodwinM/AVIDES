@@ -563,6 +563,11 @@ title = "Jenkinson et al. data file: jet transport takeoff field length"
 in_dossier = false
 
 [[suite]]
+file = "fitted_weights"
+title = "Fitted empty-weight rows recomputed from the aircraft database"
+in_dossier = false
+
+[[suite]]
 file = "mattingly_aaf"
 title = "Mattingly Ch. 2: air-to-air fighter worked example (more table rows than listed here)"
 in_dossier = true
