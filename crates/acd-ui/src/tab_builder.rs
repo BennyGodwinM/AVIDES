@@ -1046,7 +1046,7 @@ fn component_list(st: &mut State, ui: &mut egui::Ui, remove: &mut bool, lk: f64,
 // ---------------------------------------------------------------------------------------------
 
 /// Returns true when the sweep state was switched (the configuration changed).
-fn center(st: &mut State, ui: &mut egui::Ui, _ctx: &Ctx) -> bool {
+fn center(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> bool {
     let mut switched = false;
     if let Some(cfg) = &mut st.cfg {
         let n = cfg.sweep_states();
@@ -1132,6 +1132,7 @@ fn center(st: &mut State, ui: &mut egui::Ui, _ctx: &Ctx) -> bool {
             compartments: false,
             marks: false,
             dims: true,
+            units: ctx.units,
         };
         let h = if st.layout == 2 {
             avail - 12.0
