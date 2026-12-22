@@ -6,10 +6,11 @@
 //! the project's `[oml]` table (`Project.oml`), so they are saved with the project; loading a
 //! project loads its overrides here.
 
-use crate::tab_oml_view::{self as view, Layer, Paper, ViewOpts};
+use crate::tab_oml_view::{self as view, in_units, Layer, Paper, ViewOpts};
 use crate::theme;
 use crate::worker::{OmlRequest, OmlWorker};
 use crate::{help, Ctx};
+use acd_core::units::UnitSystem;
 use acd_oml::export::{iges, step, stl, svg, vsp};
 use acd_oml::inputs::{EngineMount, TailKind, WingPos};
 use acd_oml::{Design, Overrides};
@@ -227,6 +228,8 @@ impl Default for Exporter {
 #[derive(Clone, Debug)]
 pub struct Plan {
     pub mode: Mode,
+    /// The project's unit system, refreshed each frame.
+    pub units: UnitSystem,
     pub overrides: Overrides,
     pub stage: usize,
     pub approved: [bool; N_STAGES],
@@ -236,6 +239,7 @@ impl Default for Plan {
     fn default() -> Self {
         Plan {
             mode: Mode::Automatic,
+            units: UnitSystem::Si,
             overrides: Overrides::default(),
             stage: 0,
             approved: [false; N_STAGES],
@@ -446,7 +450,7 @@ pub fn note_stage(note: &str) -> usize {
         .unwrap_or(N_STAGES - 1)
 }
 
-fn summary(d: &Design, stage: usize) -> String {
+fn summary(d: &Design, stage: usize, u: UnitSystem) -> String {
     let g = |grp: &str, n: &str| line_val(d, grp, n);
     match stage {
         0 => match (g("Wing", "Aspect ratio"), g("Wing", "Quarter-chord sweep")) {
@@ -461,7 +465,11 @@ fn summary(d: &Design, stage: usize) -> String {
             _ => String::new(),
         },
         2 => match (g("Fuselage", "Length"), g("Fuselage", "Max width")) {
-            (Some(l), Some(w)) => format!("{l:.1} m long, {w:.2} m wide"),
+            (Some(l), Some(w)) => {
+                let (l, lu) = in_units(u, l, "m");
+                let (w, wu) = in_units(u, w, "m");
+                format!("{l:.1} {lu} long, {w:.2} {wu} wide")
+            }
             _ => String::new(),
         },
         3 => {
@@ -489,7 +497,8 @@ fn summary(d: &Design, stage: usize) -> String {
         },
         _ => {
             let e = d.report.extents;
-            format!("{:.1} x {:.1} x {:.1} m", e.0, e.1, e.2)
+            let (k, lu) = in_units(u, 1.0, "m");
+            format!("{:.1} x {:.1} x {:.1} {lu}", e.0 * k, e.1 * k, e.2 * k)
         }
     }
 }
@@ -624,7 +633,18 @@ fn choice_row<T: Copy + PartialEq>(
     changed
 }
 
-fn stage_editor(ui: &mut egui::Ui, stage: usize, o: &mut Overrides, d: Option<&Design>) -> bool {
+fn stage_editor(
+    ui: &mut egui::Ui,
+    stage: usize,
+    o: &mut Overrides,
+    d: Option<&Design>,
+    u: UnitSystem,
+) -> bool {
+    // Sliders hold SI values and are shown scaled into the project's units.
+    let (len_k, len_u) = in_units(u, 1.0, "m");
+    let len_u = format!(" {len_u}");
+    let (den_k, den_u) = in_units(u, 1.0, "kg/m3");
+    let den_u = format!(" {den_u}");
     let auto = |g: &str, n: &str| d.and_then(|d| line_val(d, g, n));
     let mut c = false;
     match stage {
@@ -752,8 +772,8 @@ fn stage_editor(ui: &mut egui::Ui, stage: usize, o: &mut Overrides, d: Option<&D
                 &mut o.fuselage_length,
                 auto("Fuselage", "Length"),
                 2.0..=80.0,
-                1.0,
-                " m",
+                len_k,
+                &len_u,
             );
             c |= num_row(
                 ui,
@@ -781,8 +801,8 @@ fn stage_editor(ui: &mut egui::Ui, stage: usize, o: &mut Overrides, d: Option<&D
                 &mut o.payload_density,
                 None,
                 50.0..=1500.0,
-                1.0,
-                " kg/m3",
+                den_k,
+                &den_u,
             );
         }
         3 => {
@@ -890,10 +910,10 @@ fn stage_body(ui: &mut egui::Ui, plan: &mut Plan, s: usize, d: Option<&Design>) 
     if s == 6 {
         match &dd.report.area_rule {
             Some(a) => {
+                let (vol, vu) = in_units(plan.units, a.volume, "m3");
+                let (len, lu) = in_units(plan.units, a.length, "m");
                 ui.label(format!(
-                    "Volume {:.2} m3 over {:.1} m; area deviates {:.1} % of peak from the ideal.",
-                    a.volume,
-                    a.length,
+                    "Volume {vol:.2} {vu} over {len:.1} {lu}; area deviates {:.1} % of peak from the ideal.",
                     a.deviation * 100.0
                 ));
                 ui.label(
@@ -921,8 +941,9 @@ fn stage_body(ui: &mut egui::Ui, plan: &mut Plan, s: usize, d: Option<&Design>) 
             .min_col_width(150.0)
             .show(ui, |ui| {
                 for l in lines {
+                    let (v, unit) = in_units(plan.units, l.value, &l.unit);
                     ui.label(&l.name);
-                    ui.label(RichText::new(format!("{} {}", fmt_v(l.value), l.unit)).strong());
+                    ui.label(RichText::new(format!("{} {unit}", fmt_v(v))).strong());
                     ui.end_row();
                     ui.label(
                         RichText::new(format!("source: {}", l.source))
@@ -945,7 +966,7 @@ fn stage_body(ui: &mut egui::Ui, plan: &mut Plan, s: usize, d: Option<&Design>) 
     }
     ui.add_space(4.0);
     theme::card_title(ui, "Your choices");
-    ch |= stage_editor(ui, s, &mut plan.overrides, d);
+    ch |= stage_editor(ui, s, &mut plan.overrides, d, plan.units);
     if plan.mode == Mode::Guided {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
@@ -1015,7 +1036,7 @@ fn stage_header(ui: &mut egui::Ui, i: usize, plan: &Plan, d: Option<&Design>) ->
         p.text,
     );
     if let Some(d) = d {
-        let s = summary(d, i);
+        let s = summary(d, i, plan.units);
         let g = pt.layout_no_wrap(s, FontId::proportional(11.0), p.dim);
         if g.size().x < rect.width() - 150.0 {
             pt.galley(
@@ -1263,7 +1284,9 @@ trait Pipe: Sized {
 }
 impl<T> Pipe for T {}
 
-fn cg_table(ui: &mut egui::Ui, d: &Design) {
+fn cg_table(ui: &mut egui::Ui, d: &Design, u: UnitSystem) {
+    let (lk, lu) = in_units(u, 1.0, "m");
+    let (mk, mu) = in_units(u, 1.0, "kg");
     let cases = &d.report.cg_cases;
     let xmin = cases.iter().map(|c| c.x_cg).fold(f64::MAX, f64::min);
     let xmax = cases.iter().map(|c| c.x_cg).fold(f64::MIN, f64::max);
@@ -1272,7 +1295,8 @@ fn cg_table(ui: &mut egui::Ui, d: &Design) {
         .striped(true)
         .spacing([10.0, 2.0])
         .show(ui, |ui| {
-            for h in ["Case", "Mass kg", "x m", "% MAC", "SM %"] {
+            let (mass, x) = (format!("Mass {mu}"), format!("x {lu}"));
+            for h in ["Case", mass.as_str(), x.as_str(), "% MAC", "SM %"] {
                 ui.label(RichText::new(h).small().weak());
             }
             ui.end_row();
@@ -1286,8 +1310,8 @@ fn cg_table(ui: &mut egui::Ui, d: &Design) {
                     }
                 };
                 ui.label(t(c.name.clone()));
-                ui.label(t(theme::group_thousands(&format!("{:.0}", c.mass))));
-                ui.label(t(format!("{:.2}", c.x_cg)));
+                ui.label(t(theme::group_thousands(&format!("{:.0}", c.mass * mk))));
+                ui.label(t(format!("{:.2}", c.x_cg * lk)));
                 ui.label(t(format!("{:.1}", c.pct_mac)));
                 ui.label(t(format!("{:.1}", c.static_margin * 100.0)));
                 ui.end_row();
@@ -1300,9 +1324,10 @@ fn cg_table(ui: &mut egui::Ui, d: &Design) {
     );
 }
 
-fn bar(ui: &mut egui::Ui, label: &str, used: f64, cap: f64, id: &str) {
+fn bar(ui: &mut egui::Ui, label: &str, used: f64, cap: f64, id: &str, u: UnitSystem) {
     let p = theme::pal(ui.ctx());
-    ui.label(RichText::new(format!("{label}: {used:.2} of {cap:.2} m3")).small());
+    let (k, vu) = in_units(u, 1.0, "m3");
+    ui.label(RichText::new(format!("{label}: {:.2} of {:.2} {vu}", used * k, cap * k)).small());
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 10.0), Sense::hover());
     let f = if cap > 1e-9 {
         (used / cap).clamp(0.0, 1.2) as f32
@@ -1329,20 +1354,27 @@ fn bar(ui: &mut egui::Ui, label: &str, used: f64, cap: f64, id: &str) {
     );
 }
 
-fn fuel_card(ui: &mut egui::Ui, d: &Design) {
+fn fuel_card(ui: &mut egui::Ui, d: &Design, u: UnitSystem) {
     let f = &d.report.fuel;
-    bar(ui, "Wing tanks", f.wing_m3, f.wing_capacity_m3, "w");
+    bar(ui, "Wing tanks", f.wing_m3, f.wing_capacity_m3, "w", u);
     if f.fuselage_capacity_m3 > 0.0 || f.fuselage_m3 > 0.0 {
-        bar(ui, "Fuselage", f.fuselage_m3, f.fuselage_capacity_m3, "f");
+        bar(
+            ui,
+            "Fuselage",
+            f.fuselage_m3,
+            f.fuselage_capacity_m3,
+            "f",
+            u,
+        );
     }
+    let (req, vu) = in_units(u, f.required_m3, "m3");
     ui.label(format!(
-        "Required {:.2} m3 (mass over density, plus 3 %)",
-        f.required_m3
+        "Required {req:.2} {vu} (mass over density, plus 3 %)"
     ));
     badge(ui, f.ok, "Fuel fits", "Fuel does not fit");
 }
 
-fn gear_card(ui: &mut egui::Ui, d: &Design) {
+fn gear_card(ui: &mut egui::Ui, d: &Design, u: UnitSystem) {
     let g = &d.report.gear;
     ui.style_mut().override_text_style = Some(egui::TextStyle::Small);
     let p = theme::pal(ui.ctx());
@@ -1356,9 +1388,12 @@ fn gear_card(ui: &mut egui::Ui, d: &Design) {
             ui.end_row();
             for i in &g.items {
                 ui.label(&i.item);
-                ui.label(RichText::new(format!("{:.2} {}", i.value, i.unit)).strong());
-                ui.label(format!("{} {:.2}", i.sense, i.limit));
-                ui.label(format!("{:+.2}", i.margin));
+                let (value, unit) = in_units(u, i.value, &i.unit);
+                let (limit, _) = in_units(u, i.limit, &i.unit);
+                let (margin, _) = in_units(u, i.margin, &i.unit);
+                ui.label(RichText::new(format!("{value:.2} {unit}")).strong());
+                ui.label(format!("{} {limit:.2}", i.sense));
+                ui.label(format!("{margin:+.2}"));
                 ui.label(
                     RichText::new(if i.pass {
                         "ok"
@@ -1385,22 +1420,28 @@ fn gear_card(ui: &mut egui::Ui, d: &Design) {
                 ui.end_row();
             }
         });
+    let (k, lu) = in_units(u, 1.0, "m");
     ui.label(
         RichText::new(format!(
-            "Wheelbase {:.2} m, track {:.2} m, strut {:.2} m, bank angle {:.0} deg",
-            g.wheelbase, g.track, g.height, g.bank_deg
+            "Wheelbase {:.2} {lu}, track {:.2} {lu}, strut {:.2} {lu}, bank angle {:.0} deg",
+            g.wheelbase * k,
+            g.track * k,
+            g.height * k,
+            g.bank_deg
         ))
         .small()
         .weak(),
     );
     for f in &g.fixes {
+        let (from, unit) = in_units(u, f.from, &f.unit);
+        let (to, _) = in_units(u, f.to, &f.unit);
         ui.label(
             RichText::new(format!(
                 "Fixed: {} {:.2} to {:.2} {} ({})",
                 f.change.to_lowercase(),
-                f.from,
-                f.to,
-                f.unit,
+                from,
+                to,
+                unit,
                 f.reason
             ))
             .small()
@@ -1410,20 +1451,23 @@ fn gear_card(ui: &mut egui::Ui, d: &Design) {
     badge(ui, g.ok, "Gear checks pass", "Gear check failed");
 }
 
-fn area_card(ui: &mut egui::Ui, d: &Design) {
+fn area_card(ui: &mut egui::Ui, d: &Design, u: UnitSystem) {
     let Some(a) = &d.report.area_rule else {
         ui.label(RichText::new("Not applied (design Mach below 0.95). Turn it on in the Area rule stage to see the distribution.").weak());
         return;
     };
     use egui_plot::{Legend, Line, PlotPoints};
-    let pts =
-        |y: &Vec<f64>| -> PlotPoints<'_> { a.x.iter().zip(y).map(|(x, y)| [*x, *y]).collect() };
+    let (lk, lu) = in_units(u, 1.0, "m");
+    let (ak, au) = in_units(u, 1.0, "m2");
+    let pts = |y: &Vec<f64>| -> PlotPoints<'_> {
+        a.x.iter().zip(y).map(|(x, y)| [x * lk, y * ak]).collect()
+    };
     theme::plot_scope(ui, |ui| {
         crate::theme::gplot("oml-area")
             .height(150.0)
             .legend(Legend::default())
-            .x_axis_label("x (m)")
-            .y_axis_label("A (m2)")
+            .x_axis_label(format!("x ({lu})"))
+            .y_axis_label(format!("A ({au})"))
             .include_y(0.0)
             .allow_scroll(false)
             .allow_zoom(false)
@@ -1525,19 +1569,20 @@ fn center(st: &mut State, ui: &mut egui::Ui, dark_app: bool) {
             let e = d.report.extents;
             let s = &d.report.stability;
             ui.horizontal_wrapped(|ui| {
-                chip(ui, "Length", format!("{:.1} m", e.0), None);
-                chip(ui, "Span", format!("{:.1} m", e.1), None);
-                chip(ui, "Height", format!("{:.1} m", e.2), None);
+                let (k, lu) = in_units(st.plan.units, 1.0, "m");
+                chip(ui, "Length", format!("{:.1} {lu}", e.0 * k), None);
+                chip(ui, "Span", format!("{:.1} {lu}", e.1 * k), None);
+                chip(ui, "Height", format!("{:.1} {lu}", e.2 * k), None);
                 if let Some(a) = line_val(d, "Wing", "Aspect ratio") {
                     chip(ui, "Wing AR", format!("{a:.1}"), None);
                 }
                 chip(
                     ui,
                     "Takeoff mass",
-                    format!(
-                        "{} kg",
-                        theme::group_thousands(&format!("{:.0}", d.inputs.w0))
-                    ),
+                    {
+                        let (w0, mu) = in_units(st.plan.units, d.inputs.w0, "kg");
+                        format!("{} {mu}", theme::group_thousands(&format!("{w0:.0}")))
+                    },
                     None,
                 );
                 let col = if s.margin_aft < 0.0 {
@@ -1627,6 +1672,10 @@ fn center(st: &mut State, ui: &mut egui::Ui, dark_app: bool) {
                 (5, "Export", "oml.exports", 7),
             ];
             let visible: Vec<Card> = cards.into_iter().filter(|c| show(c.3)).collect();
+            // The landing gear table is far wider than a column, so it gets a full-width row
+            // under the others instead of spilling over its neighbours.
+            let gear = visible.iter().any(|c| c.0 == 3);
+            let visible: Vec<Card> = visible.into_iter().filter(|c| c.0 != 3).collect();
             let n = ((ui.available_width() / 310.0) as usize).clamp(1, 3);
             let ex = &mut st.exporter;
             let paper = st.paper;
@@ -1641,14 +1690,20 @@ fn center(st: &mut State, ui: &mut egui::Ui, dark_app: bool) {
                     ui.set_opacity(a);
                     card(ui, c.1, c.2, |ui| match c.0 {
                         0 => sm_gauge(ui, d),
-                        1 => cg_table(ui, d),
-                        2 => fuel_card(ui, d),
-                        3 => gear_card(ui, d),
-                        4 => area_card(ui, d),
+                        1 => cg_table(ui, d, st.plan.units),
+                        2 => fuel_card(ui, d, st.plan.units),
+                        4 => area_card(ui, d, st.plan.units),
                         _ => export_card(ex, ui, d, paper, dark_app),
                     });
                 }
             });
+            if gear {
+                card(ui, "Landing gear", "oml.gear", |ui| {
+                    egui::ScrollArea::horizontal()
+                        .id_salt("oml-gear-scroll")
+                        .show(ui, |ui| gear_card(ui, d, st.plan.units));
+                });
+            }
             if guided && stage < N_STAGES - 1 {
                 ui.label(
                     RichText::new("More panels appear as you approve stages.")
@@ -1687,6 +1742,8 @@ pub fn show(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Option<Option<toml:
 }
 
 fn show_inner(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
+    st.plan.units = ctx.units;
+    st.opts.units = ctx.units;
     let now = ui.input(|i| i.time);
     st.poll(now);
     let Some(sol) = ctx.solution else {
@@ -1869,7 +1926,7 @@ mod tests {
     fn summaries_exist_for_every_stage() {
         let d = fighter();
         for i in 0..N_STAGES {
-            assert!(!summary(&d, i).is_empty(), "stage {i}");
+            assert!(!summary(&d, i, UnitSystem::Si).is_empty(), "stage {i}");
         }
     }
 }

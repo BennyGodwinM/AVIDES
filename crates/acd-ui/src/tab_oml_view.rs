@@ -5,6 +5,7 @@
 //! ahead (starboard on the left of the sheet). Everything is drawn from the model, so the canvas
 //! updates with every override.
 
+use acd_core::units::{Dim, UnitSystem};
 use acd_oml::airfoil::half_thickness;
 use acd_oml::blades::{planform as blade_planform, BladeSet};
 use acd_oml::model::*;
@@ -54,6 +55,8 @@ pub struct ViewOpts {
     pub compartments: bool,
     pub marks: bool,
     pub dims: bool,
+    /// Units the dimensions and read-outs are written in.
+    pub units: UnitSystem,
 }
 
 impl Default for ViewOpts {
@@ -62,8 +65,31 @@ impl Default for ViewOpts {
             compartments: true,
             marks: true,
             dims: true,
+            units: UnitSystem::Si,
         }
     }
+}
+
+/// A model value with its SI unit label, converted to the project's units.
+pub(crate) fn in_units(u: UnitSystem, value: f64, unit: &str) -> (f64, String) {
+    let dim = match unit {
+        "m" => Dim::Length,
+        "m2" => Dim::Area,
+        "m3" => Dim::Volume,
+        "kg" => Dim::Mass,
+        "kg/m3" => Dim::Density,
+        "m/s" => Dim::Speed,
+        _ => return (value, unit.to_string()),
+    };
+    if u == UnitSystem::Si {
+        return (value, unit.to_string());
+    }
+    (u.show(dim, value).0, u.ascii(dim).to_string())
+}
+
+fn length(u: UnitSystem, m: f64, decimals: usize) -> String {
+    let (q, lu) = in_units(u, m, "m");
+    format!("{q:.decimals$} {lu}")
 }
 
 struct Colors {
@@ -734,7 +760,10 @@ pub fn three_view_af(
             p.text(
                 top_pr.p([xl + mac / 2.0, ymac + w.root_le[1], 0.0]) + vec2(0.0, 10.0),
                 Align2::CENTER_CENTER,
-                format!("MAC {mac:.2} m"),
+                {
+                    let (q, lu) = in_units(opts.units, mac, "m");
+                    format!("MAC {q:.2} {lu}")
+                },
                 FontId::proportional(10.0),
                 a(cl.np, k_i),
             );
@@ -762,7 +791,7 @@ pub fn three_view_af(
             &p,
             top_pr.p([x0, yh + 1.0, 0.0]),
             top_pr.p([x1, yh + 1.0, 0.0]),
-            format!("{:.1} m", l),
+            length(opts.units, l, 1),
             &cl,
             k,
             false,
@@ -771,7 +800,7 @@ pub fn three_view_af(
             &p,
             top_pr.p([x1 + 0.8, -yh, 0.0]),
             top_pr.p([x1 + 0.8, yh, 0.0]),
-            format!("{:.1} m", b),
+            length(opts.units, b, 1),
             &cl,
             k,
             true,
@@ -780,7 +809,7 @@ pub fn three_view_af(
             &p,
             front_pr.p([0.0, -yh - 0.9, z0]),
             front_pr.p([0.0, -yh - 0.9, z1]),
-            format!("{:.1} m", h),
+            length(opts.units, h, 1),
             &cl,
             k,
             true,
@@ -836,7 +865,8 @@ pub fn three_view_af(
                 Pos2::new(hp.x + 5.0, rect.top() + 6.0),
                 Align2::LEFT_TOP,
                 format!(
-                    "x = {x:.2} m  ({:.0} % of length)",
+                    "x = {}  ({:.0} % of length)",
+                    length(opts.units, x as f64, 2),
                     100.0 * (x as f64 - x0) / l
                 ),
                 FontId::proportional(10.5),
@@ -893,6 +923,19 @@ mod tests {
                 z1 - z0
             );
         }
+    }
+
+    #[test]
+    fn model_values_follow_the_project_units() {
+        let (v, u) = in_units(UnitSystem::Imperial, 3.048, "m");
+        assert!((v - 10.0).abs() < 1e-9 && u == "ft");
+        assert_eq!(length(UnitSystem::Imperial, 3.048, 1), "10.0 ft");
+        assert_eq!(length(UnitSystem::Si, 3.048, 2), "3.05 m");
+        // Angles and percentages are the same in both systems.
+        assert_eq!(
+            in_units(UnitSystem::Imperial, 15.0, "deg"),
+            (15.0, "deg".to_string())
+        );
     }
 
     #[test]
