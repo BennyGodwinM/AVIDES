@@ -80,6 +80,12 @@ pub fn run(a: PropArgs) -> Result<(), String> {
             b += &format!("{:.5},{:.5},{:.3},{:.3}\n", s.r, s.chord, s.beta_deg, s.t_c);
         }
         std::fs::write(out.join("blade.csv"), b).map_err(|e| e.to_string())?;
+        let info = serde_json::json!({ "record": r.record, "warnings": r.warnings });
+        std::fs::write(
+            out.join("run_info.json"),
+            serde_json::to_string_pretty(&info).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
         let ex = acd_prop::export::blade_export(&r.design.propeller);
         std::fs::write(
             out.join("blade.json"),
@@ -163,6 +169,10 @@ pub fn run(a: PropArgs) -> Result<(), String> {
             if c.pass { "pass" } else { "FAIL" }
         );
     }
+    for w in &r.warnings {
+        println!("Warning: {w}");
+    }
+    println!("Run record: {}", r.record.lines().join(" | "));
     Ok(())
 }
 

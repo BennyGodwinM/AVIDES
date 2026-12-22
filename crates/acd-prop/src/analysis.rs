@@ -7,6 +7,7 @@ use crate::acoustics::tonal::{directivity, tonal, Observer, Tonal};
 use crate::bemt::{solve, solve_n, Condition, Performance};
 use crate::config::PropFile;
 use crate::design::{design, Design};
+use crate::envelope;
 use crate::maps::{efficiency_map, trim_pitch_for_power, MapPoint};
 use crate::polar::Polar;
 use crate::Result;
@@ -35,8 +36,45 @@ pub struct Noise {
     pub compliance: Vec<Compliance>,
 }
 
+/// What produced an analysis (P-PROP-05).
+#[derive(Clone, Debug, Serialize)]
+pub struct RunRecord {
+    pub avides_version: &'static str,
+    /// SHA-256 of the propeller file as the app reads it (comments and layout do not count).
+    pub inputs_sha256: String,
+    /// Kind of section polar and the SHA-256 of its data.
+    pub polar: String,
+    pub polar_sha256: String,
+    pub elements: usize,
+    pub design_rpm: f64,
+}
+
+impl RunRecord {
+    pub fn lines(&self) -> Vec<String> {
+        vec![
+            format!("AVIDES {}", self.avides_version),
+            format!("inputs sha256: {}", self.inputs_sha256),
+            format!("polar: {}", self.polar),
+            format!("polar sha256: {}", self.polar_sha256),
+            format!("blade elements: {}", self.elements),
+            format!("design rpm: {}", self.design_rpm),
+        ]
+    }
+}
+
+fn sha256(text: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(text.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
 #[derive(Serialize)]
 pub struct Analysis {
+    pub record: RunRecord,
+    /// Results outside what the method has been checked against.
+    pub warnings: Vec<String>,
     pub design: Design,
     pub points: Vec<PointResult>,
     pub map: Vec<MapPoint>,
@@ -49,6 +87,12 @@ pub struct Analysis {
 }
 
 pub fn analyze(file: &PropFile, polar: Polar) -> Result<Analysis> {
+    let polar_text = serde_json::to_string(&polar).unwrap_or_default();
+    let polar_kind = match &polar {
+        Polar::Parametric(_) => "parametric section model".to_string(),
+        Polar::Table(_) => "one tabulated polar".to_string(),
+        Polar::TableSet(t) => format!("{} tabulated polars", t.len()),
+    };
     let spec = file.design_spec(polar)?;
     let d = design(&spec)?;
     let prop = &d.propeller;
@@ -171,7 +215,21 @@ pub fn analyze(file: &PropFile, polar: Polar) -> Result<Analysis> {
         flyover_sel: sel_v,
         compliance,
     };
+    let radius = d.propeller.blade.radius;
+    let at: Vec<(&str, &Performance)> = points.iter().map(|p| (p.name.as_str(), &p.perf)).collect();
+    let mut warnings = envelope::warnings(d.propeller.blade.n_blades, radius, &at);
+    warnings.push(envelope::NOISE_WARNING.to_string());
+    let record = RunRecord {
+        avides_version: env!("CARGO_PKG_VERSION"),
+        inputs_sha256: sha256(&serde_json::to_string(file).unwrap_or_default()),
+        polar: polar_kind,
+        polar_sha256: sha256(&polar_text),
+        elements: d.performance.elements.len(),
+        design_rpm: file.design.point.rpm,
+    };
     Ok(Analysis {
+        record,
+        warnings,
         design: d,
         points,
         map,

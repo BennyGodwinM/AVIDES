@@ -14,6 +14,7 @@ pub mod bemt;
 pub mod blade;
 pub mod config;
 pub mod design;
+pub mod envelope;
 pub mod export;
 pub mod maps;
 pub mod polar;
