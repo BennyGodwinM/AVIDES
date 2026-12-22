@@ -724,6 +724,8 @@ pub(super) fn param_start(base: &mut Value, p: &Project, path: &str) -> Option<f
         return match (&p.weight_model, k) {
             (WeightModel::Raymer { class, .. }, "a") => Some(class.coefficients().1),
             (WeightModel::Raymer { class, .. }, "c") => Some(class.coefficients().2),
+            (WeightModel::Fitted { class, .. }, "a") => Some(class.row().a),
+            (WeightModel::Fitted { class, .. }, "c") => Some(class.row().c),
             (WeightModel::Roskam { class, .. }, "a") => Some(class.coefficients().0),
             (WeightModel::Roskam { class, .. }, "b") => Some(class.coefficients().1),
             _ => None,
@@ -760,7 +762,7 @@ pub(super) fn param_start(base: &mut Value, p: &Project, path: &str) -> Option<f
 /// Turn a class-preset statistical weight model into its `*_custom` form with the class's table
 /// coefficients, so that `a`, `b` or `c` can be set; custom models pass through.
 fn to_custom_weight_model(v: &mut Value, key: &str) -> Option<()> {
-    use acd_core::weights::{RaymerClass, RoskamClass};
+    use acd_core::weights::{FittedClass, RaymerClass, RoskamClass};
     let w = v.get_mut("weight_model")?.as_object_mut()?;
     let kind = w.get("kind")?.as_str()?.to_string();
     match kind.as_str() {
@@ -770,6 +772,13 @@ fn to_custom_weight_model(v: &mut Value, key: &str) -> Option<()> {
             w.insert("kind".into(), json!("raymer_custom"));
             w.insert("a".into(), json!(a));
             w.insert("c".into(), json!(c));
+        }
+        "fitted" => {
+            let class: FittedClass = serde_json::from_value(w.remove("class")?).ok()?;
+            let r = class.row();
+            w.insert("kind".into(), json!("raymer_custom"));
+            w.insert("a".into(), json!(r.a));
+            w.insert("c".into(), json!(r.c));
         }
         "roskam" => {
             let class: RoskamClass = serde_json::from_value(w.remove("class")?).ok()?;

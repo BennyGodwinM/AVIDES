@@ -202,6 +202,67 @@ impl RoskamClass {
     }
 }
 
+/// Empty-weight rows fitted by AVIDES to the cited aircraft database (`data/aircraft/aircraft.toml`,
+/// Wikipedia infobox figures with article revision ids): `We/W0 = A W0^C`, `W0` in kg, least squares
+/// on the logarithms. The aircraft the benchmarks compare against (737, 777, PC-12, T-46, MQ-9) are
+/// left out of the samples. The test `acd-validation/tests/fitted_weights.rs` recomputes every row.
+/// The database `empty_kg` is the infobox empty weight, which is not always the operating empty weight.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum FittedClass {
+    JetAirliner,
+    JetTrainer,
+    SingleTurboprop,
+}
+
+/// One fitted row with the sample it came from.
+#[derive(Clone, Copy, Debug)]
+pub struct FittedRow {
+    pub a: f64,
+    pub c: f64,
+    /// Number of aircraft in the sample.
+    pub n: usize,
+    /// Root-mean-square relative error of the empty weight over the sample.
+    pub rms: f64,
+    /// Smallest and largest takeoff mass in the sample, kg.
+    pub w0_min: f64,
+    pub w0_max: f64,
+}
+
+impl FittedClass {
+    pub fn all() -> &'static [FittedClass] {
+        &[
+            FittedClass::JetAirliner,
+            FittedClass::JetTrainer,
+            FittedClass::SingleTurboprop,
+        ]
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            FittedClass::JetAirliner => "Jet airliner (turbofan)",
+            FittedClass::JetTrainer => "Jet trainer",
+            FittedClass::SingleTurboprop => "Single-engine turboprop",
+        }
+    }
+
+    pub fn row(self) -> FittedRow {
+        let (a, c, n, rms, w0_min, w0_max) = match self {
+            FittedClass::JetAirliner => (1.367, -0.0828, 61, 0.074, 15_500.0, 396_830.0),
+            FittedClass::JetTrainer => (1.933, -0.1398, 12, 0.106, 2_982.0, 10_722.0),
+            FittedClass::SingleTurboprop => (1.210, -0.0974, 46, 0.143, 1_179.0, 11_181.0),
+        };
+        FittedRow {
+            a,
+            c,
+            n,
+            rms,
+            w0_min,
+            w0_max,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -227,6 +288,12 @@ pub enum WeightModel {
         composite: bool,
         #[serde(default)]
         variable_sweep: bool,
+        #[serde(flatten)]
+        adjust: Adjust,
+    },
+    /// AVIDES fit to the cited aircraft database, see [`FittedClass`].
+    Fitted {
+        class: FittedClass,
         #[serde(flatten)]
         adjust: Adjust,
     },
@@ -259,15 +326,17 @@ impl WeightModel {
             WeightModel::Roskam { .. } | WeightModel::RoskamCustom { .. } => {
                 "Roskam Part I Class I regression"
             }
+            WeightModel::Fitted { .. } => "Fitted to the aircraft database",
         }
     }
 
     /// `(name, description)` for every model family, for UI lists.
-    pub fn all() -> [(&'static str, &'static str); 3] {
+    pub fn all() -> [(&'static str, &'static str); 4] {
         [
             ("simple", "Placeholder closure: fixed fraction + wing mass per area + engine T/W. Default."),
             ("raymer", "Raymer 6th ed. Table 3.1 empty-weight fraction vs takeoff weight by aircraft class."),
             ("roskam", "Roskam Airplane Design Part I, Eq. (2.16) / Table 2.15, log-log WE vs WTO by class."),
+            ("fitted", "Fit to the cited aircraft database (airliner, jet trainer, single turboprop), with sample size and scatter."),
         ]
     }
 
@@ -276,6 +345,7 @@ impl WeightModel {
             WeightModel::Simple => Adjust::default(),
             WeightModel::Raymer { adjust, .. }
             | WeightModel::RaymerCustom { adjust, .. }
+            | WeightModel::Fitted { adjust, .. }
             | WeightModel::Roskam { adjust, .. }
             | WeightModel::RoskamCustom { adjust, .. } => *adjust,
         }
@@ -308,6 +378,10 @@ impl WeightModel {
                 variable_sweep,
                 ..
             } => Some(raymer(*a, *c, *composite, *variable_sweep)),
+            WeightModel::Fitted { class, .. } => {
+                let r = class.row();
+                Some(raymer(r.a, r.c, false, false))
+            }
             WeightModel::Roskam { class, .. } => {
                 let (a, b) = class.coefficients();
                 Some(roskam_we_kg(w0, a, b) / w0)

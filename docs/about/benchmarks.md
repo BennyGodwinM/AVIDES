@@ -121,6 +121,33 @@ Comparison:
 | Thrust | 52600 lbf | 51374 lbf | -2.3% | 25% | pass | 2 x CFM56-7B26 at 26300 lbf (Wikipedia, Boeing 737 Next Generation, line without a citation; fetched 2026-12-14 stored copy). Ratings of 24000 lbf (Jenkinson Data A Table 2, 7B24, 107.0 kN) to 27300 lbf are offered, so this figure is one point in a range | web |
 | Fuel | 46062 lb | 36382 lb | -21.0% | 20% | FAIL | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, usable fuel 6,875 US gal = 46,062 lb (fetched 2026-12-17) | web |
 
+### Boeing 737-800, fitted empty weight
+
+Project file: `crates/acd-validation/benchmarks/b737_fitted.toml`. Empty weight from the AVIDES fit to 61 turbofan airliners in the cited aircraft database (7.4 percent rms scatter), with the 737 family held out, so this is an independent check.
+
+Requirements given to AVIDES:
+
+| Requirement | Value | Source | Status |
+|---|---|---|---|
+| Payload | 160 passengers x (175 + 30) lb = 32800 lb | 160 two-class seats: Boeing ACAP REV C section 2.1.3, p. 2-4; passenger weight Roskam Part I Table 2.18 | web |
+| Range | 2800 nmi | Boeing 737NG page: 737-800 range up to 2,800 nmi (fetched 2026-12-17); Wikipedia lists 2,935 nmi, the older figure for a 162-seat layout | web |
+| Cruise | Mach 0.785 at 35000 ft | Mach 0.785 from the Wikipedia 737NG fuel-burn passage (citing Boeing); 35000 ft is an assumption (the passage gives FL410) | web |
+| Service ceiling | 41000 ft, 300 ft/min at Mach 0.785, 0.8 W0 | 41000 ft: Wikipedia 737NG specifications citing Boeing (fetched 2026-12-14 stored copy); 300 ft/min and 0.8 W0 are assumptions | web |
+| Landing stall speed | 108 kt, 0.827 W0 | 0.827 W0 = maximum design landing weight 144,000 lb / 174,200 lb, Boeing ACAP REV C section 2.1.3, p. 2-4; the 108 kt stall (approach 140 kt / 1.3) is NOT found in any public document I could fetch | unverified |
+| Takeoff roll | 7000 ft | class default of examples/class_*.toml, not a published figure | assumed |
+| Landing roll | 4500 ft | class default of examples/class_*.toml, not a published figure | assumed |
+| Initial climb | 2500 ft/min | class default of examples/class_*.toml, not a published figure | assumed |
+
+Comparison:
+
+| Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
+|---|---|---|---|---|---|---|---|
+| MTOW | 174200 lb | 166030 lb | -4.7% | 15% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, maximum design takeoff weight option (155,500 lb is the baseline; fetched 2026-12-17) | web |
+| OEW | 91300 lb | 89568 lb | -1.9% | 15% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, baseline operating empty weight (fetched 2026-12-17) | web |
+| Wing area | 1341 ft2 | 1242 ft2 | -7.4% | 15% | pass | Jenkinson, Civil Jet Aircraft Design, Data A Table 2 (booksite.elsevier.com/9780340741528/appendices/data-a/table-2/table.htm), 737-800 wing area 124.60 m2 (fetched 2026-12-17) | web |
+| Thrust | 52600 lbf | 61654 lbf | +17.2% | 25% | pass | 2 x CFM56-7B26 at 26300 lbf (Wikipedia, Boeing 737 Next Generation, line without a citation; fetched 2026-12-14 stored copy). Ratings of 24000 lbf (Jenkinson Data A Table 2, 7B24, 107.0 kN) to 27300 lbf are offered, so this figure is one point in a range | web |
+| Fuel | 46062 lb | 43662 lb | -5.2% | 20% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, usable fuel 6,875 US gal = 46,062 lb (fetched 2026-12-17) | web |
+
 ### General Dynamics F-16A (fighter, clean)
 
 Project file: `crates/acd-validation/benchmarks/f16.toml`. Raymer Table 3.1 jet-fighter empty weight (a different data set than the Roskam table the weights come from).
@@ -200,6 +227,33 @@ Comparison:
 | Wing area | 4598 ft2 | 2347 ft2 | -49.0% | 15% | FAIL | derived, not printed: span 200 ft (Table CS3.1) squared over aspect ratio 8.7 (text of Case Study 3, p. 608) | book |
 | Thrust | 154000 lbf | 153779 lbf | -0.1% | 25% | pass | same, 2 engines at 77,000 lb SLS each (PW 4077, RR 877, GE 90-77B) | book |
 | Fuel | 201500 lb | 150084 lb | -25.5% | 20% | FAIL | Nicolai Vol. 2 Table CS3.3, max fuel weight, 777-200, p. 611 (tank capacity; the OCR-like digits '201 ,500' are read as 201,500) | book |
+
+### Boeing 777-200, fitted empty weight
+
+Project file: `crates/acd-validation/benchmarks/b777_fitted.toml`. Same fit as the 737-800 fitted case, with the 777 family held out. The published figures do not close: 545,000 lb less 307,000 lb empty less 62,525 lb payload leaves 175,475 lb of fuel, not the 201,500 lb tank capacity, and 307,000 lb is 0.563 of MTOW against 0.49 from the fit (13 percent above the sample trend). With the published empty fraction the same mission would need a far heavier aircraft than 545,000 lb, so no empty-weight method alone can match this case.
+
+Requirements given to AVIDES:
+
+| Requirement | Value | Source | Status |
+|---|---|---|---|
+| Payload | 305 passengers x (175 + 30) lb = 62525 lb | 305 three-class seats from Nicolai Vol. 2 Table CS3.1, p. 606; passenger weight Roskam Part I Table 2.18; that the maximum range is flown with this load is an assumption (text layer only, no PDF in the library to render) | assumed |
+| Range | 5235 nmi | Nicolai Vol. 2 Table CS3.3, 777-200 maximum range, p. 611 (Table CS3.1 prints 5200 nmi; text layer only, no PDF in the library to render) | book |
+| Cruise | Mach 0.84 at 35000 ft | Nicolai Vol. 2 Table CS3.1, p. 606 (text layer only, no PDF in the library to render) | book |
+| Takeoff roll | 7000 ft | class default of examples/class_*.toml, not a published figure | assumed |
+| Landing roll | 4500 ft | class default of examples/class_*.toml, not a published figure | assumed |
+| Landing stall speed | 120 kt, 0.8 W0 | class default of examples/class_*.toml, not a published figure | assumed |
+| Top of climb | 300 ft/min at 35000 ft, Mach 0.84, 0.9 W0 | class default of examples/class_transport.toml at the 777 cruise Mach | assumed |
+| Initial climb | 2500 ft/min | class default of examples/class_*.toml, not a published figure | assumed |
+
+Comparison:
+
+| Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
+|---|---|---|---|---|---|---|---|
+| MTOW | 545000 lb | 477590 lb | -12.4% | 15% | pass | Nicolai and Carichner, Fundamentals of Aircraft and Airship Design Vol. 2, Case Study 3, Table CS3.1, p. 606 | book |
+| OEW | 307000 lb | 236062 lb | -23.1% | 15% | FAIL | same, Empty weight (also Table CS3.3, p. 611) | book |
+| Wing area | 4598 ft2 | 2799 ft2 | -39.1% | 15% | FAIL | derived, not printed: span 200 ft (Table CS3.1) squared over aspect ratio 8.7 (text of Case Study 3, p. 608) | book |
+| Thrust | 154000 lbf | 183412 lbf | +19.1% | 25% | pass | same, 2 engines at 77,000 lb SLS each (PW 4077, RR 877, GE 90-77B) | book |
+| Fuel | 201500 lb | 179005 lb | -11.2% | 20% | pass | Nicolai Vol. 2 Table CS3.3, max fuel weight, 777-200, p. 611 (tank capacity; the OCR-like digits '201 ,500' are read as 201,500) | book |
 
 ### Fairchild Republic T-46A (jet trainer)
 
@@ -351,6 +405,11 @@ pass, so this page cannot drift from the code. No input was changed to hide a mi
 - **777-200 with Raymer Table 3.1** misses MTOW by 26 percent, empty weight by 39 percent, wing area by 49 percent and
   fuel by 25 percent: the same under-prediction as the 737-800 case, amplified at 5235 nmi. Use the Roskam model for
   transports.
+- **Fitted airliner row** (61 turbofan airliners from `data/aircraft`, 737 and 777 held out, 7.4 percent rms). The 737-800
+  comes out at MTOW -5 and empty weight -2 percent, against -21 and -24 with Raymer Table 3.1. The 777-200 improves from
+  MTOW -26 and empty weight -39 percent to -12 and -23. The rest of the 777 miss is in the published figures: its empty
+  fraction of 0.563 is 13 percent above the sample trend at that weight, and 545,000 lb less empty weight and payload
+  leaves 175,475 lb of fuel, not the 201,500 lb tank capacity that the table compares with.
 - **T-46A** misses MTOW by 38 percent and empty weight by 48 percent with the class simple closure; fuel is within 7
   percent. The class closure builds the empty weight from a fixed fraction, 30 kg/m2 of wing and a 5.5 installed T/W; it comes
   out 48 percent light, so the generic structure allowance is too small for this airframe (pressurized cabin,
