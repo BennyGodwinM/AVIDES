@@ -141,6 +141,7 @@ def _fill(where: str, raw: dict, spec: dict, dims: dict) -> dict:
 TOP_LEVEL = {
     "schema_version",
     "marking",
+    "programme",  # who the design is for; no effect on sizing
     "targets",  # file format version; no effect on sizing
     "name",
     "units",

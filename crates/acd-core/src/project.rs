@@ -194,6 +194,9 @@ pub struct Project {
     /// (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub materials: Option<crate::materials::MaterialsInputs>,
+    /// Optional programme details: who the design is for and the basis worked to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub programme: Option<crate::programme::Programme>,
     /// Optional banner printed on every exported report.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub marking: Option<crate::marking::Marking>,
@@ -257,6 +260,7 @@ pub const KNOWN_SECTIONS: &[&str] = &[
     "marking",
     "targets",
     "vtol",
+    "programme",
 ];
 
 #[derive(Debug, thiserror::Error)]
