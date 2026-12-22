@@ -275,6 +275,26 @@ pub fn search_dirs(exe: Option<&Path>, path_env: Option<OsString>, macos: bool) 
     dirs
 }
 
+/// The first line `exe` prints for the tool's version flag (3 s timeout); `None` if the tool has
+/// no such flag or did not answer.
+pub fn probe_version(tool: &dyn Tool, exe: &Path) -> Option<String> {
+    let args = tool.version_args()?;
+    let spec = RunSpec {
+        program: exe.to_path_buf(),
+        args: args.iter().map(|s| s.to_string()).collect(),
+        cwd: std::env::temp_dir(),
+        stdin: None,
+        timeout: Duration::from_secs(3),
+        env: tool.environment(exe),
+    };
+    let o = run_process(&spec, &AtomicBool::new(false), |_, _| {}).ok()?;
+    o.log
+        .iter()
+        .map(|l| l.trim())
+        .find(|l| !l.is_empty())
+        .map(|l| l.chars().take(120).collect())
+}
+
 /// Detect an installation. `probe_version` runs the tool's version flag (3 s timeout).
 pub fn detect(
     tool: &dyn Tool,
@@ -283,25 +303,10 @@ pub fn detect(
     probe_version: bool,
 ) -> Detection {
     let (source, path) = tool.locate(cfg, search_dirs);
-    let mut version = None;
-    if let (true, Some(p), Some(args)) = (probe_version, path.as_ref(), tool.version_args()) {
-        let spec = RunSpec {
-            program: p.clone(),
-            args: args.iter().map(|s| s.to_string()).collect(),
-            cwd: std::env::temp_dir(),
-            stdin: None,
-            timeout: Duration::from_secs(3),
-            env: tool.environment(p),
-        };
-        if let Ok(o) = run_process(&spec, &AtomicBool::new(false), |_, _| {}) {
-            version = o
-                .log
-                .iter()
-                .map(|l| l.trim())
-                .find(|l| !l.is_empty())
-                .map(|l| l.chars().take(120).collect());
-        }
-    }
+    let version = path
+        .as_ref()
+        .filter(|_| probe_version)
+        .and_then(|p| crate::tool::probe_version(tool, p));
     Detection {
         tool: tool.id(),
         enabled: cfg.enabled,

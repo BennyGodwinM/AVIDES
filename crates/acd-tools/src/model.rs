@@ -9,6 +9,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct AircraftModel {
     pub name: String,
+    /// Run ID of the sizing solution this was built from, recorded with each tool run.
+    #[serde(default)]
+    pub run_id: Option<String>,
     /// Full span (m).
     pub span: f64,
     /// Reference wing area (m2).
@@ -204,6 +207,7 @@ impl AircraftModel {
         };
         Ok(AircraftModel {
             name: name.to_string(),
+            run_id: None,
             span,
             area,
             aspect_ratio: inp.aspect_ratio,
@@ -280,6 +284,15 @@ impl AircraftModel {
         use acd_core::atmosphere::isa;
         use acd_core::mission::Segment;
         let mut m = AircraftModel::from_solution(&project.name, sol, inp)?;
+        // the app's live solve leaves the manifest out, so build it as the reports do
+        m.run_id = Some(
+            sol.run_info
+                .clone()
+                .unwrap_or_else(|| {
+                    acd_core::run_info::RunInfo::for_project(project, project.method)
+                })
+                .run_id(),
+        );
         let d = sol
             .design
             .as_ref()

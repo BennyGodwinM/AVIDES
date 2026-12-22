@@ -32,6 +32,9 @@ enum ToolsCmd {
         /// Echo the tool's output while it runs.
         #[arg(long)]
         verbose: bool,
+        /// Print the result as JSON, including what was run (program, version, hashes, command).
+        #[arg(long)]
+        json: bool,
     },
     /// Run SU2 over a Latin-hypercube of wing geometries and fit a CFD response surface of CD0
     /// and K1 for the optimizer (`[aero_cfd.surrogate]`). Slow: one meshed CFD polar per point.
@@ -165,6 +168,7 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
             project,
             deck_only,
             verbose,
+            json,
         } => {
             let id: ToolId = tool.parse()?;
             let text = std::fs::read_to_string(&project)
@@ -224,6 +228,13 @@ pub fn run(args: ToolsArgs) -> Result<(), String> {
                 },
             )
             .map_err(|e| e.to_string())?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&res).map_err(|e| e.to_string())?
+                );
+                return Ok(());
+            }
             println!(
                 "{} finished in {:.1} s ({})",
                 id,

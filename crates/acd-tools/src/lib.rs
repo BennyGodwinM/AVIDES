@@ -11,6 +11,7 @@ pub mod jobs;
 pub mod model;
 pub mod parse;
 pub mod prop_case;
+pub mod provenance;
 pub mod result;
 pub mod runner;
 pub mod settings;
@@ -20,6 +21,7 @@ pub mod tools;
 pub use error::ToolError;
 pub use jobs::{JobEvent, JobHandle, JobManager};
 pub use model::AircraftModel;
+pub use provenance::Provenance;
 pub use result::ToolResult;
 pub use runner::Stream;
 pub use settings::{
@@ -237,6 +239,28 @@ pub fn run_blocking(
     on_event(RunEvent::Workdir(dir.clone()));
     deck.write_to(&dir)?;
 
+    let version = tool::probe_version(&*t, &exe);
+    let mut record = Provenance {
+        tool: id,
+        avides_version: env!("CARGO_PKG_VERSION").to_string(),
+        avides_run_id: model.run_id.clone(),
+        executable: exe.clone(),
+        executable_sha256: provenance::sha256_file(&exe),
+        version,
+        inputs: deck
+            .files
+            .iter()
+            .map(|(name, text)| provenance::InputFile {
+                name: name.clone(),
+                sha256: provenance::sha256_text(text),
+            })
+            .collect(),
+        steps: Vec::new(),
+        started_utc: provenance::now_utc(),
+        finished_utc: None,
+    };
+    record.save(&dir);
+
     let started = std::time::Instant::now();
     let total = std::time::Duration::from_secs(cfg.timeout_s.max(1));
     let mut log: Vec<String> = Vec::new();
@@ -297,10 +321,30 @@ pub fn run_blocking(
             timeout: remaining,
             env: t.environment(&exe),
         };
+        let mut argv = vec![spec.program.display().to_string()];
+        argv.extend(spec.args.iter().cloned());
+        record.steps.push(provenance::StepRecord {
+            label: step.label.clone(),
+            argv,
+            program_sha256: if spec.program == exe {
+                record.executable_sha256.clone()
+            } else {
+                provenance::sha256_file(&spec.program)
+            },
+            stdin_sha256: spec.stdin.as_deref().map(provenance::sha256_text),
+            env: spec.env.clone(),
+            exit_code: None,
+        });
+        record.save(&dir);
         let out = runner::run_process(&spec, cancel, |s, l| {
             on_event(RunEvent::Log(s, l.to_string()))
         })?;
         log.extend(out.log.iter().cloned());
+        if let (Some(r), runner::Ending::Exited(code)) = (record.steps.last_mut(), &out.ending) {
+            r.exit_code = *code;
+        }
+        record.finished_utc = Some(provenance::now_utc());
+        record.save(&dir);
         let _ = std::fs::write(dir.join("acd-run.log"), log.join("\n"));
         match out.ending {
             runner::Ending::TimedOut => return Err(ToolError::Timeout(id, cfg.timeout_s)),
@@ -331,6 +375,7 @@ pub fn run_blocking(
         res.set_named(&name, v);
     }
     res.workdir = dir;
+    res.provenance = Some(record);
     res.elapsed_s = started.elapsed().as_secs_f64();
     res.log_tail = log.iter().rev().take(20).rev().cloned().collect();
     Ok(res)

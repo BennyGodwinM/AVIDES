@@ -167,6 +167,13 @@ impl State {
     }
 }
 
+const INSTALL_PAGE: &str = "https://bennygodwinm.github.io/AVIDES/external-tools/index.html";
+
+/// Looking for tools only reads folders on this computer, so the same steps work with no network.
+const NOT_FOUND: &str = "Looking for tools never downloads anything. On a computer with no \
+                         network, install the program from your own copy, put its path in the \
+                         box below and press Re-detect.";
+
 fn index(id: ToolId) -> usize {
     ToolId::ALL.iter().position(|&t| t == id).unwrap_or(0)
 }
@@ -888,6 +895,8 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
                 } else {
                     ui.colored_label(GRAY, "not installed");
                     crate::help::tip(ui, "errors.tool");
+                    ui.hyperlink_to("How to install", INSTALL_PAGE)
+                        .on_hover_text(NOT_FOUND);
                 }
             } else {
                 ui.spinner();
@@ -1015,6 +1024,9 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
                 for n in &r.notes {
                     ui.label(RichText::new(format!("note: {n}")).small());
                 }
+                if let Some(p) = &r.provenance {
+                    provenance_panel(ui, id, p);
+                }
                 ui.label(RichText::new(format!("Work dir: {}", r.workdir.display())).small());
             }
             None => {}
@@ -1037,6 +1049,21 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
             });
         }
     });
+}
+
+/// What the last run executed, with a button to copy it.
+fn provenance_panel(ui: &mut egui::Ui, id: ToolId, p: &acd_tools::Provenance) {
+    egui::CollapsingHeader::new("What was run")
+        .id_salt(("tool_provenance", id))
+        .show(ui, |ui| {
+            let lines = p.lines();
+            if ui.button("Copy").clicked() {
+                ui.ctx().copy_text(lines.join("\n"));
+            }
+            for l in &lines {
+                ui.label(RichText::new(l).monospace().size(12.0));
+            }
+        });
 }
 
 /// Mesh and solver options of the CFD tools (`[tools.cfd]`): shared by SU2 and OpenFOAM, plus the

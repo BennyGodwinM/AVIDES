@@ -1,0 +1,1 @@
+Every external tool run now records what was executed: the program, its version, SHA-256 hashes of the program and input files, the command line, times and exit code. It is shown under "What was run" on the Tools tab, saved as `avides-provenance.json` in the work folder, and printed by `acd tools run --json`. A tool that is not installed now links to installation help.
