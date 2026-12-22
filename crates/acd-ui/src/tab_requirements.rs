@@ -175,6 +175,22 @@ impl State {
     }
 }
 
+/// The class the project started from. A file without a draft (the bundled examples) says it through
+/// its tail-volume class, where that names one aircraft class; UAS files borrow others, so they do not.
+fn project_class(p: &acd_core::Project) -> Option<&str> {
+    use acd_core::stability::TailClass;
+    if let Some(d) = &p.draft {
+        return Some(&d.class);
+    }
+    match p.stability.as_ref()?.class {
+        TailClass::GaSingle | TailClass::GaTwin => Some("light"),
+        TailClass::JetTrainer => Some("trainer"),
+        TailClass::JetFighter => Some("fighter"),
+        TailClass::JetTransport => Some("transport"),
+        _ => None,
+    }
+}
+
 /// How a requirement id maps to the sizing model: a description and a matcher for the project's
 /// own constraints. `None` means the requirement is not a constraint (mission and fuel rules).
 type Matcher = fn(&Constraint) -> bool;
@@ -412,7 +428,7 @@ fn requirement_card(ui: &mut egui::Ui, lib: &Library, ctx: &Ctx, class: &str, r:
 /// Returns the name of a constraint the user clicked in the compliance matrix, so the shell can
 /// open the Editor.
 pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Option<String> {
-    state.follow(ctx.project.draft.as_ref().map(|d| d.class.as_str()));
+    state.follow(project_class(ctx.project));
     let Some(lib) = state.lib.as_ref() else {
         ui.label(
             RichText::new(format!(
@@ -971,4 +987,15 @@ fn compliance_panel(
             }
         });
     jump
+}
+
+#[cfg(test)]
+mod class_tests {
+    #[test]
+    fn an_example_without_a_draft_still_names_its_class() {
+        let p = acd_core::Project::from_toml(include_str!("../../../examples/class_light.toml"))
+            .unwrap();
+        assert!(p.draft.is_none());
+        assert_eq!(super::project_class(&p), Some("light"));
+    }
 }

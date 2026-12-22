@@ -41,6 +41,7 @@ pub const AT: &str = "analysis-tools.md";
 /// Group names in display order, with the key prefix that selects them.
 pub const AREAS: &[(&str, &str)] = &[
     ("Getting started", "guide"),
+    ("Getting started", "brief"),
     ("When something goes wrong", "errors"),
     ("Getting started", "project"),
     ("Reading the views", "diagram"),
@@ -2134,6 +2135,17 @@ pub const TOPICS: &[Topic] = &[
         source: "docs/workflow/aircraft-database.md; Raymer Ch. 5 and 6 (use of historical trends).",
         related: &["fleet.database", "fleet.regression", "overview.kpi.driver"],
         doc: "workflow/aircraft-database.md",
+        ..E
+    },
+    Topic {
+        key: "brief.overview",
+        title: "Your requirements",
+        summary: "The mission the aircraft must fly and the performance it must meet: the first of the six steps.",
+        effect: "Payload and range are the two numbers a new project needs before it can be sized. Values marked typical are starting values for the aircraft class; change the ones that differ. Unticking a requirement leaves it out of the sizing.",
+        pitfalls: "Each performance requirement has its own speed and altitude, separate from the mission cruise. Changing the mission cruise altitude does not move the cruise requirement. Extra mission legs and whole FAR or MIL sets are added in the Editor.",
+        source: "docs/getting-started/tour.md.",
+        related: &["guide.workflow"],
+        doc: "getting-started/tour.md",
         ..E
     },
     Topic {

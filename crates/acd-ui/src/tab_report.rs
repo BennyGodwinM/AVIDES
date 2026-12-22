@@ -101,6 +101,8 @@ pub struct State {
     dir: String,
     rx: Option<mpsc::Receiver<Outcome>>,
     outcome: Option<Outcome>,
+    /// A report of this project was written or downloaded.
+    saved: bool,
 }
 
 impl Default for State {
@@ -112,6 +114,7 @@ impl Default for State {
                 dir: d.join("Reports").display().to_string(),
                 rx: None,
                 outcome: None,
+                saved: false,
             };
         }
         let base = std::env::var_os("USERPROFILE")
@@ -123,6 +126,7 @@ impl Default for State {
             dir: base.join("acd-reports").display().to_string(),
             rx: None,
             outcome: None,
+            saved: false,
         }
     }
 }
@@ -241,10 +245,23 @@ pub fn poll(state: &mut State) -> Option<Result<Vec<PathBuf>, String>> {
     state.outcome.take()
 }
 
+impl State {
+    /// A report of the open project was saved in this session.
+    pub fn saved(&self) -> bool {
+        self.saved
+    }
+
+    /// Another project was opened.
+    pub fn forget_saved(&mut self) {
+        self.saved = false;
+    }
+}
+
 pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     if let Some(rx) = &state.rx {
         match rx.try_recv() {
             Ok(o) => {
+                state.saved |= o.is_ok();
                 state.outcome = Some(o);
                 state.rx = None;
             }
@@ -514,7 +531,11 @@ mod tests {
 /// Browser build: each selected format is generated in memory and downloaded by the browser.
 #[cfg(target_arch = "wasm32")]
 fn web_downloads(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, sol: &acd_core::Solution) {
-    use crate::plat::web::download;
+    let mut sent = false;
+    let mut download = |name: &str, bytes: Vec<u8>| {
+        crate::plat::web::download(name, bytes);
+        sent = true;
+    };
     let input = ReportInput::new(ctx.project, sol, ctx.units);
     let stem = "design";
     ui.label(RichText::new("Download a report").strong());
@@ -582,6 +603,7 @@ fn web_downloads(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, sol: &acd_core
             );
         }
     });
+    state.saved |= sent;
     if let Some(Err(e)) = &state.outcome {
         ui.colored_label(Color32::from_rgb(225, 87, 89), e.as_str());
     }

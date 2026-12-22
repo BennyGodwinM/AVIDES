@@ -1,7 +1,7 @@
 # A tour of the window
 
 The desktop app, `acd-ui.exe`, has one window: a **sidebar** on the left (the project and the
-inputs you change most often) and **stages** and **tabs** across the top: the design pipeline Define, Size, Optimize, Configure, Analyze and Deliver (plus Learn), each with its own tabs (26 in all; this tour covers the main ones, and the [desktop app reference](../reference/ui.md) lists every tab, including Design studies, Performance, Energy, Vehicle studies and Propulsion). It is built with
+inputs you change most often) and **steps** and **tabs** across the top: Requirements, Size, Configuration, Optimize, Shape and Report (plus Analyze and Help), each with its own tabs ( this tour covers the main ones, and the [desktop app reference](../reference/ui.md) lists every tab, including Design studies, Performance, Energy, Vehicle studies and Propulsion). It is built with
 [egui](https://github.com/emilk/egui), draws everything itself, and looks the same on every
 machine. Anything that changes re-solves the project on a background thread, so the window never
 freezes; if you drag a slider faster than the solver can follow, stale results are dropped and
@@ -87,6 +87,15 @@ thrust, cruise L/D, spare margin), each with its change since the last edit, a s
 constraint diagram and of the weight buildup, and the constraint margins. The headline names the
 **driving constraint**, the one that sets the design point, and a **spare margin** says how much the
 next constraint has to spare. Click a card's *open* link to jump to its tab.
+
+(tab-mission)=
+## Tab: Mission
+
+The first screen of a new project. **Mission** holds the payload and crew, range, cruise speed or Mach, cruise
+altitude, reserve and any hover or combat time. **Performance it must meet** lists every requirement of the
+project with its speed, distance or rate and the altitude, and a box to leave it out. Payload and range are
+marked *needed* until you set them; values marked *typical* are the class's starting values. Extra mission legs
+and FAR or MIL requirement sets are added in the Editor.
 
 (tab-editor)=
 ## Tab: Editor
@@ -218,7 +227,7 @@ derivative check, the active constraints with their multipliers, and the post-op
 Pick **Engine: Native Rust (no Python)** on this tab (or set `engine = "native"` in `[mdo]`) to use the built-in Rust optimizer instead: it needs no Python and starts instantly. It covers the standard sizing problem (wing loading and thrust loading, any blend of weight, wing area, installed-thrust and cost objectives, multistart, design variables on any numeric project parameter, `[mdo.geometry]` wing-geometry variables with any weight method, bounds written with units, Pareto fronts, parametric studies, design of experiments, post-optimal sensitivities and the saved report and CSV files). Only COBYLA, trust-constr, pyOptSparse optimizers, Sobol sampling with more than 24 variables and plugins fall back to OpenMDAO, and the result's `native_fallback` field says why. In the browser version the native engine is the only one, and the Optimizer menu offers SLSQP only.
 
 (tab-requirements)=
-## Tab: Requirements
+## Tab: Requirement sets
 
 Browse the bundled requirements library by aircraft class. Each requirement shows its wording, values, basis
 (specification, book, derived or program-defined), the source paragraph and page with the quoted text, the definitions it
@@ -298,7 +307,7 @@ The in-app guide is a searchable, linked reference of short topics: for each inp
 the equation, what each symbol means, how it changes the design, and where it goes wrong. Every
 topic also links to the matching page of this manual (the `help-*` anchors in the
 [parameter glossary](../reference/parameters.md) and the [help map](../reference/help-map.md)). The first
-time you start the app (desktop or browser) a **Quick tour** walks through five steps, one per stage. It appears once:
+time you start the app (desktop or browser) a **Quick tour** walks through five steps. It appears once:
 *Skip*, *Done* or *Don't show again* all dismiss it for good, and you can reopen it from the Guide window.
 
 :::{figure} /_static/screenshots/ui-overview-light.png

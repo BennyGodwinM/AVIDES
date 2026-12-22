@@ -123,6 +123,7 @@ pub fn topic_for_tab(tab: crate::Tab) -> &'static str {
         Tab::Buildup => "buildup.reading",
         Tab::Overview => "overview.design_checks",
         Tab::Requirements => "constraint.requirements_browser",
+        Tab::Brief => "brief.overview",
         Tab::Layout => "layout.placement",
         Tab::Vtol => "vtol.reading",
         _ => "guide.workflow",
