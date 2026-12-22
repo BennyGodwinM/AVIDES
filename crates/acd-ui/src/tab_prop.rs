@@ -8,7 +8,7 @@ use acd_prop::analysis::{analyze, Analysis};
 use acd_prop::config::PropFile;
 use acd_prop::sweep::SweepRow;
 use eframe::egui::{self, Color32, RichText};
-use egui_plot::{Legend, Line, PlotPoints, Points, Polygon};
+use egui_plot::{Legend, Line, PlotPoints, Points};
 use std::sync::mpsc;
 use web_time::Instant;
 
@@ -424,10 +424,12 @@ fn plots(ui: &mut egui::Ui, a: &Analysis, c: &Ctx) {
                             .rev()
                             .map(|s| [s.r / r, (-0.75 * s.chord) / r]),
                     );
-                    pu.polygon(
-                        Polygon::new("blade", PlotPoints::from(poly))
-                            .fill_color(p.accent.gamma_multiply(0.35))
-                            .stroke(egui::Stroke::new(1.5_f32, p.accent)),
+                    theme::concave_polygon(
+                        pu,
+                        "blade",
+                        poly,
+                        p.accent.gamma_multiply(0.35),
+                        egui::Stroke::new(1.5_f32, p.accent),
                     );
                     pu.set_plot_bounds_y(-0.35..=0.2);
                 },

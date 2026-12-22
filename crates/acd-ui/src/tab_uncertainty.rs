@@ -12,9 +12,7 @@ use acd_uncertainty::spec::{InputSpec, RobustObjective, Sampling, Spread, Uncert
 use acd_uncertainty::study::{Envelope, Heatmap};
 use acd_uncertainty::{Progress, RobustResult, RunOptions, StudyResult};
 use eframe::egui::{self, Color32, RichText};
-use egui_plot::{
-    Bar, BarChart, Line, LineStyle, PlotImage, PlotPoint, PlotPoints, Points, Polygon, VLine,
-};
+use egui_plot::{Bar, BarChart, Line, LineStyle, PlotImage, PlotPoint, PlotPoints, Points, VLine};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::sync::{mpsc, Arc, Mutex};
@@ -1724,10 +1722,12 @@ fn convergence(ui: &mut egui::Ui, s: &StudyResult, u: UnitSystem) {
                 .allow_zoom(false)
                 .allow_boxed_zoom(false)
                 .show(ui, |pu| {
-                    pu.polygon(
-                        Polygon::new("95 % interval", PlotPoints::from(band))
-                            .fill_color(p.accent.gamma_multiply(0.25))
-                            .stroke((0.0_f32, p.accent)),
+                    crate::theme::concave_polygon(
+                        pu,
+                        "95 % interval",
+                        band,
+                        p.accent.gamma_multiply(0.25),
+                        egui::Stroke::NONE,
                     );
                     pu.line(
                         Line::new("running mean", PlotPoints::from(mean))
@@ -1745,10 +1745,12 @@ fn convergence(ui: &mut egui::Ui, s: &StudyResult, u: UnitSystem) {
                 .allow_zoom(false)
                 .allow_boxed_zoom(false)
                 .show(ui, |pu| {
-                    pu.polygon(
-                        Polygon::new("95 % interval", PlotPoints::from(pband))
-                            .fill_color(p.good.gamma_multiply(0.25))
-                            .stroke((0.0_f32, p.good)),
+                    crate::theme::concave_polygon(
+                        pu,
+                        "95 % interval",
+                        pband,
+                        p.good.gamma_multiply(0.25),
+                        egui::Stroke::NONE,
                     );
                     pu.line(
                         Line::new("running probability", PlotPoints::from(pf))
@@ -1788,10 +1790,12 @@ pub fn draw_band(pu: &mut egui_plot::PlotUi, study: &StudyResult, k: f64, ky: f6
     let (upper, lower, med) = (ser(&e.p95), ser(&e.p05), ser(&e.p50));
     if upper.len() > 1 && lower.len() > 1 {
         let poly: Vec<[f64; 2]> = upper.iter().chain(lower.iter().rev()).copied().collect();
-        pu.polygon(
-            Polygon::new("5 to 95 % envelope", PlotPoints::from(poly))
-                .fill_color(color.gamma_multiply(0.22))
-                .stroke((0.0_f32, color)),
+        crate::theme::concave_polygon(
+            pu,
+            "5 to 95 % envelope",
+            poly,
+            color.gamma_multiply(0.22),
+            egui::Stroke::NONE,
         );
     }
     if med.len() > 1 {
