@@ -70,6 +70,19 @@ positive `cd0` and `k1`, `beta` in (0, 1.2]).
 :language: text
 ```
 
+(cli-acd-replay)=
+### `acd replay`
+
+```{literalinclude} /_generated/cli/acd-replay-help.txt
+:language: text
+```
+
+`acd run project.toml --manifest run.json` records the input (the project as AVIDES saves it), the version, method,
+a hash of the whole solution and the headline numbers. `acd replay run.json` solves it again and compares. It prints
+`reproduced bit for bit`, or `reproduced within tolerance` when the numbers agree to 1 part in a million, which is what
+to expect on another operating system. It exits non-zero and lists each difference otherwise. The file formats of
+`solution.json` and the manifest are published as JSON Schemas in `schemas/`.
+
 (cli-acd-validate)=
 ### `acd validate`
 

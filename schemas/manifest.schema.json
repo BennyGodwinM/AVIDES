@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/BennyGodwinM/AVIDES/schemas/manifest.schema.json",
+  "title": "avides-manifest/1",
+  "description": "Written by `acd run --manifest FILE`, read by `acd replay`. Units SI.",
+  "type": "object",
+  "required": ["format", "run_id", "info", "project", "results"],
+  "properties": {
+    "format": {"const": "avides-manifest/1"},
+    "run_id": {"type": "string", "pattern": "^[0-9a-f]{12}$"},
+    "info": {"type": "object", "required": ["tool", "version", "schema_version", "input_sha256", "method", "units"],
+      "properties": {"tool": {"const": "AVIDES"}, "version": {"type": "string"}, "schema_version": {"type": "integer"},
+        "input_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "method": {"type": "string"}, "units": {"enum": ["si", "imperial"]}}},
+    "project": {"type": "string"},
+    "results": {"type": "object", "required": ["solution_sha256", "wing_loading_limit", "design"],
+      "properties": {"solution_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "wing_loading_limit": {"type": ["number", "null"]},
+        "design": {"type": ["object", "null"], "required": ["wing_loading", "loading", "takeoff_mass", "empty_mass", "fuel_mass", "wing_area", "installed", "active"],
+          "properties": {"wing_loading": {"type": "number"}, "loading": {"type": "number"}, "takeoff_mass": {"type": "number"}, "empty_mass": {"type": "number"},
+            "fuel_mass": {"type": "number"}, "wing_area": {"type": "number"}, "installed": {"type": "number"}, "active": {"type": "array", "items": {"type": "string"}}}}}}
+  }
+}
