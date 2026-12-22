@@ -18,6 +18,8 @@ pub enum Basis {
     Source,
     /// Enforced or assumed by the implementation; the source does not state it.
     Guard,
+    /// Covered by the AVIDES comparisons with measurements.
+    Validation,
 }
 
 /// An applicable range of one input.
@@ -49,6 +51,7 @@ pub const WAVE_DRAG: &str = "wave_drag_korn";
 pub const OSWALD: &str = "oswald_raymer";
 pub const PROP_LOITER: &str = "prop_loiter_raymer";
 pub const ROTOR_KAPPA: &str = "rotor_induced_power_factor";
+pub const PROP_BEMT: &str = "prop_bemt";
 
 pub static REGISTRY: &[MethodEntry] = &[
     MethodEntry {
@@ -219,6 +222,52 @@ pub static REGISTRY: &[MethodEntry] = &[
         extrapolation: "values outside 1 to 2 are rejected when the project loads",
         validation: &["acd-rotor/src/rotorcraft.rs (induced_power_factor_scales_induced_power)"],
     },
+    MethodEntry {
+        id: PROP_BEMT,
+        name: "Propeller blade-element-momentum analysis",
+        citation: "Ning (2014), a simple solution method for the blade element momentum equations with guaranteed convergence",
+        ranges: &[
+            Range {
+                param: "n_blades",
+                unit: "-",
+                min: 2.0,
+                max: 2.0,
+                basis: Basis::Validation,
+            },
+            Range {
+                param: "reynolds_75",
+                unit: "-",
+                min: 2.6e4,
+                max: 2.0e6,
+                basis: Basis::Validation,
+            },
+            Range {
+                param: "tip_mach",
+                unit: "-",
+                min: 0.079,
+                max: 0.57,
+                basis: Basis::Validation,
+            },
+        ],
+        extrapolation: "results are computed and marked as extrapolations; no case lies between Re 8.6e4 and 1.2e6",
+        validation: &["acd-prop/tests/validation.rs"],
+    },
+    MethodEntry {
+        id: "prop_design_adkins_liebeck",
+        name: "Propeller design: Adkins-Liebeck minimum induced loss",
+        citation: "Adkins and Liebeck, Design of Optimum Propellers, J. Propulsion and Power 10(5), 1994",
+        ranges: &[],
+        extrapolation: "none; the finished blade is re-analysed with the blade-element-momentum method",
+        validation: &["acd-prop/tests/prop.rs"],
+    },
+    MethodEntry {
+        id: "prop_noise",
+        name: "Propeller noise: tonal (Gutin, Lowson) and broadband (Brooks, Pope and Marcolini)",
+        citation: "NASA RP-1218 (1989) for broadband self-noise",
+        ranges: &[],
+        extrapolation: "not compared with measured propeller noise; the broadband code reproduces the report's Table D2 calculation",
+        validation: &["acd-prop/tests/broadband.rs"],
+    },
 ];
 
 /// The registry id of a constraint-analysis method.
@@ -264,6 +313,7 @@ pub fn check_range(id: &str, inputs: &[(&str, f64)]) -> Vec<Warning> {
             let basis = match r.basis {
                 Basis::Source => "range stated by the source",
                 Basis::Guard => "range enforced by the implementation",
+                Basis::Validation => "range covered by the validation cases",
             };
             out.push(Warning {
                 method: e.id,

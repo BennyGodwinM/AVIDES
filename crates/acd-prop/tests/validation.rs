@@ -2,29 +2,21 @@
 //! See `data/validation/README.md` for sources and the polar choice.
 use acd_prop::bemt::{solve, Condition};
 use acd_prop::blade::{Blade, Propeller, Station};
+use acd_prop::envelope;
 use acd_prop::polar::{ParametricPolar, Polar};
 
 const IN: f64 = 0.0254;
 
-/// Low-Reynolds-number thin cambered section for small model propellers (Re 3e4 to 1.5e5).
-/// Choice follows UIUC low-Re airfoil measurements (Selig et al.) of thin cambered sections:
-/// lift slope ~5.5/rad, zero-lift angle ~ -4 deg, cl_max ~1.1, cd_min ~0.02 near Re 1e5.
+/// The section of the small-propeller cases ([`ParametricPolar::small_prop`]).
 fn low_re_polar() -> Polar {
-    polar_with(1.1, 5.5)
+    Polar::Parametric(ParametricPolar::small_prop())
 }
 
 fn polar_with(cl_max: f64, a0: f64) -> Polar {
     Polar::Parametric(ParametricPolar {
         a0,
-        alpha0_deg: -4.0,
         cl_max,
-        cl_min: -0.6,
-        cd0: 0.020,
-        k: 0.02,
-        cl_ref: 0.5,
-        re_ref: 1.0e5,
-        re_exp: -0.3,
-        m_crit: 0.72,
+        ..ParametricPolar::small_prop()
     })
 }
 
@@ -562,4 +554,97 @@ fn static_thrust_and_power_with_xfoil_set() {
         "14x13 {:?}",
         worst[1]
     );
+}
+
+/// Every measured point of every case lies inside the envelope that the app warns against, and the
+/// Reynolds and tip Mach limits are close to what the cases reach (they are not padded).
+#[test]
+fn envelope_is_what_the_cases_cover() {
+    let mut seen = [[f64::MAX, 0.0, f64::MAX, 0.0]; 2];
+    let mut check = |k: usize, p: &Propeller, v: f64, rpm: f64| {
+        let s = solve(p, &Condition::isa(0.0, 0.0, v, rpm)).unwrap();
+        let r = p.blade.radius;
+        let c = envelope::covering(&s, r);
+        let re = envelope::re75(&s, r);
+        assert!(
+            c.is_some_and(|c| std::ptr::eq(c, &envelope::CASES[k])),
+            "case {k}: Re {re:.3e} M {:.3} J {:.3}",
+            s.tip_mach,
+            s.j
+        );
+        let a = &mut seen[k];
+        *a = [
+            a[0].min(re),
+            a[1].max(re),
+            a[2].min(s.tip_mach),
+            a[3].max(s.tip_mach),
+        ];
+    };
+    for (g, perf, stat, d, rpm) in [
+        (
+            G10,
+            P10,
+            include_str!("../data/validation/apcsp_10x6_static.csv"),
+            10.0,
+            5021.0,
+        ),
+        (
+            G14,
+            P14,
+            include_str!("../data/validation/apcsp_14x13_static.csv"),
+            14.0,
+            2998.0,
+        ),
+    ] {
+        let p = prop(g, d, low_re_polar());
+        for r in parse(perf) {
+            check(0, &p, r[0] * rpm / 60.0 * d * IN, rpm);
+        }
+        for r in parse(stat) {
+            check(0, &p, 0.0, r[0]);
+        }
+    }
+    let p = naca640_prop(Polar::default());
+    for line in P640.lines().skip(1) {
+        let f: Vec<f64> = line.split(',').filter_map(|x| x.parse().ok()).collect();
+        if f.len() < 5 {
+            continue;
+        }
+        let rpm = match f[0] as i32 {
+            15 | 20 => 1200.0,
+            25 | 30 => 1000.0,
+            35 | 45 => 800.0,
+            _ => 900.0,
+        };
+        check(
+            1,
+            &p.with_pitch(f[0] - 35.0),
+            f[1] * rpm / 60.0 * 3.048,
+            rpm,
+        );
+    }
+    for (c, a) in envelope::CASES.iter().zip(seen) {
+        for (bound, got) in [c.re75.0, c.re75.1, c.tip_mach.0, c.tip_mach.1]
+            .iter()
+            .zip(a)
+        {
+            assert!(
+                (bound - got).abs() / got < 0.06,
+                "{}: {bound} vs {got}",
+                c.name
+            );
+        }
+    }
+}
+
+#[test]
+fn outside_the_envelope_warns() {
+    let p = prop(G10, 10.0, low_re_polar());
+    let inside = solve(&p, &Condition::isa(0.0, 0.0, 10.0, 5021.0)).unwrap();
+    let fast = solve(&p, &Condition::isa(0.0, 0.0, 10.0, 15000.0)).unwrap();
+    let r = p.blade.radius;
+    assert!(envelope::warnings(2, r, &[("a", &inside)]).is_empty());
+    let w = envelope::warnings(3, r, &[("fast", &fast)]);
+    assert_eq!(w.len(), 2, "{w:?}");
+    assert!(w[0].contains("3 blades") && w[1].contains("fast (Re "));
 }

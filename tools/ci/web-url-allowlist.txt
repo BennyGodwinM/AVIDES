@@ -13,6 +13,7 @@ https://github.com/BennyGodwinM/AVIDES
 https://bennygodwinm.github.io/AVIDES/
 https://console.anthropic.com/settings/keys
 https://everyspec.com/
+https://m-selig.ae.illinois.edu/props/volume-1/data/     propeller data cited in the validation dossier
 
 # Cloud sync: contacted only after the user sets up sync
 https://pseoxrwegsefwxmvlibp.supabase.co/functions/v1/sync

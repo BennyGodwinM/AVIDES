@@ -26,67 +26,65 @@ reprint the tables.
 
 ```
      J  CT_meas  CT_bemt    err%  CP_meas  CP_bemt    err%   eta_m   eta_b    err%
- 0.114   0.1087   0.0793   -27.0   0.0516   0.0371   -28.1   0.239   0.244     2.0
- 0.143   0.1067   0.0799   -25.1   0.0518   0.0382   -26.3   0.294   0.299     1.9
- 0.172   0.1052   0.0804   -23.5   0.0518   0.0393   -24.2   0.348   0.352     1.2
- 0.199   0.1028   0.0801   -22.1   0.0520   0.0401   -22.9   0.394   0.398     1.0
- 0.231   0.0998   0.0794   -20.4   0.0523   0.0409   -21.8   0.441   0.449     1.7
- 0.262   0.0969   0.0783   -19.2   0.0526   0.0415   -21.0   0.482   0.494     2.4
- 0.290   0.0939   0.0769   -18.1   0.0527   0.0420   -20.3   0.516   0.531     2.9
- 0.319   0.0908   0.0747   -17.7   0.0527   0.0421   -20.1   0.549   0.566     3.1
- 0.345   0.0874   0.0734   -16.0   0.0525   0.0425   -19.1   0.574   0.596     3.8
- 0.372   0.0836   0.0733   -12.3   0.0521   0.0436   -16.4   0.598   0.626     4.7
- 0.399   0.0793   0.0697   -12.2   0.0513   0.0429   -16.4   0.616   0.648     5.2
- 0.437   0.0716   0.0639   -10.7   0.0493   0.0414   -16.1   0.635   0.675     6.4
- 0.461   0.0664   0.0603    -9.2   0.0475   0.0403   -15.2   0.645   0.690     6.9
- 0.489   0.0596   0.0559    -6.2   0.0448   0.0388   -13.3   0.651   0.704     8.1
- 0.515   0.0539   0.0518    -4.0   0.0425   0.0374   -12.1   0.654   0.714     9.1
- 0.548   0.0464   0.0464     0.1   0.0389   0.0352    -9.4   0.654   0.722    10.4
- 0.576   0.0402   0.0418     4.1   0.0356   0.0332    -6.6   0.651   0.725    11.4
+ 0.114   0.1087   0.1003    -7.7   0.0516   0.0430   -16.7   0.239   0.266    11.3
+ 0.143   0.1067   0.0984    -7.8   0.0518   0.0437   -15.7   0.294   0.322     9.5
+ 0.172   0.1052   0.0961    -8.7   0.0518   0.0442   -14.6   0.348   0.374     7.4
+ 0.199   0.1028   0.0937    -8.8   0.0520   0.0446   -14.2   0.394   0.418     6.1
+ 0.231   0.0998   0.0907    -9.1   0.0523   0.0449   -14.2   0.441   0.467     5.8
+ 0.262   0.0969   0.0875    -9.7   0.0526   0.0450   -14.4   0.482   0.509     5.6
+ 0.290   0.0939   0.0843   -10.2   0.0527   0.0449   -14.7   0.516   0.544     5.4
+ 0.319   0.0908   0.0807   -11.1   0.0527   0.0447   -15.2   0.549   0.577     5.0
+ 0.345   0.0874   0.0773   -11.5   0.0525   0.0443   -15.7   0.574   0.603     5.0
+ 0.372   0.0836   0.0736   -11.9   0.0521   0.0436   -16.3   0.598   0.628     5.0
+ 0.399   0.0793   0.0697   -12.1   0.0513   0.0428   -16.6   0.616   0.650     5.5
+ 0.437   0.0716   0.0640   -10.6   0.0493   0.0413   -16.2   0.635   0.677     6.6
+ 0.461   0.0664   0.0603    -9.2   0.0475   0.0402   -15.4   0.645   0.691     7.2
+ 0.489   0.0596   0.0559    -6.2   0.0448   0.0388   -13.4   0.651   0.705     8.3
+ 0.515   0.0539   0.0518    -3.9   0.0425   0.0373   -12.3   0.654   0.715     9.4
+ 0.548   0.0464   0.0465     0.1   0.0389   0.0352    -9.6   0.654   0.724    10.7
+ 0.576   0.0402   0.0419     4.1   0.0356   0.0332    -6.8   0.651   0.727    11.6
 ```
 
 ### APC Sport 14x13, 2998 rpm
 
 ```
      J  CT_meas  CT_bemt    err%  CP_meas  CP_bemt    err%   eta_m   eta_b    err%
- 0.206   0.1133   0.0487   -57.0   0.0758   0.0375   -50.5   0.308   0.267   -13.2
- 0.241   0.1139   0.0511   -55.2   0.0749   0.0385   -48.6   0.367   0.320   -12.9
- 0.277   0.1137   0.0550   -51.6   0.0751   0.0404   -46.2   0.419   0.378    -9.9
- 0.310   0.1133   0.0598   -47.2   0.0751   0.0430   -42.7   0.468   0.431    -8.0
- 0.346   0.1118   0.0651   -41.8   0.0754   0.0465   -38.3   0.514   0.484    -5.8
- 0.381   0.1098   0.0695   -36.7   0.0760   0.0499   -34.4   0.551   0.531    -3.7
- 0.412   0.1075   0.0729   -32.2   0.0764   0.0528   -30.9   0.580   0.569    -1.9
- 0.452   0.1051   0.0756   -28.0   0.0767   0.0559   -27.1   0.619   0.612    -1.2
- 0.485   0.1018   0.0769   -24.5   0.0766   0.0579   -24.4   0.645   0.644    -0.2
- 0.520   0.0976   0.0777   -20.4   0.0765   0.0599   -21.7   0.663   0.674     1.7
- 0.553   0.0928   0.0779   -16.1   0.0756   0.0615   -18.6   0.679   0.700     3.1
- 0.587   0.0878   0.0773   -12.0   0.0744   0.0627   -15.8   0.693   0.724     4.4
- 0.617   0.0833   0.0767    -7.9   0.0731   0.0637   -12.9   0.703   0.743     5.7
- 0.650   0.0772   0.0758    -1.8   0.0708   0.0648    -8.5   0.709   0.760     7.3
- 0.681   0.0713   0.0718     0.7   0.0682   0.0633    -7.1   0.712   0.772     8.4
+ 0.206   0.1133   0.0969   -14.5   0.0758   0.0530   -30.1   0.308   0.377    22.3
+ 0.241   0.1139   0.0981   -13.9   0.0749   0.0553   -26.2   0.367   0.428    16.6
+ 0.277   0.1137   0.0991   -12.8   0.0751   0.0577   -23.1   0.419   0.476    13.5
+ 0.310   0.1133   0.0998   -12.0   0.0751   0.0600   -20.1   0.468   0.515    10.1
+ 0.346   0.1118   0.0999   -10.6   0.0754   0.0624   -17.2   0.514   0.554     7.8
+ 0.381   0.1098   0.0995    -9.4   0.0760   0.0645   -15.2   0.551   0.588     6.8
+ 0.412   0.1075   0.0985    -8.4   0.0764   0.0659   -13.8   0.580   0.616     6.2
+ 0.452   0.1051   0.0965    -8.2   0.0767   0.0672   -12.3   0.619   0.649     4.8
+ 0.485   0.1018   0.0942    -7.5   0.0766   0.0679   -11.3   0.645   0.673     4.3
+ 0.520   0.0976   0.0913    -6.4   0.0765   0.0682   -10.8   0.663   0.696     5.0
+ 0.553   0.0928   0.0882    -5.0   0.0756   0.0681    -9.9   0.679   0.716     5.5
+ 0.587   0.0878   0.0844    -3.8   0.0744   0.0675    -9.3   0.693   0.734     5.9
+ 0.617   0.0833   0.0807    -3.1   0.0731   0.0665    -9.0   0.703   0.748     6.4
+ 0.650   0.0772   0.0763    -1.2   0.0708   0.0651    -8.1   0.709   0.762     7.5
+ 0.681   0.0713   0.0718     0.7   0.0682   0.0632    -7.3   0.712   0.773     8.6
 ```
 
 ## Error summary
 
 | Case | Region | max abs CT error | max abs CP error | max abs eta error |
 |---|---|---|---|---|
-| APC Sport 10x6, 5021 rpm | J >= 0.4 | 10.7 % | 16.1 % | 11.4 % (all J) |
-| APC Sport 10x6 | J < 0.3 | up to 27 % low | up to 28 % low | within 3 % |
-| APC Sport 14x13, 2998 rpm | J >= 0.55 | 16.1 % | 18.6 % | 8.4 % (J >= 0.4) |
-| APC Sport 14x13 | J < 0.3 | up to 57 % low | up to 51 % low | up to 13 % low |
+| APC Sport 10x6, 5021 rpm | J >= 0.4 | 10.6 % | 16.2 % | 11.6 % (all J) |
+| APC Sport 10x6 | J < 0.3 | up to 10 % low | up to 17 % low | up to 11 % high |
+| APC Sport 14x13, 2998 rpm | J >= 0.55 | 5.0 % | 9.9 % | 8.6 % (J >= 0.4) |
+| APC Sport 14x13 | J < 0.3 | up to 15 % low | up to 30 % low | up to 22 % high |
 
 The test asserts: 10x6 CT < 15 %, CP < 20 %, eta < 14 %; 14x13 (J >= 0.55) CT and CP < 20 %,
-eta < 10 %; and that the low-J under-prediction is bounded (27 and 57 percent) and has the expected
-sign. Tolerances sit just above the observed errors, they were not tuned.
+eta < 10 %; and that thrust and power are under-predicted at low J, with thrust within 15 % (10x6)
+and 25 % (14x13). The `acd validate` dossier carries six of these points per propeller.
 
 ## Findings and limitations
 
-- Thrust and power are under-predicted at low J (high loading), and the error grows with pitch:
-  10x6 about -25 %, 14x13 about -55 % near J = 0.2. Efficiency is much less affected because CT and
-  CP are low by similar fractions. At high J (towards the thrust-zero point) CT agrees to a few
-  percent and CP is 7 to 12 percent low; predicted peak efficiency is 5 to 10 points high, as
-  expected from missing losses (hub/spinner, tip and body interference, Re effects on the thick
-  inboard sections, which are cambered plates rather than airfoils).
+- Power is under-predicted at low J (high loading), and the error grows with pitch: near J = 0.2
+  the 10x6 is about 9 % low in thrust and 14 % low in power, the 14x13 about 15 % and 30 % low.
+  Efficiency is high by the difference. At high J (towards the thrust-zero point) CT agrees to a
+  few percent and CP is 7 to 12 percent low.
 - A sensitivity sweep printed by the test shows the low-J error is dominated by cl_max: raising it
   from 1.1 to 1.8 drops low-J CT error to 3 % (10x6) and 2 % (14x13) but pushes high-J error to
   11 to 14 %. This is consistent with the known absence of rotational stall delay (Du-Selig,
@@ -220,3 +218,18 @@ is a model-form limit of blade-element theory on a stalled blade (separated, thr
 flow), not a polar choice. The thrust of the augmented solution is then 15 to 25 percent high,
 which means the stalled blade is modelled too efficient. Static power and static figure of merit
 for high-pitch propellers should therefore be read as a lower bound on power.
+
+## What the app says about these limits
+
+Each propeller analysis carries warnings, shown on the Propeller tab, printed by `acd prop` and
+written to `run_info.json` with `--out`:
+
+- an operating point outside both measured envelopes (small model propellers: Re 2.6e4 to 8.6e4 at
+  0.75 R, tip Mach 0.08 to 0.26, J up to 0.69; NACA 640 full scale: Re 1.2e6 to 2.0e6, tip Mach
+  0.37 to 0.57, J 0.29 to 2.01);
+- a blade count other than two;
+- low advance ratio inside the small-propeller envelope;
+- noise levels, which have not been compared with measured propeller noise.
+
+The same record lists the SHA-256 of the propeller file and of the section polar, the blade element
+count, rpm and AVIDES version, so two results can be compared.

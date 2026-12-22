@@ -59,6 +59,26 @@ impl Default for ParametricPolar {
     }
 }
 
+impl ParametricPolar {
+    /// Thin cambered section of a small model propeller (Re 3e4 to 1.5e5), as used by the UIUC
+    /// validation cases. Set once from published low-Reynolds-number behaviour, not fitted to
+    /// those cases.
+    pub fn small_prop() -> Self {
+        ParametricPolar {
+            a0: 5.5,
+            alpha0_deg: -4.0,
+            cl_max: 1.1,
+            cl_min: -0.6,
+            cd0: 0.020,
+            k: 0.02,
+            cl_ref: 0.5,
+            re_ref: 1.0e5,
+            re_exp: -0.3,
+            m_crit: 0.72,
+        }
+    }
+}
+
 /// Tabulated polar at one Reynolds number (for example an XFOIL run), linear interpolation.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TablePolar {

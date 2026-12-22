@@ -197,7 +197,57 @@ pub fn evaluate(output: &str, i: &toml::Table) -> Result<f64, String> {
                 other => Err(format!("expected a wing loading limit, got {other:?}")),
             }
         }
+        "propeller" => propeller(i),
         other => Err(format!("unknown output `{other}`")),
+    }
+}
+
+/// CT, CP or efficiency of a UIUC validation propeller at one advance ratio and its test rpm.
+fn propeller(i: &toml::Table) -> Result<f64, String> {
+    use acd_prop::bemt::{solve, Condition};
+    use acd_prop::blade::{Blade, Propeller, Station};
+    use acd_prop::polar::{ParametricPolar, Polar};
+    const G10: &str = include_str!("../../acd-prop/data/validation/apcsp_10x6_geom.csv");
+    const G14: &str = include_str!("../../acd-prop/data/validation/apcsp_14x13_geom.csv");
+    const IN: f64 = 0.0254;
+    let (geom, d_in) = match part::<String>(i, "prop")?.as_str() {
+        "apc_10x6" => (G10, 10.0),
+        "apc_14x13" => (G14, 14.0),
+        other => return Err(format!("unknown propeller `{other}`")),
+    };
+    let radius = d_in * IN / 2.0;
+    let mut stations = Vec::new();
+    for line in geom.lines().skip(1).filter(|l| !l.trim().is_empty()) {
+        let g: Vec<f64> = line
+            .split(',')
+            .map(|x| x.trim().parse().map_err(|e| format!("{line}: {e}")))
+            .collect::<Result<_, String>>()?;
+        stations.push(Station {
+            r: g[0] * radius,
+            chord: g[1] * radius,
+            beta_deg: g[2],
+            t_c: 0.10,
+        });
+    }
+    let p = Propeller {
+        blade: Blade {
+            n_blades: 2,
+            radius,
+            hub_radius: 0.15 * radius,
+            stations,
+        },
+        polar: Polar::Parametric(ParametricPolar::small_prop()),
+        pitch_offset_deg: 0.0,
+        rotational_augmentation: true,
+    };
+    let rpm = num(i, "rpm")?;
+    let v = num(i, "j")? * rpm / 60.0 * d_in * IN;
+    let s = solve(&p, &Condition::isa(0.0, 0.0, v, rpm)).map_err(|e| e.to_string())?;
+    match part::<String>(i, "quantity")?.as_str() {
+        "ct" => Ok(s.ct),
+        "cp" => Ok(s.cp),
+        "eta" => Ok(s.eta),
+        other => Err(format!("unknown quantity `{other}`")),
     }
 }
 

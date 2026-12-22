@@ -245,6 +245,24 @@ fn summary(
 ) {
     let bl = &a.design.propeller.blade;
     let d = &a.points[0].perf;
+    card(ui, "How far to trust this", |ui| {
+        let warn = theme::pal(ui.ctx()).warn;
+        for w in &a.warnings {
+            ui.colored_label(warn, w);
+        }
+        egui::CollapsingHeader::new("What was run")
+            .id_salt("prop_run_record")
+            .show(ui, |ui| {
+                let lines = a.record.lines();
+                if ui.button("Copy").clicked() {
+                    ui.ctx().copy_text(lines.join("\n"));
+                }
+                for l in &lines {
+                    ui.label(RichText::new(l).monospace().size(12.0));
+                }
+            });
+    });
+    ui.add_space(6.0);
     card(ui, "Design", |ui| {
         ui.horizontal_wrapped(|ui| {
             stat(ui, "Efficiency", format!("{:.1} %", 100.0 * d.eta));
@@ -259,7 +277,7 @@ fn summary(
             stat(ui, "Beta 0.75R", format!("{:.1} deg", bl.beta_75_deg()));
         });
         let can = matches!(c.project.propulsion, Propulsion::Propeller { .. });
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if ui.add_enabled(can, egui::Button::new(format!("Use eta = {:.3} in the sizing", d.eta))).on_hover_text("Replaces the constant propeller efficiency of the open project with this design-point value").clicked() {
                 *pending = Some((d.eta, Vec::new()));
                 *status = format!("Project propeller efficiency set to {:.3}", d.eta);

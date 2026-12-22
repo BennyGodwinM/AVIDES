@@ -1,0 +1,1 @@
+The propeller analysis now warns when an operating point or blade count is outside what it has been compared with in measurements, says that noise is unchecked, and records what produced each result (input and polar hashes, elements, rpm) with a Copy button. `acd validate` and the Validation tab include twelve measured points from two UIUC propellers, shown with their errors.

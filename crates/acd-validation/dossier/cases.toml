@@ -547,6 +547,278 @@ inputs = { constraint = { name = "s", type = "stall", altitude = "0 m", speed = 
 # Test files run by `cargo test -p acd-validation`. `in_dossier` = their published values appear above
 # (or in the benchmark cases); the rest are checked in CI only and not re-evaluated by `acd validate`.
 
+[[case]]
+id = "prop_apc_10x6_ct_j0199"
+class = "propeller"
+title = "APC Sport 10x6 at advance ratio 0.199: thrust coefficient"
+quantity = "thrust coefficient"
+unit = "-"
+published = 0.1028
+tolerance = 0.15
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_10x6_pg0804_5021.txt (retrieved 2026-12-13)"
+locator = "5021 rpm sweep, J = 0.199"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_10x6", rpm = 5021.0, j = 0.199, quantity = "ct" }
+
+[[case]]
+id = "prop_apc_10x6_cp_j0199"
+class = "propeller"
+title = "APC Sport 10x6 at advance ratio 0.199: power coefficient"
+quantity = "power coefficient"
+unit = "-"
+published = 0.052
+tolerance = 0.20
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_10x6_pg0804_5021.txt (retrieved 2026-12-13)"
+locator = "5021 rpm sweep, J = 0.199"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_10x6", rpm = 5021.0, j = 0.199, quantity = "cp" }
+
+[[case]]
+id = "prop_apc_10x6_eta_j0199"
+class = "propeller"
+title = "APC Sport 10x6 at advance ratio 0.199: efficiency"
+quantity = "efficiency"
+unit = "-"
+published = 0.394
+tolerance = 0.14
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_10x6_pg0804_5021.txt (retrieved 2026-12-13)"
+locator = "5021 rpm sweep, J = 0.199"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_10x6", rpm = 5021.0, j = 0.199, quantity = "eta" }
+
+[[case]]
+id = "prop_apc_10x6_ct_j0437"
+class = "propeller"
+title = "APC Sport 10x6 at advance ratio 0.437: thrust coefficient"
+quantity = "thrust coefficient"
+unit = "-"
+published = 0.0716
+tolerance = 0.15
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_10x6_pg0804_5021.txt (retrieved 2026-12-13)"
+locator = "5021 rpm sweep, J = 0.437"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_10x6", rpm = 5021.0, j = 0.437, quantity = "ct" }
+
+[[case]]
+id = "prop_apc_10x6_cp_j0437"
+class = "propeller"
+title = "APC Sport 10x6 at advance ratio 0.437: power coefficient"
+quantity = "power coefficient"
+unit = "-"
+published = 0.0493
+tolerance = 0.20
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_10x6_pg0804_5021.txt (retrieved 2026-12-13)"
+locator = "5021 rpm sweep, J = 0.437"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_10x6", rpm = 5021.0, j = 0.437, quantity = "cp" }
+
+[[case]]
+id = "prop_apc_10x6_eta_j0437"
+class = "propeller"
+title = "APC Sport 10x6 at advance ratio 0.437: efficiency"
+quantity = "efficiency"
+unit = "-"
+published = 0.635
+tolerance = 0.14
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_10x6_pg0804_5021.txt (retrieved 2026-12-13)"
+locator = "5021 rpm sweep, J = 0.437"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_10x6", rpm = 5021.0, j = 0.437, quantity = "eta" }
+
+[[case]]
+id = "prop_apc_10x6_ct_j0548"
+class = "propeller"
+title = "APC Sport 10x6 at advance ratio 0.548: thrust coefficient"
+quantity = "thrust coefficient"
+unit = "-"
+published = 0.0464
+tolerance = 0.15
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_10x6_pg0804_5021.txt (retrieved 2026-12-13)"
+locator = "5021 rpm sweep, J = 0.548"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_10x6", rpm = 5021.0, j = 0.548, quantity = "ct" }
+
+[[case]]
+id = "prop_apc_10x6_cp_j0548"
+class = "propeller"
+title = "APC Sport 10x6 at advance ratio 0.548: power coefficient"
+quantity = "power coefficient"
+unit = "-"
+published = 0.0389
+tolerance = 0.20
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_10x6_pg0804_5021.txt (retrieved 2026-12-13)"
+locator = "5021 rpm sweep, J = 0.548"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_10x6", rpm = 5021.0, j = 0.548, quantity = "cp" }
+
+[[case]]
+id = "prop_apc_10x6_eta_j0548"
+class = "propeller"
+title = "APC Sport 10x6 at advance ratio 0.548: efficiency"
+quantity = "efficiency"
+unit = "-"
+published = 0.654
+tolerance = 0.14
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_10x6_pg0804_5021.txt (retrieved 2026-12-13)"
+locator = "5021 rpm sweep, J = 0.548"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_10x6", rpm = 5021.0, j = 0.548, quantity = "eta" }
+
+[[case]]
+id = "prop_apc_14x13_ct_j0206"
+class = "propeller"
+title = "APC Sport 14x13 at advance ratio 0.206: thrust coefficient"
+quantity = "thrust coefficient"
+unit = "-"
+published = 0.1133
+tolerance = 0.20
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_14x13_jb1052_2998.txt (retrieved 2026-12-13)"
+locator = "2998 rpm sweep, J = 0.206"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_14x13", rpm = 2998.0, j = 0.206, quantity = "ct" }
+
+[[case]]
+id = "prop_apc_14x13_cp_j0206"
+class = "propeller"
+title = "APC Sport 14x13 at advance ratio 0.206: power coefficient"
+quantity = "power coefficient"
+unit = "-"
+published = 0.0758
+tolerance = 0.20
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_14x13_jb1052_2998.txt (retrieved 2026-12-13)"
+locator = "2998 rpm sweep, J = 0.206"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_14x13", rpm = 2998.0, j = 0.206, quantity = "cp" }
+known_miss = true
+
+[[case]]
+id = "prop_apc_14x13_eta_j0206"
+class = "propeller"
+title = "APC Sport 14x13 at advance ratio 0.206: efficiency"
+quantity = "efficiency"
+unit = "-"
+published = 0.308
+tolerance = 0.10
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_14x13_jb1052_2998.txt (retrieved 2026-12-13)"
+locator = "2998 rpm sweep, J = 0.206"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_14x13", rpm = 2998.0, j = 0.206, quantity = "eta" }
+known_miss = true
+
+[[case]]
+id = "prop_apc_14x13_ct_j0412"
+class = "propeller"
+title = "APC Sport 14x13 at advance ratio 0.412: thrust coefficient"
+quantity = "thrust coefficient"
+unit = "-"
+published = 0.1075
+tolerance = 0.20
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_14x13_jb1052_2998.txt (retrieved 2026-12-13)"
+locator = "2998 rpm sweep, J = 0.412"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_14x13", rpm = 2998.0, j = 0.412, quantity = "ct" }
+
+[[case]]
+id = "prop_apc_14x13_cp_j0412"
+class = "propeller"
+title = "APC Sport 14x13 at advance ratio 0.412: power coefficient"
+quantity = "power coefficient"
+unit = "-"
+published = 0.0764
+tolerance = 0.20
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_14x13_jb1052_2998.txt (retrieved 2026-12-13)"
+locator = "2998 rpm sweep, J = 0.412"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_14x13", rpm = 2998.0, j = 0.412, quantity = "cp" }
+
+[[case]]
+id = "prop_apc_14x13_eta_j0412"
+class = "propeller"
+title = "APC Sport 14x13 at advance ratio 0.412: efficiency"
+quantity = "efficiency"
+unit = "-"
+published = 0.58
+tolerance = 0.10
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_14x13_jb1052_2998.txt (retrieved 2026-12-13)"
+locator = "2998 rpm sweep, J = 0.412"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_14x13", rpm = 2998.0, j = 0.412, quantity = "eta" }
+
+[[case]]
+id = "prop_apc_14x13_ct_j0650"
+class = "propeller"
+title = "APC Sport 14x13 at advance ratio 0.650: thrust coefficient"
+quantity = "thrust coefficient"
+unit = "-"
+published = 0.0772
+tolerance = 0.20
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_14x13_jb1052_2998.txt (retrieved 2026-12-13)"
+locator = "2998 rpm sweep, J = 0.650"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_14x13", rpm = 2998.0, j = 0.650, quantity = "ct" }
+
+[[case]]
+id = "prop_apc_14x13_cp_j0650"
+class = "propeller"
+title = "APC Sport 14x13 at advance ratio 0.650: power coefficient"
+quantity = "power coefficient"
+unit = "-"
+published = 0.0708
+tolerance = 0.20
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_14x13_jb1052_2998.txt (retrieved 2026-12-13)"
+locator = "2998 rpm sweep, J = 0.650"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_14x13", rpm = 2998.0, j = 0.650, quantity = "cp" }
+
+[[case]]
+id = "prop_apc_14x13_eta_j0650"
+class = "propeller"
+title = "APC Sport 14x13 at advance ratio 0.650: efficiency"
+quantity = "efficiency"
+unit = "-"
+published = 0.709
+tolerance = 0.10
+tolerance_origin = "band the propeller tests hold this case to in its well-predicted range"
+source = "UIUC Propeller Data Site Vol. 1, https://m-selig.ae.illinois.edu/props/volume-1/data/apcsp_14x13_jb1052_2998.txt (retrieved 2026-12-13)"
+locator = "2998 rpm sweep, J = 0.650"
+status = "verified"
+output = "propeller"
+inputs = { prop = "apc_14x13", rpm = 2998.0, j = 0.650, quantity = "eta" }
+
 [[suite]]
 file = "aaf_design_point"
 title = "Mattingly Sec. 2.4.2: active constraints at the AAF design point"
