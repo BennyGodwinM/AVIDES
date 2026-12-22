@@ -166,6 +166,8 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Performance model fixes: ground effect in takeoff and landing rolls, wave term `cd_at_mach`, trim drag from the moment balance, minimum-power electric loiter, pack-level battery default 143 Wh/kg with end-of-life fraction | {bdg-success}`available` |
 | A project file cannot choose which external program runs | {bdg-success}`available` security hardening |
 | Four narrated explainer videos on the guide site | {bdg-success}`available` see [Videos](../tutorials/videos.md) |
+| Validation dossier and `acd validate` (published values, per-class error statistics) | {bdg-success}`available` see [Validation](../about/validation.md) |
+| Method registry and range warnings on solves outside a correlation's range | {bdg-success}`available` |
 | Browser version (WebAssembly app with the native optimizer, reports, DOE, sync and version snapshots) | {bdg-info}`partial` OpenMDAO and external tools need the desktop app; see [Use it in a browser](../getting-started/browser.md) |
 | Auto-update from GitHub Releases (`acd update`, UI check at startup, update dialog with size, time estimate and what's new) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |
