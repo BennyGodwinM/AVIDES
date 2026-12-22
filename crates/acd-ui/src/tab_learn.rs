@@ -83,13 +83,13 @@ const FIRST_STEPS: &[TutorialStep] = &[
     },
     TutorialStep {
         title: "5  Run the optimizer",
-        text: "The OpenMDAO tab runs gradient-based optimization of the design and shows which constraints are active and how sensitive the answer is to each input.",
+        text: "The OpenMDAO tab, in the Optimize stage, runs gradient-based optimization of the design and shows which constraints are active and how sensitive the answer is to each input. The built-in optimizer needs nothing installed.",
         target: Goto::Optimizer,
-        hint: "Done when a run finishes and the sensitivities appear (needs the Python engine; skip if it is not installed).",
+        hint: "Done when a run finishes and the sensitivities appear.",
     },
     TutorialStep {
         title: "6  Export a report",
-        text: "The Reports tab writes the solved design to HTML, CSV or JSON (PDF and XLSX from the command line). Choose a folder and press the export button.",
+        text: "The Reports tab writes the full design report (PDF or HTML) and summaries in PDF, Excel, HTML, CSV or JSON. The desktop app asks for a folder; the browser downloads the file.",
         target: Goto::Report,
         hint: "Done when the report file exists in the folder you chose.",
     },

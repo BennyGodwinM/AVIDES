@@ -1775,14 +1775,14 @@ fn convergence(ui: &mut egui::Ui, s: &StudyResult, u: UnitSystem) {
 
 /// Draw the 5 to 95 % band and median of the required loading of `study` into a plot whose x axis is
 /// W/S times `k`. Used by the Diagram tab overlay.
-pub fn draw_band(pu: &mut egui_plot::PlotUi, study: &StudyResult, k: f64, color: Color32) {
+pub fn draw_band(pu: &mut egui_plot::PlotUi, study: &StudyResult, k: f64, ky: f64, color: Color32) {
     let e = &study.envelope;
     // Only where the 95 % end exists (at least 95 % of the samples have a boundary there), so the
     // polygon closes cleanly.
     let both = |a: &[Option<f64>], j: usize| e.p95[j].is_some().then_some(a[j]).flatten();
     let ser = |a: &[Option<f64>]| -> Vec<[f64; 2]> {
         (0..e.ws.len())
-            .filter_map(|j| both(a, j).map(|v| [e.ws[j] * k, v]))
+            .filter_map(|j| both(a, j).map(|v| [e.ws[j] * k, v * ky]))
             .collect()
     };
     let (upper, lower, med) = (ser(&e.p95), ser(&e.p05), ser(&e.p50));
