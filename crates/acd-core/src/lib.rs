@@ -33,6 +33,7 @@ pub mod ir_signature;
 pub mod layout;
 pub mod learn;
 pub mod library;
+pub mod method_registry;
 pub mod methods;
 pub mod mission;
 pub mod modules;

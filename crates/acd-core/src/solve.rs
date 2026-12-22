@@ -483,6 +483,31 @@ fn solve_core(p: &Project, method: Method) -> Solution {
             b.le_sweep_deg,
         ));
     }
+    {
+        use crate::method_registry as reg;
+        let mut warn = Vec::new();
+        if let Some(hb) = p.aero.ground_effect_h_over_b {
+            warn.extend(reg::check_range(
+                reg::GROUND_EFFECT,
+                &[("ground_effect_h_over_b", hb)],
+            ));
+        }
+        if p.aero_buildup.is_some() {
+            let top = p
+                .constraints
+                .iter()
+                .filter(|c| c.enabled)
+                .filter_map(|c| c.flight_mach())
+                .fold(f64::NEG_INFINITY, f64::max);
+            if top.is_finite() {
+                warn.extend(reg::check_range(reg::WAVE_DRAG, &[("mach", top)]));
+            }
+        }
+        notes.extend(
+            warn.into_iter()
+                .map(|w| format!("Range warning: {}", w.message)),
+        );
+    }
     if p.layout.kind != crate::layout::LayoutKind::Conventional
         && p.layout
             .kind

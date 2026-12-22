@@ -1,0 +1,1 @@
+A solve now adds a "Range warning" note, with the citation, when ground-effect h/b or a cruise Mach with the aero buildup falls outside the range of its method. The new method registry (`acd_core::method_registry`) lists each correlation's citation, range and tests.
