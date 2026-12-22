@@ -1,10 +1,23 @@
 # Video tutorials
 
-Four narrated explainers recorded from the real app, each between seven and thirteen minutes. They start on the start screen, so you can follow along with the same example project, and they stop at each screen for the theory behind it: the constraint equations, the weight closure, the optimality conditions and, for the V-22, momentum theory. Press the player's full-screen button for the full resolution.
+Start with [your first design](#first-design), a five minute video of the main tutorial. The four case studies after it are longer (seven to thirteen minutes) and stop at each screen for the theory behind it: the constraint equations, the weight closure, the optimality conditions and, for the V-22, momentum theory. Press the player's full-screen button for the full resolution.
 
 ```{note}
-The videos were recorded on AVIDES 1.2 (web build). Screens change as the app grows; the written guide in this site is always the current reference. Photos are credited on screen: the F-16 and V-22 photos are US Air Force public domain, and the Cessna photo is by Eddie Maloney, CC BY-SA 2.0, via Wikimedia Commons.
+The four case studies were recorded on AVIDES 1.2, before the six-step bar, so their tab names and layout differ from today's app. Screens change as the app grows; the written guide in this site is always the current reference. Photos are credited on screen: the F-16 and V-22 photos are US Air Force public domain, and the Cessna photo is by Eddie Maloney, CC BY-SA 2.0, via Wikimedia Commons.
 ```
+
+(first-design)=
+## Your first design
+
+The main tutorial from blank project to saved report: the mission, the constraint diagram, comparing configurations, the optimizer, the three-view and the report (about 5 minutes).
+
+```{raw} html
+<video controls preload="metadata" poster="../_static/videos/first-design.jpg" playsinline style="width:100%;max-width:1280px;border-radius:8px" src="../_static/videos/first-design-4k.mp4"></video>
+```
+
+Follow along in the app: on the start screen, pick **Design a four-seat light aircraft**.
+
+[Download the 4K video](../_static/videos/first-design-4k.mp4) · [1080p copy](../_static/videos/first-design.mp4)
 
 (cessna-172)=
 ## Sizing a Cessna 172

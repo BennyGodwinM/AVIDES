@@ -1,0 +1,1 @@
+- A five minute video of the main tutorial, from blank project to saved report, on the guide's Video tutorials page and the Learn tab.
