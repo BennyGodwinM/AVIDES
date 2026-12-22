@@ -3,7 +3,7 @@
 Four narrated explainers recorded from the real app, each between seven and thirteen minutes. They start on the start screen, so you can follow along with the same example project, and they stop at each screen for the theory behind it: the constraint equations, the weight closure, the optimality conditions and, for the V-22, momentum theory. Press the player's full-screen button for the full resolution.
 
 ```{note}
-The videos were recorded on AVIDES 1.1 (web build). Screens change as the app grows; the written guide in this site is always the current reference. Photos are credited on screen: the F-16 and V-22 photos are US Air Force public domain, and the Cessna photo is by Eddie Maloney, CC BY-SA 2.0, via Wikimedia Commons.
+The videos were recorded on AVIDES 1.2 (web build). Screens change as the app grows; the written guide in this site is always the current reference. Photos are credited on screen: the F-16 and V-22 photos are US Air Force public domain, and the Cessna photo is by Eddie Maloney, CC BY-SA 2.0, via Wikimedia Commons.
 ```
 
 (cessna-172)=

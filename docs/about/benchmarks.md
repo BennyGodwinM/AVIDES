@@ -61,11 +61,11 @@ Comparison:
 
 | Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
 |---|---|---|---|---|---|---|---|
-| MTOW | 2550 lb | 2422 lb | -5.0% | 15% | pass | Textron Aviation Skyhawk page cessna.txtav.com/en/piston/cessna-skyhawk and product card (fetched 2026-12-17) | web |
-| OEW | 1680 lb | 1527 lb | -9.1% | 15% | pass | Textron Skyhawk product card, basic empty weight 1,680 lb (Plane & Pilot prints 1,663 lb; varies with equipment) | web |
-| Wing area | 174 ft2 | 155 ft2 | -10.8% | 15% | pass | Plane & Pilot, 2006 Cessna 172S Skyhawk SP, planeandpilotmag.com/?p=10557 (fetched 2026-12-17) | web |
-| Power | 180 hp | 187 hp | +4.1% | 25% | pass | Plane & Pilot, Lycoming IO-360-L2A 180 hp | web |
-| Fuel | 318 lb | 335 lb | +5.3% | 20% | pass | Textron, 53 US gal usable, 318 lb | web |
+| MTOW | 2550 lb | 2437 lb | -4.4% | 15% | pass | Textron Aviation Skyhawk page cessna.txtav.com/en/piston/cessna-skyhawk and product card (fetched 2026-12-17) | web |
+| OEW | 1680 lb | 1537 lb | -8.5% | 15% | pass | Textron Skyhawk product card, basic empty weight 1,680 lb (Plane & Pilot prints 1,663 lb; varies with equipment) | web |
+| Wing area | 174 ft2 | 156 ft2 | -10.2% | 15% | pass | Plane & Pilot, 2006 Cessna 172S Skyhawk SP, planeandpilotmag.com/?p=10557 (fetched 2026-12-17) | web |
+| Power | 180 hp | 189 hp | +4.8% | 25% | pass | Plane & Pilot, Lycoming IO-360-L2A 180 hp | web |
+| Fuel | 318 lb | 341 lb | +7.1% | 20% | pass | Textron, 53 US gal usable, 318 lb | web |
 
 ### Boeing 737-800, Roskam empty weight (fit check)
 
@@ -256,7 +256,7 @@ Comparison:
 
 ### Pilatus PC-12 PRO (pressurized turboprop single)
 
-Project file: `crates/acd-validation/benchmarks/pc12.toml`. Roskam Table 2.15 regional turboprop row, the nearest pressurized turboprop row (the table has no single-engine turboprop row). Chosen before any result was seen. Root cause of the empty-weight miss (-28 percent against the basic operating weight, about -22 percent against a plain empty weight of 6195 lb): the regional-turboprop fit is built from larger twin-engine aircraft and gives a 0.57 empty fraction against the PC-12 0.64 (equipment, pressurization and a 1200 shp engine on a small airframe); the MTOW miss follows because payload, fuel and empty weight must close. The Raymer Table 3.1 general aviation single-engine row, fitted to mostly piston aircraft, finds no feasible design for this mission: its empty-weight fraction plus the fuel fraction leave nothing for payload, so it is not a case here.
+Project file: `crates/acd-validation/benchmarks/pc12.toml`. Roskam Table 2.15 regional turboprop row, the nearest pressurized turboprop row (the table has no single-engine turboprop row). Chosen before any result was seen. Root cause of the empty-weight miss (-26 percent against the basic operating weight, about -19 percent against a plain empty weight of 6195 lb): the regional-turboprop fit is built from larger twin-engine aircraft and gives a 0.57 empty fraction against the PC-12 0.64 (equipment, pressurization and a 1200 shp engine on a small airframe); the MTOW miss follows because payload, fuel and empty weight must close. The Raymer Table 3.1 general aviation single-engine row, fitted to mostly piston aircraft, finds no feasible design for this mission: its empty-weight fraction plus the fuel fraction leave nothing for payload, so it is not a case here.
 
 Requirements given to AVIDES:
 
@@ -275,11 +275,11 @@ Comparison:
 
 | Quantity | Published | AVIDES | Error | Tolerance | Result | Source | Status |
 |---|---|---|---|---|---|---|---|
-| MTOW | 10450 lb | 8523 lb | -18.4% | 15% | FAIL | Pilatus PC-12 PRO Just the Facts 2025, pp. 10-11, pilatus-aircraft.com/assets/files/PC-12-PRO-Just-The-Facts-2025-web.pdf (fetched 2026-12-17) | web |
-| OEW | 6703 lb | 4822 lb | -28.1% | 15% | FAIL | same, basic operating weight (includes crew and fluids, so slightly above an empty weight) | web |
-| Wing area | 278 ft2 | 242 ft2 | -12.8% | 15% | pass | same, pp. 4-5 | web |
-| Power | 1200 hp | 1337 hp | +11.4% | 25% | pass | same, PT6A-67P flat-rated 1200 shp (thermodynamic rating 1845 shp) | web |
-| Fuel | 2704 lb | 2881 lb | +6.5% | 20% | pass | same, usable fuel 402 US gal | web |
+| MTOW | 10450 lb | 8807 lb | -15.7% | 15% | FAIL | Pilatus PC-12 PRO Just the Facts 2025, pp. 10-11, pilatus-aircraft.com/assets/files/PC-12-PRO-Just-The-Facts-2025-web.pdf (fetched 2026-12-17) | web |
+| OEW | 6703 lb | 4989 lb | -25.6% | 15% | FAIL | same, basic operating weight (includes crew and fluids, so slightly above an empty weight) | web |
+| Wing area | 278 ft2 | 250 ft2 | -10.0% | 15% | pass | same, pp. 4-5 | web |
+| Power | 1200 hp | 1381 hp | +15.1% | 25% | pass | same, PT6A-67P flat-rated 1200 shp (thermodynamic rating 1845 shp) | web |
+| Fuel | 2704 lb | 2998 lb | +10.9% | 20% | pass | same, usable fuel 402 US gal | web |
 
 ## Reading the results
 
@@ -331,13 +331,13 @@ pass, so this page cannot drift from the code. No input was changed to hide a mi
   fuel scales with it.
 - **Empty-weight error band.** Across the benchmarks the statistical empty-weight fits came out 2 to 39 percent below the
   published empty weight and never above it (Raymer F-16 -2 percent, Roskam 737-800 -5, Roskam 777 -9, Raymer 737 -24,
-  PC-12 on the Roskam regional turboprop row -28, Raymer 777 -39). A fit applied to the class it was built from is within about
+  PC-12 on the Roskam regional turboprop row -26, Raymer 777 -39). A fit applied to the class it was built from is within about
   10 percent (6 percent for the 737-800 and F-16); a mismatched class or an extrapolation is 20 to 40 percent low. The editor states this band beside the weight model picker.
   Roskam's single-engine propeller row (Table 2.15, row 2) is available for piston and light turboprop aircraft; on the
   PC-12 it is 37 percent low on MTOW, worse than the regional turboprop row, because the PC-12 is heavier (pressurized, nine seats)
   than any row's data.
-- **PC-12 PRO** gets wing area, installed power and fuel within tolerance, but MTOW is 18 percent low and empty weight 28
-  percent low (about 22 percent against a plain empty weight of 6195 lb). Root cause: the nearest Roskam row
+- **PC-12 PRO** gets wing area, installed power and fuel within tolerance, but MTOW is 16 percent low and empty weight 26
+  percent low (about 19 percent against a plain empty weight of 6195 lb). Root cause: the nearest Roskam row
   (regional turboprop, chosen before the result was seen) gives an empty fraction of 0.57 against the PC-12's 0.64, and
   payload, fuel and empty weight must close. The Raymer general aviation single-engine row is for mostly piston
   aircraft and finds no feasible design for this mission.
@@ -365,7 +365,7 @@ pass, so this page cannot drift from the code. No input was changed to hide a mi
 
 Earlier findings:
 
-- The piston single (Cessna 172S, after the Textron correction: MTOW -5, empty weight -9, wing area -11 percent) and the fighter land within about 10 percent on weights, with power or thrust 4 to 11 percent away
+- The piston single (Cessna 172S, after the Textron correction: MTOW -4, empty weight -8, wing area -10 percent) and the fighter land within about 10 percent on weights, with power or thrust 4 to 11 percent away
   (the sized power is the sea-level shaft power the constraints demand; the real engine is chosen from a catalog).
 - The 737-800 with the Roskam fit closes within 10 percent on weights and area (MTOW -7, empty weight -5, wing area
   -10 percent), thrust 14 percent high. With the independent Raymer regression it is 21 to 24 percent light on weights
