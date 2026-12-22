@@ -461,6 +461,16 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "weights.transport",
+        title: "Jet transport weight buildup",
+        summary: "The empty weight is built up part by part from the configuration: wing, tails, fuselage, gear, engines, systems, furnishings and operator's items.",
+        effect: "The wing area and thrust come from the design point, so a higher wing loading or less thrust gives a lighter empty weight. Use it for jet transports when you know the configuration.",
+        pitfalls: "Checked against 54 airliners at 35 to 397 t: 8 percent rms on empty weight. It is not for fighters, trainers or propeller aircraft.",
+        source: "Torenbeek, Advanced Aircraft Design (2013), Eqs. 8.1 to 8.10",
+        related: &["weights.simple", "buildup.reading"],
+        ..E
+    },
+    Topic {
         key: "weights.technology",
         title: "Technology factors and weight growth margin",
         summary: "Multipliers on the wing, engine and systems masses (composites, lighter engines) and an allowance for weight growth, applied inside sizing and shown in the weight buildup.",

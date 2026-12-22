@@ -1,0 +1,132 @@
+# BENCHMARK: Boeing 737-800-class single-aisle jet transport, redesigned from public requirements.
+# Requirements: 162 passengers (Roskam Part I Table 2.18 convention of 175 lb plus 30 lb baggage each),
+# design range, cruise Mach, takeoff and landing field, ceiling (figures and sources in
+# crates/acd-validation/src/benchmark.rs). No published MTOW, OEW, wing area, thrust or fuel appears here.
+# Technology factors are the class_transport.toml defaults; empty weight is the Torenbeek component buildup.
+name = "Benchmark: 737-800-class transport, Torenbeek buildup"
+units = "imperial"
+objective = "takeoff_weight"
+
+# Configuration from Jenkinson, Simpkin and Rhodes, Civil Jet Aircraft Design, Data A table 2 (737-800).
+# The configuration (not the weights, wing area or thrust) is that of the real aircraft.
+[weight_model]
+kind = "torenbeek_transport"
+aspect_ratio = 9.44
+taper = 0.278
+thickness_ratio = 0.11          # not printed for the 737-800; assumed
+sweep_deg = 25.0
+fuselage_length_m = 38.08
+fuselage_diameter_m = 3.73
+seats = 160
+
+[aero]
+cd0 = 0.022                 # class default
+k1 = 0.045                  # class default (AR about 8-9, e = 0.8)
+cl_max_clean = 1.5          # class default
+cl_max_takeoff = 2.2        # class default
+cl_max_landing = 2.8        # class default
+delta_cd0_takeoff = 0.020   # class default flaps + gear
+
+[propulsion]
+kind = "high_bypass"        # Mattingly Eq. (2.52)
+throttle_ratio = 1.07
+
+[masses]
+payload = "14878 kg"        # 160 x (175 + 30) lb: 160 two-class seats (Boeing ACAP), Roskam Part I Table 2.18
+fixed_fraction = 0.30       # class default
+wing_mass_per_area = 40.0   # class default kg/m2
+engine_specific = 5.5       # class default installed engine T/W
+fuel_reserve_factor = 1.10  # class default
+
+[[mission]]
+type = "fixed"
+name = "Start, taxi, takeoff"
+fraction = 0.9752           # Roskam Table 2.1 transport jets: 0.990 x 0.990 x 0.995
+
+[[mission]]
+type = "fixed"
+name = "Climb"
+fraction = 0.980            # Roskam Table 2.1
+
+[[mission]]
+type = "cruise"
+name = "Cruise"
+range = "2800 nmi"
+altitude = "35000 ft"
+mach = 0.785
+sfc = "0.5 1/h"            # Raymer Table 3.3 high-bypass turbofan, cruise
+
+[[mission]]
+type = "loiter"
+name = "Reserve loiter"
+endurance = "30 min"        # class default
+sfc = "0.4 1/h"            # Raymer Table 3.3 high-bypass turbofan, loiter
+
+[[mission]]
+type = "fixed"
+name = "Descent, landing, shutdown"
+fraction = 0.9821           # Roskam Table 2.1 transport jets: 0.990 x 0.992
+
+[[constraints]]
+name = "Takeoff roll 7000 ft"
+type = "takeoff_roll"
+altitude = "0 ft"
+distance = "7000 ft"
+beta = 1.0
+
+[[constraints]]
+name = "Landing roll 4500 ft"
+type = "landing_roll"
+altitude = "0 ft"
+distance = "4500 ft"
+decel_g = 0.25
+beta = 0.8
+
+[[constraints]]
+name = "Stall 108 kt, landing configuration"
+type = "stall"
+configuration = "landing"
+altitude = "0 ft"
+speed = "108 kt"
+beta = 0.827
+
+[[constraints]]
+name = "Cruise M0.785 at 35 kft"
+type = "cruise"
+altitude = "35000 ft"
+mach = 0.785
+beta = 0.9
+
+[[constraints]]
+name = "Service ceiling 41 kft, 300 ft/min at M0.785"
+type = "climb"
+altitude = "41000 ft"
+mach = 0.785
+rate = "300 ft/min"
+beta = 0.8
+
+[[constraints]]
+name = "Initial climb 2500 ft/min"
+type = "climb"
+altitude = "0 ft"
+mach = 0.3
+rate = "2500 ft/min"
+beta = 1.0
+cdr = 0.02                  # class default takeoff flaps and gear
+
+[sweep]
+ws_min = "40 psf"
+ws_max = "160 psf"
+n_ws = 400
+n_loading = 100
+
+# Design-level static stability and tail sizing (report only; never feeds the sizing).
+# Geometry is a PLACEHOLDER for the class: edit it. Tail volumes come from Raymer Table 6.4.
+[stability]
+class = "jet_transport"
+aspect_ratio = 9.0
+taper = 0.28
+sweep_quarter_deg = 30
+dihedral_deg = 5
+mach = 0.785
+cg_mac = 0.5

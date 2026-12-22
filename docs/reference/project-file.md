@@ -123,9 +123,11 @@ See [Layouts and lift systems](../theory/layouts.md) and `examples/layout_*.toml
 
 | Key | Meaning |
 |---|---|
-| `kind` | `"simple"` (default), `"raymer"`, `"roskam"`, `"raymer_custom"`, `"roskam_custom"`, `"fitted"` |
+| `kind` | `"simple"` (default), `"raymer"`, `"roskam"`, `"raymer_custom"`, `"roskam_custom"`, `"fitted"`, `"torenbeek_transport"` |
 | `class` | Class name of the book table (for `raymer` and `roskam`) or of the fitted row (for `fitted`) |
 | `reference_loading`, `reference_wing_loading` | Optional adjustments that tie a statistical regression to the design point |
+
+`torenbeek_transport` takes the configuration keys `aspect_ratio`, `taper`, `thickness_ratio`, `sweep_deg`, `fuselage_length_m`, `fuselage_diameter_m` and `seats` (optional: `engines`, `decks`, `operator_items_n_per_seat`).
 
 See [Weight models](../theory/weights.md) and `examples/weights_*.toml`. The custom kinds take your own regression constants.
 

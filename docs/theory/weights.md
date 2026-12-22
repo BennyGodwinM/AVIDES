@@ -11,6 +11,7 @@ numbers that follow published aircraft.
 | `raymer` | Empty-weight fraction $W_e/W_0 = A\,W_0^{C}\,K_{vs}$ for a chosen aircraft class | {cite:t}`raymer2018`, Table 3.1 |
 | `roskam` | $\log_{10}W_E = (\log_{10}W_{TO} - A)/B$ for a chosen class | {cite:t}`roskam1`, Section 2.5, Eq. 2.16 and Table 2.15 |
 | `fitted` | $W_e/W_0 = A\,W_0^{C}$ fitted to the cited aircraft database: `jet_airliner`, `jet_trainer`, `single_turboprop` | `data/aircraft` (Wikipedia, article revisions cited) |
+| `torenbeek_transport` | Jet transport empty weight built up part by part from the configuration | {cite:t}`torenbeek2013`, Eqs. 8.1 to 8.10 |
 | `raymer_custom`, `roskam_custom` | The same forms with your own constants | your data |
 
 ## Raymer
@@ -41,6 +42,31 @@ PC-12, T-46 and MQ-9 are left out so the [benchmarks](../about/benchmarks.md) st
 The scatter is the spread of real aircraft about the line, so treat it as the least uncertainty of one estimate. A
 sized weight outside the sample range adds a "Range warning" note. The database figure is the published empty
 weight, which is not always the operating empty weight. There is no row for MALE UAS: the database holds too few.
+
+## Jet transport buildup
+
+`torenbeek_transport` computes wing, tails, fuselage, landing gear, power plant, systems, furnishings and operator's
+items from the configuration. The wing area and thrust come from the design point, so the empty weight depends on $W/S$
+and $T/W$ and needs no reference point. The closure takes the smallest takeoff mass at which
+$W_0 (1 - f_{fuel}) - W_{empty}(W_0) = W_{payload}$.
+
+```toml
+[weight_model]
+kind = "torenbeek_transport"
+aspect_ratio = 9.44
+taper = 0.278
+thickness_ratio = 0.11
+sweep_deg = 25.0            # quarter chord
+fuselage_length_m = 38.08
+fuselage_diameter_m = 3.73  # mean of width and height
+seats = 160
+# engines = 2, decks = 1; operator_items_n_per_seat: 350 N below 4.5 m diameter, else 500 N
+```
+
+Against the printed operating empty weights of 54 airliners from 35 to 397 t (Jenkinson, Simpkin and Rhodes, Data A),
+at their printed takeoff weight, geometry and thrust, it is 1 percent low on average and 8.0 percent rms. Nothing is
+fitted to that sample; where the tables print no thickness ratio, 0.11 is assumed. The data and the test are in
+`crates/acd-validation`. It is for jet transports only.
 
 ## Weight confidence
 

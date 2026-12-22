@@ -18,6 +18,7 @@ them together with the benchmarks. Add a case there (and an evaluator in `src/do
 | `roskam_part1_ch3.rs` | Roskam Part I Ch. 3 stall, landing and max-speed sizing examples, pp. 92, 115, 168, 171 | passing |
 | `roskam_part5_examples.rs` | Roskam Part V Sec. 4.3 Class II examples (Selene, Ourania, Eris), pp. 48-63; records two book inconsistencies (Selene n_ult 5.16 vs 6.6, Torenbeek wing 410 lb) | passing |
 | `fitted_weights.rs` | The fitted empty-weight rows recomputed from `data/aircraft` | passing |
+| `transport_buildup.rs` | Torenbeek transport buildup against 54 airliners (`data/jenkinson_airliners.toml`) | passing |
 | `real_aircraft.rs` | Empty-weight models against Roskam Part I weight tables (the dossier `weight_*` cases) | passing |
 | `dossier.rs` | Gate on the whole dossier | passing |
 | `parallel_determinism.rs` | 1 vs 2/4/8 threads give bit-identical results | passing |

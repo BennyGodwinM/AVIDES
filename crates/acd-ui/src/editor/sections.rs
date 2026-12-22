@@ -10,7 +10,7 @@ use acd_core::layout::{self, LayoutKind, LiftSystem};
 use acd_core::mission::{fuel_fraction, Segment};
 use acd_core::propulsion::{PropLapse, Propulsion};
 use acd_core::units::{Dim, Qty};
-use acd_core::weights::{FittedClass, RaymerClass, RoskamClass, WeightModel};
+use acd_core::weights::{FittedClass, RaymerClass, RoskamClass, TransportGeometry, WeightModel};
 use acd_core::{Method, Project};
 use eframe::egui::{self, Color32, RichText, Sense, TextEdit, Ui};
 
@@ -2820,6 +2820,44 @@ pub fn layout(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     )
 }
 
+/// Configuration inputs of the jet transport buildup.
+fn transport_rows(ui: &mut Ui, cx: &Cx, g: &mut TransportGeometry) -> bool {
+    let mut ch = false;
+    let fields: [(&str, &str, &mut f64); 6] = [
+        ("Aspect ratio", "aspect_ratio", &mut g.aspect_ratio),
+        ("Taper ratio", "taper", &mut g.taper),
+        ("Wing t/c", "thickness_ratio", &mut g.thickness_ratio),
+        ("Quarter-chord sweep, deg", "sweep_deg", &mut g.sweep_deg),
+        (
+            "Fuselage length, m",
+            "fuselage_length_m",
+            &mut g.fuselage_length_m,
+        ),
+        (
+            "Fuselage diameter, m",
+            "fuselage_diameter_m",
+            &mut g.fuselage_diameter_m,
+        ),
+    ];
+    for (label, key, value) in fields {
+        ch |= row(ui, label, "weights.transport", |ui| {
+            let path = format!("/weight_model/{key}");
+            num(ui, cx, &path, value, spec(U::None, Rule::Any))
+        });
+    }
+    for (label, value) in [
+        ("Passenger seats", &mut g.seats),
+        ("Engines", &mut g.engines),
+        ("Cabin decks", &mut g.decks),
+    ] {
+        ch |= row(ui, label, "weights.transport", |ui| {
+            ui.add(egui::DragValue::new(value).range(0..=1000))
+                .changed()
+        });
+    }
+    ch
+}
+
 fn wm_kind(w: &WeightModel) -> usize {
     match w {
         WeightModel::Simple => 0,
@@ -2828,15 +2866,17 @@ fn wm_kind(w: &WeightModel) -> usize {
         WeightModel::Roskam { .. } => 3,
         WeightModel::RoskamCustom { .. } => 4,
         WeightModel::Fitted { .. } => 5,
+        WeightModel::TorenbeekTransport(_) => 6,
     }
 }
-const WM_KINDS: [&str; 6] = [
+const WM_KINDS: [&str; 7] = [
     "Simple (fractions and specific masses)",
     "Raymer, by class (Table 3.1)",
     "Raymer, custom A and C",
     "Roskam Class I, by class",
     "Roskam, custom A and B",
     "Fitted to the aircraft database",
+    "Jet transport buildup (Torenbeek)",
 ];
 
 pub fn weights(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
@@ -2886,10 +2926,11 @@ pub fn weights(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                                 b: 0.95,
                                 adjust: adj,
                             },
-                            _ => WeightModel::Fitted {
+                            5 => WeightModel::Fitted {
                                 class: FittedClass::all()[0],
                                 adjust: adj,
                             },
+                            _ => WeightModel::TorenbeekTransport(TransportGeometry::default()),
                         };
                     }
                     k != before
@@ -2992,6 +3033,9 @@ pub fn weights(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                         ));
                         ui.end_row();
                     }
+                    WeightModel::TorenbeekTransport(g) => {
+                        ch |= transport_rows(ui, cx, g);
+                    }
                     WeightModel::RoskamCustom { a, b, .. } => {
                         ch |= row(
                             ui,
@@ -3010,14 +3054,17 @@ pub fn weights(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                         });
                     }
                 }
-                if !p.weight_model.is_simple() {
+                // The buildup already depends on W/S and T/W, so it takes no reference point.
+                if !p.weight_model.is_simple()
+                    && !matches!(p.weight_model, WeightModel::TorenbeekTransport(_))
+                {
                     let adj = match &mut p.weight_model {
                         WeightModel::Raymer { adjust, .. }
                         | WeightModel::RaymerCustom { adjust, .. }
                         | WeightModel::Fitted { adjust, .. }
                         | WeightModel::Roskam { adjust, .. }
                         | WeightModel::RoskamCustom { adjust, .. } => adjust,
-                        WeightModel::Simple => unreachable!(),
+                        WeightModel::Simple | WeightModel::TorenbeekTransport(_) => unreachable!(),
                     };
                     let axis = if p.propulsion.is_propeller() {
                         "W/N"
@@ -3073,7 +3120,11 @@ pub fn weights(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 ui.horizontal(|ui| {
                     hint(
                         ui,
-                        "Error band: benchmark empty weights came out 2 to 39 percent low, never high.",
+                        if matches!(p.weight_model, WeightModel::TorenbeekTransport(_)) {
+                            "Error band: 8 percent (rms) on the empty weight of 54 airliners."
+                        } else {
+                            "Error band: benchmark empty weights came out 2 to 39 percent low, never high."
+                        },
                     );
                     ui.label(RichText::new("?").weak().small()).on_hover_text(
                         "In the real-aircraft benchmarks the statistical fits came out 2 to 39 percent below the published empty weight, never above. Fits applied to the class they were built from (Roskam 737-800, Raymer F-16) were within 6 percent; mismatched classes or extrapolation (Raymer jet transport on a 737 or 777, a pressurized single turboprop on the Roskam regional turboprop row) were 20 to 40 percent low. Check the class against your aircraft; see the Benchmarks page of the user guide.",
