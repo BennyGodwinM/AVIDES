@@ -61,6 +61,54 @@ struct History {
     pushed_at: f64,
 }
 
+impl History {
+    /// Note the configuration after a frame in which it was edited; `now` in seconds.
+    fn record(&mut self, cur: &Configuration, now: f64) {
+        if let Some(prev) = self.last.take() {
+            if prev != *cur {
+                if now - self.pushed_at > HISTORY_MERGE_S || self.undo.is_empty() {
+                    self.undo.push(prev);
+                    if self.undo.len() > HISTORY_DEPTH {
+                        self.undo.remove(0);
+                    }
+                }
+                self.pushed_at = now;
+                self.redo.clear();
+            }
+        }
+        self.last = Some(cur.clone());
+    }
+
+    /// The configuration an undo or redo goes to, moving `cur` to the other stack.
+    /// Returns `cur` unchanged and `false` when there is nothing to go to.
+    fn step(&mut self, req: HistReq, cur: Configuration) -> (Configuration, bool) {
+        let (from, to) = match req {
+            HistReq::Undo => (&mut self.undo, &mut self.redo),
+            HistReq::Redo => (&mut self.redo, &mut self.undo),
+        };
+        let Some(prev) = from.pop() else {
+            return (cur, false);
+        };
+        to.push(cur);
+        self.last = Some(prev.clone());
+        (prev, true)
+    }
+}
+
+/// Differs between sessions, so a new component never gets the ID of one deleted earlier.
+fn id_salt() -> u64 {
+    web_time::SystemTime::now()
+        .duration_since(web_time::UNIX_EPOCH)
+        .map_or(1, |d| d.as_nanos() as u64)
+}
+
+/// The project's configuration for editing; components of older files get their IDs here.
+fn load(project: &acd_core::Project) -> Option<Configuration> {
+    let mut cfg = Configuration::from_project(project).ok().flatten()?;
+    cfg.assign_ids(0);
+    Some(cfg)
+}
+
 const HISTORY_DEPTH: usize = 200;
 /// Edits within this many seconds of each other count as one undo step.
 const HISTORY_MERGE_S: f64 = 0.6;
@@ -478,7 +526,7 @@ fn masses_card(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> bool {
 pub fn show(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Output {
     let mut out = Output::default();
     if st.synced.as_ref() != Some(&ctx.project.configuration) {
-        st.cfg = Configuration::from_project(ctx.project).ok().flatten();
+        st.cfg = load(ctx.project);
         st.synced = Some(ctx.project.configuration.clone());
         // A configuration that came from outside (import, load, sync) starts a new history.
         st.hist = History {
@@ -542,21 +590,11 @@ pub fn show(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Output {
             }
         }
         if !skip_push {
-            let now = ui.input(|i| i.time);
-            if let (Some(prev), Some(cur)) = (st.hist.last.take(), st.cfg.as_ref()) {
-                if prev != *cur {
-                    if now - st.hist.pushed_at > HISTORY_MERGE_S || st.hist.undo.is_empty() {
-                        st.hist.undo.push(prev);
-                        if st.hist.undo.len() > HISTORY_DEPTH {
-                            st.hist.undo.remove(0);
-                        }
-                    }
-                    st.hist.pushed_at = now;
-                    st.hist.redo.clear();
-                }
+            if let Some(cur) = st.cfg.as_mut() {
+                cur.assign_ids(id_salt());
+                st.hist.record(cur, ui.input(|i| i.time));
             }
         }
-        st.hist.last = st.cfg.clone();
         st.rebuild();
         if let Some(c) = &st.cfg {
             if let Ok(v) = c.to_value() {
@@ -616,38 +654,23 @@ fn keys_and_history(st: &mut State, ui: &mut egui::Ui, skip_push: &mut bool) -> 
     }
     st.clipboard_req = None;
     if let Some(r) = req {
-        let h = &mut st.hist;
-        let (from, to) = match r {
-            HistReq::Undo => (&mut h.undo, &mut h.redo),
-            HistReq::Redo => (&mut h.redo, &mut h.undo),
-        };
-        let sel_name = st
+        let sel_id = st
             .sel
             .and_then(|i| st.cfg.as_ref().and_then(|c| c.components.get(i)))
-            .map(|c| c.name.clone());
-        let swapped = match (from.pop(), st.cfg.take()) {
-            (Some(prev), Some(cur)) => {
-                to.push(cur);
-                st.cfg = Some(prev);
-                true
-            }
-            (None, cur) => {
-                st.cfg = cur;
-                false
-            }
-            (Some(prev), None) => {
-                from.push(prev);
-                false
-            }
-        };
+            .map(|c| c.id.clone());
+        let swapped = st.cfg.take().is_some_and(|cur| {
+            let (cfg, moved) = st.hist.step(r, cur);
+            st.cfg = Some(cfg);
+            moved
+        });
         if swapped {
             *skip_push = true;
             edited = true;
-            // Keep the selection on the same component (by name) when it still exists.
-            st.sel = sel_name.and_then(|n| {
+            // Keep the selection on the same component when it still exists.
+            st.sel = sel_id.and_then(|id| {
                 st.cfg
                     .as_ref()
-                    .and_then(|c| c.components.iter().position(|k| k.name == n))
+                    .and_then(|c| c.components.iter().position(|k| k.id == id))
             });
             st.status = match r {
                 HistReq::Undo => "Undone".into(),
@@ -670,6 +693,7 @@ fn keys_and_history(st: &mut State, ui: &mut egui::Ui, skip_push: &mut bool) -> 
     if paste {
         if let Some(mut c) = st.clipboard.clone() {
             c.name = cfg.unique_name(&c.name);
+            c.id.clear();
             let at = st
                 .sel
                 .map_or(cfg.components.len(), |i| (i + 1).min(cfg.components.len()));
@@ -682,6 +706,7 @@ fn keys_and_history(st: &mut State, ui: &mut egui::Ui, skip_push: &mut bool) -> 
         if let Some(i) = st.sel.filter(|i| *i < cfg.components.len()) {
             let mut c = cfg.components[i].clone();
             c.name = cfg.unique_name(&c.name);
+            c.id.clear();
             cfg.components.insert(i + 1, c);
             st.sel = Some(i + 1);
             edited = true;
@@ -864,6 +889,7 @@ fn component_list(st: &mut State, ui: &mut egui::Ui, remove: &mut bool, lk: f64,
                 if let (Some(cfg), Some(i)) = (&mut st.cfg, st.sel) {
                     let mut c = cfg.components[i].clone();
                     c.name = cfg.unique_name(&c.name);
+                    c.id.clear();
                     cfg.components.insert(i + 1, c);
                     st.sel = Some(i + 1);
                     edited = true;
@@ -2744,6 +2770,38 @@ fn drag_inputs_card(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn bytes(c: &Configuration) -> String {
+        toml::to_string_pretty(&c.to_value().unwrap()).unwrap()
+    }
+
+    #[test]
+    fn three_edits_then_three_undos_restore_the_same_bytes() {
+        let mut cfg = config::starter();
+        cfg.assign_ids(0);
+        let start = bytes(&cfg);
+        let mut h = History {
+            last: Some(cfg.clone()),
+            ..History::default()
+        };
+        // Rename, reorder, move: each more than the merge time after the one before.
+        cfg.components[0].name = "Hull".into();
+        h.record(&cfg, 10.0);
+        cfg.components.swap(0, 1);
+        h.record(&cfg, 20.0);
+        cfg.components[0].origin[0] += 0.5;
+        h.record(&cfg, 30.0);
+        let edited = bytes(&cfg);
+        for _ in 0..3 {
+            cfg = h.step(HistReq::Undo, cfg).0;
+        }
+        assert_eq!(bytes(&cfg), start);
+        assert!(!h.step(HistReq::Undo, cfg.clone()).1);
+        for _ in 0..3 {
+            cfg = h.step(HistReq::Redo, cfg).0;
+        }
+        assert_eq!(bytes(&cfg), edited);
+    }
 
     #[test]
     fn rebuild_computes_the_analysis() {

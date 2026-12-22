@@ -33,6 +33,7 @@ name = "My airplane"
 ground_z = -1.4
 
 [[configuration.components]]
+id = "c-1f0a5c9d2e7b4a11"       # written by the builder
 name = "Wing"
 type = "wing"
 role = "wing"
@@ -77,6 +78,15 @@ Every edit in the builder can be undone: **Undo** and **Redo** under the compone
 step, and the history keeps the last 200. **Copy** and **Paste** (Ctrl+C, Ctrl+V) copy the selected component with all its
 settings and paste it as a new one with a unique name; Ctrl+D duplicates and Delete removes the selected component. The shortcuts
 work when no text box has the keyboard. Loading, importing or syncing a different project starts a new history.
+Undo restores the components; a sweep drag or built drag that you applied to the sizing is changed or removed on
+its own card.
+
+## Component IDs
+
+Every component has an `id` in the project file (`id = "c-1f0a..."`). It stays the same when you rename or reorder the
+component and when you save, so another tool or a review comment can point at a part. A copy (Paste, Duplicate or a
+pattern) gets its own ID. Files saved by older versions get IDs when you open the builder, and they are written with
+your next edit.
 
 ## Attaching components and yaw
 

@@ -727,6 +727,10 @@ impl Spec {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Component {
+    /// Stable identifier, kept across rename, reorder and save. Empty until
+    /// [`Configuration::assign_ids`] gives it one (files written before IDs, new components).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub id: String,
     pub name: String,
     /// Root leading edge of a wing, nose of a body, hub of a rotor, strut attachment of a gear leg (m).
     #[serde(default)]
@@ -883,6 +887,26 @@ impl Configuration {
                 .try_into::<Configuration>()
                 .map(Some)
                 .map_err(|e| format!("[configuration]: {}", e.message())),
+        }
+    }
+
+    /// Give an ID to every component that has none, or that shares one with an earlier component.
+    /// The same `salt`, names and order give the same IDs, so a file without IDs gets the same
+    /// ones on every load with `salt` 0. Components that have a unique ID keep it.
+    pub fn assign_ids(&mut self, salt: u64) {
+        let mut taken: std::collections::HashSet<String> =
+            self.components.iter().map(|c| c.id.clone()).collect();
+        let mut seen = std::collections::HashSet::new();
+        for c in &mut self.components {
+            if !c.id.is_empty() && seen.insert(c.id.clone()) {
+                continue;
+            }
+            c.id = (0u64..)
+                .map(|n| new_id(salt, &c.name, n))
+                .find(|id| !taken.contains(id))
+                .unwrap_or_default();
+            taken.insert(c.id.clone());
+            seen.insert(c.id.clone());
         }
     }
 
@@ -1436,6 +1460,7 @@ impl Configuration {
             }
             let r = &sec[0];
             components.push(Component {
+                id: String::new(),
                 name: s.name.clone(),
                 origin: [s.root_le[0], s.root_le[1], s.root_le[2] + r.z],
                 roll_deg: if s.vertical { 90.0 } else { s.cant_deg },
@@ -1471,6 +1496,7 @@ impl Configuration {
         for b in &af.bodies {
             let x0 = b.x_start();
             components.push(Component {
+                id: String::new(),
                 name: b.name.clone(),
                 origin: [x0, b.y, 0.0],
                 roll_deg: 0.0,
@@ -1508,6 +1534,7 @@ impl Configuration {
         for r in &af.rotors {
             let ang = |v: V3| v[2].atan2(v[0]).to_degrees();
             components.push(Component {
+                id: String::new(),
                 name: r.name.clone(),
                 origin: r.hub,
                 roll_deg: 0.0,
@@ -1532,6 +1559,7 @@ impl Configuration {
         }
         for g in &af.gear {
             components.push(Component {
+                id: String::new(),
                 name: g.name.clone(),
                 origin: g.attach,
                 roll_deg: 0.0,
@@ -2712,6 +2740,7 @@ impl Configuration {
             }
         };
         let mk = |name: String, origin: V3, spec: Spec| Component {
+            id: String::new(),
             name,
             origin,
             roll_deg: 0.0,
@@ -2915,6 +2944,7 @@ impl Configuration {
         let mut out = Vec::new();
         for k in 1..n.clamp(1, 64) {
             let mut c = src.clone();
+            c.id.clear();
             match *kind {
                 Pattern::Linear { step } => {
                     for (o, s) in c.origin.iter_mut().zip(step) {
@@ -2967,6 +2997,20 @@ impl Configuration {
             .find(|n| !self.components.iter().any(|c| &c.name == n))
             .unwrap()
     }
+}
+
+/// `c-` and 16 hex digits: FNV-1a of the salt, the name and a counter.
+fn new_id(salt: u64, name: &str, n: u64) -> String {
+    let mut h = 0xcbf2_9ce4_8422_2325_u64;
+    for b in salt
+        .to_le_bytes()
+        .iter()
+        .chain(name.as_bytes())
+        .chain(n.to_le_bytes().iter())
+    {
+        h = (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("c-{h:016x}")
 }
 
 fn label_title(l: &str) -> String {
@@ -3046,6 +3090,7 @@ pub fn starter() -> Configuration {
     ht.tc = 0.09;
     let vt = WingSpec::fin(1.3, 1.5, 0.8, 35.0);
     let c = |name: &str, origin: V3, spec: Spec| Component {
+        id: String::new(),
         name: name.into(),
         origin,
         roll_deg: 0.0,
@@ -3167,6 +3212,59 @@ fn update_lines(r: &mut crate::design::Report, af: &Airframe, reference: Option<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ids_survive_rename_reorder_and_save() {
+        let mut a = starter();
+        a.assign_ids(0);
+        let ids: Vec<String> = a.components.iter().map(|c| c.id.clone()).collect();
+        assert_eq!(
+            ids.iter().collect::<std::collections::HashSet<_>>().len(),
+            ids.len()
+        );
+        a.components[0].name = "Renamed".into();
+        a.components.swap(0, 1);
+        a.assign_ids(77);
+        let text = toml::to_string_pretty(&a.to_value().unwrap()).unwrap();
+        let b: Configuration = toml::from_str(&text).unwrap();
+        assert_eq!(a, b);
+        assert_eq!(b.components[1].id, ids[0]);
+        assert_eq!(b.components[0].id, ids[1]);
+        // One edited field is one changed line.
+        let mut c = b.clone();
+        c.components[0].origin[0] += 0.25;
+        let after = toml::to_string_pretty(&c.to_value().unwrap()).unwrap();
+        assert_eq!(text.lines().count(), after.lines().count());
+        assert_eq!(
+            text.lines()
+                .zip(after.lines())
+                .filter(|(x, y)| x != y)
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn files_without_ids_get_the_same_ones_on_every_load_and_copies_get_new_ones() {
+        let mut a = starter();
+        let mut b = starter();
+        a.assign_ids(0);
+        b.assign_ids(0);
+        assert_eq!(a, b);
+        let copy = a.components[0].clone();
+        a.components.push(copy);
+        a.assign_ids(5);
+        assert_eq!(a.components[0].id, b.components[0].id);
+        assert_ne!(a.components.last().unwrap().id, a.components[0].id);
+        let copies = a.pattern_copies(
+            0,
+            3,
+            &Pattern::Linear {
+                step: [0.0, 1.0, 0.0],
+            },
+        );
+        assert!(copies.iter().all(|c| c.id.is_empty()));
+    }
 
     #[test]
     fn geometry_masses_follow_raymers_table_and_replace_themselves() {
@@ -3426,6 +3524,7 @@ mod tests {
     fn planform_wing_reproduces_area_and_aspect_ratio() {
         let w = WingSpec::from_planform(SurfaceRole::Wing, 20.0, 8.0, 0.5, 10.0);
         let c = Component {
+            id: String::new(),
             name: "w".into(),
             origin: [0.0; 3],
             roll_deg: 0.0,
@@ -3731,6 +3830,7 @@ mod tests {
         w.camber = 0.0;
         let mut cfg = Configuration::default();
         cfg.components.push(Component {
+            id: String::new(),
             name: "W".into(),
             origin: [0.0; 3],
             roll_deg: 0.0,
@@ -3828,6 +3928,7 @@ mod tests {
         b.tail_length = 0.0;
         let cfg = Configuration {
             components: vec![Component {
+                id: String::new(),
                 name: "tube".into(),
                 origin: [0.0; 3],
                 roll_deg: 0.0,
