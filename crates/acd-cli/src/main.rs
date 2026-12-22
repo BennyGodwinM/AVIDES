@@ -1180,8 +1180,21 @@ fn run(cli: Cli) -> Result<(), String> {
             requirements,
             oml,
         } => {
-            let text = fs::read_to_string(&project)
+            let mut text = fs::read_to_string(&project)
                 .map_err(|e| format!("cannot read {}: {e}", project.display()))?;
+            // A saved AVIDES project carries the Vertical lift tab's inputs in its [vtol] table.
+            if let Ok(mut t) = toml::from_str::<toml::Table>(&text) {
+                if !oml && !t.contains_key("rotors") {
+                    if let Some(v) = t.remove("vtol") {
+                        text = toml::to_string(&v).map_err(|e| e.to_string())?;
+                    } else if t.contains_key("constraints") {
+                        return Err(format!(
+                            "{} is an aircraft project without a [vtol] table; edit the Vertical lift tab and save it, or give a vertical-lift file",
+                            project.display()
+                        ));
+                    }
+                }
+            }
             let mut layout_dl = None;
             let mut ext = if oml {
                 let (vp, dl) = acd_core::rotorcraft_oml::from_project_toml(&text)
@@ -1261,13 +1274,31 @@ fn run(cli: Cli) -> Result<(), String> {
                     eprintln!("oml mismatch: {m}");
                 }
             }
+            let basis = p
+                .requirements
+                .set
+                .as_deref()
+                .map(acd_core::rotor_requirements::basis_line);
+            let warnings = acd_core::vtol_envelope::warnings(&p);
+            let record = acd_core::vtol_envelope::RunRecord::of(&p);
             if json {
+                let mut v = serde_json::to_value(&s).map_err(|e| e.to_string())?;
+                v["requirements_basis"] = serde_json::json!(basis);
+                v["warnings"] = serde_json::json!(warnings);
+                v["record"] = serde_json::json!(record);
                 println!(
                     "{}",
-                    serde_json::to_string_pretty(&s).map_err(|e| e.to_string())?
+                    serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?
                 );
                 return Ok(());
             }
+            if let Some(b) = &basis {
+                println!("{b}");
+            }
+            for w in &warnings {
+                println!("Warning: {w}");
+            }
+            println!("Run record: {}", record.line());
             println!("{}", s.name);
             if oml {
                 for g in &s.groups {

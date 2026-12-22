@@ -1,7 +1,8 @@
 //! Aircraft constraint-diagram and sizing engine.
 pub use acd_atmosphere as atmosphere;
 pub use acd_rotor::{
-    ndarc_weights, rotor_requirements, rotorcraft, rotorcraft_ext, rotorcraft_oml,
+    envelope as vtol_envelope, ndarc_weights, rotor_requirements, rotorcraft, rotorcraft_ext,
+    rotorcraft_oml,
 };
 pub use acd_structures::{aeroelastics, loads, structures};
 pub use acd_units as units;

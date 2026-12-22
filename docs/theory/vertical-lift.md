@@ -174,3 +174,15 @@ Rotorcraft*, NASA/TP-2015-218751, April 2015 (ch. 7 drag, ch. 27 AFDD weight mod
 
 The Vertical lift tab on the medium tiltrotor example.
 :::
+
+## Saving, requirement sets and how far to trust a result
+
+Once you edit the Vertical lift tab, its inputs are saved in the project as a `[vtol]` table and come back when you open
+it; `acd vtol` reads that table from a saved project. (Versions of AVIDES before this one cannot open a project that has
+it.) A requirement set applied on the tab or with `--requirements` is remembered. Sets whose values were not read from
+their source are labelled unverified and are not a compliance check.
+
+The results warn when the design is outside what the sizing has been compared with: helicopters and tiltrotors, disk
+loading 368 to 1110 N/m2, tip speed 205 to 241 m/s and solidity 0.075 to 0.105, taken from the V-22, AW609 and S-76C++
+examples (the S-76C++ tip speed and solidity are assumed values). `acd vtol --json` carries `requirements_basis`,
+`warnings` and `record` (AVIDES version and a SHA-256 of the inputs).
