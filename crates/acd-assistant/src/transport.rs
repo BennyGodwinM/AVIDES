@@ -206,6 +206,9 @@ mod native {
             body: &Value,
             on_chunk: &mut dyn FnMut(&str) -> bool,
         ) -> Result<(), ApiError> {
+            if acd_core::net::offline() {
+                return Err(ApiError::Network(acd_core::net::OFFLINE_MESSAGE.into()));
+            }
             let res = self
                 .agent
                 .post(&self.url)

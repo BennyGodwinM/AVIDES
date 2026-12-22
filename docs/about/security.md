@@ -21,6 +21,10 @@ Links you click open in your own browser. External analysis tools are separate p
 
 A CI check fails when a source file starts using the network without a row here, and another runs the whole test suite on Linux with the network removed.
 
+## Work offline
+
+**Settings > Network > Work offline** blocks every connection in the table above that the app itself would make: update checks and downloads, cloud sync and Ask Claude. The same page lists the addresses for your setup. On the command line, set `ACD_OFFLINE=1`. External analysis tools are separate programs and are not covered.
+
 ## Project files and external tools
 
 A project file can carry settings for the external analysis tools. It can never choose which program runs: program paths in a project file are ignored. It can ask for extra command-line arguments, commands typed into the program, or a template deck, and some templates are scripts. Those do nothing until you allow them:

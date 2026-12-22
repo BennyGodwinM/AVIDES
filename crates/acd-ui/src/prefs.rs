@@ -36,6 +36,8 @@ pub struct Prefs {
     pub advanced: bool,
     /// Name recorded in the edit history.
     pub author: String,
+    /// "Work offline": contact no server at all.
+    pub offline: bool,
 }
 
 impl Default for Prefs {
@@ -52,6 +54,7 @@ impl Default for Prefs {
             flat_tabs: false,
             advanced: false,
             author: default_author(),
+            offline: false,
         }
     }
 }
@@ -68,10 +71,16 @@ static PREFS: Mutex<Option<Prefs>> = Mutex::new(None);
 
 pub fn get() -> Prefs {
     let mut g = PREFS.lock().unwrap();
-    g.get_or_insert_with(load).clone()
+    g.get_or_insert_with(|| {
+        let p = load();
+        acd_core::net::set_offline(p.offline);
+        p
+    })
+    .clone()
 }
 
 pub fn set(p: Prefs) {
+    acd_core::net::set_offline(p.offline);
     save(&p);
     *PREFS.lock().unwrap() = Some(p);
 }
@@ -97,6 +106,7 @@ pub fn parse(text: &str) -> Prefs {
             "next_bar" => p.next_bar = v != "false",
             "flat_tabs" => p.flat_tabs = v == "true",
             "advanced" => p.advanced = v == "true",
+            "offline" => p.offline = v == "true",
             "thousands" => p.thousands = v != "false",
             "autosave" => p.autosave = v == "true",
             "autosave_mins" => {
@@ -116,8 +126,8 @@ pub fn render(p: &Prefs) -> String {
         Decimals::Fixed(n) => n.to_string(),
     };
     format!(
-        "show_start={}\ndefault_si={}\ndefault_class={}\ndecimals={}\nthousands={}\nautosave={}\nautosave_mins={}\nnext_bar={}\nflat_tabs={}\nadvanced={}\nauthor={}\n",
-        p.show_start, p.default_si, p.default_class, dec, p.thousands, p.autosave, p.autosave_mins, p.next_bar, p.flat_tabs, p.advanced, p.author.replace('\n', " ")
+        "show_start={}\ndefault_si={}\ndefault_class={}\ndecimals={}\nthousands={}\nautosave={}\nautosave_mins={}\nnext_bar={}\nflat_tabs={}\nadvanced={}\nauthor={}\noffline={}\n",
+        p.show_start, p.default_si, p.default_class, dec, p.thousands, p.autosave, p.autosave_mins, p.next_bar, p.flat_tabs, p.advanced, p.author.replace('\n', " "), p.offline
     )
 }
 
@@ -163,6 +173,7 @@ mod tests {
             flat_tabs: true,
             advanced: true,
             author: "Ann Lee".into(),
+            offline: true,
         };
         assert_eq!(parse(&render(&p)), p);
     }

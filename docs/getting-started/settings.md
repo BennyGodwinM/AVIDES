@@ -12,6 +12,7 @@ Every choice is remembered between launches, in the app and in the browser versi
 | Files and autosave | Autosave the open project file every 1 to 60 minutes (desktop, only after the first save); clear the recent list |
 | Updates | Check for new releases automatically |
 | Cloud sync | Opens the sync settings |
+| Network | **Work offline** (no update checks, cloud sync or Ask Claude) and the list of servers the app can contact. See [Network use](../about/security.md) |
 | Keyboard shortcuts | The shortcut cheat sheet |
 
 Number format applies to the cards and tables that show compact numbers. Reports keep their own precision.

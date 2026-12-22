@@ -22,10 +22,13 @@ impl HttpTransport {
         }
     }
 
-    fn req(&self, method: &str, path: &str) -> ureq::Request {
-        self.agent
+    /// The only way to build a request, so offline mode covers every call.
+    fn req(&self, method: &str, path: &str) -> Result<ureq::Request, SyncError> {
+        refuse_offline()?;
+        Ok(self
+            .agent
             .request(method, &format!("{}{}", self.base, path))
-            .set("Authorization", &format!("Bearer {}", self.token))
+            .set("Authorization", &format!("Bearer {}", self.token)))
     }
 
     fn finish(res: Result<ureq::Response, ureq::Error>) -> Result<ureq::Response, SyncError> {
@@ -77,6 +80,13 @@ pub struct Invite {
     pub expires_in_secs: u64,
 }
 
+fn refuse_offline() -> Result<(), SyncError> {
+    if acd_core::net::offline() {
+        return Err(SyncError::Transport(acd_core::net::OFFLINE_MESSAGE.into()));
+    }
+    Ok(())
+}
+
 fn error_text(r: ureq::Response) -> String {
     r.into_json::<serde_json::Value>()
         .ok()
@@ -86,6 +96,7 @@ fn error_text(r: ureq::Response) -> String {
 
 /// Trade a pairing code for this device's own token. The code needs no token (it is the credential).
 pub fn pair_claim(base_url: &str, code: &str, device: &str) -> Result<Paired, SyncError> {
+    refuse_offline()?;
     let agent = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(30))
         .build();
@@ -125,7 +136,7 @@ pub fn pair_claim(base_url: &str, code: &str, device: &str) -> Result<Paired, Sy
 impl HttpTransport {
     /// Ask the server for a one-time code that adds another device.
     pub fn pair_start(&self) -> Result<Invite, SyncError> {
-        let r = Self::finish(self.req("POST", "/v1/pair/start").send_string(""))?;
+        let r = Self::finish(self.req("POST", "/v1/pair/start")?.send_string(""))?;
         let v: serde_json::Value = Self::json(r)?;
         match (v["code"].as_str(), v["expires_in"].as_u64()) {
             (Some(c), Some(n)) => Ok(Invite {
@@ -140,14 +151,14 @@ impl HttpTransport {
 impl Transport for HttpTransport {
     fn list(&self, since: u64) -> Result<ListResponse, SyncError> {
         Self::json(Self::finish(
-            self.req("GET", &format!("/v1/items?since={since}")).call(),
+            self.req("GET", &format!("/v1/items?since={since}"))?.call(),
         )?)
     }
 
     fn get(&self, id: &str) -> Result<ItemBody, SyncError> {
         Self::check_id(id)?;
         Self::json(Self::finish(
-            self.req("GET", &format!("/v1/items/{id}")).call(),
+            self.req("GET", &format!("/v1/items/{id}"))?.call(),
         )?)
     }
 
@@ -155,7 +166,7 @@ impl Transport for HttpTransport {
         Self::check_id(id)?;
         let body = serde_json::to_value(req).map_err(|e| SyncError::Invalid(e.to_string()))?;
         Self::json(Self::finish(
-            self.req("PUT", &format!("/v1/items/{id}")).send_json(body),
+            self.req("PUT", &format!("/v1/items/{id}"))?.send_json(body),
         )?)
     }
 
@@ -165,7 +176,7 @@ impl Transport for HttpTransport {
             self.req(
                 "DELETE",
                 &format!("/v1/items/{id}?base_revision={base_revision}"),
-            )
+            )?
             .call(),
         )?)
     }

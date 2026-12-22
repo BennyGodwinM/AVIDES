@@ -150,6 +150,13 @@ pub fn is_newer(candidate: &str, current: &str) -> bool {
     }
 }
 
+fn refuse_offline() -> Result<()> {
+    if acd_core::net::offline() {
+        return Err(Error(acd_core::net::OFFLINE_MESSAGE.into()));
+    }
+    Ok(())
+}
+
 fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new()
         .user_agent(concat!("acd-updater/", env!("CARGO_PKG_VERSION")))
@@ -178,6 +185,7 @@ fn safe_asset_name(name: &str) -> Option<&str> {
 /// can see everything that changed). Falls back to the latest release alone when the list is
 /// unavailable.
 pub fn check_all(current: &str) -> Result<Vec<Release>> {
+    refuse_offline()?;
     let url = format!("{}/releases?per_page=30", feed_base());
     let list: Vec<Release> = agent()
         .get(&url)
@@ -294,6 +302,7 @@ pub fn download_verified_cancel(
     progress: &mut dyn FnMut(u64, u64),
     cancel: &std::sync::atomic::AtomicBool,
 ) -> Result<PathBuf> {
+    refuse_offline()?;
     let asset = rel
         .asset_for(kind)
         .ok_or_else(|| Error(format!("release {} has no {:?} asset", rel.tag_name, kind)))?;
