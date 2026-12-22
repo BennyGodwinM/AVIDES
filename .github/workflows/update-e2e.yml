@@ -14,6 +14,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  # These tests serve their own unsigned releases, so build without the signing key.
+  ACD_UPDATE_PUBKEY: none
 jobs:
   windows:
     name: windows (zip, MSI and GUI)
