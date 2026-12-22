@@ -14,13 +14,13 @@ acd-airfoil = { path = "../acd-airfoil" }
 acd-requirements = { path = "../acd-requirements" }
 acd-trades = { path = "../acd-trades" }
 acd-uncertainty = { path = "../acd-uncertainty" }
-rust_xlsxwriter = "0.79"
+rust_xlsxwriter = "0.107"
 serde_json.workspace = true
 thiserror.workspace = true
 
 # The browser build has no system clock: let the xlsx writer read the date from JavaScript.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-rust_xlsxwriter = { version = "0.79", features = ["wasm"] }
+rust_xlsxwriter = { version = "0.107", features = ["wasm"] }
 
 [dev-dependencies]
-calamine = "0.34"
+calamine = "0.40"

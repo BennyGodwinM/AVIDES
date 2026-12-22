@@ -44,6 +44,18 @@ The `Changelog` workflow comments on pull requests that touch code but add no ch
    (Manual fallback: `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`.)
 5. Close the milestone and open the next one's tracking in the roadmap issues.
 
+## Signing releases (the updater's key)
+
+Every release carries `SHA256SUMS.txt`. To sign it with a key that someone who can edit release files does not have:
+
+1. On your own computer, install [minisign](https://jedisct1.github.io/minisign/) and run `minisign -G -W -p avides.pub -s avides.key`. Keep `avides.key` somewhere safe and private.
+2. Add the whole text of `avides.key` as the repository secret `MINISIGN_SECRET_KEY` (Settings > Secrets and variables > Actions).
+3. Add the second line of `avides.pub` (it starts with `RW`; the public half, safe to share) to `packaging/update-key.pub` in a pull request.
+
+Do step 2 before step 3 is merged. From then on the release fails if the secret is missing or does not match, and apps built with the key only install releases signed by it. If the private key is lost, installed apps cannot update themselves any more; users download the next version by hand.
+
+The release also builds `acd-<tag>-sbom.zip` (CycloneDX lists of the Rust crates in `acd`, `acd-ui` and `acd-mdo`; the bundled Python runtime and external solvers are listed in `THIRD_PARTY_NOTICES.md`, not there) and `acd-<tag>-source-vendored.tar.gz` (the source with every crate, for building with no network: `cargo build --release --offline`). `deny.toml` is the advisory and licence gate.
+
 ## macOS signing (optional)
 
 `Release` builds `acd-<tag>-macos-arm64.dmg` and `acd-<tag>-macos-x64.dmg` with

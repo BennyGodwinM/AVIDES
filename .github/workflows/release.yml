@@ -14,6 +14,8 @@ on:
       - "python/bundle_macos.sh"
       - "crates/acd-mdo/**"
       - "python/requirements.txt"
+      - "tools/ci/sign-sums.sh"
+      - "deny.toml"
       - ".github/workflows/release.yml"
 permissions:
   contents: write
@@ -300,41 +302,82 @@ jobs:
           path: acd-*-macos-${{ matrix.arch }}.dmg
           if-no-files-found: error
 
+  # What is inside the release: a CycloneDX list of the Rust crates in each program, every crate's
+  # source, and the advisory and licence check.
+  supply-chain:
+    name: parts list and dependency check
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: EmbarkStudios/cargo-deny-action@v2
+      - name: Parts list (SBOM) and vendored sources
+        run: |
+          label=${{ github.ref_type == 'tag' && github.ref_name || 'preview' }}
+          cargo install cargo-cyclonedx --locked
+          cargo cyclonedx --format json --all-features
+          mkdir -p out/sbom
+          cp crates/acd-cli/*.cdx.json crates/acd-ui/*.cdx.json crates/acd-mdo/*.cdx.json out/sbom/
+          (cd out && zip -qr "acd-$label-sbom.zip" sbom)
+          mkdir -p out/src/.cargo
+          cargo vendor --locked out/src/vendor > out/src/.cargo/config.toml
+          sed -i 's|out/src/vendor|vendor|' out/src/.cargo/config.toml
+          git archive HEAD | tar -x -C out/src
+          tar -czf "out/acd-$label-source-vendored.tar.gz" -C out/src .
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acd-supply-chain
+          path: |
+            out/acd-*-sbom.zip
+            out/acd-*-source-vendored.tar.gz
+          if-no-files-found: error
+
   # Windows users must not wait for macOS runners: publish the Windows assets and their checksums as
   # soon as the Windows build passes. The combined job below then re-uploads a SHA256SUMS.txt that
   # also covers the macOS builds (same file name, so it replaces this one).
   publish-windows:
-    needs: [windows]
-    if: ${{ !cancelled() && needs.windows.result == 'success' }}
+    needs: [windows, supply-chain]
+    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.supply-chain.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: acd-windows-x64
+          pattern: acd-{windows-x64,supply-chain}
           path: artifacts
+          merge-multiple: true
       - name: Checksums
         run: |
           cd artifacts
           sha256sum acd-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
+      - name: Sign the checksums
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: bash tools/ci/sign-sums.sh artifacts
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: |
-            artifacts/acd-*.zip
+            artifacts/acd-*-windows-x64.zip
             artifacts/acd-*.msi
             artifacts/acd-*-setup.exe
-            artifacts/SHA256SUMS.txt
+            artifacts/acd-*-sbom.zip
+            artifacts/acd-*-source-vendored.tar.gz
+            artifacts/SHA256SUMS.txt*
           generate_release_notes: true
 
   # One combined SHA256SUMS.txt covers every platform (the auto-updater reads it), so it is written
   # here after all builds, never by the individual platform jobs.
   publish:
-    needs: [windows, macos]
+    needs: [windows, macos, supply-chain]
     # Runs once macOS has built too; skipped (not failed) while macOS runners are unavailable.
-    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.macos.result == 'success' }}
+    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.macos.result == 'success' && needs.supply-chain.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: acd-*
@@ -345,17 +388,23 @@ jobs:
           cd artifacts
           sha256sum acd-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
+      - name: Sign the checksums
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: bash tools/ci/sign-sums.sh artifacts
       - uses: actions/upload-artifact@v4
         with:
           name: SHA256SUMS
-          path: artifacts/SHA256SUMS.txt
+          path: artifacts/SHA256SUMS.txt*
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: |
-            artifacts/acd-*.zip
+            artifacts/acd-*-windows-x64.zip
             artifacts/acd-*.msi
             artifacts/acd-*-setup.exe
             artifacts/acd-*.dmg
-            artifacts/SHA256SUMS.txt
+            artifacts/acd-*-sbom.zip
+            artifacts/acd-*-source-vendored.tar.gz
+            artifacts/SHA256SUMS.txt*
           generate_release_notes: true

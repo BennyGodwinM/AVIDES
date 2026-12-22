@@ -37,6 +37,10 @@ The command line tools live inside the app: `/Applications/AVIDES.app/Contents/M
 To use them as `acd`, add a link, for example
 `ln -s "/Applications/AVIDES.app/Contents/MacOS/acd" /usr/local/bin/acd`.
 
+## Checking a download
+
+Each release lists the SHA-256 of every file in `SHA256SUMS.txt`: compare it with `sha256sum <file>` (Windows: `Get-FileHash <file>`). Once releases are signed, `SHA256SUMS.txt.minisig` is attached too and `minisign -Vm SHA256SUMS.txt -P <the key in packaging/update-key.pub>` checks it; the in-app updater does this itself. A parts list of each program (`acd-<version>-sbom.zip`) and the full source with all dependencies (`acd-<version>-source-vendored.tar.gz`) are on the same page.
+
 ## Updating
 
 The app looks for a new release at startup and again every six hours while it is open (turn it off in the update
