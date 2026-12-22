@@ -263,7 +263,7 @@ mod tests {
         // The fighter's Mach 1.2 condition is above the wave-drag guard; ground effect is not set.
         assert!(n.iter().any(|x| x.contains("Korn wave drag")), "{n:?}");
         assert!(n.iter().all(|x| !x.contains("Nicolai")), "{n:?}");
-        let text = base.replace("[aero]\n", "[aero]\nground_effect_h_over_b = 0.4\n");
+        let text = base.replace("[aero]", "[aero]\nground_effect_h_over_b = 0.4");
         let p = crate::project::Project::from_toml(&text).unwrap();
         let n = crate::solve::solve(&p).notes;
         assert!(
