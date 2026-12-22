@@ -7,7 +7,7 @@ use crate::constraints::Aero;
 use crate::layout::ResolvedLayout;
 use crate::project::Project;
 use crate::sizing::{size_with, Sized};
-use crate::weights::WeightModel;
+use crate::weights::{WeightModel, TRANSPORT_RMS};
 use acd_units::Dim;
 
 /// Every note starts with this.
@@ -94,6 +94,22 @@ pub fn notes(
             100.0 * r.rms,
             show(at(1.0 - r.rms)),
             show(at(1.0 + r.rms))
+        ));
+    }
+    if let WeightModel::TorenbeekTransport(_) = p.weight_model {
+        let e = s.empty / s.w0;
+        let show = |k: f64| match with_more_empty(p, lay, aero, ws, loading, s, k * e) {
+            Some(w) => {
+                let (v, unit) = p.units.show(Dim::Mass, w);
+                format!("{v:.0} {unit} ({:+.0} percent)", 100.0 * (w / s.w0 - 1.0))
+            }
+            None => "no closing weight".to_string(),
+        };
+        out.push(format!(
+            "{PREFIX}: this weight buildup is {:.1} percent (rms) off published empty weights of 54 airliners. With the empty weight that much lower or higher, takeoff mass is {} to {}.",
+            100.0 * TRANSPORT_RMS,
+            show(-TRANSPORT_RMS),
+            show(TRANSPORT_RMS)
         ));
     }
     out

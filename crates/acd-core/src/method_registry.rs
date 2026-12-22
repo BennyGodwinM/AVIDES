@@ -43,6 +43,7 @@ pub struct MethodEntry {
     pub validation: &'static [&'static str],
 }
 
+pub const TRANSPORT_BUILDUP: &str = "weight_torenbeek_transport";
 pub const GROUND_EFFECT: &str = "ground_effect_nicolai";
 pub const WAVE_DRAG: &str = "wave_drag_korn";
 pub const OSWALD: &str = "oswald_raymer";
@@ -189,6 +190,20 @@ pub static REGISTRY: &[MethodEntry] = &[
         }],
         extrapolation: "the fit is extrapolated outside the takeoff masses of its sample",
         validation: &["acd-validation/tests/fitted_weights.rs"],
+    },
+    MethodEntry {
+        id: TRANSPORT_BUILDUP,
+        name: "Jet transport weight buildup",
+        citation: "Torenbeek, Advanced Aircraft Design (2013), Eqs. 8.1-8.10",
+        ranges: &[Range {
+            param: "w0_kg",
+            unit: "kg",
+            min: 35245.0,
+            max: 396830.0,
+            basis: Basis::Source,
+        }],
+        extrapolation: "AVIDES has checked the buildup only over the takeoff masses of its validation sample",
+        validation: &["acd-validation/tests/transport_buildup.rs"],
     },
     MethodEntry {
         id: ROTOR_KAPPA,

@@ -22,6 +22,8 @@
 //! patrol/bomb/transport). Use `RoskamCustom` / `RaymerCustom` with your own constants for those.
 #![allow(clippy::neg_cmp_op_on_partial_ord)] // `!(x > y)` is deliberate: NaN must fail.
 
+use crate::atmosphere::G0;
+use crate::component_weights::{torenbeek, Buildup};
 use serde::{Deserialize, Serialize};
 
 pub const KG_TO_LB: f64 = 2.204_622_621_848_776;
@@ -263,6 +265,197 @@ impl FittedClass {
     }
 }
 
+/// Configuration of a jet transport, from which [`TransportGeometry::buildup`] computes the operating
+/// empty weight with Torenbeek, *Advanced Aircraft Design* (2013), Eqs. 8.1 to 8.10. The wing area and
+/// thrust come from the design point, so the empty weight depends on `W/S` and `T/W`.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct TransportGeometry {
+    pub aspect_ratio: f64,
+    /// Wing taper ratio.
+    pub taper: f64,
+    /// Mean thickness-to-chord ratio of the wing.
+    pub thickness_ratio: f64,
+    /// Quarter-chord sweep, degrees.
+    pub sweep_deg: f64,
+    pub fuselage_length_m: f64,
+    /// Mean of fuselage width and height, m.
+    pub fuselage_diameter_m: f64,
+    /// Passenger seats, for the operator's items.
+    pub seats: u32,
+    #[serde(default = "two")]
+    pub engines: u32,
+    #[serde(default = "one")]
+    pub decks: u32,
+    /// Operator's items, N per seat. Default: Torenbeek Sec. 8.3.7, 350 N for a standard body
+    /// (diameter below 4.5 m), 500 N for a wide body; give 700 N for a three-class long-range cabin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operator_items_n_per_seat: Option<f64>,
+}
+
+fn two() -> u32 {
+    2
+}
+fn one() -> u32 {
+    1
+}
+
+/// Horizontal tail weight over wing weight and vertical tail over fuselage weight (Eq. 8.5, the
+/// book's typical values).
+const H_TAIL_OF_WING: f64 = 0.10;
+const V_TAIL_OF_FUSELAGE: f64 = 0.07;
+
+/// Groups of a [`TransportGeometry::parts`] buildup, kg.
+#[derive(Clone, Copy, Debug)]
+pub struct TransportParts {
+    pub wing: f64,
+    /// Tails, fuselage and landing gear.
+    pub other_structure: f64,
+    /// Engines, installation and pylons.
+    pub power_plant: f64,
+    /// Airframe systems, furnishings, equipment and operator's items.
+    pub systems_and_equipment: f64,
+}
+
+impl TransportParts {
+    pub fn total(&self) -> f64 {
+        self.wing + self.other_structure + self.power_plant + self.systems_and_equipment
+    }
+}
+
+/// Root-mean-square operating-empty-weight error of [`TransportGeometry::buildup`] over the 54
+/// airliners of `acd-validation/data/jenkinson_airliners.toml` at their published weights
+/// (test `acd-validation/tests/transport_buildup.rs`).
+pub const TRANSPORT_RMS: f64 = 0.080;
+
+impl Default for TransportGeometry {
+    /// A single-aisle twin; edit to the aircraft being designed.
+    fn default() -> Self {
+        TransportGeometry {
+            aspect_ratio: 9.5,
+            taper: 0.25,
+            thickness_ratio: 0.11,
+            sweep_deg: 25.0,
+            fuselage_length_m: 38.0,
+            fuselage_diameter_m: 3.8,
+            seats: 160,
+            engines: 2,
+            decks: 1,
+            operator_items_n_per_seat: None,
+        }
+    }
+}
+
+impl TransportGeometry {
+    pub fn operator_items(&self) -> f64 {
+        self.operator_items_n_per_seat
+            .unwrap_or(if self.fuselage_diameter_m < 4.5 {
+                350.0
+            } else {
+                500.0
+            })
+    }
+
+    /// Torenbeek inputs at takeoff mass `w0` (kg), wing loading `ws` (N/m2), thrust-to-weight ratio
+    /// `loading` and maximum zero-fuel weight `w_mzf` (N). Landing gear is Eq. 8.7.
+    fn inputs(&self, w0: f64, ws: f64, loading: f64, w_mzf: f64) -> torenbeek::Inputs {
+        let w_mto = w0 * G0;
+        let s_w = w_mto / ws;
+        torenbeek::Inputs {
+            w_mto,
+            w_mzf,
+            w_ml: None,
+            n_ult: 3.75,
+            s_w,
+            b_w: (self.aspect_ratio * s_w).sqrt(),
+            taper: self.taper,
+            t_c_mean: self.thickness_ratio,
+            sweep: self.sweep_deg.to_radians(),
+            b_ref: 100.0,
+            omega_s: 210.0,
+            l_fus: self.fuselage_length_m,
+            d_fus: self.fuselage_diameter_m,
+            c_shell: 60.0,
+            omega_fl: 160.0,
+            tail: torenbeek::Tail::Fractions {
+                r_h: H_TAIL_OF_WING,
+                r_v: V_TAIL_OF_FUSELAGE,
+            },
+            t_to: loading * w_mto,
+            n_eng: f64::from(self.engines),
+            w_pp_fix: 8000.0,
+            n_deck: f64::from(self.decks),
+            n_seats: f64::from(self.seats),
+            w_ops_per_seat: self.operator_items(),
+        }
+    }
+
+    /// The buildup's groups in kg, without allocating (the sizing calls this many times). The
+    /// maximum zero-fuel weight of Eq. 8.1 is the empty weight plus `payload` (kg). Only the wing
+    /// depends on it, as `sqrt(W_MZF)`, so `W_MZF = W_empty + W_payload` is a quadratic in that root.
+    pub fn parts(&self, w0: f64, ws: f64, loading: f64, payload: f64) -> TransportParts {
+        // With W_MZF = 1 N the first term of Eq. 8.1 is its coefficient of sqrt(W_MZF).
+        let i = self.inputs(w0, ws, loading, 1.0);
+        let secondary = i.omega_s * i.s_w;
+        let k = torenbeek::wing_n(&i) - secondary;
+        let fuselage = torenbeek::fuselage_n(&i);
+        let gear = torenbeek::landing_gear_fraction_n(i.w_mto, i.l_fus);
+        let power_plant = torenbeek::power_plant_n(i.t_to, i.n_eng, i.w_pp_fix);
+        let rest = torenbeek::systems_n(i.l_fus, i.d_fus)
+            + torenbeek::furnishings_n(i.l_fus, i.d_fus, i.n_deck)
+            + i.n_seats * i.w_ops_per_seat;
+        let wing_tail = 1.0 + H_TAIL_OF_WING;
+        let fixed = wing_tail * secondary
+            + (1.0 + V_TAIL_OF_FUSELAGE) * fuselage
+            + gear
+            + power_plant
+            + rest;
+        let b = wing_tail * k;
+        let root = 0.5 * (b + (b * b + 4.0 * (fixed + payload * G0)).sqrt());
+        let wing = k * root + secondary;
+        TransportParts {
+            wing: wing / G0,
+            other_structure: (H_TAIL_OF_WING * wing + (1.0 + V_TAIL_OF_FUSELAGE) * fuselage + gear)
+                / G0,
+            power_plant: power_plant / G0,
+            systems_and_equipment: rest / G0,
+        }
+    }
+
+    /// The itemised buildup at the same point.
+    pub fn buildup(&self, w0: f64, ws: f64, loading: f64, payload: f64) -> Buildup {
+        let empty = self.parts(w0, ws, loading, payload).total();
+        torenbeek::estimate(&self.inputs(w0, ws, loading, (empty + payload) * G0))
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        let checks = [
+            ("aspect_ratio", self.aspect_ratio, 3.0, 20.0),
+            ("taper", self.taper, 0.05, 1.0),
+            ("thickness_ratio", self.thickness_ratio, 0.04, 0.25),
+            ("sweep_deg", self.sweep_deg, 0.0, 60.0),
+            ("fuselage_length_m", self.fuselage_length_m, 5.0, 100.0),
+            ("fuselage_diameter_m", self.fuselage_diameter_m, 1.0, 12.0),
+            ("seats", f64::from(self.seats), 0.0, 1000.0),
+            ("engines", f64::from(self.engines), 1.0, 8.0),
+            ("decks", f64::from(self.decks), 0.0, 3.0),
+        ];
+        for (name, v, lo, hi) in checks {
+            if !(v >= lo && v <= hi) {
+                return Err(format!(
+                    "weight_model.{name} must be between {lo} and {hi}, got {v}"
+                ));
+            }
+        }
+        match self.operator_items_n_per_seat {
+            Some(v) if !(0.0..=2000.0).contains(&v) => {
+                Err("weight_model.operator_items_n_per_seat must be between 0 and 2000 N".into())
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -297,6 +490,8 @@ pub enum WeightModel {
         #[serde(flatten)]
         adjust: Adjust,
     },
+    /// Component buildup of a jet transport from its configuration, see [`TransportGeometry`].
+    TorenbeekTransport(TransportGeometry),
     /// Roskam Part I Class I regression (Eq. 2.16, Table 2.15).
     Roskam {
         class: RoskamClass,
@@ -327,22 +522,24 @@ impl WeightModel {
                 "Roskam Part I Class I regression"
             }
             WeightModel::Fitted { .. } => "Fitted to the aircraft database",
+            WeightModel::TorenbeekTransport(_) => "Torenbeek jet transport buildup",
         }
     }
 
     /// `(name, description)` for every model family, for UI lists.
-    pub fn all() -> [(&'static str, &'static str); 4] {
+    pub fn all() -> [(&'static str, &'static str); 5] {
         [
             ("simple", "Placeholder closure: fixed fraction + wing mass per area + engine T/W. Default."),
             ("raymer", "Raymer 6th ed. Table 3.1 empty-weight fraction vs takeoff weight by aircraft class."),
             ("roskam", "Roskam Airplane Design Part I, Eq. (2.16) / Table 2.15, log-log WE vs WTO by class."),
             ("fitted", "Fit to the cited aircraft database (airliner, jet trainer, single turboprop), with sample size and scatter."),
+            ("torenbeek", "Jet transport component buildup from the configuration (Torenbeek 2013, ch. 8); depends on W/S and T/W."),
         ]
     }
 
     pub fn adjust(&self) -> Adjust {
         match self {
-            WeightModel::Simple => Adjust::default(),
+            WeightModel::Simple | WeightModel::TorenbeekTransport(_) => Adjust::default(),
             WeightModel::Raymer { adjust, .. }
             | WeightModel::RaymerCustom { adjust, .. }
             | WeightModel::Fitted { adjust, .. }
@@ -361,7 +558,8 @@ impl WeightModel {
             f
         };
         match self {
-            WeightModel::Simple => None,
+            // The buildup depends on W/S and T/W too: see `TransportGeometry::buildup`.
+            WeightModel::Simple | WeightModel::TorenbeekTransport(_) => None,
             WeightModel::Raymer {
                 class,
                 composite,
@@ -392,6 +590,7 @@ impl WeightModel {
 
     pub fn validate(&self) -> Result<(), String> {
         match self {
+            WeightModel::TorenbeekTransport(g) => g.validate(),
             WeightModel::RaymerCustom { a, c, .. } if !(*a > 0.0) || !(*c <= 0.0) => {
                 Err("raymer_custom needs a > 0 and c <= 0".into())
             }

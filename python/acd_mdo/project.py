@@ -259,6 +259,36 @@ def _opt_num(where, raw, key):
     return None if v is None else _num(where, key, v, None)
 
 
+# TransportGeometry::validate bounds (acd-core weights.rs).
+_TRANSPORT = {
+    "aspect_ratio": (3.0, 20.0),
+    "taper": (0.05, 1.0),
+    "thickness_ratio": (0.04, 0.25),
+    "sweep_deg": (0.0, 60.0),
+    "fuselage_length_m": (5.0, 100.0),
+    "fuselage_diameter_m": (1.0, 12.0),
+    "seats": (0, 1000),
+    "engines": (1, 8),
+    "decks": (0, 3),
+}
+
+
+def _transport(where, raw) -> dict:
+    _strict(where, raw, {"kind", "operator_items_n_per_seat", *_TRANSPORT})
+    out = {"kind": "torenbeek_transport"}
+    for key, (lo, hi) in _TRANSPORT.items():
+        value = raw.get(key, {"engines": 2, "decks": 1}.get(key))
+        v = _num(where, key, value, None)
+        if not lo <= v <= hi:
+            raise ProjectError(f"weight_model.{key} must be between {lo} and {hi}, got {v}")
+        out[key] = float(v)
+    items = _opt_num(where, raw, "operator_items_n_per_seat")
+    if items is not None and not 0.0 <= items <= 2000.0:
+        raise ProjectError("weight_model.operator_items_n_per_seat must be between 0 and 2000 N")
+    out["operator_items_n_per_seat"] = items
+    return out
+
+
 def normalise_weight_model(raw) -> dict:
     if raw is None:
         raw = {"kind": "simple"}
@@ -291,6 +321,8 @@ def normalise_weight_model(raw) -> dict:
             "variable_sweep": bool(raw.get("variable_sweep", False)),
             **{k: _opt_num(w, raw, k) for k in _ADJUST},
         }
+    if kind == "torenbeek_transport":
+        return _transport(w, raw)
     if kind == "fitted":
         _strict(w, raw, {"kind", "class", *_ADJUST})
         if raw.get("class") not in FITTED_CLASSES:
@@ -318,7 +350,7 @@ def normalise_weight_model(raw) -> dict:
             if not b > 0:
                 raise ProjectError("roskam_custom needs b > 0")
         return {"kind": "roskam", "class": raw.get("class"), "a": float(a), "b": float(b), **{k: _opt_num(w, raw, k) for k in _ADJUST}}
-    raise ProjectError(f"weight_model.kind '{kind}' is not supported (simple, raymer, raymer_custom, roskam, roskam_custom, fitted)")
+    raise ProjectError(f"weight_model.kind '{kind}' is not supported (simple, raymer, raymer_custom, roskam, roskam_custom, fitted, torenbeek_transport)")
 
 
 # Layout defaults, as in acd-core layout.rs (LayoutKind::deltas). Missing keys are 1.0 (0.0 for delta_cd0).
