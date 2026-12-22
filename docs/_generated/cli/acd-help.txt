@@ -4,11 +4,13 @@ Usage: acd <COMMAND>
 
 Commands:
   run           Solve a project file and print a summary; optionally write reports
+  replay        Repeat a run from its manifest and report any difference; exits non-zero when it does not reproduce
   vtol          Size a rotorcraft, tiltrotor, lift+cruise or multicopter project (vertical lift)
   review        Build a PDR or CDR review package (Markdown, HTML, PDF, SVG, traceability CSV)
   pareto        Multi-objective trade study (Pareto front and weighted-sum sweep)
   surrogate     Surrogate models (RBF, Kriging) of a CFD/FEA run table: fit with cross-validation, predict
   trade         Requirements trades: cost in weight, fuel, area, thrust of changing one requirement
+  config        Configuration choices: cited pros and cons, and side-by-side sizing
   environment   First-look community noise and emissions (CO2, LTO NOx, jet/propeller noise); report only
   subsystems    Report-only subsystems first look from the `[subsystems]` table: fuel, electrical and hydraulic budgets, thermal
   compliance    Compliance matrix: every requirement checked against the solved design point

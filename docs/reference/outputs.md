@@ -67,4 +67,6 @@ outputs carry it. The same input, version and method give the same ID. See [`[ma
 
 ## Run manifest
 
+`acd run --manifest FILE` writes a replayable record of the run; see [`acd replay`](cli.md#cli-acd-replay).
+
 Each full solve carries a `run_info` block: tool name and version, the project file `schema_version`, a SHA-256 of the project as AVIDES saves it (comments and layout of the original file do not count, any changed field does), the constraint method and the unit system. The HTML report prints it under the header so a result can be tied to the exact input and build. Live solves (sliders, sweeps) skip it for speed.

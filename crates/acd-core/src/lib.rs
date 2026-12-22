@@ -34,6 +34,7 @@ pub mod ir_signature;
 pub mod layout;
 pub mod learn;
 pub mod library;
+pub mod manifest;
 pub mod marking;
 pub mod method_registry;
 pub mod methods;

@@ -6,12 +6,13 @@ Arguments:
   <PROJECT>  
 
 Options:
-      --units <UNITS>    Display units (default: the project's own setting) [possible values: si, imperial]
-      --out <OUT>        Write report.html, solution.json, curve.csv and surface.csv into this directory
-      --format <FORMAT>  Comma-separated output formats: pdf, xlsx, html, json, csv (or all). Written to --out (default ./report)
-      --pareto <PARETO>  Include a trade study in the PDF/XLSX reports: comma-separated objectives (w0, empty, fuel, area, thrust, cost)
-      --full             Write the full engineering design report (HTML with contents, LaTeX source, PDF and an Excel data workbook) to --out (default ./report)
-      --trades           Add the sensitivity tornado and growth factors (acd trades) to the PDF/XLSX reports
-      --uncertainty      Add an uncertainty study (the project's `[uncertainty]` inputs, else the standard distributions) to the XLSX report
-      --strict           Exit with status 1 when any design check fails (reports are still written first)
-  -h, --help             Print help
+      --units <UNITS>        Display units (default: the project's own setting) [possible values: si, imperial]
+      --out <OUT>            Write report.html, solution.json, curve.csv and surface.csv into this directory
+      --format <FORMAT>      Comma-separated output formats: pdf, xlsx, html, json, csv (or all). Written to --out (default ./report)
+      --pareto <PARETO>      Include a trade study in the PDF/XLSX reports: comma-separated objectives (w0, empty, fuel, area, thrust, cost)
+      --full                 Write the full engineering design report (HTML with contents, LaTeX source, PDF and an Excel data workbook) to --out (default ./report)
+      --trades               Add the sensitivity tornado and growth factors (acd trades) to the PDF/XLSX reports
+      --uncertainty          Add an uncertainty study (the project's `[uncertainty]` inputs, else the standard distributions) to the XLSX report
+      --strict               Exit with status 1 when any design check fails (reports are still written first)
+      --manifest <MANIFEST>  Write a run manifest (input, version, method, headline results) that `acd replay` can repeat
+  -h, --help                 Print help

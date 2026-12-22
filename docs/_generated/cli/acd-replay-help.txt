@@ -1,0 +1,10 @@
+Repeat a run from its manifest and report any difference; exits non-zero when it does not reproduce
+
+Usage: acd replay [OPTIONS] <MANIFEST>
+
+Arguments:
+  <MANIFEST>  
+
+Options:
+      --json  Print the outcome as JSON
+  -h, --help  Print help

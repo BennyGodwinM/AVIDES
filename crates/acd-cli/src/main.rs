@@ -81,6 +81,16 @@ enum Cmd {
         /// Exit with status 1 when any design check fails (reports are still written first).
         #[arg(long)]
         strict: bool,
+        /// Write a run manifest (input, version, method, headline results) that `acd replay` can repeat.
+        #[arg(long)]
+        manifest: Option<PathBuf>,
+    },
+    /// Repeat a run from its manifest and report any difference; exits non-zero when it does not reproduce.
+    Replay {
+        manifest: PathBuf,
+        /// Print the outcome as JSON.
+        #[arg(long)]
+        json: bool,
     },
     /// Size a rotorcraft, tiltrotor, lift+cruise or multicopter project (vertical lift).
     Vtol {
@@ -483,6 +493,43 @@ fn main() -> ExitCode {
     worker.join().unwrap_or(ExitCode::FAILURE)
 }
 
+fn replay_cmd(path: &PathBuf, json: bool) -> Result<(), String> {
+    let text =
+        fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let m = acd_core::manifest::Manifest::from_json(&text)?;
+    let r = m.replay()?;
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?
+        );
+    } else {
+        for n in &r.notes {
+            println!("note: {n}");
+        }
+        for d in &r.differences {
+            println!("differs: {d}");
+        }
+        if r.differences.is_empty() {
+            let how = if r.exact {
+                "bit for bit"
+            } else {
+                "within tolerance"
+            };
+            println!("run {} reproduced {how}", m.run_id);
+        }
+    }
+    if r.differences.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "run {} was not reproduced ({} difference(s))",
+            m.run_id,
+            r.differences.len()
+        ))
+    }
+}
+
 fn validate_cmd(json: bool, out: Option<PathBuf>) -> Result<(), String> {
     let d = acd_validation::dossier::run()?;
     let text = if json {
@@ -601,6 +648,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Learn { id, out } => learn_cmd(id, out),
         Cmd::Benchmark { id, markdown, list } => benchmark_cmd(id, markdown, list),
         Cmd::Validate { json, out } => validate_cmd(json, out),
+        Cmd::Replay { manifest, json } => replay_cmd(&manifest, json),
         Cmd::Update {
             install,
             startup_check,
@@ -1354,6 +1402,7 @@ fn run(cli: Cli) -> Result<(), String> {
             trades,
             uncertainty,
             strict,
+            manifest,
         } => {
             let format = if full {
                 Some(match format {
@@ -1386,6 +1435,16 @@ fn run(cli: Cli) -> Result<(), String> {
             let t0 = std::time::Instant::now();
             let s = solve(&p);
             let dt = t0.elapsed();
+            // Written first, so an infeasible run can be replayed too.
+            if let Some(path) = &manifest {
+                let m = acd_core::manifest::Manifest::new(&p, &s)?;
+                let text = serde_json::to_string_pretty(&m).map_err(|e| e.to_string())?;
+                if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+                    fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+                }
+                fs::write(path, text + "\n").map_err(|e| format!("{}: {e}", path.display()))?;
+                println!("run {} recorded in {}", m.run_id, path.display());
+            }
             println!(
                 "{}  (solved in {:.1} ms on {} threads)",
                 s.name,
