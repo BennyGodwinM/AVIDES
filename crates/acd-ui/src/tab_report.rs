@@ -269,8 +269,34 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     let u = ctx.units;
     let pareto = tab_pareto::last_result();
 
+    egui::ScrollArea::vertical()
+        .auto_shrink(false)
+        .show(ui, |ui| {
     ui.columns(2, |cols| {
         let ui = &mut cols[0];
+        // The result of the last write goes first, so it is seen without scrolling.
+        match &state.outcome {
+            Some(Ok(files)) => {
+                ui.add_space(6.0);
+                ui.colored_label(
+                    Color32::from_rgb(89, 161, 79),
+                    format!("Wrote {} files:", files.len()),
+                );
+                for f in files {
+                    ui.monospace(f.display().to_string());
+                }
+                if crate::touch::forced() {
+                    ui.weak("Find the files in the Files app under On My iPad > Aircraft Designer > Reports.");
+                } else if ui.button("Open folder").clicked() {
+                    open_folder(Path::new(state.dir.trim()));
+                }
+            }
+            Some(Err(e)) => {
+                ui.add_space(6.0);
+                ui.colored_label(Color32::from_rgb(225, 87, 89), format!("Error: {e}"));
+            }
+            None => {}
+        }
         crate::theme::card(ui, "Full design report", |ui| {
             ui.label("The complete NASA-style conceptual design report: requirements, sizing, aero, propulsion, weights, stability, performance, cost, trades, risks and references (HTML, PDF, LaTeX and Excel data).");
             ui.add_space(4.0);
@@ -369,28 +395,6 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                 ui.label("writing…");
             }
         });
-        match &state.outcome {
-            Some(Ok(files)) => {
-                ui.add_space(6.0);
-                ui.colored_label(
-                    Color32::from_rgb(89, 161, 79),
-                    format!("Wrote {} files:", files.len()),
-                );
-                for f in files {
-                    ui.monospace(f.display().to_string());
-                }
-                if crate::touch::forced() {
-                    ui.weak("Find the files in the Files app under On My iPad > Aircraft Designer > Reports.");
-                } else if ui.button("Open folder").clicked() {
-                    open_folder(Path::new(state.dir.trim()));
-                }
-            }
-            Some(Err(e)) => {
-                ui.add_space(6.0);
-                ui.colored_label(Color32::from_rgb(225, 87, 89), format!("Error: {e}"));
-            }
-            None => {}
-        }
         });
 
         crate::touch::companion_note(ui);
@@ -452,6 +456,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         }
         });
     });
+        });
 }
 
 #[cfg(test)]
