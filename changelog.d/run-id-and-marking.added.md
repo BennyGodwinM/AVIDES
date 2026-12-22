@@ -1,0 +1,1 @@
+Every exported report now carries a run ID, a run_info.json sidecar is written beside the files, and a project's new [marking] banner is printed on PDF, HTML, LaTeX, Excel and CSV outputs. The Editor's Project card has the three marking fields.

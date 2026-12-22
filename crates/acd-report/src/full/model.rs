@@ -117,6 +117,8 @@ pub struct Reference {
 
 #[derive(Clone, Debug, Default)]
 pub struct Report {
+    /// Run ID and marking applied to every rendered format.
+    pub stamp: crate::stamp::Stamp,
     pub title: String,
     pub subtitle: String,
     pub meta: Vec<(String, String)>,

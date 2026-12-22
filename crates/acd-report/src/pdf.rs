@@ -755,6 +755,7 @@ pub fn summary(r: &ReportInput) -> Vec<u8> {
     }
     doc.pages.push(pg);
     footer(&mut doc, "Design summary");
+    crate::stamp::Stamp::of(r).pdf(&mut doc);
     doc.finish()
 }
 
@@ -1272,6 +1273,7 @@ pub fn buildup(r: &ReportInput) -> Vec<u8> {
         let y = b.y;
         no_design(b.page(), MX, y, cw);
         footer(&mut b.doc, &s.name);
+        crate::stamp::Stamp::of(r).pdf(&mut b.doc);
         return b.doc.finish();
     };
     b.section("Design point");
@@ -1752,5 +1754,6 @@ pub fn buildup(r: &ReportInput) -> Vec<u8> {
         }
     }
     footer(&mut b.doc, &s.name);
+    crate::stamp::Stamp::of(r).pdf(&mut b.doc);
     b.doc.finish()
 }

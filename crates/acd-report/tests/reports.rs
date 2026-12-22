@@ -141,9 +141,38 @@ fn write_all_creates_requested_files() {
     let dir = std::env::temp_dir().join(format!("acd-report-test-{}", std::process::id()));
     let formats = Format::parse_list("pdf,xlsx,html,json,csv").unwrap();
     let files = write_all(&r, &formats, &dir).unwrap();
-    assert_eq!(files.len(), 11); // includes design_checks.csv, stability.csv (the example has [stability]), payload_range.csv and ps_map.csv
+    assert_eq!(files.len(), 12); // includes design_checks.csv, stability.csv (the example has [stability]), payload_range.csv, ps_map.csv and run_info.json
     assert!(files.iter().all(|f| f.metadata().unwrap().len() > 100));
     assert!(Format::parse_list("pdf,doc").is_err());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn every_format_carries_the_same_run_id_and_the_marking() {
+    let (mut p, _) = setup();
+    p.marking = Some(acd_core::marking::Marking {
+        banner: "TEST BANNER".into(),
+        ..Default::default()
+    });
+    let s = solve(&p);
+    let r = ReportInput::new(&p, &s, UnitSystem::Si);
+    let dir = std::env::temp_dir().join(format!("acd-report-mark-{}", std::process::id()));
+    let formats = Format::parse_list("all").unwrap();
+    let files = write_all(&r, &formats, &dir).unwrap();
+    let side: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("run_info.json")).unwrap()).unwrap();
+    let run = format!("Run {}", side["run_id"].as_str().unwrap());
+    assert_eq!(side["marking"]["banner"], "TEST BANNER");
+    for f in &files {
+        let name = f.file_name().unwrap().to_string_lossy().to_string();
+        // Excel files are zip archives; JSON is covered by the sidecar.
+        if name.ends_with(".xlsx") || name.ends_with(".json") {
+            continue;
+        }
+        let text = String::from_utf8_lossy(&std::fs::read(f).unwrap()).to_string();
+        assert!(text.contains("TEST BANNER"), "{name} has no banner");
+        assert!(text.contains(&run), "{name} has no run ID");
+    }
     let _ = std::fs::remove_dir_all(dir);
 }
 
