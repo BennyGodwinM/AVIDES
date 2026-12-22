@@ -58,6 +58,7 @@ pub mod structures_weight;
 pub mod subsystems;
 pub mod survivability;
 pub mod symbols;
+pub mod targets;
 pub mod technology;
 pub mod trade;
 pub mod weights;

@@ -11,6 +11,7 @@
 //! * [`markdown`]: text rendering of a comparison for the CLI and for reports.
 
 pub mod attribution;
+pub mod baseline;
 pub mod diff;
 pub mod log;
 pub mod markdown;

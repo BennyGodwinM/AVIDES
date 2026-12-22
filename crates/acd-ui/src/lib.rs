@@ -68,6 +68,7 @@ mod wizard;
 /// Key under which the editor leaves the project as it was before a requirements import (see `editor::sections`).
 pub(crate) const PRE_IMPORT: &str = "pre_requirements_import_project";
 mod airfoil_ui;
+mod report_baselines;
 mod tab_pareto;
 mod tab_prop;
 mod tab_report;
@@ -79,6 +80,7 @@ mod tab_versions;
 mod tab_vtol;
 mod theme;
 mod touch;
+mod versions_history;
 // Release-notes parser: the desktop uses the acd-update crate; the browser build (which cannot
 // link its network code) compiles the same pure file directly.
 #[cfg(not(target_arch = "wasm32"))]

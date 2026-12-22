@@ -101,6 +101,7 @@ pub struct State {
     dir: String,
     rx: Option<mpsc::Receiver<Outcome>>,
     outcome: Option<Outcome>,
+    baselines: crate::report_baselines::State,
 }
 
 impl Default for State {
@@ -112,6 +113,7 @@ impl Default for State {
                 dir: d.join("Reports").display().to_string(),
                 rx: None,
                 outcome: None,
+                baselines: Default::default(),
             };
         }
         let base = std::env::var_os("USERPROFILE")
@@ -123,6 +125,7 @@ impl Default for State {
             dir: base.join("acd-reports").display().to_string(),
             rx: None,
             outcome: None,
+            baselines: Default::default(),
         }
     }
 }
@@ -262,6 +265,8 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     #[cfg(target_arch = "wasm32")]
     {
         web_downloads(state, ui, ctx, sol);
+        ui.add_space(10.0);
+        crate::report_baselines::card(&mut state.baselines, ui, ctx, "");
         return;
     }
     #[allow(unreachable_code)]
@@ -392,6 +397,9 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             None => {}
         }
         });
+
+        ui.add_space(10.0);
+        crate::report_baselines::card(&mut state.baselines, ui, ctx, &state.dir);
 
         crate::touch::companion_note(ui);
 

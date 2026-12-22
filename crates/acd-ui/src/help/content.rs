@@ -218,6 +218,17 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "project.targets",
+        title: "Requirement targets",
+        summary: "Limits your design is judged against: takeoff mass, empty mass, cruise range and cost per aircraft.",
+        effect: "The Baseline history view and the baseline difference report show each measure with its margin to the target. Sizing and the optimizer do not read them.",
+        pitfalls: "A baseline keeps the targets it was saved with, so changing one here does not rewrite history.",
+        source: "No book source: these are your requirements. The cost estimate is Raymer's DAPCA IV.",
+        related: &[],
+        doc: "workflow/versions.md",
+        ..E
+    },
+    Topic {
         key: "buildup.reading",
         title: "Reading the weight buildup",
         summary: "A breakdown of takeoff mass into payload, fuel, wing, engine, fixed structure and lift system at the chosen design point.",

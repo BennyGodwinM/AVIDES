@@ -9,6 +9,7 @@ use crate::theme;
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::{solve, Project, Solution};
 use acd_versions::attribution::{Attribution, MetricAttribution};
+use acd_versions::baseline::GATES;
 use acd_versions::diff::{group_title, Change, ChangeKind, ConstraintStatus};
 use acd_versions::result::{
     format_delta, format_metric, Better, MarginDelta, MetricDelta, Presence,
@@ -50,6 +51,7 @@ enum View {
     Diagram,
     Inputs,
     Causes,
+    History,
 }
 
 struct Loaded {
@@ -80,6 +82,9 @@ pub struct State {
     rows: Vec<LineageRow>,
     name: String,
     note: String,
+    /// Index into [`GATES`] for the next baseline.
+    gate: usize,
+    history: Vec<crate::versions_history::Row>,
     a: Option<Sel>,
     b: Sel,
     selected: Option<String>,
@@ -112,6 +117,8 @@ impl Default for State {
             rows: Vec::new(),
             name: String::new(),
             note: String::new(),
+            gate: 0,
+            history: Vec::new(),
             a: None,
             b: Sel::Current,
             selected: None,
@@ -119,6 +126,7 @@ impl Default for State {
                 Ok("diagram") => View::Diagram,
                 Ok("inputs") => View::Inputs,
                 Ok("causes") => View::Causes,
+                Ok("history") => View::History,
                 _ => View::Summary,
             },
             show_auto: true,
@@ -200,6 +208,7 @@ impl State {
         self.snaps = st.list().unwrap_or_default();
         self.head = st.head();
         self.rows = st.lineage().unwrap_or_default();
+        self.history = crate::versions_history::rows(&self.snaps);
         self.key = None;
         if let Some(Sel::Snap(id)) = &self.a {
             if !self.snaps.iter().any(|s| &s.id == id) {
@@ -254,6 +263,37 @@ impl State {
         let st = Store::open(self.dir.clone().unwrap());
         let _ = st.auto_snapshot(&project_text(project, units), reason);
         self.reload();
+    }
+
+    fn save_baseline(&mut self, project: &Project, units: UnitSystem, now: f64) {
+        let Some(st) = self.store() else { return };
+        let gate = GATES[self.gate.min(GATES.len() - 1)];
+        // An unnamed baseline takes the gate's name, numbered when that is taken.
+        let mut name = self.name.trim().to_string();
+        if name.is_empty() {
+            name = gate.to_string();
+            let mut n = 2;
+            while self
+                .snaps
+                .iter()
+                .any(|s| s.name.eq_ignore_ascii_case(&name))
+            {
+                name = format!("{gate} {n}");
+                n += 1;
+            }
+        }
+        match st.baseline(&project_text(project, units), &name, gate, self.note.trim()) {
+            Ok(s) => {
+                self.name.clear();
+                self.note.clear();
+                self.say(now, format!("Baseline \"{}\" saved and locked", s.name));
+                self.reload();
+                self.a = s.parent.clone().map(Sel::Snap);
+                self.selected = Some(s.id.clone());
+                self.b = Sel::Snap(s.id);
+            }
+            Err(e) => self.say(now, format!("Could not save: {e}")),
+        }
     }
 
     fn save_current(&mut self, project: &Project, units: UnitSystem, now: f64) {
@@ -571,6 +611,16 @@ fn timeline(
             ui.label(RichText::new("Ctrl+Shift+S saves a quick one anywhere").small().weak());
             crate::help::tip(ui, "versions.overview");
         });
+        ui.horizontal_wrapped(|ui| {
+            crate::controls::segmented(ui, &mut state.gate, &GATES);
+            if ui
+                .button("Save baseline")
+                .on_hover_text("A named snapshot for a review gate. It cannot be changed or deleted.")
+                .clicked()
+            {
+                state.save_baseline(project, units, now);
+            }
+        });
         if let Some((m, t0)) = &state.flash {
             let k = (1.0 - ((now - t0) / 4.0)).clamp(0.0, 1.0) as f32;
             ui.label(RichText::new(m).small().color(p.good.gamma_multiply(0.4 + 0.6 * k)));
@@ -663,6 +713,9 @@ fn timeline(
                         let mut x = nm.right() + 6.0;
                         if s.is_auto() {
                             x = badge(&pt, x, row.top() + 8.0, "auto", p.dim, &p);
+                        }
+                        if let Some(b) = &s.baseline {
+                            x = badge(&pt, x, row.top() + 8.0, &format!("baseline {}", b.gate), p.good, &p);
                         }
                         for t in &s.tags {
                             x = badge(&pt, x, row.top() + 8.0, t, p.accent, &p);
@@ -813,6 +866,28 @@ fn detail(state: &mut State, ui: &mut egui::Ui, now: f64) -> Option<Action> {
     if !s.note.is_empty() {
         ui.label(RichText::new(&s.note).small());
     }
+    let locked = s.baseline.is_some();
+    let refuse = |state: &mut State| {
+        state.say(
+            now,
+            acd_versions::store::StoreError::Locked(s.name.clone()).to_string(),
+        )
+    };
+    if let Some(b) = &s.baseline {
+        let check = acd_versions::baseline::verify(&s, &state.snaps);
+        ui.label(
+            RichText::new(format!(
+                "Locked {} baseline · sha256 {} · {}",
+                b.gate,
+                b.sha256.chars().take(12).collect::<String>(),
+                check
+                    .as_ref()
+                    .map_or_else(|e| e.clone(), |()| "verified".into())
+            ))
+            .small()
+            .color(if check.is_ok() { p.good } else { p.bad }),
+        );
+    }
     ui.horizontal_wrapped(|ui| {
         if ui
             .button("Restore…")
@@ -826,6 +901,9 @@ fn detail(state: &mut State, ui: &mut egui::Ui, now: f64) -> Option<Action> {
             .on_hover_text("Rename, edit the note, tag")
             .clicked()
         {
+            if locked {
+                return refuse(state);
+            }
             state.edit = Some(Editing {
                 id: s.id.clone(),
                 name: s.name.clone(),
@@ -838,6 +916,9 @@ fn detail(state: &mut State, ui: &mut egui::Ui, now: f64) -> Option<Action> {
             .on_hover_text("Solve this version again and refresh its stored result")
             .clicked()
         {
+            if locked {
+                return refuse(state);
+            }
             if let Some(st) = state.store() {
                 match st.resummarize(&s.id) {
                     Ok(_) => state.say(now, "Result refreshed"),
@@ -847,6 +928,9 @@ fn detail(state: &mut State, ui: &mut egui::Ui, now: f64) -> Option<Action> {
             }
         }
         if ui.button(RichText::new("Delete…").color(p.bad)).clicked() {
+            if locked {
+                return refuse(state);
+            }
             state.confirm_delete = Some(s.id.clone());
         }
     });
@@ -1065,6 +1149,7 @@ fn comparison(
             (View::Diagram, "Diagram overlay"),
             (View::Inputs, "Inputs changed"),
             (View::Causes, "What caused it"),
+            (View::History, "Baseline history"),
         ] {
             let on = state.view == v;
             let r = ui.selectable_label(on, RichText::new(l).strong());
@@ -1077,6 +1162,15 @@ fn comparison(
         }
     });
     ui.add_space(4.0);
+    if state.view == View::History {
+        egui::ScrollArea::vertical()
+            .id_salt("vcmp_history")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                crate::versions_history::show(ui, &state.history, units, &p)
+            });
+        return None;
+    }
     let Some(l) = &state.loaded else { return None };
     if state.a.as_ref() == Some(&state.b) {
         return None;
@@ -1097,6 +1191,7 @@ fn comparison(
                 View::Summary => summary_view(ui, l, units, kf, &p),
                 View::Diagram => diagram_view(ui, l, units),
                 View::Inputs => inputs_view(ui, l, units, &mut state.filter, &p),
+                View::History => {}
                 View::Causes => causes_view(
                     ui,
                     l,
