@@ -1,0 +1,8 @@
+Compare AVIDES with the published values of the validation dossier; exits non-zero on an undocumented miss
+
+Usage: acd validate [OPTIONS]
+
+Options:
+      --json       Print the dossier as JSON (cases, per-class statistics, test files)
+      --out <OUT>  Write the output to this file instead of the terminal
+  -h, --help       Print help
