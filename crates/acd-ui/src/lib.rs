@@ -1116,6 +1116,9 @@ impl App {
     /// Browser: hand the project to the browser as a `.acdx` download.
     #[cfg(target_arch = "wasm32")]
     fn download_project(&mut self) {
+        if self.refuse_invalid_save() {
+            return;
+        }
         let mut p = self.project.clone();
         p.units = self.units;
         match toml::to_string_pretty(&p) {
@@ -1342,12 +1345,27 @@ impl App {
         }
     }
 
+    /// A project with an impossible input cannot be opened again, so it must not overwrite a file.
+    fn refuse_invalid_save(&mut self) -> bool {
+        let Some(why) = input_error(&self.project) else {
+            return false;
+        };
+        self.fail_help(
+            format!("Not saved: {why}. Correct it, then save."),
+            "errors.save",
+        );
+        true
+    }
+
     fn save(&mut self, path: PathBuf) {
         if self.policy.read_only {
             self.fail_help(
                 "Saving is turned off by the site policy (read-only).",
                 "errors.save",
             );
+            return;
+        }
+        if self.refuse_invalid_save() {
             return;
         }
         match self
@@ -4371,5 +4389,25 @@ mod palette_content_tests {
             .iter()
             .any(|(l, g, _)| *g == "Parameter" && l.to_lowercase().contains("cd0")));
         assert!(v.iter().any(|(_, g, _)| *g == "Help topic"));
+    }
+}
+
+#[cfg(test)]
+mod input_error_tests {
+    use super::*;
+
+    #[test]
+    fn a_project_that_would_not_reopen_is_reported() {
+        let mut p = Project::from_toml(include_str!("../../../examples/fighter.toml")).unwrap();
+        assert_eq!(input_error(&p), None);
+        if let acd_core::mission::Segment::Cruise { range, .. } = p
+            .mission
+            .iter_mut()
+            .find(|s| matches!(s, acd_core::mission::Segment::Cruise { .. }))
+            .unwrap()
+        {
+            range.0 = -1.0;
+        }
+        assert!(input_error(&p).unwrap().contains("range"));
     }
 }

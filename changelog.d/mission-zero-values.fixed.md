@@ -1,0 +1,1 @@
+- Requirements > Mission: typing zero or a negative number (including 0 ft for a sea-level altitude) now re-solves or says what is impossible. Before, the value was stored but the old results stayed on screen. Saving and autosave no longer write a project with an impossible input, which could not be opened again.

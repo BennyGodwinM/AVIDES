@@ -33,7 +33,8 @@ fn value(ui: &mut egui::Ui, sys: UnitSystem, unit: U, si: &mut f64) -> bool {
         dv = dv.suffix(format!(" {label}"));
     }
     let r = ui.add(dv);
-    r.changed() && *si > 0.0
+    // Every change counts, zero and negative too (sea level is 0 ft): the solve says what is impossible.
+    r.changed()
 }
 
 /// "needed" with "Use as is" on a required input, or "typical" on a class starting value.
