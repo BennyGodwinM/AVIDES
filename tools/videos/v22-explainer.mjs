@@ -7,7 +7,7 @@ export default { name: "v-22-explainer", size: [1920, 1080], url: process.env.AV
   { title: "Sizing a V-22 Osprey class tiltrotor in AVIDES", sub: "Why hover, not cruise, sets the installed power", ...PIC.v22, say: N["1"] },
   { cap: "Start screen", ring: null, act: async (p, h) => { await h.wait(300); await h.click(1368, 41); await h.wait(3000); }, say: N["2"] },
   { cap: "Configure: Vertical lift", ring: [370, 92, 110, 32], act: go("Vertical lift"), say: N["3"] },
-  { cap: "Presets: V-22 Osprey, imperial units", ring: [280, 140, 640, 34], act: async (p, h) => { await h.click(710, 156); await h.wait(2500); await h.click(903, 156); await h.wait(1500); }, say: N["4"] },
+  { cap: "Presets: V-22 Osprey, imperial units", ring: [280, 140, 640, 34], act: async (p, h) => { await h.click(710, 156); await h.wait(2500); await scroll(-1500)(p, h); await h.click(903, 156); await h.wait(1500); await scroll(-1500)(p, h); }, say: N["4"] },
   { title: "Theory: momentum theory", sub: "The rotor as an actuator disk", tex: ["P=\\frac{T}{FM}\\sqrt{\\frac{T}{2\\,\\rho\\,A}}", "\\frac{P}{W}=\\frac{1}{FM}\\sqrt{\\frac{DL}{2\\,\\rho}}"], say: N["5"] },
   { title: "Theory: hot and high", sub: "3,000 ft, ISA + 24 K (about 92 °F)", tex: ["\\frac{\\rho}{\\rho_0}\\approx 0.84\\qquad \\mathrm{lapse}=\\left(\\frac{\\rho}{\\rho_0}\\right)^{0.8}\\approx 0.87\\qquad \\eta_{tr}=0.95"], say: N["6"] },
   { cap: "Power per weight by flight case", ring: [296, 320, 1604, 300], act: async (p, h) => { await h.move(1500, 300); await h.wait(600); }, say: N["7"] },

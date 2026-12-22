@@ -47,7 +47,7 @@ impl Stage {
             Stage::Configure => "Layout, outer mold line, rotors and propellers",
             Stage::Analyze => "Loads, performance, energy, propulsion and external tools",
             Stage::Deliver => "Reports and saved versions",
-            Stage::Learn => "Tutorials and the textbook method guides",
+            Stage::Learn => "Tutorials, method guides and the validation dossier",
         }
     }
 
@@ -74,7 +74,7 @@ impl Stage {
                 Tab::Tools,
             ],
             Stage::Deliver => &[Tab::Report, Tab::Versions],
-            Stage::Learn => &[Tab::Learn],
+            Stage::Learn => &[Tab::Learn, Tab::Validation],
         }
     }
 

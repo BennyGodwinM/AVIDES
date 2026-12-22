@@ -239,12 +239,22 @@ fn benchmark_results() -> Result<Vec<CaseResult>, String> {
     let mut out = Vec::new();
     for case in benchmark::CASES {
         let r = benchmark::run(case)?;
+        // A figure whose source reads "same, ..." refers to the one above it; write that out so
+        // each case stands on its own when filtered or exported.
+        let mut previous = "";
         for row in r.rows {
+            let source = match row.source.strip_prefix("same") {
+                Some(rest) if !previous.is_empty() => format!("{previous}{rest}"),
+                _ => {
+                    previous = row.source;
+                    row.source.to_string()
+                }
+            };
             let q = row.quantity.label().to_lowercase().replace(' ', "_");
             out.push(CaseResult {
                 id: format!("benchmark_{}_{q}", case.id),
                 class: benchmark_class(case.id).to_string(),
-                title: format!("{}: redesigned from its requirements", case.name),
+                title: format!("{}, redesigned {}", row.quantity.label(), case.name),
                 quantity: row.quantity.label().to_string(),
                 unit: row.quantity.unit().to_string(),
                 published: row.published,
@@ -252,7 +262,7 @@ fn benchmark_results() -> Result<Vec<CaseResult>, String> {
                 error_percent: row.error * 100.0,
                 tolerance_percent: row.tolerance * 100.0,
                 tolerance_origin: "conceptual-design budget of the benchmark suite".to_string(),
-                source: row.source.to_string(),
+                source,
                 locator: format!("benchmarks/{}.toml", case.id),
                 status: match row.status {
                     benchmark::Status::Book | benchmark::Status::Web => Verification::Verified,
