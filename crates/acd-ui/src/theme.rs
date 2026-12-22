@@ -1200,3 +1200,87 @@ fn tick_text(v: f64) -> String {
     let t = format!("{v:.6}");
     t.trim_end_matches('0').trim_end_matches('.').to_string()
 }
+
+/// Cut a closed outline that is single-valued at its top and bottom in x (a band or a flight
+/// envelope) into vertical trapezoids. `egui` fills polygons as if they were convex, which paints
+/// outside a concave outline.
+pub fn trapezoids(outline: &[[f64; 2]]) -> Vec<Vec<[f64; 2]>> {
+    let mut xs: Vec<f64> = outline.iter().map(|p| p[0]).collect();
+    xs.sort_by(f64::total_cmp);
+    xs.dedup();
+    let edges = || outline.iter().zip(outline.iter().cycle().skip(1));
+    xs.windows(2)
+        .filter_map(|w| {
+            let (a, b) = (w[0], w[1]);
+            let (mut top, mut bot): (Option<[f64; 2]>, Option<[f64; 2]>) = (None, None);
+            let height = |e: [f64; 2]| e[0] + e[1];
+            for (p, q) in edges() {
+                if p[0].min(q[0]) > a || p[0].max(q[0]) < b {
+                    continue;
+                }
+                let at = |x: f64| p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0]);
+                let e = [at(a), at(b)];
+                if top.is_none_or(|t| height(e) > height(t)) {
+                    top = Some(e);
+                }
+                if bot.is_none_or(|t| height(e) < height(t)) {
+                    bot = Some(e);
+                }
+            }
+            let (t, l) = (top?, bot?);
+            Some(vec![[a, t[0]], [b, t[1]], [b, l[1]], [a, l[0]]])
+        })
+        .collect()
+}
+
+/// Fill and outline a concave band or envelope; see [`trapezoids`].
+pub fn concave_polygon(
+    pu: &mut egui_plot::PlotUi,
+    name: impl Into<String>,
+    outline: Vec<[f64; 2]>,
+    fill: Color32,
+    stroke: egui::Stroke,
+) {
+    let name = name.into();
+    for t in trapezoids(&outline) {
+        pu.polygon(
+            egui_plot::Polygon::new(name.clone(), egui_plot::PlotPoints::from(t))
+                .fill_color(fill)
+                .stroke(egui::Stroke::NONE),
+        );
+    }
+    if stroke.width > 0.0 {
+        let mut closed = outline;
+        closed.extend(closed.first().copied());
+        pu.line(
+            egui_plot::Line::new(name, egui_plot::PlotPoints::from(closed))
+                .color(stroke.color)
+                .width(stroke.width),
+        );
+    }
+}
+
+#[cfg(test)]
+mod trapezoid_tests {
+    use super::trapezoids;
+
+    #[test]
+    fn a_concave_outline_is_not_filled_outside_itself() {
+        // A V-n like shape: the upper side follows n = (v / 10)^2 up to a flat top.
+        let outline = [
+            [0.0, 0.0],
+            [5.0, 0.25],
+            [10.0, 1.0],
+            [20.0, 1.0],
+            [20.0, 0.0],
+        ];
+        let t = trapezoids(&outline);
+        assert_eq!(t.len(), 3);
+        // Area under the two sloped pieces and the flat one, not the chord from the origin.
+        let area: f64 = t
+            .iter()
+            .map(|q| (q[1][0] - q[0][0]) * 0.5 * (q[0][1] - q[3][1] + q[1][1] - q[2][1]))
+            .sum();
+        assert!((area - (0.625 + 3.125 + 10.0)).abs() < 1e-9, "{area}");
+    }
+}

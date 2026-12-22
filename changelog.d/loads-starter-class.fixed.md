@@ -1,0 +1,1 @@
+- "Load example structural loads values" now picks the load category from the aircraft class. A fighter or jet trainer got transport limits (+3.5 g) instead of fighter limits (+7.5 g).

@@ -7,7 +7,7 @@ use acd_core::units::{Dim, UnitSystem};
 use acd_fleet::check::{check_design, default_peers, DesignMetrics, MetricCheck, Verdict};
 use acd_fleet::{Aircraft, Class, Database, Filter, Fit, Metric, Propulsion};
 use eframe::egui::{self, Color32, RichText};
-use egui_plot::{Line, MarkerShape, PlotPoint, PlotPoints, Points, Polygon};
+use egui_plot::{Line, MarkerShape, PlotPoint, PlotPoints, Points};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Col {
@@ -611,13 +611,12 @@ fn plot_card(
                             let mut poly: Vec<[f64; 2]> =
                                 xs.iter().map(|x| conv(*x, f.band_with(*x, t).0)).collect();
                             poly.extend(xs.iter().rev().map(|x| conv(*x, f.band_with(*x, t).1)));
-                            pu.polygon(
-                                Polygon::new(format!("95% band, {fname}"), PlotPoints::from(poly))
-                                    .fill_color(fcol.gamma_multiply(0.12))
-                                    .stroke(egui::Stroke::new(
-                                        0.8_f32,
-                                        fcol.gamma_multiply(0.45),
-                                    )),
+                            crate::theme::concave_polygon(
+                                pu,
+                                format!("95% band, {fname}"),
+                                poly,
+                                fcol.gamma_multiply(0.12),
+                                egui::Stroke::new(0.8_f32, fcol.gamma_multiply(0.45)),
                             );
                         }
                         let line: Vec<[f64; 2]> =
