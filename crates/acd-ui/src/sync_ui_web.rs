@@ -52,6 +52,11 @@ pub struct State {
     busy_label: String,
 }
 
+/// The sync server this browser would contact (shown on Settings > Network).
+pub fn server_url() -> String {
+    local_get(K_SERVER).unwrap_or_else(|| core::DEFAULT_SERVER_URL.into())
+}
+
 impl Default for State {
     fn default() -> Self {
         State {
@@ -84,6 +89,9 @@ impl State {
 
 /// One HTTP call with `fetch`: (status, body). Status 0 means the request never got an answer.
 async fn http(method: &str, url: &str, token: Option<&str>, body: Option<String>) -> (u16, String) {
+    if acd_core::net::offline() {
+        return (0, acd_core::net::OFFLINE_MESSAGE.into());
+    }
     let Some(window) = web_sys::window() else {
         return (0, String::new());
     };

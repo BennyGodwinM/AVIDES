@@ -16,11 +16,12 @@ pub enum Page {
     Files,
     Updates,
     Sync,
+    Network,
     Shortcuts,
 }
 
 impl Page {
-    pub const ALL: [(Page, &'static str); 8] = [
+    pub const ALL: [(Page, &'static str); 9] = [
         (Page::General, "General"),
         (Page::Appearance, "Appearance"),
         (Page::Accessibility, "Accessibility"),
@@ -28,6 +29,7 @@ impl Page {
         (Page::Files, "Files and autosave"),
         (Page::Updates, "Updates"),
         (Page::Sync, "Cloud sync"),
+        (Page::Network, "Network"),
         (Page::Shortcuts, "Keyboard shortcuts"),
     ];
 }
@@ -61,6 +63,44 @@ impl State {
         self.open = true;
         self.page = page;
     }
+}
+
+/// Every server the app can contact, from the same constants the requests use.
+fn hosts() -> Vec<(String, &'static str)> {
+    let host = |url: &str| {
+        url.split("://")
+            .nth(1)
+            .and_then(|r| r.split('/').next())
+            .unwrap_or(url)
+            .to_string()
+    };
+    let sync = crate::sync_ui::server_url();
+    let updates = if cfg!(target_arch = "wasm32") {
+        (
+            "this page's own server".to_string(),
+            "New-version check (Settings > Updates).",
+        )
+    } else {
+        (
+            "api.github.com, github.com".to_string(),
+            "Update check and download (Settings > Updates).",
+        )
+    };
+    // A company gateway replaces the public address for Ask Claude (desktop only).
+    let gateway = crate::assistant_store::load_prefs().base_url;
+    let claude = if gateway.trim().is_empty() || cfg!(target_arch = "wasm32") {
+        acd_assistant::wire::API_URL.to_string()
+    } else {
+        gateway
+    };
+    vec![
+        updates,
+        (host(&sync), "Cloud sync, only after you set it up."),
+        (
+            host(&claude),
+            "Ask Claude, only when you send a message with your own key.",
+        ),
+    ]
 }
 
 /// Shortcut table shown in Settings (and kept in step with `App::shortcuts`).
@@ -289,6 +329,9 @@ impl App {
             }
             Page::Updates => {
                 ui.heading("Updates");
+                if p.offline {
+                    ui.label("No checks while Work offline (Settings > Network) is on.");
+                }
                 let mut on = self.updater.auto_check();
                 if ui
                     .checkbox(&mut on, "Check for updates automatically")
@@ -303,6 +346,38 @@ impl App {
                     "Nothing is installed until you accept. Only stable releases are offered."
                 };
                 ui.label(RichText::new(note).weak());
+            }
+            Page::Network => {
+                ui.heading("Network");
+                ui.checkbox(&mut p.offline, "Work offline: contact no server");
+                ui.label(
+                    RichText::new(if p.offline {
+                        "On. Update checks, cloud sync and Ask Claude are all blocked."
+                    } else {
+                        "Off. AVIDES contacts only the addresses below, and there is no telemetry."
+                    })
+                    .weak(),
+                );
+                ui.add_space(8.0);
+                egui::Grid::new("net-hosts")
+                    .num_columns(2)
+                    .spacing([16.0, 8.0])
+                    .striped(true)
+                    .show(ui, |ui| {
+                        for (host, when) in hosts() {
+                            ui.monospace(host);
+                            ui.label(when);
+                            ui.end_row();
+                        }
+                    });
+                ui.add_space(8.0);
+                ui.label(
+                    RichText::new(
+                        "Links you click open in your own browser. External analysis tools are \
+                         separate programs and are not covered by this switch.",
+                    )
+                    .weak(),
+                );
             }
             Page::Sync => {
                 ui.heading("Cloud sync");

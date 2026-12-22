@@ -21,6 +21,9 @@ http://127.0.0.1:8787      example server address in the sync dialog
 # Local server address in the in-app help text
 http://localhost:8080/
 
+# Ask Claude: contacted only when the user sends a message with their own key
+https://api.anthropic.com/v1/messages
+
 # Comments and messages inside third-party code
 https://developer.mozilla.org/en-US/docs/
 https://github.com/emilk/egui

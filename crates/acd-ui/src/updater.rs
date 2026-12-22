@@ -139,7 +139,8 @@ impl Updater {
         // (Linux has no installer, so it only checks when the test feed is set.)
         let can_update = cfg!(any(windows, target_os = "macos"))
             || std::env::var_os("ACD_UPDATE_FEED").is_some();
-        if skip || !settings.check_on_startup || !can_update {
+        // Reading the preferences also sets the offline switch before anything could be asked.
+        if skip || !settings.check_on_startup || !can_update || crate::prefs::get().offline {
             u.dismissed = true;
             return u;
         }
