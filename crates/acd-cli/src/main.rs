@@ -1717,12 +1717,23 @@ fn run(cli: Cli) -> Result<(), String> {
             let out_dir = out.clone();
             if let Some(dir) = out.filter(|_| format.is_none()) {
                 fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+                let input = acd_report::ReportInput::new(&p, &s, u);
+                let mark = acd_report::stamp::Stamp::of(&input);
                 let w = |name: &str, text: String| {
+                    let text = if name.ends_with(".csv") {
+                        mark.csv(&text)
+                    } else {
+                        text
+                    };
                     fs::write(dir.join(name), text).map_err(|e| e.to_string())
                 };
                 w(
                     "report.html",
-                    acd_core::report::html_with(&p, &s, u, design_space),
+                    mark.html(&acd_core::report::html_with(&p, &s, u, design_space)),
+                )?;
+                w(
+                    "run_info.json",
+                    acd_report::stamp::sidecar(&input).map_err(|e| e.to_string())?,
                 )?;
                 w(
                     "solution.json",

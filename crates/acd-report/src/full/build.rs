@@ -465,6 +465,7 @@ pub fn build(r: &ReportInput) -> Report {
         res: p.resolve(),
     };
     let mut rep = Report {
+        stamp: crate::stamp::Stamp::of(r),
         title: format!("{}: Conceptual Design Report", p.name),
         subtitle: "Constraint analysis, sizing, performance and trade study".into(),
         ..Default::default()

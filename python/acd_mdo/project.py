@@ -139,7 +139,8 @@ def _fill(where: str, raw: dict, spec: dict, dims: dict) -> dict:
 # `component_weights` and `stability` are Rust-side report-only sections; it never affects sizing, so it is accepted and ignored.
 # `component_weights`, `stability`, `balance`, `solar`, `powertrain`, `landing_gear`, `ir_signature`, `decision`, `survivability`, `stores` and `store_options` are Rust-side report-only sections; they never affect sizing, so they are accepted and ignored.
 TOP_LEVEL = {
-    "schema_version",  # file format version; no effect on sizing
+    "schema_version",
+    "marking",  # file format version; no effect on sizing
     "name",
     "units",
     "objective",
@@ -1131,7 +1132,12 @@ def stability_inputs(raw, oml=None) -> dict:
     tt = "twin_fin" if tt == "h_tail" else tt
     out["tail_type"] = tt if tt in ("conventional", "t_tail", "v_tail", "cruciform", "twin_fin") else "conventional"
     ok = (
-        out["aspect_ratio"] > 1.0
+        1.0 < out["aspect_ratio"] <= 100.0
+        and abs(_num("stability", "sweep_quarter_deg", raw.get("sweep_quarter_deg", 0.0), None)) < 80.0
+        and abs(out["tail_sweep_quarter_deg"]) < 80.0
+        and abs(_num("stability", "dihedral_deg", raw.get("dihedral_deg", 0.0), None)) < 45.0
+        and -1.0 <= out["cg_mac"] <= 2.0
+        and -1.0 <= out["wing_ac_mac"] <= 2.0
         and 0.0 < out["taper"] <= 1.5
         and out["htail_aspect_ratio"] > 0.5
         and 0.0 < out["tail_efficiency"] <= 1.2
@@ -1143,7 +1149,9 @@ def stability_inputs(raw, oml=None) -> dict:
         and out["fuselage_diameter_m"] >= 0.0
     )
     if not ok:
-        raise ProjectError("[stability] has a value out of range (aspect ratios, taper, efficiency, arm fraction, Mach, control surface ratios)")
+        raise ProjectError(
+            "[stability] has a value out of range (aspect ratios, taper, sweep, dihedral, CG, efficiency, arm fraction, Mach, control surface ratios)"
+        )
     return out
 
 

@@ -57,6 +57,14 @@ Flight loads, structures, subsystems, installation, environment and aeroelastics
 The **Reports** tab writes the formats you tick (PDF summary, PDF full buildup, Excel workbook, HTML, JSON, CSV) into the output folder you choose.
 The file names are the same as for `acd run --format`; see [Reports](../workflow/reports.md).
 
+## Run ID and marking on exports
+
+Every export names the run that made it: `Run <id> | AVIDES <version>`, where the id is the first 12 hex digits of a
+SHA-256 over the input hash, the version and the method. It is printed on every PDF page, at the foot of the HTML and
+LaTeX reports and in the footer of every Excel sheet. `acd run` and the Report tab also write `run_info.json` beside the
+files, with the run ID, the manifest below, the project's `[marking]` and any range warnings; this is how JSON and CSV
+outputs carry it. The same input, version and method give the same ID. See [`[marking]`](project-file.md) for the banner.
+
 ## Run manifest
 
 Each full solve carries a `run_info` block: tool name and version, the project file `schema_version`, a SHA-256 of the project as AVIDES saves it (comments and layout of the original file do not count, any changed field does), the constraint method and the unit system. The HTML report prints it under the header so a result can be tied to the exact input and build. Live solves (sliders, sweeps) skip it for speed.
