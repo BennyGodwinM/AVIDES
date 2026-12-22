@@ -257,6 +257,8 @@ fn goto_tab(g: tab_learn::Goto) -> Tab {
         Goto::Report => Tab::Report,
         Goto::Layout => Tab::Layout,
         Goto::Vtol => Tab::Vtol,
+        Goto::Mission => Tab::Brief,
+        Goto::Compare => Tab::Compare,
     }
 }
 
@@ -1890,6 +1892,29 @@ impl App {
             }
             Action::Begin(start, title, first) => {
                 let ok = match start {
+                    tab_learn::Start::Blank => {
+                        match library::instantiate(
+                            library::AircraftClass::Light,
+                            &Params::default(),
+                        ) {
+                            Ok(mut p) => {
+                                p.name = "Four-seat light aircraft".into();
+                                p.units = if prefs::get().default_si {
+                                    UnitSystem::Si
+                                } else {
+                                    UnitSystem::Imperial
+                                };
+                                p.draft = Some(acd_core::draft::Draft::from_class(
+                                    library::AircraftClass::Light,
+                                    &p,
+                                ));
+                                self.path_text.clear();
+                                self.set_project(p, format!("Tutorial project: {title}"));
+                                Ok(())
+                            }
+                            Err(e) => Err(e.to_string()),
+                        }
+                    }
                     tab_learn::Start::Sizing(text) => match Project::from_toml(text) {
                         Ok(p) => {
                             self.path_text.clear();
@@ -2742,7 +2767,8 @@ impl App {
     /// The step's instruction and its one Next button, grey until the step is done.
     fn next_bar(&mut self, ctx: &egui::Context, now: f64) {
         use stages::Stage;
-        if !prefs::get().next_bar || self.start.open {
+        // A vertical-lift project is sized on its own screen, so the step instructions do not apply.
+        if !prefs::get().next_bar || self.start.open || self.tab == Tab::Vtol {
             return;
         }
         let here = Stage::of(self.tab);
@@ -3469,20 +3495,6 @@ impl eframe::App for App {
             help::set_tour(&mut self.help, Some(t));
         }
         help::show_guide(ctx, &mut self.help);
-        let here = match self.tab {
-            Tab::Overview => Some(tab_learn::Goto::Overview),
-            Tab::Editor => Some(tab_learn::Goto::Editor),
-            Tab::Requirements => Some(tab_learn::Goto::Requirements),
-            Tab::Diagram => Some(tab_learn::Goto::Diagram),
-            Tab::Optimizer => Some(tab_learn::Goto::Optimizer),
-            Tab::Report => Some(tab_learn::Goto::Report),
-            Tab::Layout => Some(tab_learn::Goto::Layout),
-            Tab::Vtol => Some(tab_learn::Goto::Vtol),
-            _ => None,
-        };
-        if let Some(a) = tab_learn::show_tutorial(ctx, &mut self.learn, here) {
-            self.learn_action(a, now);
-        }
         policy::banner(ctx, &self.policy, true);
         policy::banner(ctx, &self.policy, false);
         self.top_bar(ctx);
@@ -3493,8 +3505,33 @@ impl eframe::App for App {
         self.busy_line(ctx, strip, busy);
         self.status_bar(ctx, busy);
         self.next_bar(ctx, now);
+        let at = stages::Stage::of(self.tab);
+        let done: Vec<bool> = stages::Stage::ALL
+            .into_iter()
+            .map(|st| self.step_done(st))
+            .collect();
+        if self.learn.follow(|st| done[st.index()], at) {
+            self.say("Tutorial finished. All six steps are done.");
+        }
+        let here = match self.tab {
+            Tab::Overview => Some(tab_learn::Goto::Overview),
+            Tab::Editor => Some(tab_learn::Goto::Editor),
+            Tab::Requirements => Some(tab_learn::Goto::Requirements),
+            Tab::Diagram => Some(tab_learn::Goto::Diagram),
+            Tab::Optimizer => Some(tab_learn::Goto::Optimizer),
+            Tab::Report => Some(tab_learn::Goto::Report),
+            Tab::Layout => Some(tab_learn::Goto::Layout),
+            Tab::Vtol => Some(tab_learn::Goto::Vtol),
+            Tab::Brief => Some(tab_learn::Goto::Mission),
+            Tab::Compare => Some(tab_learn::Goto::Compare),
+            _ => None,
+        };
+        if let Some(a) = tab_learn::show_tutorial(ctx, &mut self.learn, here) {
+            self.learn_action(a, now);
+        }
         self.sidebar(ctx);
         if self.inspector_open
+            && self.learn.active.is_none()
             && self.sidebar_open
             && self.tab.uses_sidebar()
             && !touch::compact(ctx)

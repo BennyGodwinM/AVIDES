@@ -2149,6 +2149,39 @@ pub const TOPICS: &[Topic] = &[
         ..E
     },
     Topic {
+        key: "constraint.compliance",
+        title: "Reading the compliance matrix",
+        summary: "Every requirement at the solved design point: what it asks, what the design gives, the margin and a status.",
+        effect: "Open Requirement sets and its Compliance view. A row marked Sizing (active) pins the design point; a row marked FAIL is not met. Filter with the chips, tick Tightest margin first to sort, and click a requirement to jump to its number in the Editor.",
+        pitfalls: "",
+        source: "docs/requirements-library.md.",
+        related: &["guide.workflow"],
+        doc: "requirements-library.md",
+        ..E
+    },
+    Topic {
+        key: "overview.explain",
+        title: "Explain this design",
+        summary: "What each requirement costs in weight, and what would move the design point.",
+        effect: "On the Diagram tab open Explain this design. Each card shows ACTIVE or the slack, and the weight cost of one percent tighter, found by re-sizing the design. Below them are the limit that pins wing loading and the changes that would save the most weight.",
+        pitfalls: "",
+        source: "docs/workflow/assistant.md.",
+        related: &["guide.workflow"],
+        doc: "workflow/assistant.md",
+        ..E
+    },
+    Topic {
+        key: "method.compare",
+        title: "Comparing textbook methods",
+        summary: "Draw several textbooks on one diagram to see where they disagree.",
+        effect: "With Advanced on, pick the main method in the sidebar and tick others under Overlay methods on the diagram. A wide gap on one requirement is where the books model it differently. Switch the main method and read the Overview to see the design point under each.",
+        pitfalls: "",
+        source: "docs/theory/methods.md.",
+        related: &["guide.workflow"],
+        doc: "theory/methods.md",
+        ..E
+    },
+    Topic {
         key: "compare.overview",
         title: "Comparing configurations",
         summary: "Every arrangement, wing position, tail, engine mount or lift system, sized on your own requirements, with cited pros and cons.",
