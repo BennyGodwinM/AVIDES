@@ -638,6 +638,11 @@ title = "Torenbeek 2013 Ch. 9: internal relations"
 in_dossier = false
 
 [[suite]]
+file = "transport_buildup"
+title = "Torenbeek transport weight buildup against 54 airliners"
+in_dossier = false
+
+[[suite]]
 file = "velis_electro"
 title = "Pipistrel Velis Electro endurance"
 in_dossier = false

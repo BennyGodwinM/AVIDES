@@ -329,6 +329,11 @@ impl State {
 /// Narrated 4K walkthroughs, hosted on the user guide site (docs/tutorials/videos.md).
 const VIDEOS: &[(&str, &str, &str)] = &[
     (
+        "Your first design",
+        "The main tutorial in five minutes, from blank project to saved report.",
+        "first-design",
+    ),
+    (
         "Cessna 172 walkthrough",
         "Start screen to a sized piston single, checked against the real aircraft.",
         "cessna-172",

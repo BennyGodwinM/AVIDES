@@ -1,7 +1,9 @@
 # Video tutorials
 
 Narrated explainers of the web app (published at 1080p in `docs/_static/videos/`, page `docs/tutorials/videos.md`):
-Cessna 172, F-16, Bixler 2 and V-22. Each one walks the six stages and stops at each screen for the theory behind it.
+the main tutorial (`first-design.mjs`) and four case studies (Cessna 172, F-16, Bixler 2, V-22) that stop at each screen
+for the theory behind it. Record the main one with `node record.mjs first-design.mjs <outdir>` and then
+`./finish.sh <outdir> first-design`.
 
 How it works: `record.mjs` opens the web app in headless Chromium at 1920x1080 CSS px with a device scale factor of 2,
 grabs frames through the DevTools protocol (a real 3840x2160), and runs the steps of a script (`<name>-explainer.mjs`).

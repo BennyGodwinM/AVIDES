@@ -974,6 +974,64 @@ def empty_fraction(model: dict, w0, p: dict | None = None):
     return f, f * (1.0 / model["b"] - 1.0) / w0
 
 
+def transport_parts(g: dict, w0, ws, loading, payload) -> dict:
+    """Torenbeek jet transport buildup groups in kg, mirroring ``TransportGeometry::parts`` (complex-step safe)."""
+    length, d = g["fuselage_length_m"], g["fuselage_diameter_m"]
+    items = g["operator_items_n_per_seat"]
+    if items is None:
+        items = 350.0 if d < 4.5 else 500.0
+    n_ult = 3.75
+    w_mto = w0 * G0
+    s_w = w_mto / ws
+    b_w = np.sqrt(g["aspect_ratio"] * s_w)
+    eta = 0.36 * np.sqrt(1.0 + g["taper"])
+    cos_sweep = np.cos(g["sweep_deg"] * (np.pi / 180.0))
+    # Eq. 8.1: k sqrt(W_MZF) + secondary structure.
+    k = 0.0013 * n_ult * np.sqrt(w_mto) * (eta * b_w / 100.0) * (b_w * b_w / s_w) / (g["thickness_ratio"] * cos_sweep**2)
+    secondary = 210.0 * s_w
+    fuselage = 60.0 * d**2 * (length + 1.5) + 160.0 * np.sqrt(n_ult) * d * length  # Eq. 8.3
+    gear = 0.039 * (1.0 + length / 1100.0) * w_mto  # Eq. 8.7
+    power_plant = 0.25 * (loading * w_mto) + g["engines"] * 8000.0  # Eq. 8.8
+    systems = 270.0 * length * d + 150.0 * length  # Eq. 8.9
+    furnishings = 12.0 * length * d * (3.0 * d + 0.5 * g["decks"] + 1.0) + 3500.0  # Eq. 8.10
+    rest = systems + furnishings + g["seats"] * items
+    r_h, r_v = 0.10, 0.07  # Eq. 8.5
+    fixed = (1.0 + r_h) * secondary + (1.0 + r_v) * fuselage + gear + power_plant + rest
+    b = (1.0 + r_h) * k
+    root = 0.5 * (b + np.sqrt(b * b + 4.0 * (fixed + payload * G0)))
+    wing = k * root + secondary
+    return {
+        "wing": wing / G0,
+        "other_structure": (r_h * wing + (1.0 + r_v) * fuselage + gear) / G0,
+        "power_plant": power_plant / G0,
+        "systems_and_equipment": rest / G0,
+    }
+
+
+def _bracketed_root(short, lo):
+    """Smallest ``w`` with ``short(w) = 0``, scanning up from ``lo`` (regula falsi, Illinois); None if none."""
+    f_lo = short(lo)
+    while lo < 1.0e7:
+        hi = lo * 1.3
+        f_hi = short(hi)
+        if f_hi >= 0.0:
+            break
+        lo, f_lo = hi, f_hi
+    else:
+        return None
+    x = hi
+    for _ in range(60):
+        x = (lo * f_hi - hi * f_lo) / (f_hi - f_lo)
+        fx = short(x)
+        if abs(fx) < 1e-12 or hi - lo < 1e-9 * hi:
+            break
+        if fx < 0.0:
+            lo, f_lo, f_hi = x, fx, 0.5 * f_hi
+        else:
+            hi, f_hi, f_lo = x, fx, 0.5 * f_lo
+    return x
+
+
 def size(p: dict, ws, loading, fuel_frac=None) -> dict:
     """Weight closure, mirroring ``acd_core::sizing::size_with`` (``ok`` False where it returns None).
 
@@ -1027,9 +1085,24 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
 
             return st.delta_mass(sz, w, ws_, cl_, pw, sf)
 
+        transport = model["kind"] == "torenbeek_transport"
+
+        def built(w, g, ws_, loading_, payload_):
+            """(We/W0, wing kg, power plant kg) of the buildup with the component technology factors."""
+            part = transport_parts(g, w, ws_, loading_, payload_)
+            wing = part["wing"] * wing_mass_factor(p) * tech["structure_factor"]
+            engine = part["power_plant"] * tech["propulsion_factor"]
+            empty = wing + engine + part["other_structure"] * tech["structure_factor"] + part["systems_and_equipment"] * tech["systems_factor"]
+            return empty / w, wing, engine
+
         def stat(w):
             if simple:
                 return 0.0 * w, 0.0 * w
+            if transport:
+                h = 1e-6 * abs(_re(w))
+                f = built(w, model, ws, loading, payload)[0]
+                df = (built(w + h, model, ws, loading, payload)[0] - built(w - h, model, ws, loading, payload)[0]) / (2.0 * h)
+                return f * ewf, df * ewf
             f, df = empty_fraction(model, w, p)
             return f * ewf, df * ewf
 
@@ -1046,8 +1119,13 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
         ewf_r = _re(ewf)
         ws_r, cl_r, pw_r, gm_r = _re(ws), None if sz is None else _re(cl_max), _re(plain_wing), _re(gm)
 
+        load_r = _re(loading)
+
         def frac_r(w):
-            f = 0.0 if simple else empty_fraction(model_r, w, p)[0] * ewf_r
+            if transport:
+                f = built(w, model_r, ws_r, load_r, pay_r)[0].real * ewf_r
+            else:
+                f = 0.0 if simple else empty_fraction(model_r, w, p)[0] * ewf_r
             if sz is not None:
                 f = f + gm_r * st_delta(w, ws_r, cl_r, pw_r, tech["structure_factor"])[2] / w
             return f
@@ -1055,6 +1133,10 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
         if not b_r > DENOM_MIN:
             ok = False
             w = pay_r / max(b_r, 1e-3)
+        elif transport:
+            root = _bracketed_root(lambda x: b_r - frac_r(x) - pay_r / x, pay_r / b_r)
+            ok = root is not None
+            w = pay_r / b_r if root is None else root
         else:
             w = pay_r / b_r
             for i in range(200):
@@ -1096,6 +1178,10 @@ def size(p: dict, ws, loading, fuel_frac=None) -> dict:
             fixed_frac, _ = frac(w0)
             denom = base - fixed_frac
             fixed_frac = fixed_frac / gm
+            if transport:  # report the buildup's wing and power plant; the rest is "other empty"
+                _, wing_kg, engine_kg = built(w0, model, ws, loading, payload)
+                wing_frac, engine_frac = wing_kg / w0, engine_kg / w0
+                fixed_frac = fixed_frac - wing_frac - engine_frac
         else:
             f, _ = frac(w0)
             denom = base - f

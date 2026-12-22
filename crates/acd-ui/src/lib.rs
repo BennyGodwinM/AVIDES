@@ -103,7 +103,9 @@ use acd_core::library::{self, Params};
 use acd_core::methods::Method;
 use acd_core::sizing::Objective;
 use acd_core::units::{Dim, UnitSystem};
-use acd_core::weights::{Adjust, FittedClass, RaymerClass, RoskamClass, WeightModel};
+use acd_core::weights::{
+    Adjust, FittedClass, RaymerClass, RoskamClass, TransportGeometry, WeightModel,
+};
 use acd_core::{Project, Solution};
 use eframe::egui::{
     self, vec2, Align, Color32, CornerRadius, Id, Pos2, Rect, RichText, Sense, Stroke, UiBuilder,
@@ -354,6 +356,7 @@ enum Family {
     Raymer,
     Roskam,
     Fitted,
+    Transport,
 }
 
 fn family(w: &WeightModel) -> Family {
@@ -361,6 +364,7 @@ fn family(w: &WeightModel) -> Family {
         WeightModel::Simple => Family::Simple,
         WeightModel::Raymer { .. } | WeightModel::RaymerCustom { .. } => Family::Raymer,
         WeightModel::Fitted { .. } => Family::Fitted,
+        WeightModel::TorenbeekTransport(_) => Family::Transport,
         _ => Family::Roskam,
     }
 }
@@ -1682,6 +1686,11 @@ impl App {
                                 Family::Fitted,
                                 "Fitted to aircraft data",
                             );
+                            ui.selectable_value(
+                                &mut new_fam,
+                                Family::Transport,
+                                "Jet transport buildup",
+                            );
                         });
                 }
                 if new_fam != fam {
@@ -1697,6 +1706,9 @@ impl App {
                             class: RoskamClass::all()[0],
                             adjust: Adjust::default(),
                         },
+                        Family::Transport => {
+                            WeightModel::TorenbeekTransport(TransportGeometry::default())
+                        }
                         Family::Fitted => WeightModel::Fitted {
                             class: FittedClass::all()[0],
                             adjust: Adjust::default(),

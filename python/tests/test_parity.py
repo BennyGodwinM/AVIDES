@@ -39,7 +39,7 @@ def test_fixtures_cover_every_example_method_layout_and_weight_model():
     assert {p["method"] for p in projects} == {"mattingly", "torenbeek", "loftin", "raymer", "nicolai", "roskam"}
     assert {p["layout"]["lift_system"] for p in projects} == {"none", "stol", "lift_plus_cruise", "tiltrotor", "vectored_thrust"}
     assert {p["layout"]["kind"] for p in projects} >= {"conventional", "canard", "tandem_wing", "flying_wing", "blended_wing_body", "twin_boom"}
-    assert {p["weight_model"]["kind"] for p in projects} == {"simple", "raymer", "roskam"}
+    assert {p["weight_model"]["kind"] for p in projects} == {"simple", "raymer", "roskam", "torenbeek_transport"}
 
 
 @pytest.mark.parametrize("path", GOLDEN, ids=IDS)

@@ -528,6 +528,14 @@ fn solve_core(p: &Project, method: Method) -> Solution {
             };
             warn.extend(reg::check_range(id, &[("w0_kg", d.sized.w0)]));
         }
+        if let (crate::weights::WeightModel::TorenbeekTransport(_), Some(d)) =
+            (&p.weight_model, &design)
+        {
+            warn.extend(reg::check_range(
+                reg::TRANSPORT_BUILDUP,
+                &[("w0_kg", d.sized.w0)],
+            ));
+        }
         notes.extend(
             warn.into_iter()
                 .map(|w| format!("Range warning: {}", w.message)),
@@ -562,7 +570,13 @@ fn solve_core(p: &Project, method: Method) -> Solution {
         notes.push("Takeoff power uses the cruise propeller efficiency at 0.7 V_TO. Static and low-speed efficiency is lower, so the takeoff power loading is optimistic.".to_string());
     }
     if let Some(t) = &p.technology {
-        if t.has_component_factors() && !p.weight_model.is_simple() {
+        if t.has_component_factors()
+            && !p.weight_model.is_simple()
+            && !matches!(
+                p.weight_model,
+                crate::weights::WeightModel::TorenbeekTransport(_)
+            )
+        {
             notes.push("Technology component factors apply to the simple weight model and to the reference-loading corrections only; the statistical regression already carries its own technology level. The growth margin applies to every model.".to_string());
         }
     }

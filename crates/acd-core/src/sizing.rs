@@ -252,9 +252,25 @@ pub fn size_core(
         } else {
             1.0 - mission.fuel_fraction - gm * (lift_frac + wing_adj + eng_adj)
         };
+        // A transport buildup at `w0`, with the component technology factors applied.
+        let transport = |w0: f64| {
+            let WeightModel::TorenbeekTransport(g) = model else {
+                return None;
+            };
+            let p = g.parts(w0, ws, loading, payload);
+            let wing = p.wing * d.wing_mass_factor * tech.structure_factor;
+            let engine = p.power_plant * tech.propulsion_factor;
+            let empty = wing
+                + engine
+                + p.other_structure * tech.structure_factor
+                + p.systems_and_equipment * tech.systems_factor;
+            Some((wing, engine, empty))
+        };
         let frac = |w0: f64| {
             let stat = if simple {
                 Some(0.0)
+            } else if let Some((_, _, empty)) = transport(w0) {
+                Some(empty / w0 * d.empty_weight_factor * gm)
             } else {
                 model
                     .empty_fraction(w0)
@@ -268,8 +284,50 @@ pub fn size_core(
         if !(base > 0.02) {
             return None;
         }
-        let mut w = payload / base;
-        for i in 0..200 {
+        // A buildup has parts that do not shrink with the aircraft, so the iteration below, which
+        // starts small, would give up: bracket the smallest root of `base - frac(w) = payload / w`.
+        let start = if matches!(model, WeightModel::TorenbeekTransport(_)) {
+            let short = |w: f64| frac(w).map(|f| base - f - payload / w);
+            let mut lo = payload / base;
+            let mut f_lo = short(lo)?;
+            let mut bracket = None;
+            while lo < 1.0e7 && bracket.is_none() {
+                let next = lo * 1.3;
+                let f_next = short(next)?;
+                if f_next >= 0.0 {
+                    bracket = Some((next, f_next));
+                } else {
+                    (lo, f_lo) = (next, f_next);
+                }
+            }
+            // Regula falsi with the Illinois correction.
+            let (mut hi, mut f_hi) = bracket?;
+            let mut x = hi;
+            for _ in 0..60 {
+                x = (lo * f_hi - hi * f_lo) / (f_hi - f_lo);
+                let fx = short(x)?;
+                if fx.abs() < 1e-12 || hi - lo < 1e-9 * hi {
+                    break;
+                }
+                if fx < 0.0 {
+                    (lo, f_lo) = (x, fx);
+                    f_hi *= 0.5;
+                } else {
+                    (hi, f_hi) = (x, fx);
+                    f_lo *= 0.5;
+                }
+            }
+            x
+        } else {
+            payload / base
+        };
+        let mut w = start;
+        let steps = if matches!(model, WeightModel::TorenbeekTransport(_)) {
+            0 // the bisection above already has the root
+        } else {
+            200
+        };
+        for i in 0..steps {
             let denom = base - frac(w)?;
             if !(denom > 0.02) {
                 return None;
@@ -308,6 +366,9 @@ pub fn size_core(
             // the remainder is "other empty". If the plain estimates exceed 90 percent of the total
             // they are scaled down so every item stays positive. The total is unchanged.
             let total = frac(w0)? / gm + wing_adj + eng_adj;
+            let built = transport(w0);
+            let engine_frac = built.map_or(engine_frac, |(_, e, _)| e / w0);
+            let wing_frac = built.map_or(wing_frac, |(w, _, _)| w / w0);
             let wing_rep = match st_terms(w0) {
                 Some((bx, _, _)) => bx / w0,
                 None => wing_frac.max(0.0),

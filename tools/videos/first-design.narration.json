@@ -1,0 +1,19 @@
+{
+ "intro": "This is the whole of AVIDES in one pass. Starting from a blank project, we design a four seat light aircraft and save its design report. There are six steps, and the app keeps track of them for you.",
+ "start": "On the start screen, pick the tutorial called Design a four seat light aircraft. It opens a new project and puts a short instruction card beside the screen. You do the work, and the card ticks each step off.",
+ "bar": "Across the top are the six steps in order: Requirements, Size, Configuration, Optimize, Shape and Report. The bar at the bottom always says where you are and offers one next button. Specialist tools stay out of the way until you turn on the Advanced switch.",
+ "mission": "Step one is to say what the aircraft must do. Two values are marked as needed: the payload and the range. We type eight hundred pounds for four people and their bags.",
+ "range": "Then six hundred nautical miles for the range.",
+ "perf": "The other values are typical for a light aircraft. They cover the takeoff and landing run, the stall speed, cruise speed, climb and ceiling. Change any that differ for you. Then press Next, Size.",
+ "diagram": "Step two shows the size. Each curve is one requirement, drawn as power loading against wing loading. The aircraft has to sit above every curve and left of the dashed stall line. The dot is the lightest design that does.",
+ "drivers": "The dot touches the stall line and the cruise curve, so those two requirements drive this aircraft. Explain this design says the same in words. The takeoff weight is about three thousand four hundred seventy pounds, and each one percent tighter on the stall speed costs about one hundred pounds. The names marked placeholder are the starting values, so replace them with your own.",
+ "config": "Step three is the configuration. Every row is sized on your own requirements, with the change in takeoff weight and a reason for and against. A canard comes out about two hundred pounds heavier here. A tandem wing comes out lighter, but it is marked as an estimate, and the flying wing is marked to be checked. Treat those as leads to investigate, not as answers.",
+ "keep": "The tabs do the same for wing position, tail, engine mount and lift system. We stay with the conventional wing and aft tail, and press Keep this and continue.",
+ "optimize": "Step four is the optimizer. Press Run the optimizer.",
+ "result": "It reports an optimal design at three thousand four hundred sixty six pounds, with a wing area of two hundred forty two square feet. The table lists every constraint with its margin. The active ones are the limits you would have to relax to make the aircraft lighter. If you change an input later, this step loses its tick until you run it again.",
+ "shape": "Step five is the shape. The three views are drawn from your sizing and your configuration. This screen still shows metres and kilograms. Check the arrangement, the length and the span.",
+ "margin": "Look at the warnings too. The static margin is below its twelve percent target, so this first design needs work on the tail or the balance before you would trust it. Finding that now is the point of this step.",
+ "report": "Step six saves the report. Choose the full design report, as a PDF or a web page. In the browser it arrives through a download dialog.",
+ "done": "All six steps are ticked. The report records the requirements, the sizing, the results and their sources, so someone else can check your work.",
+ "outro": "From here, try the two short tutorials on choosing a configuration and sizing a vertical takeoff aircraft. Or start your own project, and replace every typical value with one you can defend."
+}
