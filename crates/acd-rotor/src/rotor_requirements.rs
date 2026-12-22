@@ -58,6 +58,26 @@ pub fn sets() -> Result<Vec<RotorSet>, RotorReqError> {
         .map_err(|e| RotorReqError::Data(e.to_string()))
 }
 
+/// Whether `spec` (`set:class`) was read from its primary text, and its source. `None` when the
+/// set or class is not in the bundled data.
+pub fn basis_of(spec: &str) -> Option<(bool, String)> {
+    let (sid, cid) = spec.split_once(':')?;
+    let set = sets().ok()?.into_iter().find(|s| s.id == sid)?;
+    let class = set.classes.into_iter().find(|c| c.id == cid)?;
+    Some((class.basis == "verified", class.source))
+}
+
+/// The one line shown with any result sized to a requirement set.
+pub fn basis_line(spec: &str) -> String {
+    match basis_of(spec) {
+        Some((true, source)) => format!("Requirements {spec}: read from the source. {source}"),
+        Some((false, source)) => format!(
+            "Requirements {spec}: UNVERIFIED placeholder values, not a compliance check. {source}"
+        ),
+        None => format!("Requirements {spec}: UNVERIFIED, not in this version's data."),
+    }
+}
+
 /// What [`apply_set`] changed.
 #[derive(Clone, Debug)]
 pub struct AppliedRotor {
@@ -132,6 +152,7 @@ pub fn apply_set(p: &mut VtolProject, spec: &str) -> Result<AppliedRotor, RotorR
         q.hover_margin = v;
         ch.push(format!("hover margin {v:.2}"));
     }
+    q.set = Some(format!("{}:{}", set.id, class.id));
     Ok(AppliedRotor {
         set: set.id.clone(),
         class: class.id.clone(),
@@ -211,6 +232,19 @@ mod tests {
         let mut p = project();
         apply_set(&mut p, "sc-vtol:enhanced").unwrap();
         assert_eq!(p.requirements.oei_hover_fraction, 1.0);
+    }
+
+    #[test]
+    fn applying_a_set_is_remembered_with_its_basis() {
+        let mut p = project();
+        apply_set(&mut p, "sc-vtol").unwrap();
+        let spec = p.requirements.set.clone().unwrap();
+        assert!(spec.starts_with("sc-vtol:"));
+        assert!(basis_line(&spec).contains("UNVERIFIED"));
+        assert!(!basis_line("far27:turbine-helicopter").contains("UNVERIFIED"));
+        assert!(basis_line("gone:class").contains("UNVERIFIED"));
+        let back = VtolProject::from_toml(&toml::to_string(&p).unwrap()).unwrap();
+        assert_eq!(back.requirements.set.as_deref(), Some(spec.as_str()));
     }
 
     #[test]

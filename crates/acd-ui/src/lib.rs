@@ -3733,7 +3733,13 @@ impl eframe::App for App {
                                 eta_apply = Some(e);
                             }
                         }
-                        Tab::Vtol => tab_vtol::show(&mut self.vtol, ui),
+                        Tab::Vtol => {
+                            self.vtol.sync(&self.project);
+                            tab_vtol::show(&mut self.vtol, ui);
+                            if let Some(v) = self.vtol.take_edit() {
+                                self.project.vtol = Some(v);
+                            }
+                        }
                         Tab::Compare => {
                             compare_action =
                                 tab_compare::show(&mut self.compare, ui, &self.project, self.units);

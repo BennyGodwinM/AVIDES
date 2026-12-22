@@ -3,6 +3,7 @@
 
 pub use acd_atmosphere as atmosphere;
 
+pub mod envelope;
 pub mod ndarc_weights;
 pub mod rotor_requirements;
 pub mod rotorcraft;

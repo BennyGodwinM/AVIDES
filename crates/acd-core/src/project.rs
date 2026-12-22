@@ -115,6 +115,9 @@ pub struct Project {
     /// Which optional app modules apply (vertical lift, propeller, supersonic, electric); overrides the inference from the project's content.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modules: Option<crate::modules::ModulesSpec>,
+    /// The Vertical lift tab's inputs (`[vtol]`), written once the user edits them there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vtol: Option<crate::rotorcraft::VtolProject>,
     /// Optional first-look radar and IR survivability estimate (report only, never feeds sizing).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub survivability: Option<crate::survivability::Survivability>,
@@ -253,6 +256,7 @@ pub const KNOWN_SECTIONS: &[&str] = &[
     "decision",
     "marking",
     "targets",
+    "vtol",
 ];
 
 #[derive(Debug, thiserror::Error)]

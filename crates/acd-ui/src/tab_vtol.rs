@@ -3,10 +3,11 @@
 //! The rotorcraft core is SI throughout; the tab can display SI or imperial (lb, psf, kt, ft, hp). The project is owned by this
 //! tab (it is independent of the fixed-wing project in the sidebar), and presets come from `examples-vtol/`.
 
-use crate::theme;
+use crate::{controls, theme};
 use acd_core::rotorcraft::{
     disk_loading_sweep, size, DiskLoadingPoint, RotorRole, VtolProject, VtolSolution,
 };
+use acd_core::{rotor_requirements, vtol_envelope};
 use eframe::egui::{self, Color32, RichText};
 use egui_plot::{Corner, Legend, Line, LineStyle, PlotPoint, PlotPoints, Points, VLine};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -117,6 +118,10 @@ const PRESETS: [(&str, &str, &str); 4] = [
     ),
 ];
 
+fn table_text(v: Option<&VtolProject>) -> Option<String> {
+    v.and_then(|v| serde_json::to_string(v).ok())
+}
+
 const DL_LO: f64 = 30.0;
 const DL_HI: f64 = 1400.0;
 const SWEEP_N: usize = 90;
@@ -134,6 +139,10 @@ pub struct State {
     imperial: bool,
     path: String,
     status: String,
+    /// The user changed the inputs since they were last handed to the project.
+    edited: bool,
+    /// The `[vtol]` table the tab last matched, to notice a load, undo or restore.
+    synced: Option<String>,
 }
 
 impl Default for State {
@@ -168,20 +177,47 @@ impl Default for State {
             imperial: std::env::var("ACD_VTOL_UNITS").is_ok_and(|v| v == "imperial"),
             path: String::new(),
             status: String::new(),
+            edited: false,
+            synced: None,
         }
     }
 }
 
 impl State {
-    /// Start from the open project's own vertical-lift configuration: a tilt-rotor project opens
-    /// the Tiltrotor preset, lift-plus-cruise the eVTOL preset, with the project's payload and
-    /// name. Other projects keep the default preset. Called whenever a project is loaded.
+    /// Follow the open project: its saved `[vtol]` inputs if it has them. Otherwise a tilt-rotor
+    /// project opens the Tiltrotor preset and lift-plus-cruise the eVTOL preset, with the
+    /// project's payload and name; other projects keep what the tab shows, unless that came from
+    /// another project's `[vtol]`. Called whenever a project is loaded.
     pub fn adopt(&mut self, p: &acd_core::Project) {
         use acd_core::layout::LiftSystem;
+        let had = self.synced.is_some();
+        self.synced = table_text(p.vtol.as_ref());
+        self.edited = false;
+        if let Some(v) = &p.vtol {
+            // Through the loader, so a hand-written table gets the same defaults and checks.
+            match toml::to_string(v)
+                .map_err(|e| e.to_string())
+                .and_then(|t| VtolProject::from_toml(&t).map_err(|e| e.to_string()))
+            {
+                Ok(v) => {
+                    self.proj = v;
+                    self.preset = None;
+                    self.dirty = true;
+                    self.status = "Loaded from the project".into();
+                }
+                Err(e) => self.status = format!("The project's [vtol] table: {e}"),
+            }
+            return;
+        }
         let idx = match p.layout.lift_system {
             LiftSystem::Tiltrotor => 1,
             LiftSystem::LiftPlusCruise => 2,
-            _ => return,
+            _ => {
+                if had {
+                    self.load_preset(0);
+                }
+                return;
+            }
         };
         self.load_preset(idx);
         self.proj.masses.payload = p.masses.payload.0;
@@ -190,6 +226,22 @@ impl State {
             "Started from the open project's {} configuration",
             PRESETS[idx].0
         );
+    }
+
+    /// Catch up if the project's `[vtol]` changed by other means (undo, restore).
+    pub fn sync(&mut self, p: &acd_core::Project) {
+        if table_text(p.vtol.as_ref()) != self.synced {
+            self.adopt(p);
+        }
+    }
+
+    /// The inputs to store in the project, once after the user changed them.
+    pub fn take_edit(&mut self) -> Option<VtolProject> {
+        if !std::mem::take(&mut self.edited) {
+            return None;
+        }
+        self.synced = table_text(Some(&self.proj));
+        Some(self.proj.clone())
     }
 
     fn load_preset(&mut self, i: usize) {
@@ -207,6 +259,7 @@ impl State {
         self.proj = p;
         self.preset = None;
         self.dirty = true;
+        self.edited = true;
         self.status = format!("Loaded {label}");
         Ok(())
     }
@@ -221,6 +274,7 @@ impl State {
                 self.proj = p;
                 self.preset = None;
                 self.dirty = true;
+                self.edited = true;
                 self.status = format!("Loaded {path}");
             }
             Err(e) => self.status = format!("Could not load: {e}"),
@@ -276,6 +330,8 @@ pub fn show(st: &mut State, ui: &mut egui::Ui) {
                 ui.colored_label(p.bad, format!("Cannot size this design: {e}"));
             }
             let Some(sol) = st.sol.clone() else { return };
+            trust_card(ui, &st.proj, &p);
+            ui.add_space(8.0);
             kpis(ui, &sol, &st.proj, &p);
             ui.add_space(8.0);
             theme::caption(
@@ -301,6 +357,7 @@ fn presets_row(st: &mut State, ui: &mut egui::Ui, p: &theme::Pal) {
                 .clicked()
             {
                 st.load_preset(i);
+                st.edited = true;
             }
         }
         ui.add_space(10.0);
@@ -450,6 +507,7 @@ fn controls(st: &mut State, ui: &mut egui::Ui) {
     egui::CollapsingHeader::new("Requirements")
         .default_open(true)
         .show(ui, |ui| {
+            ch |= set_picker(ui, pr);
             let q = &mut pr.requirements;
             ch |= sl(
                 ui,
@@ -548,7 +606,72 @@ fn controls(st: &mut State, ui: &mut egui::Ui) {
         });
     if ch {
         st.dirty = true;
+        st.edited = true;
     }
+}
+
+/// Apply a bundled requirement set; each entry says whether its values are verified.
+fn set_picker(ui: &mut egui::Ui, pr: &mut VtolProject) -> bool {
+    let current = pr.requirements.set.clone();
+    let mut pick = None;
+    ui.label(RichText::new("Requirement set").small());
+    egui::ComboBox::from_id_salt("vtol_set")
+        .width(ui.available_width() - 8.0)
+        .selected_text(current.as_deref().unwrap_or("none applied"))
+        .show_ui(ui, |ui| {
+            for set in rotor_requirements::sets().unwrap_or_default() {
+                for c in &set.classes {
+                    let spec = format!("{}:{}", set.id, c.id);
+                    let label = if c.basis == "verified" {
+                        spec.clone()
+                    } else {
+                        format!("{spec} (unverified)")
+                    };
+                    if ui
+                        .selectable_label(current.as_deref() == Some(&spec), label)
+                        .on_hover_text(&c.description)
+                        .clicked()
+                    {
+                        pick = Some(spec);
+                    }
+                }
+            }
+        });
+    pick.is_some_and(|s| rotor_requirements::apply_set(pr, &s).is_ok())
+}
+
+/// Requirement basis, range warnings and the run record, above the results.
+fn trust_card(ui: &mut egui::Ui, pr: &VtolProject, p: &theme::Pal) {
+    let set = pr.requirements.set.as_deref();
+    let warnings = vtol_envelope::warnings(pr);
+    theme::card_frame(ui.ctx()).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        theme::card_title(ui, "How far to trust this");
+        if let Some(spec) = set {
+            let ok = rotor_requirements::basis_of(spec).is_some_and(|b| b.0);
+            let (text, color) = if ok {
+                ("source verified", p.good)
+            } else {
+                ("unverified", p.warn)
+            };
+            ui.horizontal_wrapped(|ui| {
+                controls::badge(ui, text, color);
+                ui.label(RichText::new(rotor_requirements::basis_line(spec)).small());
+            });
+        }
+        for w in &warnings {
+            ui.colored_label(p.warn, w);
+        }
+        let record = vtol_envelope::RunRecord::of(pr);
+        egui::CollapsingHeader::new("What was run")
+            .id_salt("vtol_run_record")
+            .show(ui, |ui| {
+                if ui.button("Copy").clicked() {
+                    ui.ctx().copy_text(record.line());
+                }
+                ui.label(RichText::new(record.line()).monospace().size(12.0));
+            });
+    });
 }
 
 fn kpi(ui: &mut egui::Ui, w: f32, title: &str, value: String, sub: String, accent: Color32) {
@@ -1030,6 +1153,27 @@ fn buildup(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edits_are_saved_with_the_project_and_come_back() {
+        let example = include_str!("../../../examples/class_transport.toml");
+        let mut project = acd_core::Project::from_toml(example).unwrap();
+        let mut st = State::default();
+        st.adopt(&project);
+        assert!(st.take_edit().is_none(), "loading a project is not an edit");
+        st.proj.disk_loading = 612.0;
+        st.edited = true;
+        project.vtol = st.take_edit();
+        let text = toml::to_string_pretty(&project).unwrap();
+        let back = acd_core::Project::from_toml(&text).unwrap();
+        let mut again = State::default();
+        again.adopt(&back);
+        assert_eq!(again.proj.disk_loading, 612.0);
+        // another project, or an undo, must not keep these inputs
+        project.vtol = None;
+        again.sync(&project);
+        assert_ne!(again.proj.disk_loading, 612.0);
+    }
 
     #[test]
     fn unit_helpers_convert_and_label() {

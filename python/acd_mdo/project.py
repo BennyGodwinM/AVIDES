@@ -173,6 +173,7 @@ TOP_LEVEL = {
     "structures",
     "aeroelastics",  # report-only (Rust: acd aeroelastics); ignored here
     "modules",  # which app modules are shown (UI only); ignored here
+    "vtol",  # the Vertical lift tab's inputs (Rust only); ignored here
     "draft",  # new-project assumed values and required inputs (UI only); ignored here
     "stability",
     "technology",

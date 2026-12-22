@@ -165,6 +165,9 @@ fn d_phi() -> f64 {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VtolRequirements {
+    /// Requirement set and class last applied (`set:class`), shown with its basis.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub set: Option<String>,
     /// Hover altitude (m, pressure) and ISA offset (K): the sizing hover (e.g. 4000 ft / 95 F for military OGE).
     #[serde(default)]
     pub hover_altitude: f64,
