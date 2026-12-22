@@ -123,8 +123,8 @@ See [Layouts and lift systems](../theory/layouts.md) and `examples/layout_*.toml
 
 | Key | Meaning |
 |---|---|
-| `kind` | `"simple"` (default), `"raymer"`, `"roskam"`, `"raymer_custom"`, `"roskam_custom"` |
-| `class` | Class name of the book table (for `raymer` and `roskam`) |
+| `kind` | `"simple"` (default), `"raymer"`, `"roskam"`, `"raymer_custom"`, `"roskam_custom"`, `"fitted"` |
+| `class` | Class name of the book table (for `raymer` and `roskam`) or of the fitted row (for `fitted`) |
 | `reference_loading`, `reference_wing_loading` | Optional adjustments that tie a statistical regression to the design point |
 
 See [Weight models](../theory/weights.md) and `examples/weights_*.toml`. The custom kinds take your own regression constants.

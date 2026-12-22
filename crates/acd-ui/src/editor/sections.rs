@@ -10,7 +10,7 @@ use acd_core::layout::{self, LayoutKind, LiftSystem};
 use acd_core::mission::{fuel_fraction, Segment};
 use acd_core::propulsion::{PropLapse, Propulsion};
 use acd_core::units::{Dim, Qty};
-use acd_core::weights::{RaymerClass, RoskamClass, WeightModel};
+use acd_core::weights::{FittedClass, RaymerClass, RoskamClass, WeightModel};
 use acd_core::{Method, Project};
 use eframe::egui::{self, Color32, RichText, Sense, TextEdit, Ui};
 
@@ -2801,14 +2801,16 @@ fn wm_kind(w: &WeightModel) -> usize {
         WeightModel::RaymerCustom { .. } => 2,
         WeightModel::Roskam { .. } => 3,
         WeightModel::RoskamCustom { .. } => 4,
+        WeightModel::Fitted { .. } => 5,
     }
 }
-const WM_KINDS: [&str; 5] = [
+const WM_KINDS: [&str; 6] = [
     "Simple (fractions and specific masses)",
     "Raymer, by class (Table 3.1)",
     "Raymer, custom A and C",
     "Roskam Class I, by class",
     "Roskam, custom A and B",
+    "Fitted to the aircraft database",
 ];
 
 pub fn weights(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
@@ -2853,9 +2855,13 @@ pub fn weights(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                                 class: RoskamClass::all()[0],
                                 adjust: adj,
                             },
-                            _ => WeightModel::RoskamCustom {
+                            4 => WeightModel::RoskamCustom {
                                 a: 0.2,
                                 b: 0.95,
+                                adjust: adj,
+                            },
+                            _ => WeightModel::Fitted {
+                                class: FittedClass::all()[0],
                                 adjust: adj,
                             },
                         };
@@ -2936,6 +2942,30 @@ pub fn weights(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                             )
                         });
                     }
+                    WeightModel::Fitted { class, .. } => {
+                        ch |= row(ui, "Aircraft class", "weights.class", |ui| {
+                            pick(
+                                ui,
+                                "fc",
+                                class,
+                                &FittedClass::all()
+                                    .iter()
+                                    .map(|c| (*c, c.label()))
+                                    .collect::<Vec<_>>(),
+                                260.0,
+                            )
+                        });
+                        let r = class.row();
+                        ui.label("");
+                        ui.label(format!(
+                            "{} aircraft, {:.0} % rms scatter, {:.0} to {:.0} kg",
+                            r.n,
+                            100.0 * r.rms,
+                            r.w0_min,
+                            r.w0_max
+                        ));
+                        ui.end_row();
+                    }
                     WeightModel::RoskamCustom { a, b, .. } => {
                         ch |= row(
                             ui,
@@ -2958,6 +2988,7 @@ pub fn weights(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     let adj = match &mut p.weight_model {
                         WeightModel::Raymer { adjust, .. }
                         | WeightModel::RaymerCustom { adjust, .. }
+                        | WeightModel::Fitted { adjust, .. }
                         | WeightModel::Roskam { adjust, .. }
                         | WeightModel::RoskamCustom { adjust, .. } => adjust,
                         WeightModel::Simple => unreachable!(),
