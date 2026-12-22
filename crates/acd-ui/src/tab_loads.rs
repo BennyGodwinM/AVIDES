@@ -664,7 +664,7 @@ fn structures_body(ui: &mut egui::Ui, c: &Ctx, comp: &Computed, r: &StructuresRe
         stat(
             ui,
             "Root cap area",
-            format!("{:.1} cm2", w.root_cap_area_m2 * 1.0e4),
+            c.units.fmt(Dim::SmallArea, w.root_cap_area_m2),
             "Required area of each spar cap at the wing root, at ultimate load.",
         );
         stat(
@@ -680,14 +680,15 @@ fn structures_body(ui: &mut egui::Ui, c: &Ctx, comp: &Computed, r: &StructuresRe
             "Bending material times the non-optimum factor.",
         );
         if let Some(f) = &r.fuselage {
+            let thickness = match c.units {
+                UnitSystem::Si => format!("{:.2} mm", f.t_used_mm),
+                UnitSystem::Imperial => format!("{:.3} in", f.t_used_mm / 25.4),
+            };
             stat(
                 ui,
                 "Fuselage shell",
                 mass(c.units, f.shell_kg),
-                &format!(
-                    "Skin thickness {:.2} mm, governed by {}.",
-                    f.t_used_mm, f.governs
-                ),
+                &format!("Skin thickness {thickness}, governed by {}.", f.governs),
             );
         }
     });
@@ -698,29 +699,33 @@ fn structures_body(ui: &mut egui::Ui, c: &Ctx, comp: &Computed, r: &StructuresRe
     };
     ui.label(
         RichText::new(format!(
-            "Total {} ({pct:.1} % of W0) at limit n = {:.2}; span {:.2} m, root moment {:.0} N m.",
+            "Total {} ({pct:.1} % of W0) at limit n = {:.2}; span {}, root moment {}.",
             mass(c.units, r.total_kg),
             w.n_limit,
-            w.span_m,
-            w.root_moment_limit_nm
+            c.units.fmt(Dim::Length, w.span_m),
+            c.units.fmt(Dim::MomentNm, w.root_moment_limit_nm)
         ))
         .small(),
     );
     // Cap area along the span, root to tip.
     if w.stations.len() > 1 {
+        let (lk, lu) = c.units.show(Dim::Length, 1.0);
+        let (ak, au) = c.units.show(Dim::SmallArea, 1.0);
         let pts: Vec<[f64; 2]> = w
             .stations
             .iter()
-            .map(|s| [s.y, s.cap_area_m2 * 1.0e4])
+            .map(|s| [s.y * lk, s.cap_area_m2 * ak])
             .collect();
         theme::plot_scope(ui, |ui| {
             crate::theme::gplot("loads_cap")
                 .height(110.0)
-                .x_axis_label("Span station y (m)")
-                .y_axis_label("Cap area (cm2)")
+                .x_axis_label(format!("Span station y ({lu})"))
+                .y_axis_label(format!("Cap area ({au})"))
                 .include_y(0.0)
                 .allow_scroll(false)
-                .label_formatter(|_, pt| format!("y = {:.2} m\ncap area = {:.1} cm2", pt.x, pt.y))
+                .label_formatter(move |_, pt| {
+                    format!("y = {:.2} {lu}\ncap area = {:.2} {au}", pt.x, pt.y)
+                })
                 .show(ui, |pu| {
                     pu.line(
                         Line::new("cap area", PlotPoints::from(pts))

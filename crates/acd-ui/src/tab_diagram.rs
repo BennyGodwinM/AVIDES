@@ -161,14 +161,15 @@ pub fn diagram(
                                     .map(|v| [c.ws * k, v])
                             })
                             .collect();
-                        let mut l = Line::new(format!("{name}{tag}"), PlotPoints::from(pts))
-                            .color(theme::series_color(i))
-                            .style(theme::series_style(i))
-                            .width(if mi == 0 && highlight == Some(name.as_str()) {
-                                4.5_f32
-                            } else {
-                                1.6_f32
-                            });
+                        let mut l =
+                            Line::new(format!("{}{tag}", legend_name(name)), PlotPoints::from(pts))
+                                .color(theme::series_color(i))
+                                .style(theme::series_style(i))
+                                .width(if mi == 0 && highlight == Some(name.as_str()) {
+                                    4.5_f32
+                                } else {
+                                    1.6_f32
+                                });
                         if mi > 0 {
                             l = l.style(LineStyle::dashed_dense());
                         }
@@ -189,7 +190,7 @@ pub fn diagram(
                     if mi == 0 {
                         for &(name, lim, color) in &limits {
                             pu.vline(
-                                VLine::new(name, lim * k)
+                                VLine::new(legend_name(name), lim * k)
                                     .color(color)
                                     .width(2.0_f32)
                                     .style(LineStyle::dashed_dense()),
@@ -315,8 +316,14 @@ pub fn diagram(
     }
 }
 
+/// A class's starting requirements are named "... (PLACEHOLDER)". The overview and editor warn
+/// about them, so the legend leaves the tag off.
+fn legend_name(name: &str) -> &str {
+    name.strip_suffix(" (PLACEHOLDER)").unwrap_or(name)
+}
+
 /// Factor from the solver's loading to the one shown: W/N becomes hp/lbf in US units.
-fn loading_factor(axis_label: &str, u: UnitSystem) -> f64 {
+pub(crate) fn loading_factor(axis_label: &str, u: UnitSystem) -> f64 {
     if axis_label.starts_with("P/W") && u == UnitSystem::Imperial {
         // 1 W/N = 0.0059652 hp/lbf.
         0.005_965_2

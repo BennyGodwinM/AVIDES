@@ -2592,6 +2592,7 @@ pub fn apply(mut d: Design, c: &Configuration) -> Design {
         r.stability.margin_aft = (x_np - r.stability.x_cg_aft) / sum.mac_ref.max(1e-9);
         r.stability.margin_fwd = (x_np - r.stability.x_cg_fwd) / sum.mac_ref.max(1e-9);
     }
+    update_lines(r, &af, sum.reference.as_deref());
     for i in c.validate() {
         r.notes.push(format!(
             "Configuration {}{}: {}",
@@ -3087,6 +3088,79 @@ pub fn starter() -> Configuration {
         sweep_state: 0,
         sweep_cdr: Default::default(),
         drag: Default::default(),
+    }
+}
+
+/// The report table was written for the automatic layout; give the rows the builder changed the
+/// drawn geometry's values, so they agree with the key numbers above them.
+fn update_lines(r: &mut crate::design::Report, af: &Airframe, reference: Option<&str>) {
+    let st = r.stability.clone();
+    let mut rows: Vec<(&str, String, f64)> = vec![
+        ("Wing", "MAC".into(), st.mac),
+        (
+            "Tail",
+            "Horizontal volume coefficient".into(),
+            st.tail_volume_h,
+        ),
+        (
+            "Tail",
+            "Vertical volume coefficient".into(),
+            st.tail_volume_v,
+        ),
+        ("Tail", "Tail moment arm".into(), st.tail_arm),
+        ("Balance", "Neutral point".into(), st.x_np),
+        ("Balance", "Forward CG".into(), st.x_cg_fwd),
+        ("Balance", "Aft CG".into(), st.x_cg_aft),
+        (
+            "Balance",
+            "Static margin (aft CG)".into(),
+            st.margin_aft * 100.0,
+        ),
+        (
+            "Balance",
+            "Static margin (forward CG)".into(),
+            st.margin_fwd * 100.0,
+        ),
+    ];
+    for surf in &af.surfaces {
+        if Some(surf.name.as_str()) == reference {
+            rows.push(("Wing", "Area".into(), surf.area()));
+            rows.push(("Wing", "Span".into(), surf.span()));
+            rows.push(("Wing", "Aspect ratio".into(), surf.aspect_ratio()));
+            rows.push((
+                "Wing",
+                "Quarter-chord sweep".into(),
+                surf.sweep_deg_at(0.25),
+            ));
+            rows.push(("Wing", "Root LE position".into(), surf.root_le[0]));
+            rows.push(("Wing", "Leading-edge sweep".into(), surf.sweep_deg_at(0.0)));
+            if let (Some(root), Some(tip)) = (surf.sections.first(), surf.sections.last()) {
+                rows.push(("Wing", "Root chord".into(), root.chord));
+                rows.push(("Wing", "Tip chord".into(), tip.chord));
+                rows.push((
+                    "Wing",
+                    "Taper ratio".into(),
+                    tip.chord / root.chord.max(1e-9),
+                ));
+            }
+        } else {
+            rows.push(("Tail", format!("{} area", surf.name), surf.area()));
+        }
+    }
+    if let Some(f) = af.fuselage() {
+        rows.push(("Fuselage", "Length".into(), f.length()));
+        rows.push(("Fuselage", "Max width".into(), f.max_width()));
+        rows.push(("Fuselage", "Max height".into(), f.max_height()));
+        rows.push(("Fuselage", "Volume".into(), f.volume()));
+    }
+    for l in r.lines.iter_mut() {
+        let row = rows.iter().find(|(g, n, _)| *g == l.group && *n == l.name);
+        if let Some((_, _, v)) = row {
+            if (l.value - v).abs() > 1e-9 {
+                l.value = *v;
+                l.source = "configuration builder".into();
+            }
+        }
     }
 }
 

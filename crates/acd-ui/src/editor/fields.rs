@@ -29,6 +29,8 @@ impl U {
         match self {
             U::None => (1.0, "", None),
             U::Label(l) => (1.0, l, None),
+            // Endurances and combat times are tens of minutes; hours read as 0.33333.
+            U::Dim(Dim::Time) => (1.0 / 60.0, "min", Some(Dim::Time)),
             U::Dim(d) => {
                 let (f, l) = sys.show(d, 1.0);
                 (f, l, Some(d))

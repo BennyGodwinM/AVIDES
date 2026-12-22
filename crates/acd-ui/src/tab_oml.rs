@@ -1879,8 +1879,10 @@ mod tests {
 
     #[test]
     fn overrides_change_the_design() {
-        let p =
+        let mut p =
             acd_core::Project::from_toml(include_str!("../../../examples/fighter.toml")).unwrap();
+        // A [configuration] draws its own wing, whatever the stage choices say.
+        p.configuration = None;
         let sol = acd_core::solve(&p);
         let base = OmlInputs::from_solution(&p, &sol, Overrides::default()).unwrap();
         let o = Overrides {
