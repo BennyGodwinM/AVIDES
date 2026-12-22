@@ -44,10 +44,44 @@ Before the app replaces many inputs at once it keeps your current state as an *a
 timeline: before a restore, before a requirements set is imported in the editor, and before a CFD polar is applied to the project. An automatic snapshot is skipped when the
 project equals the latest snapshot, and only the newest 30 are kept (named and tagged ones are never pruned).
 
+## Baselines
+
+A **baseline** is a snapshot for a review gate (SRR, SFR, PDR, CDR, or your own text on the command line) that the app
+and `acd` will not change: renaming, editing the note, re-solving and deleting are all refused. To correct one, save a
+new baseline. In the app, pick the gate under **Save a version** and press **Save baseline**.
+
+Each baseline stores its result, a SHA-256 of its content and the hash of the baseline before it. Click one to see
+whether it still verifies, or run `acd snapshot verify project.toml`. This detects a file edited by hand. It is not a
+signature, so someone who rewrites the files and recomputes every hash is not detected.
+
+The **Baseline history** view plots takeoff mass, empty mass, cruise range and cost per aircraft across the baselines,
+with the margin to each target. Set targets on the Editor's Project card, or in the project file:
+
+```toml
+[targets]
+max_takeoff_mass = "4600 kg"
+max_empty_mass = "2100 kg"
+min_range = "700 km"
+max_unit_cost = 12000000      # USD, compared with the Raymer DAPCA IV estimate
+```
+
+A positive margin means the target is met. Each baseline is judged against the targets it was saved with.
+
+The **Baseline difference report** (Reports tab, or `acd snapshot report project.toml SRR PDR`) is a Markdown file with
+both hashes and their check, the changed inputs, the changed results, the targets and each constraint's status in both,
+under the project's [marking](../reference/outputs.md) banner.
+
+```text
+acd snapshot baseline fighter.toml --name SRR --gate SRR
+acd snapshot verify fighter.toml
+acd snapshot report fighter.toml SRR PDR --out difference.md
+```
+
 ## The Versions tab
 
 | Control | Effect |
 |---|---|
+| **Save baseline** | Save a locked snapshot for the gate picked beside it |
 | **Save snapshot** | Save the working copy with the name and note typed above (a default name `v3` is used when empty) |
 | **Ctrl+Shift+S** | Quick snapshot from any tab |
 | **A** and **B** chips | Choose what to compare. The *Working copy* row stands for your unsaved current inputs |

@@ -359,7 +359,7 @@ pub fn show(
         }
         sa.show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 4.0;
-            edited |= sections::project_card(ui, project);
+            edited |= sections::project_card(ui, &cx, project);
             edited |= sections::aero(ui, &cx, project);
             edited |= sections::aero_cfd(ui, &cx, project);
             edited |= sections::high_lift(ui, &cx, project);

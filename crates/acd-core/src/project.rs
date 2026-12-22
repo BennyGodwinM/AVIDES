@@ -194,6 +194,9 @@ pub struct Project {
     /// Optional banner printed on every exported report.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub marking: Option<crate::marking::Marking>,
+    /// Optional requirement targets, shown with their margins across baselines.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub targets: Option<crate::targets::Targets>,
 }
 
 /// Top-level project tables (also the accepted names for a decision's `affects`).
@@ -249,6 +252,7 @@ pub const KNOWN_SECTIONS: &[&str] = &[
     "materials",
     "decision",
     "marking",
+    "targets",
 ];
 
 #[derive(Debug, thiserror::Error)]
