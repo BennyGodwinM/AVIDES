@@ -467,7 +467,12 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                         row("Empty weight", u.fmt(Dim::Mass, d.sized.empty));
                         row("Fuel weight", u.fmt(Dim::Mass, d.sized.fuel));
                         row("Wing loading W/S", u.fmt(Dim::WingLoading, d.ws));
-                        row(&sol.axis_label, format!("{:.3}", d.loading));
+                        let k = crate::tab_diagram::loading_factor(&sol.axis_label, u);
+                        if k == 1.0 {
+                            row(&sol.axis_label, format!("{:.3}", d.loading));
+                        } else {
+                            row("P/W (hp/lbf)", format!("{:.4}", d.loading * k));
+                        }
                         row("Wing area", u.fmt(Dim::Area, d.wing_area));
                         let (v, unit) =
                             acd_core::pareto::Metric::InstalledPower.display(u, prop, d.installed);

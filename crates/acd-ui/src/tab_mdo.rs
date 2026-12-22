@@ -428,6 +428,16 @@ fn objective_dim(name: &str) -> Option<Dim> {
     }
 }
 
+/// The solver's loading (W/N for power loading) and its axis label in the project's units.
+fn shown_loading(axis: &str, u: UnitSystem) -> (f64, &str) {
+    let k = crate::tab_diagram::loading_factor(axis, u);
+    if k == 1.0 {
+        (1.0, axis)
+    } else {
+        (k, "P/W (hp/lbf)")
+    }
+}
+
 fn fmt_objective(name: &str, si: f64, units: UnitSystem, axis_label: &str) -> String {
     if name == "cost" {
         // USD per aircraft (Raymer DAPCA IV, escalated); money has no unit system.
@@ -1143,9 +1153,10 @@ fn design_parity(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
             ui.label(rel(ws, rust_ws));
             ui.end_row();
             let rust_l = rust.and_then(|x| num(x, "loading"));
-            ui.label(axis);
-            ui.label(format!("{loading:.4}"));
-            ui.label(rust_l.map_or(na(), |v| format!("{v:.4}")));
+            let (lk, label) = shown_loading(axis, u);
+            ui.label(label);
+            ui.label(format!("{:.4}", loading * lk));
+            ui.label(rust_l.map_or(na(), |v| format!("{:.4}", v * lk)));
             ui.label(rel(loading, rust_l));
             ui.end_row();
             for (label, key, dim) in [

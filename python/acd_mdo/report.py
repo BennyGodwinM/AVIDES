@@ -24,6 +24,9 @@ def summary(r: dict, units: str | None = None) -> str:
     u = units or r["units"]
     d = r["design"]
     mdl = r.get("model", {})
+    loading_label, loading = r["axis_label"], d["loading"]
+    if u == "imperial" and loading_label.startswith("P/W"):
+        loading_label, loading = "P/W (hp/lbf)", loading * 0.0059652  # 1 W/N = 0.0059652 hp/lbf
     lines = [
         f"{r['project']}: OpenMDAO {r['engine']['openmdao']}, {r['optimizer']}, status {r['status'].upper()}",
         f"  model          {mdl.get('method', 'mattingly')} method, {mdl.get('layout', 'conventional')} layout"
@@ -31,7 +34,7 @@ def summary(r: dict, units: str | None = None) -> str:
         + f", {mdl.get('weight_model', 'simple')} weights",
         "  objective      " + ", ".join(f"{k} = {_obj(r, k, v, u)}" for k, v in d["objective"].items()),
         f"  W/S            {fmt(u, 'wing_loading', d['ws'])}",
-        f"  {r['axis_label']:<14} {d['loading']:.4f}",
+        f"  {loading_label:<14} {loading:.4f}",
         f"  wing area      {fmt(u, 'area', d['wing_area'])}",
         f"  buildup        payload {fmt(u, 'mass', d['payload'])} | fuel {fmt(u, 'mass', d['fuel'])} | wing {fmt(u, 'mass', d['wing'])} | engine {fmt(u, 'mass', d['engine'])} | other {fmt(u, 'mass', d['fixed'])}"
         + (f" | lift system {fmt(u, 'mass', d['lift_system'])}" if d.get("lift_system") else ""),

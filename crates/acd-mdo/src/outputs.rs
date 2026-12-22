@@ -613,7 +613,16 @@ pub fn summary(r: &Value, project: &str, u: UnitSystem) -> String {
         "  W/S            {}",
         u.fmt(Dim::WingLoading, n(d, "ws"))
     ));
-    l.push(format!("  {axis:<14} {:.4}", n(d, "loading")));
+    // 1 W/N = 0.0059652 hp/lbf.
+    if u == UnitSystem::Imperial && axis.starts_with("P/W") {
+        l.push(format!(
+            "  {:<14} {:.4}",
+            "P/W (hp/lbf)",
+            n(d, "loading") * 0.005_965_2
+        ));
+    } else {
+        l.push(format!("  {axis:<14} {:.4}", n(d, "loading")));
+    }
     l.push(format!("  takeoff weight {}", u.fmt(Dim::Mass, n(d, "w0"))));
     l.push(format!(
         "  wing area      {}",
