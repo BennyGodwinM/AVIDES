@@ -412,6 +412,18 @@ impl Choice {
         if !oml.is_empty() {
             p.oml = Some(toml::Value::Table(oml));
         }
+        // Builder geometry would keep drawing the old airframe.
+        let redraws = self.arrangement.is_some()
+            || self.wing_position.is_some()
+            || self.tail.is_some()
+            || self.engine_mount.is_some()
+            || self.engines.is_some();
+        if redraws && p.configuration.take().is_some() {
+            notes.push(
+                "The builder geometry was set aside, so the drawing would follow this choice."
+                    .to_string(),
+            );
+        }
         Ok((p, notes))
     }
 }

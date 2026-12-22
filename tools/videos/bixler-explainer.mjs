@@ -7,7 +7,7 @@ export default { name: "bixler-2-explainer", size: [1920, 1080], url: process.en
   { title: "Sizing a Bixler 2 class glider in AVIDES", sub: "The same method at one kilogram, and how to read a result built on placeholders", say: N["1"] },
   { cap: "Examples: Bixler", ring: R.examples, act: async (p, h) => { await h.click(1117, 635); await p.keyboard.type("Bixler"); await h.wait(900); }, say: N["2"].split(" It is in S I")[0] },
   { cap: "Published or placeholder", ring: [976, 655, 452, 60], say: N["3"] },
-  { cap: "Opening the example", ring: null, act: async (p, h) => { await h.click(1200, 684); await h.wait(2500); }, say: "It is in S I" + N["2"].split(" It is in S I")[1] },
+  { cap: "Opening the example", ring: null, act: async (p, h) => { await h.click(1200, 745); await h.wait(2500); }, say: "It is in S I" + N["2"].split(" It is in S I")[1] },
   { cap: "Define: payload and mission", ring: [24, 515, 1530, 470], act: async (p, h) => { await go("Editor")(p, h); await wheel(700)(p, h); }, say: N["4"].split(" The constraints are")[0] },
   { cap: "Define: constraints", ring: [24, 510, 1560, 190], act: wheel(560), say: "The constraints are" + N["4"].split(" The constraints are")[1] },
   { title: "Theory: same equations, small scale", sub: "The stall limit does not know how big the airplane is", tex: ["\\frac{W}{S}\\leq\\frac{1}{2}\\,\\rho\\,V_s^{2}\\,C_{L_{max}}=\\frac{1}{2}(1.225)(7)^{2}(1.4)\\approx 42\\ \\mathrm{N/m^{2}}"], say: N["5"] },

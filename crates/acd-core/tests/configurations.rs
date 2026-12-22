@@ -85,3 +85,34 @@ fn high_wing_adds_wing_mass() {
     let r = high.resolve();
     assert!((r.layout.deltas.wing_mass_factor - 1.2).abs() < 1e-12);
 }
+
+#[test]
+fn stability_says_when_its_method_does_not_apply() {
+    let p = Project::from_toml(include_str!("../../../examples/class_light.toml")).unwrap();
+    let flagged = |s: &acd_core::solve::Solution| {
+        s.stability
+            .as_ref()
+            .unwrap()
+            .notes
+            .first()
+            .is_some_and(|n| n.contains("does not apply"))
+    };
+    assert!(!flagged(&acd_core::solve(&p)));
+    let mut wing = p.clone();
+    wing.layout.kind = LayoutKind::FlyingWing;
+    let s = acd_core::solve(&wing);
+    assert!(flagged(&s) && s.notes.iter().any(|n| n.contains("does not apply")));
+    assert!(flagged(&acd_core::solve_live(&wing)));
+}
+
+#[test]
+fn a_new_choice_sets_the_builder_geometry_aside() {
+    let p = base();
+    assert!(p.configuration.is_some());
+    let (canard, notes) = Choice::parse("arrangement=canard")
+        .unwrap()
+        .apply(&p)
+        .unwrap();
+    assert!(canard.configuration.is_none());
+    assert!(notes.iter().any(|n| n.contains("builder geometry")));
+}

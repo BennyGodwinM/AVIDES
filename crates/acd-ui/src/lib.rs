@@ -59,6 +59,7 @@ mod tab_studies_edit;
 mod tab_studies_edit_concepts;
 mod tab_studies_edit_qfd;
 mod tab_surrogate;
+mod tab_validation;
 mod tab_vehicle;
 mod tab_vlm;
 mod unsaved;
@@ -171,6 +172,7 @@ enum Tab {
     Report,
     Fleet,
     Versions,
+    Validation,
     Compare,
 }
 
@@ -290,6 +292,7 @@ impl Tab {
         (Tab::Report, "Reports"),
         (Tab::Fleet, "Aircraft database"),
         (Tab::Versions, "Versions"),
+        (Tab::Validation, "Validation"),
         (Tab::Compare, "Compare"),
     ];
 
@@ -304,6 +307,7 @@ impl Tab {
                 | Tab::Vtol
                 | Tab::Fleet
                 | Tab::Versions
+                | Tab::Validation
         )
     }
 
@@ -407,6 +411,7 @@ struct App {
     pareto: tab_pareto::State,
     trades: tab_trades::State,
     fleet: tab_fleet::State,
+    validation: tab_validation::State,
     surrogate: tab_surrogate::State,
     versions: tab_versions::State,
     compare: tab_compare::State,
@@ -633,6 +638,7 @@ impl App {
             pareto: Default::default(),
             trades: Default::default(),
             fleet: Default::default(),
+            validation: Default::default(),
             surrogate: Default::default(),
             versions: Default::default(),
             compare: Default::default(),
@@ -3402,7 +3408,8 @@ impl eframe::App for App {
                 ui.set_opacity((0.25 + 0.75 * theme::ease_out_cubic(k)) as f32);
                 ctx.request_repaint();
             }
-            if self.results.is_empty() && self.tab != Tab::Overview && self.tab != Tab::Learn {
+            if self.results.is_empty()
+                && !matches!(self.tab, Tab::Overview | Tab::Learn | Tab::Validation) {
                 let w = ui.available_width();
                 theme::skeleton(ui, vec2(w, 40.0));
                 theme::skeleton(ui, vec2(w, (ui.available_height() - 20.0).max(80.0)));
@@ -3462,6 +3469,7 @@ impl eframe::App for App {
                         );
                     }
                 }
+                Tab::Validation => tab_validation::show(&mut self.validation, ui),
                 Tab::Learn => {
                     learn_req = tab_learn::show(&mut self.learn, ui);
                 }
@@ -3753,6 +3761,11 @@ impl eframe::App for App {
                         UnitSystem::Imperial
                     };
                     p.draft = Some(acd_core::draft::Draft::from_class(done.class, &p));
+                    // The class preset's builder geometry is a conventional airframe; drop it
+                    // so that a chosen arrangement, wing, tail or engine is what gets drawn.
+                    if done.layout != p.layout.kind || done.oml.is_some() {
+                        p.configuration = None;
+                    }
                     p.layout.kind = done.layout;
                     if done.oml.is_some() {
                         p.oml = done.oml.clone();
@@ -3852,6 +3865,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "sensitivity" | "trades" => StartArg::Tab(Tab::Sensitivity),
         "fleet" => StartArg::Tab(Tab::Fleet),
         "versions" => StartArg::Tab(Tab::Versions),
+        "validation" => StartArg::Tab(Tab::Validation),
         "compare" => StartArg::Tab(Tab::Compare),
         "uncertainty" => StartArg::Tab(Tab::Uncertainty),
         "surrogate" | "surrogates" => StartArg::Tab(Tab::Surrogate),

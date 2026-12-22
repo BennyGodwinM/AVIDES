@@ -7,7 +7,7 @@ const overlay = table(["", "Published", "AVIDES", "Gap"], [["Takeoff weight", "2
 export default { name: "f-16-explainer", size: [1920, 1080], url: process.env.AVIDES_URL ?? "https://bennygodwinm.github.io/AVIDES/app/", steps: [
   { title: "Sizing an F-16 class fighter in AVIDES", sub: "A supersonic fighter from its requirements, with the theory behind each screen", ...PIC.f16, say: N["1"] },
   { cap: "Examples: F-16", ring: R.examples, act: async (p, h) => { await h.click(1117, 635); await p.keyboard.type("F-16"); await h.wait(900); }, say: N["2"].split(" It is in US units")[0] },
-  { cap: "Opening the example", ring: null, act: async (p, h) => { await h.click(1200, 684); await h.wait(2500); }, say: "It is in US units" + N["2"].split(" It is in US units")[1] },
+  { cap: "Opening the example", ring: null, act: async (p, h) => { await h.click(1200, 745); await h.wait(2500); }, say: "It is in US units" + N["2"].split(" It is in US units")[1] },
   { cap: "Define: five constraints", ring: [24, 500, 1560, 240], act: async (p, h) => { await go("Editor")(p, h); await wheel(1400)(p, h); }, say: N["3"].split(" The mission is")[0] },
   { cap: "Define: mission and payload", ring: [24, 515, 1530, 470], act: wheel(-700), say: "The mission is" + N["3"].split(" The mission is")[1] },
   { cap: "Published or assumed", ring: null, say: N["4"] },

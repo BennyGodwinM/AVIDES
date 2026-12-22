@@ -3,12 +3,12 @@ import { go, openExample, R, PIC, table } from "./lib.mjs";
 const N = JSON.parse(fs.readFileSync(new URL("./c172-explainer.narration.json", import.meta.url)));
 const scroll = (dy, x = 1000, y = 850) => async (p, h) => { await h.move(x, y); await h.wait(300); for (let i = 0; i < 4; i++) { await p.mouse.wheel(0, dy / 4); await h.wait(150); } await h.wait(1200); await h.move(x + 3, y + 3); };
 const wheel = (dy, y = 600) => scroll(dy, 800, y);
-const overlay = table(["", "Published", "AVIDES", "Gap"], [["Takeoff weight", "2550 lb", "2422 lb", "-5.0%"], ["Empty weight", "1680 lb", "1527 lb", "-9.1%"], ["Wing area", "174 ft²", "155 ft²", "-10.8%"], ["Power", "180 hp", "187 hp", "+4.1%"], ["Fuel", "318 lb", "335 lb", "+5.3%"]]);
+const overlay = table(["", "Published", "AVIDES", "Gap"], [["Takeoff weight", "2550 lb", "2437 lb", "-4.4%"], ["Empty weight", "1680 lb", "1537 lb", "-8.5%"], ["Wing area", "174 ft²", "156 ft²", "-10.2%"], ["Power", "180 hp", "189 hp", "+4.8%"], ["Fuel", "318 lb", "341 lb", "+7.1%"]]);
 export default { name: "cessna-172-explainer", size: [1920, 1080], url: process.env.AVIDES_URL ?? "https://bennygodwinm.github.io/AVIDES/app/", steps: [
   { title: "Sizing a Cessna 172 in AVIDES", sub: "Requirements to a sized design, with the theory behind each screen", ...PIC.c172, say: N["1"] },
   { cap: "Start screen", ring: [460, 83, 483, 336], say: N["2"] },
   { cap: "Examples: Cessna", ring: R.examples, act: async (p, h) => { await h.click(1117, 635); await p.keyboard.type("Cessna"); await h.wait(900); }, say: N["3"].split(" Its header")[0] },
-  { cap: "Opening the example", ring: null, act: async (p, h) => { await h.click(1200, 684); await h.wait(2500); }, say: "Its header" + N["3"].split(" Its header")[1] },
+  { cap: "Opening the example", ring: null, act: async (p, h) => { await h.click(1200, 745); await h.wait(2500); }, say: "Its header" + N["3"].split(" Its header")[1] },
   { cap: "The six design stages", ring: [8, 56, 640, 30], say: N["4"] },
   { cap: "Define: Editor, mission and payload", ring: null, act: async (p, h) => { await go("Editor")(p, h); await wheel(700)(p, h); }, say: N["5"].split(". The takeoff ground roll")[0] + "." },
   { cap: "Requirements, all published", ring: [24, 450, 1560, 260], act: wheel(700), say: "The takeoff ground roll" + N["5"].split("The takeoff ground roll")[1] },
