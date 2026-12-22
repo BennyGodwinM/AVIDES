@@ -1,4 +1,5 @@
 mod a11y;
+mod advanced;
 mod assistant;
 mod assistant_app;
 mod assistant_edit;
@@ -600,6 +601,7 @@ impl App {
             let names: Vec<&str> = Tab::ALL.iter().map(|t| t.1).collect();
             macmenu::Menu::install(&names, &cc.egui_ctx)
         };
+        advanced::set(prefs::get().advanced || advanced::used_by(&project));
         #[allow(unused_mut)]
         let mut app = App {
             units: project.units,
@@ -886,6 +888,7 @@ impl App {
     fn set_project(&mut self, mut p: Project, msg: String) {
         self.confirmed = [false; 8];
         self.report.forget_saved();
+        advanced::set(prefs::get().advanced || advanced::used_by(&p));
         self.draft_snapshot = serde_json::to_value(&p).unwrap_or_default();
         self.studies_hist.clear();
         self.vtol.adopt(&p);
@@ -1601,8 +1604,13 @@ impl App {
                     self.project.method = m;
                     ch = true;
                 }
-                ui.label("Overlay methods on the diagram:");
+                if advanced::on() {
+                    ui.label("Overlay methods on the diagram:");
+                }
                 ui.horizontal_wrapped(|ui| {
+                    if !advanced::on() {
+                        return;
+                    }
                     for &x in Method::ALL.iter() {
                         let mut on = self.overlay.contains(&x);
                         if ui.checkbox(&mut on, x.label()).changed() {
@@ -1640,18 +1648,20 @@ impl App {
                 }
                 let fam = family(&self.project.weight_model);
                 let mut new_fam = fam;
-                combo(ui, "Weight model")
-                    .selected_text(self.project.weight_model.label())
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut new_fam, Family::Simple, "Simple");
-                        ui.selectable_value(&mut new_fam, Family::Raymer, "Raymer (Table 3.1)");
-                        ui.selectable_value(&mut new_fam, Family::Roskam, "Roskam Part I");
-                        ui.selectable_value(
-                            &mut new_fam,
-                            Family::Fitted,
-                            "Fitted to aircraft data",
-                        );
-                    });
+                if advanced::on() {
+                    combo(ui, "Weight model")
+                        .selected_text(self.project.weight_model.label())
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut new_fam, Family::Simple, "Simple");
+                            ui.selectable_value(&mut new_fam, Family::Raymer, "Raymer (Table 3.1)");
+                            ui.selectable_value(&mut new_fam, Family::Roskam, "Roskam Part I");
+                            ui.selectable_value(
+                                &mut new_fam,
+                                Family::Fitted,
+                                "Fitted to aircraft data",
+                            );
+                        });
+                }
                 if new_fam != fam {
                     self.project.weight_model = match new_fam {
                         Family::Simple => WeightModel::Simple,
@@ -2334,7 +2344,7 @@ impl App {
                         }
                     });
                     // Next to the Project menu, not among the right-hand buttons, so those keep their positions.
-                    {
+                    if advanced::on() {
                         let ask = egui::Button::new(
                             RichText::new(if compact { "Ask" } else { "Ask Claude" }).strong(),
                         )
@@ -2417,6 +2427,7 @@ impl App {
                             self.settings.show(settings_ui::Page::Appearance);
                         }
                         if !compact
+                            && advanced::on()
                             && ui
                                 .add(egui::Button::new("Sync").min_size(vec2(26.0, 26.0)))
                                 .on_hover_text("Sync settings: keep projects in step across devices (off by default)")
@@ -2498,6 +2509,10 @@ impl App {
                         ui.horizontal_centered(|ui| {
                             ui.spacing_mut().item_spacing.x = 4.0;
                             for (n, st) in stages::Stage::ALL.into_iter().enumerate() {
+                                if st == stages::Stage::Analyze && !advanced::on() && current != st
+                                {
+                                    continue;
+                                }
                                 let step = n < stages::Stage::STEPS;
                                 if step && n > 0 {
                                     ui.label(RichText::new("›").color(p.dim));
@@ -2542,15 +2557,27 @@ impl App {
                                     None => st.hint().to_string(),
                                 };
                                 if ui.add(b).on_hover_text(tip).clicked() {
-                                    let first_visible = st
-                                        .tabs()
-                                        .iter()
-                                        .copied()
-                                        .find(|t| t.visible(&self.project));
-                                    let last =
-                                        self.stage_last[n].filter(|t| t.visible(&self.project));
+                                    let listed = |t: &Tab| {
+                                        t.visible(&self.project) && advanced::lists(*t, self.tab)
+                                    };
+                                    let first_visible = st.tabs().iter().copied().find(listed);
+                                    let last = self.stage_last[n].filter(listed);
                                     out = last.or(first_visible);
                                 }
+                            }
+                            ui.add_space(16.0);
+                            let mut adv = advanced::on();
+                            let hover = "Show every tool: the full editor, trade studies, sensitivity, detailed analyses and more";
+                            let switched = controls::switch(ui, &mut adv)
+                                .on_hover_text(hover)
+                                .changed();
+                            ui.label(RichText::new("Advanced").color(p.dim))
+                                .on_hover_text(hover);
+                            if switched {
+                                advanced::set(adv);
+                                let mut pr = prefs::get();
+                                pr.advanced = adv;
+                                prefs::set(pr);
                             }
                         });
                     });
@@ -2589,8 +2616,10 @@ impl App {
                         let pill_idx = ui.painter().add(egui::Shape::Noop);
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 2.0;
-                            modules_menu(ui, &mut self.project, &mut self.needs_solve);
-                            ui.add_space(4.0);
+                            if advanced::on() {
+                                modules_menu(ui, &mut self.project, &mut self.needs_solve);
+                                ui.add_space(4.0);
+                            }
                             let shown = Tab::shown();
                             let in_order: Vec<(Tab, &'static str)> = if rail_on {
                                 stage
@@ -2601,10 +2630,9 @@ impl App {
                             } else {
                                 shown
                             };
-                            for (t, label) in in_order
-                                .into_iter()
-                                .filter(|(t, _)| t.visible(&self.project))
-                            {
+                            for (t, label) in in_order.into_iter().filter(|(t, _)| {
+                                t.visible(&self.project) && advanced::lists(*t, self.tab)
+                            }) {
                                 let selected = t == self.tab;
                                 let font = egui::FontId::proportional(13.5);
                                 let galley = ui.painter().layout_no_wrap(

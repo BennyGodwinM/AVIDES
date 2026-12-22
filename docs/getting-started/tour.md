@@ -88,6 +88,9 @@ constraint diagram and of the weight buildup, and the constraint margins. The he
 **driving constraint**, the one that sets the design point, and a **spare margin** says how much the
 next constraint has to spare. Click a card's *open* link to jump to its tab.
 
+Most tabs below are listed only with the **Advanced** switch at the right of the step bar on; see
+[the step bar](../reference/ui.md#the-design-pipeline).
+
 (tab-mission)=
 ## Tab: Mission
 

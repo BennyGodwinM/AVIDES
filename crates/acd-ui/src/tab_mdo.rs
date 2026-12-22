@@ -523,14 +523,18 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         state.study = true;
         state.start_run(ctx.project, ctx.solution, ctx.units, ctx.egui);
     }
-    egui::SidePanel::left("mdo_options")
-        .resizable(true)
-        .default_width(310.0)
-        .show_inside(ui, |ui| {
-            egui::ScrollArea::vertical()
-                .auto_shrink([false, false])
-                .show(ui, |ui| options_panel(state, ui, ctx));
-        });
+    // Without the Advanced switch: the run button, the result and what limits it.
+    let advanced = crate::advanced::on();
+    if advanced {
+        egui::SidePanel::left("mdo_options")
+            .resizable(true)
+            .default_width(310.0)
+            .show_inside(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| options_panel(state, ui, ctx));
+            });
+    }
     egui::CentralPanel::default().show_inside(ui, |ui| {
         let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]);
         if let Some(y) = std::env::var("ACD_UI_SCROLL")
@@ -539,7 +543,13 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         {
             area = area.vertical_scroll_offset(y); // screenshot aid
         }
-        area.show(ui, |ui| results_panel(state, ui, ctx));
+        area.show(ui, |ui| {
+            if !advanced {
+                run_row(state, ui, ctx);
+                ui.add_space(8.0);
+            }
+            results_panel(state, ui, ctx);
+        });
     });
 }
 
@@ -813,6 +823,10 @@ fn options_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             .desired_width(f32::INFINITY),
     );
     ui.add_space(6.0);
+    run_row(state, ui, ctx);
+}
+
+fn run_row(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
     ui.horizontal(|ui| {
         let ready = matches!(state.doctor, Some(Ok(_)));
         if ui
@@ -850,7 +864,7 @@ fn results_panel(state: &State, ui: &mut egui::Ui, ctx: &Ctx) {
             if state.running {
                 live_panel(state, ui, u);
             } else {
-                ui.label("Press Run optimizer. The OpenMDAO engine re-solves the project with exact derivatives and reports the active constraints, Lagrange multipliers, KKT status and post-optimal sensitivities.");
+                ui.label("Press Run optimizer. It finds the best design point under your requirements and shows which ones limit it.");
             }
         }
         Some(Err(e)) => {

@@ -44,6 +44,23 @@ any tab. Ticks for Configuration, Shape and Report are kept for the current sess
 between the entries of the bar. Settings > General > Navigation brings back the single flat tab bar, and the
 bottom bar can be turned off there too.
 
+### The Advanced switch
+
+**Advanced**, at the right of the step bar, is off for a new project. Off, each step shows what it needs to be
+finished; on, every tool is listed. Nothing is removed: the command palette, a button that leads to a tool, or a
+keyboard shortcut still opens it. The choice is remembered, and a project that already holds the inputs of an
+advanced tool (uncertainty, loads, structures, performance, a fitted or statistical weight model and the like)
+opens with it on.
+
+| Step | Always | With Advanced on |
+|---|---|---|
+| Requirements | Mission, Requirement sets | Editor, Aircraft database |
+| Size | Diagram, Overview, Buildup | 3D surface, method overlays and weight-model choice in the sidebar |
+| Optimize | Run button, result and active constraints | Optimizer settings, Trade study, Sensitivity, Uncertainty, Surrogates, Design studies |
+| Shape | Layout / OML | Configuration builder, Propeller |
+| Report | Full design report | Other formats, Versions |
+| Elsewhere | Help | Analyze, Ask Claude, Sync, the Modules menu |
+
 **Mission**, the first screen of a new project, holds the payload, range, cruise, reserve and each performance
 requirement with its speed or distance and altitude. Values marked *typical* are the class's starting values;
 payload and range are marked *needed* until you set them or press **Use as is**.
