@@ -3319,11 +3319,13 @@ impl eframe::App for App {
             }
         }
         self.assistant_frame(ctx);
-        // Hold the first-run tour back while the start screen is up.
-        if self.start.open {
+        // Hold the first-run tour back while the start screen or the new-project wizard is up.
+        if self.start.open || self.wizard.open {
             if let Some(t) = help::take_tour(&mut self.help) {
                 self.start.deferred_tour = Some(t);
             }
+        } else if let Some(t) = self.start.deferred_tour.take() {
+            help::set_tour(&mut self.help, Some(t));
         }
         help::show_guide(ctx, &mut self.help);
         let here = match self.tab {
