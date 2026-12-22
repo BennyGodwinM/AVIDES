@@ -1127,7 +1127,9 @@ def stability_inputs(raw, oml=None) -> dict:
         and out["fuselage_diameter_m"] >= 0.0
     )
     if not ok:
-        raise ProjectError("[stability] has a value out of range (aspect ratios, taper, sweep, dihedral, CG, efficiency, arm fraction, Mach, control surface ratios)")
+        raise ProjectError(
+            "[stability] has a value out of range (aspect ratios, taper, sweep, dihedral, CG, efficiency, arm fraction, Mach, control surface ratios)"
+        )
     return out
 
 
