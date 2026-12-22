@@ -5,6 +5,7 @@ pub mod cfd;
 pub mod cpacs;
 pub mod flowunsteady;
 pub mod iges;
+pub mod meta;
 pub mod step;
 pub mod step_smooth;
 pub mod stl;

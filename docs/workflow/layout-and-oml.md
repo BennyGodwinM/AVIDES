@@ -102,6 +102,22 @@ All exports come from the same airframe model, so they agree with each other and
 | **CPACS 3.4** (`--formats cpacs`, library: `export::cpacs`; read back by `import::cpacs` and `acd import`) | DLR's aircraft XML: `header`, `vehicles/aircraft/model` with `reference`, a `wing` per surface (sections, elements with `airfoilUID`, positionings, segments, `symmetry`), a `fuselage` per body (sections, elements with `profileUID`; nacelles, booms and pods are fuselages), `profiles` (NACA outlines as `pointList`, superellipse rings), and an `acd` block under `toolspecific` for roles, rotors, gear and masses | {bdg-info}`partial` Well-formed, uIDs unique, every reference resolves, and the geometry round-trips through the importer (span, area, chord, twist, fuselage length and sections). **Not validated against the CPACS XSD and not loaded in TiGL or TiXI**: the DLR repositories could not be fetched from the build container and TiGL has no pip package. Rotors, gear and engines are not written as CPACS engine or landing-gear elements. See below. |
 | **OpenVSP script** (library: `export::vsp`) | An AngelScript `.vspscript` that rebuilds one `WING` per surface, one `FUSELAGE` per body, one `PROP` per rotor (with the blade chord, twist and thickness curves when blades are given), then writes the `.vsp3` | {bdg-info}`partial` The API names follow the public OpenVSP scripting documentation, but the script has not been run against OpenVSP (an install of the OpenVSP Python package was tried and no package exists on the package index here, so nothing in the script or the `.vsp3` has been verified). Gear, compartments and mass items appear only as comments. The `SetPCurve` blade calls and their constant names (`PROP_CHORD`, `PROP_TWIST`, `PROP_THICKNESS`) are likewise unverified. |
 
+### What each export says about itself
+
+Units, axes (x aft, y to starboard, z up), the origin (the model datum, x = 0 at the nose, y = 0 on the centre line),
+the project name, the run ID and the AVIDES version go into the STEP header (with the project's marking), the STL
+header (version, run ID, units and axes) and the bottom of the three-view (with the marking top and bottom). A JSON
+companion lists the same for every format, with the files written: `<name>-oml.export.json` from the tab and
+`oml-export.json` from `acd oml`.
+
+### Geometry check
+
+Before you export, the Export card says whether every part of the STL and STEP mesh is a closed solid with outward
+normals, no zero-area faces and no faces cutting through each other, and names the parts that are not. `acd oml`
+prints the same result, and the JSON companion records it. Each part is checked on its own, so a wing running into the
+fuselage is expected and not reported. Faces lying in the same plane are not tested against each other, and the smooth
+STEP surfaces and the other formats are not checked.
+
 ### Smooth STEP
 
 `airframe_smooth.step` is the CAD route when the faceted STEP is not enough: the same airframe as real surfaces,

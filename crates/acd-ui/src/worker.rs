@@ -158,6 +158,8 @@ pub struct OmlResponse {
     pub generation: u64,
     /// `None` when the project has no feasible design point.
     pub design: Option<Box<acd_oml::Design>>,
+    /// What the geometry check found on the design's exported mesh.
+    pub issues: Vec<acd_oml::validity::MeshIssue>,
     pub elapsed: Duration,
 }
 
@@ -213,7 +215,12 @@ fn oml_design(req: OmlRequest) -> OmlResponse {
             apply_propeller(&mut d, req.base_dir.as_deref());
             Box::new(d)
         });
+    let issues = design
+        .as_ref()
+        .map(|d| acd_oml::validity::check(&d.airframe))
+        .unwrap_or_default();
     OmlResponse {
+        issues,
         generation: req.generation,
         design,
         elapsed: t0.elapsed(),

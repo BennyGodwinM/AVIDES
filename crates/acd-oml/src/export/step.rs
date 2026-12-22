@@ -8,36 +8,8 @@
 //! CAD system sees a faceted solid it cannot re-blend. Coincident vertices are welded, degenerate
 //! triangles are dropped, and every point is written once. Units are millimetres.
 
-use crate::mesh::{airframe_parts, Mesh};
+use crate::mesh::{airframe_parts, weld};
 use crate::model::Airframe;
-use std::collections::HashMap;
-
-/// Weld coincident vertices (1 nm in model metres) and drop degenerate triangles.
-fn weld(m: &Mesh) -> (Vec<[f64; 3]>, Vec<[usize; 3]>) {
-    let mut map: HashMap<[i64; 3], usize> = HashMap::new();
-    let mut pts: Vec<[f64; 3]> = Vec::new();
-    let mut idx = Vec::with_capacity(m.v.len());
-    for p in &m.v {
-        let key = [
-            (p[0] * 1e9).round() as i64,
-            (p[1] * 1e9).round() as i64,
-            (p[2] * 1e9).round() as i64,
-        ];
-        let i = *map.entry(key).or_insert_with(|| {
-            pts.push(*p);
-            pts.len() - 1
-        });
-        idx.push(i);
-    }
-    let mut tris = Vec::new();
-    for t in &m.t {
-        let (a, b, c) = (idx[t[0] as usize], idx[t[1] as usize], idx[t[2] as usize]);
-        if a != b && b != c && a != c {
-            tris.push([a, b, c]);
-        }
-    }
-    (pts, tris)
-}
 
 fn esc(s: &str) -> String {
     s.replace('\'', "''").replace('\\', "\\\\")
@@ -150,6 +122,7 @@ pub fn step(af: &Airframe, rotors: bool, gear: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mesh::Mesh;
 
     #[test]
     fn weld_drops_degenerate_and_merges() {
