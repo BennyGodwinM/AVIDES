@@ -3,7 +3,7 @@ name: Web journeys
 # frozen canvas or theme flip. Screenshots are uploaded for a human look. Not a required check yet.
 on:
   pull_request:
-    paths: ["crates/**", "tools/web-journeys/**", "tools/build-web.sh", ".github/workflows/web-journeys.yml", "Cargo.lock"]
+    paths: ["crates/**", "tools/web-journeys/**", "tools/build-web.sh", "tools/ci/web-offline-scan.py", "tools/ci/web-url-allowlist.txt", ".github/workflows/web-journeys.yml", "Cargo.lock"]
   push:
     branches: [main]
   schedule:
@@ -37,6 +37,11 @@ jobs:
           WB=$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | grep version | cut -d'"' -f2)
           wasm-bindgen --version 2>/dev/null | grep -q "$WB" || cargo install wasm-bindgen-cli --version "$WB" --locked --force
           bash tools/build-web.sh web-dist
+      - name: No outside links in the built app
+        if: matrix.engine == 'chromium'
+        run: |
+          python3 tools/ci/web-offline-scan.py --selftest
+          python3 tools/ci/web-offline-scan.py web-dist
       - name: Record the browser build size
         if: matrix.engine == 'chromium'
         run: |
