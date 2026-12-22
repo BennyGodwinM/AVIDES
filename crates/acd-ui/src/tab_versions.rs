@@ -288,9 +288,8 @@ impl State {
                 self.note.clear();
                 self.say(now, format!("Baseline \"{}\" saved and locked", s.name));
                 self.reload();
-                self.a = s.parent.clone().map(Sel::Snap);
                 self.selected = Some(s.id.clone());
-                self.b = Sel::Snap(s.id);
+                (self.a, self.b) = after_save(s.parent, s.id);
             }
             Err(e) => self.say(now, format!("Could not save: {e}")),
         }
@@ -310,12 +309,19 @@ impl State {
                 self.note.clear();
                 self.say(now, format!("Saved \"{}\"", s.name));
                 self.reload();
-                // Show the new snapshot against the one it came from.
-                self.a = s.parent.map(Sel::Snap);
-                self.b = Sel::Snap(s.id);
+                (self.a, self.b) = after_save(s.parent, s.id);
             }
             Err(e) => self.say(now, format!("Could not save: {e}")),
         }
+    }
+}
+
+/// What to compare after saving snapshot `id`: it against the one it came from, or, for the
+/// first one, against the working copy (comparing it with itself would show nothing).
+fn after_save(parent: Option<String>, id: String) -> (Option<Sel>, Sel) {
+    match parent {
+        Some(p) => (Some(Sel::Snap(p)), Sel::Snap(id)),
+        None => (Some(Sel::Snap(id)), Sel::Current),
     }
 }
 
@@ -2245,6 +2251,15 @@ mod tests {
         assert!(d.to_string_lossy().ends_with("unsaved.acd-snapshots"));
         let d = dir_for("/a/b/plane.toml");
         assert_eq!(d, PathBuf::from("/a/b/plane.acd-snapshots"));
+    }
+
+    #[test]
+    fn the_first_snapshot_is_compared_with_the_working_copy() {
+        assert!(after_save(None, "a".into()) == (Some(Sel::Snap("a".into())), Sel::Current));
+        assert!(
+            after_save(Some("a".into()), "b".into())
+                == (Some(Sel::Snap("a".into())), Sel::Snap("b".into()))
+        );
     }
 
     #[test]

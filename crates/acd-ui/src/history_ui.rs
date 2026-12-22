@@ -23,8 +23,9 @@ pub fn show(ui: &mut Ui, st: &mut State, log: &mut [HistoryEntry]) -> Option<Rev
         ui.label(RichText::new("EDIT HISTORY").small().color(p.dim));
         ui.label(
             RichText::new(format!(
-                "{} recorded changes, saved in the project file",
-                log.len()
+                "{} recorded {}, saved in the project file",
+                log.len(),
+                if log.len() == 1 { "change" } else { "changes" }
             ))
             .small()
             .weak(),
