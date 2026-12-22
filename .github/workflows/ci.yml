@@ -147,3 +147,11 @@ jobs:
           cargo test --workspace --locked --offline
           EOF
           sudo unshare --net -- bash -c "ip link set lo up && exec sudo -u '$USER' env PATH='$PATH' HOME='$HOME' bash '$RUNNER_TEMP/offline.sh'"
+
+  deny:
+    name: dependency advisories and licences
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2

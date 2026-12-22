@@ -29,6 +29,8 @@ impl std::fmt::Display for Error {
 }
 impl std::error::Error for Error {}
 type Result<T> = std::result::Result<T, Error>;
+mod signature;
+
 fn err<E: std::fmt::Display>(c: &str, e: E) -> Error {
     Error(format!("{c}: {e}"))
 }
@@ -302,6 +304,17 @@ pub fn download_verified_cancel(
     progress: &mut dyn FnMut(u64, u64),
     cancel: &std::sync::atomic::AtomicBool,
 ) -> Result<PathBuf> {
+    download_checked(signature::pinned_key(), rel, kind, dir, progress, cancel)
+}
+
+fn download_checked(
+    key: Option<&str>,
+    rel: &Release,
+    kind: Kind,
+    dir: &Path,
+    progress: &mut dyn FnMut(u64, u64),
+    cancel: &std::sync::atomic::AtomicBool,
+) -> Result<PathBuf> {
     refuse_offline()?;
     let asset = rel
         .asset_for(kind)
@@ -315,6 +328,18 @@ pub fn download_verified_cancel(
         .map_err(|e| err("cannot fetch SHA256SUMS", e))?
         .into_string()
         .map_err(|e| err("bad SHA256SUMS", e))?;
+    if let Some(key) = key {
+        let sig = rel.asset("SHA256SUMS.txt.minisig").ok_or_else(|| {
+            Error("the release checksums are not signed; refusing to install".into())
+        })?;
+        let sig = agent()
+            .get(&sig.browser_download_url)
+            .call()
+            .map_err(|e| err("cannot fetch the checksum signature", e))?
+            .into_string()
+            .map_err(|e| err("bad checksum signature", e))?;
+        signature::verify(key, sums.as_bytes(), &sig)?;
+    }
     let want = find_hash(&sums, &asset.name)
         .ok_or_else(|| Error(format!("{} is not listed in SHA256SUMS.txt", asset.name)))?;
     fs::create_dir_all(dir).map_err(|e| err("cannot create download folder", e))?;
@@ -634,9 +659,70 @@ mod tests {
         assert_eq!(l.len(), 1);
         assert_eq!(l[0].tag_name, "v9.9.9");
         let dir = std::env::temp_dir().join(format!("acd-update-test-{}", std::process::id()));
-        let p = download_verified(&l[0], Kind::Zip, &dir, &mut |_, _| {}).unwrap();
+        let cancel = std::sync::atomic::AtomicBool::new(false);
+        let p = download_checked(None, &l[0], Kind::Zip, &dir, &mut |_, _| {}, &cancel).unwrap();
         assert_eq!(fs::read(&p).unwrap(), pkg);
         std::env::remove_var("ACD_UPDATE_FEED");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    /// With a key built in, the checksums must carry a valid signature before anything is fetched.
+    #[test]
+    fn download_refuses_unsigned_or_wrongly_signed_checksums() {
+        use std::io::{Read as _, Write as _};
+        let key = signature::key_line(include_str!("../tests/sig/k.pub")).unwrap();
+        let other = signature::key_line(include_str!("../tests/sig/other.pub")).unwrap();
+        let lis = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", lis.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for c in lis.incoming() {
+                let mut c = c.unwrap();
+                let mut buf = [0u8; 2048];
+                let n = c.read(&mut buf).unwrap();
+                let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                let body: &[u8] = if req.starts_with("GET /sig") {
+                    include_bytes!("../tests/sig/sums.minisig")
+                } else if req.starts_with("GET /sums") {
+                    include_bytes!("../tests/sig/sums")
+                } else {
+                    b"package"
+                };
+                let _ = write!(
+                    c,
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = c.write_all(body);
+            }
+        });
+        let asset = |name: &str, path: &str| {
+            format!(r#"{{"name":"{name}","browser_download_url":"{base}/{path}","size":7}}"#)
+        };
+        let release = |signed: bool| -> Release {
+            let mut assets = vec![
+                asset("acd-v9.0.0-windows-x64.msi", "pkg"),
+                asset("SHA256SUMS.txt", "sums"),
+            ];
+            if signed {
+                assets.push(asset("SHA256SUMS.txt.minisig", "sig"));
+            }
+            serde_json::from_str(&format!(
+                r#"{{"tag_name":"v9.0.0","assets":[{}]}}"#,
+                assets.join(",")
+            ))
+            .unwrap()
+        };
+        let dir = std::env::temp_dir().join(format!("acd-sig-test-{}", std::process::id()));
+        let cancel = std::sync::atomic::AtomicBool::new(false);
+        let go = |key: &str, rel: &Release| {
+            download_checked(Some(key), rel, Kind::Msi, &dir, &mut |_, _| {}, &cancel)
+                .unwrap_err()
+                .to_string()
+        };
+        assert!(go(key, &release(false)).contains("not signed"));
+        assert!(go(other, &release(true)).contains("signature"));
+        // A good signature gets as far as the package, whose hash is not the listed one.
+        assert!(go(key, &release(true)).contains("checksum mismatch"));
         let _ = fs::remove_dir_all(dir);
     }
 
