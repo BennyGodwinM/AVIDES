@@ -1505,3 +1505,35 @@ fn flowunsteady_detects_julia_and_refuses_the_template() {
         "{e}"
     );
 }
+
+#[test]
+fn project_settings_that_change_what_runs_wait_for_consent() {
+    let dir = std::env::temp_dir().join(format!("acd-trust-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let template = dir.join("beam.comm");
+    std::fs::write(&template, "one").unwrap();
+    let text = format!(
+        "[tools.openvsp]\nextra_args = [\"-x\"]\n[tools.code_aster]\ntemplate = '{}'\n",
+        template.display()
+    );
+    let mut s = ToolSettings::from_project_toml(&text).unwrap();
+    assert!(s.blocked(ToolId::Openvsp).is_some());
+    assert!(s.blocked(ToolId::Su2).is_none());
+    let err = run_blocking(
+        ToolId::Openvsp,
+        &model(),
+        &s,
+        &AtomicBool::new(false),
+        |_| panic!("nothing may start"),
+    )
+    .unwrap_err();
+    assert!(matches!(err, ToolError::Untrusted { .. }), "{err}");
+
+    let accepted = s.blocked(ToolId::CodeAster).unwrap().fingerprint();
+    s.trusted.push(accepted);
+    assert!(s.blocked(ToolId::CodeAster).is_none());
+    // Editing the template asks again.
+    std::fs::write(&template, "two").unwrap();
+    assert!(s.blocked(ToolId::CodeAster).is_some());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

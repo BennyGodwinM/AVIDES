@@ -22,7 +22,9 @@ pub use jobs::{JobEvent, JobHandle, JobManager};
 pub use model::AircraftModel;
 pub use result::ToolResult;
 pub use runner::Stream;
-pub use settings::{AirfoilOptions, CfdOptions, ModelInputs, ScanRule, ToolConfig, ToolSettings};
+pub use settings::{
+    AirfoilOptions, CfdOptions, ModelInputs, ProjectRequest, ScanRule, ToolConfig, ToolSettings,
+};
 pub use tool::{detect, Deck, Detection, Tool, Verification};
 
 use serde::{Deserialize, Serialize};
@@ -208,6 +210,12 @@ pub fn run_blocking(
     let cfg = settings.config(id);
     if !cfg.enabled {
         return Err(ToolError::Disabled(id));
+    }
+    if let Some(r) = settings.blocked(id) {
+        return Err(ToolError::Untrusted {
+            tool: id,
+            what: r.lines.join("; "),
+        });
     }
     let t = tool_for(id);
     let (_, exe) = t.locate(cfg, &tool::path_dirs());

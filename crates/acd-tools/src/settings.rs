@@ -265,6 +265,12 @@ pub struct ToolSettings {
     /// Keep work directories after a run (they are never deleted automatically anyway;
     /// this only controls whether the UI should offer cleanup).
     pub keep_workdirs: bool,
+    /// What the project file asked for that changes what a tool runs (see [`ProjectRequest`]).
+    #[serde(skip)]
+    pub project_requests: Vec<ProjectRequest>,
+    /// Fingerprints of requests the user has accepted on this computer.
+    #[serde(skip)]
+    pub trusted: Vec<String>,
 }
 
 impl ToolSettings {
@@ -352,6 +358,10 @@ impl ToolSettings {
             c.path = env("PATH");
             c.helper_path = env("HELPER_PATH");
         }
+        s.project_requests = ToolId::ALL
+            .iter()
+            .filter_map(|&id| ProjectRequest::of(id, s.config(id)))
+            .collect();
         Ok(s)
     }
 
@@ -377,6 +387,17 @@ impl ToolSettings {
         out
     }
 
+    /// The project-file request for `id` that has not been accepted, if any. A run is refused
+    /// while there is one. `ACD_TRUST_PROJECT_TOOLS=1` accepts everything (scripts and CI).
+    pub fn blocked(&self, id: ToolId) -> Option<&ProjectRequest> {
+        if std::env::var("ACD_TRUST_PROJECT_TOOLS").is_ok_and(|v| v == "1") {
+            return None;
+        }
+        self.project_requests
+            .iter()
+            .find(|r| r.tool == id && !self.trusted.contains(&r.fingerprint()))
+    }
+
     /// Standalone settings file text (TOML) under a `[tools]` table.
     pub fn to_toml(&self) -> Result<String, ToolError> {
         let mut t = toml::Table::new();
@@ -385,5 +406,64 @@ impl ToolSettings {
             toml::Value::try_from(self).map_err(|e| ToolError::Settings(e.to_string()))?,
         );
         toml::to_string_pretty(&t).map_err(|e| ToolError::Settings(e.to_string()))
+    }
+}
+
+/// Settings in a project file that decide what an external program does: extra command-line
+/// arguments, commands typed into it, and the template deck it reads (some decks are scripts).
+/// A project file from someone else must not choose these without the user agreeing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProjectRequest {
+    pub tool: ToolId,
+    /// One readable line per setting.
+    pub lines: Vec<String>,
+    template: Option<PathBuf>,
+}
+
+impl ProjectRequest {
+    fn of(tool: ToolId, c: &ToolConfig) -> Option<ProjectRequest> {
+        let name = tool.to_string();
+        let mut lines = Vec::new();
+        if let Some(t) = &c.template {
+            lines.push(format!("[tools.{name}] template = {:?}", t.display()));
+        }
+        if !c.commands.is_empty() {
+            lines.push(format!("[tools.{name}] commands = {:?}", c.commands));
+        }
+        if !c.extra_args.is_empty() {
+            lines.push(format!("[tools.{name}] extra_args = {:?}", c.extra_args));
+        }
+        (!lines.is_empty()).then(|| ProjectRequest {
+            tool,
+            lines,
+            template: c.template.clone(),
+        })
+    }
+
+    /// Changes when a setting or the content of the template changes, so an accepted project
+    /// asks again after either is edited.
+    pub fn fingerprint(&self) -> String {
+        use sha2::{Digest, Sha256};
+        let mut h = Sha256::new();
+        for l in &self.lines {
+            h.update(l.as_bytes());
+            h.update([0]);
+        }
+        if let Some(t) = &self.template {
+            let mut files = if t.is_dir() {
+                std::fs::read_dir(t)
+                    .map(|d| d.filter_map(|e| e.ok()).map(|e| e.path()).collect())
+                    .unwrap_or_default()
+            } else {
+                vec![t.clone()]
+            };
+            files.sort();
+            for f in files {
+                h.update(f.display().to_string().as_bytes());
+                h.update(std::fs::read(&f).unwrap_or_default());
+                h.update([0]);
+            }
+        }
+        h.finalize().iter().map(|b| format!("{b:02x}")).collect()
     }
 }

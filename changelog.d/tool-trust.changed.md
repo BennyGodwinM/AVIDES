@@ -1,0 +1,1 @@
+External-tool templates, commands and extra arguments found in a project file now do nothing until you allow them on the Tools tab (command line: `ACD_TRUST_PROJECT_TOOLS=1`). A new docs page lists every network connection the app can make.

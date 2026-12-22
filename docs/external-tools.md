@@ -134,3 +134,7 @@ h.cancel();
 ```
 `detect_all(&settings, probe_version)` lists installations; run it off the UI thread because
 version probes execute the tools. Jobs run concurrently, one thread each.
+
+## Settings a project file asks for
+
+`template`, `commands` and `extra_args` in a project's `[tools.*]` tables only take effect after you allow them (the **Tools** tab, or `ACD_TRUST_PROJECT_TOOLS=1` on the command line). See [Network use and project files](about/security.md).
