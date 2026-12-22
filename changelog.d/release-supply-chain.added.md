@@ -1,1 +1,0 @@
-Releases now include a parts list (SBOM) and the full source with all dependencies, and the updater can require signed checksums once a signing key is added. Spreadsheet-writing dependencies were updated to clear published security advisories.

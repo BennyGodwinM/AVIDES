@@ -14,6 +14,7 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 The app now leads you through six steps, from requirements to a saved report, with a new tutorial and an Advanced switch for the specialist tools. You can compare configurations on your own requirements, save locked baselines and check the results against published data. This release also fixes many bugs, especially in US units and impossible inputs.
 
 ### Added
+- Releases now include a parts list (SBOM) and the full source with all dependencies, and the updater can require signed checksums once a signing key is added. Spreadsheet-writing dependencies were updated to clear published security advisories.
 - **Settings > Network** lists every server the app can contact and has a **Work offline** switch that blocks update checks, cloud sync and Ask Claude (command line: `ACD_OFFLINE=1`).
 - Baselines for review gates: a locked, hash-checked snapshot (`Save baseline`, `acd snapshot baseline`), a history view of takeoff mass, empty mass, range and cost against new `[targets]`, and a difference report between two baselines on the Reports tab and from `acd snapshot report`.
 - A Compare tab (Configure stage) sizes every arrangement, wing position, tail, engine mount or lift system on the project's own requirements, with cited pros and cons and a button to switch.
