@@ -46,6 +46,7 @@ pub mod net;
 pub mod pareto;
 pub mod performance;
 pub mod powertrain;
+pub mod programme;
 pub mod project;
 pub mod propulsion;
 pub mod propulsion_install;

@@ -2,12 +2,14 @@
 //! the app modules the project starts with (see `acd_core::modules`); they can be changed later
 //! from the Modules menu in the tab bar.
 
-use crate::controls::{self, Kind};
+use crate::controls::{self, FieldState, Kind};
 use crate::theme;
 use acd_core::layout::LayoutKind;
 use acd_core::library::Params;
 use acd_core::library::{self, AircraftClass};
+use acd_core::marking::Marking;
 use acd_core::modules::{self, LiftChoice, Module, PowerChoice, SpeedChoice};
+use acd_core::programme::{Market, Programme, BASES};
 use acd_oml::inputs::{EngineMount, TailKind, WingPos};
 use eframe::egui::{self, vec2, RichText};
 
@@ -25,6 +27,9 @@ pub struct State {
     mount: usize,
     /// Class whose defaults are currently filled in.
     prefilled: Option<usize>,
+    name: String,
+    programme: Programme,
+    marking: Marking,
 }
 
 /// What the wizard produced: the class to instantiate and the modules to switch on.
@@ -34,6 +39,10 @@ pub struct Done {
     pub layout: LayoutKind,
     /// The `[oml]` placement choices (None when everything is automatic).
     pub oml: Option<toml::Value>,
+    /// Project name as typed ("New project" when left blank).
+    pub name: String,
+    pub programme: Option<Programme>,
+    pub marking: Option<Marking>,
 }
 
 const WING: [(&str, Option<WingPos>); 6] = [
@@ -145,6 +154,12 @@ pub fn show(ctx: &egui::Context, st: &mut State) -> Option<Option<Done>> {
                     .color(p.dim),
             );
             ui.add_space(8.0);
+            // The programme and defaults sections can be long: scroll rather than leave the screen.
+            let room = (ctx.content_rect().height() - 230.0).max(200.0);
+            let (kind, m) = egui::ScrollArea::vertical().max_height(room).show(ui, |ui| {
+            ui.label(RichText::new("Project name").strong());
+            controls::text_field(ui, &mut st.name, ui.available_width() - 20.0, FieldState::Normal);
+            ui.add_space(8.0);
             ui.label(RichText::new("Aircraft class").strong());
             let label = classes.get(st.class).map(|c| c.label()).unwrap_or("");
             egui::ComboBox::from_id_salt("wiz-class")
@@ -234,6 +249,16 @@ pub fn show(ctx: &egui::Context, st: &mut State) -> Option<Option<Done>> {
                 .color(p.dim),
             );
             ui.add_space(8.0);
+            egui::CollapsingHeader::new("Programme and marking (optional)").show(ui, |ui| {
+                programme_fields(ui, &mut st.programme, &mut st.marking);
+            });
+            if let Some(&class) = classes.get(st.class) {
+                egui::CollapsingHeader::new("Where this class's starting values come from")
+                    .show(ui, |ui| class_sources(ui, class));
+            }
+            (kind, m)
+            }).inner;
+            ui.add_space(8.0);
             ui.horizontal(|ui| {
                 if controls::button(ui, "Create project", Kind::Primary).clicked() {
                     if let Some(&class) = classes.get(st.class) {
@@ -251,6 +276,12 @@ pub fn show(ctx: &egui::Context, st: &mut State) -> Option<Option<Done>> {
                             modules: m.clone(),
                             layout: kind,
                             oml: crate::tab_oml::encode_overrides(&o),
+                            name: match st.name.trim() {
+                                "" => "New project".into(),
+                                n => n.to_string(),
+                            },
+                            programme: (!st.programme.is_empty()).then(|| st.programme.clone()),
+                            marking: st.marking.line().is_some().then(|| st.marking.clone()),
                         }));
                     }
                 }
@@ -265,4 +296,68 @@ pub fn show(ctx: &egui::Context, st: &mut State) -> Option<Option<Done>> {
         st.open = false;
     }
     result
+}
+
+/// The programme details and document marking, as edited in the wizard and on the mission screen.
+/// Returns true when something changed.
+pub fn programme_fields(ui: &mut egui::Ui, p: &mut Programme, m: &mut Marking) -> bool {
+    let before = (p.clone(), m.clone());
+    egui::Grid::new(ui.id().with("programme"))
+        .num_columns(2)
+        .spacing([10.0, 6.0])
+        .show(ui, |ui| {
+            let line = |ui: &mut egui::Ui, label: &str, v: &mut String| {
+                ui.label(label);
+                controls::text_field(ui, v, 240.0, FieldState::Normal);
+                ui.end_row();
+            };
+            line(ui, "Programme", &mut p.programme);
+            line(ui, "Author / organisation", &mut p.organisation);
+            ui.label("Market");
+            egui::ComboBox::from_id_salt("programme-market")
+                .selected_text(p.market.map_or("Not set", Market::label))
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut p.market, None, "Not set");
+                    for k in Market::ALL {
+                        ui.selectable_value(&mut p.market, Some(k), k.label());
+                    }
+                });
+            ui.end_row();
+            ui.label("Regulatory basis");
+            egui::ComboBox::from_id_salt("programme-basis")
+                .selected_text(p.basis.clone().unwrap_or_else(|| "None".into()))
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut p.basis, None, "None");
+                    for b in BASES {
+                        ui.selectable_value(&mut p.basis, Some(b.to_string()), b);
+                    }
+                });
+            ui.end_row();
+            line(ui, "Marking banner", &mut m.banner);
+            line(ui, "Distribution statement", &mut m.distribution);
+            line(ui, "Export-control notice", &mut m.export_control);
+        });
+    ui.label(
+        RichText::new("Recorded with the project. The marking is printed on exports as you type it; AVIDES does not classify anything or check compliance with the basis.")
+            .small()
+            .weak(),
+    );
+    before != (p.clone(), m.clone())
+}
+
+/// Each group of a class preset's starting values, where it comes from and whether it was read
+/// from a source or is only a typical value.
+fn class_sources(ui: &mut egui::Ui, class: AircraftClass) {
+    let pal = theme::pal(ui.ctx());
+    for n in library::template(class).sources {
+        ui.horizontal_wrapped(|ui| {
+            if n.basis == library::Basis::Read {
+                ui.colored_label(pal.good, "from source");
+            } else {
+                ui.colored_label(pal.warn, "unverified");
+            }
+            ui.label(RichText::new(n.item).small().strong());
+            ui.label(RichText::new(n.reference).small().weak());
+        });
+    }
 }

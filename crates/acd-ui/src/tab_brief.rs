@@ -315,8 +315,30 @@ pub fn show(ui: &mut egui::Ui, p: &mut Project, sys: UnitSystem, read_only: bool
                 ui.add_space(12.0);
                 right(ui, p, &mut out);
             }
+            ui.add_space(12.0);
+            programme_card(ui, p, read_only, &mut out);
         });
     out
+}
+
+/// Who the design is for, and the marking on its exports. Closed until something is filled in.
+fn programme_card(ui: &mut egui::Ui, p: &mut Project, read_only: bool, out: &mut Output) {
+    let set = p.programme.is_some() || p.marking.is_some();
+    let mut programme = p.programme.clone().unwrap_or_default();
+    let mut marking = p.marking.clone().unwrap_or_default();
+    let mut changed = false;
+    egui::CollapsingHeader::new("Programme and marking")
+        .default_open(set)
+        .show(ui, |ui| {
+            ui.add_enabled_ui(!read_only, |ui| {
+                changed = crate::wizard::programme_fields(ui, &mut programme, &mut marking);
+            });
+        });
+    if changed {
+        p.programme = (!programme.is_empty()).then_some(programme);
+        p.marking = (marking != Default::default()).then_some(marking);
+        out.changed = true;
+    }
 }
 
 #[cfg(test)]

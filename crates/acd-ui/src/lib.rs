@@ -3976,7 +3976,9 @@ impl eframe::App for App {
         if let Some(Some(done)) = wizard::show(ctx, &mut self.wizard) {
             match library::instantiate(done.class, &Params::default()) {
                 Ok(mut p) => {
-                    p.name = "New project".into();
+                    p.name = done.name.clone();
+                    p.programme = done.programme.clone();
+                    p.marking = done.marking.clone();
                     p.units = if prefs::get().default_si {
                         UnitSystem::Si
                     } else {

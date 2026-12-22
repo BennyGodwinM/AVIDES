@@ -1,0 +1,1 @@
+New project: name the project and, if you like, record the programme, organisation, market, regulatory basis and export marking; the Mission screen shows and edits them later. The window also lists where each class's starting values come from and which are unverified.

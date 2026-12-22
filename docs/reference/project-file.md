@@ -387,13 +387,19 @@ Requirement targets that baselines are compared with: `max_takeoff_mass`, `max_e
 range) and `max_unit_cost` (USD, Raymer DAPCA IV). Each is optional and takes a unit, like other quantities. Sizing and
 the optimizer do not read them. See [baselines](../workflow/versions.md).
 
+## `[programme]` (optional)
+
+Who the design is for: `programme`, `organisation`, `market` (`"defense"` or `"commercial"`) and `basis`, the regulatory
+basis you work to (for example `"14 CFR Part 23"`). All are optional and none is set unless you fill it in. They are
+recorded with the project; no analysis reads them and nothing is checked against the basis.
+
 ## `[marking]` (optional)
 
 Text printed on every exported report. `banner` (for example a classification or handling marking), `distribution`
 (distribution statement) and `export_control` (export-control notice) are all optional. The filled ones are joined with
 ` | ` at the top and bottom of PDF pages, in the header of Excel sheets, on the HTML and LaTeX reports and as `#`
 comment lines at the top of CSV files. AVIDES does not classify anything; it prints what you type. In the app the three
-fields are in the Project card of the Editor.
+fields are under **Programme and marking** in the New project window and at the bottom of the Mission screen.
 
 ## `[[decision]]` (optional, repeatable)
 

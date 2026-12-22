@@ -73,6 +73,10 @@ line).
 Switch to the **3D weight surface** and **Buildup** tabs to see the same design from two other
 angles. [A tour of the window](tour.md) explains every control.
 
+**Starting your own project.** **Project > New project** asks for a name, the aircraft class and the arrangement.
+**Programme and marking** records who it is for and prints your marking on exports, and **Where this class's starting
+values come from** says which groups of starting values were read from a source and which are unverified.
+
 ## 4. Optimize with OpenMDAO
 
 ```console
