@@ -19,8 +19,8 @@ pub const STEPS: &[Step] = &[
         compact_text: None,
     },
     Step {
-        title: "2  Follow the stages",
-        text: "The bar under the title runs Define, Size, Optimize, Configure, Analyze, Deliver. Click a stage to see its tabs. A mark on a stage says whether the design is feasible or the optimizer result is out of date, and the bar at the bottom suggests the next step.",
+        title: "2  Follow the six steps",
+        text: "The bar under the title runs Requirements, Size, Configuration, Optimize, Shape, Report. A step gets a tick when it is done. The bar at the bottom says what to do and its Next button takes you to the following step.",
         topic: "guide.workflow",
         compact_text: None,
     },
@@ -32,13 +32,13 @@ pub const STEPS: &[Step] = &[
     },
     Step {
         title: "4  Optimize, then lay it out",
-        text: "Optimize finds the best point under your constraints and shows trades, sensitivity and uncertainty. Configure draws the aircraft: layout, outer mold line, rotors and propellers. Analyze holds the detailed studies you switch on as Modules.",
+        text: "Optimize finds the best point under your constraints and shows trades, sensitivity and uncertainty. Shape draws the aircraft: three views, outer mold line and propellers. Analyze holds the detailed studies you switch on as Modules.",
         topic: "mdo.openmdao",
         compact_text: None,
     },
     Step {
         title: "5  Report, and never lose a change",
-        text: "Deliver writes the report (PDF, Excel, HTML, CSV, JSON). Every edit is recorded in the project's edit history with your name and an optional reason, and Versions saves named snapshots you can compare side by side (Ctrl+Shift+S from any tab). Press the ? icons, or open the Guide, for the equations behind a number.",
+        text: "Report writes the report (PDF, Excel, HTML, CSV, JSON). Every edit is recorded in the project's edit history with your name and an optional reason, and Versions saves named snapshots you can compare side by side (Ctrl+Shift+S from any tab). Press the ? icons, or open the Guide, for the equations behind a number.",
         topic: "versions.overview",
         compact_text: None,
     },
