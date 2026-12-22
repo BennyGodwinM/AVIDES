@@ -348,6 +348,7 @@ impl App {
             if !p.autosave
                 || self.policy.read_only
                 || self.path_text.is_empty()
+                || self.invalid.is_some()
                 || now - self.settings.last_autosave < p.autosave_mins as f64 * 60.0
             {
                 return;
