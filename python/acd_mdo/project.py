@@ -1110,7 +1110,12 @@ def stability_inputs(raw, oml=None) -> dict:
     tt = "twin_fin" if tt == "h_tail" else tt
     out["tail_type"] = tt if tt in ("conventional", "t_tail", "v_tail", "cruciform", "twin_fin") else "conventional"
     ok = (
-        out["aspect_ratio"] > 1.0
+        1.0 < out["aspect_ratio"] <= 100.0
+        and abs(out["sweep_quarter_deg"]) < 80.0
+        and abs(out["tail_sweep_quarter_deg"]) < 80.0
+        and abs(out["dihedral_deg"]) < 45.0
+        and -1.0 <= out["cg_mac"] <= 2.0
+        and -1.0 <= out["wing_ac_mac"] <= 2.0
         and 0.0 < out["taper"] <= 1.5
         and out["htail_aspect_ratio"] > 0.5
         and 0.0 < out["tail_efficiency"] <= 1.2
@@ -1122,7 +1127,7 @@ def stability_inputs(raw, oml=None) -> dict:
         and out["fuselage_diameter_m"] >= 0.0
     )
     if not ok:
-        raise ProjectError("[stability] has a value out of range (aspect ratios, taper, efficiency, arm fraction, Mach, control surface ratios)")
+        raise ProjectError("[stability] has a value out of range (aspect ratios, taper, sweep, dihedral, CG, efficiency, arm fraction, Mach, control surface ratios)")
     return out
 
 

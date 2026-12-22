@@ -1,0 +1,1 @@
+- Impossible constraint, mission, aero and stability inputs (negative distances or speeds, NaN or infinite values) are now refused with a message naming the field. Before, they were silently ignored, printed NaN in the stability results, or were reported as an infeasible design.

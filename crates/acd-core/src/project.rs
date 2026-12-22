@@ -631,11 +631,158 @@ impl Project {
             .map_err(ProjectError::Invalid)?;
         self.layout.validate().map_err(ProjectError::Invalid)?;
         for c in &self.constraints {
-            if c.beta <= 0.0 || c.beta > 1.2 {
+            if !(c.beta > 0.0 && c.beta <= 1.2) {
                 return bad(&format!("constraint '{}' has an unreasonable beta", c.name));
             }
+            if c.enabled {
+                if let Some(m) = constraint_input_error(c) {
+                    return bad(&format!("constraint '{}': {m}", c.name));
+                }
+            }
+        }
+        {
+            use crate::propulsion::Propulsion as P;
+            if let P::HighBypass { throttle_ratio, .. }
+            | P::LowBypassDry { throttle_ratio, .. }
+            | P::LowBypassMax { throttle_ratio, .. }
+            | P::Turbojet { throttle_ratio, .. } = &self.propulsion
+            {
+                if !(*throttle_ratio > 0.0 && throttle_ratio.is_finite()) {
+                    return bad("propulsion.throttle_ratio must be positive");
+                }
+            }
+        }
+        for sg in &self.mission {
+            if let crate::mission::Segment::Cruise { name, altitude, .. } = sg {
+                if !plausible_altitude(altitude.0) {
+                    return bad(&format!(
+                        "mission segment '{name}': altitude must be between -5 and 86 km"
+                    ));
+                }
+            }
+        }
+        if !(self.aero.delta_cd0_takeoff >= 0.0 && self.aero.delta_cd0_takeoff.is_finite()) {
+            return bad("aero.delta_cd0_takeoff must be 0 or more");
+        }
+        if !self.aero.k2.is_finite() {
+            return bad("aero.k2 must be a finite number");
         }
         Ok(())
+    }
+}
+
+/// The atmosphere model covers these geopotential altitudes (m).
+fn plausible_altitude(h: f64) -> bool {
+    (-5_000.0..=86_000.0).contains(&h)
+}
+
+/// First impossible input of a constraint, in words for the user.
+fn constraint_input_error(c: &crate::constraints::Constraint) -> Option<&'static str> {
+    use crate::constraints::ConstraintKind as K;
+    let pos = |v: f64| v > 0.0 && v.is_finite();
+    let non_neg = |v: f64| v >= 0.0 && v.is_finite();
+    let first = |checks: &[(bool, &'static str)]| checks.iter().find(|c| !c.0).map(|c| c.1);
+    if let Some(m) = first(&[
+        (c.cdr.is_finite(), "cdr must be a finite number"),
+        (c.delta_isa.is_finite(), "delta_isa must be a finite number"),
+        (pos(c.thrust_factor), "thrust_factor must be positive"),
+    ]) {
+        return Some(m);
+    }
+    let altitude = match &c.kind {
+        K::Cruise { altitude, .. }
+        | K::Turn { altitude, .. }
+        | K::Climb { altitude, .. }
+        | K::SpecificExcessPower { altitude, .. }
+        | K::ClimbGradient { altitude, .. }
+        | K::BalancedField { altitude, .. }
+        | K::TakeoffRoll { altitude, .. }
+        | K::LandingRoll { altitude, .. }
+        | K::Stall { altitude, .. } => altitude.0,
+    };
+    if !plausible_altitude(altitude) {
+        return Some("altitude must be between -5 and 86 km");
+    }
+    if let K::Cruise { mach, speed, .. }
+    | K::Turn { mach, speed, .. }
+    | K::Climb { mach, speed, .. }
+    | K::SpecificExcessPower { mach, speed, .. } = &c.kind
+    {
+        if !mach.is_none_or(pos) {
+            return Some("mach must be positive");
+        }
+        if !speed.is_none_or(|v| pos(v.0)) {
+            return Some("speed must be positive");
+        }
+    }
+    match &c.kind {
+        K::Cruise { .. } => None,
+        K::Turn { n, .. } => first(&[(pos(*n), "load factor n must be positive")]),
+        K::Climb { rate, .. } => first(&[(rate.0.is_finite(), "rate must be a finite number")]),
+        K::SpecificExcessPower { n, ps, .. } => first(&[
+            (pos(*n), "load factor n must be positive"),
+            (ps.0.is_finite(), "ps must be a finite number"),
+        ]),
+        K::ClimbGradient {
+            gradient,
+            speed_factor,
+            ..
+        } => first(&[
+            (gradient.is_finite(), "gradient must be a finite number"),
+            (pos(*speed_factor), "speed_factor must be positive"),
+        ]),
+        K::BalancedField {
+            distance,
+            v2_speed_factor,
+            run_factor,
+            ..
+        } => first(&[
+            (pos(distance.0), "distance must be positive"),
+            (pos(*v2_speed_factor), "v2_speed_factor must be positive"),
+            (pos(*run_factor), "run_factor must be positive"),
+        ]),
+        K::TakeoffRoll {
+            distance,
+            mu,
+            liftoff_speed_factor,
+            rotation_time,
+            obstacle_height,
+            ..
+        } => first(&[
+            (pos(distance.0), "distance must be positive"),
+            (non_neg(*mu), "friction mu must be 0 or more"),
+            (
+                pos(*liftoff_speed_factor),
+                "liftoff_speed_factor must be positive",
+            ),
+            (non_neg(*rotation_time), "rotation_time must be 0 or more"),
+            (
+                obstacle_height.is_none_or(|h| non_neg(h.0)),
+                "obstacle_height must be 0 or more",
+            ),
+        ]),
+        K::LandingRoll {
+            distance,
+            decel_g,
+            touchdown_speed_factor,
+            free_roll_time,
+            braking_mu,
+            reverse_thrust,
+            chute_cd,
+            ..
+        } => first(&[
+            (pos(distance.0), "distance must be positive"),
+            (pos(*decel_g), "decel_g must be positive"),
+            (
+                pos(*touchdown_speed_factor),
+                "touchdown_speed_factor must be positive",
+            ),
+            (non_neg(*free_roll_time), "free_roll_time must be 0 or more"),
+            (non_neg(*braking_mu), "braking_mu must be 0 or more"),
+            (non_neg(*reverse_thrust), "reverse_thrust must be 0 or more"),
+            (non_neg(*chute_cd), "chute_cd must be 0 or more"),
+        ]),
+        K::Stall { speed, .. } => first(&[(pos(speed.0), "stall speed must be positive")]),
     }
 }
 
@@ -743,6 +890,53 @@ mod cruise_speed_tests {
             assert!(base.contains(from));
             let e = Project::from_toml(&base.replace(from, to)).unwrap_err();
             assert!(e.to_string().contains("speed > 0"), "{e}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod impossible_input_tests {
+    use super::Project;
+
+    const LIGHT: &str = include_str!("../../../examples/class_light.toml");
+
+    fn error_with(line: &str, value: &str) -> String {
+        let key = line.split(" =").next().unwrap();
+        let mut done = false;
+        let text: String = LIGHT
+            .lines()
+            .map(|l| {
+                if !done && l.starts_with(line) {
+                    done = true;
+                    format!("{key} = {value}\n")
+                } else {
+                    format!("{l}\n")
+                }
+            })
+            .collect();
+        assert!(done, "no line starting {line}");
+        Project::from_toml(&text)
+            .err()
+            .unwrap_or_else(|| panic!("{key} = {value} was accepted"))
+            .to_string()
+    }
+
+    #[test]
+    fn impossible_inputs_are_refused_by_name() {
+        for (line, value, word) in [
+            ("distance =", "\"-1500 ft\"", "distance"),
+            ("decel_g =", "-0.3", "decel_g"),
+            ("mu =", "-0.04", "friction"),
+            ("beta =", "nan", "beta"),
+            ("cdr =", "nan", "cdr"),
+            ("speed = \"55 kt\"", "\"-55 kt\"", "speed"),
+            ("delta_cd0_takeoff =", "-0.01", "delta_cd0_takeoff"),
+            ("sweep_quarter_deg =", "nan", "[stability]"),
+            ("cg_mac =", "inf", "[stability]"),
+            ("aspect_ratio =", "inf", "[stability]"),
+        ] {
+            let e = error_with(line, value);
+            assert!(e.contains(word), "{line} {value}: {e}");
         }
     }
 }
