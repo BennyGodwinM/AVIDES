@@ -1,0 +1,1 @@
+- A Compare tab (Configure stage) sizes every arrangement, wing position, tail, engine mount or lift system on the project's own requirements, with cited pros and cons and a button to switch.

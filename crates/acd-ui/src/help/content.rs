@@ -72,6 +72,7 @@ pub const AREAS: &[(&str, &str)] = &[
     ("Aircraft database", "fleet"),
     ("Design versions", "versions"),
     ("Cloud sync", "sync"),
+    ("Layout and OML", "compare"),
     ("Layout and OML", "oml"),
     ("Layout and OML", "builder"),
     ("Reference", "units"),
@@ -2121,6 +2122,17 @@ pub const TOPICS: &[Topic] = &[
         source: "docs/workflow/aircraft-database.md; Raymer Ch. 5 and 6 (use of historical trends).",
         related: &["fleet.database", "fleet.regression", "overview.kpi.driver"],
         doc: "workflow/aircraft-database.md",
+        ..E
+    },
+    Topic {
+        key: "compare.overview",
+        title: "Comparing configurations",
+        summary: "Every arrangement, wing position, tail, engine mount or lift system, sized on your own requirements, with cited pros and cons.",
+        effect: "Choose a group, read the change in takeoff weight and wing area against the design as it is now, click a name for every point with its book and section, and press Use this to switch. The previous design is kept as an automatic version.",
+        pitfalls: "A row tagged estimate uses factors with no book value. A row tagged check uses book data from a very different kind of aircraft (flying wing and blended wing body factors come from transonic airliners). Some choices do not change the sizing at all, and the row says so.",
+        source: "docs/workflow/configuration-compare.md.",
+        related: &["versions.overview"],
+        doc: "workflow/configuration-compare.md",
         ..E
     },
     // ---- Design versions -------------------------------------------------------------
