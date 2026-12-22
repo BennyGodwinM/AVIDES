@@ -306,6 +306,9 @@ pub fn show(st: &mut State, ui: &mut egui::Ui, c: &Ctx) {
                 check_card(st, ui, d, c.solution.map(|s| s.axis_label.starts_with("P/W")), u);
                 ui.add_space(6.0);
             }
+            // Above the table: the table runs to the bottom of the page.
+            sources_card(ui, &st.db);
+            ui.add_space(6.0);
             table_card(st, ui, &shown, u);
             ui.add_space(8.0);
             ui.label(
@@ -694,12 +697,22 @@ fn plot_card(
                 };
                 ui.label(RichText::new(eq).monospace());
                 ui.label(format!(
-                    "R2 {:.2}  sigma {:.3}{}  n {}",
+                    "n {}  R2 {:.2}  RMSPE {:.0} %  worst {:.0} %  sigma {:.3}{}",
+                    f.n,
                     f.r2,
+                    f.rmspe,
+                    f.worst,
                     f.sigma,
                     if ly { " (ln)" } else { "" },
-                    f.n
                 ));
+                ui.label(
+                    RichText::new(format!(
+                        "fitted from {} to {}",
+                        fmt_val(f.x_min * kx),
+                        fmt_val(f.x_max * kx)
+                    ))
+                    .weak(),
+                );
                 if let Some(d) = design {
                     if let (Some(x), Some(y)) = (d.value(st.x), d.value(st.y)) {
                         if let Some(z) = f.z(x, y) {
@@ -711,6 +724,18 @@ fn plot_card(
                     }
                 }
             });
+            if let Some(x) = design.and_then(|d| d.value(st.x)) {
+                if !f.covers(x) {
+                    ui.label(
+                        RichText::new(format!(
+                            "\u{26A0} My design ({} {}) is outside the {fname} fit range, so the line is extrapolated there.",
+                            st.x.label(),
+                            fmt_val(x * kx)
+                        ))
+                        .color(p.warn),
+                    );
+                }
+            }
         }
         if st.fit && classes.len() > 1 && !st.pooled {
             ui.label(
@@ -773,6 +798,31 @@ fn aircraft_tip(ui: &mut egui::Ui, a: &Aircraft, u: UnitSystem) {
             .small()
             .weak(),
     );
+}
+
+fn licence_text(id: &str) -> &str {
+    acd_fleet::LICENCES
+        .iter()
+        .find(|l| l.0 == id)
+        .map_or(id, |l| l.1)
+}
+
+/// Where the records come from and on what terms (P-FLEET-01).
+fn sources_card(ui: &mut egui::Ui, db: &Database) {
+    theme::card_frame(ui.ctx()).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        egui::CollapsingHeader::new("Sources and licences").show(ui, |ui| {
+            for (id, text) in acd_fleet::LICENCES {
+                let n = db.aircraft.iter().filter(|a| a.licence == id).count();
+                ui.label(format!("{n} aircraft: {text} ({id})"));
+            }
+            ui.label(
+                RichText::new("Each aircraft names its own article, book or data sheet; select one to see it. The Wikipedia entries keep CC BY-SA 4.0 (attribution and share alike) if you pass the data on; the MIT licence of AVIDES does not cover them.")
+                    .small()
+                    .weak(),
+            );
+        });
+    });
 }
 
 fn details_card(ui: &mut egui::Ui, a: &Aircraft, u: UnitSystem) {
@@ -844,6 +894,11 @@ fn details_card(ui: &mut egui::Ui, a: &Aircraft, u: UnitSystem) {
         ui.add_space(4.0);
         ui.label(
             RichText::new(format!("Source: {}", a.source))
+                .small()
+                .weak(),
+        );
+        ui.label(
+            RichText::new(format!("Licence: {}", licence_text(&a.licence)))
                 .small()
                 .weak(),
         );

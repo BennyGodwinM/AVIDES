@@ -420,6 +420,9 @@ builds the Windows MSI and zip, and publishes them with the notes from `CHANGELO
 
 ## License
 
+The aircraft database (`data/aircraft/`) is not under the MIT licence: most of it comes from Wikipedia under CC BY-SA 4.0
+(see [its terms](data/aircraft/README.md)).
+
 AVIDES is released under the [MIT License](LICENSE) and is free to use, modify and distribute. External tools
 that it can drive (SU2, Gmsh, AVL, XFOIL, OpenVSP and others) are separate programs under their own licenses;
 the Windows installer's bundled copies are listed in `packaging/windows/THIRD-PARTY-AVL-XFOIL.txt`. Airfoil coordinates bundled in the source tree come from the UIUC Airfoil

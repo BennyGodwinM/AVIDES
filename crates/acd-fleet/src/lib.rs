@@ -177,7 +177,23 @@ pub struct Aircraft {
     pub rotor_diameter_m: Option<f64>,
     pub disc_area_m2: Option<f64>,
     pub source: String,
+    /// Terms the record's source is under: one of [`LICENCES`]. Required.
+    pub licence: String,
+    /// What using the record asks of you: one of [`RIGHTS`]. Required.
+    pub rights: String,
 }
+
+/// `licence` values: what each means is in `data/aircraft/README.md`.
+pub const LICENCES: [(&str, &str); 3] = [
+    ("CC-BY-SA-4.0", "Wikipedia infoboxes, CC BY-SA 4.0"),
+    ("US-government-work", "US Air Force and Navy publications"),
+    (
+        "cited-facts",
+        "numbers quoted from a book or data sheet; no licence to copy it",
+    ),
+];
+/// `rights` values.
+pub const RIGHTS: [&str; 2] = ["attribute-share-alike", "cite-source"];
 
 impl Aircraft {
     fn engines(&self) -> f64 {
@@ -539,6 +555,32 @@ mod tests {
         ] {
             assert!(db.get(dropped).is_none(), "{dropped} should be excluded");
         }
+    }
+
+    #[test]
+    fn every_record_has_a_licence_and_rights() {
+        let db = Database::builtin();
+        for a in &db.aircraft {
+            assert!(
+                LICENCES.iter().any(|l| l.0 == a.licence),
+                "{}: licence `{}`",
+                a.id,
+                a.licence
+            );
+            assert!(
+                RIGHTS.contains(&a.rights.as_str()),
+                "{}: {}",
+                a.id,
+                a.rights
+            );
+            let wiki = a.source.starts_with("Wikipedia '");
+            assert_eq!(wiki, a.licence == "CC-BY-SA-4.0", "{}", a.id);
+            assert_eq!(wiki, a.rights == "attribute-share-alike", "{}", a.id);
+        }
+        // A record without them does not load.
+        let rec = "id = \"x\"\nname = \"X\"\nclass = \"glider\"\npropulsion = \"other\"\nmtow_kg = 1.0\nsource = \"s\"\n";
+        let err = toml::from_str::<Aircraft>(rec).unwrap_err().to_string();
+        assert!(err.contains("licence"), "{err}");
     }
 
     #[test]

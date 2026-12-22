@@ -134,6 +134,10 @@ pub struct Fit {
     /// Residual standard deviation in the transformed variable (n - 2 degrees of freedom).
     pub sigma: f64,
     pub n: usize,
+    /// Root mean square of the percentage error of the fit, on y itself (not its logarithm).
+    pub rmspe: f64,
+    /// Largest absolute percentage error of any fitted point.
+    pub worst: f64,
     pub log_x: bool,
     pub log_y: bool,
     u_mean: f64,
@@ -181,7 +185,21 @@ impl Fit {
             .sum();
         let r2 = if svv > 0.0 { 1.0 - sse / svv } else { 1.0 };
         let sigma = (sse / (nf - 2.0)).sqrt();
+        // Percentage errors on y itself; points at y = 0 have none.
+        let pe: Vec<f64> = pts
+            .iter()
+            .filter_map(|p| {
+                let y = if log_y { p.2.exp() } else { p.2 };
+                let v = intercept + slope * p.1;
+                let pred = if log_y { v.exp() } else { v };
+                (y != 0.0).then(|| 100.0 * (pred - y) / y)
+            })
+            .collect();
+        let rmspe = (pe.iter().map(|e| e * e).sum::<f64>() / pe.len().max(1) as f64).sqrt();
+        let worst = pe.iter().fold(0.0_f64, |m, e| m.max(e.abs()));
         Some(Fit {
+            rmspe,
+            worst,
             slope,
             intercept,
             r2,
@@ -194,6 +212,12 @@ impl Fit {
             x_min: pts.iter().map(|p| p.0).fold(f64::INFINITY, f64::min),
             x_max: pts.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max),
         })
+    }
+
+    /// Whether `x` lies inside the range of x the line was fitted to; outside it the line is an
+    /// extrapolation.
+    pub fn covers(&self, x: f64) -> bool {
+        x >= self.x_min && x <= self.x_max
     }
 
     fn u(&self, x: f64) -> f64 {
@@ -344,5 +368,16 @@ mod tests {
         assert_eq!(quantile(&v, 0.5), 3.0);
         assert_eq!(quantile(&v, 0.25), 2.0);
         assert!((quantile(&v, 0.9) - 4.6).abs() < 1e-12);
+    }
+
+    #[test]
+    fn percentage_errors_and_range_match_a_hand_calculation() {
+        // x 1..4, y 2 4 5 8: the line is y = 1.9 x, errors -5, -5, +14 and -5 percent.
+        let f = Fit::new(&[1.0, 2.0, 3.0, 4.0], &[2.0, 4.0, 5.0, 8.0], false, false).unwrap();
+        assert!((f.slope - 1.9).abs() < 1e-12 && f.intercept.abs() < 1e-12);
+        let rmspe = ((3.0 * 25.0 + 196.0) / 4.0_f64).sqrt();
+        assert!((f.rmspe - rmspe).abs() < 1e-9, "{}", f.rmspe);
+        assert!((f.worst - 14.0).abs() < 1e-9, "{}", f.worst);
+        assert!(f.covers(1.0) && f.covers(4.0) && !f.covers(4.1) && !f.covers(0.9));
     }
 }

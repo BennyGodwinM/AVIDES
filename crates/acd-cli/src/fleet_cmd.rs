@@ -250,7 +250,13 @@ pub fn run(args: FleetArgs) -> Result<(), String> {
                 fit.x_min,
                 fit.x_max
             );
+            println!("  RMSPE {:.1} %   worst case {:.1} %", fit.rmspe, fit.worst);
             if let Some(xv) = at {
+                if !fit.covers(xv) {
+                    println!(
+                        "  warning: x = {xv} is outside the fitted range; this is an extrapolation"
+                    );
+                }
                 let (lo, hi) = fit.band(xv, 0.95);
                 println!(
                     "  at x = {xv}: fit {:.5}, 95 percent prediction band {lo:.5} to {hi:.5}",
@@ -306,6 +312,12 @@ pub fn run(args: FleetArgs) -> Result<(), String> {
                     fit.r2,
                     fit.n
                 );
+                if !fit.covers(d.w0_kg) {
+                    println!(
+                        "  warning: W0 is outside the range of that fit ({:.0} to {:.0} kg)",
+                        fit.x_min, fit.x_max
+                    );
+                }
             }
             println!("Percentiles use the selected peers; values are approximate historical data.");
             Ok(())

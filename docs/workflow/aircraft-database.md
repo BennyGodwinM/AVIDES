@@ -134,7 +134,16 @@ The numbers were read from Wikipedia's aircraft infoboxes (the "Aircraft specs" 
 manufacturer and operator data and Jane's-type handbooks. Wikipedia text is licensed under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); each entry names its article and revision id
 (`source = "Wikipedia '<title>' rev <id> ..."`), which is the attribution. If you redistribute the data file, keep
-that attribution. Entries can also be added by hand from books; give the citation in `source`. Hand-added entries so far: 37 jet airliner variants from Jenkinson, Simpkin and Rhodes, *Civil Jet Aircraft Design*, Data A tables 1 to 7 (the book's Elsevier companion site), and 11 UAVs plus one eVTOL from USAF, Navy and manufacturer data sheets (URL and access date in `source`).
+that attribution and share the data under the same licence: the MIT licence of AVIDES does not cover it.
+
+Each record carries a `licence` (`CC-BY-SA-4.0`, `US-government-work` or `cited-facts`) and `rights` field; the
+**Sources and licences** section above the table counts them, and the selected aircraft shows its own.
+
+## Fit quality
+
+Under the plot each fit shows the number of aircraft, R2, the root mean square percentage error (RMSPE), the worst
+single error and the range of x it was fitted over. When your design is outside that range the tab says so: the line
+there is an extrapolation. `acd fleet regress` prints the same figures. Entries can also be added by hand from books; give the citation in `source`. Hand-added entries so far: 37 jet airliner variants from Jenkinson, Simpkin and Rhodes, *Civil Jet Aircraft Design*, Data A tables 1 to 7 (the book's Elsevier companion site), and 11 UAVs plus one eVTOL from USAF, Navy and manufacturer data sheets (URL and access date in `source`).
 
 Entries added in the 2026-12 expansion were found through Wikipedia's aircraft categories and pass a quality
 gate: first flight 1945 or later (older curated entries are kept), mass, wing area (disc area for rotorcraft),
