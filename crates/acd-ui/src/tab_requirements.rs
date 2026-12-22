@@ -7,6 +7,7 @@
 use crate::Ctx;
 use acd_core::compliance::{self, Quantity, Status};
 use acd_core::constraints::{Constraint, ConstraintKind};
+use acd_core::library::AircraftClass;
 use acd_core::units::Dim;
 use acd_requirements::{Basis, Citation, Library, Param, Requirement};
 use eframe::egui::{self, Color32, RichText};
@@ -124,6 +125,8 @@ pub struct State {
     lib: Option<Library>,
     load_error: Option<String>,
     class: String,
+    /// The project class last copied into the selector, so a later choice by hand sticks.
+    project_class: Option<String>,
     filter: String,
     view: View,
     form: ProgForm,
@@ -143,6 +146,7 @@ impl Default for State {
             lib,
             load_error,
             class: "fighter".into(),
+            project_class: None,
             filter: String::new(),
             // ACD_UI_REQ_VIEW=profiles|program|definitions|requirements: screenshot and QA aid
             view: match std::env::var("ACD_UI_REQ_VIEW").as_deref() {
@@ -154,6 +158,19 @@ impl Default for State {
             },
             form: ProgForm::default(),
             pending: None,
+        }
+    }
+}
+
+impl State {
+    /// Select the project's aircraft class when it changes.
+    fn follow(&mut self, class: Option<&str>) {
+        if self.project_class.as_deref() == class {
+            return;
+        }
+        self.project_class = class.map(str::to_string);
+        if let Some(c) = class {
+            self.class = c.to_string();
         }
     }
 }
@@ -395,6 +412,7 @@ fn requirement_card(ui: &mut egui::Ui, lib: &Library, ctx: &Ctx, class: &str, r:
 /// Returns the name of a constraint the user clicked in the compliance matrix, so the shell can
 /// open the Editor.
 pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Option<String> {
+    state.follow(ctx.project.draft.as_ref().map(|d| d.class.as_str()));
     let Some(lib) = state.lib.as_ref() else {
         ui.label(
             RichText::new(format!(
@@ -415,8 +433,9 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) -> Option<String> {
         ui.label("Class");
         let label = lib
             .class(&state.class)
-            .map_or(state.class.as_str(), |c| c.label.as_str())
-            .to_string();
+            .map(|c| c.label.clone())
+            .or_else(|| AircraftClass::from_id(&state.class).map(|c| c.label().to_string()))
+            .unwrap_or_else(|| state.class.clone());
         egui::ComboBox::from_id_salt("rq_class")
             .selected_text(label)
             .show_ui(ui, |ui| {

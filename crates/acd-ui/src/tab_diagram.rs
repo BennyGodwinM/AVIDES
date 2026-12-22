@@ -15,6 +15,17 @@ pub fn diagram(
     highlight: Option<&str>,
     height: Option<f32>,
 ) {
+    // Power loading is stored in W/N; show it in the project's units (the thrust ratio has none).
+    let ky = results
+        .first()
+        .map_or(1.0, |(_, s)| loading_factor(&s.axis_label, u));
+    let converted;
+    let results = if ky == 1.0 {
+        results
+    } else {
+        converted = in_hp_per_lbf(results, ky);
+        &converted[..]
+    };
     let Some((_, s0)) = results.first() else {
         return;
     };
@@ -35,7 +46,10 @@ pub fn diagram(
         .iter()
         .flat_map(|c| c.per_constraint.iter().flatten().copied().chain(c.required))
         .fold(0.0_f64, f64::max);
-    let hist = tab_fleet::overlay_points(fleet, power_axis, k, x_max, y_max.max(1e-9));
+    let mut hist = tab_fleet::overlay_points(fleet, power_axis, k, x_max, y_max.max(1e-9) / ky);
+    for q in &mut hist {
+        q.2 *= ky;
+    }
     let hist_class = tab_fleet::overlay_class_of(fleet, power_axis);
     let hist_total = tab_fleet::overlay_total(fleet, power_axis);
     let mut hovered: Option<&acd_fleet::Aircraft> = None;
@@ -74,6 +88,26 @@ pub fn diagram(
         .collect();
     chips.push(("feasible above".into(), p.good));
     chips.push(("design point".into(), p.warn));
+    // Wing-loading limits (stall, landing) are vertical lines; they need names too.
+    let ws_end = s0.curve.last().map_or(f64::MAX, |c| c.ws);
+    let limits: Vec<(&str, f64, Color32)> = s0
+        .wing_loading_limits
+        .iter()
+        .filter(|(_, l)| *l <= ws_end * 1.0001)
+        .enumerate()
+        .map(|(i, (n, l))| {
+            (
+                n.as_str(),
+                *l,
+                theme::series_color(s0.constraint_names.len() + i),
+            )
+        })
+        .collect();
+    chips.extend(
+        limits
+            .iter()
+            .map(|(n, _, c)| (format!("{n} (vertical)"), *c)),
+    );
     theme::legend_row(ui, &chips);
     ui.add_space(4.0);
     let plot_resp = theme::plot_scope(ui, |ui| {
@@ -95,14 +129,14 @@ pub fn diagram(
                     );
                 }
                 if let (true, Some(st)) = (unc_on, &unc) {
-                    crate::tab_uncertainty::draw_band(pu, st, k, p.accent);
+                    crate::tab_uncertainty::draw_band(pu, st, k, ky, p.accent);
                     pu.points(
                         Points::new(
                             format!(
                                 "tested design: {:.0} % feasible",
                                 st.fixed.p_feasible * 100.0
                             ),
-                            vec![[st.fixed.ws * k, st.fixed.loading]],
+                            vec![[st.fixed.ws * k, st.fixed.loading * ky]],
                         )
                         .shape(egui_plot::MarkerShape::Diamond)
                         .radius(8.0_f32)
@@ -152,16 +186,12 @@ pub fn diagram(
                         l = l.style(LineStyle::dashed_loose());
                     }
                     pu.line(l);
-                    let ws_hi = s.curve.last().map_or(f64::MAX, |c| c.ws);
                     if mi == 0 {
-                        for (name, lim) in s
-                            .wing_loading_limits
-                            .iter()
-                            .filter(|(_, l)| *l <= ws_hi * 1.0001)
-                        {
+                        for &(name, lim, color) in &limits {
                             pu.vline(
-                                VLine::new(name.clone(), lim * k)
-                                    .color(p.dim)
+                                VLine::new(name, lim * k)
+                                    .color(color)
+                                    .width(2.0_f32)
                                     .style(LineStyle::dashed_dense()),
                             );
                         }
@@ -236,7 +266,7 @@ pub fn diagram(
                                 c.ws * k,
                                 v,
                                 format!(
-                                    "{name}{tag}: W/S {:.1} {unit}, {} {:.3}",
+                                    "{name}{tag}: W/S {:.1} {unit}, {} {:.4}",
                                     c.ws * k,
                                     s.axis_label,
                                     v
@@ -251,7 +281,7 @@ pub fn diagram(
                             c.ws * k,
                             v,
                             format!(
-                                "Feasible above{tag}: W/S {:.1} {unit}, {} {:.3}",
+                                "Feasible above{tag}: W/S {:.1} {unit}, {} {:.4}",
                                 c.ws * k,
                                 s.axis_label,
                                 v
@@ -264,7 +294,7 @@ pub fn diagram(
                         d.ws * k,
                         d.loading,
                         format!(
-                            "Design point{tag}: W/S {:.1} {unit}, {} {:.3}, min {} {}",
+                            "Design point{tag}: W/S {:.1} {unit}, {} {:.4}, min {} {}",
                             d.ws * k,
                             s.axis_label,
                             d.loading,
@@ -283,6 +313,34 @@ pub fn diagram(
             });
         }
     }
+}
+
+/// Factor from the solver's loading to the one shown: W/N becomes hp/lbf in US units.
+fn loading_factor(axis_label: &str, u: UnitSystem) -> f64 {
+    if axis_label.starts_with("P/W") && u == UnitSystem::Imperial {
+        // 1 W/N = 0.0059652 hp/lbf.
+        0.005_965_2
+    } else {
+        1.0
+    }
+}
+
+/// A copy of the solutions with every power loading scaled by `ky` and the axis relabelled.
+fn in_hp_per_lbf(results: &[(Method, Solution)], ky: f64) -> Vec<(Method, Solution)> {
+    let mut out = results.to_vec();
+    for (_, s) in &mut out {
+        s.axis_label = "P/W (hp/lbf)".into();
+        for c in &mut s.curve {
+            c.required = c.required.map(|v| v * ky);
+            for v in c.per_constraint.iter_mut() {
+                *v = v.map(|v| v * ky);
+            }
+        }
+        if let Some(d) = &mut s.design {
+            d.loading *= ky;
+        }
+    }
+    out
 }
 
 #[derive(Clone)]
@@ -563,4 +621,16 @@ fn bar(ui: &mut egui::Ui, f: f32, c: egui::Color32, p: &theme::Pal) {
         3.0,
         c,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn power_loading_follows_the_units_and_thrust_ratio_does_not() {
+        assert!((loading_factor("P/W (W/N)", UnitSystem::Imperial) - 0.005_965_2).abs() < 1e-12);
+        assert_eq!(loading_factor("P/W (W/N)", UnitSystem::Si), 1.0);
+        assert_eq!(loading_factor("T/W", UnitSystem::Imperial), 1.0);
+    }
 }

@@ -277,6 +277,12 @@ Type two or more characters in the command palette (Ctrl+K) and, besides tabs an
 
 The Constraint diagram and the Pareto front have an **Export** row under the plot. **PNG** saves the plot as it looks on screen, axes included, and **CSV** saves the plotted numbers in the display units (the diagram: W/S, one column per requirement, and the envelope of the first method; the Pareto plot: the two objectives of every front point). On Windows and macOS and in the browser a save dialog or download opens; on other desktops the file is written to the folder the app was started from. The status line says where it went.
 
+## Constraint diagram units and limit lines
+
+On a propeller project the vertical axis is power loading P/W, shown in W/N in SI units and hp/lbf in US units (hover readouts and the CSV export use the same). Limits on wing loading, such as stall and landing, are dashed vertical lines, named in the legend with "(vertical)". A limit that lies beyond the plotted wing-loading range is not drawn.
+
+The **Class** selector on the Requirements tab starts on the class of the open project. A class with no bundled requirement set (light aircraft) says so; pick another class to browse its requirements.
+
 ## Screen readers
 
 The desktop app now exposes its interface to the operating system's accessibility API (UI Automation on Windows, the accessibility API on macOS, AT-SPI on Linux) through AccessKit, so a screen reader can read it. Standard buttons, fields and checkboxes are named by their text. The parts AVIDES draws itself have names too: the command bar, the tab strip (each tab says whether it is selected), the icon buttons (named by their tooltip), the start-screen rows (title and detail), the sidebar edge, and on/off switches (as checkboxes). Plots and the 3-D views are pictures and have no text equivalent yet; the data behind the diagram and Pareto plots can be exported as CSV (see Exporting a plot). The browser build is unchanged. Known gap: a switch is announced as "switch" with its state, not with the name of the setting beside it.

@@ -70,6 +70,16 @@ positive `cd0` and `k1`, `beta` in (0, 1.2]).
 :language: text
 ```
 
+(cli-acd-validate)=
+### `acd validate`
+
+```{literalinclude} /_generated/cli/acd-validate-help.txt
+:language: text
+```
+
+Evaluates the [validation dossier](../about/validation.md) and prints each error and the per-class statistics.
+Exits non-zero on a miss that is not documented, or on a documented miss that now passes.
+
 (cli-acd-explain)=
 ### `acd explain`
 
@@ -147,6 +157,25 @@ $ acd trade examples/fighter.toml --vary range=300:900:5 --out trade
 ```
 
 (cli-acd-surrogate)=
+### `acd config`
+
+Cited pros and cons of configuration choices, and a side-by-side sizing on the same requirements.
+
+```console
+$ acd config list tail
+$ acd config info tail t_tail
+$ acd config compare examples/class_transport.toml \
+    --with arrangement=flying_wing --with wing_position=high,tail=t_tail --pros-cons
+```
+
+Each `--with` is one configuration, written as `key=value[,key=value]` with the keys
+`arrangement`, `lift_system`, `wing_position`, `tail`, `engine_mount` and `engines`. The table
+shows each case against the project as written. A note says when a choice does not change the
+sizing (engine mount, for example, is drawing only) and when the factors behind a change are
+placeholders. The points cite the textbooks by section; `acd config info <group> <id> --json`
+includes the full titles. Rotorcraft types and variable sweep have pros and cons but are not
+part of `compare`.
+
 ### `acd surrogate`
 
 ```{literalinclude} /_generated/cli/acd-surrogate-help.txt

@@ -1,0 +1,799 @@
+# Pros and cons of each configuration choice, cited to the project's textbooks.
+# Every point was checked against a verbatim passage of the cited book before it was added.
+# What AVIDES models for each choice is computed in crates/acd-core/src/configurations.rs.
+
+[books]
+raymer6 = "D. P. Raymer, Aircraft Design: A Conceptual Approach, 6th ed."
+roskam2 = "J. Roskam, Airplane Design Part II: Preliminary Configuration Design and Integration of the Propulsion System"
+torenbeek2013 = "E. Torenbeek, Advanced Aircraft Design (2013)"
+torenbeek_synthesis = "E. Torenbeek, Synthesis of Subsonic Airplane Design"
+nicolai = "L. M. Nicolai and G. E. Carichner, Fundamentals of Aircraft and Airship Design, Vol. 1"
+kundu = "A. K. Kundu, Aircraft Design"
+sadraey = "M. H. Sadraey, Aircraft Design: A Systems Engineering Approach"
+austin = "R. Austin, Unmanned Aircraft Systems: UAV Design, Development and Deployment"
+vtol_paper = "Estimation Method for Basic Parameters of High-Speed Vertical Take-off and Landing Aircraft"
+
+[[option]]
+group = "arrangement"
+id = "conventional"
+name = "Conventional (wing and aft tail)"
+summary = "A wing with the tail at the back is the proven default that most aircraft use."
+choose_when = { text = "Start with a conventional tail and change only if a specific requirement cannot be met with it.", book = "sadraey", loc = "Sec. 6.4.1, p. 288" }
+pros = [
+  { text = "For most designs it gives adequate stability and control at the lightest weight.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 98" },
+  { text = "The horizontal tail sits on a part of the fuselage with adequate structure and its control linkages are easy to arrange.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 98" },
+  { text = "Its behaviour is simple to analyse and evaluate, which suits less experienced designers.", book = "sadraey", loc = "Sec. 6.4.2.1, p. 289" },
+  { text = "The design and experience data behind it is very large compared with other layouts.", book = "roskam2", loc = "Sec. 3.3, p. 95" },
+  { text = "The usual tube and wing body makes a good pressure cabin that is easy to seat flexibly and to stretch into a family.", book = "torenbeek2013", loc = "Sec. 6.9, p. 189" },
+  { text = "It generally balances well, with natural stability and low trim drag in most loading conditions.", book = "torenbeek2013", loc = "Sec. 6.9, p. 190" },
+]
+cons = [
+  { text = "A tail that pushes down for stability adds drag and makes the wing carry more, which can require a bigger wing.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 104" },
+  { text = "The aft tail always works in air already disturbed by the wing and fuselage.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 104" },
+  { text = "If the tail enters the wing wake at the stall, control can be lost and the nose can pitch up.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 102" },
+  { text = "It is a poor choice with a pusher propeller in the rear fuselage, because the tail sits in the engine wake.", book = "sadraey", loc = "Sec. 6.4, p. 287" },
+]
+
+[[option]]
+group = "arrangement"
+id = "canard"
+name = "Canard"
+summary = "A small surface ahead of the wing can improve stall safety and trim, but it is hard to balance and often forces a larger wing."
+choose_when = { text = "Consider it when a pusher propeller leaves little room for a conventional aft tail.", book = "raymer6", loc = "Ch. 23, Canard-Pusher, p. 844" }
+pros = [
+  { text = "The canard can be designed to stall first, so the nose drops before the wing stalls.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 104" },
+  { text = "The pitch control surface works in undisturbed air, so its response is predictable.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 104" },
+  { text = "It can give less trim drag and may allow a wider range of centre of gravity positions.", book = "raymer6", loc = "Ch. 3, Sizing from a Conceptual Sketch, p. 44" },
+  { text = "With careful layout it can achieve a better trimmed lift to drag ratio than a conventional aircraft.", book = "roskam2", loc = "Sec. 3.2.1, p. 82" },
+  { text = "Because the foreplane lifts upward when trimming, especially with flaps down, the main wing can be smaller.", book = "torenbeek2013", loc = "Sec. 6.4.1, p. 170" },
+  { text = "A long-coupled canard pusher layout can improve cabin comfort by putting the wing and engines behind the cabin.", book = "torenbeek2013", loc = "Sec. 6.4.1, p. 170" },
+]
+cons = [
+  { text = "For natural stability the centre of gravity must be far forward, so the wing is underused and has to be larger and heavier.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 104" },
+  { text = "Large wing flaps are often hard to fit, so the wing must be oversized.", book = "raymer6", loc = "Ch. 3, Sizing from a Conceptual Sketch, p. 44" },
+  { text = "The canard must stall before the wing or a violent and uncontrollable pitch-up can occur.", book = "roskam2", loc = "Sec. 3.2.1, p. 82" },
+  { text = "Vortices from the foreplane disturb the wing, which hurts induced drag and raises wing root bending.", book = "roskam2", loc = "Sec. 3.2.1, p. 85" },
+  { text = "Placing the fuel is difficult, and fuselage tanks used to fix it raise the fire risk.", book = "sadraey", loc = "Sec. 6.5, p. 297" },
+  { text = "Torenbeek concludes that a pure canard is not a viable concept for an airliner.", book = "torenbeek2013", loc = "Sec. 6.4.1, p. 172" },
+]
+
+[[option]]
+group = "arrangement"
+id = "tandem_wing"
+name = "Tandem wing"
+summary = "Two similar sized lifting wings in line can carry bulky loads and stall safely, but the promised drag saving is not seen in practice."
+choose_when = { text = "Consider it when a large bulky payload is best carried between two wings.", book = "raymer6", loc = "Ch. 23, Tandem Wing, p. 853" }
+pros = [
+  { text = "A large or bulky load can be carried efficiently with the wings lifting from both ends.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 107" },
+  { text = "The front wing can be made to stall first, which safely lowers the nose.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 107" },
+  { text = "In theory it can halve induced drag, but only if each wing keeps the full span of the single wing it replaces.", book = "raymer6", loc = "Ch. 23, Tandem Wing, p. 852" },
+]
+cons = [
+  { text = "The rear wing flies in the downwash of the front wing, which tilts its lift backward and adds drag.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 106" },
+  { text = "Natural pitch stability needs the centre of gravity well forward, so more total wing area is required.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 106" },
+  { text = "Flaps normally cannot be used on the rear wing, so both wings must be larger for stall speed.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 107" },
+  { text = "The main landing gear is hard to place because neither wing is near the centre of gravity.", book = "raymer6", loc = "Ch. 23, Tandem Wing, p. 853" },
+  { text = "Two half size wings hold less fuel and gear volume than one wing.", book = "raymer6", loc = "Ch. 23, Tandem Wing, p. 853" },
+  { text = "Adding power quickly at high angle of attack can cause a nose-up moment that may be impossible to control, as found on one studied design.", book = "roskam2", loc = "Sec. 3.2.1, p. 83" },
+]
+
+[[option]]
+group = "arrangement"
+id = "joined_wing"
+name = "Joined wing"
+summary = "A swept back front wing and a swept forward rear wing joined near the tips brace each other, saving structure at the price of complexity."
+pros = [
+  { text = "Bracing between the two wings can cut wing structural weight by about 30 percent.", book = "raymer6", loc = "Ch. 23, Joined Wing, p. 851" },
+  { text = "It is stiff in torsion, which gives better aileron effect and higher flutter speed than a cantilever wing of similar weight.", book = "torenbeek2013", loc = "Sec. 6.6.1, p. 179" },
+  { text = "It cuts trim drag in cruise to under 1 percent.", book = "torenbeek2013", loc = "Sec. 6.6.2, p. 180" },
+  { text = "It has less zero lift wave drag than a conventional aircraft of similar sweep.", book = "torenbeek2013", loc = "Sec. 6.6.2, p. 180" },
+  { text = "A well designed one is likely to handle as well as or better than a conventional aircraft.", book = "torenbeek2013", loc = "Sec. 6.6.3, p. 181" },
+]
+cons = [
+  { text = "High trimmed maximum lift is hard to get because large flaps on the rear wing cannot be balanced.", book = "raymer6", loc = "Ch. 23, Joined Wing, p. 852" },
+  { text = "The weight saving is not automatic and needs the right planform and optimised structure.", book = "torenbeek2013", loc = "Sec. 6.6.1, p. 179" },
+  { text = "The rear wing is in compression under positive load, so buckling must be checked and can become critical.", book = "torenbeek2013", loc = "Sec. 6.6.1, p. 179" },
+  { text = "It has more complex lifting and control systems and is probably costlier to build and maintain.", book = "torenbeek2013", loc = "Sec. 6.6.4, p. 182" },
+  { text = "Stretching the body into an airliner family would be challenging without major redesign.", book = "torenbeek2013", loc = "Sec. 6.6.4, p. 182" },
+  { text = "The lack of a data base for it can rule it out for a cautious programme.", book = "roskam2", loc = "Sec. 3.5.1, p. 104" },
+]
+
+[[option]]
+group = "arrangement"
+id = "box_wing"
+name = "Box wing"
+summary = "Two wings connected by tip fins give very low induced drag for their span but bring flutter, weight and parasite drag problems."
+pros = [
+  { text = "It has much less induced drag than a single wing of the same span.", book = "torenbeek2013", loc = "Sec. 6.5.1, p. 173" },
+  { text = "In theory induced drag falls to 60 percent of a monoplane's when the height is 0.3 of the span.", book = "torenbeek2013", loc = "Sec. 4.3.4, p. 95" },
+  { text = "It suits a constant section fuselage while giving a near ideal area distribution for near-sonic cruise.", book = "torenbeek2013", loc = "Sec. 6.5.1, p. 173" },
+]
+cons = [
+  { text = "Lockheed wind tunnel and analysis work found flutter well inside the required speed that could not be adequately suppressed.", book = "torenbeek2013", loc = "Sec. 6.5.1, p. 174" },
+  { text = "That study found no significant saving in wing and tail weight over a monoplane for the same mission.", book = "torenbeek2013", loc = "Sec. 6.5.1, p. 174" },
+  { text = "It adds wing and endplate weight and wetted area, and gear is hard to package.", book = "raymer6", loc = "Ch. 23, Box Wing, p. 854" },
+  { text = "Small wing chords and the tip planes raise parasite drag and lower maximum lift.", book = "torenbeek2013", loc = "Sec. 6.5.1, p. 175" },
+  { text = "It is complex and probably costly to develop free of aeroelastic problems.", book = "torenbeek2013", loc = "Sec. 6.5.1, p. 175" },
+  { text = "A family of sizes cannot be derived without major redesign of the major components.", book = "torenbeek2013", loc = "Sec. 6.5.1, p. 175" },
+]
+
+[[option]]
+group = "arrangement"
+id = "flying_wing"
+name = "Flying wing / tailless"
+summary = "Putting everything in the wing with no tail cuts wetted area and can cut weight, but stability, control, trim and payload packaging are hard."
+choose_when = { text = "Consider it when stealth matters, as a flying wing has a very small radar cross section.", book = "roskam2", loc = "Sec. 3.2.5, p. 89" }
+pros = [
+  { text = "Done properly it has less wetted area and less structural weight than a conventional design.", book = "raymer6", loc = "Ch. 23, Flying Wing, Lifting Fuselage and BWB, p. 837" },
+  { text = "Pure flying wings tend to have higher trimmed lift to drag ratios than other layouts.", book = "roskam2", loc = "Sec. 3.2.5, p. 89" },
+  { text = "Spreading load along the span reduces the bending the wing structure must carry, especially on large cargo designs.", book = "torenbeek2013", loc = "Sec. 5.5.5, p. 148" },
+  { text = "Low wetted area can make up for a low aspect ratio, giving lift to drag similar to a conventional design.", book = "kundu", loc = "Sec. 3.20, p. 86" },
+  { text = "The extra wing volume makes the structure stiffer and reduces aeroelastic effects.", book = "torenbeek2013", loc = "Sec. 5.6.1, p. 149" },
+]
+cons = [
+  { text = "With ordinary flight controls it can handle seriously badly because pitch damping is low.", book = "roskam2", loc = "Sec. 3.2.5, p. 89" },
+  { text = "For natural stability the wing has to be reflexed or twisted, which makes it less efficient.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 108" },
+  { text = "The position of the centre of gravity is critical.", book = "raymer6", loc = "Ch. 23, Flying Wing, Lifting Fuselage and BWB, p. 836" },
+  { text = "Yaw control needs special attention, such as split drag surfaces at the wing tips.", book = "raymer6", loc = "Ch. 23, Flying Wing, Lifting Fuselage and BWB, p. 836" },
+  { text = "In a passenger transport it can cause problems packaging people and bags and reaching the doors.", book = "roskam2", loc = "Sec. 3.5.2, p. 105" },
+  { text = "Its stability and control problems have to be suppressed with advanced and complex electronics.", book = "torenbeek2013", loc = "Sec. 5.6.1, p. 150" },
+]
+
+[[option]]
+group = "arrangement"
+id = "blended_wing_body"
+name = "Blended wing body"
+summary = "A thick centre body blended into the wing promises large efficiency gains for very large airliners but is hard to pressurise, evacuate and design."
+choose_when = { text = "Consider it for very large aircraft, above about 600 seats.", book = "torenbeek2013", loc = "Sec. 6.9, p. 190" }
+pros = [
+  { text = "It has less total wetted area and its deep centre section improves structural efficiency.", book = "raymer6", loc = "Ch. 23, Flying Wing, Lifting Fuselage and BWB, p. 839" },
+  { text = "Boeing studies predict 15 percent less takeoff weight and 27 percent less fuel than a comparable conventional airliner.", book = "raymer6", loc = "Ch. 23, Flying Wing, Lifting Fuselage and BWB, p. 839" },
+  { text = "It improves aerodynamic efficiency by at least 20 percent over a tube and wing design.", book = "torenbeek2013", loc = "Sec. 5.6.3, p. 151" },
+  { text = "Its low wing loading lets it do without high lift flaps.", book = "raymer6", loc = "Ch. 23, Flying Wing, Lifting Fuselage and BWB, p. 839" },
+  { text = "The deep cabin space allows an attractive layout when more than two aisles are possible.", book = "kundu", loc = "Sec. 4.7.5, p. 122" },
+]
+cons = [
+  { text = "A pressurised cabin that is not a cylinder is hard to build without a large weight penalty.", book = "raymer6", loc = "Ch. 23, Flying Wing, Lifting Fuselage and BWB, p. 839" },
+  { text = "In one Boeing comparison its empty weight fraction was no better than that of a conventional design.", book = "torenbeek2013", loc = "Sec. 5.6.2, p. 151" },
+  { text = "It needs relaxed stability and an automated flight control system to fly efficiently.", book = "raymer6", loc = "Ch. 23, Flying Wing, Lifting Fuselage and BWB, p. 839" },
+  { text = "Evacuating hundreds of passengers in under 90 seconds may prove an insurmountable problem.", book = "torenbeek2013", loc = "Sec. 5.6.1, p. 149" },
+  { text = "Outer seats are likely to have lower ceilings and less comfort than in a wide body airliner.", book = "torenbeek2013", loc = "Sec. 5.6.3, p. 152" },
+  { text = "There is concern that the lack of windows might make some passengers claustrophobic.", book = "raymer6", loc = "Ch. 23, Flying Wing, Lifting Fuselage and BWB, p. 839" },
+]
+
+[[option]]
+group = "arrangement"
+id = "twin_boom"
+name = "Twin boom"
+summary = "Booms carry the tail so a pusher propeller, central engine or rear loading door can sit between them, usually with some weight penalty."
+choose_when = { text = "Consider it when a pusher propeller at the rear of the fuselage would spoil a conventional tail.", book = "sadraey", loc = "Sec. 6.4.2.8, p. 293" }
+pros = [
+  { text = "It allows a pusher propeller or a heavy jet engine near the centre of gravity.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 101" },
+  { text = "It allows a shorter fuselage.", book = "sadraey", loc = "Sec. 6.4.2.8, p. 293" },
+  { text = "On freighters it gives a readily accessible hold with a rear door that can be used for air dropping.", book = "torenbeek_synthesis", loc = "Sec. 3.3.4, p. 87" },
+  { text = "Two booms can shorten a jet exhaust pipe and give excellent access to the engine.", book = "torenbeek_synthesis", loc = "Sec. 2.3.3" },
+]
+cons = [
+  { text = "Tail booms are typically heavier than a conventional fuselage.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 101" },
+  { text = "The short stubby centre fuselage that often goes with booms can cause high drag.", book = "roskam2", loc = "Sec. 4.1, p. 111" },
+  { text = "The freighter version with a rear door in a stubby fuselage pays with high aerodynamic drag.", book = "torenbeek_synthesis", loc = "Sec. 3.3.4, p. 87" },
+  { text = "On a pusher, a failed propeller blade can break one of the booms.", book = "roskam2", loc = "Sec. 3.1.3, p. 38" },
+]
+
+[[option]]
+group = "arrangement"
+id = "three_surface"
+name = "Three-surface"
+summary = "A foreplane plus an aft tail gives freedom to trim and place the wing, at the cost of an extra surface."
+choose_when = { text = "Consider it for a business aircraft where the wing should sit behind the cabin.", book = "torenbeek2013", loc = "Sec. 6.9, p. 190" }
+pros = [
+  { text = "It offers the lowest trim drag in theory, though a real design might not get all of it.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 107" },
+  { text = "It keeps trim drag low over a wider range of centre of gravity than a two surface layout.", book = "roskam2", loc = "Sec. 3.2.3, p. 87" },
+  { text = "The canard can trim pitch and flap moments without the flap problem of a canard-only layout.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 107" },
+  { text = "The foreplane lifts, so the main wing can be smaller.", book = "torenbeek2013", loc = "Sec. 6.4.2, p. 173" },
+  { text = "The wing can sit behind the cabin while the aft tail is kept for pitch control.", book = "torenbeek2013", loc = "Sec. 6.4.2, p. 173" },
+  { text = "Sharing structure between the wing box, rear pressure bulkhead and main gear saved weight on the Piaggio GP180.", book = "roskam2", loc = "Sec. 3.2.3, p. 87" },
+]
+cons = [
+  { text = "The extra surface adds weight, complexity and interference drag.", book = "raymer6", loc = "Ch. 4, Tail Arrangement, p. 108" },
+  { text = "More tail surfaces raise manufacturing cost and design complexity.", book = "sadraey", loc = "Sec. 6.4, p. 288" },
+  { text = "The centre of gravity shifts more with payload changes than on a conventional layout.", book = "torenbeek2013", loc = "Sec. 6.4.2, p. 173" },
+  { text = "Main flaps cause a large nose-down moment that needs matched foreplane flaps and synchronising controls.", book = "torenbeek2013", loc = "Sec. 6.4.2, p. 173" },
+]
+
+[[option]]
+group = "wing_position"
+id = "high"
+name = "High wing"
+summary = "A high wing keeps the fuselage close to the ground and engines well clear of it, but it usually pays for this in fuselage weight, gear stowage and some visibility."
+choose_when = { text = "Choose it when short takeoff is needed with large flaps or propellers that would force a very tall gear on a low wing.", book = "torenbeek_synthesis", loc = "Sec. 2.2.1" }
+pros = [
+  { text = "Cargo can be loaded without special ground equipment because the fuselage sits close to the ground.", book = "raymer6", loc = "Ch. 4, Wing Vertical Location" },
+  { text = "Engines and propellers get ample ground clearance without long landing gear legs.", book = "raymer6", loc = "Ch. 4, Wing Vertical Location" },
+  { text = "Engines and propellers sit away from flying rocks and debris on rough fields.", book = "raymer6", loc = "Ch. 4, Wing Vertical Location" },
+  { text = "It increases the dihedral effect, which makes the airplane more stable in roll.", book = "sadraey", loc = "Sec. 5.3.1" },
+  { text = "The pilot gets a better view below the horizon.", book = "sadraey", loc = "Sec. 5.3.1" },
+  { text = "Bracing struts attached under the wing cause little interference and can usually be lighter.", book = "torenbeek_synthesis", loc = "Sec. 2.2.1" },
+]
+cons = [
+  { text = "The fuselage usually gets heavier because it has to be strengthened to take the landing gear loads.", book = "raymer6", loc = "Ch. 4, Wing Vertical Location" },
+  { text = "A retracted main gear often needs an external blister that adds weight and drag.", book = "raymer6", loc = "Ch. 4, Wing Vertical Location" },
+  { text = "In small airplanes the wing can block the pilot's view into a turn and upward in a climb.", book = "raymer6", loc = "Ch. 4, Wing Vertical Location" },
+  { text = "A high wing generally needs about 20 percent more vertical tail area than a low wing.", book = "torenbeek_synthesis", loc = "Sec. 2.2.4" },
+  { text = "When ditched, the fuselage ends up under water, so roof escape exits are needed.", book = "torenbeek_synthesis", loc = "Sec. 2.2.4" },
+  { text = "On balance it is at a disadvantage in empty weight and structural complexity, especially with a fuselage-mounted gear.", book = "torenbeek_synthesis", loc = "Sec. 2.2.4" },
+]
+
+[[option]]
+group = "wing_position"
+id = "mid"
+name = "Mid wing"
+summary = "A mid wing is usually the lowest drag position, but carrying the wing structure through the fuselage is its main problem."
+choose_when = { text = "Its right angle junction with a round fuselage favors it when high speed drag matters most.", book = "torenbeek_synthesis", loc = "Sec. 2.2.2" }
+pros = [
+  { text = "With a round fuselage and no fairings it gives the lowest drag.", book = "raymer6", loc = "Ch. 4, Wing Vertical Location" },
+  { text = "It gives some of the ground clearance of a high wing, which helps carry stores under the wing.", book = "raymer6", loc = "Ch. 4, Wing Vertical Location" },
+  { text = "It is probably the best position for aerobatic maneuvering.", book = "raymer6", loc = "Ch. 4, Wing Vertical Location" },
+  { text = "The wing loses a good share of wetted area inside the fuselage and needs almost no fairing.", book = "torenbeek2013", loc = "App. A.5" },
+]
+cons = [
+  { text = "Carrying the bending loads across the fuselage is the major structural problem.", book = "raymer6", loc = "Ch. 4, Wing Vertical Location" },
+  { text = "A simple carrythrough box cannot be used where the fuselage must hold cargo or passengers.", book = "raymer6", loc = "Ch. 4, Wing Vertical Location" },
+  { text = "The structure is heavier because the wing root must be reinforced where it meets the fuselage.", book = "sadraey", loc = "Sec. 5.3.3" },
+  { text = "It is more expensive than a high or low wing.", book = "sadraey", loc = "Sec. 5.3.3" },
+]
+
+[[option]]
+group = "wing_position"
+id = "low"
+name = "Low wing"
+summary = "A low wing makes main gear stowage easy and helps takeoff through ground effect, but ground clearance is its main constraint."
+choose_when = { text = "It suits airliners that only operate from well equipped airfields, where loading equipment is always available.", book = "raymer6", loc = "Ch. 4, Wing Vertical Location" }
+pros = [
+  { text = "The main gear can attach to the strong wing box and stow without an external blister.", book = "raymer6", loc = "Ch. 4, Wing Vertical Location" },
+  { text = "Ground effect gives better takeoff performance than a high wing.", book = "sadraey", loc = "Sec. 5.3.2" },
+  { text = "The pilot gets a better view above the horizon.", book = "sadraey", loc = "Sec. 5.3.2" },
+  { text = "Gear mounted on the wing is shorter and lighter.", book = "sadraey", loc = "Sec. 5.3.2" },
+  { text = "The wing and engines can absorb energy in a forced landing.", book = "torenbeek_synthesis", loc = "Sec. 2.2.4" },
+  { text = "The higher fuselage leaves room for underfloor cargo and helps tail clearance after a fuselage stretch.", book = "torenbeek_synthesis", loc = "Sec. 2.2.3" },
+]
+cons = [
+  { text = "Wingtip ground clearance is difficult and may set the dihedral, which can force a larger vertical tail.", book = "raymer6", loc = "Ch. 4, Wing Vertical Location" },
+  { text = "Keeping propellers clear often means mounting them high above the wing, which usually raises cruise fuel burn.", book = "raymer6", loc = "Ch. 4, Wing Vertical Location" },
+  { text = "Large airplanes need special ground equipment to load and unload.", book = "raymer6", loc = "Ch. 4, Wing Vertical Location" },
+  { text = "The wing below blocks part of the pilot's view downward.", book = "sadraey", loc = "Sec. 5.3.2" },
+  { text = "A forced landing can damage the fuel tanks in the wing and start a fire.", book = "torenbeek_synthesis", loc = "Sec. 2.2.4" },
+  { text = "High speed airliners mostly need a sizable wing to fuselage fairing that adds body surface area.", book = "torenbeek2013", loc = "App. A.4" },
+]
+
+[[option]]
+group = "wing_position"
+id = "shoulder"
+name = "Shoulder wing"
+summary = "The books say almost nothing specific about shoulder wings, so this option cannot be judged from them."
+pros = [
+]
+cons = [
+  { text = "The fuselage hides only a small part of a shoulder wing, so nearly all of its area counts as wetted area.", book = "torenbeek2013", loc = "App. A.5" },
+]
+
+[[option]]
+group = "wing_position"
+id = "parasol"
+name = "Parasol wing"
+summary = "A parasol wing behaves much like a high wing but carries longer struts that add weight and drag."
+choose_when = { text = "It is usually seen on hang gliders and amphibians.", book = "sadraey", loc = "Sec. 5.3.4" }
+pros = [
+  { text = "In several areas it shares the features of a high wing.", book = "sadraey", loc = "Sec. 5.3.4" },
+  { text = "The strut under a raised wing works in tension, which it handles better than compression.", book = "sadraey", loc = "Sec. 5.3.1" },
+]
+cons = [
+  { text = "Its longer struts make it heavier than a high wing.", book = "sadraey", loc = "Sec. 5.3.4" },
+  { text = "Its longer struts give it more drag than a high wing.", book = "sadraey", loc = "Sec. 5.3.4" },
+]
+
+[[option]]
+group = "tail"
+id = "conventional"
+name = "Conventional tail"
+summary = "The conventional tail usually gives adequate stability and control for the least weight, though it sits where wing wake and propwash can reach it."
+choose_when = { text = "Start here unless there is a specific reason to use another layout.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" }
+pros = [
+  { text = "It gives adequate stability and control at the lightest weight for most designs.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "The horizontal tail usually sees smooth air and attaches where the fuselage structure is usually adequate.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "Control linkages are easy to build.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "It is the simplest and most straightforward layout to analyze.", book = "sadraey", loc = "Sec. 6.4.2.1" },
+]
+cons = [
+  { text = "In a spin the stalled horizontal tail can blanket the rudder unless the two are staggered.", book = "raymer6", loc = "Ch. 4, Tail Arrangement for Spin Recovery" },
+  { text = "The horizontal tail sits closer to the wing wake and propwash, so it is less efficient than a T-tail.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "A low tail loses more dynamic pressure and sees more downwash change than a high tail.", book = "torenbeek2013", loc = "Sec. 6.3.3" },
+]
+
+[[option]]
+group = "tail"
+id = "t_tail"
+name = "T-tail"
+summary = "A T-tail lifts the horizontal tail into cleaner air and can shrink both tail surfaces, at the cost of a heavier fin and a deep stall risk."
+choose_when = { text = "It suits jets that carry their engines in pods on the aft fuselage.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" }
+pros = [
+  { text = "The end plate effect allows a smaller vertical tail.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "It clears the wing wake and propwash, so the horizontal tail works better and can be smaller.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "Less tail vibration and buffet means longer life and fewer fatigue problems.", book = "sadraey", loc = "Sec. 6.4.2.2" },
+  { text = "It leaves the rudder completely uncovered for spin recovery.", book = "raymer6", loc = "Ch. 4, Tail Arrangement for Spin Recovery" },
+]
+cons = [
+  { text = "It is usually heavier because the fin must be strengthened to carry the horizontal tail.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "It can lock into a deep stall that is potentially fatal.", book = "sadraey", loc = "Sec. 6.4.2.2" },
+  { text = "It can cause pitch-up and loss of elevator control.", book = "raymer6", loc = "Ch. 4, Tail Arrangement for Spin Recovery" },
+  { text = "Away from the propeller slipstream, takeoff rotation is harder and the takeoff run is longer.", book = "roskam2", loc = "Sec. 3.1" },
+  { text = "Its height makes it hard to inspect without a ladder.", book = "roskam2", loc = "Sec. 3.1" },
+  { text = "Care is needed to prevent tailplane flutter.", book = "torenbeek_synthesis", loc = "Sec. 2.4.1" },
+]
+
+[[option]]
+group = "tail"
+id = "v_tail"
+name = "V-tail"
+summary = "A V-tail can cut interference drag and keep surfaces out of the way, but it needs mixed controls and saves little area."
+choose_when = { text = "It is often chosen for sailplanes to avoid tail damage when landing on overgrown ground.", book = "torenbeek_synthesis", loc = "Sec. 2.4.1" }
+pros = [
+  { text = "It offers lower interference drag.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "It can keep the tail clear of jet exhaust without resorting to a T-tail.", book = "torenbeek_synthesis", loc = "Sec. 2.4.1" },
+  { text = "Its shape is favorable for keeping rudder effect in a spin.", book = "torenbeek_synthesis", loc = "Sec. 2.4.2" },
+]
+cons = [
+  { text = "Research found it needs about the same total area as separate surfaces, so the wetted area saving largely disappears.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "Rudder and elevator inputs must be blended in a mixer, which complicates the controls.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "Using the rudder produces adverse roll that opposes the intended turn.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "It has shortcomings in keeping pitch and yaw stability.", book = "sadraey", loc = "Sec. 6.4.2.5" },
+  { text = "It is more prone to Dutch roll than a conventional tail.", book = "sadraey", loc = "Sec. 6.4.2.5" },
+]
+
+[[option]]
+group = "tail"
+id = "cruciform"
+name = "Cruciform tail"
+summary = "A cruciform tail is a compromise that gets some T-tail benefits with less weight penalty."
+choose_when = { text = "Choose it to clear a jet exhaust or uncover the lower rudder without paying the full T-tail weight.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" }
+pros = [
+  { text = "It can raise the horizontal tail away from a jet exhaust.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "It can expose the lower rudder to clean air at high angle of attack and in spins.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "It carries less weight penalty than a T-tail.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+]
+cons = [
+  { text = "It gets no end plate reduction in tail area, unlike a T-tail.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "The tail height must be chosen carefully to avoid both deep stall and a heavy fin.", book = "sadraey", loc = "Sec. 6.4.2.3" },
+]
+
+[[option]]
+group = "tail"
+id = "twin_fin"
+name = "Twin fins / H-tail"
+summary = "Twin fins or an H-tail can put the rudders in better air and lower the tail height, but they are usually heavier."
+choose_when = { text = "Choose it to put rudders in the propwash on a multiengine airplane for better engine-out control.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" }
+pros = [
+  { text = "Rudders can be placed away from air blanketed by the wing or forward fuselage at high angle of attack.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "On a multiengine airplane the rudders can sit in the propwash to improve engine-out control.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "On an H-tail the end plate effect allows a smaller horizontal tail.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "The shorter fins reduce overall height, which can help fit a hangar.", book = "sadraey", loc = "Sec. 6.4.2.4" },
+  { text = "Fins can hide hot engine nozzles from heat seeking missiles at some angles.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "Shorter fins reduce the rolling moment caused by rudder deflection.", book = "torenbeek_synthesis", loc = "Sec. 2.4.1" },
+]
+cons = [
+  { text = "Twin tails are usually heavier than a single fin of equal area.", book = "raymer6", loc = "Ch. 4, Tail Arrangement" },
+  { text = "An H-tail needs a stronger horizontal tail to support both fins.", book = "sadraey", loc = "Sec. 6.4.2.4" },
+  { text = "An H-tail is more tedious to design structurally.", book = "sadraey", loc = "Sec. 6.4.2.4" },
+  { text = "Fuselage vortices can fatigue the fins and reduce their effect, so their sideways placement is critical.", book = "roskam2", loc = "Sec. 8.1" },
+  { text = "An H-tail has more interference drag than a conventional tail.", book = "raymer6", loc = "Ch. 12, component interference factors" },
+]
+
+[[option]]
+group = "tail"
+id = "none"
+name = "No horizontal tail"
+summary = "Dropping the horizontal tail can give the least weight and drag, but balance, control and landing lift become much harder."
+choose_when = { text = "It has worked well for supersonic cruise with a slender delta wing.", book = "torenbeek_synthesis", loc = "Sec. 2.6.2" }
+pros = [
+  { text = "It offers the lowest weight and drag of any tail layout, if it can be made to work.", book = "raymer6", loc = "Ch. 4, Tail Arrangement (tailless)" },
+  { text = "An unstable design with computer control can avoid the twisted or reflexed wing penalty.", book = "raymer6", loc = "Ch. 4, Tail Arrangement (tailless)" },
+  { text = "The tailless delta is a proven layout that has reached series production.", book = "torenbeek_synthesis", loc = "Sec. 2.6.2" },
+]
+cons = [
+  { text = "A stable design needs a reflexed or twisted wing that is less efficient.", book = "raymer6", loc = "Ch. 4, Tail Arrangement (tailless)" },
+  { text = "It is sensitive to center of gravity position, so fuel and payload should sit near the empty center of gravity.", book = "raymer6", loc = "Ch. 4, Tail Arrangement (tailless)" },
+  { text = "It cannot use effective landing flaps, which leads to a large low aspect ratio wing and steep approaches.", book = "torenbeek_synthesis", loc = "Sec. 2.6.2" },
+  { text = "It has very little damping in pitch.", book = "nicolai", loc = "Sec. 22.7" },
+  { text = "Short control lever arms mean more effective controls are needed.", book = "torenbeek2013", loc = "Sec. 5.5.2" },
+]
+
+[[option]]
+group = "engine_mount"
+id = "buried"
+name = "Buried in the fuselage"
+summary = "Engines inside the fuselage or wing root save wetted area and drag but constrain space, structure and access."
+choose_when = { text = "Burying the engines is a way to meet stealth needs.", book = "sadraey", loc = "Section 8.5.2" }
+pros = [
+  { text = "A buried engine tends to give a smaller wetted area than a podded one.", book = "sadraey", loc = "Section 8.5.3" },
+  { text = "A buried engine installation is usually lighter than a podded one.", book = "sadraey", loc = "Section 8.5.2" },
+  { text = "Proponents say buried engines add only a few percent drag, far less than pods on an older bomber layout.", book = "torenbeek_synthesis", loc = "Section 2.3" },
+  { text = "An engine in the fuselage avoids the wing root bending that a wing pod creates.", book = "sadraey", loc = "Section 8.5.2" },
+  { text = "Buried engines can reduce radar signature by eliminating nacelles.", book = "raymer6", loc = "Section 8.4" },
+]
+cons = [
+  { text = "A buried jet needs structural cutouts for inlet, exhaust and engine removal, which costs weight.", book = "raymer6", loc = "Section 8.3" },
+  { text = "A buried engine takes space that could hold payload or fuel.", book = "sadraey", loc = "Section 8.5.3" },
+  { text = "A fire is more likely to spread to the fuel than with a podded engine.", book = "sadraey", loc = "Section 8.5.3" },
+  { text = "Access to engines in the wing root needs skin panels where the wing is highly stressed.", book = "torenbeek_synthesis", loc = "Section 2.3" },
+  { text = "Large high bypass engines are very hard to bury in the wing root.", book = "torenbeek_synthesis", loc = "Section 6.5.1" },
+  { text = "A buried jet makes inlet and nozzle design more complex.", book = "sadraey", loc = "Section 8.5.3" },
+]
+
+[[option]]
+group = "engine_mount"
+id = "wing_pods"
+name = "Under-wing pods"
+summary = "Under-wing pods are the usual jet transport choice, with good access and wing load relief but demands on ground clearance and tail size."
+choose_when = { text = "Use wing pods on larger aircraft whose wing position leaves enough room under the wing.", book = "kundu", loc = "Section 6" }
+pros = [
+  { text = "Engine weight out on the wing relieves bending and helps reduce wing weight.", book = "raymer6", loc = "Section 10.3" },
+  { text = "Engines can be reached from the ground and sit well away from the cabin.", book = "raymer6", loc = "Section 10.3" },
+  { text = "The jet exhaust can be turned down by the flaps to add lift for short takeoff.", book = "raymer6", loc = "Section 10.3" },
+  { text = "A pod inlet works in undisturbed air and the engine interacts little with the airframe.", book = "nicolai", loc = "Section 15" },
+  { text = "Separate pods limit the chance of an engine fire spreading to wing fuel.", book = "torenbeek_synthesis", loc = "Section 2.3" },
+]
+cons = [
+  { text = "Pods and pylons can disturb the wing airflow, adding drag and losing lift.", book = "raymer6", loc = "Section 10.3" },
+  { text = "The landing gear must be taller to give the engines ground clearance.", book = "sadraey", loc = "Section 8.5.5" },
+  { text = "The thrust arm after an engine failure usually calls for a much larger fin and rudder than with rear engines.", book = "sadraey", loc = "Section 8.5.5" },
+  { text = "Small low-wing aircraft often lack the ground clearance for this layout.", book = "kundu", loc = "Section 4.10" },
+  { text = "Hot jet blast usually forces a gap in the flaps that costs maximum lift.", book = "torenbeek_synthesis", loc = "Section 6.5.3" },
+]
+
+[[option]]
+group = "engine_mount"
+id = "aft_fuselage"
+name = "Aft-fuselage pods"
+summary = "Rear fuselage pods keep the wing clean and the gear short but move the centre of gravity aft and complicate the tail."
+choose_when = { text = "Consider rear pods for smaller low-wing jets that lack room under the wing.", book = "kundu", loc = "Section 6" }
+pros = [
+  { text = "The wing stays free of pod interference and the landing gear can be short.", book = "raymer6", loc = "Section 10.3" },
+  { text = "Engine failure causes little asymmetric thrust and door sills can be low.", book = "torenbeek_synthesis", loc = "Section 2.3" },
+  { text = "Engines behind the wing move the aerodynamic centre aft, which is stabilizing, though partly offset by downwash.", book = "torenbeek_synthesis", loc = "Section 6.5.2" },
+  { text = "A well placed nacelle can delay shock-induced separation on the inner wing.", book = "torenbeek_synthesis", loc = "Section 6.5.2" },
+]
+cons = [
+  { text = "Cabin noise increases at the rear of the aircraft.", book = "raymer6", loc = "Section 10.3" },
+  { text = "The aft centre of gravity shortens the tail arm and calls for larger tails.", book = "raymer6", loc = "Section 10.3" },
+  { text = "The centre of gravity travels more with loading and trim drag may be high.", book = "torenbeek2013", loc = "Section 6.3" },
+  { text = "Empty weight is typically a few percent higher than with wing-mounted engines.", book = "torenbeek_synthesis", loc = "Section 2.3" },
+  { text = "Nacelle and pylon wakes can blanket the tail at high angle of attack and raise deep stall risk.", book = "torenbeek_synthesis", loc = "Section 6.5.2" },
+]
+
+[[option]]
+group = "engine_mount"
+id = "nose"
+name = "Nose tractor propeller"
+summary = "A nose-mounted tractor propeller is the long-standing standard, with good cooling and clean air to the propeller but a fuselage bathed in propwash."
+choose_when = { text = "Choose it when you want the proven default with easy engine cooling.", book = "raymer6", loc = "Section 10.4" }
+pros = [
+  { text = "The heavy engine up front usually allows a smaller tail and better stability.", book = "raymer6", loc = "Section 10.4" },
+  { text = "The engine gets ready cooling air and the propeller works in undisturbed air.", book = "raymer6", loc = "Section 10.4" },
+  { text = "The engine helps protect the pilot in a crash.", book = "raymer6", loc = "Section 10.4" },
+  { text = "A tractor layout gives better directional stability than a pusher.", book = "sadraey", loc = "Section 8.5.4" },
+]
+cons = [
+  { text = "The aircraft flies in the propeller wake, which adds skin friction drag.", book = "raymer6", loc = "Section 10.4" },
+  { text = "The forward centre of gravity reduces longitudinal control.", book = "sadraey", loc = "Section 8.5.4" },
+  { text = "Tractor installations tend to be destabilizing, which can cost tail area.", book = "roskam2", loc = "Chapter 5, step 5.7" },
+  { text = "It occupies the nose that a UAV would want for payload with a clear forward view.", book = "austin", loc = "Section 3.5.1" },
+]
+
+[[option]]
+group = "engine_mount"
+id = "wing_tractor"
+name = "Wing tractor propellers"
+summary = "Wing-mounted tractor propellers are the usual multi-engine layout, trading structural and aerodynamic gains for engine-out and ground clearance demands."
+choose_when = { text = "Use it for most multi-engine propeller aircraft.", book = "sadraey", loc = "Section 8.5.2" }
+pros = [
+  { text = "Engines on the wing lower wing structural weight through span loading.", book = "raymer6", loc = "Section 10.4" },
+  { text = "Moving the propeller off the nose takes the fuselage out of its wake and cuts drag.", book = "raymer6", loc = "Section 10.4" },
+  { text = "The slipstream blows over the wing and adds lift, which helps short field designs.", book = "nicolai", loc = "Chapter 17" },
+]
+cons = [
+  { text = "Engine failure causes control problems that usually need a larger rudder and fin.", book = "raymer6", loc = "Section 10.4" },
+  { text = "The landing gear has to be extra long to keep the propellers off the ground.", book = "raymer6", loc = "Section 10.4" },
+  { text = "Raising the propeller to shorten the gear causes wing interference and drag.", book = "raymer6", loc = "Section 10.4" },
+  { text = "Passengers and crew should be kept out of the propeller disk region and the fuselage may need reinforcing against thrown ice.", book = "torenbeek_synthesis", loc = "Section 6.4.3" },
+]
+
+[[option]]
+group = "engine_mount"
+id = "pusher"
+name = "Pusher propeller"
+summary = "A pusher propeller can cut fuselage drag and cabin noise but costs propeller efficiency, clearance and cooling."
+choose_when = { text = "Consider a pusher when the nose is needed for payload or a clear view, as on many UAVs.", book = "austin", loc = "Section 3.5.1" }
+pros = [
+  { text = "The aircraft can fly in undisturbed air, which can reduce skin friction drag.", book = "raymer6", loc = "Section 10.4" },
+  { text = "Inflow to the propeller allows a much steeper aft fuselage without flow separation.", book = "raymer6", loc = "Section 10.4" },
+  { text = "Cabin noise is lower and the pilot usually sees better.", book = "raymer6", loc = "Section 10.4" },
+  { text = "Pushers are stabilizing in pitch and yaw, which can save tail area.", book = "roskam2", loc = "Chapter 3, step 3.5" },
+]
+cons = [
+  { text = "The propeller loses efficiency working in disturbed flow from the airframe.", book = "raymer6", loc = "Section 10.4" },
+  { text = "The centre of gravity usually moves aft, so the tails need to be larger.", book = "raymer6", loc = "Section 10.4" },
+  { text = "Longer landing gear may be needed for propeller clearance at rotation.", book = "raymer6", loc = "Section 10.4" },
+  { text = "Thrown stones are more likely to damage an aft propeller.", book = "raymer6", loc = "Section 10.4" },
+  { text = "Cooling a piston engine is much harder, especially on the ground.", book = "raymer6", loc = "Section 10.4" },
+]
+
+[[option]]
+group = "engine_count"
+id = "single"
+name = "One engine"
+summary = "One engine is usually favoured by everything except safety."
+choose_when = { text = "Choose one engine when safety rules allow it and weight and cost matter most.", book = "sadraey", loc = "Section 8.4.2" }
+pros = [
+  { text = "Multiple engines bring more engine weight and operating cost, which a single avoids.", book = "sadraey", loc = "Section 8.4.2" },
+  { text = "One large engine costs slightly less to operate than two of half the size.", book = "sadraey", loc = "Section 8.4.2" },
+  { text = "The risk of having an engine fail at all is half that of a twin.", book = "raymer6", loc = "Chapter 23" },
+  { text = "For a fighter the life cycle cost can be lower than for a twin.", book = "nicolai", loc = "Lightweight fighter example" },
+]
+cons = [
+  { text = "After an engine failure the only option is to glide to a landing.", book = "sadraey", loc = "Section 8.4.1" },
+  { text = "It cannot be used where there is no safe place to land within gliding range.", book = "sadraey", loc = "Section 8.4.1" },
+  { text = "Transport category takeoff requirements call for at least two engines.", book = "torenbeek_synthesis", loc = "Section 6.2.2" },
+  { text = "The engine choice can be limited because no single engine may give enough power.", book = "sadraey", loc = "Section 8.4.2" },
+]
+
+[[option]]
+group = "engine_count"
+id = "twin"
+name = "Two engines"
+summary = "Two engines give engine-out capability at the price of more weight, cost and asymmetric thrust handling."
+choose_when = { text = "Use two engines for short-haul transports or wherever one engine failure must be survivable.", book = "torenbeek_synthesis", loc = "Section 6.2.1" }
+pros = [
+  { text = "A second engine can save the flight if one fails over hostile terrain.", book = "raymer6", loc = "Chapter 23" },
+  { text = "Modern reliability makes a twin generally acceptable for passenger transports not flying extended over water.", book = "torenbeek_synthesis", loc = "Section 6.2.2" },
+  { text = "Sadraey recommends two engines for long-range transports, because losing two out of three or three out of four engines is very unlikely.", book = "sadraey", loc = "Section 8.4.1" },
+]
+cons = [
+  { text = "Losing one engine removes half the thrust, so the design needs more installed thrust to weight.", book = "raymer6", loc = "Chapter 17" },
+  { text = "Actual statistics indicate a twin is not necessarily safer than a single.", book = "raymer6", loc = "Chapter 23" },
+  { text = "After a failure the reduced ceiling may not clear mountains on some routes.", book = "torenbeek_synthesis", loc = "Section 6.2.2" },
+  { text = "With only two engines each fan is large, which can force a tall landing gear.", book = "torenbeek_synthesis", loc = "Section 6.2.1" },
+  { text = "Balanced field length is longer than with three or four engines of the same total thrust.", book = "raymer6", loc = "Chapter 17" },
+]
+
+[[option]]
+group = "engine_count"
+id = "three_or_more"
+name = "Three or more engines"
+summary = "Three or four engines lose less thrust per failure but add weight, complexity and more chances of a failure."
+choose_when = { text = "Consider three or four engines for medium and long range jets.", book = "torenbeek_synthesis", loc = "Section 6.2.1" }
+pros = [
+  { text = "One failure removes a smaller share of total thrust than on a twin.", book = "kundu", loc = "Section 4" },
+  { text = "Ceiling after one engine failure stays adequate to cross mountains.", book = "torenbeek_synthesis", loc = "Section 6.2.2" },
+  { text = "Four wing-mounted jets are generally easy to install and can give a low empty weight.", book = "torenbeek_synthesis", loc = "Section 6.2.1" },
+]
+cons = [
+  { text = "Engine failures happen more often, about twice as often with four engines as with two.", book = "torenbeek_synthesis", loc = "Section 6.2.2" },
+  { text = "The propulsion system tends to get heavier as engine number rises.", book = "sadraey", loc = "Section 8.4.2" },
+  { text = "Operating cost rises with the number of engines.", book = "sadraey", loc = "Section 8.4.2" },
+  { text = "A third engine on the centreline is awkward to install and almost certainly carries extra weight.", book = "torenbeek_synthesis", loc = "Section 6.2.1" },
+]
+
+[[option]]
+group = "lift_system"
+id = "none"
+name = "Conventional takeoff and landing"
+summary = "Conventional takeoff and landing avoids the weight and complexity of lift hardware but depends on runway length."
+choose_when = { text = "Choose it when long runways are available for the mission.", book = "raymer6", loc = "Section 21.2" }
+pros = [
+  { text = "A conventional design is lighter than a VTOL design built to the same rules.", book = "raymer6", loc = "Section 21.2" },
+  { text = "It keeps fuel volume and structural capability that a jet STOVL variant gives up.", book = "raymer6", loc = "Section 21.2" },
+  { text = "Engines need not be oversized for vertical lift, so they can suit cruise.", book = "raymer6", loc = "Section 21.2" },
+  { text = "Landing uses virtually no fuel, unlike a vertical landing.", book = "raymer6", loc = "Section 21.2" },
+]
+cons = [
+  { text = "Takeoff or landing needs often set the wing loading and can force a larger wing.", book = "raymer6", loc = "Section 21.2" },
+  { text = "It may have to be based farther from where it is needed than a VTOL aircraft.", book = "raymer6", loc = "Section 21.2" },
+  { text = "It may need larger landing reserves for bad weather than a VTOL aircraft.", book = "raymer6", loc = "Section 21.2" },
+]
+
+[[option]]
+group = "lift_system"
+id = "stol"
+name = "STOL (powered lift)"
+summary = "Powered high lift uses engine flow over the wing and flaps for short fields, at some cost to cruise, weight or engine-out simplicity."
+choose_when = { text = "Use powered lift when a commercial transport must work from fields of about 1000 ft.", book = "nicolai", loc = "Section 9.6" }
+pros = [
+  { text = "Propeller slipstream over the wing gives extra lift independent of flight speed.", book = "nicolai", loc = "Chapter 17" },
+  { text = "Externally blown flaps are light and simple because the flaps do the deflecting.", book = "nicolai", loc = "Section 9.6.2" },
+  { text = "An internally blown flap with cross ducting can solve the engine-out problem.", book = "nicolai", loc = "Section 9.6.2" },
+  { text = "It costs far less in production than a tilt-wing carrying a similar payload.", book = "raymer6", loc = "Section 21.3" },
+]
+cons = [
+  { text = "Improving short field ability through the propeller compromises cruise performance.", book = "nicolai", loc = "Chapter 17" },
+  { text = "Externally blown flaps see severe temperatures and loads.", book = "nicolai", loc = "Section 9.6.2" },
+  { text = "Engine failure is a major design problem with externally blown flaps.", book = "nicolai", loc = "Section 9.6.2" },
+  { text = "Internal blowing needs heavy and complicated ducting.", book = "nicolai", loc = "Section 9.6.2" },
+]
+
+[[option]]
+group = "lift_system"
+id = "lift_plus_cruise"
+name = "VTOL lift plus cruise"
+summary = "Separate lift units let the cruise engine be sized for cruise, but the lift hardware is extra weight; the book evidence is for jet lift engines."
+choose_when = { text = "Consider it for a supersonic V/STOL jet fighter.", book = "raymer6", loc = "Section 21.2" }
+pros = [
+  { text = "The forward flight engine can be sized for efficient cruise.", book = "raymer6", loc = "Section 21.2" },
+  { text = "Lift engines work at one condition and can be highly optimized for it.", book = "raymer6", loc = "Section 21.2" },
+  { text = "The airframe stays close to a normal aircraft layout.", book = "raymer6", loc = "Section 21.2" },
+  { text = "Rearward vectoring on the lift engine could bring the aircraft home if the cruise engine fails.", book = "raymer6", loc = "Section 21.2" },
+]
+cons = [
+  { text = "Separate lift engines add considerable weight and volume.", book = "raymer6", loc = "Section 21.2" },
+  { text = "A lift engine failure in hover or transition pitches the nose down at once.", book = "raymer6", loc = "Section 21.2" },
+  { text = "Operators must support two types of engine in one aircraft.", book = "raymer6", loc = "Section 21.2" },
+]
+
+[[option]]
+group = "lift_system"
+id = "tiltrotor"
+name = "VTOL tiltrotor or tilt-prop"
+summary = "Tilting rotors give vertical takeoff with fast wing-borne cruise, at a payload and cost penalty."
+choose_when = { text = "Choose it when you need vertical takeoff together with much higher speed and endurance than a helicopter.", book = "austin", loc = "Section 1.5.3" }
+pros = [
+  { text = "It is a good compromise between vertical flight and efficient propeller cruise.", book = "raymer6", loc = "Section 21.2" },
+  { text = "It is much faster than a regular helicopter.", book = "raymer6", loc = "Section 21.3" },
+  { text = "It is the only high speed rotorcraft type put into practical use so far.", book = "vtol_paper", loc = "Section 1" },
+]
+cons = [
+  { text = "Payload fraction is lower and buying and running costs are higher than for a helicopter.", book = "austin", loc = "Section 3.5.3" },
+  { text = "The tilting units need their own pivots, actuators and a way to keep both sides together.", book = "raymer6", loc = "Section 21.3" },
+  { text = "Tilting engines must run over a wide angle range, which complicates fuel and oil systems.", book = "austin", loc = "Section 3.5.3" },
+]
+
+[[option]]
+group = "lift_system"
+id = "vectored_thrust"
+name = "V/STOL vectored thrust"
+summary = "Turning the cruise engine thrust downward gives jet VTOL or STOVL from one propulsion system, but balance and engine sizing dominate the design."
+choose_when = { text = "Consider it for a jet that must operate without a long runway or large carrier.", book = "raymer6", loc = "Section 21.2" }
+pros = [
+  { text = "Thrust that can deflect downward in forward flight also allows short takeoff and landing.", book = "raymer6", loc = "Section 21.2" },
+  { text = "Vectoring the main engine means any added lift engines can be fewer or smaller.", book = "raymer6", loc = "Section 21.2" },
+  { text = "Removing the runway requirement may permit a smaller wing that saves weight and fuel.", book = "raymer6", loc = "Section 21.2" },
+]
+cons = [
+  { text = "Vertical thrust must be balanced about the centre of gravity, which compromises the usual layout.", book = "raymer6", loc = "Section 21.2" },
+  { text = "Engines sized for hover are far too large for efficient cruise.", book = "raymer6", loc = "Section 21.2" },
+  { text = "Jet suckdown near the ground can greatly reduce effective lift.", book = "raymer6", loc = "Section 21.2" },
+  { text = "Hot exhaust can return to the inlet and cut thrust.", book = "raymer6", loc = "Section 21.2" },
+  { text = "Jet VTOL aircraft usually weigh more than conventional equivalents.", book = "raymer6", loc = "Section 21.2" },
+]
+
+[[option]]
+group = "rotorcraft"
+id = "helicopter"
+name = "Helicopter"
+summary = "The helicopter is the efficient choice for hover and low speed but is inherently limited in speed."
+choose_when = { text = "Choose it when top speed needs are modest and hover efficiency matters.", book = "austin", loc = "Section 1.5.3" }
+pros = [
+  { text = "It hovers on much less power relative to weight than a jet.", book = "raymer6", loc = "Section 21.3" },
+  { text = "High rotor blade loading makes it very insensitive to turbulence within its speed range.", book = "austin", loc = "Section 1.5.3" },
+  { text = "The rotor can autorotate after an engine failure.", book = "raymer6", loc = "Section 21.3" },
+  { text = "The usual single main rotor gives the most disk area for its weight with fairly simple controls.", book = "raymer6", loc = "Section 21.3" },
+]
+cons = [
+  { text = "Forward speed is fundamentally limited by the advancing and retreating blades.", book = "raymer6", loc = "Section 21.3" },
+  { text = "A single main rotor creates strong torque that must be countered.", book = "raymer6", loc = "Section 21.3" },
+  { text = "A tail rotor is fragile and can strike ground objects, especially on small machines.", book = "austin", loc = "Section 3.5.2" },
+  { text = "The rotor mechanism depends on many small moving parts.", book = "raymer6", loc = "Section 21.3" },
+]
+
+[[option]]
+group = "rotorcraft"
+id = "compound"
+name = "Compound helicopter"
+summary = "A compound helicopter adds a wing or separate propulsion to unload the rotor and go faster, at a cost in payload and endurance."
+choose_when = { text = "Choose it when you need helicopter behaviour with speeds beyond a plain helicopter.", book = "austin", loc = "Section 1.5.3" }
+pros = [
+  { text = "Unloading the rotor at high speed gets around the normal helicopter speed limit.", book = "raymer6", loc = "Section 21.3" },
+  { text = "A wing alone can take a helicopter past 200 kt.", book = "austin", loc = "Section 1.5.3" },
+  { text = "A full compound with wing and propulsion has passed 300 kt.", book = "austin", loc = "Section 1.5.3" },
+]
+cons = [
+  { text = "The extra speed comes at considerable cost in payload and endurance.", book = "austin", loc = "Section 1.5.3" },
+  { text = "It needs a wing and an extra forward propulsion system.", book = "raymer6", loc = "Section 21.3" },
+  { text = "Every way around the helicopter speed limit, this one included, has its own penalties.", book = "raymer6", loc = "Section 21.3" },
+]
+
+[[option]]
+group = "rotorcraft"
+id = "tiltrotor"
+name = "Tiltrotor"
+summary = "The tiltrotor is a proven fast convertible, more efficient in hover than a tilt-wing but heavier in relative terms than a helicopter."
+choose_when = { text = "Choose it when range and speed matter and vertical takeoff is still required.", book = "vtol_paper", loc = "Section 1" }
+pros = [
+  { text = "Tilt rotors exceed 300 kt, well beyond regular helicopters.", book = "raymer6", loc = "Section 21.3" },
+  { text = "It is more efficient in hover than a tilt-wing.", book = "austin", loc = "Section 3.5.3" },
+  { text = "Its maturity has been shown by service and test aircraft.", book = "vtol_paper", loc = "Section 1" },
+]
+cons = [
+  { text = "Payload fraction is lower and costs are higher than for a helicopter.", book = "austin", loc = "Section 3.5.3" },
+  { text = "It needs separate tilt pivots and actuators that must move together.", book = "raymer6", loc = "Section 21.3" },
+  { text = "Transition between hover and cruise is critical and drives the aerodynamic design.", book = "austin", loc = "Section 3.5.3" },
+]
+
+[[option]]
+group = "rotorcraft"
+id = "tiltwing"
+name = "Tilt-wing"
+summary = "The tilt-wing rotates wing and rotors together, promising simplicity and cruise efficiency but facing wing stall in transition."
+choose_when = { text = "Consider it when cruise efficiency matters more than hover efficiency.", book = "austin", loc = "Section 3.5.3" }
+pros = [
+  { text = "It should be lighter, simpler and more reliable than a tilt rotor, with more net lift in hover.", book = "raymer6", loc = "Section 21.3" },
+  { text = "Most of the wing sits in the slipstream and does not stall while rotating.", book = "nicolai", loc = "Section 9.7" },
+  { text = "A demonstrator with propellers showed an impressive speed range and performance.", book = "raymer6", loc = "Section 21.3" },
+]
+cons = [
+  { text = "The wing reaches extreme angle of attack and stalls in transition, hurting control.", book = "raymer6", loc = "Section 21.3" },
+  { text = "Keeping control needs high power with the wing in the propwash, which is awkward when slowing down.", book = "raymer6", loc = "Section 21.3" },
+  { text = "Payload fraction is lower and costs are higher than for a helicopter.", book = "austin", loc = "Section 3.5.3" },
+  { text = "Smaller propellers or ducted fans need more hover power than large tilting rotors.", book = "raymer6", loc = "Section 21.3" },
+]
+
+[[option]]
+group = "rotorcraft"
+id = "lift_cruise"
+name = "Lift plus cruise"
+summary = "Separate lift and cruise propulsion lets each be matched to its job but carries the unused lift hardware; the books barely cover rotor-borne versions and the points come mostly from jet lift engines."
+pros = [
+  { text = "Separate cruise propulsion can be sized for efficient cruise (shown for jets).", book = "raymer6", loc = "Section 21.2" },
+  { text = "Dedicated lift units can be optimized for their single job (shown for jet lift engines).", book = "raymer6", loc = "Section 21.2" },
+]
+cons = [
+  { text = "The separate lift units add considerable weight and volume (shown for jet lift engines).", book = "raymer6", loc = "Section 21.2" },
+  { text = "Losing a lift unit in hover can upset pitch balance at once (shown for jet lift engines).", book = "raymer6", loc = "Section 21.2" },
+]
+
+[[option]]
+group = "rotorcraft"
+id = "multicopter"
+name = "Multicopter"
+summary = "Multicopters replace mechanical rotor controls with electric speed control, which is simple but limited in size and flight time."
+choose_when = { text = "Choose it for small electric vehicles where mechanical simplicity matters most.", book = "austin", loc = "Section 3.5.2" }
+pros = [
+  { text = "Control needs only changes in propeller speed with fixed-pitch blades.", book = "raymer6", loc = "Section 21.3" },
+  { text = "It suits electric power because motors change speed very quickly.", book = "raymer6", loc = "Chapter 20" },
+  { text = "Many small motors can give redundancy.", book = "raymer6", loc = "Section 21.3" },
+]
+cons = [
+  { text = "Quadcopters do not scale up well because larger rotors respond slowly.", book = "raymer6", loc = "Section 21.3" },
+  { text = "Flight time is limited by battery technology.", book = "raymer6", loc = "Section 21.3" },
+  { text = "Without redundancy, one motor or power failure means an uncontrolled descent.", book = "austin", loc = "Section 3.5.2" },
+  { text = "It is naturally more gust sensitive and likely slower to respond than other rotorcraft.", book = "austin", loc = "Section 3.5.2" },
+]
+
+[[option]]
+group = "variable_sweep"
+id = "variable_sweep"
+name = "Variable-sweep wing"
+summary = "A swing wing serves both low and high speed well, but it costs weight and creates balance problems."
+choose_when = { text = "Use it only when mission requirements conflict so badly that a fixed wing cannot compromise and the gains outweigh the penalties.", book = "nicolai", loc = "Sec. 7.9" }
+pros = [
+  { text = "It gives a swept wing for high speed and an unswept wing for cruise, takeoff and landing.", book = "raymer6", loc = "Ch. 4, Variable sweep" },
+  { text = "It can improve field performance and let the airplane carry more fuel and payload.", book = "sadraey", loc = "Sec. 5.9" },
+  { text = "It can fit missions that combine supersonic and subsonic cruise with short field lengths.", book = "roskam2", loc = "Part II, Ch. 6, Step 6.4" },
+  { text = "Research and service aircraft have shown it works across high and low speed.", book = "nicolai", loc = "Sec. 7.9" },
+]
+cons = [
+  { text = "The pivot and machinery make the wing about 20 percent heavier than a fixed wing.", book = "nicolai", loc = "Sec. 7.9" },
+  { text = "The aerodynamic center shifts a long way as the wing sweeps, causing large stability and control problems.", book = "nicolai", loc = "Sec. 7.9" },
+  { text = "Balancing it may require pumping fuel, a large tail download or both.", book = "raymer6", loc = "Ch. 4, Variable sweep" },
+  { text = "Wing pylons must swivel to keep stores aligned, which adds more weight.", book = "nicolai", loc = "Sec. 7.9" },
+  { text = "It brings looser structural integrity and problems with the sweep control mechanism.", book = "sadraey", loc = "Sec. 5.9" },
+  { text = "Newer flight controls and materials have removed the need for it in many cases.", book = "sadraey", loc = "Sec. 5.9" },
+]

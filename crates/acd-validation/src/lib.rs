@@ -4,6 +4,7 @@
 //! customary units, so the helpers convert to the SI units used by `acd-core`.
 
 pub mod benchmark;
+pub mod dossier;
 
 use acd_core::constraints::{Aero, Constraint, Limit};
 use acd_core::methods::{self, Method};

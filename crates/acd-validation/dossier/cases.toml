@@ -1,0 +1,638 @@
+# Validation dossier: published reference values and the AVIDES output each is compared with.
+# Read by `acd validate` (crates/acd-validation/src/dossier.rs). One [[case]] per number.
+# status = "verified" means the value was read from the named book or page; "unverified" means not.
+# tolerance is relative (0.01 = 1 percent) and tolerance_origin says where it comes from.
+# Real-aircraft redesign benchmarks are added from src/benchmark.rs and are not repeated here.
+
+[[case]]
+id = "weight_raymer_cessna_skyhawk_ii"
+class = "ga"
+title = "Cessna Skyhawk II: empty weight, Raymer Table 3.1 (independent data set)"
+quantity = "empty weight"
+unit = "lb"
+published = 1427.0
+tolerance = 0.05
+tolerance_origin = "residual band of the statistical empty-weight model for this class"
+source = "Roskam, Airplane Design Part I, Ch. 2 weight-data tables"
+locator = "Table 2.4"
+status = "verified"
+output = "empty_weight"
+inputs = { model = "raymer", class = "ga_single_engine", mtow_lb = 2400.0 }
+
+[[case]]
+id = "weight_raymer_cessna_skylane_rg"
+class = "ga"
+title = "Cessna Skylane RG: empty weight, Raymer Table 3.1 (independent data set)"
+quantity = "empty weight"
+unit = "lb"
+published = 1757.0
+tolerance = 0.05
+tolerance_origin = "residual band of the statistical empty-weight model for this class"
+source = "Roskam, Airplane Design Part I, Ch. 2 weight-data tables"
+locator = "Table 2.4"
+status = "verified"
+output = "empty_weight"
+inputs = { model = "raymer", class = "ga_single_engine", mtow_lb = 3100.0 }
+
+[[case]]
+id = "weight_raymer_boeing_737_300"
+class = "transport"
+title = "Boeing 737-300: empty weight, Raymer Table 3.1 (independent data set)"
+quantity = "empty weight"
+unit = "lb"
+published = 69930.0
+tolerance = 0.15
+tolerance_origin = "residual band of the statistical empty-weight model for this class"
+source = "Roskam, Airplane Design Part I, Ch. 2 weight-data tables"
+locator = "Table 2.9"
+status = "verified"
+output = "empty_weight"
+inputs = { model = "raymer", class = "jet_transport", mtow_lb = 124500.0 }
+
+[[case]]
+id = "weight_roskam_boeing_737_300"
+class = "transport"
+title = "Boeing 737-300: empty weight, Roskam Table 2.15 (regression fitted to these tables, so not independent)"
+quantity = "empty weight"
+unit = "lb"
+published = 69930.0
+tolerance = 0.08
+tolerance_origin = "residual band of the statistical empty-weight model for this class"
+source = "Roskam, Airplane Design Part I, Ch. 2 weight-data tables"
+locator = "Table 2.9"
+status = "verified"
+output = "empty_weight"
+inputs = { model = "roskam", class = "transport_jet", mtow_lb = 124500.0 }
+
+[[case]]
+id = "weight_raymer_bae_hawk_mk_1"
+class = "trainer"
+title = "BAe Hawk Mk 1: empty weight, Raymer Table 3.1 (independent data set)"
+quantity = "empty weight"
+unit = "lb"
+published = 8040.0
+tolerance = 0.2
+tolerance_origin = "residual band of the statistical empty-weight model for this class"
+source = "Roskam, Airplane Design Part I, Ch. 2 weight-data tables"
+locator = "Table 2.10"
+status = "verified"
+output = "empty_weight"
+inputs = { model = "raymer", class = "jet_trainer", mtow_lb = 11100.0 }
+
+[[case]]
+id = "weight_raymer_general_dynamics_f_16a_clean"
+class = "fighter"
+title = "General Dynamics F-16A (clean): empty weight, Raymer Table 3.1 (independent data set)"
+quantity = "empty weight"
+unit = "lb"
+published = 15586.0
+tolerance = 0.08
+tolerance_origin = "residual band of the statistical empty-weight model for this class"
+source = "Roskam, Airplane Design Part I, Ch. 2 weight-data tables"
+locator = "Table 2.11"
+status = "verified"
+output = "empty_weight"
+inputs = { model = "raymer", class = "jet_fighter", mtow_lb = 23810.0 }
+
+[[case]]
+id = "weight_roskam_general_dynamics_f_16a_clean"
+class = "fighter"
+title = "General Dynamics F-16A (clean): empty weight, Roskam Table 2.15 (regression fitted to these tables, so not independent)"
+quantity = "empty weight"
+unit = "lb"
+published = 15586.0
+tolerance = 0.03
+tolerance_origin = "residual band of the statistical empty-weight model for this class"
+source = "Roskam, Airplane Design Part I, Ch. 2 weight-data tables"
+locator = "Table 2.11"
+status = "verified"
+output = "empty_weight"
+inputs = { model = "roskam", class = "fighter_jet_clean", mtow_lb = 23810.0 }
+
+[[case]]
+id = "weight_raymer_general_dynamics_f_16a_external_load"
+class = "fighter"
+title = "General Dynamics F-16A (external load): empty weight, Raymer Table 3.1 (independent data set)"
+quantity = "empty weight"
+unit = "lb"
+published = 15586.0
+tolerance = 0.4
+tolerance_origin = "residual band of the statistical empty-weight model for this class"
+source = "Roskam, Airplane Design Part I, Ch. 2 weight-data tables"
+locator = "Table 2.11"
+status = "verified"
+output = "empty_weight"
+inputs = { model = "raymer", class = "jet_fighter", mtow_lb = 35400.0 }
+
+[[case]]
+id = "weight_roskam_general_dynamics_f_16a_external_load"
+class = "fighter"
+title = "General Dynamics F-16A (external load): empty weight, Roskam Table 2.15 (regression fitted to these tables, so not independent)"
+quantity = "empty weight"
+unit = "lb"
+published = 15586.0
+tolerance = 0.2
+tolerance_origin = "residual band of the statistical empty-weight model for this class"
+source = "Roskam, Airplane Design Part I, Ch. 2 weight-data tables"
+locator = "Table 2.11"
+status = "verified"
+output = "empty_weight"
+inputs = { model = "roskam", class = "fighter_jet_external_load", mtow_lb = 35400.0 }
+
+[[case]]
+id = "isa_theta_30kft"
+class = "engine"
+title = "ISA temperature ratio at 30 kft"
+quantity = "theta"
+unit = "-"
+published = 0.794
+tolerance = 0.0005
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "pp. 41-53, App. B values"
+status = "verified"
+output = "isa_theta"
+inputs = { altitude_ft = 30000.0 }
+
+[[case]]
+id = "isa_delta_30kft"
+class = "engine"
+title = "ISA pressure ratio at 30 kft"
+quantity = "delta"
+unit = "-"
+published = 0.2975
+tolerance = 0.003
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "pp. 41-53, App. B values"
+status = "verified"
+output = "isa_delta"
+inputs = { altitude_ft = 30000.0 }
+
+[[case]]
+id = "isa_theta_40kft"
+class = "engine"
+title = "ISA temperature ratio at 40 kft"
+quantity = "theta"
+unit = "-"
+published = 0.7519
+tolerance = 0.0005
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "pp. 41-53, App. B values"
+status = "verified"
+output = "isa_theta"
+inputs = { altitude_ft = 40000.0 }
+
+[[case]]
+id = "isa_delta_40kft"
+class = "engine"
+title = "ISA pressure ratio at 40 kft"
+quantity = "delta"
+unit = "-"
+published = 0.1858
+tolerance = 0.005
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "pp. 41-53, App. B values"
+status = "verified"
+output = "isa_delta"
+inputs = { altitude_ft = 40000.0 }
+
+[[case]]
+id = "lapse_dry_tr100"
+class = "engine"
+title = "Dry thrust lapse, Mach 1.5 at 30 kft, TR 1.0"
+quantity = "thrust lapse"
+unit = "-"
+published = 0.3278
+tolerance = 0.002
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "p. 44, Table 2.E3"
+status = "verified"
+output = "thrust_lapse"
+inputs = { propulsion = { kind = "low_bypass_dry", throttle_ratio = 1.0 }, altitude_ft = 30000.0, mach = 1.5 }
+
+[[case]]
+id = "lapse_dry_tr105"
+class = "engine"
+title = "Dry thrust lapse, Mach 1.5 at 30 kft, TR 1.05"
+quantity = "thrust lapse"
+unit = "-"
+published = 0.4359
+tolerance = 0.002
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "p. 44, Table 2.E3"
+status = "verified"
+output = "thrust_lapse"
+inputs = { propulsion = { kind = "low_bypass_dry", throttle_ratio = 1.05 }, altitude_ft = 30000.0, mach = 1.5 }
+
+[[case]]
+id = "lapse_dry_tr106"
+class = "engine"
+title = "Dry thrust lapse, Mach 1.5 at 30 kft, TR 1.06"
+quantity = "thrust lapse"
+unit = "-"
+published = 0.4576
+tolerance = 0.002
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "p. 44, Table 2.E3"
+status = "verified"
+output = "thrust_lapse"
+inputs = { propulsion = { kind = "low_bypass_dry", throttle_ratio = 1.06 }, altitude_ft = 30000.0, mach = 1.5 }
+
+[[case]]
+id = "lapse_dry_tr107"
+class = "engine"
+title = "Dry thrust lapse, Mach 1.5 at 30 kft, TR 1.07"
+quantity = "thrust lapse"
+unit = "-"
+published = 0.4792
+tolerance = 0.002
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "p. 44, Table 2.E3"
+status = "verified"
+output = "thrust_lapse"
+inputs = { propulsion = { kind = "low_bypass_dry", throttle_ratio = 1.07 }, altitude_ft = 30000.0, mach = 1.5 }
+
+[[case]]
+id = "lapse_dry_tr108"
+class = "engine"
+title = "Dry thrust lapse, Mach 1.5 at 30 kft, TR 1.08"
+quantity = "thrust lapse"
+unit = "-"
+published = 0.5008
+tolerance = 0.002
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "p. 44, Table 2.E3"
+status = "verified"
+output = "thrust_lapse"
+inputs = { propulsion = { kind = "low_bypass_dry", throttle_ratio = 1.08 }, altitude_ft = 30000.0, mach = 1.5 }
+
+[[case]]
+id = "lapse_wet_turn16"
+class = "engine"
+title = "Afterburning thrust lapse, Mach 1.6 at 30 kft, TR 1.07"
+quantity = "thrust lapse"
+unit = "-"
+published = 0.7829
+tolerance = 0.005
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "pp. 51-53"
+status = "verified"
+output = "thrust_lapse"
+inputs = { propulsion = { kind = "low_bypass_max", throttle_ratio = 1.07 }, altitude_ft = 30000.0, mach = 1.6 }
+
+[[case]]
+id = "lapse_wet_turn09"
+class = "engine"
+title = "Afterburning thrust lapse, Mach 0.9 at 30 kft, TR 1.07"
+quantity = "thrust lapse"
+unit = "-"
+published = 0.5033
+tolerance = 0.005
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "pp. 51-53"
+status = "verified"
+output = "thrust_lapse"
+inputs = { propulsion = { kind = "low_bypass_max", throttle_ratio = 1.07 }, altitude_ft = 30000.0, mach = 0.9 }
+
+[[case]]
+id = "lapse_wet_accel12"
+class = "engine"
+title = "Afterburning thrust lapse, Mach 1.2 at 30 kft, TR 1.07"
+quantity = "thrust lapse"
+unit = "-"
+published = 0.7216
+tolerance = 0.005
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "pp. 51-53"
+status = "verified"
+output = "thrust_lapse"
+inputs = { propulsion = { kind = "low_bypass_max", throttle_ratio = 1.07 }, altitude_ft = 30000.0, mach = 1.2 }
+
+[[case]]
+id = "lapse_wet_vmax18"
+class = "engine"
+title = "Afterburning thrust lapse, Mach 1.8 at 40 kft, TR 1.07"
+quantity = "thrust lapse"
+unit = "-"
+published = 0.5575
+tolerance = 0.005
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "pp. 51-53"
+status = "verified"
+output = "thrust_lapse"
+inputs = { propulsion = { kind = "low_bypass_max", throttle_ratio = 1.07 }, altitude_ft = 40000.0, mach = 1.8 }
+
+[[case]]
+id = "aaf_supercruise_ws20"
+class = "fighter"
+title = "AAF supercruise constraint at W/S 20 psf"
+quantity = "thrust loading T/W"
+unit = "-"
+published = 2.9
+tolerance = 0.01
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "p. 51"
+status = "verified"
+output = "constraint_loading"
+inputs = { constraint = { name = "supercruise", type = "cruise", altitude = "30000 ft", mach = 1.5, beta = 0.78 }, aero = { cd0 = 0.028, k1 = 0.27, cl_max = 2.0 }, propulsion = { kind = "low_bypass_dry", throttle_ratio = 1.07 }, ws_psf = 20.0 }
+
+[[case]]
+id = "aaf_supercruise_ws40"
+class = "fighter"
+title = "AAF supercruise constraint at W/S 40 psf"
+quantity = "thrust loading T/W"
+unit = "-"
+published = 1.46
+tolerance = 0.01
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "p. 51"
+status = "verified"
+output = "constraint_loading"
+inputs = { constraint = { name = "supercruise", type = "cruise", altitude = "30000 ft", mach = 1.5, beta = 0.78 }, aero = { cd0 = 0.028, k1 = 0.27, cl_max = 2.0 }, propulsion = { kind = "low_bypass_dry", throttle_ratio = 1.07 }, ws_psf = 40.0 }
+
+[[case]]
+id = "aaf_supercruise_ws60"
+class = "fighter"
+title = "AAF supercruise constraint at W/S 60 psf"
+quantity = "thrust loading T/W"
+unit = "-"
+published = 0.986
+tolerance = 0.01
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "p. 51"
+status = "verified"
+output = "constraint_loading"
+inputs = { constraint = { name = "supercruise", type = "cruise", altitude = "30000 ft", mach = 1.5, beta = 0.78 }, aero = { cd0 = 0.028, k1 = 0.27, cl_max = 2.0 }, propulsion = { kind = "low_bypass_dry", throttle_ratio = 1.07 }, ws_psf = 60.0 }
+
+[[case]]
+id = "aaf_supercruise_ws80"
+class = "fighter"
+title = "AAF supercruise constraint at W/S 80 psf"
+quantity = "thrust loading T/W"
+unit = "-"
+published = 0.752
+tolerance = 0.01
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "p. 51"
+status = "verified"
+output = "constraint_loading"
+inputs = { constraint = { name = "supercruise", type = "cruise", altitude = "30000 ft", mach = 1.5, beta = 0.78 }, aero = { cd0 = 0.028, k1 = 0.27, cl_max = 2.0 }, propulsion = { kind = "low_bypass_dry", throttle_ratio = 1.07 }, ws_psf = 80.0 }
+
+[[case]]
+id = "aaf_supercruise_ws100"
+class = "fighter"
+title = "AAF supercruise constraint at W/S 100 psf"
+quantity = "thrust loading T/W"
+unit = "-"
+published = 0.614
+tolerance = 0.01
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "p. 51"
+status = "verified"
+output = "constraint_loading"
+inputs = { constraint = { name = "supercruise", type = "cruise", altitude = "30000 ft", mach = 1.5, beta = 0.78 }, aero = { cd0 = 0.028, k1 = 0.27, cl_max = 2.0 }, propulsion = { kind = "low_bypass_dry", throttle_ratio = 1.07 }, ws_psf = 100.0 }
+
+[[case]]
+id = "aaf_supercruise_ws120"
+class = "fighter"
+title = "AAF supercruise constraint at W/S 120 psf"
+quantity = "thrust loading T/W"
+unit = "-"
+published = 0.524
+tolerance = 0.01
+tolerance_origin = "book table rounding (3 to 4 figures)"
+source = "Mattingly, Heiser and Pratt, Aircraft Engine Design, 2nd ed."
+locator = "p. 51"
+status = "verified"
+output = "constraint_loading"
+inputs = { constraint = { name = "supercruise", type = "cruise", altitude = "30000 ft", mach = 1.5, beta = 0.78 }, aero = { cd0 = 0.028, k1 = 0.27, cl_max = 2.0 }, propulsion = { kind = "low_bypass_dry", throttle_ratio = 1.07 }, ws_psf = 120.0 }
+
+[[case]]
+id = "roskam_stall_50kt"
+class = "ga"
+title = "Stall sizing, 50 kt flaps down"
+quantity = "wing loading limit"
+unit = "lb/ft2"
+published = 17.0
+tolerance = 0.005
+tolerance_origin = "book rounding (3 figures)"
+source = "Roskam, Airplane Design Part I, Ch. 3"
+locator = "p. 92, Example 3.1.1"
+status = "verified"
+output = "wing_loading_limit"
+inputs = { constraint = { name = "s", type = "stall", altitude = "0 m", speed = "50 kt", beta = 1.0 }, aero = { cd0 = 0.03, k1 = 0.05, cl_max = 2.0 } }
+
+[[case]]
+id = "roskam_stall_60kt"
+class = "ga"
+title = "Stall sizing, 60 kt clean"
+quantity = "wing loading limit"
+unit = "lb/ft2"
+published = 19.5
+tolerance = 0.005
+tolerance_origin = "book rounding (3 figures)"
+source = "Roskam, Airplane Design Part I, Ch. 3"
+locator = "p. 92, Example 3.1.1"
+status = "verified"
+output = "wing_loading_limit"
+inputs = { constraint = { name = "s", type = "stall", altitude = "0 m", speed = "60 kt", beta = 1.0 }, aero = { cd0 = 0.03, k1 = 0.05, cl_max = 1.6 } }
+
+[[case]]
+id = "roskam_far23_landing_cl17"
+class = "ga"
+title = "FAR 23 landing sizing, CLmax 1.7"
+quantity = "wing loading limit"
+unit = "lb/ft2"
+published = 34.3
+tolerance = 0.006
+tolerance_origin = "book rounding (3 figures)"
+source = "Roskam, Airplane Design Part I, Ch. 3"
+locator = "pp. 171-172, Sec. 3.7.2.2"
+status = "verified"
+output = "wing_loading_limit"
+inputs = { constraint = { name = "s", type = "stall", altitude = "0 m", speed = "75.2 kt", beta = 0.95 }, aero = { cd0 = 0.03, k1 = 0.05, cl_max = 1.7 } }
+
+[[case]]
+id = "roskam_far23_landing_cl20"
+class = "ga"
+title = "FAR 23 landing sizing, CLmax 2.0"
+quantity = "wing loading limit"
+unit = "lb/ft2"
+published = 40.4
+tolerance = 0.006
+tolerance_origin = "book rounding (3 figures)"
+source = "Roskam, Airplane Design Part I, Ch. 3"
+locator = "pp. 171-172, Sec. 3.7.2.2"
+status = "verified"
+output = "wing_loading_limit"
+inputs = { constraint = { name = "s", type = "stall", altitude = "0 m", speed = "75.2 kt", beta = 0.95 }, aero = { cd0 = 0.03, k1 = 0.05, cl_max = 2.0 } }
+
+[[case]]
+id = "roskam_far23_landing_cl23"
+class = "ga"
+title = "FAR 23 landing sizing, CLmax 2.3"
+quantity = "wing loading limit"
+unit = "lb/ft2"
+published = 46.5
+tolerance = 0.006
+tolerance_origin = "book rounding (3 figures)"
+source = "Roskam, Airplane Design Part I, Ch. 3"
+locator = "pp. 171-172, Sec. 3.7.2.2"
+status = "verified"
+output = "wing_loading_limit"
+inputs = { constraint = { name = "s", type = "stall", altitude = "0 m", speed = "75.2 kt", beta = 0.95 }, aero = { cd0 = 0.03, k1 = 0.05, cl_max = 2.3 } }
+
+[[case]]
+id = "roskam_navy_shore"
+class = "fighter"
+title = "Military shore landing sizing"
+quantity = "wing loading limit"
+unit = "lb/ft2"
+published = 34.7
+tolerance = 0.006
+tolerance_origin = "book rounding (3 figures)"
+source = "Roskam, Airplane Design Part I, Ch. 3"
+locator = "pp. 115-116"
+status = "verified"
+output = "wing_loading_limit"
+inputs = { constraint = { name = "s", type = "stall", altitude = "0 m", speed = "90.5 kt", beta = 0.8 }, aero = { cd0 = 0.03, k1 = 0.05, cl_max = 1.0 } }
+
+[[case]]
+id = "roskam_navy_carrier"
+class = "fighter"
+title = "Military carrier landing sizing"
+quantity = "wing loading limit"
+unit = "lb/ft2"
+published = 67.3
+tolerance = 0.006
+tolerance_origin = "book rounding (3 figures)"
+source = "Roskam, Airplane Design Part I, Ch. 3"
+locator = "pp. 115-116"
+status = "verified"
+output = "wing_loading_limit"
+inputs = { constraint = { name = "s", type = "stall", altitude = "0 m", speed = "126.1 kt", beta = 0.8 }, aero = { cd0 = 0.03, k1 = 0.05, cl_max = 1.0 } }
+
+[[case]]
+id = "sadraey_stall_4_4"
+class = "transport"
+title = "Turboprop transport stall sizing, 70 KEAS"
+quantity = "wing loading limit"
+unit = "lb/ft2"
+published = 44.8
+tolerance = 0.005
+tolerance_origin = "book rounding (3 figures)"
+source = "Sadraey, Aircraft Design: A Systems Engineering Approach (2013), Ch. 4"
+locator = "Eq. 4.31, Example 4.4, pp. 149-152"
+status = "verified"
+output = "wing_loading_limit"
+inputs = { constraint = { name = "s", type = "stall", altitude = "0 m", speed = "70 kt", beta = 1.0 }, aero = { cd0 = 0.03, k1 = 0.05, cl_max = 2.7 } }
+
+# Test files run by `cargo test -p acd-validation`. `in_dossier` = their published values appear above
+# (or in the benchmark cases); the rest are checked in CI only and not re-evaluated by `acd validate`.
+
+[[suite]]
+file = "aaf_design_point"
+title = "Mattingly Sec. 2.4.2: active constraints at the AAF design point"
+in_dossier = false
+
+[[suite]]
+file = "benchmarks"
+title = "Real-aircraft redesign benchmarks"
+in_dossier = true
+
+[[suite]]
+file = "civil_jet_takeoff"
+title = "Jenkinson et al. data file: jet transport takeoff field length"
+in_dossier = false
+
+[[suite]]
+file = "mattingly_aaf"
+title = "Mattingly Ch. 2: air-to-air fighter worked example (more table rows than listed here)"
+in_dossier = true
+
+[[suite]]
+file = "mattingly_takeoff"
+title = "Mattingly Ch. 2: fighter takeoff ground roll"
+in_dossier = false
+
+[[suite]]
+file = "nicolai_examples"
+title = "Nicolai and Carichner Vol. 1: Examples 5.1, 6.5, 6.6"
+in_dossier = false
+
+[[suite]]
+file = "parallel_determinism"
+title = "Results identical on one and many threads"
+in_dossier = false
+
+[[suite]]
+file = "pending_books"
+title = "Placeholders for books not yet available (ignored)"
+in_dossier = false
+
+[[suite]]
+file = "propeller_takeoff"
+title = "Cessna 172S and Caravan takeoff distances"
+in_dossier = false
+
+[[suite]]
+file = "raymer_asw"
+title = "Raymer 6th ed. Sec. 3.6: ASW aircraft sizing"
+in_dossier = false
+
+[[suite]]
+file = "real_aircraft"
+title = "Empty-weight models against Roskam weight tables"
+in_dossier = true
+
+[[suite]]
+file = "roskam_part1_ch2"
+title = "Roskam Part I Ch. 2: three takeoff-weight examples"
+in_dossier = false
+
+[[suite]]
+file = "roskam_part1_ch3"
+title = "Roskam Part I Ch. 3: stall, landing and maximum-speed sizing"
+in_dossier = true
+
+[[suite]]
+file = "roskam_part5_examples"
+title = "Roskam Part V Ch. 4: component weight examples"
+in_dossier = false
+
+[[suite]]
+file = "sadraey_example_4_4"
+title = "Sadraey Example 4.4: stall sizing"
+in_dossier = true
+
+[[suite]]
+file = "solar_impulse2"
+title = "Solar Impulse 2 energy balance"
+in_dossier = false
+
+[[suite]]
+file = "torenbeek_ch9"
+title = "Torenbeek 2013 Ch. 9: internal relations"
+in_dossier = false
+
+[[suite]]
+file = "velis_electro"
+title = "Pipistrel Velis Electro endurance"
+in_dossier = false

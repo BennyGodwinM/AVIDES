@@ -14,7 +14,7 @@ pub struct Step {
 pub const STEPS: &[Step] = &[
     Step {
         title: "1  Start from an aircraft class",
-        text: "Pick New project on the start screen (a short wizard, or straight from a class preset: fighter, trainer, transport, bomber, patrol, UAS, light). Every value is an editable starting point, so change anything you like.",
+        text: "A project starts from New project (a short wizard) or from a class preset: fighter, trainer, transport, bomber, patrol, UAS, light. Every value is an editable starting point, so change anything you like.",
         topic: "guide.workflow",
         compact_text: None,
     },
