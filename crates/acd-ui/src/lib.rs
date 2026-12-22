@@ -97,7 +97,7 @@ use acd_core::library::{self, Params};
 use acd_core::methods::Method;
 use acd_core::sizing::Objective;
 use acd_core::units::{Dim, UnitSystem};
-use acd_core::weights::{Adjust, RaymerClass, RoskamClass, WeightModel};
+use acd_core::weights::{Adjust, FittedClass, RaymerClass, RoskamClass, WeightModel};
 use acd_core::{Project, Solution};
 use eframe::egui::{
     self, vec2, Align, Color32, CornerRadius, Id, Pos2, Rect, RichText, Sense, Stroke, UiBuilder,
@@ -337,12 +337,14 @@ enum Family {
     Simple,
     Raymer,
     Roskam,
+    Fitted,
 }
 
 fn family(w: &WeightModel) -> Family {
     match w {
         WeightModel::Simple => Family::Simple,
         WeightModel::Raymer { .. } | WeightModel::RaymerCustom { .. } => Family::Raymer,
+        WeightModel::Fitted { .. } => Family::Fitted,
         _ => Family::Roskam,
     }
 }
@@ -1613,6 +1615,11 @@ impl App {
                         ui.selectable_value(&mut new_fam, Family::Simple, "Simple");
                         ui.selectable_value(&mut new_fam, Family::Raymer, "Raymer (Table 3.1)");
                         ui.selectable_value(&mut new_fam, Family::Roskam, "Roskam Part I");
+                        ui.selectable_value(
+                            &mut new_fam,
+                            Family::Fitted,
+                            "Fitted to aircraft data",
+                        );
                     });
                 if new_fam != fam {
                     self.project.weight_model = match new_fam {
@@ -1625,6 +1632,10 @@ impl App {
                         },
                         Family::Roskam => WeightModel::Roskam {
                             class: RoskamClass::all()[0],
+                            adjust: Adjust::default(),
+                        },
+                        Family::Fitted => WeightModel::Fitted {
+                            class: FittedClass::all()[0],
                             adjust: Adjust::default(),
                         },
                     };
@@ -1649,6 +1660,18 @@ impl App {
                         *class = c;
                         ch |= ui.checkbox(composite, "Composite structure").changed();
                         ch |= ui.checkbox(variable_sweep, "Variable sweep").changed();
+                    }
+                    WeightModel::Fitted { class, .. } => {
+                        let mut c = *class;
+                        combo(ui, "Fitted class")
+                            .selected_text(c.label())
+                            .show_ui(ui, |ui| {
+                                for &x in FittedClass::all() {
+                                    ui.selectable_value(&mut c, x, x.label());
+                                }
+                            });
+                        ch |= c != *class;
+                        *class = c;
                     }
                     WeightModel::Roskam { class, .. } => {
                         let mut c = *class;

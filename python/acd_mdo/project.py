@@ -243,6 +243,12 @@ ROSKAM_CLASSES = {
     "flying_boat_amphibian": (0.1703, 1.0083),
     "supersonic_cruise": (0.4221, 0.9876),
 }
+# AVIDES fits to data/aircraft (acd-core weights.rs, FittedClass): (A, C), W0 in kg.
+FITTED_CLASSES = {
+    "jet_airliner": (1.367, -0.0828),
+    "jet_trainer": (1.933, -0.1398),
+    "single_turboprop": (1.210, -0.0974),
+}
 _ADJUST = ("reference_loading", "reference_wing_loading")
 
 
@@ -283,6 +289,13 @@ def normalise_weight_model(raw) -> dict:
             "variable_sweep": bool(raw.get("variable_sweep", False)),
             **{k: _opt_num(w, raw, k) for k in _ADJUST},
         }
+    if kind == "fitted":
+        _strict(w, raw, {"kind", "class", *_ADJUST})
+        if raw.get("class") not in FITTED_CLASSES:
+            raise ProjectError(f"weight_model.class must be one of {sorted(FITTED_CLASSES)}")
+        a, c = FITTED_CLASSES[raw["class"]]
+        # Same closure form as Raymer's table, with no composite or sweep factor.
+        return {"kind": "raymer", "class": raw["class"], "a": a, "c": c, "composite": False, "variable_sweep": False, **{k: _opt_num(w, raw, k) for k in _ADJUST}}
     if kind in ("roskam", "roskam_custom"):
         if kind == "roskam":
             _strict(w, raw, {"kind", "class", *_ADJUST})
@@ -295,7 +308,7 @@ def normalise_weight_model(raw) -> dict:
             if not b > 0:
                 raise ProjectError("roskam_custom needs b > 0")
         return {"kind": "roskam", "class": raw.get("class"), "a": float(a), "b": float(b), **{k: _opt_num(w, raw, k) for k in _ADJUST}}
-    raise ProjectError(f"weight_model.kind '{kind}' is not supported (simple, raymer, raymer_custom, roskam, roskam_custom)")
+    raise ProjectError(f"weight_model.kind '{kind}' is not supported (simple, raymer, raymer_custom, roskam, roskam_custom, fitted)")
 
 
 # Layout defaults, as in acd-core layout.rs (LayoutKind::deltas). Missing keys are 1.0 (0.0 for delta_cd0).

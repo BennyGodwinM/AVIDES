@@ -50,7 +50,7 @@ an error rather than panic; every example runs through the CLI to every report f
 `acd_core::method_registry` lists each correlation with its citation, applicable range, what the code does outside
 that range, and the tests that cover it. A range is recorded only when the source states it (ground effect
 `h/b` 0.033 to 0.25 from Nicolai and Carichner p. 259-260; typical Oswald `e` 0.7 to 0.85 from Raymer p. 444) or the
-code enforces it (wave drag held above Mach 1.05; rotor induced-power factor 1 to 2). The constraint-analysis
+code enforces it (wave drag held above Mach 1.05; rotor induced-power factor 1 to 2; the takeoff mass of the sample for each fitted empty-weight row). The constraint-analysis
 methods carry citations but no ranges, because their sources state none. When a project's inputs fall outside a
 range, the solve adds a note starting "Range warning" with the citation, so it shows in the Overview notes and the
 reports.

@@ -10,6 +10,7 @@ numbers that follow published aircraft.
 | `simple` (default) | Fixed fraction plus wing mass per area plus engine mass from installed thrust: the closure of [Sizing](sizing.md) | placeholder |
 | `raymer` | Empty-weight fraction $W_e/W_0 = A\,W_0^{C}\,K_{vs}$ for a chosen aircraft class | {cite:t}`raymer2018`, Table 3.1 |
 | `roskam` | $\log_{10}W_E = (\log_{10}W_{TO} - A)/B$ for a chosen class | {cite:t}`roskam1`, Section 2.5, Eq. 2.16 and Table 2.15 |
+| `fitted` | $W_e/W_0 = A\,W_0^{C}$ fitted to the cited aircraft database: `jet_airliner`, `jet_trainer`, `single_turboprop` | `data/aircraft` (Wikipedia, article revisions cited) |
 | `raymer_custom`, `roskam_custom` | The same forms with your own constants | your data |
 
 ## Raymer
@@ -25,6 +26,21 @@ Weights are in pounds in the regression. ACD implements the rows of Table 2.15 w
 read reliably. Several rows (homebuilt, single-engine piston, agricultural, and the military
 patrol, bomber and transport rows) are not available; choose `roskam_custom` with your own
 $A$ and $B$ for those.
+
+## Fitted to the aircraft database
+
+Least squares on the logarithms of $W_e/W_0$ against $W_0$ (kg), over `data/aircraft/aircraft.toml`. The 737, 777,
+PC-12, T-46 and MQ-9 are left out so the [benchmarks](../about/benchmarks.md) stay independent. A test recomputes every row.
+
+| `class` | Sample | $A$ | $C$ | rms scatter | $W_0$ range (kg) |
+|---|---|---|---|---|---|
+| `jet_airliner` | 61 turbofan airliners | 1.367 | -0.0828 | 7.4 % | 15,500 to 396,830 |
+| `jet_trainer` | 12 turbojet and turbofan trainers | 1.933 | -0.1398 | 10.6 % | 2,982 to 10,722 |
+| `single_turboprop` | 46 single-engine turboprops | 1.210 | -0.0974 | 14.3 % | 1,179 to 11,181 |
+
+The scatter is the spread of real aircraft about the line, so treat it as the least uncertainty of one estimate. A
+sized weight outside the sample range adds a "Range warning" note. The database figure is the published empty
+weight, which is not always the operating empty weight. There is no row for MALE UAS: the database holds too few.
 
 ## Tying the regression to the design point
 

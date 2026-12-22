@@ -503,6 +503,16 @@ fn solve_core(p: &Project, method: Method) -> Solution {
                 warn.extend(reg::check_range(reg::WAVE_DRAG, &[("mach", top)]));
             }
         }
+        if let (crate::weights::WeightModel::Fitted { class, .. }, Some(d)) =
+            (&p.weight_model, &design)
+        {
+            let id = match class {
+                crate::weights::FittedClass::JetAirliner => "weight_fitted_airliner",
+                crate::weights::FittedClass::JetTrainer => "weight_fitted_trainer",
+                crate::weights::FittedClass::SingleTurboprop => "weight_fitted_turboprop",
+            };
+            warn.extend(reg::check_range(id, &[("w0_kg", d.sized.w0)]));
+        }
         notes.extend(
             warn.into_iter()
                 .map(|w| format!("Range warning: {}", w.message)),
