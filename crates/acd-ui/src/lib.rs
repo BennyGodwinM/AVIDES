@@ -11,6 +11,7 @@ mod draft_ui;
 mod files;
 mod focus;
 mod gallery;
+mod guide_link;
 mod help;
 mod history_ui;
 mod inspector;

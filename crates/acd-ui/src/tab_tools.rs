@@ -167,8 +167,6 @@ impl State {
     }
 }
 
-const INSTALL_PAGE: &str = "https://bennygodwinm.github.io/AVIDES/external-tools/index.html";
-
 /// Looking for tools only reads folders on this computer, so the same steps work with no network.
 const NOT_FOUND: &str = "Looking for tools never downloads anything. On a computer with no \
                          network, install the program from your own copy, put its path in the \
@@ -895,7 +893,7 @@ fn tool_card(state: &mut State, id: ToolId, ui: &mut egui::Ui, ctx: &Ctx) {
                 } else {
                     ui.colored_label(GRAY, "not installed");
                     crate::help::tip(ui, "errors.tool");
-                    ui.hyperlink_to("How to install", INSTALL_PAGE)
+                    crate::guide_link::link(ui, "How to install", "external-tools/index.html")
                         .on_hover_text(NOT_FOUND);
                 }
             } else {

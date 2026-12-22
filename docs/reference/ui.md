@@ -328,6 +328,14 @@ color = "red"        # green, blue, amber, red or purple (default amber)
 
 AVIDES looks for the file named by the `ACD_POLICY` environment variable, then `%ProgramData%\AVIDES\policy.toml` (Windows), `/Library/Application Support/AVIDES/policy.toml` (macOS) or `/etc/avides/policy.toml` (Linux). The browser build has none. With a `[marking]` a coloured banner with the text runs across the top and the bottom of the window; hover it to see which file set it. With `read_only = true` the Editor is greyed out, saving and autosave are refused, and any edit that gets through another tab or control is undone at once with the status line "Read-only by site policy: the edit was discarded." Viewing, solving, plots, exports and reports still work, and so does changing units. A policy file that exists but cannot be read, has an unknown key or a bad value fails closed: the app starts read-only with a red "POLICY FILE INVALID" banner (the tooltip gives the reason). The policy is a convenience lock for a shared machine, not a security boundary: a user who can write the file or run another copy of the app can bypass it.
 
+## Help with no network
+
+The Windows and macOS downloads include a copy of this guide. **Open the user guide** at the top of the Guide window,
+**Guide page** at the end of a help topic and **How to install** on the Tools tab open that copy in your browser. A
+build without one (for example a source checkout before `docs/build-offline.sh`) labels these links **(online)** and
+they open the website. The videos are not in the copy. The `ACD_HELP_DIR` environment variable points the app at a
+copy kept somewhere else.
+
 ## Help from an error, and F1
 
 When the status line shows a failure that the guide explains, a **What does this mean?** link sits in front of it and opens the topic. The same link appears next to the optimizer engine check (OpenMDAO not available), a tool that is not installed, and "No feasible design point". The five topics are under **When something goes wrong** in the guide: could not load, could not save, the OpenMDAO engine is not available, an external tool is not installed, and no feasible design point. **F1** opens the guide at the topic for the error on the status line if there is one, otherwise at the reading guide of the tab you are on (the diagram, the surface, the buildup, the overview, the requirements browser, the layout, the VTOL view; any other tab opens How the app thinks).

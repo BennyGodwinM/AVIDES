@@ -11,6 +11,10 @@ Free, open source, and built for Windows in Rust with a bundled OpenMDAO engine.
 </div>
 ```
 
+:::{important}
+AVIDES gives conceptual-design data and analysis, not certification compliance evidence.
+:::
+
 This is the user guide for **AVIDES** (Air Vehicle Integrated DEsign Synthesis), version {{ version }}. It explains
 how to use the app, and it explains the engineering behind every number the app prints, with
 page references into the textbooks the methods come from. It is written for aircraft designers
