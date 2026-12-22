@@ -84,7 +84,7 @@ pub fn diagram(
         .constraint_names
         .iter()
         .enumerate()
-        .map(|(i, n)| (n.clone(), theme::series_color(i)))
+        .map(|(i, n)| (legend_name(n).to_string(), theme::series_color(i)))
         .collect();
     chips.push(("feasible above".into(), p.good));
     chips.push(("design point".into(), p.warn));
@@ -106,7 +106,7 @@ pub fn diagram(
     chips.extend(
         limits
             .iter()
-            .map(|(n, _, c)| (format!("{n} (vertical)"), *c)),
+            .map(|(n, _, c)| (format!("{} (vertical)", legend_name(n)), *c)),
     );
     theme::legend_row(ui, &chips);
     ui.add_space(4.0);
