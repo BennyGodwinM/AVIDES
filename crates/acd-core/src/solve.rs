@@ -154,6 +154,21 @@ fn with_oml_tail(
     st
 }
 
+/// The `[stability]` method is a wing with an aft tail. For any other arrangement the report has
+/// to say that first, because its numbers come out the same whatever the arrangement.
+fn flag_arrangement(r: &mut crate::stability::StabilityReport, kind: crate::layout::LayoutKind) {
+    if !crate::configurations::has_aft_tail(kind) {
+        r.notes.insert(0, stability_does_not_apply(kind));
+    }
+}
+
+fn stability_does_not_apply(kind: crate::layout::LayoutKind) -> String {
+    format!(
+        "Stability check does not apply to this arrangement ({}): it assumes a wing with an aft tail, so ignore its tail areas, neutral point and static margin.",
+        kind.label()
+    )
+}
+
 /// Solve with the method stored in the project (`p.method`).
 pub fn solve(p: &Project) -> Solution {
     solve_with(p, p.method)
@@ -600,6 +615,13 @@ fn solve_core(p: &Project, method: Method) -> Solution {
             None
         }
     });
+    let stability = stability.map(|mut r| {
+        flag_arrangement(&mut r, p.layout.kind);
+        r
+    });
+    if stability.is_some() && !crate::configurations::has_aft_tail(p.layout.kind) {
+        notes.push(stability_does_not_apply(p.layout.kind));
+    }
     let balance = p.balance.as_ref().and_then(|b| match &design {
         Some(d) => {
             let ctx = crate::balance::BalanceContext {
@@ -986,7 +1008,8 @@ impl Solution {
         if self.stability.as_ref().is_none_or(|r| r.vlm.is_some()) {
             return;
         }
-        if let Ok(full) = crate::stability::analyse(&with_oml_tail(st, p), d.wing_area) {
+        if let Ok(mut full) = crate::stability::analyse(&with_oml_tail(st, p), d.wing_area) {
+            flag_arrangement(&mut full, p.layout.kind);
             self.stability = Some(full);
         }
     }

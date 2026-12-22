@@ -3726,6 +3726,11 @@ impl eframe::App for App {
                         UnitSystem::Imperial
                     };
                     p.draft = Some(acd_core::draft::Draft::from_class(done.class, &p));
+                    // The class preset's builder geometry is a conventional airframe; drop it
+                    // so that a chosen arrangement, wing, tail or engine is what gets drawn.
+                    if done.layout != p.layout.kind || done.oml.is_some() {
+                        p.configuration = None;
+                    }
                     p.layout.kind = done.layout;
                     if done.oml.is_some() {
                         p.oml = done.oml.clone();

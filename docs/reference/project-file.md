@@ -185,7 +185,7 @@ Design-level static stability and tail sizing, reported with the design point (C
 | `aileron_span_inner`, `aileron_span_outer`, `aileron_deflection_deg` | Aileron span stations (fractions of the semispan; defaults 0.5 and 0.9) and deflection for the helix angle check (default 20, placeholder) |
 | `tail_control_span`, `tail_taper` | Elevator and rudder span as a fraction of the tail span (default 0.9) and tail taper (default 0.5) |
 
-Outputs: tail areas, neutral point, static margin, aft CG limit, Cm_alpha, Cn_beta, Cl_beta, control surface areas and chord ratios, aileron Cl_da and helix angle, rudder deflection for the crosswind sideslip, and checks against textbook ranges. See [Static stability](../workflow/stability.md) and `examples/stability_light.toml`.
+Outputs: tail areas, neutral point, static margin, aft CG limit, Cm_alpha, Cn_beta, Cl_beta, control surface areas and chord ratios, aileron Cl_da and helix angle, rudder deflection for the crosswind sideslip, and checks against textbook ranges. See [Static stability](../workflow/stability.md) and `examples/stability_light.toml`. The method is a wing with an aft tail; for canard, tandem, joined, box, flying wing and blended wing body arrangements the report and the solve notes say it does not apply.
 
 ## `[environment]` (optional)
 
