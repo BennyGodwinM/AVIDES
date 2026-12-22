@@ -1,4 +1,4 @@
-Tactical airlifter (example)  (solved in 48.0 ms on 4 threads)
+Tactical airlifter (example)  (solved in 69.9 ms on 4 threads)
   objective      minimum takeoff weight = 124196.1 lb
   W/S            130.2 psf
   T/W            0.397

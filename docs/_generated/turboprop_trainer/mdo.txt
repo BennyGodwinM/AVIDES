@@ -2,7 +2,7 @@ Turboprop trainer (example): OpenMDAO 3.46.0, SLSQP, status OPTIMAL
   model          mattingly method, conventional layout, simple weights
   objective      takeoff_weight = 4729.1 lb
   W/S            28.6 psf
-  P/W (W/N)      40.1495
+  P/W (hp/lbf)   0.2395
   wing area      165.6 ft²
   buildup        payload 992.1 lb | fuel 1150.4 lb | wing 746.0 lb | engine 421.9 lb | other 1418.7 lb
   active         Cruise 280 kt at 15k (λ=912.3), Stall 75 kt (λ=3813)
@@ -11,6 +11,6 @@ Turboprop trainer (example): OpenMDAO 3.46.0, SLSQP, status OPTIMAL
   top drivers    Start, taxi, takeoff, climb: fraction e=-4.633; Descent, landing: fraction e=-3.989; Stall 75 kt: speed e=-3.555; aero.cl_max_clean e=-1.778; layout.cl_max_clean_factor e=-1.778
   multistart     6/6 feasible, 1 distinct optima
   vs Rust        same optimum as the Rust engine (objective within 1e-6)
-  time           2726 ms
+  time           3605 ms
 engine         OpenMDAO (Python)
 wrote mdo.json, mdo_report.html, mdo_constraints.csv, mdo_sensitivities.csv, mdo_pareto.csv, mdo_parametric.csv to docs/_generated/turboprop_trainer/mdo

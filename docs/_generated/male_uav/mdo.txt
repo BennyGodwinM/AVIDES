@@ -2,7 +2,7 @@ MALE ISR UAV (example): OpenMDAO 3.46.0, SLSQP, status OPTIMAL
   model          mattingly method, conventional layout, simple weights
   objective      takeoff_weight = 12210.3 lb
   W/S            20.0 psf
-  P/W (W/N)      16.2422
+  P/W (hp/lbf)   0.0969
   wing area      609.7 ft²
   buildup        payload 551.2 lb | fuel 4200.5 lb | wing 1748.4 lb | engine 1802.9 lb | other 3907.3 lb
   active         Climb 500 ft/min at 25k (λ=1.812e+04), Stall 65 kt (λ=2.543e+04)
@@ -11,6 +11,6 @@ MALE ISR UAV (example): OpenMDAO 3.46.0, SLSQP, status OPTIMAL
   top drivers    Start, taxi, takeoff, climb: fraction e=-17.013; Descent, landing: fraction e=-15.640; Stall 65 kt: speed e=-9.184; masses.fuel_reserve_factor e=+7.621; masses.fixed_fraction e=+7.089
   multistart     6/8 feasible, 1 distinct optima
   vs Rust        same optimum as the Rust engine (objective within 1e-6)
-  time           1985 ms
+  time           2475 ms
 engine         OpenMDAO (Python)
 wrote mdo.json, mdo_report.html, mdo_constraints.csv, mdo_sensitivities.csv, mdo_parametric.csv to docs/_generated/male_uav/mdo
