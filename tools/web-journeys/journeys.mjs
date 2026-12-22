@@ -14,7 +14,7 @@ const OUT = arg("out", "web-journeys-out");
 const ENGINE = arg("engine", "chromium");
 fs.mkdirSync(OUT, { recursive: true });
 
-const ONLY = arg("only", "");   // "", "theme", "flows", "tabs" or "optimizer" to run one section
+const ONLY = arg("only", "");   // "", "theme", "flows", "tabs", "optimizer" or "offline" to run one section
 // The journeys visit every tool, so they run with the Advanced switch on.
 const advanced = (ctx) => ctx.addInitScript(() => {
   if (!localStorage.getItem("avides.prefs")) localStorage.setItem("avides.prefs", "advanced=true\n");
@@ -28,6 +28,25 @@ const fails = [];
 const fail = (m) => { console.log("FAIL", m); fails.push(m); };
 const launchOpts = ENGINE === "chromium"
   ? { args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] } : {};
+
+// The app must work with no internet: every context blocks everything but the server under test
+// and keeps a log. A request the page makes on its own is a failure; a link the user taps (which
+// opens a new tab) is only listed.
+const ORIGIN = new globalThis.URL(URL_).origin;
+const net = { local: new Set(), blocked: new Set(), links: new Set() };
+const outside = (u) => /^(https?|wss?):/.test(u.protocol) && u.origin.replace(/^ws/, "http") !== ORIGIN;
+async function watchNetwork(ctx) {
+  await ctx.route((u) => outside(u), (route) => route.abort());
+  ctx.on("request", (r) => {
+    const u = new globalThis.URL(r.url());
+    if (!/^https?:/.test(u.protocol)) return;
+    if (!outside(u)) { net.local.add(u.pathname); return; }
+    let popup = false;
+    try { popup = r.isNavigationRequest() && r.frame().page() !== ctx.pages()[0]; } catch (e) { popup = r.isNavigationRequest(); }
+    (popup ? net.links : net.blocked).add(u.href);
+  });
+  ctx.on("page", (p) => p.on("websocket", (w) => { if (outside(new globalThis.URL(w.url()))) net.blocked.add(w.url()); }));
+}
 
 async function open(browser, name, [w, h], extra = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, ...extra });
@@ -57,14 +76,14 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
   const browser = await pw[ENGINE].launch(launchOpts);
   // The start screen would cover the app these journeys drive; they switch it off, as a user can.
   // (START_SCREEN=1 leaves it on so a journey can test the screen itself.)
-  if (!process.env.START_SCREEN) {
-    const newContext = browser.newContext.bind(browser);
-    browser.newContext = async (opts) => {
-      const c = await newContext(opts);
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (opts) => {
+    const c = await newContext(opts);
+    await watchNetwork(c);
+    if (!process.env.START_SCREEN)
       await c.addInitScript(() => { try { localStorage.setItem("avides.start_off", "1"); } catch (e) {} });
-      return c;
-    };
-  }
+    return c;
+  };
   for (const [name, vp] of Object.entries(VIEWPORTS)) {
     console.log("== viewport", name, vp.join("x"));
     // 1. boot is clean and non-blank
@@ -317,7 +336,39 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
     if (errs.length && !fails.some((f) => f.includes(errs[0]))) fail(`optimizer tab: ${errs[0]}`);
     await ctx.close();
   }
+  // 9. Offline: the version check can be switched off, and the cached app opens with the server unreachable.
+  if (!ONLY || ONLY === "offline") {
+    console.log("== offline");
+    for (const off of [false, true]) {
+      const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+      if (off) await ctx.addInitScript(() => localStorage.setItem("avides.update_check", "off"));
+      const page = await ctx.newPage();
+      let checks = 0;
+      ctx.on("request", (r) => { if (r.url().includes("/version.json")) checks++; });
+      await page.goto(URL_ + "?update_poll=2", { waitUntil: "load" });
+      await page.waitForTimeout(ENGINE === "webkit" ? 25000 : 14000);
+      if (!off && !checks) fail("version check: no request for version.json with the check on (is this a stamped build?)");
+      if (off && checks) fail(`version check switched off, but version.json was requested ${checks} times`);
+      console.log("version check", off ? "off" : "on", "->", checks, "requests");
+      if (off && ENGINE === "chromium") {
+        const errs = [];
+        page.on("pageerror", (e) => errs.push(e.message.split("\n")[0]));
+        await page.evaluate(() => navigator.serviceWorker.ready);
+        await ctx.setOffline(true);
+        const ok = await page.reload({ waitUntil: "load" }).then(() => true, () => false);
+        await page.waitForTimeout(10000);
+        await page.screenshot({ path: `${OUT}/${ENGINE}-offline-reload.png` });
+        if (!ok) fail("offline: the cached app did not reload");
+        if (errs.length) fail(`offline: ${errs[0]}`);
+        await ctx.setOffline(false);
+      }
+      await ctx.close();
+    }
+  }
   await browser.close();
+  fs.writeFileSync(`${OUT}/network-${ENGINE}.json`, JSON.stringify(Object.fromEntries(Object.entries(net).map(([k, v]) => [k, [...v].sort()])), null, 1));
+  console.log("network: local paths", net.local.size, "| outside requests", net.blocked.size, "| links opened", net.links.size);
+  if (net.blocked.size) fail(`the page asked for outside addresses: ${[...net.blocked].slice(0, 3).join(" ")}`);
   console.log(fails.length ? `${fails.length} FAILED` : "ALL JOURNEYS OK");
   process.exit(fails.length ? 1 : 0);
 })();

@@ -29,6 +29,20 @@ The **Project** menu at the top left of the header (on a phone it reads **File**
 
 After the first visit the app is cached by the browser and opens without a connection (a new version appears on the next visit). Your current project and the light or dark choice are kept in the browser's local storage, so closing the tab or the iPad app and coming back restores where you were. Local storage belongs to one browser on one device, so use **Save as…** to keep a project permanently or move it elsewhere.
 
+## On a network with no internet
+
+The browser app is a folder of static files and needs nothing from the internet. To host it yourself:
+
+1. Build it on a connected machine with `tools/build-web.sh web-dist` (the build lists what it needs at the top of that script), then zip the `web-dist` folder and carry it across.
+2. Serve the folder with any web server, for example `python3 -m http.server 8080 --directory web-dist`, and open `http://localhost:8080/`. The server must send `.wasm` files as `application/wasm`; Python's does.
+3. Opening `index.html` straight from disk does not work: browsers do not load WebAssembly from a `file:` address.
+
+The app is kept for offline use only when served over `https` or from `localhost`.
+
+While it runs, the page asks its own server for `version.json`, at start and every ten minutes, to offer a reload after a new build. To stop that, turn off **Settings > Updates > Check for updates automatically**. Nothing else is contacted unless you set up cloud sync or follow a link.
+
+Every change to the app is checked for this: the built files may not name outside addresses that are not on a reviewed list, and the browser journeys run with everything but the local server blocked.
+
 ## Screen sizes
 
 The layout follows the window: on a phone or an iPad in portrait or split view the sidebar becomes a drawer that slides over the content (tap the menu button, tap outside to close), the title shortens, and the tab strip scrolls. The first touch switches to bigger buttons, sliders and tabs. Resizing the window, rotating the iPad or changing the browser zoom re-lays everything out immediately and keeps the picture sharp on high-density screens.

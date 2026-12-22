@@ -1,0 +1,29 @@
+# Addresses the browser build may name, one per line, matched as a prefix. Text after the address
+# is a note. None of these is loaded by the page on its own. Citation links under data/ need no
+# entry here (web-offline-scan.py reads them).
+
+# File-format namespaces (identifiers written into xlsx and SVG files, never fetched)
+http://schemas.openxmlformats.org/
+http://schemas.microsoft.com/office/
+http://purl.org/dc/
+http://www.w3.org/
+
+# Links the user can click
+https://github.com/BennyGodwinM/AVIDES
+https://bennygodwinm.github.io/AVIDES/
+https://console.anthropic.com/settings/keys
+https://everyspec.com/
+
+# Cloud sync: contacted only after the user sets up sync
+https://pseoxrwegsefwxmvlibp.supabase.co/functions/v1/sync
+http://127.0.0.1:8787      example server address in the sync dialog
+
+# Comments and messages inside third-party code
+https://developer.mozilla.org/en-US/docs/
+https://github.com/emilk/egui
+https://github.com/rerun-io/rerun/
+https://rustup.rs
+https://toml.io
+https://blog.demofox.org/
+https://www.shadertoy.com/
+https://creativecommons.org/licenses/

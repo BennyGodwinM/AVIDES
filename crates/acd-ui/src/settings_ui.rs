@@ -296,12 +296,13 @@ impl App {
                 {
                     self.updater.set_auto_check(on);
                 }
-                ui.label(
-                    RichText::new(
-                        "Nothing is installed until you accept. Only stable releases are offered.",
-                    )
-                    .weak(),
-                );
+                let note = if cfg!(target_arch = "wasm32") {
+                    "Asks this web page's own server whether a newer build was published. \
+                     Off: no such requests; reload the page to get a new version."
+                } else {
+                    "Nothing is installed until you accept. Only stable releases are offered."
+                };
+                ui.label(RichText::new(note).weak());
             }
             Page::Sync => {
                 ui.heading("Cloud sync");

@@ -17,6 +17,8 @@ const BUILD: &str = match option_env!("ACD_BUILD") {
 };
 /// Seconds between checks while the app stays open.
 const RECHECK: f64 = 600.0;
+/// localStorage key: "off" means never request `version.json`.
+const CHECK_KEY: &str = "avides.update_check";
 
 #[wasm_bindgen]
 extern "C" {
@@ -45,6 +47,8 @@ pub struct Updater {
     fake: bool,
     /// Test hook (`?update_poll=5`): seconds between checks instead of ten minutes.
     poll: f64,
+    /// The user turned the version check off: no `version.json` requests at all.
+    off: bool,
 }
 
 fn fetch_remote(slot: Rc<RefCell<Option<Remote>>>) {
@@ -98,16 +102,20 @@ impl Updater {
         Updater {
             fake: q.contains("fake_update=1"),
             poll,
+            off: crate::plat::web::local_get(CHECK_KEY).as_deref() == Some("off"),
             ..Default::default()
         }
     }
 
-    /// The browser always loads the newest published build; there is nothing to configure.
     pub fn auto_check(&self) -> bool {
-        true
+        !self.off
     }
 
-    pub fn set_auto_check(&mut self, _on: bool) {}
+    pub fn set_auto_check(&mut self, on: bool) {
+        self.off = !on;
+        self.next = 0.0;
+        crate::plat::web::local_set(CHECK_KEY, if on { "on" } else { "off" });
+    }
 
     pub fn show(&mut self, ctx: &egui::Context) {
         let now = ctx.input(|i| i.time);
@@ -120,7 +128,7 @@ impl Updater {
             *self.slot.borrow_mut() = Some(r);
         }
         if BUILD != "dev" || self.fake {
-            if now >= self.next && !self.fake {
+            if now >= self.next && !self.fake && !self.off {
                 self.next = now + self.poll;
                 fetch_remote(self.slot.clone());
             }
