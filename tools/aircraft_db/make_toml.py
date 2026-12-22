@@ -261,6 +261,18 @@ def build(raw, book):
     return rows, report
 
 
+def terms(source):
+    """(licence, rights) for a record's source. An unknown kind of source stops the build."""
+    if source.startswith("Wikipedia '"):
+        return "CC-BY-SA-4.0", "attribute-share-alike"
+    if source.startswith(("USAF fact sheet", "US Navy fact file")):
+        return "US-government-work", "cite-source"
+    cited = ("Jenkinson,", "AeroVironment ", "Insitu ", "IAI ", "Singapore MINDEF", "Elbit ", "Baykar ", "Joby ")
+    if source.startswith(cited):
+        return "cited-facts", "cite-source"
+    raise SystemExit(f"no licence and rights recorded for source: {source[:80]!r}; add it to terms()")
+
+
 def fmt(v):
     if isinstance(v, str):
         return json.dumps(v, ensure_ascii=False)
@@ -279,6 +291,7 @@ def main():
            "# Values are approximate (infobox data of public Wikipedia pages, CC BY-SA 4.0, plus the cited books).",
            "# Verify against the manufacturer's data before relying on any number. SI units; thrust and power are per engine.", ""]
     for o in rows:
+        o["licence"], o["rights"] = terms(o.get("source", ""))
         out.append("[[aircraft]]")
         for k, v in o.items():
             out.append(f"{k} = {fmt(v)}")

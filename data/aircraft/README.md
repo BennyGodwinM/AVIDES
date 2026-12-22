@@ -11,5 +11,15 @@
 * **The numbers are approximate. Weights and areas differ between variants and over a type's life.
   Verify against the manufacturer's data before relying on any value.** `tools/aircraft_db/spot_checks.md`
   lists a cross-check against independent references, including the mismatches found.
+* Every entry also has a `licence` and a `rights` field. The build (`make_toml.py`) stops on a source it has no terms
+  for, and the Rust tests fail on a record without them.
+
+  | `licence` | `rights` | What it covers |
+  | --- | --- | --- |
+  | `CC-BY-SA-4.0` | `attribute-share-alike` | Wikipedia infoboxes: keep the attribution, and share the data under the same licence |
+  | `US-government-work` | `cite-source` | US Air Force and Navy fact sheets and fact files |
+  | `cited-facts` | `cite-source` | Numbers quoted from a book or a maker's or ministry's data sheet; no licence to copy that document is claimed |
+
+* The MIT licence of AVIDES covers its code, not this file: the Wikipedia entries stay CC BY-SA 4.0.
 * Units: SI. Thrust and power are per engine, static sea level (thrust is dry; afterburner thrust is
   `thrust_ab_n`). `mtow_kg` is the infobox's maximum take-off weight, or its gross weight when no maximum is given.

@@ -1,0 +1,1 @@
+Aircraft database: every record now states its licence and what using it asks of you, listed under "Sources and licences". Fits show their RMSPE, worst error and fitted range, and warn when your design is outside that range.
