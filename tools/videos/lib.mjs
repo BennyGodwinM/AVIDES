@@ -2,7 +2,7 @@
 export const go = (name) => async (p, h) => { await h.click(960, 26); await h.wait(500); await p.keyboard.type(name); await h.wait(500); await p.keyboard.press("Enter"); await h.wait(1500); await h.move(1500, 900); await h.wait(500); };
 export const openExample = (filter) => async (p, h) => {
   await h.click(1117, 635); await p.keyboard.type(filter); await h.wait(900);
-  await h.click(1200, 684); await h.wait(2500);
+  await h.click(1200, 745); await h.wait(2500);
 };
 export const R = {
   startCard: [460, 83, 483, 248], recent: [460, 349, 483, 70], tutorials: [961, 83, 483, 458], examples: [961, 560, 483, 500],
