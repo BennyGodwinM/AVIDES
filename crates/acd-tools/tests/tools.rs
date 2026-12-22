@@ -177,6 +177,61 @@ fn calculix_end_to_end() {
 }
 
 #[test]
+fn every_run_records_what_was_executed() {
+    let dir = scratch("provenance");
+    let exe = fake(
+        &dir,
+        "ccx",
+        &format!("if [ \"$1\" = \"-v\" ]; then echo 'fake ccx 9'; exit 0; fi\n{CCX_DAT}"),
+    );
+    let s = settings_with(ToolId::Calculix, &exe, &dir);
+    let mut m = model();
+    m.run_id = Some("0123456789ab".into());
+    let run = || run_blocking(ToolId::Calculix, &m, &s, &AtomicBool::new(false), |_| {}).unwrap();
+    let (a, b) = (run(), run());
+    let (pa, pb) = (a.provenance.unwrap(), b.provenance.unwrap());
+    assert_eq!(pa.inputs, pb.inputs);
+    assert!(!pa.inputs.is_empty() && pa.inputs.iter().all(|f| f.sha256.len() == 64));
+    assert_eq!(pa.executable, exe);
+    assert_eq!(pa.executable_sha256.as_ref().unwrap().len(), 64);
+    assert_eq!(pa.version.as_deref(), Some("fake ccx 9"));
+    assert_eq!(pa.avides_run_id.as_deref(), Some("0123456789ab"));
+    assert_eq!(pa.steps[0].argv[0], exe.display().to_string());
+    assert!(pa.steps[0].argv.len() > 1);
+    assert_eq!(pa.steps[0].exit_code, Some(0));
+    assert!(pa.finished_utc.is_some());
+    let saved: acd_tools::Provenance = serde_json::from_str(
+        &std::fs::read_to_string(a.workdir.join(acd_tools::provenance::FILE_NAME)).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(saved, pa);
+}
+
+#[test]
+fn a_failed_run_still_leaves_its_record() {
+    let dir = scratch("provfail");
+    let exe = fake(&dir, "ccx", "exit 7");
+    let s = settings_with(ToolId::Calculix, &exe, &dir);
+    let mut work = None;
+    let r = run_blocking(
+        ToolId::Calculix,
+        &model(),
+        &s,
+        &AtomicBool::new(false),
+        |e| {
+            if let RunEvent::Workdir(d) = e {
+                work = Some(d)
+            }
+        },
+    );
+    assert!(r.is_err());
+    let text =
+        std::fs::read_to_string(work.unwrap().join(acd_tools::provenance::FILE_NAME)).unwrap();
+    let p: acd_tools::Provenance = serde_json::from_str(&text).unwrap();
+    assert_eq!(p.steps[0].exit_code, Some(7));
+}
+
+#[test]
 fn mystran_end_to_end() {
     let dir = scratch("mys");
     let exe = fake(

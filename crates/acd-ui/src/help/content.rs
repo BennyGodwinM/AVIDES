@@ -2863,7 +2863,7 @@ pub const TOPICS: &[Topic] = &[
         key: "errors.tool",
         title: "An external tool is not installed",
         summary: "AVIDES drives other programs (XFOIL, AVL, SU2 and more) and cannot find one.",
-        effect: "The Tools tab looks for each program on your PATH and at the path override you can set for it. A tool that is not found has no working Run button; nothing else in the app depends on it unless you chose it as a method.",
+        effect: "The Tools tab looks for each program on your PATH and at the path override you can set for it. A tool that is not found has no working Run button. Looking for tools never downloads anything, so it works with no network. Nothing else in the app depends on it unless you chose it as a method.",
         pitfalls: "Install the tool, or type its full path in the override box, then reopen the tab. Some tools are bundled with the Windows installer and some are optional downloads.",
         related: &["errors.engine"],
         ..E

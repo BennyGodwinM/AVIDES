@@ -34,6 +34,9 @@ pub struct ToolResult {
     pub artifacts: Vec<PathBuf>,
     pub notes: Vec<String>,
     pub log_tail: Vec<String>,
+    /// What was executed; filled by [`crate::run_blocking`].
+    #[serde(default)]
+    pub provenance: Option<crate::Provenance>,
 }
 
 impl ToolResult {
@@ -55,6 +58,7 @@ impl ToolResult {
             artifacts: vec![],
             notes: vec![],
             log_tail: vec![],
+            provenance: None,
         }
     }
 
