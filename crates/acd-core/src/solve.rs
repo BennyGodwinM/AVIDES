@@ -533,6 +533,11 @@ fn solve_core(p: &Project, method: Method) -> Solution {
                 .map(|w| format!("Range warning: {}", w.message)),
         );
     }
+    if let Some(d) = &design {
+        notes.extend(crate::weight_confidence::notes(
+            p, lay, aero, d.ws, d.loading, &d.sized,
+        ));
+    }
     if p.layout.kind != crate::layout::LayoutKind::Conventional
         && p.layout
             .kind

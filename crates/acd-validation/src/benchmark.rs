@@ -480,6 +480,8 @@ pub struct Row {
 pub struct Report {
     pub case: &'static Case,
     pub rows: Vec<Row>,
+    /// The solve's "Weight confidence" notes.
+    pub confidence: Vec<String>,
 }
 
 impl Report {
@@ -528,6 +530,9 @@ impl Report {
         for (q, why) in self.case.not_compared {
             let _ = writeln!(s, "  {q:<10} not compared: {why}");
         }
+        for n in &self.confidence {
+            let _ = writeln!(s, "  {n}");
+        }
         s
     }
 
@@ -568,6 +573,9 @@ impl Report {
         }
         for (q, why) in c.not_compared {
             let _ = writeln!(s, "| {q} | not compared | | | | | {why} | |");
+        }
+        for n in &self.confidence {
+            let _ = writeln!(s, "\n{n}");
         }
         s
     }
@@ -610,7 +618,17 @@ pub fn run(case: &'static Case) -> Result<Report, String> {
             }
         })
         .collect();
-    Ok(Report { case, rows })
+    let confidence = sol
+        .notes
+        .iter()
+        .filter(|n| n.starts_with(acd_core::weight_confidence::PREFIX))
+        .cloned()
+        .collect();
+    Ok(Report {
+        case,
+        rows,
+        confidence,
+    })
 }
 
 pub fn find(id: &str) -> Option<&'static Case> {

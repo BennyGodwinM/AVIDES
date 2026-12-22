@@ -58,6 +58,7 @@ pub mod survivability;
 pub mod symbols;
 pub mod technology;
 pub mod trade;
+pub mod weight_confidence;
 pub mod weights;
 
 pub use methods::Method;
