@@ -4,6 +4,7 @@ use acd_core::units::{Dim, UnitSystem};
 use acd_core::{solve, Project};
 mod airfoil_cmd;
 mod airfoil_xfoil;
+mod config_cmd;
 mod fleet_cmd;
 mod oml_cmd;
 mod pareto_cmd;
@@ -132,6 +133,9 @@ enum Cmd {
     Surrogate(surrogate_cmd::SurrogateCmd),
     /// Requirements trades: cost in weight, fuel, area, thrust of changing one requirement.
     Trade(trade_cmd::TradeArgs),
+    /// Configuration choices: cited pros and cons, and side-by-side sizing.
+    #[command(subcommand)]
+    Config(config_cmd::ConfigCmd),
     /// First-look community noise and emissions (CO2, LTO NOx, jet/propeller noise); report only.
     Environment { project: PathBuf },
     /// Report-only subsystems first look from the `[subsystems]` table: fuel, electrical and hydraulic budgets, thermal.
@@ -681,6 +685,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Surrogate(c) => surrogate_cmd::run(c),
         Cmd::Trades(a) => trades_cmd::run(a),
         Cmd::Trade(a) => trade_cmd::run(a),
+        Cmd::Config(c) => config_cmd::run(c),
         Cmd::Fleet(a) => fleet_cmd::run(a),
         Cmd::Loads { project, json } => {
             let p = load(&project)?;
