@@ -1,4 +1,4 @@
-# Learn: worked textbook examples and tutorial
+# Learn: worked textbook examples and tutorials
 
 The **Learn** tab of the desktop app, and `acd learn` on the command line, bundle worked examples
 from the textbooks the methods come from. Each example gives the book, chapter and pages, the
@@ -12,20 +12,24 @@ Open the **Learn** tab. Press **Open in app** on an example to load its project 
 and jump to the Diagram tab. The check table shows our value, the book's value, the relative error
 and the tolerance, which is set by how many digits the book prints.
 
-There are seven guided tutorials at the top of the tab; the last three open their own project when you press **Start tutorial** (and **Reload project** reopens it) and build a novel configuration step by step: see [Tutorials: novel configurations](../tutorials/index.md). Each step shows a short explanation, a
-button to jump to the right tab, and a hint for when it is done. Press **Done, next** to move on.
+There are six guided tutorials at the top of the tab and on the start screen. **Start tutorial** opens the
+tutorial's own project, and **Reload project** reopens it. The tutorial card sits beside the screen, so it never
+covers what it talks about (on a narrow window it floats and can be folded).
 
-| Tutorial | Steps | Where it takes you |
-| --- | --- | --- |
-| Your first design | six: first constraint diagram, adding a constraint, reading the design point, method overlays, the optimizer, exporting a report | Diagram, Editor, Overview, OpenMDAO, Reports |
-| Reading the compliance matrix | four: open an example, find a FAIL and a sizing row, use the filter chips, click a row to scroll to its constraint | Requirements (Compliance view), Editor |
-| Using the design assistant | four: the Explain this design panel, the cost of each requirement, what moves the design point, trying the best lever | Diagram, Editor |
-| Compare textbook methods | four: pick Raymer, overlay Nicolai and Torenbeek, find where they disagree, compare the design point per method | Diagram, Overview |
+| Tutorial | What you do |
+| --- | --- |
+| Design a four-seat light aircraft | Start from a blank project and take the six steps to a saved report, about 15 minutes. The app ticks each step from what you did. |
+| Choosing a configuration | Compare arrangements on a sized light aircraft, read the reasons for and against, pick one and check the drawing. |
+| Sizing a VTOL | Open a tiltrotor and see what rotor size and hover time do to power and weight. |
+| Three novel configurations | Blended wing body, box wing and tilt-prop air taxi: see [Tutorials: novel configurations](../tutorials/index.md). |
 
-Your progress is kept in `learn_progress` in the per-user configuration folder (the same folder as
-the first-run tour marker; `ACD_CONFIG_DIR` overrides it): one line per tutorial, each a list of
-finished step numbers. Files from before the extra tutorials still load. **Reset progress** clears
-one tutorial.
+In the other five, press **Done, next** when you have done what the step asks.
+
+Reading the compliance matrix, Explain this design and comparing textbook methods are topics in the in-app
+guide (**? Guide**).
+
+Your progress is kept in `learn_progress2` in the per-user configuration folder (`ACD_CONFIG_DIR` overrides
+it): one line per tutorial, each a list of finished step numbers. **Reset progress** clears one tutorial.
 
 ## On the command line
 
