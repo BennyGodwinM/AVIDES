@@ -155,8 +155,34 @@ pub fn project_card(ui: &mut Ui, p: &mut Project) -> bool {
             });
         });
         ui.add(egui::Label::new(RichText::new(p.method.citation()).weak().small()).wrap());
+        ch |= marking_rows(ui, p);
         ch
     });
+    ch
+}
+
+/// The `[marking]` text printed on every exported report; the table is dropped when all are empty.
+fn marking_rows(ui: &mut Ui, p: &mut Project) -> bool {
+    let mut m = p.marking.clone().unwrap_or_default();
+    let mut ch = false;
+    ui.add_space(6.0);
+    grid(ui, "g_marking", |ui| {
+        for (label, text) in [
+            ("Banner", &mut m.banner),
+            ("Distribution", &mut m.distribution),
+            ("Export control", &mut m.export_control),
+        ] {
+            ch |= row(ui, label, "project.marking", |ui| {
+                crate::controls::underlined(ui, |ui| {
+                    ui.add(TextEdit::singleline(text).desired_width(280.0).frame(false))
+                })
+                .changed()
+            });
+        }
+    });
+    if ch {
+        p.marking = (m != Default::default()).then_some(m);
+    }
     ch
 }
 

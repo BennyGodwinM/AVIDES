@@ -191,6 +191,9 @@ pub struct Project {
     /// (report only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub materials: Option<crate::materials::MaterialsInputs>,
+    /// Optional banner printed on every exported report.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marking: Option<crate::marking::Marking>,
 }
 
 /// Top-level project tables (also the accepted names for a decision's `affects`).
@@ -245,6 +248,7 @@ pub const KNOWN_SECTIONS: &[&str] = &[
     "draft",
     "materials",
     "decision",
+    "marking",
 ];
 
 #[derive(Debug, thiserror::Error)]

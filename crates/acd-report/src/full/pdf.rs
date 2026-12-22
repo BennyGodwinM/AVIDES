@@ -821,5 +821,6 @@ pub fn render(r: &Report) -> Vec<u8> {
             MUT,
         );
     }
+    r.stamp.pdf(&mut doc);
     doc.finish()
 }
