@@ -1,0 +1,1 @@
+Layout / OML exports now say what they are: units, axes, origin, project, run ID and AVIDES version go into the STEP and STL headers, onto the three-view and into a JSON file next to the exports. The Export card and `acd oml` also check that every part is a closed solid and list any that are not.

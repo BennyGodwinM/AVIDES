@@ -11,8 +11,10 @@ use crate::theme;
 use crate::worker::{OmlRequest, OmlWorker};
 use crate::{help, Ctx};
 use acd_core::units::UnitSystem;
+use acd_oml::export::meta::ExportMeta;
 use acd_oml::export::{iges, step, stl, svg, vsp};
 use acd_oml::inputs::{EngineMount, TailKind, WingPos};
+use acd_oml::validity::MeshIssue;
 use acd_oml::{Design, Overrides};
 use eframe::egui::{self, vec2, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke};
 use std::path::PathBuf;
@@ -181,6 +183,7 @@ pub fn write_exports(
     dir: &std::path::Path,
     paper: Paper,
     dark_app: bool,
+    meta: &ExportMeta,
 ) -> Result<Vec<PathBuf>, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let base = slug(&d.inputs.name);
@@ -190,10 +193,19 @@ pub fn write_exports(
             continue;
         }
         let bytes = (f.build)(d, paper, dark_app).map_err(|e| format!("{}: {e}", f.label))?;
+        let bytes = meta.apply(f.ext, bytes);
         let p = dir.join(format!("{base}-oml.{}", f.ext));
         std::fs::write(&p, bytes).map_err(|e| e.to_string())?;
         out.push(p);
     }
+    let names: Vec<String> = out
+        .iter()
+        .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .collect();
+    let info = dir.join(format!("{base}-oml.export.json"));
+    let text = meta.companion(&names, &acd_oml::validity::check(&d.airframe));
+    std::fs::write(&info, text).map_err(|e| e.to_string())?;
+    out.push(info);
     Ok(out)
 }
 
@@ -313,6 +325,7 @@ pub struct State {
     generation: u64,
     fp: String,
     design: Option<Box<Design>>,
+    issues: Vec<MeshIssue>,
     infeasible: bool,
     pending: bool,
     last_ms: f64,
@@ -354,6 +367,7 @@ impl Default for State {
             generation: 0,
             fp: String::new(),
             design: None,
+            issues: Vec::new(),
             infeasible: false,
             pending: false,
             last_ms: 0.0,
@@ -372,6 +386,7 @@ impl State {
             if r.generation == self.generation {
                 self.infeasible = r.design.is_none();
                 self.design = r.design;
+                self.issues = r.issues;
                 self.last_ms = r.elapsed.as_secs_f64() * 1e3;
                 self.pending = false;
                 self.result_at = now;
@@ -1501,8 +1516,17 @@ fn area_card(ui: &mut egui::Ui, d: &Design, u: UnitSystem) {
     );
 }
 
-fn export_card(ex: &mut Exporter, ui: &mut egui::Ui, d: &Design, paper: Paper, dark_app: bool) {
+fn export_card(
+    ex: &mut Exporter,
+    ui: &mut egui::Ui,
+    d: &Design,
+    issues: &[MeshIssue],
+    paper: Paper,
+    dark_app: bool,
+    project: &acd_core::Project,
+) {
     let ctx = ui.ctx().clone();
+    geometry_check(ui, issues);
     for (f, on) in EXPORTS.iter().zip(ex.sel.iter_mut()) {
         ui.checkbox(on, f.label).on_hover_text(f.hint);
     }
@@ -1523,8 +1547,9 @@ fn export_card(ex: &mut Exporter, ui: &mut egui::Ui, d: &Design, paper: Paper, d
             ex.rx = Some(rx);
             ex.outcome = None;
             let (dd, sel, dir) = (d.clone(), ex.sel.clone(), PathBuf::from(ex.dir.trim()));
+            let meta = ExportMeta::of(project);
             crate::plat::spawn("oml-export", move || {
-                let _ = tx.send(write_exports(&dd, &sel, &dir, paper, dark_app));
+                let _ = tx.send(write_exports(&dd, &sel, &dir, paper, dark_app, &meta));
                 ctx.request_repaint();
             });
         }
@@ -1547,7 +1572,39 @@ fn export_card(ex: &mut Exporter, ui: &mut egui::Ui, d: &Design, paper: Paper, d
     }
 }
 
-fn center(st: &mut State, ui: &mut egui::Ui, dark_app: bool) {
+/// The result of the geometry check, above the format ticks.
+fn geometry_check(ui: &mut egui::Ui, issues: &[MeshIssue]) {
+    let p = theme::pal(ui.ctx());
+    if issues.is_empty() {
+        ui.colored_label(
+            p.good,
+            "Geometry check passed: every part is a closed solid.",
+        );
+    } else {
+        ui.colored_label(
+            p.bad,
+            format!("Geometry check found {} problem(s):", issues.len()),
+        );
+        for i in issues.iter().take(6) {
+            ui.label(RichText::new(i.to_string()).small());
+        }
+        if issues.len() > 6 {
+            let rest = format!(
+                "{} more are listed in the .export.json file.",
+                issues.len() - 6
+            );
+            ui.label(RichText::new(rest).small().weak());
+        }
+        ui.label(
+            RichText::new("You can still export; CAD or CFD tools may reject these parts.")
+                .small()
+                .weak(),
+        );
+    }
+    ui.add_space(4.0);
+}
+
+fn center(st: &mut State, ui: &mut egui::Ui, dark_app: bool, project: &acd_core::Project) {
     let p = theme::pal(ui.ctx());
     let now = ui.input(|i| i.time);
     let Some(d) = st.design.as_deref() else {
@@ -1693,7 +1750,7 @@ fn center(st: &mut State, ui: &mut egui::Ui, dark_app: bool) {
                         1 => cg_table(ui, d, st.plan.units),
                         2 => fuel_card(ui, d, st.plan.units),
                         4 => area_card(ui, d, st.plan.units),
-                        _ => export_card(ex, ui, d, paper, dark_app),
+                        _ => export_card(ex, ui, d, &st.issues, paper, dark_app, project),
                     });
                 }
             });
@@ -1782,7 +1839,7 @@ fn show_inner(st: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
         ui.allocate_ui_with_layout(
             vec2(w, full),
             egui::Layout::top_down(egui::Align::Min),
-            |ui| center(st, ui, dark_app),
+            |ui| center(st, ui, dark_app, ctx.project),
         );
     });
 }
@@ -1868,8 +1925,15 @@ mod tests {
     fn step_and_iges_rows_write_files() {
         let d = fighter();
         let dir = std::env::temp_dir().join("acd-oml-ui-test-cad");
-        let files =
-            write_exports(&d, &vec![true; EXPORTS.len()], &dir, Paper::Follow, false).unwrap();
+        let files = write_exports(
+            &d,
+            &vec![true; EXPORTS.len()],
+            &dir,
+            Paper::Follow,
+            false,
+            &ExportMeta::default(),
+        )
+        .unwrap();
         for ext in ["step", "igs"] {
             assert!(files
                 .iter()
@@ -1900,8 +1964,10 @@ mod tests {
         let d = fighter();
         let dir = std::env::temp_dir().join(format!("acd-ui-oml-test-{}", std::process::id()));
         let mut sel = vec![true; EXPORTS.len()];
-        let files = write_exports(&d, &sel, &dir, Paper::Light, true).unwrap();
-        assert_eq!(files.len(), EXPORTS.len());
+        let files =
+            write_exports(&d, &sel, &dir, Paper::Light, true, &ExportMeta::default()).unwrap();
+        // The model files and their companion.
+        assert_eq!(files.len(), EXPORTS.len() + 1);
         for f in &files {
             assert!(std::fs::metadata(f).unwrap().len() > 100, "{f:?}");
         }
@@ -1910,8 +1976,9 @@ mod tests {
             .unwrap()
             .contains("<svg"));
         sel[0] = false;
-        let again = write_exports(&d, &sel, &dir, Paper::Dark, false).unwrap();
-        assert_eq!(again.len(), EXPORTS.len() - 1);
+        let again =
+            write_exports(&d, &sel, &dir, Paper::Dark, false, &ExportMeta::default()).unwrap();
+        assert_eq!(again.len(), EXPORTS.len());
         let _ = std::fs::remove_dir_all(dir);
     }
 

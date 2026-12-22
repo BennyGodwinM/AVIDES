@@ -1,6 +1,7 @@
 //! `acd oml`: solve a project, design the airframe from the result, and write the model files.
 use acd_core::{solve, Project};
 use acd_oml::design::{design, Design};
+use acd_oml::export::meta::ExportMeta;
 use acd_oml::{AircraftClass, OmlInputs, Overrides};
 use clap::Args;
 use std::{fs, path::PathBuf};
@@ -127,10 +128,14 @@ pub fn run(a: OmlArgs) -> Result<(), String> {
         d.set_propeller(set)?;
     }
     fs::create_dir_all(&a.out).map_err(|e| format!("cannot create {}: {e}", a.out.display()))?;
+    let meta = ExportMeta::of(&p);
+    let issues = acd_oml::validity::check(&d.airframe);
     let mut written = Vec::new();
     for (name, file, w) in FORMATS {
         if wanted.iter().any(|x| x == name) {
             let bytes = w(&d).map_err(|e| format!("{name}: {e}"))?;
+            let ext = file.rsplit('.').next().unwrap_or_default();
+            let bytes = meta.apply(ext, bytes);
             fs::write(a.out.join(file), bytes).map_err(|e| format!("{file}: {e}"))?;
             written.push(file.to_string());
         }
@@ -147,6 +152,9 @@ pub fn run(a: OmlArgs) -> Result<(), String> {
     fs::write(a.out.join("oml-report.md"), report_md(&d)).map_err(|e| e.to_string())?;
     written.push("oml-report.json".into());
     written.push("oml-report.md".into());
+    let info = meta.companion(&written, &issues);
+    fs::write(a.out.join("oml-export.json"), info).map_err(|e| e.to_string())?;
+    written.push("oml-export.json".into());
     println!(
         "{}: {} airframe, W0 {:.0} kg, static margin {:.1} % MAC (aft CG)",
         inp.name,
@@ -156,6 +164,14 @@ pub fn run(a: OmlArgs) -> Result<(), String> {
     );
     for f in &written {
         println!("  wrote {}", a.out.join(f).display());
+    }
+    if issues.is_empty() {
+        println!("Geometry check: passed (every part is a closed solid)");
+    } else {
+        println!("Geometry check: {} problem(s)", issues.len());
+        for i in &issues {
+            println!("  {i}");
+        }
     }
     if a.guided {
         println!("\n{}", guided(&d));

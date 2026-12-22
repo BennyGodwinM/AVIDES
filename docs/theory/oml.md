@@ -441,6 +441,12 @@ length (the airplane of `solar_hale_uav` has a wing chord of 3.5 m on a 5.5 m st
 arm). If nothing reaches the target the class-table design is kept with a note. Flaps, control surfaces, stores and external tanks are not modelled, and the tire contact point is not moved when the
 airframe pitches or rolls.
 
+## Geometry check
+
+Vertices closer than 1 nm are welded. A part is a closed solid when every edge is shared by exactly two faces that run
+along it in opposite directions, and its signed volume is positive. Self-intersection is tested between faces that
+share no corner, by asking whether an edge of one passes through the inside of the other.
+
 ## Assumptions and known limits
 
 * **Rules of thumb are flagged** in the sections above; none is from a book unless a table or equation is

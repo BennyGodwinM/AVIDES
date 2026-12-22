@@ -34,6 +34,7 @@ pub mod mesh;
 pub mod model;
 pub mod prop;
 pub mod rotors;
+pub mod validity;
 pub mod wing;
 
 pub use design::{design, Design};
