@@ -1,2 +1,0 @@
-- A new project now draws the arrangement, wing position, tail and engine mount you pick. The class preset's builder geometry used to keep a conventional airframe on screen and in exports.
-- The stability section now says when its wing-plus-aft-tail method does not apply to the arrangement, instead of reporting the same tail areas and static margin without comment.

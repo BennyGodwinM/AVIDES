@@ -1,1 +1,0 @@
-A new weight model, `torenbeek_transport`, builds a jet transport's empty weight up from its configuration (Torenbeek 2013, ch. 8) so it depends on wing loading and thrust. Across 54 airliners it is 8 percent (rms) off the published operating empty weight, and on the 737-800 and 777-200 benchmarks 3 and 2 percent low (the Raymer table gave 24 and 39 percent).

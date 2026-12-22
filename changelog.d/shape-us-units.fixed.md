@@ -1,1 +1,0 @@
-- Layout / OML and the configuration builder now show sizes, masses, volumes and speeds in US units on a US-units project. The landing gear table has its own row instead of covering the panels next to it.

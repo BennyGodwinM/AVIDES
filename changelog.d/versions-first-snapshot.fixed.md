@@ -1,1 +1,0 @@
-- Versions: after saving the first snapshot, the screen now compares it with the working copy instead of with itself. The change history also says "1 recorded change" instead of "1 recorded changes".

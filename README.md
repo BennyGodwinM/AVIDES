@@ -31,7 +31,7 @@ one engine, and bundles a Python/OpenMDAO engine for gradient-based optimization
 
 ![Constraint diagram with the minimum-weight design point](docs/images/diagram.png)
 
-> **Status:** v1.2.0 is released (21 December 2026): the Windows app and the browser version, now with corrected rotor, loiter and induced-drag physics, Ask Claude and safer project files (v1.1.0 added the Configuration builder on 19 December; v1.0.0 shipped on 18 December). The Mac and iPad apps follow after hands-on testing in January. See [`CHANGELOG.md`](CHANGELOG.md) for what each release
+> **Status:** v1.3.0 is released (22 December 2026): the Windows app and the browser version, now with a six-step workflow, configuration compare and many fixes (v1.2.0 corrected rotor, loiter and induced-drag physics on 21 December; v1.1.0 added the Configuration builder on 19 December; v1.0.0 shipped on 18 December). The Mac and iPad apps follow after hands-on testing in January. See [`CHANGELOG.md`](CHANGELOG.md) for what each release
 > contains and the [roadmap](#roadmap-and-releases) for what is next. Features marked *partly verified* in the
 > user guide are built from the published method but not yet checked against an independent reference.
 >
@@ -58,7 +58,7 @@ one engine, and bundles a Python/OpenMDAO engine for gradient-based optimization
 
 ## Project status and schedule
 
-**v1.2.0 was released on 21 December 2026** (Windows app and browser version; v1.1.0 shipped on 19 December and v1.0.0 on 18 December; Mac and iPad follow after hands-on testing in January). The remaining milestones below are the queued work waves and the v1.0.0 release and docs issues. The block below is refreshed every 12 hours from the
+**v1.3.0 was released on 22 December 2026** (Windows app and browser version; v1.2.0 shipped on 21 December, v1.1.0 on 19 December and v1.0.0 on 18 December; Mac and iPad follow after hands-on testing in January). The remaining milestones below are the queued work waves and the v1.0.0 release and docs issues. The block below is refreshed every 12 hours from the
 GitHub milestones and releases, using the same progress numbers as the Gantt page (v0.6.0 is the average of the build tracks;
 v0.7.0 to v0.9.0 are the queued work waves); the full Gantt chart is on the
 [roadmap page](https://bennygodwinm.github.io/AVIDES/roadmap/).
