@@ -40,6 +40,7 @@ mod sync_web_core;
 mod tab_aerobuild;
 mod tab_analysis;
 mod tab_builder;
+mod tab_compare;
 mod tab_diagram;
 mod tab_editor;
 mod tab_energy;
@@ -170,6 +171,7 @@ enum Tab {
     Report,
     Fleet,
     Versions,
+    Compare,
 }
 
 /// Tab-bar menu that lists the optional modules with a switch each, so one can be turned on (or
@@ -288,6 +290,7 @@ impl Tab {
         (Tab::Report, "Reports"),
         (Tab::Fleet, "Aircraft database"),
         (Tab::Versions, "Versions"),
+        (Tab::Compare, "Compare"),
     ];
 
     /// Tabs that read the sized design (the others work on inputs, or do not need a result).
@@ -406,6 +409,7 @@ struct App {
     fleet: tab_fleet::State,
     surrogate: tab_surrogate::State,
     versions: tab_versions::State,
+    compare: tab_compare::State,
     uncertainty: tab_uncertainty::State,
     mdo: tab_mdo::State,
     updater: updater::Updater,
@@ -631,6 +635,7 @@ impl App {
             fleet: Default::default(),
             surrogate: Default::default(),
             versions: Default::default(),
+            compare: Default::default(),
             uncertainty: Default::default(),
             mdo: Default::default(),
             updater: updater::Updater::start(
@@ -3387,6 +3392,7 @@ impl eframe::App for App {
         let mut propenv_action: Option<tab_propenv::Action> = None;
         let mut studies_action: Option<tab_studies::Action> = None;
         let mut versions_action: Option<tab_versions::Action> = None;
+        let mut compare_action: Option<tab_compare::Apply> = None;
         let mut hist_revert: Option<history_ui::Revert> = None;
         let mut unc_action = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(p.bg).inner_margin(egui::Margin::same(16))).show(ctx, |ui| {
@@ -3505,6 +3511,10 @@ impl eframe::App for App {
                             }
                         }
                         Tab::Vtol => tab_vtol::show(&mut self.vtol, ui),
+                        Tab::Compare => {
+                            compare_action =
+                                tab_compare::show(&mut self.compare, ui, &self.project, self.units);
+                        }
                         Tab::Layout => oml_apply = tab_oml::show(&mut self.oml, ui, &c),
                         Tab::Builder => builder_apply = tab_builder::show(&mut self.builder, ui, &c),
                         Tab::Report => tab_report::show(&mut self.report, ui, &c),
@@ -3545,6 +3555,21 @@ impl eframe::App for App {
         }
         if let Some(history_ui::Revert(i)) = hist_revert {
             self.revert_to_before(i);
+        }
+        if let Some(a) = compare_action {
+            self.versions.auto_snapshot(
+                &self.project,
+                self.units,
+                &self.path_text,
+                acd_versions::AutoReason::BulkEdit,
+            );
+            self.project = *a.project;
+            self.needs_solve = true;
+            self.say(format!(
+                "Now using {}. The previous design is in Versions. {}",
+                a.label,
+                a.notes.join(" ")
+            ));
         }
         if let Some(tab_versions::Action::Restore { project, label }) = versions_action {
             let keep = self.log_with_pending();
@@ -3827,6 +3852,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "sensitivity" | "trades" => StartArg::Tab(Tab::Sensitivity),
         "fleet" => StartArg::Tab(Tab::Fleet),
         "versions" => StartArg::Tab(Tab::Versions),
+        "compare" => StartArg::Tab(Tab::Compare),
         "uncertainty" => StartArg::Tab(Tab::Uncertainty),
         "surrogate" | "surrogates" => StartArg::Tab(Tab::Surrogate),
         "mdo" => StartArg::Tab(Tab::Optimizer),

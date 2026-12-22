@@ -29,6 +29,7 @@ landing-gear
 ir-signature
 carrier
 concepts
+configuration-compare
 decisions
 qfd
 supersonic
