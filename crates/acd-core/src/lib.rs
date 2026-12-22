@@ -14,6 +14,7 @@ pub mod checks;
 pub mod compliance;
 pub mod component_weights;
 pub mod concepts;
+pub mod configurations;
 pub mod constraints;
 pub mod cost;
 pub mod decisions;
