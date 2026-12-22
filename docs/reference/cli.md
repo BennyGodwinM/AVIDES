@@ -70,6 +70,16 @@ positive `cd0` and `k1`, `beta` in (0, 1.2]).
 :language: text
 ```
 
+(cli-acd-validate)=
+### `acd validate`
+
+```{literalinclude} /_generated/cli/acd-validate-help.txt
+:language: text
+```
+
+Evaluates the [validation dossier](../about/validation.md) and prints each error and the per-class statistics.
+Exits non-zero on a miss that is not documented, or on a documented miss that now passes.
+
 (cli-acd-explain)=
 ### `acd explain`
 

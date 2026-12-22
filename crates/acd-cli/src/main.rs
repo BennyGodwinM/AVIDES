@@ -233,6 +233,15 @@ enum Cmd {
         #[arg(long)]
         list: bool,
     },
+    /// Compare AVIDES with the published values of the validation dossier; exits non-zero on an undocumented miss.
+    Validate {
+        /// Print the dossier as JSON (cases, per-class statistics, test files).
+        #[arg(long)]
+        json: bool,
+        /// Write the output to this file instead of the terminal.
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
     /// Check GitHub Releases for a newer version; with --install, download, verify and install it.
     Update {
         /// Download, verify (SHA256SUMS) and install the new version after showing the release notes.
@@ -470,6 +479,34 @@ fn main() -> ExitCode {
     worker.join().unwrap_or(ExitCode::FAILURE)
 }
 
+fn validate_cmd(json: bool, out: Option<PathBuf>) -> Result<(), String> {
+    let d = acd_validation::dossier::run()?;
+    let text = if json {
+        serde_json::to_string_pretty(&d).map_err(|e| e.to_string())? + "\n"
+    } else {
+        d.text()
+    };
+    match out {
+        Some(path) => {
+            std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?
+        }
+        None => print!("{text}"),
+    }
+    let bad = d.unexpected();
+    if bad.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{} case(s) differ from their documented result: {}",
+            bad.len(),
+            bad.iter()
+                .map(|c| c.id.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ))
+    }
+}
+
 fn benchmark_cmd(id: Option<String>, markdown: bool, list: bool) -> Result<(), String> {
     use acd_validation::benchmark::{find, run, CASES};
     if list {
@@ -559,6 +596,7 @@ fn run(cli: Cli) -> Result<(), String> {
         }
         Cmd::Learn { id, out } => learn_cmd(id, out),
         Cmd::Benchmark { id, markdown, list } => benchmark_cmd(id, markdown, list),
+        Cmd::Validate { json, out } => validate_cmd(json, out),
         Cmd::Update {
             install,
             startup_check,
