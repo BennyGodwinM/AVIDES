@@ -43,6 +43,7 @@ pub const AREAS: &[(&str, &str)] = &[
     ("Getting started", "guide"),
     ("Getting started", "brief"),
     ("When something goes wrong", "errors"),
+    ("Getting started", "project"),
     ("Reading the views", "diagram"),
     ("Reading the views", "buildup"),
     ("Reading the views", "surface"),
@@ -204,6 +205,17 @@ pub const TOPICS: &[Topic] = &[
         source: "Finite differences on the project's own solver (acd-core explain.rs).",
         related: &["diagram.reading", "buildup.reading", "constraint.master_equation", "pareto.trade_study"],
         doc: "workflow/reading-results.md",
+        ..E
+    },
+    Topic {
+        key: "project.marking",
+        title: "Marking printed on reports",
+        summary: "Text you enter here is printed on every exported report, with the run ID.",
+        effect: "Banner, distribution statement and export-control notice are joined on one line at the top and bottom of PDF pages, in the header of Excel sheets, on HTML and LaTeX reports and as a comment line in CSV files. Every export also carries a run ID that identifies the input, the AVIDES version and the method, and writes run_info.json beside the files.",
+        pitfalls: "AVIDES does not classify or control anything; it prints exactly what you type. Empty fields print no banner.",
+        source: "No book source: this is record keeping.",
+        related: &[],
+        doc: "reference/outputs.md",
         ..E
     },
     Topic {

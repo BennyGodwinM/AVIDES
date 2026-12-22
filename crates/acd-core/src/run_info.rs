@@ -39,6 +39,13 @@ impl RunInfo {
         }
     }
 
+    /// Short identifier of this run, printed on every export: the first 12 hex digits of the
+    /// SHA-256 of the input hash, the version and the method.
+    pub fn run_id(&self) -> String {
+        let text = format!("{}\n{}\n{}", self.input_sha256, self.version, self.method);
+        hex(&Sha256::digest(text.as_bytes()))[..12].to_string()
+    }
+
     /// One line for report footers and the Project card.
     pub fn one_line(&self) -> String {
         format!(
@@ -77,5 +84,7 @@ mod tests {
             RunInfo::for_project(&q, q.method).input_sha256
         );
         assert_eq!(a.units, "imperial");
+        assert_eq!(a.run_id().len(), 12);
+        assert_ne!(a.run_id(), RunInfo::for_project(&q, q.method).run_id());
     }
 }

@@ -398,7 +398,7 @@ pub fn render(r: &Report) -> String {
         let _ = write!(h, "<li id='ref-{}'>{}</li>", esc(&rf.key), esc(&rf.text));
     }
     h.push_str("</ol></section></main></body></html>");
-    h
+    r.stamp.html(&h)
 }
 
 const CSS: &str = r#"

@@ -887,5 +887,6 @@ pub fn workbook(r: &ReportInput) -> Result<Vec<u8>, ReportError> {
         }
     }
 
+    crate::stamp::Stamp::of(r).sheets(&mut wb);
     Ok(wb.save_to_buffer()?)
 }

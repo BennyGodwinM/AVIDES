@@ -111,5 +111,6 @@ pub fn workbook(r: &Report) -> Result<Vec<u8>, ReportError> {
     ws.set_column_width(0, 14.0)?;
     ws.set_column_width(1, 70.0)?;
     ws.set_column_width(2, 34.0)?;
+    r.stamp.sheets(&mut wb);
     Ok(wb.save_to_buffer()?)
 }

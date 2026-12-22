@@ -229,5 +229,5 @@ pub fn render(r: &Report) -> String {
         let _ = writeln!(t, "\\bibitem{{{}}} {}", rf.key, esc(&rf.text));
     }
     t.push_str("\\end{thebibliography}\n\\end{document}\n");
-    t
+    r.stamp.tex(&t, esc)
 }

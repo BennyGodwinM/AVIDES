@@ -383,6 +383,8 @@ struct App {
     /// The inputs changed since the last solve was started (not the same as unsaved edits).
     needs_solve: bool,
     solving: bool,
+    /// Why the current inputs cannot be solved; the results on screen are then the last valid ones.
+    invalid: Option<String>,
     last_solve_ms: f64,
     path_text: String,
     /// In-app project browser (iOS / `ACD_UI_TOUCH=1`), replacing the native file dialogs.
@@ -610,6 +612,7 @@ impl App {
             worker: Worker::spawn(cc.egui_ctx.clone()),
             generation: 0,
             needs_solve: true,
+            invalid: None,
             solving: false,
             last_solve_ms: 0.0,
             path_text,
@@ -1447,6 +1450,14 @@ impl App {
             }
         }
         self.generation += 1;
+        self.invalid = input_error(&self.project);
+        if self.invalid.is_some() {
+            // Nothing is posted, so the new generation also drops any solve still in flight.
+            self.solving = false;
+            self.solve_started = None;
+            self.needs_solve = false;
+            return;
+        }
         self.worker.post(Request {
             generation: self.generation,
             project: self.project.clone(),
@@ -2454,9 +2465,11 @@ impl App {
         use stages::Stage;
         let pending = draft_ui::pending(&self.project);
         let feasible = self.results.first().is_some_and(|r| r.1.design.is_some());
+        // With an impossible input the results on screen are from earlier inputs.
+        let valid = self.invalid.is_none();
         match st {
-            Stage::Requirements => !pending,
-            Stage::Size => !pending && feasible,
+            Stage::Requirements => !pending && valid,
+            Stage::Size => !pending && valid && feasible,
             Stage::Optimize => self.mdo.freshness(&self.project_now()) == Some(true),
             Stage::Report => self.report.saved(),
             Stage::Configuration | Stage::Shape => !pending && self.confirmed[st.index()],
@@ -2713,7 +2726,9 @@ impl App {
         let (msg, label, target, enabled): (&str, &str, Tab, bool) = match here {
             Stage::Learn => return,
             Stage::Requirements => (
-                if pending {
+                if self.invalid.is_some() {
+                    "Step 1 of 6. An input is impossible. Correct the one named above."
+                } else if pending {
                     "Step 1 of 6. Enter your payload and range, then check the typical values."
                 } else {
                     "Step 1 of 6. Check the mission and the performance your aircraft must meet."
@@ -2721,6 +2736,12 @@ impl App {
                 "Next: Size",
                 Tab::Diagram,
                 done,
+            ),
+            Stage::Size if self.invalid.is_some() => (
+                "Step 2 of 6. An input is impossible, so the design is not sized. Correct the input named above.",
+                "Open the Editor",
+                Tab::Editor,
+                true,
             ),
             Stage::Size if pending => (
                 "Step 2 of 6. Enter your payload and range first, so the aircraft can be sized.",
@@ -3489,6 +3510,13 @@ impl eframe::App for App {
                 ui.set_opacity((0.25 + 0.75 * theme::ease_out_cubic(k)) as f32);
                 ctx.request_repaint();
             }
+            if let Some(why) = &self.invalid {
+                ui.colored_label(
+                    p.bad,
+                    format!("⚠ {why}. The results shown are from the last valid inputs."),
+                );
+                ui.add_space(8.0);
+            }
             if self.results.is_empty()
                 && !matches!(self.tab, Tab::Overview | Tab::Brief | Tab::Learn | Tab::Validation) {
                 let w = ui.available_width();
@@ -4149,6 +4177,15 @@ fn lslider(
         inspector::note(ui.ctx(), label, *v, &range);
     }
     r.changed()
+}
+
+/// Why `p` cannot be solved, by the same rules a project file is loaded with.
+fn input_error(p: &Project) -> Option<String> {
+    let stability = |p: &Project| p.stability.as_ref().and_then(|s| s.check().err());
+    p.validate()
+        .err()
+        .map(|e| e.to_string())
+        .or_else(|| stability(p))
 }
 
 /// Window icon (256 px RGBA from `assets/icons`).

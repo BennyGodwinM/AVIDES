@@ -519,7 +519,10 @@ mod tests {
             .iter()
             .map(|f| f.file_name().unwrap().to_string_lossy().into_owned())
             .collect();
-        assert_eq!(names, vec!["design_summary.pdf", "solution.json"]);
+        assert_eq!(
+            names,
+            vec!["design_summary.pdf", "solution.json", "run_info.json"]
+        );
         assert!(files.iter().all(|f| f.exists()));
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -572,8 +575,16 @@ fn web_downloads(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, sol: &acd_core
         if ui.button("CSV (curve)").clicked() {
             download(
                 &format!("{stem}_curve.csv"),
-                acd_report::curve_csv(&input).into_bytes(),
+                acd_report::stamp::Stamp::of(&input)
+                    .csv(&acd_report::curve_csv(&input))
+                    .into_bytes(),
             );
+        }
+        if ui.button("Run manifest").clicked() {
+            match acd_report::stamp::sidecar(&input) {
+                Ok(t) => download("run_info.json", t.into_bytes()),
+                Err(e) => state.outcome = Some(Err(e.to_string())),
+            }
         }
     });
     ui.add_space(10.0);
