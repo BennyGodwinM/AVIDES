@@ -20,6 +20,7 @@ them. The site lives at <https://bennygodwinm.github.io/AVIDES/>.
 | Minimize drop-down | `reference/parameters.html#help-objective` |
 | Trade study tab | `getting-started/tour.html#tab-trade-study` and `workflow/optimizing.html` |
 | OpenMDAO tab | `getting-started/tour.html#tab-openmdao` and `workflow/optimizing.html` |
+| Validation tab (Learn stage) | `about/validation.html#validation-dossier` |
 | Requirements tab | `getting-started/tour.html#tab-requirements` and `workflow/requirements-presets.html` |
 | Optimize button (top bar), Cancel | `workflow/optimizing.html#running-it-from-the-app` |
 | Requirements sets (Editor) | `workflow/requirements-presets.html` |

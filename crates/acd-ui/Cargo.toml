@@ -21,6 +21,7 @@ touch = ["eframe/wgpu"]
 winresource = "0.1"
 
 [dependencies]
+acd-validation = { path = "../acd-validation" }
 acd-core = { path = "../acd-core" }
 acd-report = { path = "../acd-report" }
 acd-tools = { path = "../acd-tools" }
