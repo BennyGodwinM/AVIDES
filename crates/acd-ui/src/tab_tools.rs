@@ -6,7 +6,7 @@
 //! is requested while anything is in flight. "Write deck only" is the safe default: it writes
 //! the generated input files without running anything.
 
-use crate::Ctx;
+use crate::{controls, theme, Ctx};
 use acd_core::units::{Dim, UnitSystem};
 use acd_tools::jobs::JobEventKind;
 use acd_tools::tool::Detection;
@@ -367,6 +367,7 @@ impl State {
             .as_ref()
             .and_then(|v| ToolSettings::from_tools_value(v).ok())
             .unwrap_or_default();
+        self.settings.trusted = trusted_tools();
         self.loaded_tools = now;
     }
 
@@ -613,6 +614,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
                 }
             });
             ui.label(RichText::new("Nothing runs automatically. Each tool uses the sizing result plus the model inputs on the left. Template-only decks are skeletons: write them, complete them, then run.").small());
+            trust_prompt(state, ui);
             for id in ToolId::ALL {
                 if tool_applies(id, ctx.project) {
                     tool_card(state, id, ui, ctx);
@@ -620,6 +622,59 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {
             }
         });
     });
+}
+
+/// Project files can set arguments, commands and templates for the external programs. Show them
+/// and keep those tools from running until the user allows exactly these settings.
+fn trust_prompt(state: &mut State, ui: &mut egui::Ui) {
+    let waiting: Vec<_> = ToolId::ALL
+        .iter()
+        .filter_map(|&id| state.settings.blocked(id).cloned())
+        .collect();
+    if waiting.is_empty() {
+        return;
+    }
+    theme::card_frame(ui.ctx()).show(ui, |ui| {
+        ui.label(RichText::new("This project wants to change how tools run").strong());
+        ui.label(
+            "These lines in the project file decide what an external program does. \
+             Allow them only if you wrote the file or trust who did; until then those tools will not run.",
+        );
+        for r in &waiting {
+            for line in &r.lines {
+                ui.monospace(line);
+            }
+        }
+        if controls::button(ui, "Allow these settings", controls::Kind::Primary).clicked() {
+            for r in &waiting {
+                state.settings.trusted.push(r.fingerprint());
+            }
+            save_trusted_tools(&state.settings.trusted);
+        }
+    });
+}
+
+/// Fingerprints of project tool settings the user has allowed, one per line, per user.
+fn trusted_tools() -> Vec<String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(text) = crate::theme::config_sibling("trusted-tools.txt")
+        .and_then(|f| std::fs::read_to_string(f).ok())
+    {
+        return text.lines().map(str::to_string).collect();
+    }
+    Vec::new()
+}
+
+fn save_trusted_tools(list: &[String]) {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(f) = crate::theme::config_sibling("trusted-tools.txt") {
+        if let Some(d) = f.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let _ = std::fs::write(f, list.join("\n"));
+    }
+    #[cfg(target_arch = "wasm32")]
+    let _ = list;
 }
 
 fn inputs_panel(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx) {

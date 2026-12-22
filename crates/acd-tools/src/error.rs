@@ -37,6 +37,8 @@ pub enum ToolError {
     },
     #[error("cannot parse {tool} output: {msg}")]
     Parse { tool: ToolId, msg: String },
+    #[error("blocked: the project file sets how {tool} runs ({what}). Check these, then allow them on the Tools tab, or set ACD_TRUST_PROJECT_TOOLS=1 for this command")]
+    Untrusted { tool: ToolId, what: String },
     #[error("invalid tool settings: {0}")]
     Settings(String),
 }

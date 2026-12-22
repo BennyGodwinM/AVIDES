@@ -124,3 +124,26 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
       - run: cargo check -p acd-ui --target wasm32-unknown-unknown --locked
+
+  offline:
+    name: tests with no network
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Every place that can use the network is listed in docs/about/security.md
+        run: |
+          python3 tools/ci/network-inventory.py --selftest
+          python3 tools/ci/network-inventory.py
+      - run: cargo test --workspace --locked --no-run
+      - name: Run the tests with only the loopback interface
+        run: |
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            sudo -u "$SUDO_USER" env PATH="'"$PATH"'" HOME="$HOME" bash -euc "
+              if curl -s --max-time 5 https://github.com >/dev/null; then echo network is still reachable; exit 1; fi
+              cargo test --workspace --locked --offline
+            "
+          '
