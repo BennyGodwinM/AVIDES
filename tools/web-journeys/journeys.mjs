@@ -15,6 +15,11 @@ const ENGINE = arg("engine", "chromium");
 fs.mkdirSync(OUT, { recursive: true });
 
 const ONLY = arg("only", "");   // "", "theme", "flows", "tabs" or "optimizer" to run one section
+// The journeys visit every tool, so they run with the Advanced switch on.
+const advanced = (ctx) => ctx.addInitScript(() => {
+  if (!localStorage.getItem("avides.prefs")) localStorage.setItem("avides.prefs", "advanced=true\n");
+});
+
 const VIEWPORTS = ONLY ? {} : {
   "ipad-portrait": [820, 1180], "ipad-landscape": [1180, 820],
   "ipad-split-half": [507, 1180], "ipad-slide-over": [320, 1180], "desktop": [1440, 900],
@@ -26,6 +31,7 @@ const launchOpts = ENGINE === "chromium"
 
 async function open(browser, name, [w, h], extra = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, ...extra });
+  await advanced(ctx);
   const page = await ctx.newPage();
   const errs = [];
   page.on("pageerror", (e) => errs.push("pageerror: " + e.message.split("\n")[0]));
@@ -92,6 +98,7 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
   // on the first tap (the first frame used to be light), and a choice made in the app survives a reload.
   for (const scheme of ONLY && ONLY !== "theme" ? [] : ["light", "dark"]) {
     const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, colorScheme: scheme, hasTouch: true });
+    await advanced(ctx);
     const page = await ctx.newPage();
     await page.goto(URL_, { waitUntil: "load" }); await page.waitForTimeout(9000);
     const first = await lum(page);
@@ -119,6 +126,7 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
   if (!ONLY || ONLY === "flows") {
     console.log("== project flows");
     const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, acceptDownloads: true });
+    await advanced(ctx);
     const page = await ctx.newPage();
     const errs = [];
     page.on("pageerror", (e) => errs.push(e.message.split("\n")[0]));
@@ -176,6 +184,7 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
   if (!ONLY || ONLY === "flows") {
     console.log("== units and reports");
     const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, acceptDownloads: true });
+    await advanced(ctx);
     const page = await ctx.newPage();
     const errs = [];
     page.on("pageerror", (e) => errs.push(e.message.split("\n")[0]));
@@ -218,6 +227,7 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
     console.log("== design tabs");
     for (const [vn, vp] of [["portrait", [820, 1180]], ["landscape", [1180, 820]]]) {
       const ctx = await browser.newContext({ viewport: { width: vp[0], height: vp[1] }, deviceScaleFactor: 2, hasTouch: true });
+      await advanced(ctx);
       const page = await ctx.newPage();
       const errs = [];
       page.on("pageerror", (e) => errs.push(e.message.split("\n")[0]));
@@ -267,6 +277,7 @@ const frameHash = async (page) => (await page.screenshot({ type: "jpeg", quality
   if (!ONLY || ONLY === "optimizer") {
     console.log("== optimizer tab");
     const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 1, hasTouch: true, acceptDownloads: true });
+    await advanced(ctx);
     const page = await ctx.newPage();
     const errs = [];
     page.on("pageerror", (e) => errs.push(e.message.split("\n")[0]));

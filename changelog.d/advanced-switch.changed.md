@@ -1,0 +1,1 @@
+- An **Advanced** switch in the step bar, off by default: without it the app lists only what the six steps need. Every tool is still there with it on, and a project that already uses an advanced tool opens with it on.
