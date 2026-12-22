@@ -1,61 +1,79 @@
-//! The design pipeline: the app's tabs grouped into stages (Define, Size, Optimize, Configure,
-//! Analyze, Deliver) plus Learn. The stage rail sits above the tab strip; the strip then shows only
-//! the current stage's tabs. A preference brings back the old flat strip.
+//! The design pipeline: six steps (Requirements, Size, Configuration, Optimize, Shape, Report),
+//! followed by Analyze and Help. The step bar sits above the tab strip; the strip then shows only
+//! the current step's tabs. A preference brings back the old flat strip.
 
 use super::Tab;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Stage {
-    Define,
+    Requirements,
     Size,
+    Configuration,
     Optimize,
-    Configure,
+    Shape,
+    Report,
     Analyze,
-    Deliver,
     Learn,
 }
 
 impl Stage {
-    pub const ALL: [Stage; 7] = [
-        Stage::Define,
+    pub const ALL: [Stage; 8] = [
+        Stage::Requirements,
         Stage::Size,
+        Stage::Configuration,
         Stage::Optimize,
-        Stage::Configure,
+        Stage::Shape,
+        Stage::Report,
         Stage::Analyze,
-        Stage::Deliver,
         Stage::Learn,
     ];
 
+    /// The numbered steps of a design, in order. Analyze and Help are not steps.
+    pub const STEPS: usize = 6;
+
+    pub fn index(self) -> usize {
+        Stage::ALL.iter().position(|s| *s == self).unwrap_or(0)
+    }
+
     pub fn label(self) -> &'static str {
         match self {
-            Stage::Define => "Define",
+            Stage::Requirements => "Requirements",
             Stage::Size => "Size",
+            Stage::Configuration => "Configuration",
             Stage::Optimize => "Optimize",
-            Stage::Configure => "Configure",
+            Stage::Shape => "Shape",
+            Stage::Report => "Report",
             Stage::Analyze => "Analyze",
-            Stage::Deliver => "Deliver",
-            Stage::Learn => "Learn",
+            Stage::Learn => "Help",
         }
     }
 
-    /// One line for the hover text of the rail.
+    /// One line for the hover text of the step bar.
     pub fn hint(self) -> &'static str {
         match self {
-            Stage::Define => "Requirements, inputs and the aircraft database",
+            Stage::Requirements => "The mission and the performance the aircraft must meet",
             Stage::Size => "Constraint diagram, weights and the design point",
+            Stage::Configuration => "Compare arrangements, wings, tails and engine positions",
             Stage::Optimize => "Optimizer, trades, sensitivity, uncertainty and surrogates",
-            Stage::Configure => "Layout, outer mold line, rotors and propellers",
+            Stage::Shape => "Three views, outer shape and propellers",
+            Stage::Report => "Reports and saved versions",
             Stage::Analyze => "Loads, performance, energy, propulsion and external tools",
-            Stage::Deliver => "Reports and saved versions",
             Stage::Learn => "Tutorials, method guides and the validation dossier",
         }
     }
 
-    /// Tabs of the stage, in the order they are shown.
+    /// Tabs of the step, in the order they are shown; the first is the step's own screen.
     pub fn tabs(self) -> &'static [Tab] {
         match self {
-            Stage::Define => &[Tab::Requirements, Tab::Editor, Tab::Fleet],
-            Stage::Size => &[Tab::Overview, Tab::Diagram, Tab::Surface, Tab::Buildup],
+            Stage::Requirements => &[Tab::Brief, Tab::Requirements, Tab::Editor, Tab::Fleet],
+            Stage::Size => &[
+                Tab::Diagram,
+                Tab::Overview,
+                Tab::Surface,
+                Tab::Buildup,
+                Tab::Vtol,
+            ],
+            Stage::Configuration => &[Tab::Compare],
             Stage::Optimize => &[
                 Tab::Optimizer,
                 Tab::Pareto,
@@ -64,13 +82,8 @@ impl Stage {
                 Tab::Surrogate,
                 Tab::Studies,
             ],
-            Stage::Configure => &[
-                Tab::Compare,
-                Tab::Builder,
-                Tab::Layout,
-                Tab::Vtol,
-                Tab::Propeller,
-            ],
+            Stage::Shape => &[Tab::Layout, Tab::Builder, Tab::Propeller],
+            Stage::Report => &[Tab::Report, Tab::Versions],
             Stage::Analyze => &[
                 Tab::Loads,
                 Tab::Performance,
@@ -79,7 +92,6 @@ impl Stage {
                 Tab::PropEnv,
                 Tab::Tools,
             ],
-            Stage::Deliver => &[Tab::Report, Tab::Versions],
             Stage::Learn => &[Tab::Learn, Tab::Validation],
         }
     }

@@ -11,7 +11,7 @@ pub fn pending(p: &Project) -> bool {
     p.draft.as_ref().is_some_and(Draft::pending)
 }
 
-/// Draw the checklist. Returns true when the user asks to open the Editor.
+/// Draw the checklist. Returns true when the user asks to enter them.
 pub fn show(ui: &mut egui::Ui, p: &Project) -> bool {
     let Some(d) = &p.draft else { return false };
     let mut go = false;
@@ -32,7 +32,7 @@ pub fn show(ui: &mut egui::Ui, p: &Project) -> bool {
             });
         }
         ui.add_space(8.0);
-        if controls::button(ui, "Open the Editor", Kind::Primary).clicked() {
+        if controls::button(ui, "Enter them", Kind::Primary).clicked() {
             go = true;
         }
     });

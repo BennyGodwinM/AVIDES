@@ -1,0 +1,3 @@
+- The stage rail is now six numbered steps (Requirements, Size, Configuration, Optimize, Shape, Report) followed by Analyze and Help. Each step ticks when done, and the bar at the bottom says what to do with one Next button that stays grey until then.
+- New **Mission** screen: payload, range, cruise, reserve and every performance requirement in one place. New projects open on it.
+- The Requirements library tab is now called **Requirement sets**.

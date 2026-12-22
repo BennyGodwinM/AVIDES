@@ -20,26 +20,33 @@ The start screen on launch: new project and class presets, recent projects, guid
 | Menu button (top left) | Show or hide the sidebar |
 | **? Guide** (top right) | Open the in-app guide (search, topics, equations, **Quick tour**) |
 | Moon / sun icon | Switch dark and light theme (remembered) |
-| Stages and tabs | Six stages plus Learn, 27 tabs in all (listed under [The design pipeline](#the-design-pipeline)) |
+| Stages and tabs | Six steps plus Analyze and Help (listed under [The design pipeline](#the-design-pipeline)) |
 | Status bar | Messages and the solve time ("solved in 1.2 ms on 4 threads") |
 
 ## The design pipeline
 
-The top of the window is a stage rail: **1 Define** (Requirements, Editor, Aircraft database),
-**2 Size** (Overview, Diagram, 3D surface, Buildup), **3 Optimize** (OpenMDAO, Trade study,
-Sensitivity, Uncertainty, Surrogates, Design studies), **4 Configure** (Configuration builder, Layout / OML,
-Vertical lift, Propeller), **5 Analyze** (Loads and structures, Performance, Energy, Vehicle studies, Propulsion,
-Tools) and **6 Deliver** (Reports, Versions), plus **Learn** (Learn, Validation). Click a stage to see its tabs; it returns
-to the tab you last used there. Ctrl+1 to Ctrl+6 jump between stages. The stages guide but never lock:
-every tab is always reachable, and the command palette (Ctrl+K) finds any of them. Settings >
-General > Navigation brings back the single flat tab bar (then Ctrl+1 to Ctrl+7 pick the first seven tabs again).
+The bar under the title is the path through a design: six numbered steps, then **Analyze** and **Help**.
 
-Stages show a mark when it means something: **Size** gets a check when a feasible design point exists
-and a cross when none does; **Optimize** gets a check while the optimizer result matches the project and
-an exclamation mark once you have edited the project after the run. A thin **Next-step bar** above the
-status line says what usually comes next and offers one button for it (for an infeasible design it
-points you to Requirements; for a stale optimizer result it offers to run it again). Turn the bar off in
-Settings > General.
+| Step | Tabs | Done (ticked) when |
+|---|---|---|
+| **1 Requirements** | Mission, Requirement sets, Editor, Aircraft database | payload and range are set |
+| **2 Size** | Diagram, Overview, 3D surface, Buildup, Vertical lift | a design meets every requirement |
+| **3 Configuration** | Compare | you press **Use this** or **Keep this and continue** |
+| **4 Optimize** | OpenMDAO, Trade study, Sensitivity, Uncertainty, Surrogates, Design studies | the optimizer result matches the project |
+| **5 Shape** | Layout / OML, Configuration builder, Propeller | you press **Next: Report** |
+| **6 Report** | Reports, Versions | a report has been saved |
+| Analyze | Loads and structures, Performance, Energy, Vehicle studies, Propulsion, Tools | optional |
+| Help | Learn, Validation | |
+
+The bar above the status line says what to do on the current step and has one **Next** button, grey until the
+step is done. The steps guide but never lock: you can click any step, and the command palette (Ctrl+K) finds
+any tab. Ticks for Configuration, Shape and Report are kept for the current session. Ctrl+1 to Ctrl+8 jump
+between the entries of the bar. Settings > General > Navigation brings back the single flat tab bar, and the
+bottom bar can be turned off there too.
+
+**Mission**, the first screen of a new project, holds the payload, range, cruise, reserve and each performance
+requirement with its speed or distance and altitude. Values marked *typical* are the class's starting values;
+payload and range are marked *needed* until you set them or press **Use as is**.
 
 ## Appearance and navigation
 
@@ -101,9 +108,9 @@ Cmd on macOS, Ctrl on Windows and Linux. On macOS every item is also in the nati
 | Cmd+E (macOS menu) | Export report (opens the Reports tab) |
 | Cmd+B | Show or hide the sidebar |
 | Cmd+Shift+L (macOS menu) | Switch dark and light theme |
-| Cmd+1 ... Cmd+7 | Jump to a stage (the tab you last used there; in the flat tab bar, tab 1 to 7) |
-| Cmd+Alt+1 ... Cmd+Alt+9 | Open the nth tab of the current stage |
-| Cmd+Tab, Cmd+Shift+Tab | Next, previous tab of the current stage |
+| Cmd+1 ... Cmd+8 | Jump to a step, Analyze or Help (the tab you last used there) |
+| Cmd+Alt+1 ... Cmd+Alt+9 | Open the nth tab of the current step |
+| Cmd+Tab, Cmd+Shift+Tab | Next, previous tab of the current step |
 | Alt+Left, Alt+Right (mouse back, forward) | Go back, forward through the tabs you visited (last 50) |
 | Cmd+Q, Cmd+W (macOS) | Quit, close the window |
 

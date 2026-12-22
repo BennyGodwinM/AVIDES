@@ -39,6 +39,7 @@ mod sync_ui;
 mod sync_web_core;
 mod tab_aerobuild;
 mod tab_analysis;
+mod tab_brief;
 mod tab_builder;
 mod tab_compare;
 mod tab_diagram;
@@ -174,6 +175,7 @@ enum Tab {
     Versions,
     Validation,
     Compare,
+    Brief,
 }
 
 /// Tab-bar menu that lists the optional modules with a switch each, so one can be turned on (or
@@ -267,8 +269,9 @@ impl Tab {
     }
     const ALL: &'static [(Tab, &'static str)] = &[
         (Tab::Overview, "Overview"),
+        (Tab::Brief, "Mission"),
         (Tab::Editor, "Editor"),
-        (Tab::Requirements, "Requirements"),
+        (Tab::Requirements, "Requirement sets"),
         (Tab::Learn, "Learn"),
         (Tab::Diagram, "Diagram"),
         (Tab::Surface, "3D surface"),
@@ -308,6 +311,7 @@ impl Tab {
                 | Tab::Fleet
                 | Tab::Versions
                 | Tab::Validation
+                | Tab::Brief
         )
     }
 
@@ -466,7 +470,9 @@ struct App {
     log_label: Option<String>,
     hist_ui: history_ui::State,
     /// Last tab used in each stage, so a click on the rail returns to where you were.
-    stage_last: [Option<Tab>; 7],
+    stage_last: [Option<Tab>; 8],
+    /// Steps the user has accepted with the Next button (or by choosing a configuration).
+    confirmed: [bool; 8],
     demo_edits: u8,
     sync: sync_ui::State,
     airfoil: airfoil_ui::State,
@@ -688,7 +694,8 @@ impl App {
             log_pending: None,
             log_label: None,
             hist_ui: history_ui::State::default(),
-            stage_last: [None; 7],
+            stage_last: [None; 8],
+            confirmed: [false; 8],
             demo_edits: 0,
             sync: Default::default(),
             airfoil: Default::default(),
@@ -877,6 +884,8 @@ impl App {
     }
 
     fn set_project(&mut self, mut p: Project, msg: String) {
+        self.confirmed = [false; 8];
+        self.report.forget_saved();
         self.draft_snapshot = serde_json::to_value(&p).unwrap_or_default();
         self.studies_hist.clear();
         self.vtol.adopt(&p);
@@ -958,7 +967,7 @@ impl App {
                 fwd,
             )
         });
-        // Ctrl+1 to 7: the stages, in both the staged and the flat tab bar.
+        // Ctrl+1 to 8: the steps, then Analyze and Help, in both the staged and the flat tab bar.
         if let Some(st) = stage.and_then(|k| stages::Stage::ALL.get(k)) {
             let i = stages::Stage::ALL.iter().position(|s| s == st).unwrap_or(0);
             if let Some(t) = self.stage_last[i]
@@ -2451,8 +2460,25 @@ impl App {
             });
     }
 
-    /// The pipeline rail: Define, Size, Optimize, Configure, Analyze, Deliver (and Learn on the
-    /// right). Returns the tab to open when a stage is clicked.
+    /// Whether the work of a step is done, which ticks it on the step bar and opens Next.
+    fn step_done(&self, st: stages::Stage) -> bool {
+        use stages::Stage;
+        let pending = draft_ui::pending(&self.project);
+        let feasible = self.results.first().is_some_and(|r| r.1.design.is_some());
+        // With an impossible input the results on screen are from earlier inputs.
+        let valid = self.invalid.is_none();
+        match st {
+            Stage::Requirements => !pending && valid,
+            Stage::Size => !pending && valid && feasible,
+            Stage::Optimize => self.mdo.freshness(&self.project_now()) == Some(true),
+            Stage::Report => self.report.saved(),
+            Stage::Configuration | Stage::Shape => !pending && self.confirmed[st.index()],
+            Stage::Analyze | Stage::Learn => false,
+        }
+    }
+
+    /// The step bar: the six numbered steps, then Analyze and Help. Returns the tab to open when
+    /// one is clicked.
     fn stage_rail(&mut self, ctx: &egui::Context, current: stages::Stage) -> Option<Tab> {
         let p = theme::pal(ctx);
         let frame = egui::Frame::NONE
@@ -2472,34 +2498,40 @@ impl App {
                         ui.horizontal_centered(|ui| {
                             ui.spacing_mut().item_spacing.x = 4.0;
                             for (n, st) in stages::Stage::ALL.into_iter().enumerate() {
-                                let label = if st == stages::Stage::Learn {
-                                    st.label().to_string()
-                                } else {
-                                    format!("{}  {}", n + 1, st.label())
-                                };
-                                if st == stages::Stage::Learn {
-                                    ui.add_space(12.0);
+                                let step = n < stages::Stage::STEPS;
+                                if step && n > 0 {
+                                    ui.label(RichText::new("›").color(p.dim));
+                                }
+                                if n == stages::Stage::STEPS {
+                                    ui.add_space(8.0);
+                                    ui.separator();
+                                    ui.add_space(8.0);
                                 }
                                 let sel = st == current;
-                                let base = if sel { Color32::WHITE } else { p.dim };
+                                let done = self.step_done(st);
                                 let dot = self.stage_dot(&p, st);
-                                let mut job = egui::text::LayoutJob::default();
+                                let base = if sel { Color32::WHITE } else { p.dim };
                                 let font = egui::FontId::proportional(13.0);
-                                job.append(
-                                    &label,
-                                    0.0,
-                                    egui::TextFormat::simple(font.clone(), base),
-                                );
-                                if let Some((c, glyph, _)) = &dot {
+                                let mut job = egui::text::LayoutJob::default();
+                                if step {
+                                    // A warning (infeasible, stale optimizer) beats the number.
+                                    let (mark, colour) = match &dot {
+                                        _ if done => ("✓".to_string(), p.good),
+                                        Some((c, glyph, _)) if *glyph != "✓" => {
+                                            (glyph.to_string(), *c)
+                                        }
+                                        _ => ((n + 1).to_string(), p.dim),
+                                    };
                                     job.append(
-                                        &format!(" {glyph}"),
+                                        &format!("{mark}  "),
                                         0.0,
                                         egui::TextFormat::simple(
-                                            font,
-                                            if sel { Color32::WHITE } else { *c },
+                                            font.clone(),
+                                            if sel { Color32::WHITE } else { colour },
                                         ),
                                     );
                                 }
+                                job.append(st.label(), 0.0, egui::TextFormat::simple(font, base));
                                 let b = egui::Button::new(job)
                                     .fill(if sel { p.accent } else { Color32::TRANSPARENT })
                                     .stroke(Stroke::NONE)
@@ -2509,17 +2541,14 @@ impl App {
                                     Some((_, _, t)) => format!("{}\n{}", st.hint(), t),
                                     None => st.hint().to_string(),
                                 };
-                                let r = ui.add(b).on_hover_text(tip);
-                                if r.clicked() {
+                                if ui.add(b).on_hover_text(tip).clicked() {
                                     let first_visible = st
                                         .tabs()
                                         .iter()
                                         .copied()
                                         .find(|t| t.visible(&self.project));
-                                    let i = stages::Stage::ALL.iter().position(|s| *s == st);
-                                    let last = i
-                                        .and_then(|i| self.stage_last[i])
-                                        .filter(|t| t.visible(&self.project));
+                                    let last =
+                                        self.stage_last[n].filter(|t| t.visible(&self.project));
                                     out = last.or(first_visible);
                                 }
                             }
@@ -2682,82 +2711,100 @@ impl App {
         }
     }
 
-    /// One line at the bottom: what has just happened and the next step, with a button.
+    /// The step's instruction and its one Next button, grey until the step is done.
     fn next_bar(&mut self, ctx: &egui::Context, now: f64) {
         use stages::Stage;
         if !prefs::get().next_bar || self.start.open {
             return;
         }
         let here = Stage::of(self.tab);
+        let pending = draft_ui::pending(&self.project);
         let feasible = self.results.first().map(|(_, s)| s.design.is_some());
-        let stale = self.mdo.freshness(&self.project_now()) == Some(false);
-        // (message, button label, target tab, run the optimizer too)
-        let (msg, label, target, run): (String, &str, Tab, bool) = match here {
+        let done = self.step_done(here);
+        let mut run_offer = false;
+        // (instruction, button label, target tab, button enabled)
+        let (msg, label, target, enabled): (&str, &str, Tab, bool) = match here {
             Stage::Learn => return,
-            Stage::Define => (
-                "Requirements and inputs set? The next step is to see the constraint diagram and the sized aircraft.".into(),
+            Stage::Requirements => (
+                if self.invalid.is_some() {
+                    "Step 1 of 6. An input is impossible. Correct the one named above."
+                } else if pending {
+                    "Step 1 of 6. Enter your payload and range, then check the typical values."
+                } else {
+                    "Step 1 of 6. Check the mission and the performance your aircraft must meet."
+                },
                 "Next: Size",
-                Tab::Overview,
-                false,
-            ),
-            Stage::Size if draft_ui::pending(&self.project) => (
-                "Set the required inputs (payload mass and design range) to size the aircraft.".into(),
-                "Open the Editor",
-                Tab::Editor,
-                false,
+                Tab::Diagram,
+                done,
             ),
             Stage::Size if self.invalid.is_some() => (
-                "An input is impossible, so the design is not sized. Correct the input named above.".into(),
+                "Step 2 of 6. An input is impossible, so the design is not sized. Correct the input named above.",
                 "Open the Editor",
                 Tab::Editor,
-                false,
-            ),
-            Stage::Size if feasible == Some(false) => (
-                "No design point satisfies every requirement. Relax the requirement that binds, or change an input.".into(),
-                "Open Requirements",
-                Tab::Requirements,
-                false,
-            ),
-            Stage::Size => (
-                "Sized. The optimizer can look for a better point under the same constraints (optional).".into(),
-                "Next: Optimize",
-                Tab::Optimizer,
-                false,
-            ),
-            Stage::Optimize if stale => (
-                "You changed the project after the last optimizer run, so its result is out of date.".into(),
-                "Run the optimizer again",
-                Tab::Optimizer,
                 true,
             ),
-            Stage::Optimize => (
-                "Happy with the sizing? Next, lay the aircraft out and check its outer shape.".into(),
-                "Next: Configure",
-                Tab::Layout,
-                false,
+            Stage::Size if pending => (
+                "Step 2 of 6. Enter your payload and range first, so the aircraft can be sized.",
+                "Go to Requirements",
+                Tab::Brief,
+                true,
             ),
-            Stage::Configure => (
-                "Layout follows the sizing automatically. Next, run the detailed analyses.".into(),
-                "Next: Analyze",
-                Tab::Performance,
-                false,
+            Stage::Size if feasible == Some(false) => (
+                "Step 2 of 6. No design point meets every requirement. Relax the one that binds.",
+                "Go to Requirements",
+                Tab::Brief,
+                true,
             ),
-            Stage::Analyze => (
-                "Analyses read the sized design. When you are done, build the report.".into(),
-                "Next: Deliver",
+            Stage::Size => (
+                "Step 2 of 6. This is the aircraft your requirements size. The diagram shows which ones drive it.",
+                "Next: Configuration",
+                Tab::Compare,
+                done,
+            ),
+            Stage::Configuration => (
+                "Step 3 of 6. Compare the arrangements, then use one or keep the one you have.",
+                "Keep this and continue",
+                Tab::Optimizer,
+                !pending,
+            ),
+            Stage::Optimize => {
+                run_offer = !done && !pending;
+                (
+                    if done {
+                        "Step 4 of 6. The optimized result matches your current design."
+                    } else {
+                        "Step 4 of 6. Run the optimizer to find the best point under your requirements."
+                    },
+                    "Next: Shape",
+                    Tab::Layout,
+                    done,
+                )
+            }
+            Stage::Shape => (
+                "Step 5 of 6. Check that the three views match what you chose.",
+                "Next: Report",
+                Tab::Report,
+                !pending,
+            ),
+            Stage::Report if done => (
+                "Step 6 of 6. Your report is saved. That is all six steps.",
+                "See saved versions",
+                Tab::Versions,
+                true,
+            ),
+            Stage::Report => (
+                "Step 6 of 6. Choose a format and save your report.",
+                "",
                 Tab::Report,
                 false,
             ),
-            Stage::Deliver => (
-                "Reports and saved versions live here. Every edit you make is recorded in the history.".into(),
-                "Open Versions",
-                Tab::Versions,
-                false,
+            Stage::Analyze => (
+                "Detailed studies of the sized design. They are optional.",
+                "Go to Report",
+                Tab::Report,
+                true,
             ),
         };
-        if target == self.tab && !run {
-            return;
-        }
         let p = theme::pal(ctx);
         let frame = egui::Frame::NONE
             .fill(p.card)
@@ -2769,6 +2816,7 @@ impl App {
             })
             .stroke(Stroke::new(1.0_f32, p.border));
         let mut go = false;
+        let mut run = false;
         egui::TopBottomPanel::bottom("next-step")
             .exact_height(touch::target_h(34.0))
             .show_separator_line(false)
@@ -2777,19 +2825,33 @@ impl App {
                 // Button first (right-aligned), then the message in what is left, so a long message
                 // is cut short instead of pushing the button off the window.
                 ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                    if controls::button(ui, label, controls::Kind::Primary).clicked() {
-                        go = true;
+                    if !label.is_empty() {
+                        ui.add_enabled_ui(enabled, |ui| {
+                            if controls::button(ui, label, controls::Kind::Primary).clicked() {
+                                go = true;
+                            }
+                        });
+                    }
+                    if run_offer
+                        && controls::button(ui, "Run the optimizer", controls::Kind::Secondary)
+                            .clicked()
+                    {
+                        run = true;
                     }
                     ui.with_layout(egui::Layout::left_to_right(Align::Center), |ui| {
-                        ui.add(egui::Label::new(RichText::new(&msg).color(p.dim)).truncate());
+                        ui.add(egui::Label::new(RichText::new(msg).color(p.dim)).truncate());
                     });
                 });
             });
         if go {
-            self.goto(target, now);
-            if run {
-                self.mdo.request_run();
+            if matches!(here, Stage::Configuration | Stage::Shape) {
+                self.confirmed[here.index()] = true;
             }
+            self.goto(target, now);
+        }
+        if run {
+            self.goto(Tab::Optimizer, now);
+            self.mdo.request_run();
         }
     }
 
@@ -3456,7 +3518,7 @@ impl eframe::App for App {
                 ui.add_space(8.0);
             }
             if self.results.is_empty()
-                && !matches!(self.tab, Tab::Overview | Tab::Learn | Tab::Validation) {
+                && !matches!(self.tab, Tab::Overview | Tab::Brief | Tab::Learn | Tab::Validation) {
                 let w = ui.available_width();
                 theme::skeleton(ui, vec2(w, 40.0));
                 theme::skeleton(ui, vec2(w, (ui.available_height() - 20.0).max(80.0)));
@@ -3469,7 +3531,7 @@ impl eframe::App for App {
             // A new project without its required inputs shows a checklist instead of results.
             if draft_ui::pending(&self.project) && self.tab.needs_sizing() {
                 if draft_ui::show(ui, &self.project) {
-                    jump = Some(Tab::Editor);
+                    jump = Some(Tab::Brief);
                 }
                 return;
             }
@@ -3514,6 +3576,15 @@ impl eframe::App for App {
                             &self.path_text,
                             acd_versions::AutoReason::ImportRequirements,
                         );
+                    }
+                }
+                Tab::Brief => {
+                    let out = tab_brief::show(ui, &mut self.project, self.units, self.policy.read_only);
+                    if out.changed {
+                        self.needs_solve = true;
+                    }
+                    if out.open_editor {
+                        jump = Some(Tab::Editor);
                     }
                 }
                 Tab::Validation => tab_validation::show(&mut self.validation, ui),
@@ -3620,6 +3691,7 @@ impl eframe::App for App {
             );
             self.project = *a.project;
             self.needs_solve = true;
+            self.confirmed[stages::Stage::Configuration.index()] = true;
             self.say(format!(
                 "Now using {}. The previous design is in Versions. {}",
                 a.label,
@@ -3831,7 +3903,7 @@ impl eframe::App for App {
                             done.class.label()
                         ),
                     );
-                    self.tab = Tab::Overview;
+                    self.tab = Tab::Brief;
                 }
                 Err(e) => self.fail(format!("Could not create project: {e}")),
             }
@@ -3914,6 +3986,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "versions" => StartArg::Tab(Tab::Versions),
         "validation" => StartArg::Tab(Tab::Validation),
         "compare" => StartArg::Tab(Tab::Compare),
+        "mission" => StartArg::Tab(Tab::Brief),
         "uncertainty" => StartArg::Tab(Tab::Uncertainty),
         "surrogate" | "surrogates" => StartArg::Tab(Tab::Surrogate),
         "mdo" => StartArg::Tab(Tab::Optimizer),
