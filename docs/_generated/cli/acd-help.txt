@@ -22,6 +22,7 @@ Commands:
   example       Print the bundled example project to stdout
   learn         List the worked textbook examples; with an id, write its project file and print our result against the book's
   benchmark     Redesign real aircraft from their public requirements and compare with the published figures; exits non-zero outside tolerance
+  validate      Compare AVIDES with the published values of the validation dossier; exits non-zero on an undocumented miss
   update        Check GitHub Releases for a newer version; with --install, download, verify and install it
   classes       List the aircraft-class requirement presets
   new           Create a project file from an aircraft-class preset (see `acd classes`)

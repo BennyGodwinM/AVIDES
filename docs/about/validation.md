@@ -45,6 +45,19 @@ Property tests cover unit conversion; the project parser is fuzzed with random a
 an error rather than panic; every example runs through the CLI to every report format (`acd-cli` e2e tests);
 `acd-bench` guards the solve time.
 
+## Validation dossier
+
+`acd validate` compares AVIDES with every published value in the dossier and prints each error, then the mean
+error, RMSPE and worst case per class. `acd validate --json` writes the same as JSON, with the source, page or table,
+tolerance, where the tolerance comes from and whether the published value was verified against that source.
+`--out FILE` writes to a file. The command exits non-zero when a case misses its tolerance without being a documented
+miss, or when a documented miss starts to pass; `cargo test` applies the same gate in CI.
+
+The textbook and aircraft-data values are in `crates/acd-validation/dossier/cases.toml`. The
+[benchmarks](benchmarks.md) are added from the benchmark suite, so each published number is written once.
+Per-class statistics use verified values only, and a class without any reads "not validated". The dossier does not
+yet re-evaluate every textbook test; the test files it lists as CI-only are checked by `cargo test` alone.
+
 ## Method registry and range warnings
 
 `acd_core::method_registry` lists each correlation with its citation, applicable range, what the code does outside
@@ -74,7 +87,7 @@ mission, each with a suggested relaxation (`acd_core::infeasible`).
 `crates/acd-validation/tests/real_aircraft.rs` compares the statistical empty-weight models with the published
 weight data in Roskam, *Airplane Design Part I*, Chapter 2 (Tables 2.4, 2.9, 2.10 and 2.11; transports use typical
 airline operating weight empty). The test pins a band for each residual so a code change that moves a prediction is
-caught.
+caught. The figures and bands are the `weight_*` cases of the dossier.
 
 Independence: Roskam's regression (Table 2.15) was fitted to these same tables, so its residuals show how well
 the regression follows its own data. Raymer's Table 3.1 comes from a different data set, so the Raymer column is

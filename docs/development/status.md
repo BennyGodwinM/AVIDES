@@ -28,6 +28,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 
 | Feature | Status |
 |---|---|
+| Configuration pros and cons with book sections, and side-by-side sizing (`acd config`) | {bdg-info}`partial` command line only; many layout factors are placeholders |
 | Mattingly / Nicolai master equation | {bdg-success}`available` |
 | Torenbeek (Eq. 9.19, 9.25, 9.26) and Loftin / Scholz takeoff and landing, with overlays on one diagram | {bdg-success}`available` jets only |
 | Raymer, Nicolai and Roskam Part I constraint sets as overlays | {bdg-success}`available` |
