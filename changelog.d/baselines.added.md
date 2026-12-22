@@ -1,0 +1,1 @@
+Baselines for review gates: a locked, hash-checked snapshot (`Save baseline`, `acd snapshot baseline`), a history view of takeoff mass, empty mass, range and cost against new `[targets]`, and a difference report between two baselines on the Reports tab and from `acd snapshot report`.

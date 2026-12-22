@@ -41,6 +41,12 @@ pub struct DesignSummary {
     pub wing_area: f64,
     /// Sea-level static thrust (N) or power (W).
     pub installed: f64,
+    /// Cruise range of the primary mission, m.
+    #[serde(default)]
+    pub range: Option<f64>,
+    /// Cost per aircraft, USD (Raymer DAPCA IV).
+    #[serde(default)]
+    pub unit_cost: Option<f64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -84,9 +90,37 @@ impl ResultSummary {
             "loading" => d.loading,
             "wing_area" => d.wing_area,
             "installed" => d.installed,
+            "range" => d.range?,
+            "unit_cost" => d.unit_cost?,
             _ => return None,
         })
     }
+}
+
+fn cruise_range(p: &Project) -> Option<f64> {
+    let r: f64 = p
+        .mission
+        .iter()
+        .filter_map(|s| match s {
+            acd_core::mission::Segment::Cruise { range, .. } => Some(range.0),
+            _ => None,
+        })
+        .sum();
+    (r > 0.0).then_some(r)
+}
+
+/// The same cost estimate as the trade study (`pareto.rs`).
+fn unit_cost(p: &Project, empty: f64, installed: f64) -> Option<f64> {
+    let inputs = p.cost_inputs().ok()?;
+    let c = acd_core::cost::estimate(
+        &inputs,
+        empty,
+        acd_core::cost::max_speed_kmh(&p.constraints),
+        acd_core::cost::max_mach(&p.constraints),
+        installed,
+        p.propulsion.is_propeller(),
+    );
+    Some(c.per_aircraft).filter(|x| x.is_finite() && *x > 0.0)
 }
 
 /// Solve `p` and record the result. A reduced surface grid keeps this fast; the design point
@@ -132,6 +166,8 @@ pub fn summarize(p: &Project) -> ResultSummary {
             loading: d.loading,
             wing_area: d.wing_area,
             installed: d.installed,
+            range: cruise_range(p),
+            unit_cost: unit_cost(p, sz.empty, d.installed),
         }
     });
     let components = s

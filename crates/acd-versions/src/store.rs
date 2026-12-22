@@ -5,6 +5,7 @@
 //! older snapshot moves HEAD back, so the next save branches. Nothing in the project file itself
 //! changes, and deleting the folder removes all history.
 
+use crate::baseline::Baseline;
 use crate::summary::{summarize, ResultSummary};
 use crate::time::now_unix;
 use crate::vfs;
@@ -28,6 +29,10 @@ pub enum StoreError {
     NameTaken(String),
     #[error("snapshot names must be non-empty and must not contain '@'")]
     BadName,
+    #[error("'{0}' is a baseline and cannot be changed or deleted; save a new baseline instead")]
+    Locked(String),
+    #[error("a baseline needs a name")]
+    Unnamed,
 }
 
 type Result<T> = std::result::Result<T, StoreError>;
@@ -81,6 +86,9 @@ pub struct Snapshot {
     pub toml: String,
     /// Result at the time of the snapshot, so comparing needs no re-solve.
     pub summary: Option<ResultSummary>,
+    /// Set for a locked baseline.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub baseline: Option<Baseline>,
 }
 
 impl Snapshot {
@@ -155,6 +163,7 @@ impl Store {
                 parent: s.parent,
                 auto: s.auto,
                 toml: s.toml,
+                baseline: s.baseline.and_then(|b| toml::Value::try_from(b).ok()),
             })
             .collect()
     }
@@ -185,6 +194,7 @@ impl Store {
                 auto: e.auto.clone(),
                 toml: e.toml.clone(),
                 summary: e.summary.clone().and_then(|v| v.try_into().ok()),
+                baseline: e.baseline.clone().and_then(|v| v.try_into().ok()),
             };
             if self.write(&snap).is_ok() {
                 added += 1;
@@ -226,7 +236,16 @@ impl Store {
         vfs::rename(&tmp, path).map_err(|e| io("cannot write", path, e))
     }
 
-    fn write(&self, s: &Snapshot) -> Result<()> {
+    /// Refuses to touch a baseline.
+    fn unlocked(&self, spec: &str) -> Result<Snapshot> {
+        let s = self.get(spec)?;
+        if s.baseline.is_some() {
+            return Err(StoreError::Locked(s.name));
+        }
+        Ok(s)
+    }
+
+    pub(crate) fn write(&self, s: &Snapshot) -> Result<()> {
         let text = serde_json::to_string_pretty(s).map_err(|e| StoreError::Io(e.to_string()))?;
         self.write_atomic(&self.file(&s.id), &text)
     }
@@ -373,6 +392,7 @@ impl Store {
             auto: auto.map(|r| r.label().to_string()),
             toml: toml.into(),
             summary: Some(summarize(&project)),
+            baseline: None,
         };
         self.write(&snap)?;
         self.set_head(&snap.id)?;
@@ -416,7 +436,7 @@ impl Store {
     }
 
     pub fn rename(&self, spec: &str, new_name: &str) -> Result<Snapshot> {
-        let mut s = self.get(spec)?;
+        let mut s = self.unlocked(spec)?;
         self.check_name(&self.list()?, new_name, Some(&s.id))?;
         s.name = new_name.trim().into();
         self.write(&s)?;
@@ -424,7 +444,7 @@ impl Store {
     }
 
     pub fn set_note(&self, spec: &str, note: &str) -> Result<Snapshot> {
-        let mut s = self.get(spec)?;
+        let mut s = self.unlocked(spec)?;
         s.note = note.into();
         self.write(&s)?;
         Ok(s)
@@ -459,7 +479,7 @@ impl Store {
 
     /// Delete a snapshot; its children are attached to its parent so lineage stays connected.
     pub fn delete(&self, spec: &str) -> Result<Snapshot> {
-        let s = self.get(spec)?;
+        let s = self.unlocked(spec)?;
         for mut c in self
             .list()?
             .into_iter()
@@ -509,7 +529,7 @@ impl Store {
 
     /// Re-solve a snapshot and store the fresh summary (after an engine change, say).
     pub fn resummarize(&self, spec: &str) -> Result<Snapshot> {
-        let mut s = self.get(spec)?;
+        let mut s = self.unlocked(spec)?;
         s.summary = Some(summarize(&s.project()?));
         self.write(&s)?;
         Ok(s)
