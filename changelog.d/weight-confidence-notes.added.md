@@ -1,0 +1,1 @@
+The solve now says when a takeoff weight is not to be trusted: a "Weight confidence" note when payload is under 15 percent of takeoff mass, giving how much one point of empty-weight fraction moves the answer, and for a fitted weight model the takeoff mass at one rms of the data's scatter either way.

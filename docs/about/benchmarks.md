@@ -148,6 +148,8 @@ Comparison:
 | Thrust | 52600 lbf | 61654 lbf | +17.2% | 25% | pass | 2 x CFM56-7B26 at 26300 lbf (Wikipedia, Boeing 737 Next Generation, line without a citation; fetched 2026-12-14 stored copy). Ratings of 24000 lbf (Jenkinson Data A Table 2, 7B24, 107.0 kN) to 27300 lbf are offered, so this figure is one point in a range | web |
 | Fuel | 46062 lb | 43662 lb | -5.2% | 20% | pass | Boeing 737NG airport planning document REV C, section 2.1.3 p. 2-4, usable fuel 6,875 US gal = 46,062 lb (fetched 2026-12-17) | web |
 
+Weight confidence: the 61 aircraft behind this empty-weight fit scatter 7.4 percent (rms) about it. At that much lighter or heavier than the fit, takeoff mass is 142010 lb (-14 percent) to 197661 lb (+19 percent).
+
 ### General Dynamics F-16A (fighter, clean)
 
 Project file: `crates/acd-validation/benchmarks/f16.toml`. Raymer Table 3.1 jet-fighter empty weight (a different data set than the Roskam table the weights come from).
@@ -200,6 +202,8 @@ Comparison:
 | Wing area | 4598 ft2 | 3200 ft2 | -30.4% | 15% | FAIL | derived, not printed: span 200 ft (Table CS3.1) squared over aspect ratio 8.7 (text of Case Study 3, p. 608) | book |
 | Thrust | 154000 lbf | 209674 lbf | +36.2% | 25% | FAIL | same, 2 engines at 77,000 lb SLS each (PW 4077, RR 877, GE 90-77B) | book |
 | Fuel | 201500 lb | 204636 lb | +1.6% | 20% | pass | Nicolai Vol. 2 Table CS3.3, max fuel weight, 777-200, p. 611 (tank capacity; the OCR-like digits '201 ,500' are read as 201,500) | book |
+
+Weight confidence: low. Payload is only 11 percent of takeoff mass, so one point more empty-weight fraction raises takeoff mass by about 8 percent.
 
 ### Boeing 777-200, Raymer empty weight
 
@@ -255,6 +259,10 @@ Comparison:
 | Thrust | 154000 lbf | 183412 lbf | +19.1% | 25% | pass | same, 2 engines at 77,000 lb SLS each (PW 4077, RR 877, GE 90-77B) | book |
 | Fuel | 201500 lb | 179005 lb | -11.2% | 20% | pass | Nicolai Vol. 2 Table CS3.3, max fuel weight, 777-200, p. 611 (tank capacity; the OCR-like digits '201 ,500' are read as 201,500) | book |
 
+Weight confidence: low. Payload is only 13 percent of takeoff mass, so one point more empty-weight fraction raises takeoff mass by about 6 percent.
+
+Weight confidence: the 61 aircraft behind this empty-weight fit scatter 7.4 percent (rms) about it. At that much lighter or heavier than the fit, takeoff mass is 391118 lb (-18 percent) to 599725 lb (+26 percent).
+
 ### Fairchild Republic T-46A (jet trainer)
 
 Project file: `crates/acd-validation/benchmarks/t46a.toml`. Simple weight closure (class_trainer defaults). The Raymer Table 3.1 jet-trainer empty weight was tried first and finds no takeoff weight with a payload left at the 1160 nmi ferry range, so the benchmark uses the class closure. The requirements are the USAF Next Generation Trainer RFP column of Table CS8.1. The book gives no wing area or thrust for the T-46A, so only weights and fuel are compared. Payload is derived from the published weights (MTOW less empty weight less fuel), as in the Cessna 172S case.
@@ -283,6 +291,8 @@ Comparison:
 | Wing area | not compared | | | | | not printed in the project library for the T-46A | |
 | Thrust | not compared | | | | | the F109-GA-100 rating is not printed in the project library (Case Study 8 gives only its 0.41 sea-level TSFC) | |
 
+Weight confidence: low. Payload is only 11 percent of takeoff mass, so one point more empty-weight fraction raises takeoff mass by about 10 percent.
+
 ### General Atomics MQ-9A Reaper (MALE UAS, turboprop)
 
 Project file: `crates/acd-validation/benchmarks/mq9.toml`. Simple weight closure (class_uas_male defaults). Since the 0.866 loiter correction the weights miss as well (see the notes below the results). Root cause of the power miss: the ceiling is the active constraint, and it sets both wing loading and power, because no published stall or field requirement binds (the 5000 ft runway needs only a third of the power). The published ceiling is ambiguous (50000 ft on the General Atomics page, 45000 ft on its Block 5 datasheet, none on the Air Force sheet), and the sized aircraft swings with it: see the sensitivity table below the results. The model is not at fault: the required power follows from L/D, propeller efficiency and the turboprop lapse at that altitude; the benchmark input is under-determined. The 50000 ft figure (the page the endurance and speed come from) is used, at 0.65 W0, the end-of-mission weight of the sized mission. Runway is 5000 ft (Wikipedia, citing the Air Force). Payload is derived from the Air Force fact sheet weights (MTOW less empty weight less fuel), as in the Cessna 172S case, so weights are partly constrained by it. The fact sheets print no wing area, so only weights, power and fuel are compared.
@@ -307,6 +317,8 @@ Comparison:
 | Power | 900 hp | 2402 hp | +166.9% | 25% | FAIL | same, Honeywell TPE331-10GD, 900 shaft horsepower maximum | web |
 | Fuel | 4000 lb | 4790 lb | +19.8% | 20% | pass | same, fuel capacity 4,000 lb (602 gal) | web |
 | Wing area | not compared | | | | | not printed on the Air Force or manufacturer fact sheets | |
+
+Weight confidence: low. Payload is only 13 percent of takeoff mass, so one point more empty-weight fraction raises takeoff mass by about 8 percent.
 
 ### Pilatus PC-12 PRO (pressurized turboprop single)
 
@@ -334,6 +346,8 @@ Comparison:
 | Wing area | 278 ft2 | 250 ft2 | -10.0% | 15% | pass | same, pp. 4-5 | web |
 | Power | 1200 hp | 1381 hp | +15.1% | 25% | pass | same, PT6A-67P flat-rated 1200 shp (thermodynamic rating 1845 shp) | web |
 | Fuel | 2704 lb | 2998 lb | +10.9% | 20% | pass | same, usable fuel 402 US gal | web |
+
+Weight confidence: low. Payload is only 9 percent of takeoff mass, so one point more empty-weight fraction raises takeoff mass by about 17 percent.
 
 ## Reading the results
 

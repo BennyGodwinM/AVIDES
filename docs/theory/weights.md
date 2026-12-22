@@ -42,6 +42,15 @@ The scatter is the spread of real aircraft about the line, so treat it as the le
 sized weight outside the sample range adds a "Range warning" note. The database figure is the published empty
 weight, which is not always the operating empty weight. There is no row for MALE UAS: the database holds too few.
 
+## Weight confidence
+
+The closure is $W_0 = W_{payload} / (1 - f_{fuel} - f_{empty})$. When payload is under 15 percent of takeoff mass, a
+small error in the empty fraction becomes a large error in $W_0$, and the solve adds a "Weight confidence: low" note
+saying how much one more point of empty fraction would add. For a `fitted` row it also gives $W_0$ with the
+empty fraction one rms of the sample's scatter lower and higher, at the same wing and thrust loading. These notes show
+on the Overview, in the reports and under each [benchmark](../about/benchmarks.md). They are not a statistical
+confidence interval: they cover the empty-weight fit only, not drag, fuel or mission assumptions.
+
 ## Tying the regression to the design point
 
 A statistical regression depends only on $W_0$, not on wing loading or thrust loading, so by itself it
