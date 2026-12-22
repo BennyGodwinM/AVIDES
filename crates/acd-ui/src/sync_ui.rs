@@ -127,6 +127,16 @@ pub fn load_settings() -> Settings {
         .unwrap_or_else(Settings::first_run)
 }
 
+/// The sync server this device would contact (shown on Settings > Network).
+pub fn server_url() -> String {
+    let s = load_settings().server.trim().to_string();
+    if s.is_empty() {
+        DEFAULT_SERVER_URL.into()
+    } else {
+        s
+    }
+}
+
 pub fn save_settings(s: &Settings) {
     let Some(f) = settings_file() else { return };
     if let Some(d) = f.parent() {

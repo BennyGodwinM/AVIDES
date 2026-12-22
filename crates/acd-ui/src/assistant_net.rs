@@ -121,6 +121,9 @@ mod web {
         ctx: &eframe::egui::Context,
         cancel: &AtomicBool,
     ) -> Result<Turn, ApiError> {
+        if acd_core::net::offline() {
+            return Err(ApiError::Network(acd_core::net::OFFLINE_MESSAGE.into()));
+        }
         if key.trim().is_empty() {
             return Err(ApiError::NoKey);
         }

@@ -41,6 +41,7 @@ pub mod methods;
 pub mod mission;
 pub mod modules;
 pub mod multimission;
+pub mod net;
 pub mod pareto;
 pub mod performance;
 pub mod powertrain;

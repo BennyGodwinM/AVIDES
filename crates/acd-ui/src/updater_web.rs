@@ -128,7 +128,7 @@ impl Updater {
             *self.slot.borrow_mut() = Some(r);
         }
         if BUILD != "dev" || self.fake {
-            if now >= self.next && !self.fake && !self.off {
+            if now >= self.next && !self.fake && !self.off && !acd_core::net::offline() {
                 self.next = now + self.poll;
                 fetch_remote(self.slot.clone());
             }

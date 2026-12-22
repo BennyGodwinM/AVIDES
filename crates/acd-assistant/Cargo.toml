@@ -10,6 +10,7 @@ license.workspace = true
 http = ["dep:ureq"]
 
 [dependencies]
+acd-core = { path = "../acd-core" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
