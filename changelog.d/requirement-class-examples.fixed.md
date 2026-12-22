@@ -1,1 +1,0 @@
-- Requirement sets now selects the aircraft class of a project file that has no new-project draft, such as the bundled examples.

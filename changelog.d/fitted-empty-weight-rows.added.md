@@ -1,1 +1,0 @@
-A new weight model, `fitted`, uses empty-weight fits to the cited aircraft database for jet airliners, jet trainers and single-engine turboprops, with sample size and scatter. On the 737-800 benchmark the empty weight is 2 percent low (24 percent with Raymer Table 3.1); on the 777-200 it is 23 percent low (39 percent).

@@ -1,3 +1,0 @@
-- The constraint diagram shows power loading in hp/lbf on US-unit projects, and names the stall and landing limit lines in its legend.
-- The Requirements tab selects the project's aircraft class instead of always showing "Fighter / attack".
-- The quick tour waits for the new-project wizard to close, and the "Your first design" tutorial no longer says the optimizer needs Python or that PDF needs the command line.

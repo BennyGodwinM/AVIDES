@@ -1,3 +1,0 @@
-- New main tutorial, **Design a four-seat light aircraft**: from a blank project through the six steps to a saved report, on a card beside the screen that ticks each step from what you did.
-- Two short follow-ons: choosing a configuration and sizing a VTOL. The compliance, design-assistant and method-comparison tutorials are now topics in the in-app guide.
-- The Quick tour no longer starts on first launch; it is still on the start screen and in the Guide.

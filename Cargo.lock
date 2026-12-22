@@ -110,7 +110,7 @@ dependencies = [
 
 [[package]]
 name = "acd"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-airfoil",
  "acd-core",
@@ -135,7 +135,7 @@ dependencies = [
 
 [[package]]
 name = "acd-airfoil"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-opt",
  "thiserror 1.0.69",
@@ -143,7 +143,7 @@ dependencies = [
 
 [[package]]
 name = "acd-assistant"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -153,11 +153,11 @@ dependencies = [
 
 [[package]]
 name = "acd-atmosphere"
-version = "1.2.0"
+version = "1.3.0"
 
 [[package]]
 name = "acd-bench"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-core",
  "criterion",
@@ -167,7 +167,7 @@ dependencies = [
 
 [[package]]
 name = "acd-core"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-atmosphere",
  "acd-requirements",
@@ -186,7 +186,7 @@ dependencies = [
 
 [[package]]
 name = "acd-crypto-wasm"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-sync",
  "serde_json",
@@ -195,7 +195,7 @@ dependencies = [
 
 [[package]]
 name = "acd-fleet"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-core",
  "serde",
@@ -204,7 +204,7 @@ dependencies = [
 
 [[package]]
 name = "acd-ios"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-ui",
  "wgpu",
@@ -212,7 +212,7 @@ dependencies = [
 
 [[package]]
 name = "acd-mdo"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-core",
  "acd-opt",
@@ -226,7 +226,7 @@ dependencies = [
 
 [[package]]
 name = "acd-oml"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-airfoil",
  "acd-core",
@@ -241,14 +241,14 @@ dependencies = [
 
 [[package]]
 name = "acd-opt"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "thiserror 1.0.69",
 ]
 
 [[package]]
 name = "acd-prop"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-core",
  "rayon",
@@ -260,7 +260,7 @@ dependencies = [
 
 [[package]]
 name = "acd-report"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-airfoil",
  "acd-core",
@@ -278,7 +278,7 @@ dependencies = [
 
 [[package]]
 name = "acd-requirements"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-core",
  "serde",
@@ -288,7 +288,7 @@ dependencies = [
 
 [[package]]
 name = "acd-rotor"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-atmosphere",
  "serde",
@@ -299,7 +299,7 @@ dependencies = [
 
 [[package]]
 name = "acd-structures"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-atmosphere",
  "serde",
@@ -310,7 +310,7 @@ dependencies = [
 
 [[package]]
 name = "acd-sync"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "argon2",
  "base64",
@@ -329,7 +329,7 @@ dependencies = [
 
 [[package]]
 name = "acd-sync-server"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-sync",
  "clap",
@@ -343,7 +343,7 @@ dependencies = [
 
 [[package]]
 name = "acd-tools"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-core",
  "acd-prop",
@@ -357,7 +357,7 @@ dependencies = [
 
 [[package]]
 name = "acd-trades"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-core",
  "rayon",
@@ -367,7 +367,7 @@ dependencies = [
 
 [[package]]
 name = "acd-ui"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-airfoil",
  "acd-assistant",
@@ -407,7 +407,7 @@ dependencies = [
 
 [[package]]
 name = "acd-uncertainty"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-core",
  "rayon",
@@ -419,7 +419,7 @@ dependencies = [
 
 [[package]]
 name = "acd-units"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "serde",
  "thiserror 1.0.69",
@@ -427,7 +427,7 @@ dependencies = [
 
 [[package]]
 name = "acd-update"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -437,7 +437,7 @@ dependencies = [
 
 [[package]]
 name = "acd-validation"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-core",
  "acd-vehicle",
@@ -449,7 +449,7 @@ dependencies = [
 
 [[package]]
 name = "acd-vehicle"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-atmosphere",
  "acd-structures",
@@ -463,7 +463,7 @@ dependencies = [
 
 [[package]]
 name = "acd-versions"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "acd-core",
  "proptest",
@@ -477,7 +477,7 @@ dependencies = [
 
 [[package]]
 name = "acd-vlm"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "thiserror 1.0.69",
 ]

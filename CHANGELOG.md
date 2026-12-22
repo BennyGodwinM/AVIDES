@@ -9,6 +9,52 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 
 ## [Unreleased]
 
+## [1.3.0] - Six-step workflow, configuration compare and many fixes - 2026-12-22
+
+The app now leads you through six steps, from requirements to a saved report, with a new tutorial and an Advanced switch for the specialist tools. You can compare configurations on your own requirements, save locked baselines and check the results against published data. This release also fixes many bugs, especially in US units and impossible inputs.
+
+### Added
+- Baselines for review gates: a locked, hash-checked snapshot (`Save baseline`, `acd snapshot baseline`), a history view of takeoff mass, empty mass, range and cost against new `[targets]`, and a difference report between two baselines on the Reports tab and from `acd snapshot report`.
+- A Compare tab (Configure stage) sizes every arrangement, wing position, tail, engine mount or lift system on the project's own requirements, with cited pros and cons and a button to switch.
+- `acd config`: cited pros and cons for every configuration choice (arrangement, wing position, tail, engine mount and count, lift system, rotorcraft type, variable sweep), what AVIDES models for each, and `acd config compare` to size several configurations on the same requirements.
+- A five minute video of the main tutorial, from blank project to saved report, on the guide's Video tutorials page and the Learn tab.
+- A new weight model, `fitted`, uses empty-weight fits to the cited aircraft database for jet airliners, jet trainers and single-engine turboprops, with sample size and scatter. On the 737-800 benchmark the empty weight is 2 percent low (24 percent with Raymer Table 3.1); on the 777-200 it is 23 percent low (39 percent).
+- `acd run --manifest` records a run and `acd replay` repeats it and reports any difference; schemas/manifest.schema.json describes the file.
+- A solve now adds a "Range warning" note, with the citation, when ground-effect h/b or a cruise Mach with the aero buildup falls outside the range of its method. The new method registry (`acd_core::method_registry`) lists each correlation's citation, range and tests.
+- Every exported report now carries a run ID, a run_info.json sidecar is written beside the files, and a project's new [marking] banner is printed on PDF, HTML, LaTeX, Excel and CSV outputs. The Editor's Project card has the three marking fields.
+- A new weight model, `torenbeek_transport`, builds a jet transport's empty weight up from its configuration (Torenbeek 2013, ch. 8) so it depends on wing loading and thrust. Across 54 airliners it is 8 percent (rms) off the published operating empty weight, and on the 737-800 and 777-200 benchmarks 3 and 2 percent low (the Raymer table gave 24 and 39 percent).
+- `acd validate` (and `--json`) compares AVIDES with the published values of the new validation dossier, with per-class error statistics, and fails on an undocumented miss.
+- The Learn stage has a Validation tab (desktop and web) showing the validation dossier: per-class errors and every case with its source.
+- The browser app's version check can now be switched off in Settings > Updates (the checkbox did nothing there before), and builds are checked for outside links and run with the internet blocked.
+- The solve now says when a takeoff weight is not to be trusted: a "Weight confidence" note when payload is under 15 percent of takeoff mass, giving how much one point of empty-weight fraction moves the answer, and for a fitted weight model the takeoff mass at one rms of the data's scatter either way.
+
+### Changed
+- An **Advanced** switch in the step bar, off by default: without it the app lists only what the six steps need. Every tool is still there with it on, and a project that already uses an advanced tool opens with it on.
+- New main tutorial, **Design a four-seat light aircraft**: from a blank project through the six steps to a saved report, on a card beside the screen that ticks each step from what you did.
+- Two short follow-ons: choosing a configuration and sizing a VTOL. The compliance, design-assistant and method-comparison tutorials are now topics in the in-app guide.
+- The Quick tour no longer starts on first launch; it is still on the start screen and in the Guide.
+- The stage rail is now six numbered steps (Requirements, Size, Configuration, Optimize, Shape, Report) followed by Analyze and Help. Each step ticks when done, and the bar at the bottom says what to do with one Next button that stays grey until then.
+- New **Mission** screen: payload, range, cruise, reserve and every performance requirement in one place. New projects open on it.
+- The Requirements library tab is now called **Requirement sets**.
+- External-tool templates, commands and extra arguments found in a project file now do nothing until you allow them on the Tools tab (command line: `ACD_TRUST_PROJECT_TOOLS=1`). A new docs page lists every network connection the app can make.
+
+### Fixed
+- A new project now draws the arrangement, wing position, tail and engine mount you pick. The class preset's builder geometry used to keep a conventional airframe on screen and in exports.
+- The stability section now says when its wing-plus-aft-tail method does not apply to the arrangement, instead of reporting the same tail areas and static margin without comment.
+- The assistant's loopback HTTP test now reads the whole request before replying, which removes an intermittent failure on Windows CI.
+- Shaded areas on the V-n diagram, uncertainty bands, fleet confidence bands and blade outline no longer spill outside their curves. The V-n diagram shaded speeds and load factors the aircraft cannot reach.
+- The constraint diagram shows power loading in hp/lbf on US-unit projects, and names the stall and landing limit lines in its legend.
+- The Requirements tab selects the project's aircraft class instead of always showing "Fighter / attack".
+- The quick tour waits for the new-project wizard to close, and the "Your first design" tutorial no longer says the optimizer needs Python or that PDF needs the command line.
+- Impossible constraint, mission, aero and stability inputs (negative distances or speeds, NaN or infinite values) are now refused with a message naming the field. Before, they were silently ignored, printed NaN in the stability results, or were reported as an infeasible design. The app now shows the message above the results instead of presenting them as sized.
+- Layout / OML: with a configuration builder geometry, the stage values and the report table now show the drawn airplane (static margin, neutral point, wing and fuselage sizes), matching the headline numbers. Leftover unit and label quirks are fixed: structures values and optimizer power loading follow US units, loiter and combat times are in minutes, and the diagram legend no longer shows "(PLACEHOLDER)".
+- "Load example structural loads values" now picks the load category from the aircraft class. A fighter or jet trainer got transport limits (+3.5 g) instead of fighter limits (+7.5 g).
+- Requirements > Mission: typing zero or a negative number (including 0 ft for a sea-level altitude) now re-solves or says what is impossible. Before, the value was stored but the old results stayed on screen. Saving and autosave no longer write a project with an impossible input, which could not be opened again.
+- Deliver > Reports now shows the result of writing reports (the files written, or the error) at the top of the screen, and the screen scrolls. Before, the message was drawn below the window edge.
+- Requirement sets now selects the aircraft class of a project file that has no new-project draft, such as the bundled examples.
+- Layout / OML and the configuration builder now show sizes, masses, volumes and speeds in US units on a US-units project. The landing gear table has its own row instead of covering the panels next to it.
+- Versions: after saving the first snapshot, the screen now compares it with the working copy instead of with itself. The change history also says "1 recorded change" instead of "1 recorded changes".
+
 ## [1.2.0] - Physics corrections, Ask Claude, accessibility and safer project files - 2026-12-21
 
 v1.2.0 corrects several physics results, so numbers will move: propeller aircraft now loiter at 0.866 of maximum L/D (more fuel, heavier designs for long loiters) and the drag buildup no longer gives an unrealistically low Oswald efficiency for swept wings. Results that use a CFD polar say that absolute CD0 from CFD is not validated. It also adds Ask Claude (an in-app assistant that uses your own API key), screen-reader support, a start screen with real cited aircraft, and a faster full report. Project files now carry a version and a run manifest, and a project file can no longer choose which external program runs.
@@ -778,7 +824,8 @@ First release: Windows only, free and open source (MIT).
 [0.6.2]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.0...v0.6.1
 [1.0.0]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.5...v1.0.0
-[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/BennyGodwinM/AVIDES/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/BennyGodwinM/AVIDES/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/BennyGodwinM/AVIDES/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/BennyGodwinM/AVIDES/compare/v1.0.0...v1.0.1

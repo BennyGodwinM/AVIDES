@@ -1,1 +1,0 @@
-- `acd config`: cited pros and cons for every configuration choice (arrangement, wing position, tail, engine mount and count, lift system, rotorcraft type, variable sweep), what AVIDES models for each, and `acd config compare` to size several configurations on the same requirements.

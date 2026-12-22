@@ -1,1 +1,0 @@
-- Deliver > Reports now shows the result of writing reports (the files written, or the error) at the top of the screen, and the screen scrolls. Before, the message was drawn below the window edge.
