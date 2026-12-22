@@ -299,6 +299,12 @@ impl Default for StabilityInputs {
 impl StabilityInputs {
     pub fn check(&self) -> Result<(), String> {
         let ok = self.aspect_ratio > 1.0
+            && self.aspect_ratio <= 100.0
+            && self.sweep_quarter_deg.abs() < 80.0
+            && self.tail_sweep_quarter_deg.abs() < 80.0
+            && self.dihedral_deg.abs() < 45.0
+            && (-1.0..=2.0).contains(&self.cg_mac)
+            && (-1.0..=2.0).contains(&self.wing_ac_mac)
             && self.taper > 0.0
             && self.taper <= 1.5
             && self.htail_aspect_ratio > 0.5
@@ -332,7 +338,7 @@ impl StabilityInputs {
         if ok {
             Ok(())
         } else {
-            Err("[stability] has a value out of range (aspect ratios, taper, efficiency, arm fraction, Mach, control surface ratios)".into())
+            Err("[stability] has a value out of range (aspect ratios, taper, sweep, dihedral, CG, efficiency, arm fraction, Mach, control surface ratios)".into())
         }
     }
 }
