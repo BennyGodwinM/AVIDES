@@ -176,11 +176,8 @@ impl Default for State {
         match env.as_deref() {
             Some("tour") => s.tour = Some(0),
             Some(key) => open(&mut s, key),
-            None => {
-                if !tour::is_dismissed() && std::env::var_os("ACD_UI_SELFTEST").is_none() {
-                    s.tour = Some(0);
-                }
-            }
+            // No tour on first launch: the start screen offers the main tutorial instead.
+            None => {}
         }
         s
     }

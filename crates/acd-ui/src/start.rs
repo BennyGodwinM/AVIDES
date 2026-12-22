@@ -544,7 +544,7 @@ fn right_column(ui: &mut egui::Ui, st: &mut State, action: &mut Option<Action>) 
             ui.add_space(3.0);
         }
         ui.add_space(4.0);
-        if controls::button(ui, "Replay the quick tour", Kind::Ghost).clicked() {
+        if controls::button(ui, "Quick tour", Kind::Ghost).clicked() {
             *action = Some(Action::Tour);
         }
     });
