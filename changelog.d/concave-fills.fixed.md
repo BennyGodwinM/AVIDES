@@ -1,0 +1,1 @@
+- Shaded areas on the V-n diagram, uncertainty bands, fleet confidence bands and blade outline no longer spill outside their curves. The V-n diagram shaded speeds and load factors the aircraft cannot reach.

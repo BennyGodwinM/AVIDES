@@ -16,7 +16,7 @@ use acd_core::subsystems::{Sizing, SubsystemsReport};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::Project;
 use eframe::egui::{self, Color32, RichText};
-use egui_plot::{HLine, Line, LineStyle, PlotPoint, PlotPoints, Polygon, Text, VLine};
+use egui_plot::{HLine, Line, LineStyle, PlotPoint, PlotPoints, Text, VLine};
 
 /// What the tab asks the app to change in the project.
 #[derive(Clone, Debug, PartialEq)]
@@ -95,7 +95,7 @@ pub fn compute(p: &Project, sol: Option<&Solution>) -> Computed {
 }
 
 /// A starter `[loads]` table sized to the design: design cruise speed from FAR 23.335(a),
-/// `VC >= 33 sqrt(W/S)` knots with `W/S` in lb/ft2, and the category from the propulsion type.
+/// `VC >= 33 sqrt(W/S)` knots with `W/S` in lb/ft2, and the category from [`starter_category`].
 pub fn starter_loads(p: &Project, sol: Option<&Solution>) -> LoadsSpec {
     let ws_pa = sol.and_then(|s| s.design.as_ref()).map_or(1800.0, |d| {
         d.sized.w0 * acd_core::atmosphere::G0 / d.wing_area
@@ -104,13 +104,25 @@ pub fn starter_loads(p: &Project, sol: Option<&Solution>) -> LoadsSpec {
     let vc_kt = 33.0 * ws_psf.max(1.0).sqrt();
     let vc = (vc_kt * 1852.0 / 3600.0 * 10.0).round() / 10.0;
     LoadsSpec {
-        category: if p.propulsion.is_propeller() {
-            LoadCategory::GaNormal
-        } else {
-            LoadCategory::Transport
-        },
+        category: starter_category(p),
         vc_eas_ms: Some(vc),
         ..LoadsSpec::default()
+    }
+}
+
+/// The load category from what the project says it is: the class of a new project, else the
+/// `[stability]` tail class. Failing both, from the propulsion type.
+fn starter_category(p: &Project) -> LoadCategory {
+    use acd_core::stability::TailClass;
+    let draft = p.draft.as_ref().map(|d| d.class.as_str());
+    let tail = p.stability.as_ref().map(|s| s.class);
+    match (draft, tail) {
+        (Some("fighter" | "trainer"), _) => LoadCategory::Fighter,
+        (Some("bomber"), _) => LoadCategory::TacticalBomber,
+        (Some("transport" | "patrol"), _) => LoadCategory::Transport,
+        (None, Some(TailClass::JetFighter | TailClass::JetTrainer)) => LoadCategory::Fighter,
+        _ if p.propulsion.is_propeller() => LoadCategory::GaNormal,
+        _ => LoadCategory::Transport,
     }
 }
 
@@ -339,8 +351,11 @@ fn vn_section(ui: &mut egui::Ui, c: &Ctx, comp: &Computed) {
                 ui.add_space(4.0);
                 ui.label(
                     RichText::new(format!(
-                        "W0 = {}, S = {:.1} m2. Positive limit set by {}, negative by {}. Gust alleviation Kg = {:.2} (mu = {:.1}); gust increment at VB / VC / VD = {:.2} / {:.2} / {:.2} g.",
-                        mass(c.units, comp.w0_kg), comp.wing_area_m2,
+                        "W0 = {}, S = {}. Positive limit set by {}, negative by {}. Gust alleviation Kg = {:.2} (mu = {:.1}); gust increment at VB / VC / VD = {:.2} / {:.2} / {:.2} g.",
+                        mass(c.units, comp.w0_kg), {
+                            let (a, u) = c.units.show(Dim::Area, comp.wing_area_m2);
+                            format!("{a:.1} {u}")
+                        },
                         v.positive_driver, v.negative_driver, v.kg, v.mass_ratio,
                         v.dn_gust[0], v.dn_gust[1], v.dn_gust[2]
                     ))
@@ -404,10 +419,12 @@ fn vn_plot(ui: &mut egui::Ui, c: &Ctx, v: &VnDiagram) {
             })
             .show(ui, |pu| {
                 crate::touch::plot_pan(pu);
-                pu.polygon(
-                    Polygon::new("Maneuver envelope", PlotPoints::from(pts(&v.maneuver)))
-                        .fill_color(p.accent.gamma_multiply(0.18))
-                        .stroke(egui::Stroke::new(2.0_f32, p.accent)),
+                theme::concave_polygon(
+                    pu,
+                    "Maneuver envelope",
+                    pts(&v.maneuver),
+                    p.accent.gamma_multiply(0.18),
+                    egui::Stroke::new(2.0_f32, p.accent),
                 );
                 pu.line(
                     Line::new("Gust +", PlotPoints::from(pts(&v.gust_up)))
@@ -930,5 +947,22 @@ mod aeroelastics_tests {
             Action::AddAeroelastics(Box::new(starter_aeroelastics())),
         );
         assert!(p.aeroelastics.is_some());
+    }
+
+    #[test]
+    fn starter_category_follows_the_aircraft_class() {
+        let cat = |text| starter_loads(&Project::from_toml(text).unwrap(), None).category;
+        assert_eq!(
+            cat(include_str!("../../../examples/fighter.toml")),
+            LoadCategory::Fighter
+        );
+        assert_eq!(
+            cat(include_str!("../../../examples/class_transport.toml")),
+            LoadCategory::Transport
+        );
+        assert_eq!(
+            cat(include_str!("../../../examples/class_light.toml")),
+            LoadCategory::GaNormal
+        );
     }
 }
