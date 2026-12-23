@@ -29,7 +29,7 @@ Vertical lift is sized differently from a conventional aircraft: there is no thr
 
 **Why:** The sizing iterates until the aircraft is heavy enough to carry its own battery for the mission, which is why the result says it took 51 iterations to close.
 
-**You should see:** Gross mass 1,025 kg, installed power 204 kW, rotor radius 0.94 m, wing area 6.7 m2, cruise L/D 11.2.
+**You should see:** Gross mass 1,025 kg, installed power 204 kW, rotor radius 0.94 m, wing area 6.7 m2, cruise L/D 11.2. A box above the results also warns that tip speed and solidity are outside the ranges the sizing has been compared with, which is expected for these assumed values.
 
 :::{figure} /_static/screenshots/tutorials/taxi-vtol.png
 :alt: Open the project and read the answer

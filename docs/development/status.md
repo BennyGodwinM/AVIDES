@@ -176,6 +176,12 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Settings > Network page, Work offline switch and the network inventory | {bdg-success}`available` see [Security](../about/security.md) |
 | Release parts list (SBOM), vendored sources and dependency gate; updater can require signed checksums | {bdg-success}`available` see [Downloads](../downloads.md) (no signing key is added yet) |
 | Tool run records and propeller measured-range warnings | {bdg-success}`available` see [External tools](../external-tools.md) |
+| Help works offline: the Windows and Mac downloads include this guide | {bdg-success}`available` see [App interface](../reference/ui.md) |
+| Vertical lift inputs saved in the project, requirement sets marked unverified, range warnings | {bdg-success}`available` see [Vertical lift](../theory/vertical-lift.md) |
+| Aircraft database licence per record, fit quality and out-of-range warning | {bdg-success}`available` see [Aircraft database](../workflow/aircraft-database.md) |
+| Stable component IDs in the configuration builder | {bdg-success}`available` see [Configuration builder](../workflow/configuration-builder.md) |
+| Export metadata and closed-solid check on Layout / OML exports | {bdg-success}`available` see [Layout and OML](../workflow/layout-and-oml.md) |
+| Programme, organisation and marking details at New project, with class value sources | {bdg-success}`available` see [Quickstart](../getting-started/quickstart.md) |
 | Browser version (WebAssembly app with the native optimizer, reports, DOE, sync and version snapshots) | {bdg-info}`partial` OpenMDAO and external tools need the desktop app; see [Use it in a browser](../getting-started/browser.md) |
 | Auto-update from GitHub Releases (`acd update`, UI check at startup, update dialog with size, time estimate and what's new) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |
