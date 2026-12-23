@@ -58,7 +58,7 @@ The textbook and aircraft-data values are in `crates/acd-validation/dossier/case
 Per-class statistics use verified values only, and a class without any reads "not validated". The dossier does not
 yet re-evaluate every textbook test; the test files it lists as CI-only are checked by `cargo test` alone.
 
-In the app, on the desktop and the web, the **Validation** tab of the Learn stage shows the same numbers: the
+In the app, on the desktop and the web, the **Validation** tab under **Help** shows the same numbers: the
 statistics by class (click a class to filter), every case with its source (a link where the source is a web page),
 and a **Misses only** switch.
 

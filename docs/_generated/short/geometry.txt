@@ -15,5 +15,5 @@ Lightweight fighter (example): OpenMDAO 3.46.0, SLSQP, status OPTIMAL
   top drivers    Climb: fraction e=-2.152; Start, taxi, takeoff: fraction e=-2.152; Descent, landing: fraction e=-2.085; masses.payload e=+1.000; propulsion.throttle_ratio e=-0.953
   vs start geom. objective 2.94% lower (better) than the start geometry at its best wing loading
   vs Rust        not comparable (the optimizer applies the geometry model or [mdo.check_constraints], which the Rust engine does not model)
-  time           205 ms
+  time           341 ms
 engine         OpenMDAO (Python)

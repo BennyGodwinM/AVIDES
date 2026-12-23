@@ -1,4 +1,4 @@
-Lightweight fighter (example): 53 non-dominated designs of 16209 candidates (52 ms)
+Lightweight fighter (example): 53 non-dominated designs of 16209 candidates (78 ms)
    #        W/S      T/W  takeoff weight [lb]  installed thrust/power [lbf]
    1       71.3    0.883        9759.5        8622.0
    3       71.1    0.880        9759.6        8592.3

@@ -11,5 +11,5 @@ Lightweight fighter (example): OpenMDAO 3.46.0, SLSQP, status OPTIMAL
   top drivers    Climb: fraction e=-2.279; Start, taxi, takeoff: fraction e=-2.279; Descent, landing: fraction e=-2.186; masses.payload e=+1.000; propulsion.throttle_ratio e=-0.959
   multistart     16/16 feasible, 1 distinct optima
   vs Rust        same optimum as the Rust engine (objective within 1e-6)
-  time           2198 ms
+  time           3447 ms
 engine         OpenMDAO (Python)

@@ -168,6 +168,14 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Four narrated explainer videos on the guide site | {bdg-success}`available` see [Videos](../tutorials/videos.md) |
 | Validation dossier and `acd validate` (published values, per-class error statistics) | {bdg-success}`available` see [Validation](../about/validation.md) |
 | Method registry and range warnings on solves outside a correlation's range | {bdg-success}`available` |
+| Six steps from requirements to report, the Mission screen, and the Advanced switch for specialist screens | {bdg-success}`available` see [App interface](../reference/ui.md) |
+| Compare tab and `acd config`: size every configuration choice on your requirements, with cited pros and cons | {bdg-success}`available` see [Compare configurations](../workflow/configuration-compare.md) |
+| Locked baselines, history against `[targets]` and difference report | {bdg-success}`available` see [Command line](../reference/cli.md) |
+| Run manifests, `acd replay`, and a run ID and project marking on every export | {bdg-success}`available` see [Outputs](../reference/outputs.md) |
+| Fitted empty-weight and Torenbeek jet-transport weight models, with a weight confidence note | {bdg-success}`available` see [Weights](../theory/weights.md) |
+| Settings > Network page, Work offline switch and the network inventory | {bdg-success}`available` see [Security](../about/security.md) |
+| Release parts list (SBOM), vendored sources and dependency gate; updater can require signed checksums | {bdg-success}`available` see [Downloads](../downloads.md) (no signing key is added yet) |
+| Tool run records and propeller measured-range warnings | {bdg-success}`available` see [External tools](../external-tools.md) |
 | Browser version (WebAssembly app with the native optimizer, reports, DOE, sync and version snapshots) | {bdg-info}`partial` OpenMDAO and external tools need the desktop app; see [Use it in a browser](../getting-started/browser.md) |
 | Auto-update from GitHub Releases (`acd update`, UI check at startup, update dialog with size, time estimate and what's new) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |

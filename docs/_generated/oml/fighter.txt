@@ -25,11 +25,11 @@ Fuselage
   Max height                               1.233  m
   Volume                                   8.621  m3
 Balance
-  Neutral point                            6.036  m
+  Neutral point                            5.935  m
   Forward CG                               5.722  m
   Aft CG                                   5.933  m
-  Static margin (aft CG)                   5.004  % MAC
-  Static margin (forward CG)              15.224  % MAC
+  Static margin (aft CG)                   0.102  % MAC
+  Static margin (forward CG)              10.323  % MAC
 Fuel
   Required volume                          0.975  m3
   Wing tank capacity                       0.296  m3
