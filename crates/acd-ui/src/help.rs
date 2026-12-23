@@ -11,7 +11,6 @@ mod tour;
 use content::{Topic, TOPICS};
 use eframe::egui::{self, Color32, RichText};
 
-const REPO_DOCS: &str = "https://github.com/BennyGodwinM/AVIDES/blob/main/docs/";
 const FADE: f32 = 0.12;
 
 /// Per-user config folder (shared with the tour marker and the Learn tab's progress file).
@@ -272,6 +271,10 @@ fn guide_ui(ui: &mut egui::Ui, state: &mut State) {
             state.tour = Some(0);
         }
     });
+    ui.horizontal_wrapped(|ui| {
+        crate::guide_link::link(ui, "Open the user guide", "index.html");
+        ui.weak(acd_core::NOTICE);
+    });
     ui.separator();
 
     // Fixed-size columns, not panels: a panel inside a resizable window re-measures its frame every
@@ -459,14 +462,7 @@ fn detail_ui(ui: &mut egui::Ui, t: &Topic) -> Option<String> {
     }
     if !t.doc.is_empty() {
         section(ui, "Docs");
-        let url = format!("{REPO_DOCS}{}", t.doc);
-        if ui
-            .link(format!("{} on GitHub", t.doc))
-            .on_hover_text(&url)
-            .clicked()
-        {
-            ui.ctx().open_url(egui::OpenUrl::new_tab(url));
-        }
+        crate::guide_link::link(ui, "Guide page", &crate::guide_link::page_of(t.doc));
     }
     goto
 }

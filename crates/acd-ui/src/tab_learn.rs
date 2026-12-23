@@ -361,7 +361,7 @@ fn video_card(ui: &mut egui::Ui) {
     theme::card_frame(ui.ctx()).show(ui, |ui| {
         ui.set_width(ui.available_width());
         theme::card_title(ui, "Video tutorials");
-        ui.label("Narrated walkthroughs in 4K. They open in your browser on the user guide site.");
+        ui.label("Narrated walkthroughs in 4K. They are not installed with the app: they open in your browser on the user guide site, which needs a connection.");
         for (title, blurb, anchor) in VIDEOS {
             ui.horizontal(|ui| {
                 let url = format!("{VIDEO_PAGE}#{anchor}");

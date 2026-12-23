@@ -42,6 +42,7 @@ impl Stamp {
         let muted = Rgb::hex(0x6b7280);
         for p in &mut doc.pages {
             let (w, h) = (p.w, p.h);
+            p.text(14.0, h - 14.0, acd_core::NOTICE, Font::Regular, 6.0, muted);
             p.text(14.0, h - 7.0, &self.run, Font::Regular, 6.0, muted);
             let Some(b) = &self.banner else { continue };
             let b = fit(b, Font::Bold, SIZE, w - 260.0);
@@ -70,8 +71,9 @@ impl Stamp {
         };
         let top = banner("top");
         let bottom = format!(
-            "{}<div style='font:11px sans-serif;color:#6b7280;margin:8px 0'>{}</div><style>@media print{{.acd-mark{{position:fixed;left:0;right:0}}.acd-mark-top{{top:0}}.acd-mark-bottom{{bottom:0}}}}</style>",
+            "{}<div style='font:11px sans-serif;color:#6b7280;margin:8px 0'>{}<br>{}</div><style>@media print{{.acd-mark{{position:fixed;left:0;right:0}}.acd-mark-top{{top:0}}.acd-mark-bottom{{bottom:0}}}}</style>",
             banner("bottom"),
+            esc(acd_core::NOTICE),
             esc(&self.run)
         );
         // After <body> when there is one, else before the first heading.
@@ -93,18 +95,24 @@ impl Stamp {
         // `&` starts a control code in Excel headers, and the whole string is limited to 255.
         let esc = |s: &str| s.chars().take(120).collect::<String>().replace('&', "&&");
         for ws in wb.worksheets_mut() {
+            // The notice goes under the run ID in the left footer.
+            let left = format!("&L{}\n{}", esc(&self.run), esc(acd_core::NOTICE));
             if let Some(b) = &self.banner {
                 ws.set_header(format!("&C{}", esc(b)));
-                ws.set_footer(format!("&L{}&R{}", esc(&self.run), "Page &P of &N"));
+                ws.set_footer(format!("{left}&RPage &P of &N"));
             } else {
-                ws.set_footer(format!("&L{}", esc(&self.run)));
+                ws.set_footer(left);
             }
         }
     }
 
     /// LaTeX running head and foot, plus the title page.
     pub fn tex(&self, tex: &str, esc: impl Fn(&str) -> String) -> String {
-        let mut head = format!("\\fancyfoot[L]{{\\scriptsize {}}}\n", esc(&self.run));
+        let mut head = format!(
+            "\\fancyfoot[L]{{\\scriptsize {}}}\n\\fancyfoot[C]{{\\tiny {}}}\n",
+            esc(&self.run),
+            esc(acd_core::NOTICE)
+        );
         let mut title = format!("{{\\small {}\\par}}", esc(&self.run));
         if let Some(b) = &self.banner {
             let b = esc(b);

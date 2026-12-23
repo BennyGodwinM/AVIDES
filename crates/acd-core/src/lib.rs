@@ -8,6 +8,10 @@ pub use acd_structures::{aeroelastics, loads, structures};
 pub use acd_units as units;
 pub use acd_vehicle::{balance, landing_gear, materials, solar, stability, supersonic};
 
+/// What the app's results are and are not (shown in Help, on reports and in the guide).
+pub const NOTICE: &str =
+    "AVIDES gives conceptual-design data and analysis, not certification compliance evidence.";
+
 pub mod aero_buildup;
 pub mod aero_cfd;
 pub mod carrier;

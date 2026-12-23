@@ -34,7 +34,9 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 for b in acd-ui acd acd-mdo; do cp "$BIN/$b" "$APP/Contents/MacOS/$b"; done
 sed "s/@VERSION@/$VERSION/g" "$HERE/Info.plist.in" > "$APP/Contents/Info.plist"
 cp "$HERE/../../assets/icons/acd.icns" "$APP/Contents/Resources/acd.icns"
-cp -R "$ROOT/examples" "$ROOT/docs" "$APP/Contents/Resources/"
+cp -R "$ROOT/examples" "$APP/Contents/Resources/"
+# The offline user guide that Help opens (needs docs/requirements.txt and npm).
+bash "$ROOT/docs/build-offline.sh" "$APP/Contents/Resources/help"
 cp "$ROOT/README.md" "$ROOT/LICENSE" "$ROOT/CHANGELOG.md" "$APP/Contents/Resources/"
 # Python + OpenMDAO runtime and engine for the optimizer.
 ACD_PBS_ARCH="$PBS" "$ROOT/python/bundle_macos.sh" "$APP/Contents/Resources"

@@ -26,6 +26,7 @@
       <Directory Id="INSTALLFOLDER" Name="AVIDES">
         <!-- Files Include="dir\**" installs relative to the part before the wildcard, so each tree gets its own directory. -->
         <Directory Id="ExamplesDir" Name="examples" />
+        <Directory Id="HelpDir" Name="help" />
         <Directory Id="RuntimeDir" Name="runtime" />
         <Directory Id="EngineDir" Name="engine" />
         <Directory Id="ToolsDir" Name="tools">
@@ -59,6 +60,10 @@
       <Files Include="$(var.Source)\*.exe" />
       <Files Include="$(var.Source)\*.md" />
       <Files Include="$(var.Source)\LICENSE" />
+    </ComponentGroup>
+    <!-- The offline user guide that Help opens. -->
+    <ComponentGroup Id="HelpFiles" Directory="HelpDir">
+      <Files Include="$(var.Source)\help\**" />
     </ComponentGroup>
     <ComponentGroup Id="ExampleFiles" Directory="ExamplesDir">
       <Files Include="$(var.Source)\examples\**" />
@@ -156,6 +161,7 @@
              Description="The app, command-line tools and example projects.">
       <ComponentGroupRef Id="AppFiles" />
       <ComponentGroupRef Id="ExampleFiles" />
+      <ComponentGroupRef Id="HelpFiles" />
       <Feature Id="Engine" Title="OpenMDAO optimizer (bundled Python)" Level="1" AllowAbsent="yes"
                Description="Private Python and OpenMDAO so the optimizer works without installing anything else.">
         <ComponentGroupRef Id="RuntimeFiles" />

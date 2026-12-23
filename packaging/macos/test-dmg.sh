@@ -15,7 +15,7 @@ APP="$DEST/$APP_NAME.app"
 R="$APP/Contents/Resources"
 for f in Contents/Info.plist Contents/MacOS/acd-ui Contents/MacOS/acd Contents/MacOS/acd-mdo \
          Contents/Resources/runtime/bin/python3 Contents/Resources/engine/acd_mdo/__init__.py \
-         Contents/Resources/examples Contents/Resources/docs Contents/Resources/acd.icns; do
+         Contents/Resources/examples Contents/Resources/help/index.html Contents/Resources/acd.icns; do
   [ -e "$APP/$f" ] || { echo "missing in app: $f" >&2; exit 1; }
 done
 plutil -lint "$APP/Contents/Info.plist"

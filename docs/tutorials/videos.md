@@ -7,6 +7,9 @@ The four case studies were recorded on AVIDES 1.2, before the six-step bar, so t
 ```
 
 (first-design)=
+The offline copy of the guide, the one installed with the app, leaves the videos out. There, watch them on the
+[online video page](https://bennygodwinm.github.io/AVIDES/tutorials/videos.html).
+
 ## Your first design
 
 The main tutorial from blank project to saved report: the mission, the constraint diagram, comparing configurations, the optimizer, the three-view and the report (about 5 minutes).
