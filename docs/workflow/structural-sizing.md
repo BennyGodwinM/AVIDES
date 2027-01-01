@@ -1,7 +1,7 @@
 # Structural sizing
 
 The **Structural sizing** tab (Analyze, with **Advanced** on) sizes the wing box and the fuselage skin of the design point
-and shows which failure mode sets each thickness. Pick the view with the **Wing box / Fuselage** switch. It is a first-pass sizing for trades, not a stress
+and shows which failure mode sets each thickness. Pick the view with the **Wing box / Fuselage / Detail checks** switch. It is a first-pass sizing for trades, not a stress
 analysis: nothing it finds changes the sized aircraft.
 
 ## Start
@@ -69,6 +69,24 @@ margins are at the section of largest bending.
 | Hoop fatigue, 1P | *dp R / t* against your limit | Torenbeek, *Advanced Aircraft Design*, Eq. 6.6 |
 | Bending plus pressure | *ult (M / (pi R^2) + dp R / 2) / t* against ultimate strength | 14 CFR 25.365(a) |
 | Vertical tail | Side load at maneuver speed (needs the vertical tail keys in `[structures]`) | Raymer, Ch. 14 |
+
+## Detail checks
+
+Hand checks of one part under one **ultimate** load that you type in. They need no `[structures]` table or design
+point, and nothing here changes the sized aircraft. The starting values are a worked example: replace them with
+your part and your handbook allowables. Editing any input adds a `[detail_checks]` table to the project; save to
+keep it. Pick the check in the list on the left. The result lists each failure mode with the load the part carries
+in it and the margin of safety, strength over (load times factor) minus 1. The lowest margin governs, and a
+negative one means the part does not carry the load.
+
+| Check | What it covers | Not covered | Source |
+|---|---|---|---|
+| Column and crippling | A formed angle in compression: crippling, and the Johnson or Euler column allowable at its length and end fixity, with the column curve | Torsional and inter-rivet buckling, eccentric load | AFFDL-TR-69-42, Table 2-1, Eqs. 2-10, 2-26, 2-28 |
+| Fastened joint | One row of equal fasteners: fastener shear, bearing, net tension, shear-out | Load sharing between rows, single-lap bending, pull-through, yield | Statics of the joint; fitting factor from 14 CFR 25.625 |
+| Lug and pin | A male lug between two female lugs: shear-bearing, net tension, pin shear and pin bending | Bushings, oblique load, lug yield, redistribution for a weak pin (you get a warning) | AFFDL-TR-69-42, ch. 9, Eqs. 9-1 to 9-7, 9-12, 9-15 |
+
+For the lug, *K* and *K*<sub>n</sub> exist only as charts (Figs. 9-2 and 9-4 of the manual), so you read them and
+type them in.
 
 ## Limits
 

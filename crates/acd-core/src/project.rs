@@ -106,6 +106,9 @@ pub struct Project {
     /// Optional first-pass structural sizing (wing box bending material, fuselage shell); report-only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub structures: Option<crate::structures::StructuresSpec>,
+    /// Optional detail strength checks (column, fastened joint, lug); report-only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail_checks: Option<crate::detail::DetailSpec>,
     /// Optional aeroelastics first look (divergence and flutter margin against VD); report-only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aeroelastics: Option<crate::aeroelastics::AeroelasticsSpec>,
@@ -234,6 +237,7 @@ pub const KNOWN_SECTIONS: &[&str] = &[
     "installation",
     "loads",
     "structures",
+    "detail_checks",
     "aeroelastics",
     "survivability",
     "stores",

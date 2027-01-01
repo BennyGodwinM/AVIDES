@@ -44,6 +44,7 @@ mod tab_analysis;
 mod tab_brief;
 mod tab_builder;
 mod tab_compare;
+mod tab_detail;
 mod tab_diagram;
 mod tab_editor;
 mod tab_energy;

@@ -1,0 +1,1 @@
+- Structural sizing tab: a Detail checks view with column and crippling, fastened joint, and lug and pin checks, each with margins of safety by failure mode, its equations and a sketch.

@@ -4,5 +4,6 @@
 pub use acd_atmosphere as atmosphere;
 
 pub mod aeroelastics;
+pub mod detail;
 pub mod loads;
 pub mod structures;

@@ -4,6 +4,7 @@
 
 use crate::controls::{self, Kind};
 use crate::{theme, Ctx};
+use acd_core::detail::DetailSpec;
 use acd_core::structures::{Check, StructuresResult, StructuresSpec, WingStation};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::Project;
@@ -19,6 +20,8 @@ const SPAN_AXIS: &str = "Fraction of semispan, root to tip";
 pub enum Action {
     /// Replace the `[structures]` table (and add the starter `[loads]` one if given).
     Set(Box<StructuresSpec>, Option<Box<acd_core::loads::LoadsSpec>>),
+    /// Replace the `[detail_checks]` table.
+    Detail(Box<DetailSpec>),
 }
 
 #[derive(Default)]
@@ -28,8 +31,9 @@ pub struct State {
     /// Station whose margins are listed, and the selected check (part, row).
     station: usize,
     check: Option<(usize, usize)>,
-    /// 0 wing box, 1 fuselage.
+    /// 0 wing box, 1 fuselage, 2 detail checks.
     view: usize,
+    detail: usize,
     shell_check: Option<(usize, usize)>,
 }
 
@@ -109,6 +113,29 @@ fn moment_text(units: UnitSystem, nm: f64) -> String {
 }
 
 pub fn show(state: &mut State, ui: &mut egui::Ui, c: &Ctx) -> Option<Action> {
+    let mut action = None;
+    egui::ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            controls::segmented(
+                ui,
+                &mut state.view,
+                &["Wing box", "Fuselage", "Detail checks"],
+            );
+            ui.add_space(4.0);
+            action = if state.view == 2 {
+                // Hand checks need neither a design point nor a `[structures]` table.
+                crate::tab_detail::show(&mut state.detail, ui, c)
+                    .map(|d| Action::Detail(Box::new(d)))
+            } else {
+                sized_views(state, ui, c)
+            };
+        });
+    action
+}
+
+/// The wing box and fuselage views, which size the design point.
+fn sized_views(state: &mut State, ui: &mut egui::Ui, c: &Ctx) -> Option<Action> {
     let Some(design) = c.solution.and_then(|s| s.design.as_ref()) else {
         ui.label("Structural sizing needs a feasible design point. Fix the constraints first.");
         return None;
@@ -127,36 +154,30 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, c: &Ctx) -> Option<Action> {
 
     let mut edited = spec.clone();
     let wide = ui.available_width() > 820.0;
-    egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            controls::segmented(ui, &mut state.view, &["Wing box", "Fuselage"]);
-            ui.add_space(4.0);
-            theme::caption(
-                ui,
-                if state.view == 0 {
-                    "Wing box sized station by station at the design point: each cover and web is as thick as its most demanding failure mode asks."
-                } else {
-                    "Fuselage shell sized as a thin cylinder: the skin is as thick as its most demanding case asks, and the mass carries that gauge everywhere."
-                },
-                "loads.structures",
-            );
-            ui.add_space(6.0);
-            if wide {
-                ui.horizontal_top(|ui| {
-                    ui.vertical(|ui| {
-                        ui.set_width(300.0);
-                        inputs(state.view, ui, c, &mut edited);
-                    });
-                    ui.add_space(8.0);
-                    ui.vertical(|ui| view(state, ui, c, &spec, &mut edited));
-                });
-            } else {
-                view(state, ui, c, &spec, &mut edited);
-                ui.add_space(8.0);
+    theme::caption(
+        ui,
+        if state.view == 0 {
+            "Wing box sized station by station at the design point: each cover and web is as thick as its most demanding failure mode asks."
+        } else {
+            "Fuselage shell sized as a thin cylinder: the skin is as thick as its most demanding case asks, and the mass carries that gauge everywhere."
+        },
+        "loads.structures",
+    );
+    ui.add_space(6.0);
+    if wide {
+        ui.horizontal_top(|ui| {
+            ui.vertical(|ui| {
+                ui.set_width(300.0);
                 inputs(state.view, ui, c, &mut edited);
-            }
+            });
+            ui.add_space(8.0);
+            ui.vertical(|ui| view(state, ui, c, &spec, &mut edited));
         });
+    } else {
+        view(state, ui, c, &spec, &mut edited);
+        ui.add_space(8.0);
+        inputs(state.view, ui, c, &mut edited);
+    }
     (edited != spec).then(|| Action::Set(Box::new(edited), None))
 }
 
@@ -196,7 +217,14 @@ fn empty_state(ui: &mut egui::Ui, c: &Ctx) -> Option<Action> {
 }
 
 /// A labelled number row, shown in `factor` units per stored unit.
-fn row(ui: &mut egui::Ui, label: &str, value: &mut f64, factor: f64, unit: &str, tip: &str) {
+pub(crate) fn row(
+    ui: &mut egui::Ui,
+    label: &str,
+    value: &mut f64,
+    factor: f64,
+    unit: &str,
+    tip: &str,
+) {
     ui.horizontal(|ui| {
         ui.label(label).on_hover_text(tip);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -976,6 +1004,10 @@ fn explain(mode: &str) -> &'static str {
 
 pub fn apply(project: &mut Project, action: Action) -> String {
     match action {
+        Action::Detail(spec) => {
+            project.detail_checks = Some(*spec);
+            "Detail check inputs updated (save the project to keep them).".into()
+        }
         Action::Set(spec, loads) => {
             let added = project.structures.is_none();
             if let Some(l) = loads {
