@@ -1,5 +1,5 @@
 //! Detail strength checks (`[detail_checks]`): column and crippling, fastened joint, lug and pin,
-//! hole, bonded joint and sandwich panel. Each is a hand-check of one part under typed-in ultimate
+//! hole, bonded joint, sandwich panel, composite ply, fatigue and crack growth. Each is a hand-check of one part under typed-in ultimate
 //! loads. Report-only: nothing here
 //! changes the sized aircraft. Stored units are mm, MPa, GPa and kN.
 //!
@@ -7,7 +7,9 @@
 //! (columns and crippling) and 9-1 to 9-15 (lugs); 14 CFR 25.625 (fitting factor). Hole: the
 //! finite-width factor 3.00 - 3.13x + 3.66x^2 - 1.53x^3 (Roark Table 17.1, case 7a; agrees with
 //! Heywood's 2 + (1 - x)^3). Bonded joint: elastic shear lag (Volkersen). Sandwich wrinkling: NASA
-//! CR-1457 Eqs. 2.2-5 (solid or foam core, Q = 0.50) and 2.2-14 (honeycomb).
+//! CR-1457 Eqs. 2.2-5 (solid or foam core, Q = 0.50) and 2.2-14 (honeycomb). Ply: maximum stress
+//! and Tsai-Hill. Fatigue: Basquin curve, Goodman mean stress, Palmgren-Miner sum. Crack growth:
+//! da/dN = C dK^m / (1 - R)^p, integrated from the starting crack to the critical one.
 
 use std::f64::consts::PI;
 
@@ -23,6 +25,8 @@ pub enum Unit {
     Stress,
     /// Load per unit width, N/mm (kN/m).
     LineLoad,
+    /// A life or interval, in flights or cycles.
+    Count,
 }
 
 /// Margin of safety of one failure mode. `strength` is what the part carries in that mode: a load,
@@ -748,6 +752,328 @@ impl SandwichSpec {
     }
 }
 
+/// One unidirectional ply under in-plane ultimate stresses in its own axes.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PlySpec {
+    /// Along the fibre, across it, and in-plane shear. Compression is negative.
+    pub s1_mpa: f64,
+    pub s2_mpa: f64,
+    pub s6_mpa: f64,
+    pub factor: f64,
+    /// Strengths, all positive.
+    pub xt_mpa: f64,
+    pub xc_mpa: f64,
+    pub yt_mpa: f64,
+    pub yc_mpa: f64,
+    pub s_mpa: f64,
+}
+
+impl Default for PlySpec {
+    fn default() -> Self {
+        Self {
+            s1_mpa: 827.4,
+            s2_mpa: 27.58,
+            s6_mpa: 41.37,
+            factor: 1.0,
+            xt_mpa: 2068.4,
+            xc_mpa: 1200.0,
+            yt_mpa: 55.16,
+            yc_mpa: 200.0,
+            s_mpa: 82.74,
+        }
+    }
+}
+
+impl PlySpec {
+    /// Strengths are mode by mode a strength ratio on the applied stress state (1 = at failure).
+    pub fn check(&self) -> Result<CheckResult, String> {
+        positive(
+            "ply",
+            &[
+                ("factor", self.factor),
+                ("xt_mpa", self.xt_mpa),
+                ("xc_mpa", self.xc_mpa),
+                ("yt_mpa", self.yt_mpa),
+                ("yc_mpa", self.yc_mpa),
+                ("s_mpa", self.s_mpa),
+            ],
+        )?;
+        let (s1, s2, s6) = (
+            self.s1_mpa * self.factor,
+            self.s2_mpa * self.factor,
+            self.s6_mpa * self.factor,
+        );
+        if ![s1, s2, s6].iter().all(|v| v.is_finite()) || (s1 == 0.0 && s2 == 0.0 && s6 == 0.0) {
+            return Err("detail_checks.ply: give at least one stress".into());
+        }
+        let x = if s1 >= 0.0 { self.xt_mpa } else { self.xc_mpa };
+        let y = if s2 >= 0.0 { self.yt_mpa } else { self.yc_mpa };
+        let mut modes = Vec::new();
+        let mut max_stress = |name, stress: f64, strength: f64| {
+            if stress != 0.0 {
+                modes.push(Mode::new(name, strength, stress.abs(), Unit::Stress));
+            }
+        };
+        max_stress("fibre direction", s1, x);
+        max_stress("across the fibre", s2, y);
+        max_stress("in-plane shear", s6, self.s_mpa);
+        // Tsai-Hill: index = 1 at failure; every stress scales it by the square.
+        let index =
+            (s1 / x).powi(2) - s1 * s2 / (x * x) + (s2 / y).powi(2) + (s6 / self.s_mpa).powi(2);
+        modes.push(Mode::new(
+            "Tsai-Hill, combined",
+            1.0 / index.sqrt(),
+            1.0,
+            Unit::Count,
+        ));
+        Ok(CheckResult::sorted(
+            modes,
+            vec!["In-plane ply stress only: holes, joints, ply drops, free edges and impact damage need their own data.".into()],
+        ))
+    }
+}
+
+/// `cycles` per flight at one amplitude and mean stress.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FatigueBlock {
+    pub amplitude_mpa: f64,
+    #[serde(default)]
+    pub mean_mpa: f64,
+    pub cycles: f64,
+}
+
+/// Safe life from an S-N curve S_a = A (2N)^b (zero mean stress) and a repeated flight.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FatigueSpec {
+    pub sn_a_mpa: f64,
+    pub sn_b: f64,
+    /// Ultimate strength, for the Goodman mean-stress correction.
+    pub ftu_mpa: f64,
+    pub flights: f64,
+    /// Scatter factor on life.
+    pub scatter: f64,
+    pub blocks: Vec<FatigueBlock>,
+}
+
+impl Default for FatigueSpec {
+    fn default() -> Self {
+        let block = |amplitude_mpa, cycles| FatigueBlock {
+            amplitude_mpa,
+            mean_mpa: 0.0,
+            cycles,
+        };
+        Self {
+            sn_a_mpa: 1199.7,
+            sn_b: -0.09,
+            ftu_mpa: 745.0,
+            flights: 10_000.0,
+            scatter: 3.0,
+            blocks: vec![block(413.7, 1.0), block(310.3, 20.0)],
+        }
+    }
+}
+
+impl FatigueSpec {
+    /// Miner damage each block does in one flight.
+    pub fn damage_per_flight(&self) -> Result<Vec<f64>, String> {
+        positive(
+            "fatigue",
+            &[
+                ("sn_a_mpa", self.sn_a_mpa),
+                ("ftu_mpa", self.ftu_mpa),
+                ("flights", self.flights),
+                ("scatter", self.scatter),
+            ],
+        )?;
+        if self.sn_b >= 0.0 || self.sn_b.is_nan() {
+            return Err("detail_checks.fatigue: sn_b must be below zero".into());
+        }
+        self.blocks
+            .iter()
+            .map(|b| {
+                if b.mean_mpa >= self.ftu_mpa {
+                    return Err(
+                        "detail_checks.fatigue: a mean stress is at or past ultimate".into(),
+                    );
+                }
+                if b.amplitude_mpa <= 0.0 || b.cycles <= 0.0 {
+                    return Ok(0.0);
+                }
+                // Goodman: the zero-mean amplitude that does the same damage. Compressive
+                // means are taken as zero, which is on the safe side.
+                let equivalent = b.amplitude_mpa / (1.0 - b.mean_mpa.max(0.0) / self.ftu_mpa);
+                let n = 0.5 * (equivalent / self.sn_a_mpa).powf(1.0 / self.sn_b);
+                Ok(b.cycles / n)
+            })
+            .collect()
+    }
+
+    pub fn check(&self) -> Result<CheckResult, String> {
+        let total: f64 = self.damage_per_flight()?.iter().sum();
+        if total <= 0.0 || total.is_nan() {
+            return Err("detail_checks.fatigue: give at least one load level".into());
+        }
+        Ok(CheckResult::sorted(
+            vec![Mode::new(
+                "fatigue life",
+                1.0 / total,
+                self.flights * self.scatter,
+                Unit::Count,
+            )],
+            vec!["The Miner sum ignores the order of the loads. Use it to compare, and support it with spectrum tests.".into()],
+        ))
+    }
+}
+
+/// A through crack in a wide sheet under one repeated stress range.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct CrackSpec {
+    /// Growth constant for da/dN in m/cycle with dK in MPa sqrt(m).
+    pub c: f64,
+    pub m: f64,
+    /// Exponent on (1 - R).
+    pub r_exp: f64,
+    pub r: f64,
+    pub range_mpa: f64,
+    /// Stress the cracked part must still carry.
+    pub limit_mpa: f64,
+    pub kc: f64,
+    pub beta: f64,
+    pub start_mm: f64,
+    pub detectable_mm: f64,
+    /// Cycles of service the part must last, and the divisor on the inspection window.
+    pub cycles: f64,
+    pub inspect_factor: f64,
+}
+
+impl Default for CrackSpec {
+    fn default() -> Self {
+        Self {
+            // 2.5e-10 in/cycle with ksi sqrt(in), m = 4.
+            c: 4.3553e-12,
+            m: 4.0,
+            r_exp: 1.86,
+            r: 0.0,
+            range_mpa: 96.53,
+            limit_mpa: 137.9,
+            kc: 65.93,
+            beta: 1.0,
+            start_mm: 2.54,
+            detectable_mm: 12.7,
+            cycles: 40_000.0,
+            inspect_factor: 2.0,
+        }
+    }
+}
+
+/// Where the crack ends and how long it takes.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct CrackState {
+    /// Critical half-length or edge length (mm).
+    pub critical_mm: f64,
+    /// Cycles from the start crack, and from the detectable one, to critical.
+    pub life: f64,
+    pub window: f64,
+}
+
+impl CrackSpec {
+    /// Cycles to grow from `from_m` to `to_m`.
+    fn cycles_between(&self, from_m: f64, to_m: f64) -> f64 {
+        if to_m <= from_m {
+            return 0.0;
+        }
+        // Simpson's rule in ln a, where the integrand is smooth.
+        const N: usize = 400;
+        let h = (to_m / from_m).ln() / N as f64;
+        let rate = self.c / (1.0 - self.r).powf(self.r_exp);
+        let f = |i: usize| {
+            let a = from_m * (h * i as f64).exp();
+            let dk = self.beta * self.range_mpa * (PI * a).sqrt();
+            a / (rate * dk.powf(self.m))
+        };
+        let sum: f64 = (0..=N)
+            .map(|i| {
+                let w = if i == 0 || i == N {
+                    1.0
+                } else if i % 2 == 1 {
+                    4.0
+                } else {
+                    2.0
+                };
+                w * f(i)
+            })
+            .sum();
+        sum * h / 3.0
+    }
+
+    /// Crack length (mm) against cycles, for the plot.
+    pub fn curve(&self, points: usize) -> Result<Vec<[f64; 2]>, String> {
+        let s = self.state()?;
+        let (a0, ac) = (self.start_mm, s.critical_mm);
+        Ok((0..=points)
+            .map(|i| {
+                let a = a0 * (ac / a0).powf(i as f64 / points as f64);
+                [self.cycles_between(a0 / 1000.0, a / 1000.0), a]
+            })
+            .collect())
+    }
+
+    pub fn state(&self) -> Result<CrackState, String> {
+        positive(
+            "crack",
+            &[
+                ("c", self.c),
+                ("m", self.m),
+                ("range_mpa", self.range_mpa),
+                ("limit_mpa", self.limit_mpa),
+                ("kc", self.kc),
+                ("beta", self.beta),
+                ("start_mm", self.start_mm),
+                ("detectable_mm", self.detectable_mm),
+                ("cycles", self.cycles),
+                ("inspect_factor", self.inspect_factor),
+            ],
+        )?;
+        if self.r >= 1.0 || self.r.is_nan() {
+            return Err("detail_checks.crack: the stress ratio must be below 1".into());
+        }
+        let critical_mm = (self.kc / (self.beta * self.limit_mpa)).powi(2) / PI * 1000.0;
+        if self.start_mm >= critical_mm {
+            return Err("detail_checks.crack: the starting crack is already critical".into());
+        }
+        let to = critical_mm / 1000.0;
+        Ok(CrackState {
+            critical_mm,
+            life: self.cycles_between(self.start_mm / 1000.0, to),
+            window: self.cycles_between(self.detectable_mm.max(self.start_mm) / 1000.0, to),
+        })
+    }
+
+    pub fn check(&self) -> Result<CheckResult, String> {
+        let s = self.state()?;
+        let mut warnings = vec!["One stress range, constant beta, no retardation or stiffeners. Enter your own material's growth constants.".into()];
+        if s.window <= 0.0 {
+            warnings.push(
+                "The crack is critical before it can be found, so inspection cannot protect it."
+                    .into(),
+            );
+        }
+        Ok(CheckResult::sorted(
+            vec![Mode::new(
+                "crack growth life",
+                s.life,
+                self.cycles * self.inspect_factor,
+                Unit::Count,
+            )],
+            warnings,
+        ))
+    }
+}
+
 /// The `[detail_checks]` table: the inputs of each check.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -758,6 +1084,9 @@ pub struct DetailSpec {
     pub hole: HoleSpec,
     pub bond: BondSpec,
     pub sandwich: SandwichSpec,
+    pub ply: PlySpec,
+    pub fatigue: FatigueSpec,
+    pub crack: CrackSpec,
 }
 
 fn positive(table: &str, values: &[(&str, f64)]) -> Result<(), String> {
@@ -880,6 +1209,49 @@ mod tests {
             ..s
         };
         assert!(none.check().is_err());
+    }
+
+    // 120 / 4 / 6 ksi on 300 / 8 / 12 ksi: largest stress ratio 0.50, Tsai-Hill index 0.655.
+    #[test]
+    fn ply_matches_worked_example() {
+        let r = PlySpec::default().check().unwrap();
+        assert_eq!(r.modes[0].mode, "Tsai-Hill, combined");
+        near(r.modes[0].strength, 1.0 / 0.6547f64.sqrt());
+        assert!((r.modes[1].ms - 1.0).abs() < 0.005);
+        let compression = PlySpec {
+            s1_mpa: -600.0,
+            ..Default::default()
+        };
+        let r = compression.check().unwrap();
+        let fibre = r
+            .modes
+            .iter()
+            .find(|m| m.mode == "fibre direction")
+            .unwrap();
+        near(fibre.strength, 1200.0);
+    }
+
+    // Annealed 4340, one 60 ksi and twenty 45 ksi cycles a flight: the small ones do 45 %.
+    #[test]
+    fn fatigue_matches_worked_example() {
+        let f = FatigueSpec::default();
+        let d = f.damage_per_flight().unwrap();
+        near(d[1] / (d[0] + d[1]), 0.45);
+        near(f.check().unwrap().modes[0].strength, 37_780.0);
+        let mut mean = f.clone();
+        mean.blocks[0].mean_mpa = 200.0;
+        assert!(mean.check().unwrap().modes[0].strength < 37_000.0);
+    }
+
+    // 0.10 in to 2.86 in at 14 ksi: 101,830 cycles, 17,420 of them after the crack can be found.
+    #[test]
+    fn crack_growth_matches_closed_form() {
+        let s = CrackSpec::default().state().unwrap();
+        near(s.critical_mm, 2.865 * 25.4);
+        near(s.life, 101_830.0);
+        near(s.window, 17_420.0);
+        let curve = CrackSpec::default().curve(10).unwrap();
+        near(curve[10][0], s.life);
     }
 
     #[test]
