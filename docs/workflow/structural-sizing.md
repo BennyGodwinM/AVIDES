@@ -1,8 +1,9 @@
 # Structural sizing
 
 The **Structural sizing** tab (Analyze, with **Advanced** on) sizes the wing box and the fuselage skin of the design point
-and shows which failure mode sets each thickness. Pick the view with the **Wing box / Fuselage / Detail checks** switch. It is a first-pass sizing for trades, not a stress
-analysis: nothing it finds changes the sized aircraft.
+and shows which failure mode sets each thickness. Pick the view with the **Wing box / Fuselage / Detail checks / Optimize** switch. It is a first-pass sizing for trades, not a stress
+analysis: nothing it finds changes the sized aircraft unless you turn on the one switch under
+[Optimize](#optimize).
 
 ## Start
 
@@ -101,6 +102,32 @@ press **Use this load**. It takes the cover load per unit width at ultimate, whi
 box width (compression in the upper cover, tension in the lower), and fills in the check's load: times the stringer
 pitch for the column, times the part's width for the joint and the hole, and as it is for the bonded joint and the
 sandwich panel. It is a starting load for a part in the cover, not a stress analysis of that part.
+
+## Optimize
+
+Pick the study in the list on the left.
+
+### Fully stressed or lightest
+
+The classic three-bar truss: two outer bars at 45 degrees and a vertical middle bar, loaded by *P* at 45
+degrees below horizontal from one side and then the other. **Resizing** multiplies each area by its stress over
+the allowable (the stress-ratio rule), which is how a structure is made *fully stressed*. The study shows that
+this does not find the lightest truss: on the design-space plot, resizing runs along the limit of bar 1 past the
+green point (the lightest design) toward a truss with no middle bar, 7.2 % heavier. Change the load, allowable,
+height, density, starting areas and number of steps. The inputs are not saved and nothing here changes your
+aircraft.
+
+### Feed back into sizing
+
+Needs a sized wing box (first view). **Compare** sizes the aircraft both ways, with the statistical wing weight
+and with the sized wing box and fuselage shell, and lists wing mass, takeoff mass and wing area side by side.
+The switch below sets `use_in_sizing` in `[structures]`, which makes the sized structure the one your aircraft
+uses; sizing is slower while it is on.
+
+Read the comparison before you believe it. The sized box counts what you switched on (buckling, torsion) times
+your non-optimum factor, so with those off it can come out far too light, and the view warns when it is less
+than half the statistical wing. The fuselage shell is added on top of the other fixed weights unless
+`fuselage_statistical_fraction` says how much of them it replaces.
 
 ## Limits
 

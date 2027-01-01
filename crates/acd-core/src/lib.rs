@@ -4,7 +4,7 @@ pub use acd_rotor::{
     envelope as vtol_envelope, ndarc_weights, rotor_requirements, rotorcraft, rotorcraft_ext,
     rotorcraft_oml,
 };
-pub use acd_structures::{aeroelastics, detail, loads, structures};
+pub use acd_structures::{aeroelastics, detail, loads, structures, truss};
 pub use acd_units as units;
 pub use acd_vehicle::{balance, landing_gear, materials, solar, stability, supersonic};
 

@@ -1,0 +1,1 @@
+- Structural sizing has an **Optimize** view: a three-bar truss study that shows why a fully stressed design is not always the lightest, and a side-by-side comparison of the aircraft sized with the statistical wing weight and with the sized structure.
