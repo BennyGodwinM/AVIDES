@@ -1070,7 +1070,8 @@
   "empty": 1680.627749599977,
   "fuel": 1378.8536968770368,
   "active": [
-   "Dash 200 kt at 20 kft (typical, no source)"
+   "Dash 200 kt at 20 kft (typical, no source)",
+   "Stall 65 kt (typical, no source)"
   ]
  },
  "constraint_names": [

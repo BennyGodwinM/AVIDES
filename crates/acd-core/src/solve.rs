@@ -424,6 +424,15 @@ fn solve_core(p: &Project, method: Method) -> Solution {
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(i, _)| i);
 
+    let wing_loading_limits: Vec<(String, f64)> = cons
+        .iter()
+        .filter_map(
+            |c| match crate::methods::evaluate(method, c, aero, &p.propulsion, 1.0) {
+                crate::constraints::Limit::MaxWingLoading(w) => Some((c.name.clone(), w)),
+                _ => None,
+            },
+        )
+        .collect();
     let design = best_i.and_then(|i| {
         let lo = ws_grid[i.saturating_sub(1)];
         let hi = ws_grid[(i + 1).min(ws_grid.len() - 1)];
@@ -469,11 +478,19 @@ fn solve_core(p: &Project, method: Method) -> Solution {
         let bd = bound(ws);
         let req = bd.required?;
         let sized = size(ws, req)?;
+        // Thrust or power constraints at the required loading, then the wing-loading limits the
+        // design point sits on (stall, landing): both stop the design from improving.
         let active = bd
             .per_constraint
             .iter()
             .filter(|(_, v)| v.is_some_and(|v| v >= req * 0.995))
             .map(|(n, _)| n.clone())
+            .chain(
+                wing_loading_limits
+                    .iter()
+                    .filter(|(_, limit)| ws >= limit * 0.995)
+                    .map(|(n, _)| n.clone()),
+            )
             .collect();
         let w_n = sized.w0 * crate::atmosphere::G0;
         Some(DesignPoint {
@@ -957,15 +974,7 @@ fn solve_core(p: &Project, method: Method) -> Solution {
         constraint_names: names,
         wing_loading_limit: ws_cap,
         wing_loading_driver: cap_driver,
-        wing_loading_limits: cons
-            .iter()
-            .filter_map(
-                |c| match crate::methods::evaluate(method, c, aero, &p.propulsion, 1.0) {
-                    crate::constraints::Limit::MaxWingLoading(w) => Some((c.name.clone(), w)),
-                    _ => None,
-                },
-            )
-            .collect(),
+        wing_loading_limits,
         curve,
         surface,
         design,

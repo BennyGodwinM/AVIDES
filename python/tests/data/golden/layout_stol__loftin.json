@@ -129,7 +129,8 @@
   "empty": 36925.283684074726,
   "fuel": 10039.988226529242,
   "active": [
-   "Cruise 180 kt at 10k"
+   "Cruise 180 kt at 10k",
+   "STOL landing roll 250 m (layout)"
   ]
  },
  "constraint_names": [

@@ -185,7 +185,8 @@
   "empty": 1317.7802933963892,
   "fuel": 505.9491854795064,
   "active": [
-   "Sustained 2.5 g at 25 kft"
+   "Sustained 2.5 g at 25 kft",
+   "Approach 100 kt (RFP 90-100 KIAS) = stall 77 kt"
   ]
  },
  "constraint_names": [

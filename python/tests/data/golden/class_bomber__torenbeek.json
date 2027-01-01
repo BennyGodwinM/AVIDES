@@ -201,7 +201,8 @@
   "empty": 14204.38874697963,
   "fuel": 10450.14384279257,
   "active": [
-   "Takeoff 6000 ft (typical, no source)"
+   "Takeoff 6000 ft (typical, no source)",
+   "Stall 130 kt (typical, no source)"
   ]
  },
  "constraint_names": [

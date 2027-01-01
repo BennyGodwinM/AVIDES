@@ -194,7 +194,8 @@
   "empty": 6923.9055412411835,
   "fuel": 1934.7819055459297,
   "active": [
-   "Ps 500 ft/s M0.9 at 15k"
+   "Ps 500 ft/s M0.9 at 15k",
+   "Landing 2500 ft"
   ]
  },
  "constraint_names": [

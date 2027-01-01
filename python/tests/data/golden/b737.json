@@ -177,7 +177,8 @@
   "empty": 39165.514010655585,
   "fuel": 19283.11998283844,
   "active": [
-   "Service ceiling 41 kft, 300 ft/min at M0.785"
+   "Service ceiling 41 kft, 300 ft/min at M0.785",
+   "Stall 108 kt, landing configuration"
   ]
  },
  "constraint_names": [

@@ -1227,7 +1227,8 @@
   "empty": 2346.582469685125,
   "fuel": 1043.622819430544,
   "active": [
-   "Cruise 280 kt at 15k"
+   "Cruise 280 kt at 15k",
+   "Stall 75 kt"
   ]
  },
  "constraint_names": [

@@ -102,3 +102,17 @@ fn tank_capacity_sets_the_max_fuel_and_ferry_points() {
     let bad = EXAMPLE.to_string() + "\n[performance]\ntank_capacity = \"0 kg\"\n";
     assert!(Project::from_toml(&bad).is_err());
 }
+
+#[test]
+fn a_binding_stall_limit_is_listed_as_active() {
+    let p = Project::from_toml(include_str!("../../../examples/c172.toml")).unwrap();
+    let s = solve(&p);
+    let d = s.design.expect("feasible");
+    let (stall, limit) = s
+        .wing_loading_limits
+        .iter()
+        .find(|(n, _)| n.starts_with("Stall"))
+        .expect("c172 has a stall limit");
+    assert!(d.ws >= limit * 0.995, "the example sits on its stall limit");
+    assert!(d.active.contains(stall), "active: {:?}", d.active);
+}

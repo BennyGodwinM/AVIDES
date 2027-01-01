@@ -126,7 +126,8 @@
   "empty": 34552.06993424606,
   "fuel": 12977.118947440273,
   "active": [
-   "Takeoff 2200 m"
+   "Takeoff 2200 m",
+   "Approach stall 130 kt"
   ]
  },
  "constraint_names": [

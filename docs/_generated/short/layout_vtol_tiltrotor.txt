@@ -3,7 +3,7 @@ VTOL tiltrotor (layout example)  (solved in 1.5 ms on 4 threads)
   W/S            36.1 psf
   P/W (W/N)      23.469
   wing area      236.9 ft²
-  active         Hover power from disk loading (layout)
+  active         Hover power from disk loading (layout), Stall 80 kt
   buildup        payload 2645.5 lb | fuel 1117.7 lb | wing 1212.8 lb | engine 669.1 lb | other 2394.9 lb
 
 Payload-range (Breguet cruise at 3.0 km, 93 m/s; tank capacity is a placeholder, set [performance] tank_capacity)

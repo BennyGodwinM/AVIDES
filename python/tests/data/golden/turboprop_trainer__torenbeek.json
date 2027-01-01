@@ -1086,7 +1086,8 @@
   "empty": 1461.8692893353978,
   "fuel": 657.2227358738837,
   "active": [
-   "Cruise 280 kt at 15k"
+   "Cruise 280 kt at 15k",
+   "Landing 1800 ft"
   ]
  },
  "constraint_names": [

@@ -1023,7 +1023,8 @@
   "empty": 1074.1273451499587,
   "fuel": 207.42722472770058,
   "active": [
-   "FAR 23.67 one engine out, 0.027 Vso^2 at 5000 ft"
+   "FAR 23.67 one engine out, 0.027 Vso^2 at 5000 ft",
+   "Stall 55 kt (typical, no source)"
   ]
  },
  "constraint_names": [
