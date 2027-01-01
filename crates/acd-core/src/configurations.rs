@@ -488,7 +488,7 @@ pub struct Comparison {
 
 /// Relative change of `v` against `base`, in percent.
 pub fn percent_change(v: f64, base: f64) -> Option<f64> {
-    (base.abs() > 1e-12).then(|| (v / base - 1.0) * 100.0)
+    (base.abs() > 1e-12).then_some((v / base - 1.0) * 100.0)
 }
 
 fn unchanged(a: &Metrics, b: &Metrics) -> bool {

@@ -23,13 +23,13 @@ pub const THETA_APP: f64 = 3.0 * std::f64::consts::PI / 180.0;
 /// `None` when the distance cannot be met at any thrust (`S_TO <= 69.6 sqrt(x)`).
 pub fn takeoff_thrust_loading(x: f64, s_to: f64) -> Option<f64> {
     let room = s_to - 69.6 * x.sqrt();
-    (room > 0.0).then(|| 20.9 * x / room)
+    (room > 0.0).then_some(20.9 * x / room)
 }
 
 /// Eq. (6.5) solved for the wing loading limit (N/m2, at landing weight).
 pub fn landing_wing_loading(s_l_ft: f64, sigma: f64, cl_max: f64) -> Option<f64> {
     let x = (s_l_ft - 50.0 / THETA_APP.tan()) / 79.4;
-    (x > 0.0).then(|| x * sigma * cl_max / PSF_PER_PA)
+    (x > 0.0).then_some(x * sigma * cl_max / PSF_PER_PA)
 }
 
 pub fn evaluate(c: &Constraint, aero: &Aero, prop: &Propulsion, ws: f64) -> Option<Limit> {

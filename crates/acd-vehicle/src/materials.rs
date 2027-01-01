@@ -405,7 +405,7 @@ pub fn analyse(inp: &MaterialsInputs, ctx: &MaterialsContext) -> Result<Material
                 cost_index: cost / cost_base,
                 delta_cost_rel: cost / cost_base - 1.0,
                 delta_cost: (inp.baseline_cost_per_kg > 0.0)
-                    .then(|| inp.baseline_cost_per_kg * (cost - cost_base) / base.0.rel_cost),
+                    .then_some(inp.baseline_cost_per_kg * (cost - cost_base) / base.0.rel_cost),
                 source: m.source.clone(),
             }
         })

@@ -40,8 +40,7 @@ fn auto_key(k: &str) -> bool {
         && (k.chars().any(|c| c.is_ascii_digit())
             || k.contains('/')
             || matches!(k, "AR" | "CD" | "CL" | "CDi")
-            || (a == Some('C')
-                && b.is_some_and(|b| b.is_uppercase() || matches!(b, 'm' | 'n' | 'l'))))
+            || (a == Some('C') && b.is_some_and(|b| b.is_uppercase() || matches!(b, 'l'..='n'))))
         && !k.contains(['|', '*', ' '])
 }
 

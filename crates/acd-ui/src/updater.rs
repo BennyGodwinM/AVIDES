@@ -216,7 +216,7 @@ impl Updater {
     fn rate(&self) -> Option<f64> {
         let (d, _) = self.progress?;
         let t = self.started?.elapsed().as_secs_f64();
-        (t > 0.8 && d > 0).then(|| d as f64 / t)
+        (t > 0.8 && d > 0).then_some(d as f64 / t)
     }
 
     fn poll(&mut self, ctx: &egui::Context) {

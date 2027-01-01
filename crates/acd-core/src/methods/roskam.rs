@@ -61,7 +61,7 @@ pub fn takeoff_loading(
         Some(ws_psf / (top * sigma * cl_max_to) * WPN_PER_HP_LB)
     } else {
         let top25 = s / TOFL_PER_TOP25;
-        (top25 > 0.0).then(|| ws_psf / (top25 * sigma * cl_max_to))
+        (top25 > 0.0).then_some(ws_psf / (top25 * sigma * cl_max_to))
     }
 }
 
