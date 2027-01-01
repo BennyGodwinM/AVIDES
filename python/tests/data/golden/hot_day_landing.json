@@ -191,7 +191,8 @@
   "empty": 1829.2714404167084,
   "fuel": 759.8721641966621,
   "active": [
-   "Ps 500 ft/s M0.9 at 15k"
+   "Ps 500 ft/s M0.9 at 15k",
+   "Stall 100 kt takeoff flaps"
   ]
  },
  "constraint_names": [

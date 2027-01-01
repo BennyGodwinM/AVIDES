@@ -104,7 +104,8 @@
   "empty": 2172.7364770537356,
   "fuel": 506.99512241623665,
   "active": [
-   "Hover power from disk loading (layout)"
+   "Hover power from disk loading (layout)",
+   "Stall 80 kt"
   ]
  },
  "constraint_names": [

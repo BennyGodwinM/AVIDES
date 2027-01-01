@@ -211,7 +211,8 @@
   "empty": 7266.3235349223905,
   "fuel": 3942.6271642897427,
   "active": [
-   "Sustained 5 g turn, M1.6 at 30 kft"
+   "Sustained 5 g turn, M1.6 at 30 kft",
+   "Landing 1500 ft (2000 ft PA)"
   ]
  },
  "constraint_names": [

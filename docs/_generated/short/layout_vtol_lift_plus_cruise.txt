@@ -3,7 +3,7 @@ VTOL lift + cruise (layout example)  (solved in 2.4 ms on 4 threads)
   W/S            36.1 psf
   P/W (W/N)      20.747
   wing area      328.4 ft²
-  active         Climb 1500 ft/min at 5k
+  active         Climb 1500 ft/min at 5k, Stall 80 kt
   buildup        payload 2645.5 lb | fuel 1671.0 lb | wing 1681.6 lb | engine 820.2 lb | other 3320.6 lb
 
 Payload-range (Breguet cruise at 3.0 km, 77 m/s; tank capacity is a placeholder, set [performance] tank_capacity)

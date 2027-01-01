@@ -100,7 +100,8 @@
   "empty": 89.05531130991814,
   "fuel": 116.2823219725126,
   "active": [
-   "Cruise 24 m/s at 20 km (typical, no source)"
+   "Cruise 24 m/s at 20 km (typical, no source)",
+   "Stall 5.5 m/s (typical, no source)"
   ]
  },
  "constraint_names": [

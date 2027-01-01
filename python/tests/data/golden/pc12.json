@@ -124,7 +124,8 @@
   "empty": 2262.7281866775243,
   "fuel": 1360.063746853831,
   "active": [
-   "Maximum altitude 30000 ft"
+   "Maximum altitude 30000 ft",
+   "Stall 67 KIAS, landing configuration"
   ]
  },
  "constraint_names": [

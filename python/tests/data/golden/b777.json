@@ -177,7 +177,8 @@
   "empty": 126468.47322408509,
   "fuel": 92821.27963435082,
   "active": [
-   "Takeoff roll 7000 ft (class default)"
+   "Takeoff roll 7000 ft (class default)",
+   "Stall 120 kt, landing configuration (class default)"
   ]
  },
  "constraint_names": [

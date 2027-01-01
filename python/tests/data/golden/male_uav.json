@@ -1078,7 +1078,8 @@
   "empty": 3383.1806294122734,
   "fuel": 1905.3357566206544,
   "active": [
-   "Climb 500 ft/min at 25k"
+   "Climb 500 ft/min at 25k",
+   "Stall 65 kt"
   ]
  },
  "constraint_names": [

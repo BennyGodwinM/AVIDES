@@ -908,7 +908,8 @@
   "empty": 697.0491377255153,
   "fuel": 154.49580677431948,
   "active": [
-   "Cruise 124 kt at 8500 ft, 75 percent power"
+   "Cruise 124 kt at 8500 ft, 75 percent power",
+   "Stall 48 kt, landing configuration"
   ]
  },
  "constraint_names": [

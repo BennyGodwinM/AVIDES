@@ -201,7 +201,8 @@
   "empty": 14153.195108057722,
   "fuel": 10427.088682994854,
   "active": [
-   "Service ceiling 45 kft (typical, no source)"
+   "Service ceiling 45 kft (typical, no source)",
+   "Stall 130 kt (typical, no source)"
   ]
  },
  "constraint_names": [

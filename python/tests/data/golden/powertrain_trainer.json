@@ -868,7 +868,8 @@
   "empty": 150.37973131588802,
   "fuel": 10.30033369257524,
   "active": [
-   "Climb 3 m/s (typical, no source)"
+   "Climb 3 m/s (typical, no source)",
+   "Stall 28 m/s (typical, no source)"
   ]
  },
  "constraint_names": [

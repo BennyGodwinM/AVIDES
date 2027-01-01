@@ -206,7 +206,8 @@
   "empty": 1689.2722283607804,
   "fuel": 636.2925142734855,
   "active": [
-   "Max speed M0.8 at 20 kft (typical, no source)"
+   "Max speed M0.8 at 20 kft (typical, no source)",
+   "Stall 85 kt (typical, no source)"
   ]
  },
  "constraint_names": [

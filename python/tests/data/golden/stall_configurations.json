@@ -172,7 +172,8 @@
   "empty": 1865.0887255284583,
   "fuel": 767.371343687737,
   "active": [
-   "Takeoff 1500 ft"
+   "Takeoff 1500 ft",
+   "Stall 100 kt takeoff flaps"
   ]
  },
  "constraint_names": [

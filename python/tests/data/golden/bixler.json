@@ -831,7 +831,8 @@
   "empty": 0.8084417475587531,
   "fuel": 0.04991239579497521,
   "active": [
-   "Climb 2.5 m/s"
+   "Climb 2.5 m/s",
+   "Stall 7 m/s, landing configuration"
   ]
  },
  "constraint_names": [

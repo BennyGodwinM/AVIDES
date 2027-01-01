@@ -190,7 +190,8 @@
   "empty": 2492.4612390668453,
   "fuel": 900.2017363586367,
   "active": [
-   "Hover thrust margin (layout)"
+   "Hover thrust margin (layout)",
+   "Stall 110 kt"
   ]
  },
  "constraint_names": [

@@ -61,6 +61,9 @@ opens with it on.
 | Report | Full design report | Other formats, Versions |
 | Elsewhere | Help | Analyze, Ask Claude, Sync, the Modules menu |
 
+The active constraints listed with a result (also in the report preview and reports) are the
+requirements the design point sits on, including a stall or landing limit on wing loading.
+
 **Mission**, the first screen of a new project, holds the payload, range, cruise, reserve and each performance
 requirement with its speed or distance and altitude. Values marked *typical* are the class's starting values;
 requirements still named for a class starting value end in "(typical, no source)";

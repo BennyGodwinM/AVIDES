@@ -210,7 +210,8 @@
   "empty": 813.45864195669,
   "fuel": 170.74804239538102,
   "active": [
-   "Cruise 135 kt at 8000 ft (typical, no source)"
+   "Cruise 135 kt at 8000 ft (typical, no source)",
+   "Stall 55 kt (typical, no source)"
   ]
  },
  "constraint_names": [

@@ -3,7 +3,7 @@ V/STOL vectored-thrust fighter (layout example)  (solved in 71.3 ms on 4 threads
   W/S            81.9 psf
   T/W            1.200
   wing area      139.7 ft²
-  active         Hover thrust margin (layout)
+  active         Hover thrust margin (layout), Stall 110 kt
   buildup        payload 3968.3 lb | fuel 1984.6 lb | wing 915.8 lb | engine 1717.2 lb | other 2518.5 lb
 
 Payload-range (Breguet cruise at 10.7 km, 252 m/s; tank capacity is a placeholder, set [performance] tank_capacity)

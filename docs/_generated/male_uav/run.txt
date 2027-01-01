@@ -3,7 +3,7 @@ MALE ISR UAV (example)  (solved in 50.0 ms on 4 threads)
   W/S            20.0 psf
   P/W (W/N)      16.242
   wing area      609.7 ft²
-  active         Climb 500 ft/min at 25k
+  active         Climb 500 ft/min at 25k, Stall 65 kt
   buildup        payload 551.2 lb | fuel 4200.5 lb | wing 1748.4 lb | engine 1802.9 lb | other 3907.3 lb
 
 Payload-range (Breguet cruise at 6.1 km, 77 m/s; tank capacity is a placeholder, set [performance] tank_capacity)

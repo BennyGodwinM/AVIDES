@@ -169,7 +169,8 @@
   "empty": 33110.42529867939,
   "fuel": 19277.987528006684,
   "active": [
-   "Top of climb 300 ft/min at 35 kft (class default)"
+   "Top of climb 300 ft/min at 35 kft (class default)",
+   "Landing 4500 ft (class default)"
   ]
  },
  "constraint_names": [

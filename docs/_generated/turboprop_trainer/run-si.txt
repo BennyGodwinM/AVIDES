@@ -3,7 +3,7 @@ Turboprop trainer (example)  (solved in 55.8 ms on 4 threads)
   W/S            1367.7 N/m²
   P/W (W/N)      40.149
   wing area      15.4 m²
-  active         Cruise 280 kt at 15k
+  active         Cruise 280 kt at 15k, Stall 75 kt
   buildup        payload 450.0 kg | fuel 521.8 kg | wing 338.4 kg | engine 191.4 kg | other 643.5 kg
 
 Payload-range (Breguet cruise at 4.6 km, 134 m/s; tank capacity is a placeholder, set [performance] tank_capacity)

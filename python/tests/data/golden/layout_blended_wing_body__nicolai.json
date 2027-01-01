@@ -126,7 +126,8 @@
   "empty": 32852.44827512407,
   "fuel": 12572.804455574047,
   "active": [
-   "Top of climb 300 ft/min at 35k"
+   "Top of climb 300 ft/min at 35k",
+   "Approach stall 130 kt"
   ]
  },
  "constraint_names": [

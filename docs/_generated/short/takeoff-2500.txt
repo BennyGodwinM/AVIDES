@@ -3,7 +3,7 @@ Lightweight fighter (example)  (solved in 51.2 ms on 4 threads)
   W/S            81.9 psf
   T/W            0.760
   wing area      110.5 ft²
-  active         Ps 500 ft/s M0.9 at 15k
+  active         Ps 500 ft/s M0.9 at 15k, Stall 110 kt
   buildup        payload 3968.3 lb | fuel 1509.1 lb | wing 724.2 lb | engine 859.6 lb | other 1991.6 lb
 
 Payload-range (Breguet cruise at 10.7 km, 252 m/s; tank capacity is a placeholder, set [performance] tank_capacity)
