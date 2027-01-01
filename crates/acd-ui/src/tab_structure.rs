@@ -33,7 +33,7 @@ pub struct State {
     check: Option<(usize, usize)>,
     /// 0 wing box, 1 fuselage, 2 detail checks.
     view: usize,
-    detail: usize,
+    detail: crate::tab_detail::State,
     shell_check: Option<(usize, usize)>,
 }
 
@@ -124,14 +124,42 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, c: &Ctx) -> Option<Action> {
             );
             ui.add_space(4.0);
             action = if state.view == 2 {
-                // Hand checks need neither a design point nor a `[structures]` table.
-                crate::tab_detail::show(&mut state.detail, ui, c)
+                // Hand checks need neither a design point nor a `[structures]` table; with both, a
+                // load can be taken from a wing box station.
+                if let (Some(spec), Some(design)) = (
+                    c.project.structures.as_ref(),
+                    c.solution.and_then(|s| s.design.as_ref()),
+                ) {
+                    refresh(state, c, spec, design.sized.w0, design.wing_area);
+                }
+                let wing = match &state.cache {
+                    Some(Ok(s)) if c.project.structures.is_some() => {
+                        Some(crate::tab_detail::Wing {
+                            stations: &s.result.wing.stations,
+                            semi_m: s.result.wing.span_m / 2.0,
+                        })
+                    }
+                    _ => None,
+                };
+                crate::tab_detail::show(&mut state.detail, ui, c, wing)
                     .map(|d| Action::Detail(Box::new(d)))
             } else {
                 sized_views(state, ui, c)
             };
         });
     action
+}
+
+/// Size the structure again if its inputs or the design point changed.
+fn refresh(state: &mut State, c: &Ctx, spec: &StructuresSpec, w0_kg: f64, s_m2: f64) {
+    let key = format!(
+        "{:?}|{:?}|{}|{}|{}",
+        spec, c.project.loads, w0_kg, s_m2, c.project.aero.cl_max_clean
+    );
+    if state.cache.is_none() || state.key != key {
+        state.cache = Some(compute(c.project, w0_kg, s_m2));
+        state.key = key;
+    }
 }
 
 /// The wing box and fuselage views, which size the design point.
@@ -143,14 +171,7 @@ fn sized_views(state: &mut State, ui: &mut egui::Ui, c: &Ctx) -> Option<Action> 
     let Some(spec) = c.project.structures.clone() else {
         return empty_state(ui, c);
     };
-    let key = format!(
-        "{:?}|{:?}|{}|{}|{}",
-        spec, c.project.loads, design.sized.w0, design.wing_area, c.project.aero.cl_max_clean
-    );
-    if state.cache.is_none() || state.key != key {
-        state.cache = Some(compute(c.project, design.sized.w0, design.wing_area));
-        state.key = key;
-    }
+    refresh(state, c, &spec, design.sized.w0, design.wing_area);
 
     let mut edited = spec.clone();
     let wide = ui.available_width() > 820.0;
