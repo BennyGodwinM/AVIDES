@@ -329,6 +329,7 @@ impl App {
             }
             Page::Updates => {
                 ui.heading("Updates");
+                ui.label(concat!("Version ", env!("CARGO_PKG_VERSION")));
                 if p.offline {
                     ui.label("No checks while Work offline (Settings > Network) is on.");
                 }

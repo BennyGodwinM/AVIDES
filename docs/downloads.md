@@ -43,7 +43,7 @@ Each release lists the SHA-256 of every file in `SHA256SUMS.txt`: compare it wit
 
 ## Updating
 
-The app looks for a new release at startup and again every six hours while it is open (turn it off in the update
+Settings > Updates shows the version you are running. The app looks for a new release at startup and again every six hours while it is open (turn it off in the update
 dialog or with `acd update --startup-check off`). When a newer version exists a **Software update** window opens:
 
 - the new and current version, the release date, and how many releases you are behind;
