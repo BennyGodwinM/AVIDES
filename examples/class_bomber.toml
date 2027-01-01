@@ -81,14 +81,14 @@ name = "Descent, landing, shutdown"
 fraction = 0.9821
 
 [[constraints]]
-name = "Takeoff 6000 ft (PLACEHOLDER)"
+name = "Takeoff 6000 ft (typical, no source)"
 type = "takeoff_roll"
 altitude = "0 ft"
 distance = "6000 ft"
 beta = 1.0
 
 [[constraints]]
-name = "Landing 5000 ft (PLACEHOLDER)"
+name = "Landing 5000 ft (typical, no source)"
 type = "landing_roll"
 altitude = "0 ft"
 distance = "5000 ft"
@@ -96,21 +96,21 @@ decel_g = 0.25
 beta = 0.65
 
 [[constraints]]
-name = "Stall 130 kt (PLACEHOLDER)"
+name = "Stall 130 kt (typical, no source)"
 type = "stall"
 altitude = "0 ft"
 speed = "130 kt"
 beta = 0.7
 
 [[constraints]]
-name = "High-altitude cruise M0.8 at 35 kft (PLACEHOLDER)"
+name = "High-altitude cruise M0.8 at 35 kft (typical, no source)"
 type = "cruise"
 altitude = "35000 ft"
 mach = 0.8
 beta = 0.85
 
 [[constraints]]
-name = "Low-level dash M0.85 at 500 ft (PLACEHOLDER)"
+name = "Low-level dash M0.85 at 500 ft (typical, no source)"
 type = "cruise"
 altitude = "500 ft"
 mach = 0.85
@@ -118,7 +118,7 @@ beta = 0.8
 cdr = 0.003                 # PLACEHOLDER external stores
 
 [[constraints]]
-name = "Sustained 2 g turn M0.7 at 10 kft (PLACEHOLDER)"
+name = "Sustained 2 g turn M0.7 at 10 kft (typical, no source)"
 type = "turn"
 altitude = "10000 ft"
 mach = 0.7
@@ -126,7 +126,7 @@ n = 2.0
 beta = 0.8
 
 [[constraints]]
-name = "Service ceiling 45 kft (PLACEHOLDER)"
+name = "Service ceiling 45 kft (typical, no source)"
 type = "climb"
 altitude = "45000 ft"
 mach = 0.8

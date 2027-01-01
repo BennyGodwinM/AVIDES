@@ -3,7 +3,7 @@ My trainer  (solved in 51.2 ms on 4 threads)
   W/S            39.7 psf
   T/W            0.451
   wing area      138.5 ft²
-  active         Max speed M0.8 at 20 kft (PLACEHOLDER)
+  active         Max speed M0.8 at 20 kft (typical, no source)
   buildup        payload 881.8 lb | fuel 1394.1 lb | wing 851.2 lb | engine 452.0 lb | other 1927.2 lb
 
 Payload-range (Breguet cruise at 7.6 km, 201 m/s; tank capacity is a placeholder, set [performance] tank_capacity)

@@ -71,14 +71,14 @@ name = "Descent, landing, shutdown"
 fraction = 0.9851           # Roskam Table 2.1 trainers: 0.990 x 0.995
 
 [[constraints]]
-name = "Takeoff 3500 ft (PLACEHOLDER)"
+name = "Takeoff 3500 ft (typical, no source)"
 type = "takeoff_roll"
 altitude = "0 ft"
 distance = "3500 ft"
 beta = 1.0
 
 [[constraints]]
-name = "Landing 3500 ft (PLACEHOLDER)"
+name = "Landing 3500 ft (typical, no source)"
 type = "landing_roll"
 altitude = "0 ft"
 distance = "3500 ft"
@@ -86,14 +86,14 @@ decel_g = 0.3
 beta = 0.75
 
 [[constraints]]
-name = "Stall 85 kt (PLACEHOLDER)"
+name = "Stall 85 kt (typical, no source)"
 type = "stall"
 altitude = "0 ft"
 speed = "85 kt"
 beta = 0.8
 
 [[constraints]]
-name = "Max speed M0.8 at 20 kft (PLACEHOLDER)"
+name = "Max speed M0.8 at 20 kft (typical, no source)"
 type = "cruise"
 altitude = "20000 ft"
 mach = 0.8
@@ -101,7 +101,7 @@ beta = 0.9
 cdr = 0.004                 # PLACEHOLDER: pylons/stores
 
 [[constraints]]
-name = "Sustained 3 g turn M0.6 at 10 kft (PLACEHOLDER)"
+name = "Sustained 3 g turn M0.6 at 10 kft (typical, no source)"
 type = "turn"
 altitude = "10000 ft"
 mach = 0.6
@@ -109,7 +109,7 @@ n = 3.0
 beta = 0.9
 
 [[constraints]]
-name = "Ps 100 ft/s M0.6 at 10 kft (PLACEHOLDER)"
+name = "Ps 100 ft/s M0.6 at 10 kft (typical, no source)"
 type = "specific_excess_power"
 altitude = "10000 ft"
 mach = 0.6
@@ -118,7 +118,7 @@ ps = "100 ft/s"
 beta = 0.9
 
 [[constraints]]
-name = "Initial climb 4000 ft/min (PLACEHOLDER)"
+name = "Initial climb 4000 ft/min (typical, no source)"
 type = "climb"
 altitude = "0 ft"
 mach = 0.45
@@ -126,7 +126,7 @@ rate = "4000 ft/min"
 beta = 0.95
 
 [[constraints]]
-name = "Service ceiling 40 kft (PLACEHOLDER)"
+name = "Service ceiling 40 kft (typical, no source)"
 type = "climb"
 altitude = "40000 ft"
 mach = 0.7

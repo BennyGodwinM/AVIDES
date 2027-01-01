@@ -1702,7 +1702,7 @@ name = "Descent, landing, shutdown"
 fraction = 0.9860
 
 [[constraints]]
-name = "Takeoff 1500 ft (PLACEHOLDER)"
+name = "Takeoff 1500 ft (typical, no source)"
 type = "takeoff_roll"
 altitude = "0 ft"
 distance = "1500 ft"
@@ -1710,7 +1710,7 @@ mu = 0.04
 beta = 1.0
 
 [[constraints]]
-name = "Landing 1500 ft (PLACEHOLDER)"
+name = "Landing 1500 ft (typical, no source)"
 type = "landing_roll"
 altitude = "0 ft"
 distance = "1500 ft"
@@ -1718,21 +1718,21 @@ decel_g = 0.3
 beta = 0.95
 
 [[constraints]]
-name = "Stall 55 kt (PLACEHOLDER)"
+name = "Stall 55 kt (typical, no source)"
 type = "stall"
 altitude = "0 ft"
 speed = "55 kt"
 beta = 1.0
 
 [[constraints]]
-name = "Cruise 135 kt at 8000 ft (PLACEHOLDER)"
+name = "Cruise 135 kt at 8000 ft (typical, no source)"
 type = "cruise"
 altitude = "8000 ft"
 speed = "135 kt"
 beta = 0.95
 
 [[constraints]]
-name = "Initial climb 800 ft/min (PLACEHOLDER)"
+name = "Initial climb 800 ft/min (typical, no source)"
 type = "climb"
 altitude = "0 ft"
 speed = "75 kt"
@@ -1741,7 +1741,7 @@ beta = 1.0
 cdr = 0.012
 
 [[constraints]]
-name = "Service ceiling 15 kft (PLACEHOLDER)"
+name = "Service ceiling 15 kft (typical, no source)"
 type = "climb"
 altitude = "15000 ft"
 speed = "90 kt"

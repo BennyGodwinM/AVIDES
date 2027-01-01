@@ -20,7 +20,7 @@
     "distance": 457.20000000000005,
     "liftoff_speed_factor": 1.2,
     "mu": 0.04,
-    "name": "Takeoff 1500 ft (PLACEHOLDER)",
+    "name": "Takeoff 1500 ft (typical, no source)",
     "rotation_time": 3.0,
     "type": "takeoff_roll"
    },
@@ -30,7 +30,7 @@
     "cdr": 0.0,
     "decel_g": 0.3,
     "distance": 457.20000000000005,
-    "name": "Landing 1500 ft (PLACEHOLDER)",
+    "name": "Landing 1500 ft (typical, no source)",
     "touchdown_speed_factor": 1.15,
     "type": "landing_roll"
    },
@@ -38,7 +38,7 @@
     "altitude": 0.0,
     "beta": 1.0,
     "cdr": 0.0,
-    "name": "Stall 55 kt (PLACEHOLDER)",
+    "name": "Stall 55 kt (typical, no source)",
     "speed": 28.294444444444448,
     "type": "stall"
    },
@@ -47,7 +47,7 @@
     "beta": 0.95,
     "cdr": 0.0,
     "mach": null,
-    "name": "Cruise 135 kt at 8000 ft (PLACEHOLDER)",
+    "name": "Cruise 135 kt at 8000 ft (typical, no source)",
     "speed": 69.45,
     "type": "cruise"
    },
@@ -56,7 +56,7 @@
     "beta": 1.0,
     "cdr": 0.012,
     "mach": null,
-    "name": "Initial climb 800 ft/min (PLACEHOLDER)",
+    "name": "Initial climb 800 ft/min (typical, no source)",
     "rate": 4.064,
     "speed": 38.583333333333336,
     "type": "climb"
@@ -66,7 +66,7 @@
     "beta": 0.9,
     "cdr": 0.0,
     "mach": null,
-    "name": "Service ceiling 15 kft (PLACEHOLDER)",
+    "name": "Service ceiling 15 kft (typical, no source)",
     "rate": 0.508,
     "speed": 46.300000000000004,
     "type": "climb"
@@ -214,22 +214,22 @@
   "empty": 420.89132361487935,
   "fuel": 156.79358824243027,
   "active": [
-   "Cruise 135 kt at 8000 ft (PLACEHOLDER)"
+   "Cruise 135 kt at 8000 ft (typical, no source)"
   ]
  },
  "constraint_names": [
-  "Takeoff 1500 ft (PLACEHOLDER)",
-  "Cruise 135 kt at 8000 ft (PLACEHOLDER)",
-  "Initial climb 800 ft/min (PLACEHOLDER)",
-  "Service ceiling 15 kft (PLACEHOLDER)"
+  "Takeoff 1500 ft (typical, no source)",
+  "Cruise 135 kt at 8000 ft (typical, no source)",
+  "Initial climb 800 ft/min (typical, no source)",
+  "Service ceiling 15 kft (typical, no source)"
  ],
  "wing_loading_limits": [
   [
-   "Landing 1500 ft (PLACEHOLDER)",
+   "Landing 1500 ft (typical, no source)",
    2622.97986513361
   ],
   [
-   "Stall 55 kt (PLACEHOLDER)",
+   "Stall 55 kt (typical, no source)",
    686.4935755118421
   ]
  ],

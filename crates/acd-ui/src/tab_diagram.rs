@@ -316,10 +316,10 @@ pub fn diagram(
     }
 }
 
-/// A class's starting requirements are named "... (PLACEHOLDER)". The overview and editor warn
+/// A class's starting requirements are named "... (typical, no source)". The overview and editor warn
 /// about them, so the legend leaves the tag off.
 fn legend_name(name: &str) -> &str {
-    name.strip_suffix(" (PLACEHOLDER)").unwrap_or(name)
+    name.strip_suffix(" (typical, no source)").unwrap_or(name)
 }
 
 /// Factor from the solver's loading to the one shown: W/N becomes hp/lbf in US units.

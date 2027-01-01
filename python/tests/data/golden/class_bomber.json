@@ -20,7 +20,7 @@
     "distance": 1828.8000000000002,
     "liftoff_speed_factor": 1.2,
     "mu": 0.04,
-    "name": "Takeoff 6000 ft (PLACEHOLDER)",
+    "name": "Takeoff 6000 ft (typical, no source)",
     "rotation_time": 3.0,
     "type": "takeoff_roll"
    },
@@ -30,7 +30,7 @@
     "cdr": 0.0,
     "decel_g": 0.25,
     "distance": 1524.0,
-    "name": "Landing 5000 ft (PLACEHOLDER)",
+    "name": "Landing 5000 ft (typical, no source)",
     "touchdown_speed_factor": 1.15,
     "type": "landing_roll"
    },
@@ -38,7 +38,7 @@
     "altitude": 0.0,
     "beta": 0.7,
     "cdr": 0.0,
-    "name": "Stall 130 kt (PLACEHOLDER)",
+    "name": "Stall 130 kt (typical, no source)",
     "speed": 66.87777777777778,
     "type": "stall"
    },
@@ -47,7 +47,7 @@
     "beta": 0.85,
     "cdr": 0.0,
     "mach": 0.8,
-    "name": "High-altitude cruise M0.8 at 35 kft (PLACEHOLDER)",
+    "name": "High-altitude cruise M0.8 at 35 kft (typical, no source)",
     "speed": null,
     "type": "cruise"
    },
@@ -56,7 +56,7 @@
     "beta": 0.8,
     "cdr": 0.003,
     "mach": 0.85,
-    "name": "Low-level dash M0.85 at 500 ft (PLACEHOLDER)",
+    "name": "Low-level dash M0.85 at 500 ft (typical, no source)",
     "speed": null,
     "type": "cruise"
    },
@@ -66,7 +66,7 @@
     "cdr": 0.0,
     "mach": 0.7,
     "n": 2.0,
-    "name": "Sustained 2 g turn M0.7 at 10 kft (PLACEHOLDER)",
+    "name": "Sustained 2 g turn M0.7 at 10 kft (typical, no source)",
     "speed": null,
     "type": "turn"
    },
@@ -75,7 +75,7 @@
     "beta": 0.7,
     "cdr": 0.0,
     "mach": 0.8,
-    "name": "Service ceiling 45 kft (PLACEHOLDER)",
+    "name": "Service ceiling 45 kft (typical, no source)",
     "rate": 0.508,
     "speed": null,
     "type": "climb"
@@ -201,23 +201,23 @@
   "empty": 14153.195108057722,
   "fuel": 10427.088682994854,
   "active": [
-   "Service ceiling 45 kft (PLACEHOLDER)"
+   "Service ceiling 45 kft (typical, no source)"
   ]
  },
  "constraint_names": [
-  "Takeoff 6000 ft (PLACEHOLDER)",
-  "High-altitude cruise M0.8 at 35 kft (PLACEHOLDER)",
-  "Low-level dash M0.85 at 500 ft (PLACEHOLDER)",
-  "Sustained 2 g turn M0.7 at 10 kft (PLACEHOLDER)",
-  "Service ceiling 45 kft (PLACEHOLDER)"
+  "Takeoff 6000 ft (typical, no source)",
+  "High-altitude cruise M0.8 at 35 kft (typical, no source)",
+  "Low-level dash M0.85 at 500 ft (typical, no source)",
+  "Sustained 2 g turn M0.7 at 10 kft (typical, no source)",
+  "Service ceiling 45 kft (typical, no source)"
  ],
  "wing_loading_limits": [
   [
-   "Landing 5000 ft (PLACEHOLDER)",
+   "Landing 5000 ft (typical, no source)",
    13843.504843760713
   ],
   [
-   "Stall 130 kt (PLACEHOLDER)",
+   "Stall 130 kt (typical, no source)",
    5478.980602668302
   ]
  ],

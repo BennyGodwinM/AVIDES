@@ -749,7 +749,7 @@
     "distance": 400.0,
     "liftoff_speed_factor": 1.2,
     "mu": 0.04,
-    "name": "Takeoff 400 m (PLACEHOLDER)",
+    "name": "Takeoff 400 m (typical, no source)",
     "rotation_time": 3.0,
     "type": "takeoff_roll"
    },
@@ -757,7 +757,7 @@
     "altitude": 0.0,
     "beta": 1.0,
     "cdr": 0.0,
-    "name": "Stall 28 m/s (PLACEHOLDER)",
+    "name": "Stall 28 m/s (typical, no source)",
     "speed": 28.0,
     "type": "stall"
    },
@@ -766,7 +766,7 @@
     "beta": 0.95,
     "cdr": 0.0,
     "mach": null,
-    "name": "Cruise 50 m/s at 1500 m (PLACEHOLDER)",
+    "name": "Cruise 50 m/s at 1500 m (typical, no source)",
     "speed": 50.0,
     "type": "cruise"
    },
@@ -775,7 +775,7 @@
     "beta": 1.0,
     "cdr": 0.0,
     "mach": null,
-    "name": "Climb 3 m/s (PLACEHOLDER)",
+    "name": "Climb 3 m/s (typical, no source)",
     "rate": 3.0,
     "speed": 40.0,
     "type": "climb"
@@ -868,17 +868,17 @@
   "empty": 150.37973131588802,
   "fuel": 10.30033369257524,
   "active": [
-   "Climb 3 m/s (PLACEHOLDER)"
+   "Climb 3 m/s (typical, no source)"
   ]
  },
  "constraint_names": [
-  "Takeoff 400 m (PLACEHOLDER)",
-  "Cruise 50 m/s at 1500 m (PLACEHOLDER)",
-  "Climb 3 m/s (PLACEHOLDER)"
+  "Takeoff 400 m (typical, no source)",
+  "Cruise 50 m/s at 1500 m (typical, no source)",
+  "Climb 3 m/s (typical, no source)"
  ],
  "wing_loading_limits": [
   [
-   "Stall 28 m/s (PLACEHOLDER)",
+   "Stall 28 m/s (typical, no source)",
    672.2800099466092
   ]
  ],

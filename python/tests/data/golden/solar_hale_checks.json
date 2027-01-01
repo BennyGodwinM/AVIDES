@@ -17,7 +17,7 @@
     "altitude": 0.0,
     "beta": 1.0,
     "cdr": 0.0,
-    "name": "Stall 5.5 m/s (PLACEHOLDER)",
+    "name": "Stall 5.5 m/s (typical, no source)",
     "speed": 5.5,
     "type": "stall"
    },
@@ -26,7 +26,7 @@
     "beta": 1.0,
     "cdr": 0.0,
     "mach": null,
-    "name": "Cruise 24 m/s at 20 km (PLACEHOLDER)",
+    "name": "Cruise 24 m/s at 20 km (typical, no source)",
     "speed": 24.0,
     "type": "cruise"
    }
@@ -109,15 +109,15 @@
   "empty": 89.05531130991814,
   "fuel": 116.2823219725126,
   "active": [
-   "Cruise 24 m/s at 20 km (PLACEHOLDER)"
+   "Cruise 24 m/s at 20 km (typical, no source)"
   ]
  },
  "constraint_names": [
-  "Cruise 24 m/s at 20 km (PLACEHOLDER)"
+  "Cruise 24 m/s at 20 km (typical, no source)"
  ],
  "wing_loading_limits": [
   [
-   "Stall 5.5 m/s (PLACEHOLDER)",
+   "Stall 5.5 m/s (typical, no source)",
    25.939375383781798
   ]
  ],

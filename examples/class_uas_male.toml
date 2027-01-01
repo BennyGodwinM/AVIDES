@@ -69,14 +69,14 @@ name = "Descent, landing, shutdown"
 fraction = 0.9800           # Roskam Table 2.1 regional turboprops: 0.985 x 0.995
 
 [[constraints]]
-name = "Takeoff 1200 m (PLACEHOLDER)"
+name = "Takeoff 1200 m (typical, no source)"
 type = "takeoff_roll"
 altitude = "0 m"
 distance = "1200 m"
 beta = 1.0
 
 [[constraints]]
-name = "Landing 1200 m (PLACEHOLDER)"
+name = "Landing 1200 m (typical, no source)"
 type = "landing_roll"
 altitude = "0 m"
 distance = "1200 m"
@@ -84,28 +84,28 @@ decel_g = 0.2
 beta = 0.7
 
 [[constraints]]
-name = "Stall 65 kt (PLACEHOLDER)"
+name = "Stall 65 kt (typical, no source)"
 type = "stall"
 altitude = "0 m"
 speed = "65 kt"
 beta = 1.0
 
 [[constraints]]
-name = "Cruise 150 kt at 20 kft (PLACEHOLDER)"
+name = "Cruise 150 kt at 20 kft (typical, no source)"
 type = "cruise"
 altitude = "20000 ft"
 speed = "150 kt"
 beta = 0.9
 
 [[constraints]]
-name = "Dash 200 kt at 20 kft (PLACEHOLDER)"
+name = "Dash 200 kt at 20 kft (typical, no source)"
 type = "cruise"
 altitude = "20000 ft"
 speed = "200 kt"
 beta = 0.85
 
 [[constraints]]
-name = "Initial climb 1000 ft/min (PLACEHOLDER)"
+name = "Initial climb 1000 ft/min (typical, no source)"
 type = "climb"
 altitude = "0 m"
 speed = "90 kt"
@@ -114,7 +114,7 @@ beta = 1.0
 cdr = 0.01
 
 [[constraints]]
-name = "Service ceiling 40 kft (PLACEHOLDER)"
+name = "Service ceiling 40 kft (typical, no source)"
 type = "climb"
 altitude = "40000 ft"
 speed = "130 kt"

@@ -1417,7 +1417,7 @@
     "distance": 1371.6000000000001,
     "liftoff_speed_factor": 1.2,
     "mu": 0.04,
-    "name": "Takeoff 4500 ft (PLACEHOLDER)",
+    "name": "Takeoff 4500 ft (typical, no source)",
     "rotation_time": 3.0,
     "type": "takeoff_roll"
    },
@@ -1427,7 +1427,7 @@
     "cdr": 0.0,
     "decel_g": 0.25,
     "distance": 1066.8,
-    "name": "Landing 3500 ft (PLACEHOLDER)",
+    "name": "Landing 3500 ft (typical, no source)",
     "touchdown_speed_factor": 1.15,
     "type": "landing_roll"
    },
@@ -1435,7 +1435,7 @@
     "altitude": 0.0,
     "beta": 0.75,
     "cdr": 0.0,
-    "name": "Stall 95 kt (PLACEHOLDER)",
+    "name": "Stall 95 kt (typical, no source)",
     "speed": 48.87222222222223,
     "type": "stall"
    },
@@ -1444,7 +1444,7 @@
     "beta": 0.9,
     "cdr": 0.0,
     "mach": null,
-    "name": "Cruise 300 kt at 21 kft (PLACEHOLDER)",
+    "name": "Cruise 300 kt at 21 kft (typical, no source)",
     "speed": 154.33333333333334,
     "type": "cruise"
    },
@@ -1454,7 +1454,7 @@
     "cdr": 0.004,
     "mach": null,
     "n": 1.5,
-    "name": "Low-level search 200 kt at 1000 ft, 2 g turn (PLACEHOLDER)",
+    "name": "Low-level search 200 kt at 1000 ft, 2 g turn (typical, no source)",
     "speed": 102.8888888888889,
     "type": "turn"
    },
@@ -1463,7 +1463,7 @@
     "beta": 1.0,
     "cdr": 0.02,
     "mach": null,
-    "name": "Initial climb 1800 ft/min (PLACEHOLDER)",
+    "name": "Initial climb 1800 ft/min (typical, no source)",
     "rate": 9.144,
     "speed": 72.02222222222223,
     "type": "climb"
@@ -1473,7 +1473,7 @@
     "beta": 0.75,
     "cdr": 0.0,
     "mach": null,
-    "name": "Service ceiling 28 kft (PLACEHOLDER)",
+    "name": "Service ceiling 28 kft (typical, no source)",
     "rate": 0.508,
     "speed": 102.8888888888889,
     "type": "climb"
@@ -1626,23 +1626,23 @@
   "empty": 50991.10481973885,
   "fuel": 33682.27265103782,
   "active": [
-   "Cruise 300 kt at 21 kft (PLACEHOLDER)"
+   "Cruise 300 kt at 21 kft (typical, no source)"
   ]
  },
  "constraint_names": [
-  "Takeoff 4500 ft (PLACEHOLDER)",
-  "Cruise 300 kt at 21 kft (PLACEHOLDER)",
-  "Low-level search 200 kt at 1000 ft, 2 g turn (PLACEHOLDER)",
-  "Initial climb 1800 ft/min (PLACEHOLDER)",
-  "Service ceiling 28 kft (PLACEHOLDER)"
+  "Takeoff 4500 ft (typical, no source)",
+  "Cruise 300 kt at 21 kft (typical, no source)",
+  "Low-level search 200 kt at 1000 ft, 2 g turn (typical, no source)",
+  "Initial climb 1800 ft/min (typical, no source)",
+  "Service ceiling 28 kft (typical, no source)"
  ],
  "wing_loading_limits": [
   [
-   "Landing 3500 ft (PLACEHOLDER)",
+   "Landing 3500 ft (typical, no source)",
    8998.27814844447
   ],
   [
-   "Stall 95 kt (PLACEHOLDER)",
+   "Stall 95 kt (typical, no source)",
    2925.905321839138
   ]
  ],
