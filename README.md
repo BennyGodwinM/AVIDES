@@ -31,7 +31,7 @@ one engine, and bundles a Python/OpenMDAO engine for gradient-based optimization
 
 ![Constraint diagram with the minimum-weight design point](docs/images/diagram.png)
 
-> **Status:** v1.4.0 is released (1 January 2027): the Windows app and the browser version, now with offline help and clearer records of where results come from (v1.3.0 added the six-step workflow and configuration compare on 22 December; v1.2.0 corrected rotor, loiter and induced-drag physics on 21 December; v1.1.0 added the Configuration builder on 19 December; v1.0.0 shipped on 18 December). The Mac and iPad apps follow after hands-on testing in January. See [`CHANGELOG.md`](CHANGELOG.md) for what each release
+> **Status:** v1.5.0 is released (1 January 2027): the Windows app and the browser version, now with the first views of a Structural sizing tab (v1.4.0 added offline help and clearer records of where results come from on 1 January; v1.3.0 added the six-step workflow and configuration compare on 22 December; v1.2.0 corrected rotor, loiter and induced-drag physics on 21 December; v1.1.0 added the Configuration builder on 19 December; v1.0.0 shipped on 18 December). The Mac and iPad apps follow after hands-on testing in January. See [`CHANGELOG.md`](CHANGELOG.md) for what each release
 > contains and the [roadmap](#roadmap-and-releases) for what is next. Features marked *partly verified* in the
 > user guide are built from the published method but not yet checked against an independent reference.
 >
@@ -58,7 +58,7 @@ one engine, and bundles a Python/OpenMDAO engine for gradient-based optimization
 
 ## Project status and schedule
 
-**v1.4.0 was released on 1 January 2027** (Windows app and browser version; v1.3.0 shipped on 22 December, v1.2.0 shipped on 21 December, v1.1.0 on 19 December and v1.0.0 on 18 December; Mac and iPad follow after hands-on testing in January). The remaining milestones below are the queued work waves and the v1.0.0 release and docs issues. The block below is refreshed every 12 hours from the
+**v1.5.0 was released on 1 January 2027** (Windows app and browser version; v1.4.0 shipped on 1 January, v1.3.0 shipped on 22 December, v1.2.0 shipped on 21 December, v1.1.0 on 19 December and v1.0.0 on 18 December; Mac and iPad follow after hands-on testing in January). The remaining milestones below are the queued work waves and the v1.0.0 release and docs issues. The block below is refreshed every 12 hours from the
 GitHub milestones and releases, using the same progress numbers as the Gantt page (v0.6.0 is the average of the build tracks;
 v0.7.0 to v0.9.0 are the queued work waves); the full Gantt chart is on the
 [roadmap page](https://bennygodwinm.github.io/AVIDES/roadmap/).

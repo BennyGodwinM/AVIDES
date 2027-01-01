@@ -1,1 +1,0 @@
-- Structural sizing tab: a Fuselage view with skin thickness from nose to tail, margins of safety by failure mode, an optional pressurization fatigue limit and an optional combined bending and pressure case.
