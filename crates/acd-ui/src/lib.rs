@@ -57,6 +57,7 @@ mod tab_oml_view;
 mod tab_overview;
 mod tab_perf;
 mod tab_propenv;
+mod tab_structure;
 mod tab_studies;
 mod tab_studies_edit;
 mod tab_studies_edit_concepts;
@@ -161,6 +162,7 @@ enum Tab {
     Surface,
     Buildup,
     Loads,
+    Structure,
     Performance,
     Energy,
     Vehicle,
@@ -284,7 +286,8 @@ impl Tab {
         (Tab::Diagram, "Diagram"),
         (Tab::Surface, "3D surface"),
         (Tab::Buildup, "Buildup"),
-        (Tab::Loads, "Loads and structures"),
+        (Tab::Loads, "Loads"),
+        (Tab::Structure, "Structural sizing"),
         (Tab::Performance, "Performance"),
         (Tab::Energy, "Energy"),
         (Tab::Vehicle, "Vehicle studies"),
@@ -444,6 +447,7 @@ struct App {
     builder: tab_builder::State,
     requirements: tab_requirements::State,
     loads: tab_loads::State,
+    structure: tab_structure::State,
     vehicle: tab_vehicle::State,
     studies_hist: tab_studies::History,
     overview: tab_overview::State,
@@ -677,6 +681,7 @@ impl App {
             builder: Default::default(),
             requirements: Default::default(),
             loads: Default::default(),
+            structure: Default::default(),
             vehicle: Default::default(),
             studies_hist: Default::default(),
             overview: Default::default(),
@@ -3592,6 +3597,7 @@ impl eframe::App for App {
         let mut suggested: Option<(Project, String)> = None;
         let mut eta_apply: Option<(f64, Vec<[f64; 2]>)> = None;
         let mut loads_action: Option<tab_loads::Action> = None;
+        let mut structure_action: Option<tab_structure::Action> = None;
         let mut perf_action: Option<tab_perf::Action> = None;
         let mut energy_action: Option<tab_energy::Action> = None;
         let mut vehicle_action: Option<tab_vehicle::Action> = None;
@@ -3760,6 +3766,9 @@ impl eframe::App for App {
                             versions_action = tab_versions::show(&mut self.versions, ui, &self.project, sol, self.units, &self.path_text);
                         }
                         Tab::Loads => loads_action = tab_loads::show(&mut self.loads, ui, &c),
+                        Tab::Structure => {
+                            structure_action = tab_structure::show(&mut self.structure, ui, &c)
+                        }
                         Tab::Performance => perf_action = tab_perf::show(ui, &c),
                         Tab::Energy => energy_action = tab_energy::show(ui, &c),
                         Tab::Vehicle => vehicle_action = tab_vehicle::show(&mut self.vehicle, ui, &c),
@@ -3818,6 +3827,10 @@ impl eframe::App for App {
         }
         if let Some(a) = loads_action {
             self.status = status::Status::info(tab_loads::apply(&mut self.project, a));
+        }
+        if let Some(a) = structure_action {
+            self.status = status::Status::info(tab_structure::apply(&mut self.project, a));
+            self.needs_solve = true;
         }
         if let Some(a) = propenv_action {
             self.status = status::Status::info(tab_propenv::apply(&mut self.project, a));
@@ -4081,6 +4094,7 @@ fn startup_arg(arg: Option<&str>) -> StartArg {
         "surface" => StartArg::Tab(Tab::Surface),
         "buildup" => StartArg::Tab(Tab::Buildup),
         "loads" => StartArg::Tab(Tab::Loads),
+        "structure" => StartArg::Tab(Tab::Structure),
         "performance" => StartArg::Tab(Tab::Performance),
         "energy" => StartArg::Tab(Tab::Energy),
         "vehicle" => StartArg::Tab(Tab::Vehicle),

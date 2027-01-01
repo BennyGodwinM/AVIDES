@@ -1,0 +1,1 @@
+- Structural sizing tab (Analyze, Advanced): wing box cover and web thickness along the span, margins of safety by failure mode with their sources, optional 1 g fatigue limit, minimum gauge and empty-tank case. Wing box and fuselage results moved here from the Loads and structures tab, now called Loads.

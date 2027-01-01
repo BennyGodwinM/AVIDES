@@ -28,7 +28,7 @@ fn obj(props: Value, required: &[&str]) -> Value {
     json!({"type": "object", "properties": props, "required": required, "additionalProperties": false})
 }
 
-pub const TABS_HINT: &str = "Overview, Editor, Requirements, Learn, Diagram, 3D surface, Buildup, Loads and structures, Performance, Energy, Vehicle studies, Propulsion, Studies, Pareto, Sensitivity, Uncertainty, Surrogates, OpenMDAO, Tools, Propeller, VTOL, Layout, Report, Fleet, Versions";
+pub const TABS_HINT: &str = "Overview, Editor, Requirements, Learn, Diagram, 3D surface, Buildup, Loads, Structural sizing, Performance, Energy, Vehicle studies, Propulsion, Studies, Pareto, Sensitivity, Uncertainty, Surrogates, OpenMDAO, Tools, Propeller, VTOL, Layout, Report, Fleet, Versions";
 
 pub const TOOLS: &[ToolSpec] = &[
     ToolSpec {

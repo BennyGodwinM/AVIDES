@@ -4313,7 +4313,7 @@ pub fn aeroelastics(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
         if !on {
             hint(
                 ui,
-                "Wing divergence speed and flutter-speed margin against 1.15 x VD from the first torsion frequency. Report only; it does not change the sizing. Shown on the Loads and structures tab.",
+                "Wing divergence speed and flutter-speed margin against 1.15 x VD from the first torsion frequency. Report only; it does not change the sizing. Shown on the Loads tab.",
             );
             return *ch;
         }

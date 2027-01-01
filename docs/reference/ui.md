@@ -35,7 +35,7 @@ The bar under the title is the path through a design: six numbered steps, then *
 | **4 Optimize** | OpenMDAO, Trade study, Sensitivity, Uncertainty, Surrogates, Design studies | the optimizer result matches the project |
 | **5 Shape** | Layout / OML, Configuration builder, Propeller | you press **Next: Report** |
 | **6 Report** | Reports, Versions | a report has been saved |
-| Analyze | Loads and structures, Performance, Energy, Vehicle studies, Propulsion, Tools | optional |
+| Analyze | Loads, Structural sizing, Performance, Energy, Vehicle studies, Propulsion, Tools | optional |
 | Help | Learn, Validation | |
 
 The bar above the status line says what to do on the current step and has one **Next** button, grey until the
@@ -208,18 +208,21 @@ Report-only propulsion installation and environmental screening of the sized des
 
 Changes affect the open project only; save it to keep them. Help topic: `propenv.overview`.
 
-## Loads and structures tab
+## Loads tab
 
-Shows the report-only flight loads and first-pass structures of the sized design point (the same numbers as `acd loads`, `acd structures` and `acd subsystems`).
+Shows the report-only flight loads, aeroelastics and subsystems of the sized design point (the same numbers as `acd loads`, `acd structures` and `acd subsystems`).
 
 | Part | What it shows |
 |---|---|
 | V-n diagram | Maneuver polygon (shaded), positive and negative gust lines (dashed), VA, VB, VC and VD markers, limit load factors (solid) and ultimate (red dashed). Hover for speed and load factor. The chips above the plot give limit and ultimate g, VA, VC, VD and wing loading. |
-| Structures | Root cap area, bending material, wing box and fuselage shell mass, total as a percentage of takeoff mass, and the cap area along the span. Needs a `[structures]` table; the limit load factor comes from the V-n diagram unless the table sets `n_limit`. |
 | Aeroelastics | Wing divergence speed and flutter-speed margin against the dive speed VD (a first look from the first torsion frequency; the same numbers as `acd aeroelastics`). Edit the inputs in the Editor tab under **Aeroelastics**; with no table the card offers **Add starter [aeroelastics] table**. Help topic: `loads.aeroelastics`. |
 | Subsystems | Fuel CG travel and tank volume margin (with a small CG-versus-burn plot), electrical peak in kVA, hydraulic peak in L/min and thermal heat load in kW. Shown when the project has a `[subsystems]` table. |
 
-With no `[loads]` table the tab shows an empty state with **Load example [loads] values**. The starter sets the category (`ga_normal` for propeller aircraft, `transport` otherwise) and a design cruise speed `vc_eas_ms` from the sized wing loading (FAR 23.335(a): 33 sqrt(W/S) kt, W/S in lb/ft2). It changes the open project only; save it to keep it. Everything is closed form and recomputed only when the tables or the design point change. Help topics: `loads.vn`, `loads.structures`, `loads.subsystems`.
+With no `[loads]` table the tab shows an empty state with **Load example [loads] values**. The starter sets the category (`ga_normal` for propeller aircraft, `transport` otherwise) and a design cruise speed `vc_eas_ms` from the sized wing loading (FAR 23.335(a): 33 sqrt(W/S) kt, W/S in lb/ft2). It changes the open project only; save it to keep it. Everything is closed form and recomputed only when the tables or the design point change. Help topics: `loads.vn`, `loads.subsystems`.
+
+## Structural sizing tab
+
+Sizes the wing box station by station, with margins of safety by failure mode, from the limit load on the Loads tab. It needs **Advanced** on. See [Structural sizing](../workflow/structural-sizing.md). Help topic: `loads.structures`.
 
 ## Design studies tab
 

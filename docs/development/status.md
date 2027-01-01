@@ -93,7 +93,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Novel-configuration tutorials (blended wing body, box wing, tilt-prop air taxi: Learn tab steps, guide pages, slide deck) | {bdg-success}`available` see [Tutorials](../tutorials/index.md) |
 | Native vortex-lattice solver (`acd vlm`: lift slope, induced drag, neutral point, static margin; stability cross-check) | {bdg-info}`partial` screening level, checked against elliptic-wing closed forms; see [Vortex lattice](../vlm.md) |
 | Design studies, Performance, Energy, Vehicle studies and Propulsion tabs (desktop and web) | {bdg-success}`available` see the [desktop app reference](../reference/ui.md) |
-| Aeroelastics first look on the Loads and structures tab (divergence and flutter margin) | {bdg-info}`partial` first look only |
+| Aeroelastics first look on the Loads tab (divergence and flutter margin) | {bdg-info}`partial` first look only |
 | Cloud sync (`acd sync`, self-hostable `acd-sync-server`) | {bdg-info}`partial` CLI, a desktop Sync settings page with one-time-code device pairing, and the browser version; optional client-side encryption (`--encrypt`); no email sign-in yet; see [Cloud sync](../workflow/cloud-sync.md) |
 | Airfoil generation, screening analysis and constrained CST design (`acd airfoil`) | {bdg-info}`partial` CLI and an Airfoil design window (Project menu), with an XFOIL comparison and inverse design from a target Cp; screening-level accuracy; see [Airfoil](../airfoil.md) |
 | Surrogate models from run tables (`acd surrogate fit` and `predict`: RBF and Kriging, cross-validation, sampling) | {bdg-info}`partial` CLI only; see [Surrogates](../surrogate.md) |

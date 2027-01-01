@@ -655,7 +655,7 @@ impl StructuresSpec {
             (upper, lower, a_b > a_tension(p) && a_b >= upper)
         };
         // Margins of a cover with area `a` under limit cap load `p`.
-        let cover_checks = |p: f64, wbox: f64, a: f64, t_skin: f64, q_t: f64, is_upper: bool| {
+        let cover_checks = |p: f64, wbox: f64, a: f64, q_t: f64, is_upper: bool| {
             let mut v = Vec::new();
             let pn = p * n_neg_ratio;
             // The case that puts this cover in tension, and the one that compresses it.
@@ -668,12 +668,17 @@ impl StructuresSpec {
                     v.push(stress_check("stiffened panel buckling", ult * p_c / a, sig));
                 }
                 if let (false, Some(s1)) = (is_upper, self.lower_stress_1g_mpa) {
-                    v.push(stress_check("fatigue, 1 g stress", p_t / (n * a), s1 * 1.0e6));
+                    v.push(stress_check(
+                        "fatigue, 1 g stress",
+                        p_t / (n * a),
+                        s1 * 1.0e6,
+                    ));
                 }
             }
-            if q_t > 0.0 && t_skin > 0.0 {
+            if q_t > 0.0 && a > 0.0 {
+                // Torsion shear on the cover as built (`a` already includes any skin added for it).
                 let tau_a = self.shear_allowable_fraction * ftu;
-                v.push(stress_check("torsion shear", q_t / t_skin, tau_a));
+                v.push(stress_check("torsion shear", q_t * wbox / a, tau_a));
             }
             if t_min > 0.0 {
                 v.push(Check {
@@ -808,8 +813,8 @@ impl StructuresSpec {
                     upper_mm: a_up / w_mid * 1000.0,
                     lower_mm: a_lo / w_mid * 1000.0,
                     zero_fuel_governs: zfw_governs[i],
-                    upper: cover_checks(p_mid, w_mid, a_up, t_skin, q_t, true),
-                    lower: cover_checks(p_mid, w_mid, a_lo, t_skin, q_t, false),
+                    upper: cover_checks(p_mid, w_mid, a_up, q_t, true),
+                    lower: cover_checks(p_mid, w_mid, a_lo, q_t, false),
                     web,
                 });
             }
@@ -1115,6 +1120,24 @@ mod tests {
         };
         let b = s.size(1000.0, 16.0, Some(3.8)).unwrap().wing;
         assert!(b.root_torque_limit_nm > 1.2 * a.root_torque_limit_nm);
+    }
+
+    /// A cover sized by bending keeps a spare margin in torsion shear; it does not read as critical.
+    #[test]
+    fn torsion_margin_uses_the_cover_as_built() {
+        let spec = StructuresSpec {
+            torsion: true,
+            ..StructuresSpec::default()
+        };
+        let r = spec.size(1200.0, 16.0, Some(3.8)).expect("size");
+        let root = &r.wing.stations[0];
+        let t = root
+            .upper
+            .iter()
+            .find(|c| c.mode == "torsion shear")
+            .expect("torsion check");
+        assert!(t.ms > 0.1, "torsion margin {}", t.ms);
+        assert_ne!(root.upper[0].mode, "torsion shear");
     }
 
     #[test]

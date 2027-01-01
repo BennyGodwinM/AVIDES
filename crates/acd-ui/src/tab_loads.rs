@@ -1,7 +1,6 @@
-//! Loads and structures tab: the V-n diagram (maneuver polygon, gust lines, VA/VB/VC/VD, limit
-//! and ultimate load factors), the first-pass structures result (wing box cap area, bending
-//! material, fuselage shell) and a compact subsystems summary (fuel CG travel, electrical and
-//! hydraulic peak, thermal heat load).
+//! Loads tab: the V-n diagram (maneuver polygon, gust lines, VA/VB/VC/VD, limit and ultimate
+//! load factors), a compact subsystems summary (fuel CG travel, electrical and hydraulic peak,
+//! thermal heat load) and aeroelastics. Structural sizing is `tab_structure`.
 //!
 //! Everything is report-only and closed form (microseconds), so it is recomputed only when the
 //! tables or the sized design point change and is cached on that key; there is no worker thread.
@@ -11,7 +10,6 @@ use crate::{theme, Ctx};
 use acd_core::aeroelastics::{AeroelasticsResult, AeroelasticsSpec};
 use acd_core::loads::{LoadCategory, LoadsSpec, VnDiagram};
 use acd_core::solve::Solution;
-use acd_core::structures::{StructuresResult, StructuresSpec};
 use acd_core::subsystems::{Sizing, SubsystemsReport};
 use acd_core::units::{Dim, UnitSystem};
 use acd_core::Project;
@@ -23,8 +21,6 @@ use egui_plot::{HLine, Line, LineStyle, PlotPoint, PlotPoints, Text, VLine};
 pub enum Action {
     /// Add this `[loads]` table.
     AddLoads(Box<LoadsSpec>),
-    /// Add an empty (all defaults) `[structures]` table.
-    AddStructures,
     /// Add this `[aeroelastics]` table.
     AddAeroelastics(Box<AeroelasticsSpec>),
     /// Remove the `[aeroelastics]` table.
@@ -36,7 +32,6 @@ pub struct Computed {
     pub w0_kg: f64,
     pub wing_area_m2: f64,
     pub vn: Option<Result<VnDiagram, String>>,
-    pub structures: Option<Result<StructuresResult, String>>,
     pub subsystems: Option<Result<SubsystemsReport, String>>,
     pub aeroelastics: Option<Result<AeroelasticsResult, String>>,
     /// Why nothing could be computed (no feasible design point).
@@ -54,17 +49,6 @@ pub fn compute(p: &Project, sol: Option<&Solution>) -> Computed {
             p.aero.cl_max_clean,
             0.8,
         )),
-        _ => None,
-    };
-    let structures = match (&p.structures, design) {
-        (Some(st), Some(_)) => {
-            // Limit load factor from the V-n diagram when [structures] gives none.
-            let n_loads = match (&vn, st.n_limit) {
-                (Some(Ok(v)), None) => Some(v.n_limit_pos),
-                _ => None,
-            };
-            Some(st.size(w0_kg, s_m2, n_loads))
-        }
         _ => None,
     };
     let subsystems = p.subsystems.as_ref().map(|ss| {
@@ -87,7 +71,6 @@ pub fn compute(p: &Project, sol: Option<&Solution>) -> Computed {
         w0_kg,
         wing_area_m2: s_m2,
         vn,
-        structures,
         subsystems,
         aeroelastics,
         no_design: design.is_none(),
@@ -135,9 +118,8 @@ pub struct State {
 fn cache_key(p: &Project, sol: Option<&Solution>) -> String {
     let d = sol.and_then(|s| s.design.as_ref());
     format!(
-        "{:?}|{:?}|{:?}|{:?}|{:?}|{}|{:?}",
+        "{:?}|{:?}|{:?}|{:?}|{}|{:?}",
         p.loads,
-        p.structures,
         p.subsystems,
         d.map(|d| (d.sized.w0, d.wing_area, d.sized.fuel)),
         p.propulsion.is_propeller(),
@@ -242,7 +224,7 @@ fn empty_state(ui: &mut egui::Ui, c: &Ctx, action: &mut Option<Action>) {
             ui.label(RichText::new("No flight loads yet").size(20.0).strong());
             ui.add_space(4.0);
             ui.label(
-                RichText::new("Add a [loads] table to see the V-n diagram of the sized design: maneuver envelope, gust lines, the speeds VA, VB, VC and VD, and the limit and ultimate load factors. With a [structures] table you also get the wing box and fuselage shell material, and with [subsystems] the fuel CG travel, power and heat budgets. Divergence and flutter (aeroelastics) appear beside the diagram once the loads table exists.")
+                RichText::new("Add a [loads] table to see the V-n diagram of the sized design: maneuver envelope, gust lines, the speeds VA, VB, VC and VD, and the limit and ultimate load factors. The Structural sizing tab takes its limit load factor from it. With a [subsystems] table you also get the fuel CG travel, power and heat budgets. Divergence and flutter (aeroelastics) appear beside the diagram once the loads table exists.")
                     .color(p.dim),
             );
             ui.add_space(10.0);
@@ -500,26 +482,13 @@ fn vn_plot(ui: &mut egui::Ui, c: &Ctx, v: &VnDiagram) {
 }
 
 fn side_sections(ui: &mut egui::Ui, c: &Ctx, comp: &Computed, action: &mut Option<Action>) {
-    // Structures.
-    match &comp.structures {
-        Some(Err(e)) => card(ui, "Structures", |ui| error_line(ui, e)),
-        Some(Ok(r)) => card(ui, "Structures", |ui| structures_body(ui, c, comp, r)),
-        None => card(ui, "Structures", |ui| {
-            ui.label(
-                RichText::new("Add a [structures] table to size the wing box bending material and the fuselage shell from the limit load above.")
-                    .small()
-                    .weak(),
-            );
-            ui.add_space(4.0);
-            if ui
-                .button("Add [structures] with defaults")
-                .on_hover_text("Adds an empty [structures] table; every field has a default.")
-                .clicked()
-            {
-                *action = Some(Action::AddStructures);
-            }
-        }),
-    }
+    card(ui, "Structures", |ui| {
+        ui.label(
+            RichText::new("The wing box and fuselage shell are sized on the Structural sizing tab, from the limit load above.")
+                .small()
+                .weak(),
+        );
+    });
     ui.add_space(8.0);
     // Subsystems.
     match &comp.subsystems {
@@ -658,86 +627,6 @@ fn aeroelastics_card(ui: &mut egui::Ui, c: &Ctx, comp: &Computed, action: &mut O
     });
 }
 
-fn structures_body(ui: &mut egui::Ui, c: &Ctx, comp: &Computed, r: &StructuresResult) {
-    let w = &r.wing;
-    ui.horizontal_wrapped(|ui| {
-        stat(
-            ui,
-            "Root cap area",
-            c.units.fmt(Dim::SmallArea, w.root_cap_area_m2),
-            "Required area of each spar cap at the wing root, at ultimate load.",
-        );
-        stat(
-            ui,
-            "Bending material",
-            mass(c.units, w.bending_material_kg),
-            "Cap material of both caps on both sides of the wing box.",
-        );
-        stat(
-            ui,
-            "Wing box",
-            mass(c.units, w.box_kg),
-            "Bending material times the non-optimum factor.",
-        );
-        if let Some(f) = &r.fuselage {
-            let thickness = match c.units {
-                UnitSystem::Si => format!("{:.2} mm", f.t_used_mm),
-                UnitSystem::Imperial => format!("{:.3} in", f.t_used_mm / 25.4),
-            };
-            stat(
-                ui,
-                "Fuselage shell",
-                mass(c.units, f.shell_kg),
-                &format!("Skin thickness {thickness}, governed by {}.", f.governs),
-            );
-        }
-    });
-    let pct = if comp.w0_kg > 0.0 {
-        100.0 * r.total_kg / comp.w0_kg
-    } else {
-        0.0
-    };
-    ui.label(
-        RichText::new(format!(
-            "Total {} ({pct:.1} % of W0) at limit n = {:.2}; span {}, root moment {}.",
-            mass(c.units, r.total_kg),
-            w.n_limit,
-            c.units.fmt(Dim::Length, w.span_m),
-            c.units.fmt(Dim::MomentNm, w.root_moment_limit_nm)
-        ))
-        .small(),
-    );
-    // Cap area along the span, root to tip.
-    if w.stations.len() > 1 {
-        let (lk, lu) = c.units.show(Dim::Length, 1.0);
-        let (ak, au) = c.units.show(Dim::SmallArea, 1.0);
-        let pts: Vec<[f64; 2]> = w
-            .stations
-            .iter()
-            .map(|s| [s.y * lk, s.cap_area_m2 * ak])
-            .collect();
-        theme::plot_scope(ui, |ui| {
-            crate::theme::gplot("loads_cap")
-                .height(110.0)
-                .x_axis_label(format!("Span station y ({lu})"))
-                .y_axis_label(format!("Cap area ({au})"))
-                .include_y(0.0)
-                .allow_scroll(false)
-                .label_formatter(move |_, pt| {
-                    format!("y = {:.2} {lu}\ncap area = {:.2} {au}", pt.x, pt.y)
-                })
-                .show(ui, |pu| {
-                    pu.line(
-                        Line::new("cap area", PlotPoints::from(pts))
-                            .color(theme::pal(pu.ctx()).accent)
-                            .width(2.0_f32),
-                    );
-                });
-        });
-    }
-    note_lines(ui, &r.notes);
-}
-
 fn mass(units: UnitSystem, kg: f64) -> String {
     let (v, u) = units.show(Dim::Mass, kg);
     format!("{v:.1} {u}")
@@ -862,10 +751,6 @@ pub fn apply(project: &mut Project, action: Action) -> String {
             project.aeroelastics = None;
             "Removed the [aeroelastics] table (save the project to keep it).".into()
         }
-        Action::AddStructures => {
-            project.structures = Some(StructuresSpec::default());
-            "Added a [structures] table with defaults (save the project to keep it).".into()
-        }
     }
 }
 
@@ -878,15 +763,13 @@ mod tests {
     }
 
     #[test]
-    fn computes_vn_and_structures_for_the_example() {
+    fn computes_vn_for_the_example() {
         let p = project();
         let sol = acd_core::solve(&p);
         let c = compute(&p, Some(&sol));
         let v = c.vn.expect("loads table").expect("vn ok");
         assert!(v.n_limit_pos > 1.0 && v.n_limit_neg < 0.0);
         assert!(v.va < v.vc && v.vc < v.vd);
-        let s = c.structures.expect("structures table").expect("sized");
-        assert!(s.total_kg > 0.0 && s.wing.root_cap_area_m2 > 0.0);
         assert!(c.subsystems.is_none());
     }
 
@@ -894,20 +777,15 @@ mod tests {
     fn empty_without_tables_and_starter_is_valid() {
         let mut p = project();
         p.loads = None;
-        p.structures = None;
         let sol = acd_core::solve(&p);
         let c = compute(&p, Some(&sol));
-        assert!(c.vn.is_none() && c.structures.is_none() && c.subsystems.is_none());
+        assert!(c.vn.is_none() && c.subsystems.is_none());
         let spec = starter_loads(&p, Some(&sol));
         spec.check().expect("starter is valid");
         let msg = apply(&mut p, Action::AddLoads(Box::new(spec)));
         assert!(msg.contains("[loads]"));
         let c = compute(&p, Some(&sol));
         assert!(matches!(c.vn, Some(Ok(_))));
-        // A [structures] table added afterwards takes its limit load factor from the V-n diagram.
-        apply(&mut p, Action::AddStructures);
-        let c = compute(&p, Some(&sol));
-        assert!(matches!(c.structures, Some(Ok(_))));
     }
 
     #[test]
