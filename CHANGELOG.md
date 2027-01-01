@@ -9,6 +9,22 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 
 ## [Unreleased]
 
+## [1.5.1] - Fixes from Windows testing - 2027-01-01
+
+Fixes found while testing 1.5.0 on Windows: US-unit projects show US units on the main screens, stall and landing limits are listed as active, the startup project uses your default aircraft class, terminal windows no longer pop up, and Settings shows the version.
+
+### Added
+- Settings > Updates shows the version number you are running.
+
+### Changed
+- Class starting requirements are now labelled "(typical, no source)" instead of "(PLACEHOLDER)". Saved projects show the new label when opened.
+
+### Fixed
+- The list of active constraints (Optimize result, report preview, reports and `acd run`) now includes a stall or landing wing-loading limit when the design point sits on it.
+- On Windows, running the optimizer, an external tool or the updater no longer pops up a terminal window.
+- The blank project behind the start screen now uses the default aircraft class and units from Settings. It used the fighter class.
+- US-unit projects now show power loading in hp/lbf and wing mass in lb/ft² in the sidebar, editor, Optimize tables, 3D surface, VTOL, Fleet, Versions and Uncertainty screens, and tail and control-surface areas in ft². The propeller engine slider is labelled as a power loading (P/W) instead of T/W, with a range that fits it.
+
 ## [1.5.0] - Structural sizing, first views - 2027-01-01
 
 A new Structural sizing tab (Analyze, with Advanced on) sizes the wing box and fuselage skin and adds hand checks for structural details, each with margins of safety and the equations behind them. **The tab is not complete yet:** its Optimize and Weights views are still to come, and it is a first-pass sizing for trades, not a stress analysis.
@@ -856,7 +872,8 @@ First release: Windows only, free and open source (MIT).
 [0.6.2]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.0...v0.6.1
 [1.0.0]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.5...v1.0.0
-[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v1.5.1...HEAD
+[1.5.1]: https://github.com/BennyGodwinM/AVIDES/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/BennyGodwinM/AVIDES/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/BennyGodwinM/AVIDES/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/BennyGodwinM/AVIDES/compare/v1.2.0...v1.3.0

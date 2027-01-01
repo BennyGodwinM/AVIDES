@@ -1,1 +1,0 @@
-- The list of active constraints (Optimize result, report preview, reports and `acd run`) now includes a stall or landing wing-loading limit when the design point sits on it.
