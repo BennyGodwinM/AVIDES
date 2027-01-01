@@ -22,6 +22,10 @@
 //! `t = f dp R / Ftu` and the bending thickness `t = M / (pi R^2 Ftu)` (thin-wall section
 //! modulus `pi R^2 t`), with a minimum gauge. The bending moment is that of the loaded
 //! fuselage as a uniformly loaded beam supported at the wing, `M = n W_f L / 8`.
+//! Two optional fuselage cases, off by default: `hoop_stress_1p_mpa` adds the pressurization
+//! fatigue thickness `t = dp R / stress` (Torenbeek, *Advanced Aircraft Design*, Eq. 6.6), and
+//! `combined_pressure_bending` adds the longitudinal pressure stress `dp R / 2t` to bending at
+//! the ultimate factor (14 CFR 25.365(a)).
 //!
 //! With `use_in_sizing = true` the box and shell masses also feed the sizing weight closure
 //! (`structures_weight.rs`); the physics here is unchanged.
@@ -208,10 +212,20 @@ pub struct StructuresSpec {
     /// size each station for the worse of the two. Default false.
     #[serde(default)]
     pub zero_fuel_case: bool,
+    /// Largest hoop stress of the fuselage skin at one cabin differential, for pressurization
+    /// cycles (MPa): `t = dp R / stress` (Torenbeek, Advanced Aircraft Design, Eq. 6.6).
+    /// Default: no fatigue limit.
+    #[serde(default)]
+    pub hoop_stress_1p_mpa: Option<f64>,
+    /// Also add the pressure's longitudinal stress `dp R / 2t` to the limit bending stress, at
+    /// the ultimate factor (14 CFR 25.365(a)). Default false.
+    #[serde(default)]
+    pub combined_pressure_bending: bool,
 }
 
 /// Required vertical tail normal force coefficient at maneuver speed (Raymer Ch. 14, tail loads).
 const CN_VTAIL: f64 = 0.45;
+const FUSELAGE_STATIONS: usize = 20;
 const RHO0: f64 = 1.225;
 
 fn d_ult() -> f64 {
@@ -380,6 +394,24 @@ pub struct FuselageResult {
     pub t_used_mm: f64,
     pub governs: &'static str,
     pub shell_kg: f64,
+    /// Thickness for the 1P hoop fatigue limit and for bending plus pressure (mm); 0 when off.
+    pub t_fatigue_mm: f64,
+    pub t_combined_mm: f64,
+    /// Margins at `t_used_mm` at the section of largest bending moment, smallest first.
+    pub checks: Vec<Check>,
+    /// Required thickness from nose to tail (the vertical tail case is not distributed).
+    pub stations: Vec<FuselageStation>,
+}
+
+/// The shell at one fuselage station.
+#[derive(Clone, Debug, Serialize)]
+pub struct FuselageStation {
+    pub x_m: f64,
+    /// Limit bending moment (N m).
+    pub moment_nm: f64,
+    /// Thickness for bending alone, and for all cases including minimum gauge (mm).
+    pub bending_mm: f64,
+    pub required_mm: f64,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -525,6 +557,9 @@ impl StructuresSpec {
         }
         if let Some(v) = self.wing_min_gauge_mm {
             pos("wing_min_gauge_mm", v)?;
+        }
+        if let Some(v) = self.hoop_stress_1p_mpa {
+            pos("hoop_stress_1p_mpa", v)?;
         }
         if self.cabin_delta_p_pa < 0.0 {
             return Err("[structures] cabin_delta_p_pa must be non-negative".into());
@@ -879,11 +914,29 @@ impl StructuresSpec {
                     t_vt = t_side.max(tau / (self.shear_allowable_fraction * ftu));
                 }
                 let t_min = self.min_skin_mm / 1000.0;
-                let t = t_b.max(t_p).max(t_vt).max(t_min);
+                let dp = self.cabin_delta_p_pa;
+                let t_fat = self
+                    .hoop_stress_1p_mpa
+                    .map_or(0.0, |s| dp * r / (s * 1.0e6));
+                let area_term = std::f64::consts::PI * r * r;
+                let t_comb = |mm: f64| {
+                    if self.combined_pressure_bending && dp > 0.0 {
+                        ult * (mm / area_term + dp * r / 2.0) / ftu
+                    } else {
+                        0.0
+                    }
+                };
+                let t_c = t_comb(m);
+                let t_shell = t_b.max(t_p).max(t_fat).max(t_c);
+                let t = t_shell.max(t_vt).max(t_min);
                 let governs = if t == t_min {
                     "minimum gauge"
-                } else if t_vt >= t_b && t_vt >= t_p {
+                } else if t_vt >= t_shell {
                     "vertical tail"
+                } else if t_c >= t_shell {
+                    "bending plus pressure"
+                } else if t_fat >= t_shell {
+                    "pressure fatigue"
                 } else if t_b >= t_p {
                     if t_bk > t_bs {
                         "bending (buckling)"
@@ -899,6 +952,55 @@ impl StructuresSpec {
                     * self.shell_area_factor
                     * t
                     * self.density_kg_m3;
+
+                let mut checks = Vec::new();
+                let bend = ult * m / (area_term * t);
+                if bend > 0.0 {
+                    checks.push(stress_check("shell bending, ultimate", bend, ftu));
+                    if self.buckling {
+                        checks.push(stress_check("shell buckling", bend, 0.3 * e_mod * t / r));
+                    }
+                }
+                if dp > 0.0 {
+                    let hoop = self.pressure_factor * dp * r / t;
+                    checks.push(stress_check("hoop, pressure alone", hoop, ftu));
+                    if let Some(s) = self.hoop_stress_1p_mpa {
+                        checks.push(stress_check("hoop fatigue, 1P", dp * r / t, s * 1.0e6));
+                    }
+                    if self.combined_pressure_bending {
+                        let sum = ult * (m / area_term + dp * r / 2.0) / t;
+                        checks.push(stress_check("bending plus pressure", sum, ftu));
+                    }
+                }
+                for (mode, need) in [("vertical tail", t_vt), ("minimum gauge", t_min)] {
+                    if need > 0.0 {
+                        checks.push(Check {
+                            mode,
+                            applied_mpa: 0.0,
+                            allowable_mpa: 0.0,
+                            ms: t / need - 1.0,
+                        });
+                    }
+                }
+                checks.sort_by(|a, b| a.ms.total_cmp(&b.ms));
+
+                // Uniform load on a beam held at the wing (mid-length): M = 4 M_max xi^2, with
+                // xi the distance from the nearer end over the length.
+                let stations = (0..=FUSELAGE_STATIONS)
+                    .map(|i| {
+                        let f = i as f64 / FUSELAGE_STATIONS as f64;
+                        let xi = f.min(1.0 - f);
+                        let mx = 4.0 * m * xi * xi;
+                        let tb = (ult * mx / (area_term * ftu)).max(t_buck(mx));
+                        let req = tb.max(t_p).max(t_fat).max(t_comb(mx)).max(t_min);
+                        FuselageStation {
+                            x_m: f * l,
+                            moment_nm: mx,
+                            bending_mm: tb * 1000.0,
+                            required_mm: req * 1000.0,
+                        }
+                    })
+                    .collect();
                 Some(FuselageResult {
                     moment_limit_nm: m,
                     t_bending_mm: t_b * 1000.0,
@@ -908,6 +1010,10 @@ impl StructuresSpec {
                     t_used_mm: t * 1000.0,
                     governs,
                     shell_kg: skin * self.fuselage_non_optimum_factor,
+                    t_fatigue_mm: t_fat * 1000.0,
+                    t_combined_mm: t_c * 1000.0,
+                    checks,
+                    stations,
                 })
             }
             _ => {
@@ -1012,6 +1118,39 @@ mod tests {
         let b = relief.size(1000.0, 16.0, Some(3.8)).unwrap().wing;
         assert!(b.root_moment_limit_nm < a.root_moment_limit_nm);
         assert!(b.bending_material_kg < a.bending_material_kg);
+    }
+
+    #[test]
+    fn fuselage_margins_and_stations_agree_with_the_gauge() {
+        let base = StructuresSpec {
+            fuselage_length_m: Some(30.0),
+            fuselage_diameter_m: Some(3.5),
+            cabin_delta_p_pa: 58_600.0,
+            buckling: true,
+            ..StructuresSpec::default()
+        };
+        let size = |s: &StructuresSpec| s.size(60_000.0, 120.0, Some(2.5)).unwrap();
+        let plain = size(&base).fuselage.unwrap();
+        let both = size(&StructuresSpec {
+            hoop_stress_1p_mpa: Some(60.0),
+            combined_pressure_bending: true,
+            ..base
+        })
+        .fuselage
+        .unwrap();
+        // dp R / sigma = 58.6 kPa * 1.75 m / 60 MPa
+        assert!(
+            (both.t_fatigue_mm - 1.709).abs() < 0.001,
+            "{}",
+            both.t_fatigue_mm
+        );
+        assert!(both.t_used_mm >= plain.t_used_mm);
+        for f in [&plain, &both] {
+            assert!(f.checks[0].ms.abs() < 1e-6, "{:?}", f.checks);
+            let mid = &f.stations[f.stations.len() / 2];
+            assert!((mid.required_mm - f.t_used_mm).abs() < 1e-9);
+            assert_eq!(f.stations[0].moment_nm, 0.0);
+        }
     }
 
     #[test]

@@ -2073,8 +2073,8 @@ pub const TOPICS: &[Topic] = &[
     },
     Topic {
         key: "loads.structures",
-        title: "Structural sizing: wing box",
-        summary: "Cover and spar web thickness along the span, and the margin of every failure mode at a station.",
+        title: "Structural sizing",
+        summary: "Wing box and fuselage skin thickness, and the margin of every failure mode. The switch at the top picks the view.",
         equation: "P = M / d   (cover load)\nA = largest area any mode asks for\nMS = allowable / applied - 1",
         symbols: &[
             ("M", "bending moment from Schrenk lift less wing and fuel weight"),
@@ -2082,9 +2082,9 @@ pub const TOPICS: &[Topic] = &[
             ("MS", "margin of safety; 0 for the mode that sets the thickness"),
         ],
         typical: "Fatigue limit of the lower cover: 75 to 110 MPa at 1 g (Torenbeek Sec. 11.7.1).",
-        effect: "Pick a station with the slider or by clicking a plot. Each part lists its failure modes, the tightest first; click a mode to see how it is calculated. Root bending moment, wing box mass and tip deflection are above the plots.",
-        pitfalls: "A conceptual estimate, not a stress report. Cover thickness is smeared (skin plus stringers). There are no concentrated masses, no ground load cases and no joints or cutouts here.",
-        source: "Nicolai and Carichner Vol. 1, Ex. 19.2; Torenbeek, Advanced Aircraft Design, Ch. 11; Raymer Ch. 14.",
+        effect: "Pick a station with the slider or by clicking a plot. Each part lists its failure modes, the tightest first; click a mode to see how it is calculated. Root bending moment, wing box mass and tip deflection are above the plots. The Fuselage view shows skin thickness from nose to tail and the margins where bending is largest.",
+        pitfalls: "A conceptual estimate, not a stress report. Cover thickness is smeared (skin plus stringers). There are no concentrated masses, no ground load cases and no frames, joints or cutouts here.",
+        source: "Nicolai and Carichner Vol. 1, Ex. 19.2; Torenbeek, Advanced Aircraft Design, Ch. 6 and 11; Raymer Ch. 14; 14 CFR 25.365.",
         related: &["loads.vn"],
         doc: "workflow/structural-sizing.md",
     },
