@@ -1,15 +1,49 @@
 //! The Detail checks view of Structural sizing: pick a check, type the part and its ultimate load,
 //! read the margin of each failure mode. All arithmetic is `acd_core::detail`.
 
-use crate::controls;
+use crate::controls::{self, Kind};
 use crate::tab_structure::row;
 use crate::{theme, Ctx};
-use acd_core::detail::{CheckResult, ColumnSpec, DetailSpec, EdgesFree, EndFixity};
+use acd_core::detail::{
+    BondSpec, CheckResult, ColumnSpec, Core, DetailSpec, EdgesFree, EndFixity, Unit,
+};
+use acd_core::structures::WingStation;
 use acd_core::units::UnitSystem;
 use eframe::egui::{self, vec2, Align2, Color32, FontId, Pos2, RichText, Sense, Stroke};
 use egui_plot::{Line, PlotPoints, Points};
 
-const CHECKS: [&str; 3] = ["Column and crippling", "Fastened joint", "Lug and pin"];
+const CHECKS: [&str; 6] = [
+    "Column and crippling",
+    "Fastened joint",
+    "Lug and pin",
+    "Cutout and hole",
+    "Bonded joint",
+    "Sandwich panel",
+];
+
+/// Which check is open, and the wing box station a load is taken from.
+pub struct State {
+    selected: usize,
+    station: usize,
+    /// Stringer pitch (mm): how much cover one column carries.
+    pitch_mm: f64,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            selected: 0,
+            station: 0,
+            pitch_mm: 150.0,
+        }
+    }
+}
+
+/// The sized wing box, when there is one.
+pub struct Wing<'a> {
+    pub stations: &'a [WingStation],
+    pub semi_m: f64,
+}
 
 /// Display factors from the stored mm, MPa, GPa and kN.
 #[derive(Clone, Copy)]
@@ -18,6 +52,7 @@ struct U {
     stress: (f64, &'static str),
     modulus: (f64, &'static str),
     force: (f64, &'static str),
+    line: (f64, &'static str),
 }
 
 fn units(u: UnitSystem) -> U {
@@ -27,12 +62,14 @@ fn units(u: UnitSystem) -> U {
             stress: (1.0, "MPa"),
             modulus: (1.0, "GPa"),
             force: (1.0, "kN"),
+            line: (1.0, "N/mm"),
         },
         UnitSystem::Imperial => U {
             len: (1.0 / 25.4, "in"),
             stress: (0.145_037_737_7, "ksi"),
             modulus: (0.145_037_737_7, "Msi"),
             force: (224.808_943, "lbf"),
+            line: (5.710_147, "lbf/in"),
         },
     }
 }
@@ -41,15 +78,23 @@ fn result_of(check: usize, s: &DetailSpec) -> Result<CheckResult, String> {
     match check {
         0 => s.column.check(),
         1 => s.joint.check(),
-        _ => s.lug.check(),
+        2 => s.lug.check(),
+        3 => s.hole.check(),
+        4 => s.bond.check(),
+        _ => s.sandwich.check(),
     }
 }
 
 /// Draw the view; returns the edited table when an input changed.
-pub fn show(selected: &mut usize, ui: &mut egui::Ui, c: &Ctx) -> Option<DetailSpec> {
+pub fn show(
+    state: &mut State,
+    ui: &mut egui::Ui,
+    c: &Ctx,
+    wing: Option<Wing>,
+) -> Option<DetailSpec> {
     let spec = c.project.detail_checks.clone().unwrap_or_default();
     let mut edited = spec.clone();
-    *selected = (*selected).min(CHECKS.len() - 1);
+    let mut selected = state.selected.min(CHECKS.len() - 1);
     theme::caption(
         ui,
         "Hand checks of one part under one ultimate load that you give. The starting values are a worked example: replace them with your part. Nothing here changes the sized aircraft.",
@@ -64,8 +109,8 @@ pub fn show(selected: &mut usize, ui: &mut egui::Ui, c: &Ctx) -> Option<DetailSp
                 ui.set_width(190.0);
                 theme::card(ui, "Check", |ui| {
                     for (i, name) in CHECKS.iter().enumerate() {
-                        if ui.selectable_label(*selected == i, *name).clicked() {
-                            *selected = i;
+                        if ui.selectable_label(selected == i, *name).clicked() {
+                            selected = i;
                         }
                     }
                 });
@@ -73,25 +118,101 @@ pub fn show(selected: &mut usize, ui: &mut egui::Ui, c: &Ctx) -> Option<DetailSp
             ui.add_space(8.0);
             ui.vertical(|ui| {
                 ui.set_width(270.0);
-                inputs(*selected, ui, &u, &mut edited);
+                inputs(selected, ui, &u, &mut edited);
+                from_wing(state, selected, ui, &u, wing.as_ref(), &mut edited);
             });
             ui.add_space(8.0);
-            ui.vertical(|ui| outputs(*selected, ui, &u, &edited));
+            ui.vertical(|ui| outputs(selected, ui, &u, &edited));
         });
     } else {
         ui.horizontal_wrapped(|ui| {
             for (i, name) in CHECKS.iter().enumerate() {
-                if ui.selectable_label(*selected == i, *name).clicked() {
-                    *selected = i;
+                if ui.selectable_label(selected == i, *name).clicked() {
+                    selected = i;
                 }
             }
         });
         ui.add_space(6.0);
-        outputs(*selected, ui, &u, &edited);
+        outputs(selected, ui, &u, &edited);
         ui.add_space(8.0);
-        inputs(*selected, ui, &u, &mut edited);
+        inputs(selected, ui, &u, &mut edited);
+        from_wing(state, selected, ui, &u, wing.as_ref(), &mut edited);
     }
+    state.selected = selected;
     (edited != spec).then_some(edited)
+}
+
+/// Fill the check's load from the cover load at a wing box station.
+fn from_wing(
+    state: &mut State,
+    check: usize,
+    ui: &mut egui::Ui,
+    u: &U,
+    wing: Option<&Wing>,
+    s: &mut DetailSpec,
+) {
+    // A lug carries a fitting load, which the covers do not give.
+    if check == 2 {
+        return;
+    }
+    theme::card(ui, "From the wing box", |ui| {
+        let Some(w) = wing.filter(|w| !w.stations.is_empty()) else {
+            ui.label(
+                RichText::new(
+                    "Size the wing box (first view) to take a load from one of its stations.",
+                )
+                .small()
+                .weak(),
+            );
+            return;
+        };
+        state.station = state.station.min(w.stations.len() - 1);
+        ui.horizontal(|ui| {
+            ui.label("Station");
+            ui.add(
+                egui::Slider::new(&mut state.station, 0..=w.stations.len() - 1)
+                    .custom_formatter(|v, _| format!("{:.2}", w.stations[v as usize].y / w.semi_m)),
+            );
+        });
+        let running = cover_load_n_mm(&w.stations[state.station]);
+        ui.label(
+            RichText::new(format!(
+                "Cover load at ultimate: {} {} (upper in compression, lower in tension).",
+                theme::fmt_num(round3(running * u.line.0)),
+                u.line.1
+            ))
+            .small(),
+        );
+        if check == 0 {
+            row(
+                ui,
+                "Stringer pitch",
+                &mut state.pitch_mm,
+                u.len.0,
+                u.len.1,
+                "The width of cover that one column carries.",
+            );
+        }
+        if controls::button(ui, "Use this load", Kind::Secondary).clicked() {
+            apply_wing_load(s, check, running, state.pitch_mm);
+        }
+    });
+}
+
+/// Cover load per unit box width at ultimate (N/mm).
+fn cover_load_n_mm(st: &WingStation) -> f64 {
+    st.cap_load_ult_n / st.box_width_m / 1000.0
+}
+
+fn apply_wing_load(s: &mut DetailSpec, check: usize, n_mm: f64, pitch_mm: f64) {
+    match check {
+        0 => s.column.load_kn = n_mm * pitch_mm / 1000.0,
+        1 => s.joint.load_kn = n_mm * s.joint.width_mm / 1000.0,
+        3 => s.hole.load_kn = n_mm * s.hole.width_mm / 1000.0,
+        4 => s.bond.load_n_mm = n_mm,
+        5 => s.sandwich.compression_n_mm = n_mm,
+        _ => {}
+    }
 }
 
 fn count(ui: &mut egui::Ui, label: &str, value: &mut u32, max: u32, tip: &str) {
@@ -300,7 +421,7 @@ fn inputs(check: usize, ui: &mut egui::Ui, u: &U, s: &mut DetailSpec) {
                 );
             });
         }
-        _ => {
+        2 => {
             let g = &mut s.lug;
             theme::card(ui, "Load", |ui| {
                 row(
@@ -437,7 +558,245 @@ fn inputs(check: usize, ui: &mut egui::Ui, u: &U, s: &mut DetailSpec) {
                 );
             });
         }
+        3 => hole_inputs(ui, u, s),
+        4 => bond_inputs(ui, u, &mut s.bond),
+        _ => sandwich_inputs(ui, u, s),
     }
+}
+
+fn hole_inputs(ui: &mut egui::Ui, u: &U, s: &mut DetailSpec) {
+    let h = &mut s.hole;
+    let (lf, l) = u.len;
+    let (sf, st) = u.stress;
+    theme::card(ui, "Load", |ui| {
+        row(
+            ui,
+            "Ultimate load",
+            &mut h.load_kn,
+            u.force.0,
+            u.force.1,
+            "Tension along the strip.",
+        );
+        row(
+            ui,
+            "Extra factor",
+            &mut h.factor,
+            1.0,
+            "",
+            "On top of ultimate.",
+        );
+    });
+    theme::card(ui, "Strip and hole", |ui| {
+        row(ui, "Width W", &mut h.width_mm, lf, l, "Across the load.");
+        row(
+            ui,
+            "Hole diameter d",
+            &mut h.diameter_mm,
+            lf,
+            l,
+            "On the centre line, unloaded.",
+        );
+        row(
+            ui,
+            "Thickness t",
+            &mut h.thickness_mm,
+            lf,
+            l,
+            "Sheet thickness.",
+        );
+    });
+    theme::card(ui, "Material", |ui| {
+        row(ui, "Tension ultimate", &mut h.ftu_mpa, sf, st, "F_tu.");
+        row(ui, "Tension yield", &mut h.fty_mpa, sf, st, "F_ty.");
+    });
+}
+
+fn bond_inputs(ui: &mut egui::Ui, u: &U, b: &mut BondSpec) {
+    let (lf, l) = u.len;
+    let (sf, st) = u.stress;
+    theme::card(ui, "Load", |ui| {
+        row(
+            ui,
+            "Load per width",
+            &mut b.load_n_mm,
+            u.line.0,
+            u.line.1,
+            "Total through the joint, per unit width.",
+        );
+        row(
+            ui,
+            "Extra factor",
+            &mut b.factor,
+            1.0,
+            "",
+            "On top of ultimate.",
+        );
+    });
+    theme::card(ui, "Double lap", |ui| {
+        row(
+            ui,
+            "Overlap",
+            &mut b.overlap_mm,
+            lf,
+            l,
+            "Length of each bond line.",
+        );
+        row(
+            ui,
+            "Inner sheet t",
+            &mut b.inner_mm,
+            lf,
+            l,
+            "The middle sheet.",
+        );
+        row(
+            ui,
+            "Each outer sheet t",
+            &mut b.outer_mm,
+            lf,
+            l,
+            "The two outer sheets.",
+        );
+        row(
+            ui,
+            "Sheet modulus E",
+            &mut b.e_gpa,
+            u.modulus.0,
+            u.modulus.1,
+            "All sheets the same material.",
+        );
+        row(
+            ui,
+            "Sheet F_tu",
+            &mut b.ftu_mpa,
+            sf,
+            st,
+            "Ultimate tension of the sheets.",
+        );
+    });
+    theme::card(ui, "Adhesive", |ui| {
+        row(
+            ui,
+            "Shear modulus G",
+            &mut b.g_mpa,
+            sf,
+            st,
+            "Of the adhesive.",
+        );
+        row(
+            ui,
+            "Bond line t",
+            &mut b.bond_mm,
+            lf,
+            l,
+            "Adhesive thickness.",
+        );
+        row(
+            ui,
+            "Shear ultimate",
+            &mut b.shear_mpa,
+            sf,
+            st,
+            "For your temperature and moisture.",
+        );
+    });
+}
+
+fn sandwich_inputs(ui: &mut egui::Ui, u: &U, s: &mut DetailSpec) {
+    let p = &mut s.sandwich;
+    let (lf, l) = u.len;
+    let (sf, st) = u.stress;
+    theme::card(ui, "Ultimate loads per width", |ui| {
+        row(
+            ui,
+            "Compression N",
+            &mut p.compression_n_mm,
+            u.line.0,
+            u.line.1,
+            "In-plane compression.",
+        );
+        // A moment per unit width is a force: N mm per mm.
+        row(
+            ui,
+            "Moment M",
+            &mut p.moment_n,
+            u.force.0 / 1000.0,
+            if u.force.0 > 1.0 {
+                "lbf in/in"
+            } else {
+                "N mm/mm"
+            },
+            "Bending moment per unit width.",
+        );
+        row(
+            ui,
+            "Shear V",
+            &mut p.shear_n_mm,
+            u.line.0,
+            u.line.1,
+            "Transverse shear.",
+        );
+        row(
+            ui,
+            "Extra factor",
+            &mut p.factor,
+            1.0,
+            "",
+            "On top of ultimate.",
+        );
+    });
+    theme::card(ui, "Faces", |ui| {
+        row(ui, "Each face t", &mut p.face_mm, lf, l, "Two equal faces.");
+        row(
+            ui,
+            "Modulus E",
+            &mut p.face_e_gpa,
+            u.modulus.0,
+            u.modulus.1,
+            "Face compression modulus.",
+        );
+        row(
+            ui,
+            "Compression yield",
+            &mut p.face_fcy_mpa,
+            sf,
+            st,
+            "Face F_cy.",
+        );
+    });
+    theme::card(ui, "Core", |ui| {
+        let mut kind = usize::from(p.core == Core::Foam);
+        if controls::segmented(ui, &mut kind, &["Honeycomb", "Foam or solid"]) {
+            p.core = [Core::Honeycomb, Core::Foam][kind];
+        }
+        row(ui, "Depth t_c", &mut p.core_mm, lf, l, "Between the faces.");
+        row(
+            ui,
+            "Compression E_c",
+            &mut p.core_e_mpa,
+            sf,
+            st,
+            "Normal to the faces.",
+        );
+        if p.core == Core::Foam {
+            row(
+                ui,
+                "Shear G_c",
+                &mut p.core_g_mpa,
+                sf,
+                st,
+                "In the loaded direction.",
+            );
+        }
+        row(
+            ui,
+            "Shear strength",
+            &mut p.core_shear_mpa,
+            sf,
+            st,
+            "From the core data sheet.",
+        );
+    });
 }
 
 fn outputs(check: usize, ui: &mut egui::Ui, u: &U, s: &DetailSpec) {
@@ -464,10 +823,14 @@ fn outputs(check: usize, ui: &mut egui::Ui, u: &U, s: &DetailSpec) {
                 ui.end_row();
                 for m in &r.modes {
                     ui.label(m.mode);
+                    let (factor, unit) = match m.unit {
+                        Unit::Force => u.force,
+                        Unit::Stress => u.stress,
+                        Unit::LineLoad => u.line,
+                    };
                     ui.label(format!(
-                        "{} {}",
-                        theme::fmt_num(round3(m.strength_kn * u.force.0)),
-                        u.force.1
+                        "{} {unit}",
+                        theme::fmt_num(round3(m.strength * factor))
                     ));
                     let color = if m.ms < 0.0 { p.bad } else { p.good };
                     controls::badge(ui, &format!("{:+.2}", m.ms), color);
@@ -487,7 +850,12 @@ fn outputs(check: usize, ui: &mut egui::Ui, u: &U, s: &DetailSpec) {
     match check {
         0 => column_curve(ui, u, &s.column),
         1 => theme::card(ui, "Sketch (from your inputs)", |ui| joint_sketch(ui, s)),
-        _ => theme::card(ui, "Sketch (from your inputs)", |ui| lug_sketch(ui, s)),
+        2 => theme::card(ui, "Sketch (from your inputs)", |ui| lug_sketch(ui, s)),
+        3 => hole_card(ui, u, s),
+        4 => bond_curve(ui, u, &s.bond),
+        _ => theme::card(ui, "Section (not to scale through the faces)", |ui| {
+            sandwich_sketch(ui, s)
+        }),
     }
     ui.add_space(8.0);
     theme::card(ui, "How it is calculated", |ui| {
@@ -532,7 +900,7 @@ fn explain(check: usize) -> (&'static [&'static str], &'static str) {
             ],
             "Statics of one fastener row sharing equally, with no friction; fitting factor from 14 CFR 25.625. Several rows do not share equally, a single lap also bends, and pull-through is not checked.",
         ),
-        _ => (
+        2 => (
             &[
                 "shear-bearing = K F_tux D t      (K a F_tux t if e/D < 1.5, a = e \u{2212} D/2)",
                 "net tension   = K_n F_tu (w \u{2212} D) t",
@@ -541,6 +909,34 @@ fn explain(check: usize) -> (&'static [&'static str], &'static str) {
                 "margin = strength / (load \u{b7} factor) \u{2212} 1",
             ],
             "AFFDL-TR-69-42, Eqs. 9-1 to 9-7, 9-12 and 9-15. Where F_tu is over 1.304 F_ty, 1.304 F_ty replaces it. Bushings, oblique load and lug yield are not checked.",
+        ),
+        3 => (
+            &[
+                "x = d / W",
+                "K_t = 3.00 \u{2212} 3.13x + 3.66x\u{b2} \u{2212} 1.53x\u{b3}",
+                "net stress = load \u{b7} factor / (t (W \u{2212} d))",
+                "peak = K_t \u{b7} net stress",
+                "margin = F_tu / net \u{2212} 1,  F_ty / peak \u{2212} 1",
+            ],
+            "Central unloaded hole in a finite strip under uniaxial load (Roark, Table 17.1, case 7a; Heywood's 2 + (1 \u{2212} x)\u{b3} agrees). Reinforcement, biaxial load and shear are not covered.",
+        ),
+        4 => (
+            &[
+                "\u{3bb}\u{b2} = (G/t_a) (1/(E t_o) + 2/(E t_i))",
+                "\u{3c4}'' = \u{3bb}\u{b2} \u{3c4}      along the overlap",
+                "balanced joint: \u{3c4}_max / \u{3c4}_av = (\u{3bb}l/2) / tanh(\u{3bb}l/2)",
+                "\u{3c4}_av = P / (2 l)",
+            ],
+            "Elastic shear lag of a double lap (Volkersen; Hart-Smith, NASA CR-112235). t_a is the bond line thickness. A longer overlap stops helping once the middle carries almost nothing.",
+        ),
+        _ => (
+            &[
+                "face stress = (N / (2 t_f) + M / (t_f (t_c + t_f))) \u{b7} factor",
+                "core shear  = V / (t_c + t_f) \u{b7} factor",
+                "wrinkling, honeycomb = 0.33 E_f \u{221a}(E_c t_f / (E_f t_c))",
+                "wrinkling, foam      = 0.50 (E_f E_c G_c)^(1/3)",
+            ],
+            "Face wrinkling: NASA CR-1457 Eqs. 2.2-14 and 2.2-5, elastic. The foam form leaves out the face Poisson term, which is on the safe side.",
         ),
     }
 }
@@ -600,6 +996,155 @@ fn column_curve(ui: &mut egui::Ui, u: &U, c: &ColumnSpec) {
             .weak(),
         );
     });
+}
+
+fn hole_card(ui: &mut egui::Ui, u: &U, s: &DetailSpec) {
+    let Ok(st) = s.hole.state() else { return };
+    theme::card(ui, "Sketch (from your inputs)", |ui| {
+        let pal = theme::pal(ui.ctx());
+        let h = &s.hole;
+        let long = h.width_mm * 2.0;
+        let (p, at, scale) = canvas(ui, long, h.width_mm);
+        let line = Stroke::new(1.5_f32, pal.text);
+        let outline = [
+            at(0.0, 0.0),
+            at(long, 0.0),
+            at(long, h.width_mm),
+            at(0.0, h.width_mm),
+        ];
+        for i in 0..4 {
+            p.line_segment([outline[i], outline[(i + 1) % 4]], line);
+        }
+        let centre = at(long / 2.0, h.width_mm / 2.0);
+        p.circle_stroke(
+            centre,
+            h.diameter_mm as f32 / 2.0 * scale,
+            Stroke::new(1.5_f32, pal.accent),
+        );
+        label(&p, centre, Align2::CENTER_CENTER, "d", pal.dim);
+        label(
+            &p,
+            at(0.0, h.width_mm / 2.0) - vec2(8.0, 0.0),
+            Align2::RIGHT_CENTER,
+            "W",
+            pal.dim,
+        );
+        let tip = at(long, h.width_mm / 2.0);
+        p.arrow(tip, vec2(30.0, 0.0), Stroke::new(1.5_f32, pal.warn));
+        label(
+            &p,
+            tip + vec2(16.0, -6.0),
+            Align2::CENTER_BOTTOM,
+            "P",
+            pal.warn,
+        );
+        ui.label(
+            RichText::new(format!(
+                "K_t {:.2} on a net stress of {:.1} {unit}: peak {:.1} {unit}.",
+                st.kt,
+                st.net_mpa * u.stress.0,
+                st.peak_mpa * u.stress.0,
+                unit = u.stress.1
+            ))
+            .small()
+            .weak(),
+        );
+    });
+}
+
+fn bond_curve(ui: &mut egui::Ui, u: &U, b: &BondSpec) {
+    let Ok(tau) = b.shear_along(160) else { return };
+    let points: Vec<[f64; 2]> = tau
+        .iter()
+        .map(|t| [t[0] * u.len.0, t[1] * u.stress.0])
+        .collect();
+    let average = b.load_n_mm * b.factor / (2.0 * b.overlap_mm) * u.stress.0;
+    let end = b.overlap_mm * u.len.0;
+    theme::card(ui, "Adhesive shear along the overlap", |ui| {
+        theme::legend_row(
+            ui,
+            &[
+                ("elastic shear".into(), theme::series_color(0)),
+                ("average".into(), theme::series_color(1)),
+            ],
+        );
+        theme::plot_scope(ui, |ui| {
+            theme::gplot("detail_bond")
+                .height(170.0)
+                .x_axis_label(format!("Along the overlap ({})", u.len.1))
+                .y_axis_label(u.stress.1)
+                .include_x(0.0)
+                .include_y(0.0)
+                .allow_scroll(false)
+                .allow_drag(false)
+                .allow_zoom(false)
+                .show(ui, |pu| {
+                    pu.line(
+                        Line::new("elastic shear", PlotPoints::from(points))
+                            .color(theme::series_color(0))
+                            .width(2.0_f32),
+                    );
+                    pu.line(
+                        Line::new(
+                            "average",
+                            PlotPoints::from(vec![[0.0, average], [end, average]]),
+                        )
+                        .color(theme::series_color(1))
+                        .style(theme::series_style(1))
+                        .width(2.0_f32),
+                    );
+                });
+        });
+    });
+}
+
+fn sandwich_sketch(ui: &mut egui::Ui, s: &DetailSpec) {
+    let pal = theme::pal(ui.ctx());
+    let core = s.sandwich.core_mm;
+    // Faces drawn thick enough to see.
+    let face = (core * 0.08).max(s.sandwich.face_mm);
+    let long = core * 5.0;
+    let (p, at, _) = canvas(ui, long, core + 2.0 * face);
+    let line = Stroke::new(1.5_f32, pal.text);
+    for (top, h, stroke) in [
+        (0.0, face, Stroke::new(1.5_f32, pal.accent)),
+        (face, core, line),
+        (face + core, face, Stroke::new(1.5_f32, pal.accent)),
+    ] {
+        let q = [
+            at(0.0, top),
+            at(long, top),
+            at(long, top + h),
+            at(0.0, top + h),
+        ];
+        for i in 0..4 {
+            p.line_segment([q[i], q[(i + 1) % 4]], stroke);
+        }
+    }
+    let mid = face + core / 2.0;
+    label(
+        &p,
+        at(long / 2.0, mid),
+        Align2::CENTER_CENTER,
+        "core, depth t_c",
+        pal.dim,
+    );
+    label(
+        &p,
+        at(0.0, face / 2.0) - vec2(8.0, 0.0),
+        Align2::RIGHT_CENTER,
+        "face",
+        pal.dim,
+    );
+    let tip = at(long, mid) + vec2(34.0, 0.0);
+    p.arrow(tip, vec2(-28.0, 0.0), Stroke::new(1.5_f32, pal.warn));
+    label(
+        &p,
+        tip + vec2(-14.0, -6.0),
+        Align2::CENTER_BOTTOM,
+        "N",
+        pal.warn,
+    );
 }
 
 /// A canvas that maps millimetres to the card, returning the painter and the mapping.
@@ -742,6 +1287,21 @@ fn lug_sketch(ui: &mut egui::Ui, s: &DetailSpec) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_wing_load_fills_each_check() {
+        let mut s = DetailSpec::default();
+        apply_wing_load(&mut s, 0, 400.0, 150.0);
+        assert!((s.column.load_kn - 60.0).abs() < 1e-9);
+        apply_wing_load(&mut s, 1, 400.0, 150.0);
+        assert!((s.joint.load_kn - 400.0 * s.joint.width_mm / 1000.0).abs() < 1e-9);
+        apply_wing_load(&mut s, 4, 400.0, 150.0);
+        apply_wing_load(&mut s, 5, 400.0, 150.0);
+        assert_eq!(
+            (s.bond.load_n_mm, s.sandwich.compression_n_mm),
+            (400.0, 400.0)
+        );
+    }
 
     #[test]
     fn every_check_has_a_result_and_an_explanation() {

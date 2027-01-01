@@ -84,9 +84,20 @@ negative one means the part does not carry the load.
 | Column and crippling | A formed angle in compression: crippling, and the Johnson or Euler column allowable at its length and end fixity, with the column curve | Torsional and inter-rivet buckling, eccentric load | AFFDL-TR-69-42, Table 2-1, Eqs. 2-10, 2-26, 2-28 |
 | Fastened joint | One row of equal fasteners: fastener shear, bearing, net tension, shear-out | Load sharing between rows, single-lap bending, pull-through, yield | Statics of the joint; fitting factor from 14 CFR 25.625 |
 | Lug and pin | A male lug between two female lugs: shear-bearing, net tension, pin shear and pin bending | Bushings, oblique load, lug yield, redistribution for a weak pin (you get a warning) | AFFDL-TR-69-42, ch. 9, Eqs. 9-1 to 9-7, 9-12, 9-15 |
+| Cutout and hole | A central hole in a flat strip under tension: net-section stress and the elastic peak at the hole edge | Reinforcement, framed cutouts, biaxial load, shear | Roark, Table 17.1, case 7a (Heywood's fit agrees) |
+| Bonded joint | A double lap: elastic shear along the overlap, average shear, sheet tension, with the shear plot | Plasticity (so the peak margin is a lower bound), peel, single laps, temperature and moisture | Volkersen shear lag (Hart-Smith, NASA CR-112235) |
+| Sandwich panel | A strip with equal faces: face wrinkling (honeycomb or foam core), face yield, core shear | Overall buckling, crimping, dimpling, inserts | NASA CR-1457, Eqs. 2.2-5 and 2.2-14 |
 
 For the lug, *K* and *K*<sub>n</sub> exist only as charts (Figs. 9-2 and 9-4 of the manual), so you read them and
 type them in.
+
+### Take a load from the wing box
+
+With the wing box sized (first view), every check but the lug has a **From the wing box** card. Pick a station and
+press **Use this load**. It takes the cover load per unit width at ultimate, which is the cap load divided by the
+box width (compression in the upper cover, tension in the lower), and fills in the check's load: times the stringer
+pitch for the column, times the part's width for the joint and the hole, and as it is for the bonded joint and the
+sandwich panel. It is a starting load for a part in the cover, not a stress analysis of that part.
 
 ## Limits
 

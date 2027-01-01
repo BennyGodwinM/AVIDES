@@ -1,19 +1,37 @@
-//! Detail strength checks (`[detail_checks]`): column and crippling, fastened joint, lug and pin.
-//! Each is a hand-check of one part under one typed-in ultimate load. Report-only: nothing here
+//! Detail strength checks (`[detail_checks]`): column and crippling, fastened joint, lug and pin,
+//! hole, bonded joint and sandwich panel. Each is a hand-check of one part under typed-in ultimate
+//! loads. Report-only: nothing here
 //! changes the sized aircraft. Stored units are mm, MPa, GPa and kN.
 //!
 //! Sources: AFFDL-TR-69-42, Stress Analysis Manual (1969), Table 2-1 and Eqs. 2-10, 2-26, 2-28
-//! (columns and crippling) and 9-1 to 9-15 (lugs); 14 CFR 25.625 (fitting factor).
+//! (columns and crippling) and 9-1 to 9-15 (lugs); 14 CFR 25.625 (fitting factor). Hole: the
+//! finite-width factor 3.00 - 3.13x + 3.66x^2 - 1.53x^3 (Roark Table 17.1, case 7a; agrees with
+//! Heywood's 2 + (1 - x)^3). Bonded joint: elastic shear lag (Volkersen). Sandwich wrinkling: NASA
+//! CR-1457 Eqs. 2.2-5 (solid or foam core, Q = 0.50) and 2.2-14 (honeycomb).
 
 use std::f64::consts::PI;
 
 use serde::{Deserialize, Serialize};
 
-/// Margin of safety of one failure mode. `strength_kn` is the load the part carries in that mode.
+/// What a mode's strength is measured in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Unit {
+    /// kN.
+    Force,
+    /// MPa.
+    Stress,
+    /// Load per unit width, N/mm (kN/m).
+    LineLoad,
+}
+
+/// Margin of safety of one failure mode. `strength` is what the part carries in that mode: a load,
+/// a load per unit width or an allowable stress, as `unit` says.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Mode {
     pub mode: &'static str,
-    pub strength_kn: f64,
+    pub strength: f64,
+    pub unit: Unit,
     pub ms: f64,
 }
 
@@ -26,18 +44,29 @@ pub struct CheckResult {
 }
 
 impl CheckResult {
-    /// `demand_kn` is the applied ultimate load times any special factor.
+    /// Modes that share one demand: `demand_kn` is the applied ultimate load times any factor.
     fn new(strengths: &[(&'static str, f64)], demand_kn: f64, warnings: Vec<String>) -> Self {
-        let mut modes: Vec<Mode> = strengths
+        let modes = strengths
             .iter()
-            .map(|&(mode, strength_kn)| Mode {
-                mode,
-                strength_kn,
-                ms: strength_kn / demand_kn - 1.0,
-            })
+            .map(|&(mode, strength)| Mode::new(mode, strength, demand_kn, Unit::Force))
             .collect();
+        Self::sorted(modes, warnings)
+    }
+
+    fn sorted(mut modes: Vec<Mode>, warnings: Vec<String>) -> Self {
         modes.sort_by(|a, b| a.ms.total_cmp(&b.ms));
         Self { modes, warnings }
+    }
+}
+
+impl Mode {
+    fn new(mode: &'static str, strength: f64, demand: f64, unit: Unit) -> Self {
+        Self {
+            mode,
+            strength,
+            unit,
+            ms: strength / demand - 1.0,
+        }
     }
 }
 
@@ -416,6 +445,309 @@ impl LugSpec {
     }
 }
 
+/// A flat strip with a central hole under uniaxial ultimate load.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct HoleSpec {
+    pub load_kn: f64,
+    pub factor: f64,
+    pub width_mm: f64,
+    pub diameter_mm: f64,
+    pub thickness_mm: f64,
+    pub ftu_mpa: f64,
+    pub fty_mpa: f64,
+}
+
+impl Default for HoleSpec {
+    fn default() -> Self {
+        Self {
+            load_kn: 13.345,
+            factor: 1.0,
+            width_mm: 76.2,
+            diameter_mm: 19.05,
+            thickness_mm: 2.032,
+            ftu_mpa: 434.4,
+            fty_mpa: 289.6,
+        }
+    }
+}
+
+/// Stresses around the hole (MPa).
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct HoleState {
+    /// Factor on the net-section stress.
+    pub kt: f64,
+    pub net_mpa: f64,
+    pub peak_mpa: f64,
+}
+
+impl HoleSpec {
+    pub fn state(&self) -> Result<HoleState, String> {
+        positive(
+            "hole",
+            &[
+                ("load_kn", self.load_kn),
+                ("factor", self.factor),
+                ("width_mm", self.width_mm),
+                ("diameter_mm", self.diameter_mm),
+                ("thickness_mm", self.thickness_mm),
+                ("ftu_mpa", self.ftu_mpa),
+                ("fty_mpa", self.fty_mpa),
+            ],
+        )?;
+        if self.diameter_mm >= self.width_mm {
+            return Err("detail_checks.hole: the hole is as wide as the strip".into());
+        }
+        let x = self.diameter_mm / self.width_mm;
+        let kt = 3.00 - 3.13 * x + 3.66 * x * x - 1.53 * x * x * x;
+        let net_mpa = self.load_kn * self.factor * 1000.0
+            / (self.thickness_mm * (self.width_mm - self.diameter_mm));
+        Ok(HoleState {
+            kt,
+            net_mpa,
+            peak_mpa: kt * net_mpa,
+        })
+    }
+
+    pub fn check(&self) -> Result<CheckResult, String> {
+        let s = self.state()?;
+        let warnings = if s.peak_mpa > self.fty_mpa {
+            vec!["The peak at the hole edge is past yield. A ductile metal sheds it locally under a static load, but it governs fatigue; a brittle material fails there.".into()]
+        } else {
+            Vec::new()
+        };
+        Ok(CheckResult::sorted(
+            vec![
+                Mode::new(
+                    "net section, ultimate",
+                    self.ftu_mpa,
+                    s.net_mpa,
+                    Unit::Stress,
+                ),
+                Mode::new(
+                    "hole-edge peak, yield",
+                    self.fty_mpa,
+                    s.peak_mpa,
+                    Unit::Stress,
+                ),
+            ],
+            warnings,
+        ))
+    }
+}
+
+/// A double-lap bonded joint: one inner sheet between two outer ones of the same material.
+/// `load_n_mm` is the ultimate load per unit width.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct BondSpec {
+    pub load_n_mm: f64,
+    pub factor: f64,
+    pub overlap_mm: f64,
+    pub inner_mm: f64,
+    /// Thickness of each outer sheet.
+    pub outer_mm: f64,
+    pub e_gpa: f64,
+    /// Adhesive shear modulus, bond line thickness and ultimate shear strength.
+    pub g_mpa: f64,
+    pub bond_mm: f64,
+    pub shear_mpa: f64,
+    /// Sheet ultimate tension.
+    pub ftu_mpa: f64,
+}
+
+impl Default for BondSpec {
+    fn default() -> Self {
+        Self {
+            load_n_mm: 200.0,
+            factor: 1.0,
+            overlap_mm: 25.4,
+            inner_mm: 3.2004,
+            outer_mm: 1.6002,
+            e_gpa: 72.39,
+            g_mpa: 841.2,
+            bond_mm: 0.1524,
+            shear_mpa: 45.0,
+            ftu_mpa: 434.4,
+        }
+    }
+}
+
+impl BondSpec {
+    fn check_inputs(&self) -> Result<(), String> {
+        positive(
+            "bond",
+            &[
+                ("load_n_mm", self.load_n_mm),
+                ("factor", self.factor),
+                ("overlap_mm", self.overlap_mm),
+                ("inner_mm", self.inner_mm),
+                ("outer_mm", self.outer_mm),
+                ("e_gpa", self.e_gpa),
+                ("g_mpa", self.g_mpa),
+                ("bond_mm", self.bond_mm),
+                ("shear_mpa", self.shear_mpa),
+                ("ftu_mpa", self.ftu_mpa),
+            ],
+        )
+    }
+
+    /// Adhesive shear stress (MPa) at `n` + 1 points along the overlap, for the factored load.
+    /// Elastic shear lag: tau'' = lambda^2 tau, with the end slopes set by which sheets carry the
+    /// load there.
+    pub fn shear_along(&self, n: usize) -> Result<Vec<[f64; 2]>, String> {
+        self.check_inputs()?;
+        let (e, l, p) = (
+            self.e_gpa * 1000.0,
+            self.overlap_mm,
+            self.load_n_mm * self.factor,
+        );
+        let k = self.g_mpa / self.bond_mm;
+        let lambda = (k * (1.0 / (e * self.outer_mm) + 2.0 / (e * self.inner_mm))).sqrt();
+        let slope0 = -k * p / (e * self.inner_mm);
+        let slope1 = k * p / (2.0 * e * self.outer_mm);
+        // A cosh(lambda x) + B sinh(lambda x), written with exponentials that cannot overflow.
+        let sinh_l = 1.0 - (-2.0 * lambda * l).exp();
+        Ok((0..=n)
+            .map(|i| {
+                let x = l * i as f64 / n as f64;
+                // cosh(lambda (l - x)) / sinh(lambda l) and cosh(lambda x) / sinh(lambda l).
+                let from0 = ((-lambda * x).exp() + (-lambda * (2.0 * l - x)).exp()) / sinh_l;
+                let from1 = ((-lambda * (l - x)).exp() + (-lambda * (l + x)).exp()) / sinh_l;
+                [x, (slope1 * from1 - slope0 * from0) / lambda]
+            })
+            .collect())
+    }
+
+    pub fn check(&self) -> Result<CheckResult, String> {
+        let tau = self.shear_along(1)?;
+        let peak = tau[0][1].max(tau[1][1]);
+        let demand = self.load_n_mm * self.factor;
+        let mode = |name, strength| Mode::new(name, strength, demand, Unit::LineLoad);
+        Ok(CheckResult::sorted(
+            vec![
+                // The elastic peak scales with the load.
+                mode("peak shear at an overlap end", demand * self.shear_mpa / peak),
+                mode("average shear", 2.0 * self.overlap_mm * self.shear_mpa),
+                mode(
+                    "sheet tension",
+                    self.ftu_mpa * self.inner_mm.min(2.0 * self.outer_mm),
+                ),
+            ],
+            vec!["The peak is elastic: a ductile adhesive yields and carries more, so treat that margin as a lower bound. Peel and the environment are not covered.".into()],
+        ))
+    }
+}
+
+/// The core decides which face wrinkling expression applies.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Core {
+    #[default]
+    Honeycomb,
+    Foam,
+}
+
+/// A strip of sandwich panel with two equal faces. Loads are ultimate, per unit width.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SandwichSpec {
+    /// In-plane compression (N/mm), bending moment (N mm per mm) and transverse shear (N/mm).
+    pub compression_n_mm: f64,
+    pub moment_n: f64,
+    pub shear_n_mm: f64,
+    pub factor: f64,
+    pub face_mm: f64,
+    pub core_mm: f64,
+    pub face_e_gpa: f64,
+    pub face_fcy_mpa: f64,
+    pub core: Core,
+    /// Core compression modulus normal to the faces.
+    pub core_e_mpa: f64,
+    /// Core shear modulus; used by the foam core expression.
+    pub core_g_mpa: f64,
+    pub core_shear_mpa: f64,
+}
+
+impl Default for SandwichSpec {
+    fn default() -> Self {
+        Self {
+            compression_n_mm: 200.0,
+            moment_n: 500.0,
+            shear_n_mm: 20.0,
+            factor: 1.0,
+            face_mm: 0.508,
+            core_mm: 19.05,
+            face_e_gpa: 73.77,
+            face_fcy_mpa: 310.3,
+            core: Core::Honeycomb,
+            core_e_mpa: 310.3,
+            core_g_mpa: 100.0,
+            core_shear_mpa: 2.0,
+        }
+    }
+}
+
+impl SandwichSpec {
+    /// Face wrinkling stress (MPa), elastic.
+    pub fn wrinkling_mpa(&self) -> f64 {
+        let ef = self.face_e_gpa * 1000.0;
+        match self.core {
+            Core::Honeycomb => {
+                0.33 * ef * (self.core_e_mpa * self.face_mm / (ef * self.core_mm)).sqrt()
+            }
+            Core::Foam => 0.50 * (ef * self.core_e_mpa * self.core_g_mpa).cbrt(),
+        }
+    }
+
+    pub fn check(&self) -> Result<CheckResult, String> {
+        positive(
+            "sandwich",
+            &[
+                ("factor", self.factor),
+                ("face_mm", self.face_mm),
+                ("core_mm", self.core_mm),
+                ("face_e_gpa", self.face_e_gpa),
+                ("face_fcy_mpa", self.face_fcy_mpa),
+                ("core_e_mpa", self.core_e_mpa),
+                ("core_g_mpa", self.core_g_mpa),
+                ("core_shear_mpa", self.core_shear_mpa),
+            ],
+        )?;
+        let loads = [self.compression_n_mm, self.moment_n, self.shear_n_mm];
+        if loads.iter().any(|v| !(*v >= 0.0 && v.is_finite())) {
+            return Err("detail_checks.sandwich: loads cannot be negative".into());
+        }
+        // Faces carry the direct load and the moment as a couple; the core carries the shear.
+        let arm = self.core_mm + self.face_mm;
+        let face = (self.compression_n_mm / (2.0 * self.face_mm)
+            + self.moment_n / (self.face_mm * arm))
+            * self.factor;
+        let core = self.shear_n_mm / arm * self.factor;
+        let mut modes = Vec::new();
+        if face > 0.0 {
+            let mode = |name, allow| Mode::new(name, allow, face, Unit::Stress);
+            modes.push(mode("face wrinkling", self.wrinkling_mpa()));
+            modes.push(mode("face yield", self.face_fcy_mpa));
+        }
+        if core > 0.0 {
+            modes.push(Mode::new(
+                "core shear",
+                self.core_shear_mpa,
+                core,
+                Unit::Stress,
+            ));
+        }
+        if modes.is_empty() {
+            return Err("detail_checks.sandwich: give at least one load".into());
+        }
+        Ok(CheckResult::sorted(
+            modes,
+            vec!["Overall buckling, crimping, cell dimpling and inserts are not checked. Wrinkling formulas are estimates; confirm by test.".into()],
+        ))
+    }
+}
+
 /// The `[detail_checks]` table: the inputs of each check.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -423,6 +755,9 @@ pub struct DetailSpec {
     pub column: ColumnSpec,
     pub joint: JointSpec,
     pub lug: LugSpec,
+    pub hole: HoleSpec,
+    pub bond: BondSpec,
+    pub sandwich: SandwichSpec,
 }
 
 fn positive(table: &str, values: &[(&str, f64)]) -> Result<(), String> {
@@ -443,7 +778,7 @@ mod tests {
     }
 
     fn strength(r: &CheckResult, mode: &str) -> f64 {
-        r.modes.iter().find(|m| m.mode == mode).unwrap().strength_kn
+        r.modes.iter().find(|m| m.mode == mode).unwrap().strength
     }
 
     // Formed angle, 7075-T6: 34,231 psi crippling, transition 77.8, 1,291 lb at L'/rho = 100.
@@ -495,6 +830,56 @@ mod tests {
         );
         l.pin_ftu_mpa = 300.0;
         assert_eq!(l.check().unwrap().warnings.len(), 1);
+    }
+
+    // 0.75 in hole in a 3 in strip, 3,000 lbf: Kt 2.42, 16,667 psi net, 40,372 psi peak.
+    #[test]
+    fn hole_matches_worked_example() {
+        let s = HoleSpec::default().state().unwrap();
+        near(s.kt, 2.422);
+        near(s.net_mpa, 16_667.0 * 0.006_894_757);
+        near(s.peak_mpa, 40_372.0 * 0.006_894_757);
+        // Heywood's independent fit agrees.
+        near(s.kt, 2.0 + (1.0f64 - 0.25).powi(3));
+    }
+
+    // Balanced double lap: tau_max / tau_av = (lambda l / 2) / tanh(lambda l / 2) = 3.92.
+    #[test]
+    fn bond_matches_closed_form() {
+        let b = BondSpec {
+            load_n_mm: 525.38,
+            ..Default::default()
+        };
+        let tau = b.shear_along(200).unwrap();
+        near(tau[0][1], 5_885.0 * 0.006_894_757);
+        near(tau[200][1], tau[0][1]);
+        // The shear stress adds up to the load over the two bond lines.
+        let dx = b.overlap_mm / 200.0;
+        let sum: f64 = tau.windows(2).map(|w| (w[0][1] + w[1][1]) / 2.0 * dx).sum();
+        near(2.0 * sum, b.load_n_mm);
+        // A long overlap adds nothing to the peak.
+        let long = BondSpec {
+            overlap_mm: 5_000.0,
+            ..b.clone()
+        };
+        near(long.shear_along(1).unwrap()[0][1], tau[0][1]);
+    }
+
+    // 2024-T3 faces 0.020 in on 0.75 in honeycomb: wrinkling at 37,390 psi (CR-1457 Eq. 2.2-14).
+    #[test]
+    fn sandwich_wrinkling_matches_worked_example() {
+        let s = SandwichSpec::default();
+        near(s.wrinkling_mpa(), 37_390.0 * 0.006_894_757);
+        let r = s.check().unwrap();
+        assert_eq!(r.modes[0].mode, "face wrinkling");
+        assert!(r.modes[0].ms > 0.0 && r.modes[0].ms < 0.1);
+        let none = SandwichSpec {
+            compression_n_mm: 0.0,
+            moment_n: 0.0,
+            shear_n_mm: 0.0,
+            ..s
+        };
+        assert!(none.check().is_err());
     }
 
     #[test]
