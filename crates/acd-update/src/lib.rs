@@ -485,7 +485,8 @@ pub fn apply(kind: Kind, pkg: &Path) -> Result<()> {
             pkg.display()
         )));
     }
-    std::process::Command::new("powershell")
+    let mut powershell = std::process::Command::new("powershell");
+    acd_core::process::hide_console(&mut powershell)
         .args([
             "-NoProfile",
             "-ExecutionPolicy",

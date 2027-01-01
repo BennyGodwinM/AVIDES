@@ -29,7 +29,8 @@ const PIPE_GRACE: Duration = Duration::from_millis(1500);
 fn kill_tree(child: &mut std::process::Child) {
     #[cfg(windows)]
     {
-        let _ = std::process::Command::new("taskkill")
+        let mut taskkill = std::process::Command::new("taskkill");
+        let _ = acd_core::process::hide_console(&mut taskkill)
             .args(["/PID", &child.id().to_string(), "/T", "/F"])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
