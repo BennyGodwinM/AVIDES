@@ -31,10 +31,11 @@ pub struct State {
     /// Station whose margins are listed, and the selected check (part, row).
     station: usize,
     check: Option<(usize, usize)>,
-    /// 0 wing box, 1 fuselage, 2 detail checks.
+    /// 0 wing box, 1 fuselage, 2 detail checks, 3 optimize.
     view: usize,
     detail: crate::tab_detail::State,
     shell_check: Option<(usize, usize)>,
+    optimize: crate::tab_optimize::State,
 }
 
 struct Sized {
@@ -120,7 +121,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, c: &Ctx) -> Option<Action> {
             controls::segmented(
                 ui,
                 &mut state.view,
-                &["Wing box", "Fuselage", "Detail checks"],
+                &["Wing box", "Fuselage", "Detail checks", "Optimize"],
             );
             ui.add_space(4.0);
             action = if state.view == 2 {
@@ -143,6 +144,9 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, c: &Ctx) -> Option<Action> {
                 };
                 crate::tab_detail::show(&mut state.detail, ui, c, wing)
                     .map(|d| Action::Detail(Box::new(d)))
+            } else if state.view == 3 {
+                crate::tab_optimize::show(&mut state.optimize, ui, c)
+                    .map(|s| Action::Set(Box::new(s), None))
             } else {
                 sized_views(state, ui, c)
             };
@@ -698,11 +702,11 @@ fn fuselage(
 }
 
 /// A card of the summary row: title, value, note.
-type Stat<'a> = (&'a str, String, String);
+pub(crate) type Stat<'a> = (&'a str, String, String);
 
 /// Cards in as many columns as fit. `horizontal_wrapped` does not wrap framed content, so the
 /// rows are counted here.
-fn stats(ui: &mut egui::Ui, cards: &[Stat]) {
+pub(crate) fn stats(ui: &mut egui::Ui, cards: &[Stat]) {
     const WIDTH: f32 = 175.0;
     // Card margins and the gap between cards.
     const AROUND: f32 = 40.0;

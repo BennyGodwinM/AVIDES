@@ -2082,7 +2082,7 @@ pub const TOPICS: &[Topic] = &[
             ("MS", "margin of safety; 0 for the mode that sets the thickness"),
         ],
         typical: "Fatigue limit of the lower cover: 75 to 110 MPa at 1 g (Torenbeek Sec. 11.7.1).",
-        effect: "Pick a station with the slider or by clicking a plot. Each part lists its failure modes, the tightest first; click a mode to see how it is calculated. Root bending moment, wing box mass and tip deflection are above the plots. The Fuselage view shows skin thickness from nose to tail and the margins where bending is largest.",
+        effect: "Pick a station with the slider or by clicking a plot. Each part lists its failure modes, the tightest first; click a mode to see how it is calculated. Root bending moment, wing box mass and tip deflection are above the plots. The Fuselage view shows skin thickness from nose to tail and the margins where bending is largest. Optimize has a three-bar truss study (a fully stressed design is not always the lightest) and compares the aircraft sized with the statistical and the sized structure.",
         pitfalls: "A conceptual estimate, not a stress report. Cover thickness is smeared (skin plus stringers). There are no concentrated masses, no ground load cases and no frames, joints or cutouts here.",
         source: "Nicolai and Carichner Vol. 1, Ex. 19.2; Torenbeek, Advanced Aircraft Design, Ch. 6 and 11; Raymer Ch. 14; 14 CFR 25.365.",
         related: &["loads.vn"],

@@ -55,6 +55,7 @@ mod tab_loads;
 mod tab_mdo;
 mod tab_oml;
 mod tab_oml_view;
+mod tab_optimize;
 mod tab_overview;
 mod tab_perf;
 mod tab_propenv;

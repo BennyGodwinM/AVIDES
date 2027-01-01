@@ -7,3 +7,4 @@ pub mod aeroelastics;
 pub mod detail;
 pub mod loads;
 pub mod structures;
+pub mod truss;

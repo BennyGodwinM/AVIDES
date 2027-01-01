@@ -222,7 +222,7 @@ With no `[loads]` table the tab shows an empty state with **Load example [loads]
 
 ## Structural sizing tab
 
-Sizes the wing box station by station, with margins of safety by failure mode, from the limit load on the Loads tab. It needs **Advanced** on. See [Structural sizing](../workflow/structural-sizing.md). Help topic: `loads.structures`.
+Sizes the wing box station by station, with margins of safety by failure mode, from the limit load on the Loads tab, sizes the fuselage skin, runs detail checks, and under Optimize studies resizing and feeds the sized structure back into the aircraft. It needs **Advanced** on. See [Structural sizing](../workflow/structural-sizing.md). Help topic: `loads.structures`.
 
 ## Design studies tab
 
