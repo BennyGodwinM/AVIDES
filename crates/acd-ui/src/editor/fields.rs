@@ -21,6 +21,10 @@ pub enum U {
     Range,
     /// Fixed label, no conversion (W/N, kg/m2, ...).
     Label(&'static str),
+    /// Mass per unit area: kg/m2 or lb/ft2.
+    MassPerArea,
+    /// Power per unit weight: W/N or hp/lbf.
+    PowerLoading,
 }
 
 impl U {
@@ -29,6 +33,16 @@ impl U {
         match self {
             U::None => (1.0, "", None),
             U::Label(l) => (1.0, l, None),
+            U::MassPerArea => match sys {
+                UnitSystem::Si => (1.0, "kg/m²", None),
+                UnitSystem::Imperial => (crate::tab_diagram::LB_FT2_PER_KG_M2, "lb/ft²", None),
+            },
+            U::PowerLoading => match sys {
+                UnitSystem::Si => (1.0, "W/N", None),
+                UnitSystem::Imperial => {
+                    (crate::tab_diagram::HP_PER_LBF_PER_W_PER_N, "hp/lbf", None)
+                }
+            },
             // Endurances and combat times are tens of minutes; hours read as 0.33333.
             U::Dim(Dim::Time) => (1.0 / 60.0, "min", Some(Dim::Time)),
             U::Dim(d) => {

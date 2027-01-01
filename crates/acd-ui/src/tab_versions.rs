@@ -1657,6 +1657,8 @@ fn diagram_view(ui: &mut egui::Ui, l: &Loaded, units: UnitSystem) {
         let (_, u) = units.show(Dim::WingLoading, 1.0);
         (units.show(Dim::WingLoading, 1.0).0, u)
     };
+    let sol_a = crate::tab_diagram::shown_solution(&l.sol_a, units);
+    let sol_b = crate::tab_diagram::shown_solution(&l.sol_b, units);
     let names: Vec<String> = {
         let mut v: Vec<String> = l.sol_b.constraint_names.clone();
         for n in &l.sol_a.constraint_names {
@@ -1672,10 +1674,10 @@ fn diagram_view(ui: &mut egui::Ui, l: &Loaded, units: UnitSystem) {
             .height(h.min(560.0))
             .legend(Legend::default().position(egui_plot::Corner::LeftBottom))
             .x_axis_label(format!("W/S ({unit})"))
-            .y_axis_label(l.sol_b.axis_label.clone())
+            .y_axis_label(sol_b.axis_label.clone())
             .include_y(0.0)
             .show(ui, |pu| {
-                for (side, sol) in [(0, &l.sol_a), (1, &l.sol_b)] {
+                for (side, sol) in [(0, &*sol_a), (1, &*sol_b)] {
                     let tag = if side == 0 { "A" } else { "B" };
                     for (i, name) in sol.constraint_names.iter().enumerate() {
                         let pts: Vec<[f64; 2]> = sol
@@ -1720,7 +1722,7 @@ fn diagram_view(ui: &mut egui::Ui, l: &Loaded, units: UnitSystem) {
                     }
                     pu.line(e);
                 }
-                let (da, db) = (l.sol_a.design.as_ref(), l.sol_b.design.as_ref());
+                let (da, db) = (sol_a.design.as_ref(), sol_b.design.as_ref());
                 if let (Some(a), Some(b)) = (da, db) {
                     pu.line(
                         Line::new(

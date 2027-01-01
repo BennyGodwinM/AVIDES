@@ -742,7 +742,8 @@ fn point_table(
                 ),
             );
             row("Wing loading W/S".into(), u.fmt(Dim::WingLoading, cd.ws));
-            row(sol.axis_label.clone(), format!("{:.3}", cd.loading));
+            let (lk, label) = crate::tab_diagram::shown_loading(&sol.axis_label, u);
+            row(label.to_string(), format!("{:.3}", cd.loading * lk));
             row("Takeoff weight".into(), u.fmt(Dim::Mass, cd.w0));
             row("Empty weight".into(), u.fmt(Dim::Mass, cd.empty));
             row("Fuel weight".into(), u.fmt(Dim::Mass, cd.fuel));

@@ -804,7 +804,7 @@ pub const TOPICS: &[Topic] = &[
         summary: "Propeller aircraft are sized on power loading P/W with a piston or pressure-ratio power lapse.",
         equation: "piston: alpha = sigma - (1 - sigma)/7.55\npressure ratio: alpha = delta0",
         symbols: &[("sigma", "density ratio")],
-        effect: "The vertical axis becomes P/W (W/N). The piston form models a naturally aspirated engine; pressure ratio is a simple turboprop estimate.",
+        effect: "The vertical axis becomes P/W (W/N, or hp/lbf in US units). The piston form models a naturally aspirated engine; pressure ratio is a simple turboprop estimate.",
         pitfalls: "The piston/pressure-ratio forms are marked VERIFY against Raymer/Gudmundsson in the research brief. Mission sfc for propellers must be the equivalent thrust-style value.",
         source: "Research brief, section 1 (Gudmundsson form); eta from preset.",
         related: &["propulsion.eta", "propulsion.lapse"],
@@ -843,7 +843,7 @@ pub const TOPICS: &[Topic] = &[
     Topic {
         key: "mass.engine_specific",
         title: "Engine specific loading",
-        summary: "Installed engine thrust-to-weight (or power-to-weight in W/N for propellers).",
+        summary: "Installed engine thrust-to-weight (or, for propellers, power-to-weight: W/N, hp/lbf in US units).",
         equation: "f_engine = (T/W) / (T/W)_engine",
         effect: "Higher values mean lighter engines, so extra thrust costs less mass. This sets how hard the weight surface rises along T/W.",
         related: &["buildup.reading", "weights.simple", "surface.reading"],

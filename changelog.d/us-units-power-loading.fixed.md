@@ -1,0 +1,1 @@
+- US-unit projects now show power loading in hp/lbf and wing mass in lb/ft² in the sidebar, editor, Optimize tables, 3D surface, VTOL, Fleet, Versions and Uncertainty screens, and tail and control-surface areas in ft². The propeller engine slider is labelled as a power loading (P/W) instead of T/W, with a range that fits it.

@@ -38,6 +38,8 @@ pub fn show(
     view: &mut View,
     pick: &mut Option<(f64, f64)>,
 ) {
+    let shown = crate::tab_diagram::shown_solution(s, units);
+    let s = &*shown;
     let size = ui.available_size();
     let (resp, painter) = ui.allocate_painter(size, Sense::click_and_drag());
     // Two fingers: pinch zooms, drag pans. One finger (or the mouse) rotates.

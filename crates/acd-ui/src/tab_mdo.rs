@@ -428,16 +428,6 @@ fn objective_dim(name: &str) -> Option<Dim> {
     }
 }
 
-/// The solver's loading (W/N for power loading) and its axis label in the project's units.
-fn shown_loading(axis: &str, u: UnitSystem) -> (f64, &str) {
-    let k = crate::tab_diagram::loading_factor(axis, u);
-    if k == 1.0 {
-        (1.0, axis)
-    } else {
-        (k, "P/W (hp/lbf)")
-    }
-}
-
 fn fmt_objective(name: &str, si: f64, units: UnitSystem, axis_label: &str) -> String {
     if name == "cost" {
         // USD per aircraft (Raymer DAPCA IV, escalated); money has no unit system.
@@ -1153,7 +1143,7 @@ fn design_parity(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
             ui.label(rel(ws, rust_ws));
             ui.end_row();
             let rust_l = rust.and_then(|x| num(x, "loading"));
-            let (lk, label) = shown_loading(axis, u);
+            let (lk, label) = crate::tab_diagram::shown_loading(axis, u);
             ui.label(label);
             ui.label(format!("{:.4}", loading * lk));
             ui.label(rust_l.map_or(na(), |v| format!("{:.4}", v * lk)));
@@ -1258,7 +1248,8 @@ fn constraints_table(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
                 let active = c.get("active").and_then(Value::as_bool) == Some(true);
                 let name = c.get("name").and_then(Value::as_str).unwrap_or("?");
                 let limit = if let Some(v) = num(c, "required") {
-                    format!("{axis} >= {v:.4}")
+                    let (k, label) = crate::tab_diagram::shown_loading(axis, u);
+                    format!("{label} >= {:.4}", v * k)
                 } else if let Some(v) = num(c, "ws_max") {
                     format!("W/S <= {}", u.fmt(Dim::WingLoading, v))
                 } else if let Some(v) = num(c, "limit") {
@@ -1417,7 +1408,8 @@ fn pareto_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
                 ui.label(RichText::new(objective_label(k)).strong());
             }
             ui.label(RichText::new("W/S").strong());
-            ui.label(RichText::new(axis).strong());
+            let label = crate::tab_diagram::shown_loading(axis, u).1;
+            ui.label(RichText::new(label).strong());
             ui.label(RichText::new("feasible").strong());
             ui.end_row();
             for x in rows {
@@ -1425,7 +1417,8 @@ fn pareto_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
                     ui.label(num(x, k).map_or(String::new(), |v| fmt_objective(k, v, u, axis)));
                 }
                 ui.label(num(x, "ws").map_or(String::new(), |v| u.fmt(Dim::WingLoading, v)));
-                ui.label(num(x, "loading").map_or(String::new(), |v| format!("{v:.4}")));
+                let lk = crate::tab_diagram::loading_factor(axis, u);
+                ui.label(num(x, "loading").map_or(String::new(), |v| format!("{:.4}", v * lk)));
                 ui.label(
                     if x.get("feasible").and_then(Value::as_bool) == Some(true) {
                         "yes"
@@ -1544,7 +1537,7 @@ fn parametric_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
                     "value",
                     "optimum",
                     "W/S",
-                    axis,
+                    crate::tab_diagram::shown_loading(axis, u).1,
                     "active constraints",
                     "feasible",
                 ] {
@@ -1566,7 +1559,8 @@ fn parametric_view(r: &Value, ui: &mut egui::Ui, u: UnitSystem, axis: &str) {
                         });
                     ui.label(fmt_objective(k, v, u, axis));
                     ui.label(num(x, "ws").map_or(String::new(), |v| u.fmt(Dim::WingLoading, v)));
-                    ui.label(num(x, "loading").map_or(String::new(), |v| format!("{v:.4}")));
+                    let lk = crate::tab_diagram::loading_factor(axis, u);
+                    ui.label(num(x, "loading").map_or(String::new(), |v| format!("{:.4}", v * lk)));
                     ui.label(active_text(x.get("active")));
                     ui.label(
                         if x.get("feasible").and_then(Value::as_bool) == Some(true) {

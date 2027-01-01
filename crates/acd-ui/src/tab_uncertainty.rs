@@ -605,12 +605,17 @@ fn editor(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, sol: &acd_core::Solut
                         .speed(0.3)
                         .suffix(format!(" {}", k.1)),
                 );
-                ui.add(
-                    egui::DragValue::new(&mut state.point_loading)
+                let (lk, label) = crate::tab_diagram::shown_loading(&sol.axis_label, ctx.units);
+                let mut shown = state.point_loading * lk;
+                let r = ui.add(
+                    egui::DragValue::new(&mut shown)
                         .speed(0.002)
                         .fixed_decimals(3)
-                        .prefix(format!("{} ", sol.axis_label)),
+                        .prefix(format!("{label} ")),
                 );
+                if r.changed() {
+                    state.point_loading = shown / lk;
+                }
             });
             ui.label(
                 RichText::new("Click the map to the right to move it.")
@@ -623,8 +628,8 @@ fn editor(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, sol: &acd_core::Solut
                     "W/S {:.1} {}, {} {:.3}",
                     d.ws * k.0,
                     k.1,
-                    sol.axis_label,
-                    d.loading
+                    crate::tab_diagram::shown_loading(&sol.axis_label, ctx.units).1,
+                    d.loading * crate::tab_diagram::loading_factor(&sol.axis_label, ctx.units)
                 ))
                 .small()
                 .weak(),
@@ -1305,8 +1310,13 @@ fn robust_card(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, r: &RobustResult
                 "W/S {:.1} {}, {} {:.3}",
                 r.ws * wk.0,
                 wk.1,
-                ctx.solution.map_or("loading", |s| s.axis_label.as_str()),
+                ctx.solution.map_or("loading", |s| {
+                    crate::tab_diagram::shown_loading(&s.axis_label, ctx.units).1
+                }),
                 r.loading
+                    * ctx.solution.map_or(1.0, |s| {
+                        crate::tab_diagram::loading_factor(&s.axis_label, ctx.units)
+                    })
             ))
             .size(18.0)
             .strong(),
@@ -1343,6 +1353,8 @@ fn heat_plot(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, s: &Arc<StudyResul
     let p = theme::pal(ui.ctx());
     let k = ctx.units.show(Dim::WingLoading, 1.0);
     let h = &s.heatmap;
+    // Loadings are stored in SI and drawn in the project's units.
+    let lk = crate::tab_diagram::loading_factor(&s.axis_label, ctx.units);
     let key = Arc::as_ptr(s) as u64;
     if state.heat.as_ref().map(|x| x.0) != Some(key) {
         let tex = ui
@@ -1356,8 +1368,8 @@ fn heat_plot(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, s: &Arc<StudyResul
     let dl = h.loading[1] - h.loading[0];
     let (x0, x1) = ((h.ws[0] - dx / 2.0) * k.0, (h.ws[g - 1] + dx / 2.0) * k.0);
     let (y0, y1) = (
-        h.loading[0] - dl / 2.0,
-        h.loading[h.loading.len() - 1] + dl / 2.0,
+        (h.loading[0] - dl / 2.0) * lk,
+        (h.loading[h.loading.len() - 1] + dl / 2.0) * lk,
     );
     let env: &Envelope = &s.envelope;
     // Smallest loading reaching the target reliability at each W/S.
@@ -1365,7 +1377,7 @@ fn heat_plot(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, s: &Arc<StudyResul
         .filter_map(|j| {
             (0..h.loading.len())
                 .find(|&i| h.p[i * g + j] >= s.reliability)
-                .map(|i| [h.ws[j] * k.0, h.loading[i]])
+                .map(|i| [h.ws[j] * k.0, h.loading[i] * lk])
         })
         .collect();
     let mut hover = None;
@@ -1374,7 +1386,7 @@ fn heat_plot(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, s: &Arc<StudyResul
         let r = crate::theme::gplot("unc-heat")
             .height(360.0)
             .x_axis_label(format!("W/S ({})", k.1))
-            .y_axis_label(s.axis_label.clone())
+            .y_axis_label(crate::tab_diagram::shown_loading(&s.axis_label, ctx.units).1)
             .allow_scroll(false)
             .allow_zoom(false)
             .allow_drag(false)
@@ -1405,7 +1417,7 @@ fn heat_plot(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, s: &Arc<StudyResul
                     .ws
                     .iter()
                     .zip(&env.nominal)
-                    .filter_map(|(w, v)| v.map(|v| [w * k.0, v]))
+                    .filter_map(|(w, v)| v.map(|v| [w * k.0, v * lk]))
                     .collect();
                 pu.line(
                     Line::new("nominal envelope", PlotPoints::from(nom))
@@ -1416,20 +1428,23 @@ fn heat_plot(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, s: &Arc<StudyResul
                 pu.points(
                     Points::new(
                         "nominal optimum",
-                        vec![[s.nominal.ws * k.0, s.nominal.loading]],
+                        vec![[s.nominal.ws * k.0, s.nominal.loading * lk]],
                     )
                     .radius(6.0_f32)
                     .color(p.warn),
                 );
                 pu.points(
-                    Points::new("tested design", vec![[s.fixed.ws * k.0, s.fixed.loading]])
-                        .shape(egui_plot::MarkerShape::Diamond)
-                        .radius(8.0_f32)
-                        .color(Color32::WHITE),
+                    Points::new(
+                        "tested design",
+                        vec![[s.fixed.ws * k.0, s.fixed.loading * lk]],
+                    )
+                    .shape(egui_plot::MarkerShape::Diamond)
+                    .radius(8.0_f32)
+                    .color(Color32::WHITE),
                 );
                 if let Some(rb) = &state.robust {
                     pu.points(
-                        Points::new("robust point", vec![[rb.ws * k.0, rb.loading]])
+                        Points::new("robust point", vec![[rb.ws * k.0, rb.loading * lk]])
                             .shape(egui_plot::MarkerShape::Asterisk)
                             .radius(9.0_f32)
                             .color(Color32::from_rgb(90, 220, 255)),
@@ -1445,7 +1460,7 @@ fn heat_plot(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, s: &Arc<StudyResul
         }
         if let Some(hp) = hover {
             let j = nearest(&h.ws.iter().map(|w| w * k.0).collect::<Vec<_>>(), hp.x);
-            let i = nearest(&h.loading, hp.y);
+            let i = nearest(&h.loading, hp.y / lk);
             if r.response.hovered() {
                 r.response.on_hover_text(format!(
                     "W/S {:.1} {}, loading {:.3}: feasible in {}",
@@ -1461,8 +1476,8 @@ fn heat_plot(state: &mut State, ui: &mut egui::Ui, ctx: &Ctx, s: &Arc<StudyResul
         if x >= x0 && x <= x1 && y >= y0 && y <= y1 {
             state.custom_point = true;
             state.point_ws = x;
-            state.point_loading = y;
-            run_clicked(state, ctx, Some((x / k.0, y)));
+            state.point_loading = y / lk;
+            run_clicked(state, ctx, Some((x / k.0, y / lk)));
         }
     }
 }

@@ -34,6 +34,7 @@ fn suffix_units(suffix: &str) -> (f64, String) {
     }
     match suffix {
         " N/m2" => (PA_TO_PSF, " psf".into()),
+        " W/N" => (crate::tab_diagram::HP_PER_LBF_PER_W_PER_N, " hp/lbf".into()),
         " m" => (M_TO_FT, " ft".into()),
         " m/s" => (MS_TO_KT, " kt".into()),
         " kg" => (KG_TO_LB, " lb".into()),
@@ -43,6 +44,22 @@ fn suffix_units(suffix: &str) -> (f64, String) {
     }
 }
 
+/// Factor and unit for a power loading given in W/N.
+fn pload_axis() -> (f64, &'static str) {
+    if imperial() {
+        (crate::tab_diagram::HP_PER_LBF_PER_W_PER_N, "hp/lbf")
+    } else {
+        (1.0, "W/N")
+    }
+}
+fn pload(w_per_n: f64) -> String {
+    let (k, unit) = pload_axis();
+    if k == 1.0 {
+        format!("{w_per_n:.0} {unit}")
+    } else {
+        format!("{:.3} {unit}", w_per_n * k)
+    }
+}
 fn mass(kg: f64) -> String {
     if imperial() {
         format!("{:.0} lb", kg * KG_TO_LB)
@@ -719,8 +736,8 @@ fn kpis(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal) {
             "Installed power",
             power(s.installed_power_w / 1000.0),
             format!(
-                "{:.0} W/N, set by {}",
-                s.installed_power_to_weight,
+                "{}, set by {}",
+                pload(s.installed_power_to_weight),
                 short(&s.driving_case)
             ),
             p.good,
@@ -790,12 +807,13 @@ fn diagram(st: &mut State, ui: &mut egui::Ui, sol: &VtolSolution, p: &theme::Pal
     // Low disk loading blows the cruise power up; clip so the interesting region keeps the scale.
     let ycap = 2.0 * sol.installed_power_to_weight;
     let sweep = &st.sweep;
+    let (pk, punit) = pload_axis();
     let line = |name: &str, f: &dyn Fn(&DiskLoadingPoint) -> Option<f64>, i: usize, w: f32| {
         let pts: Vec<[f64; 2]> = sweep
             .iter()
             .filter_map(|d| {
                 f(d).filter(|v| *v <= ycap)
-                    .map(|v| [d.disk_loading * fx, v])
+                    .map(|v| [d.disk_loading * fx, v * pk])
             })
             .collect();
         (!pts.is_empty()).then(|| {
@@ -805,14 +823,14 @@ fn diagram(st: &mut State, ui: &mut egui::Ui, sol: &VtolSolution, p: &theme::Pal
         })
     };
     let dlabel = format!(
-        "design: {:.0} W/N at {}",
-        sol.installed_power_to_weight,
+        "design: {} at {}",
+        pload(sol.installed_power_to_weight),
         dloading(dl)
     );
     let installed: Vec<[f64; 2]> = sweep
         .iter()
         .filter(|d| d.installed_w_per_n <= ycap)
-        .map(|d| [d.disk_loading * fx, d.installed_w_per_n])
+        .map(|d| [d.disk_loading * fx, d.installed_w_per_n * pk])
         .collect();
     let h = 330.0;
     let resp = theme::plot_scope(ui, |ui| {
@@ -820,7 +838,7 @@ fn diagram(st: &mut State, ui: &mut egui::Ui, sol: &VtolSolution, p: &theme::Pal
             .height(h)
             .legend(Legend::default().position(Corner::RightBottom))
             .x_axis_label(xlabel)
-            .y_axis_label("Power per weight (W/N)")
+            .y_axis_label(format!("Power per weight ({punit})"))
             .y_axis_min_width(46.0)
             .include_y(0.0)
             .allow_drag(false)
@@ -855,7 +873,7 @@ fn diagram(st: &mut State, ui: &mut egui::Ui, sol: &VtolSolution, p: &theme::Pal
                 pu.points(
                     Points::new(
                         dlabel.clone(),
-                        vec![[dl * fx, sol.installed_power_to_weight]],
+                        vec![[dl * fx, sol.installed_power_to_weight * pk]],
                     )
                     .radius(7.5_f32)
                     .color(p.warn),
@@ -881,7 +899,7 @@ fn drag_design(
     };
     let dp = tr.position_from_point(&PlotPoint::new(
         st.proj.disk_loading * fx,
-        sol.installed_power_to_weight,
+        sol.installed_power_to_weight * pload_axis().0,
     ));
     if !down {
         st.dragging = false;
@@ -1067,7 +1085,7 @@ fn buildup(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal
                         .num_columns(4)
                         .spacing([12.0, 6.0])
                         .show(ui, |ui| {
-                            for h in ["Case", "W/N", "Installed", ""] {
+                            for h in ["Case", pload_axis().1, "Installed", ""] {
                                 ui.label(RichText::new(h).small().color(p.dim));
                             }
                             ui.end_row();
@@ -1075,7 +1093,9 @@ fn buildup(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal
                                 let drv = c.name == s.driving_case;
                                 let col = if drv { p.good } else { p.text };
                                 ui.label(RichText::new(&c.name).color(col).strong());
-                                ui.label(format!("{:.0}", c.power_per_weight));
+                                let (k, _) = pload_axis();
+                                let digits = if k == 1.0 { 0 } else { 3 };
+                                ui.label(format!("{:.digits$}", c.power_per_weight * k));
                                 ui.label(power(c.installed_power / 1000.0));
                                 bar(
                                     ui,
@@ -1127,9 +1147,9 @@ fn buildup(ui: &mut egui::Ui, s: &VtolSolution, pr: &VtolProject, p: &theme::Pal
         rows.push((
             "Installed power",
             format!(
-                "{} ({:.0} W/N, {})",
+                "{} ({}, {})",
                 power(s.installed_power_w / 1000.0),
-                s.installed_power_to_weight,
+                pload(s.installed_power_to_weight),
                 s.driving_case
             ),
         ));

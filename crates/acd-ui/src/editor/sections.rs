@@ -523,12 +523,22 @@ pub fn propulsion(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
 
 // ----------------------------------------------------------------- masses
 
+/// The unit of the loading axis: a power loading for propellers, the plain ratio T/W otherwise.
+fn loading_unit(p: &Project) -> U {
+    if p.propulsion.is_propeller() {
+        U::PowerLoading
+    } else {
+        U::None
+    }
+}
+
 pub fn masses(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
     let sum = format!("payload {}", cx.sys.fmt(Dim::Mass, p.masses.payload.0));
-    let engine_unit = if p.propulsion.is_propeller() {
-        "W/N"
-    } else {
-        "T/W"
+    let p_prop = p.propulsion.is_propeller();
+    let engine_unit = match (p_prop, cx.sys) {
+        (true, acd_core::units::UnitSystem::Si) => "W/N",
+        (true, acd_core::units::UnitSystem::Imperial) => "hp/lbf",
+        (false, _) => "T/W",
     };
     card(ui, "sec_masses", "Masses", &sum, true, |ui| {
         let m = &mut p.masses;
@@ -558,7 +568,7 @@ pub fn masses(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     cx,
                     "/masses/wing_mass_per_area",
                     &mut m.wing_mass_per_area,
-                    spec(U::Label("kg/m²"), Rule::NonNeg).typ(5.0, 120.0),
+                    spec(U::MassPerArea, Rule::NonNeg).typ(5.0, 120.0),
                 )
             });
             ch |= row(
@@ -571,11 +581,11 @@ pub fn masses(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                         cx,
                         "/masses/engine_specific",
                         &mut m.engine_specific,
-                        spec(
-                            U::Label(if engine_unit == "W/N" { "W/N" } else { "" }),
-                            Rule::Pos,
-                        )
-                        .typ(0.5, 30.0),
+                        if p_prop {
+                            spec(U::PowerLoading, Rule::Pos).typ(30.0, 500.0)
+                        } else {
+                            spec(U::None, Rule::Pos).typ(0.5, 30.0)
+                        },
                     )
                 },
             );
@@ -1807,11 +1817,7 @@ pub fn sweep(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
         p.sweep.n_ws,
         p.sweep.n_loading
     );
-    let axis = if p.propulsion.is_propeller() {
-        "W/N"
-    } else {
-        ""
-    };
+    let axis = loading_unit(p);
     card(ui, "sec_sweep", "Sweep and grid", &sum, false, |ui| {
         let s = &mut p.sweep;
         let mut ch = false;
@@ -1849,7 +1855,7 @@ pub fn sweep(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                     "/sweep/loading_max",
                     &mut s.loading_max,
                     1.0,
-                    spec(U::Label(axis), Rule::Pos),
+                    spec(axis, Rule::Pos),
                     Some("1.4 × largest requirement"),
                 )
             });
@@ -3115,6 +3121,7 @@ pub fn weights(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                 if !p.weight_model.is_simple()
                     && !matches!(p.weight_model, WeightModel::TorenbeekTransport(_))
                 {
+                    let axis = loading_unit(p);
                     let adj = match &mut p.weight_model {
                         WeightModel::Raymer { adjust, .. }
                         | WeightModel::RaymerCustom { adjust, .. }
@@ -3122,11 +3129,6 @@ pub fn weights(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                         | WeightModel::Roskam { adjust, .. }
                         | WeightModel::RoskamCustom { adjust, .. } => adjust,
                         WeightModel::Simple | WeightModel::TorenbeekTransport(_) => unreachable!(),
-                    };
-                    let axis = if p.propulsion.is_propeller() {
-                        "W/N"
-                    } else {
-                        ""
                     };
                     ch |= row(
                         ui,
@@ -3139,7 +3141,7 @@ pub fn weights(ui: &mut Ui, cx: &Cx, p: &mut Project) -> bool {
                                 "/weight_model/reference_loading",
                                 &mut adj.reference_loading,
                                 0.5,
-                                spec(U::Label(axis), Rule::Pos),
+                                spec(axis, Rule::Pos),
                             )
                         },
                     );

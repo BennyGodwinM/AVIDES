@@ -1778,6 +1778,7 @@ impl App {
         egui::CollapsingHeader::new("Weights")
             .default_open(true)
             .show(ui, |ui| {
+                let propeller = self.project.propulsion.is_propeller();
                 let m = &mut self.project.masses;
                 let scale = self.units.show(Dim::Mass, 1.0).0;
                 let unit = self.units.show(Dim::Mass, 1.0).1;
@@ -1796,8 +1797,24 @@ impl App {
                     ch = true;
                 }
                 ch |= lslider(ui, "fixed fraction", &mut m.fixed_fraction, 0.05..=0.45);
-                ch |= lslider(ui, "wing kg/m²", &mut m.wing_mass_per_area, 5.0..=80.0);
-                ch |= lslider(ui, "engine T/W", &mut m.engine_specific, 2.0..=15.0);
+                let imperial = self.units == UnitSystem::Imperial;
+                let (k, label) = if imperial {
+                    (tab_diagram::LB_FT2_PER_KG_M2, "wing lb/ft²")
+                } else {
+                    (1.0, "wing kg/m²")
+                };
+                ch |= scaled_slider(ui, label, &mut m.wing_mass_per_area, k, 5.0..=80.0);
+                // A propeller engine is rated by power per weight, a jet by thrust per weight.
+                let (k, label, range) = match (propeller, imperial) {
+                    (true, true) => (
+                        tab_diagram::HP_PER_LBF_PER_W_PER_N,
+                        "engine P/W (hp/lbf)",
+                        30.0..=500.0,
+                    ),
+                    (true, false) => (1.0, "engine P/W (W/N)", 30.0..=500.0),
+                    (false, _) => (1.0, "engine T/W", 2.0..=15.0),
+                };
+                ch |= scaled_slider(ui, label, &mut m.engine_specific, k, range);
             });
         if ch {
             self.needs_solve = true;
@@ -4309,6 +4326,22 @@ fn lslider(
         inspector::note(ui.ctx(), label, *v, &range);
     }
     r.changed()
+}
+
+/// A slider that shows `v * k` (the display unit) and keeps `v` itself in SI. `range` is SI.
+fn scaled_slider(
+    ui: &mut egui::Ui,
+    label: &str,
+    v: &mut f64,
+    k: f64,
+    range: std::ops::RangeInclusive<f64>,
+) -> bool {
+    let mut x = *v * k;
+    let changed = lslider(ui, label, &mut x, range.start() * k..=range.end() * k);
+    if changed {
+        *v = x / k;
+    }
+    changed
 }
 
 /// Why `p` cannot be solved, by the same rules a project file is loaded with.
