@@ -1,0 +1,1 @@
+- The blank project behind the start screen now uses the default aircraft class and units from Settings. It used the fighter class.
