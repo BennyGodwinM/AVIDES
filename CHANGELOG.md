@@ -25,6 +25,9 @@ Help now works with no network, and the app says more about what stands behind i
 ### Changed
 - Vertical lift inputs are now saved in the project (`[vtol]`) once you edit them, and `acd vtol` accepts a saved project. You can apply a requirement set on the tab; sets whose values have not been read from their source show as unverified. Results say when disk loading, tip speed or solidity is outside what the sizing has been compared with, and record the inputs that produced them.
 
+### Fixed
+- Updated three networking and desktop-integration libraries to versions that fix published security advisories.
+
 ## [1.3.0] - Six-step workflow, configuration compare and many fixes - 2026-12-22
 
 The app now leads you through six steps, from requirements to a saved report, with a new tutorial and an Advanced switch for the specialist tools. You can compare configurations on your own requirements, save locked baselines and check the results against published data. This release also fixes many bugs, especially in US units and impossible inputs.
