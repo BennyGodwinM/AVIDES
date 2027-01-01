@@ -86,6 +86,7 @@ impl Stage {
             Stage::Report => &[Tab::Report, Tab::Versions],
             Stage::Analyze => &[
                 Tab::Loads,
+                Tab::Structure,
                 Tab::Performance,
                 Tab::Energy,
                 Tab::Vehicle,

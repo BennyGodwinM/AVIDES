@@ -6,7 +6,8 @@ in the sizing weight closure with the wing box and fuselage shell of ``structure
 every function accepts real or complex arguments, and branch decisions (max, piecewise
 gust speed) use the real part only. Optional terms as in Rust (all off by default): ``buckling``
 (Torenbeek Eq. 11.71 cover stress, plate shear buckling of the spar webs, Raymer Eq. 14.33 shell
-crippling), ``n_negative`` (second bending case), ``torsion`` (wing torque about the elastic axis,
+crippling), ``n_negative`` (second bending case), ``lower_stress_1g_mpa`` (fatigue limit of the
+lower cover, Torenbeek 11.7.1), ``wing_min_gauge_mm``, ``zero_fuel_case``, ``torsion`` (wing torque about the elastic axis,
 Bredt-Batho box, shear webs) and the vertical-tail fuselage case. No concentrated masses.
 
 If ``structures.rs`` changes, mirror it here (see ``tests/test_parity.py``).
@@ -67,6 +68,9 @@ STRUCTURES_DEFAULTS = {
     "vtail_arm_m": None,
     "vtail_cp_height_m": None,
     "maneuver_speed_eas_ms": None,
+    "lower_stress_1g_mpa": None,
+    "wing_min_gauge_mm": None,
+    "zero_fuel_case": False,
 }
 CN_VTAIL = 0.45
 LOADS_DEFAULTS = {
@@ -398,6 +402,18 @@ def masses(sz: dict, w0, ws, cl_max):
     moment_tail = np.cumsum(terms[::-1])[::-1]
     moment = np.concatenate([moment_tail, [0.0 * dy]])
 
+    if sz["zero_fuel_case"] and _re(m_fuel) > 0.0:
+        # Empty tanks: the fuel weight leaves both the lift and the relief.
+        lift_zf = n * (w - 2.0 * m_fuel * G0)
+        trap_zf = 2.0 * lift_zf / (b * (1.0 + lam)) * (1.0 - (1.0 - lam) * (2.0 * ym / b))
+        ell_zf = 4.0 * lift_zf / (np.pi * b) * np.sqrt(inside)
+        net_zf = 0.5 * (trap_zf + ell_zf) * dy - n * struct_w
+        shear_zf = np.concatenate([np.cumsum(net_zf[::-1])[::-1], [0.0 * dy]])
+        terms_zf = 0.5 * (shear_zf[:-1] + shear_zf[1:]) * dy
+        moment_zf = np.concatenate([np.cumsum(terms_zf[::-1])[::-1], [0.0 * dy]])
+        shear = _vmax(shear, shear_zf)
+        moment = _vmax(moment, moment_zf)
+
     e_mod = sz["elastic_modulus_mpa"] * 1.0e6
     rib = sz["rib_pitch_m"]
     nu = sz["poisson_ratio"]
@@ -406,33 +422,34 @@ def masses(sz: dict, w0, ws, cl_max):
     buckling, torsion = sz["buckling"], sz["torsion"]
     n_neg_ratio = 0.0 if sz["n_negative"] is None else sz["n_negative"] / n
 
+    t_min = 0.0 if sz["wing_min_gauge_mm"] is None else sz["wing_min_gauge_mm"] / 1000.0
+    s1 = sz["lower_stress_1g_mpa"]
+
     def a_tension(p):
         return _vmax(p / fty, ult * p / ftu)
 
-    def a_compression(p, wbox):
-        a_t = a_tension(p)
+    def a_buckling(p, wbox):
         if not buckling:
-            return a_t, np.zeros(np.shape(p), dtype=bool)
+            return 0.0 * p
         pos = np.real(p) > 0.0
         ps = np.where(pos, p, 1.0 + 0.0 * p)
         sig = _vmin(kf * np.sqrt(e_mod * (ult * ps / wbox) / rib), sig_cap + 0.0 * ps)
-        a_b = np.where(pos, ult * ps / sig, 0.0 * p)
-        return _vmax(a_b, a_t), np.real(a_b) > np.real(a_t)
+        return np.where(pos, ult * ps / sig, 0.0 * p)
 
     def covers(p, wbox):
         pn = p * n_neg_ratio
-        ac, buck = a_compression(p, wbox)
-        upper = _vmax(ac, a_tension(pn))
-        acn, _ = a_compression(pn, wbox)
-        lower = _vmax(a_tension(p), acn)
-        return upper, lower, buck & (np.real(ac) >= np.real(a_tension(pn)))
+        floor = t_min * wbox
+        upper = _vmax(_vmax(_vmax(a_tension(p), a_buckling(p, wbox)), a_tension(pn)), floor)
+        a_fatigue = 0.0 * p if s1 is None else p / (n * s1 * 1.0e6)
+        lower = _vmax(_vmax(_vmax(_vmax(a_tension(p), a_fatigue), a_tension(pn)), a_buckling(pn, wbox)), floor)
+        return upper, lower
 
     d_mid = sz["box_depth_fraction"] * sz["thickness_to_chord"] * chord(ym)
     w_mid = sz["box_width_fraction"] * chord(ym)
     msum = moment[:-1] + moment[1:]
     msum = np.where(np.real(msum) > 0.0, msum, 0.0 * msum)
     p_mid = 0.5 * msum / d_mid
-    up, lo, _ = covers(p_mid, w_mid)
+    up, lo = covers(p_mid, w_mid)
     vol_caps = np.cumsum((up + lo) * dy)[-1]
     bending = 2.0 * vol_caps * sz["density_kg_m3"]
     box = bending * sz["wing_non_optimum_factor"]
@@ -460,7 +477,7 @@ def masses(sz: dict, w0, ws, cl_max):
         v_mid = 0.5 * _vabs(shear[:-1] + shear[1:])
         q_t = ult * t_mid / (2.0 * (w_mid * d_mid) * 1.0)
         q_w = q_t + ult * v_mid / (2.0 * d_mid)
-        web_t = q_w / tau_a
+        web_t = _vmax(q_w / tau_a, t_min + 0.0 * q_w)
         if buckling:
             ks = 5.35 + 4.0 * np.where(np.real(rib + 0.0 * d_mid) >= np.real(d_mid), (d_mid / rib) ** 2, (rib / d_mid) ** 2)
             kk = ks * np.pi**2 / (12.0 * (1.0 - nu * nu))

@@ -196,6 +196,18 @@ pub struct StructuresSpec {
     /// Maneuver speed (EAS, m/s) for the vertical tail load.
     #[serde(default)]
     pub maneuver_speed_eas_ms: Option<f64>,
+    /// Largest 1 g tensile stress of the lower cover for fatigue life (MPa). Torenbeek, Advanced
+    /// Aircraft Design, Sec. 11.7.1: 75 for riveted 2024-T3 short-range transports, 110 for
+    /// integrally machined long-range ones. Default: no fatigue limit.
+    #[serde(default)]
+    pub lower_stress_1g_mpa: Option<f64>,
+    /// Minimum smeared cover and web thickness of the wing box (mm). Default: none.
+    #[serde(default)]
+    pub wing_min_gauge_mm: Option<f64>,
+    /// Also bend the wing with empty tanks (no fuel relief, lift reduced by the fuel weight) and
+    /// size each station for the worse of the two. Default false.
+    #[serde(default)]
+    pub zero_fuel_case: bool,
 }
 
 /// Required vertical tail normal force coefficient at maneuver speed (Raymer Ch. 14, tail loads).
@@ -302,6 +314,38 @@ pub struct WingStation {
     pub torque_nm: f64,
     /// Spar web thickness (mm); 0 unless `torsion`.
     pub web_mm: f64,
+    /// Box width between the spars and cap centroid depth (m).
+    pub box_width_m: f64,
+    pub box_depth_m: f64,
+    /// Smeared (skin plus stringers) thickness of the upper and lower covers (mm).
+    pub upper_mm: f64,
+    pub lower_mm: f64,
+    /// The empty-tank case sets the bending moment here.
+    pub zero_fuel_governs: bool,
+    /// Margins at the thicknesses above, smallest first (`webs` is empty unless `torsion`).
+    pub upper: Vec<Check>,
+    pub lower: Vec<Check>,
+    pub web: Vec<Check>,
+}
+
+/// One failure mode of one part at one station.
+#[derive(Clone, Debug, Serialize)]
+pub struct Check {
+    pub mode: &'static str,
+    /// Applied and allowable stress (MPa); both 0 for the minimum gauge.
+    pub applied_mpa: f64,
+    pub allowable_mpa: f64,
+    /// Margin of safety, allowable over applied minus one.
+    pub ms: f64,
+}
+
+fn stress_check(mode: &'static str, applied_pa: f64, allowable_pa: f64) -> Check {
+    Check {
+        mode,
+        applied_mpa: applied_pa / 1.0e6,
+        allowable_mpa: allowable_pa / 1.0e6,
+        ms: allowable_pa / applied_pa - 1.0,
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -320,6 +364,8 @@ pub struct WingResult {
     /// Critical limit torque at the root (N m).
     pub root_torque_limit_nm: f64,
     pub box_kg: f64,
+    /// Tip deflection from cover bending at the limit factor (m), root clamped at the centerline.
+    pub tip_deflection_m: f64,
     pub stations: Vec<WingStation>,
 }
 
@@ -474,6 +520,12 @@ impl StructuresSpec {
         {
             return Err("[structures] need 0 <= fuel_span_start < fuel_span_end <= 1".into());
         }
+        if let Some(v) = self.lower_stress_1g_mpa {
+            pos("lower_stress_1g_mpa", v)?;
+        }
+        if let Some(v) = self.wing_min_gauge_mm {
+            pos("wing_min_gauge_mm", v)?;
+        }
         if self.cabin_delta_p_pa < 0.0 {
             return Err("[structures] cabin_delta_p_pa must be non-negative".into());
         }
@@ -542,16 +594,37 @@ impl StructuresSpec {
             moment[i] = moment[i + 1] + 0.5 * (shear[i] + shear[i + 1]) * dy;
         }
 
+        // Empty tanks: the fuel weight leaves both the lift and the relief.
+        let mut zfw_governs = vec![false; N_PANELS + 1];
+        if self.zero_fuel_case && m_fuel > 0.0 {
+            let lift_zf = n * (w - 2.0 * m_fuel * G0);
+            let (mut v, mut mz) = (0.0, 0.0);
+            for i in (0..N_PANELS).rev() {
+                let y = ym(i);
+                let load = schrenk_lift_per_span(lift_zf, b, lam, y) * dy
+                    - n * m_wing * G0 * chord(y) / (cr * (1.0 + lam) / 2.0 * semi) * dy;
+                let v_in = v + load;
+                mz += 0.5 * (v + v_in) * dy;
+                v = v_in;
+                shear[i] = f64::max(shear[i], v);
+                if mz > moment[i] {
+                    moment[i] = mz;
+                    zfw_governs[i] = true;
+                }
+            }
+        }
+
         let ult = self.ultimate_factor;
         let e_mod = self.elastic_modulus_mpa * 1.0e6;
         let n_neg_ratio = self.n_negative.map_or(0.0, |nn| nn / n);
-        // Cap area (m2) for a compression-side or tension-side limit cap load `p` (N) with the
-        // cover running-load width `wbox` (m).
+        let t_min = self.wing_min_gauge_mm.unwrap_or(0.0) / 1000.0;
+        // Area (m2) for a tension-side limit cap load `p` (N).
         let a_tension = |p: f64| cap_area(p, ult, fty, ftu).0;
-        let a_compression = |p: f64, wbox: f64| -> (f64, bool) {
-            let a_t = a_tension(p);
+        // Stiffened cover stress (Pa) for limit cap load `p` on a cover `wbox` wide, and the
+        // area it asks for (0 without `buckling`).
+        let a_buckling = |p: f64, wbox: f64| -> (f64, f64) {
             if !self.buckling || p <= 0.0 {
-                return (a_t, false);
+                return (0.0, 0.0);
             }
             let sig = cover_stress(
                 ult * p / wbox,
@@ -560,18 +633,63 @@ impl StructuresSpec {
                 self.farrar_efficiency,
                 (self.compression_stress_cap_mpa * 1.0e6).min(ftu),
             );
-            let a_b = ult * p / sig;
-            (a_b.max(a_t), a_b > a_t)
+            (ult * p / sig, sig)
+        };
+        // 1 g tensile stress limit of the lower cover.
+        let a_fatigue = |p: f64| {
+            self.lower_stress_1g_mpa
+                .map_or(0.0, |s1| p / (n * s1 * 1.0e6))
         };
         // Upper (compression at +n) and lower (tension at +n) cover areas, each also checked
         // against the negative case when `n_negative` is set.
         let covers = |p: f64, wbox: f64| -> (f64, f64, bool) {
             let pn = p * n_neg_ratio;
-            let (ac, buck) = a_compression(p, wbox);
-            let upper = ac.max(a_tension(pn));
-            let (acn, _) = a_compression(pn, wbox);
-            let lower = a_tension(p).max(acn);
-            (upper, lower, buck && ac >= a_tension(pn))
+            let min = t_min * wbox;
+            let a_b = a_buckling(p, wbox).0;
+            let upper = a_tension(p).max(a_b).max(a_tension(pn)).max(min);
+            let lower = a_tension(p)
+                .max(a_fatigue(p))
+                .max(a_tension(pn))
+                .max(a_buckling(pn, wbox).0)
+                .max(min);
+            (upper, lower, a_b > a_tension(p) && a_b >= upper)
+        };
+        // Margins of a cover with area `a` under limit cap load `p`.
+        let cover_checks = |p: f64, wbox: f64, a: f64, q_t: f64, is_upper: bool| {
+            let mut v = Vec::new();
+            let pn = p * n_neg_ratio;
+            // The case that puts this cover in tension, and the one that compresses it.
+            let (p_t, p_c) = if is_upper { (pn, p) } else { (p, pn) };
+            if a > 0.0 && p > 0.0 {
+                v.push(stress_check("yield at limit load", p / a, fty));
+                v.push(stress_check("ultimate strength", ult * p / a, ftu));
+                let (_, sig) = a_buckling(p_c, wbox);
+                if sig > 0.0 {
+                    v.push(stress_check("stiffened panel buckling", ult * p_c / a, sig));
+                }
+                if let (false, Some(s1)) = (is_upper, self.lower_stress_1g_mpa) {
+                    v.push(stress_check(
+                        "fatigue, 1 g stress",
+                        p_t / (n * a),
+                        s1 * 1.0e6,
+                    ));
+                }
+            }
+            if q_t > 0.0 && a > 0.0 {
+                // Torsion shear on the cover as built (`a` already includes any skin added for it).
+                let tau_a = self.shear_allowable_fraction * ftu;
+                v.push(stress_check("torsion shear", q_t * wbox / a, tau_a));
+            }
+            if t_min > 0.0 {
+                v.push(Check {
+                    mode: "minimum gauge",
+                    applied_mpa: 0.0,
+                    allowable_mpa: 0.0,
+                    ms: a / (wbox * t_min) - 1.0,
+                });
+            }
+            v.sort_by(|x, y| x.ms.total_cmp(&y.ms));
+            v
         };
 
         // Wing torque about the elastic axis (nose up positive), tip inward, per unit load factor
@@ -608,6 +726,8 @@ impl StructuresSpec {
         let tau_a = self.shear_allowable_fraction * ftu;
 
         let mut stations = Vec::new();
+        // Cover flexural rigidity per panel, for the tip deflection.
+        let mut curvature = vec![0.0; N_PANELS];
         let (mut vol_caps, mut vol_web, mut vol_skin) = (0.0, 0.0, 0.0);
         for i in 0..N_PANELS {
             let y_in = i as f64 * dy;
@@ -623,14 +743,19 @@ impl StructuresSpec {
             let p_mid = 0.5 * (moment[i] + moment[i + 1]).max(0.0) / d_mid;
             let (up_m, lo_m, _) = covers(p_mid, w_mid);
             vol_caps += (up_m + lo_m) * dy;
+            if up_m > 0.0 && lo_m > 0.0 {
+                let i_box = up_m * lo_m / (up_m + lo_m) * d_mid * d_mid;
+                curvature[i] = p_mid * d_mid / (e_mod * i_box);
+            }
             let mut web_t = 0.0;
+            let (mut q_t, mut q_w, mut t_skin) = (0.0, 0.0, 0.0);
             if self.torsion {
                 let t_mid = 0.5 * (torque[i] + torque[i + 1]);
                 let v_mid = 0.5 * (shear[i] + shear[i + 1]).abs();
-                let q_t = ult * bredt_batho_shear_flow(t_mid, w_mid * d_mid);
+                q_t = ult * bredt_batho_shear_flow(t_mid, w_mid * d_mid);
                 let q_v = ult * v_mid / (2.0 * d_mid);
-                let q_w = q_t + q_v;
-                web_t = q_w / tau_a;
+                q_w = q_t + q_v;
+                web_t = (q_w / tau_a).max(t_min);
                 if self.buckling {
                     web_t = web_t.max(web_buckling_thickness(
                         q_w,
@@ -641,13 +766,37 @@ impl StructuresSpec {
                     ));
                 }
                 vol_web += 2.0 * d_mid * web_t * dy;
-                let t_skin = q_t / tau_a;
+                t_skin = q_t / tau_a;
                 for a_c in [up_m, lo_m] {
                     vol_skin += w_mid * (t_skin - a_c / w_mid).max(0.0) * dy;
                 }
             }
             if i % (N_PANELS / 20) == 0 {
                 let t_node = if self.torsion { torque[i] } else { 0.0 };
+                // Margins use the panel-centre loads and geometry the volume is built from.
+                let a_up = up_m.max(t_skin * w_mid);
+                let a_lo = lo_m.max(t_skin * w_mid);
+                let mut web = Vec::new();
+                if self.torsion && web_t > 0.0 {
+                    let tau = q_w / web_t;
+                    web.push(stress_check("shear strength", tau, tau_a));
+                    if self.buckling {
+                        let k = shear_buckling_k(self.rib_pitch_m, d_mid)
+                            * std::f64::consts::PI.powi(2)
+                            / (12.0 * (1.0 - self.poisson_ratio.powi(2)));
+                        let cr = k * e_mod * (web_t / d_mid).powi(2);
+                        web.push(stress_check("shear buckling", tau, cr));
+                    }
+                    if t_min > 0.0 {
+                        web.push(Check {
+                            mode: "minimum gauge",
+                            applied_mpa: 0.0,
+                            allowable_mpa: 0.0,
+                            ms: web_t / t_min - 1.0,
+                        });
+                    }
+                    web.sort_by(|x, y| x.ms.total_cmp(&y.ms));
+                }
                 stations.push(WingStation {
                     y: y_in,
                     chord: c,
@@ -659,8 +808,21 @@ impl StructuresSpec {
                     buckling_governs: bg,
                     torque_nm: t_node,
                     web_mm: web_t * 1000.0,
+                    box_width_m: w_mid,
+                    box_depth_m: d_mid,
+                    upper_mm: a_up / w_mid * 1000.0,
+                    lower_mm: a_lo / w_mid * 1000.0,
+                    zero_fuel_governs: zfw_governs[i],
+                    upper: cover_checks(p_mid, w_mid, a_up, q_t, true),
+                    lower: cover_checks(p_mid, w_mid, a_lo, q_t, false),
+                    web,
                 });
             }
+        }
+        let (mut slope, mut deflection) = (0.0, 0.0);
+        for k in curvature {
+            deflection += (slope + 0.5 * k * dy) * dy;
+            slope += k * dy;
         }
         // two semispans; `vol_caps` already sums the upper and lower cover
         let bending = 2.0 * vol_caps * self.density_kg_m3;
@@ -678,6 +840,7 @@ impl StructuresSpec {
             torsion_skin_kg: skin_kg,
             root_torque_limit_nm: torque[0],
             box_kg: bending * self.wing_non_optimum_factor + web_kg + skin_kg,
+            tip_deflection_m: deflection,
             stations,
         };
 
@@ -959,6 +1122,24 @@ mod tests {
         assert!(b.root_torque_limit_nm > 1.2 * a.root_torque_limit_nm);
     }
 
+    /// A cover sized by bending keeps a spare margin in torsion shear; it does not read as critical.
+    #[test]
+    fn torsion_margin_uses_the_cover_as_built() {
+        let spec = StructuresSpec {
+            torsion: true,
+            ..StructuresSpec::default()
+        };
+        let r = spec.size(1200.0, 16.0, Some(3.8)).expect("size");
+        let root = &r.wing.stations[0];
+        let t = root
+            .upper
+            .iter()
+            .find(|c| c.mode == "torsion shear")
+            .expect("torsion check");
+        assert!(t.ms > 0.1, "torsion margin {}", t.ms);
+        assert_ne!(root.upper[0].mode, "torsion shear");
+    }
+
     #[test]
     fn torsion_adds_web_and_skin_material_only_when_on() {
         let off = StructuresSpec::default()
@@ -1065,5 +1246,61 @@ mod tests {
     #[test]
     fn needs_a_load_factor() {
         assert!(StructuresSpec::default().size(1000.0, 16.0, None).is_err());
+    }
+
+    fn sizing_spec(extra: &str) -> StructuresSpec {
+        toml::from_str(&format!(
+            "n_limit = 2.5\nwing_fuel_kg = 10000\nbuckling = true\ntorsion = true\n{extra}"
+        ))
+        .expect("spec")
+    }
+
+    /// Every station is sized by its tightest mode, so the smallest margin there is zero.
+    #[test]
+    fn governing_margin_is_zero_and_none_is_negative() {
+        let r = sizing_spec("lower_stress_1g_mpa = 110")
+            .size(70_000.0, 125.0, None)
+            .expect("size");
+        for st in &r.wing.stations {
+            for part in [&st.upper, &st.lower, &st.web] {
+                assert!(part[0].ms.abs() < 1e-9, "{:?}", part[0]);
+                assert!(part.iter().all(|c| c.ms > -1e-9));
+            }
+        }
+        assert!(r.wing.tip_deflection_m > 0.0);
+    }
+
+    /// Torenbeek 11.7.1: a 1 g stress limit below the static allowable adds lower-cover material,
+    /// and at the root it governs.
+    #[test]
+    fn fatigue_limit_thickens_the_lower_cover() {
+        let base = sizing_spec("").size(70_000.0, 125.0, None).expect("size");
+        let fat = sizing_spec("lower_stress_1g_mpa = 75")
+            .size(70_000.0, 125.0, None)
+            .expect("size");
+        assert!(fat.wing.stations[0].lower_mm > base.wing.stations[0].lower_mm);
+        assert_eq!(fat.wing.stations[0].lower[0].mode, "fatigue, 1 g stress");
+    }
+
+    #[test]
+    fn minimum_gauge_floors_the_covers() {
+        let r = sizing_spec("wing_min_gauge_mm = 1.0")
+            .size(70_000.0, 125.0, None)
+            .expect("size");
+        let tip = r.wing.stations.last().expect("stations");
+        assert!(tip.upper_mm >= 1.0 - 1e-9 && tip.lower_mm >= 1.0 - 1e-9 && tip.web_mm >= 1.0);
+    }
+
+    /// With fuel in the wing, emptying the tanks removes relief but also lift; the envelope can
+    /// only keep or raise each station's moment.
+    #[test]
+    fn zero_fuel_case_never_lowers_the_moment() {
+        let a = sizing_spec("").size(70_000.0, 125.0, None).expect("size");
+        let b = sizing_spec("zero_fuel_case = true")
+            .size(70_000.0, 125.0, None)
+            .expect("size");
+        for (x, y) in a.wing.stations.iter().zip(&b.wing.stations) {
+            assert!(y.moment_nm >= x.moment_nm - 1e-6);
+        }
     }
 }
