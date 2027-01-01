@@ -18,7 +18,7 @@ from acd_mdo import structures as st
 from acd_mdo.project import ProjectError, normalise
 
 GOLDEN_DIR = Path(os.environ.get("ACD_GOLDEN_DIR") or Path(__file__).parent / "data" / "golden")
-NAMES = ["structures_sizing_light", "structures_sizing_gust", "structures_sizing_raymer", "structures_sizing_buckling"]
+NAMES = ["structures_sizing_light", "structures_sizing_gust", "structures_sizing_raymer", "structures_sizing_buckling", "structures_sizing_wingbox"]
 
 
 def _load(name):
