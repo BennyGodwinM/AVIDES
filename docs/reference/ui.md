@@ -63,6 +63,7 @@ opens with it on.
 
 **Mission**, the first screen of a new project, holds the payload, range, cruise, reserve and each performance
 requirement with its speed or distance and altitude. Values marked *typical* are the class's starting values;
+requirements still named for a class starting value end in "(typical, no source)";
 payload and range are marked *needed* until you set them or press **Use as is**.
 
 ## Appearance and navigation

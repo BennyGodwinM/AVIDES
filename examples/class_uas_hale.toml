@@ -67,14 +67,14 @@ name = "Descent, landing, shutdown"
 fraction = 0.9821           # Roskam Table 2.1 business jets: 0.990 x 0.992
 
 [[constraints]]
-name = "Takeoff 1800 m (PLACEHOLDER)"
+name = "Takeoff 1800 m (typical, no source)"
 type = "takeoff_roll"
 altitude = "0 m"
 distance = "1800 m"
 beta = 1.0
 
 [[constraints]]
-name = "Landing 1500 m (PLACEHOLDER)"
+name = "Landing 1500 m (typical, no source)"
 type = "landing_roll"
 altitude = "0 m"
 distance = "1500 m"
@@ -82,28 +82,28 @@ decel_g = 0.2
 beta = 0.5
 
 [[constraints]]
-name = "Stall 80 kt (PLACEHOLDER)"
+name = "Stall 80 kt (typical, no source)"
 type = "stall"
 altitude = "0 m"
 speed = "80 kt"
 beta = 1.0
 
 [[constraints]]
-name = "Cruise M0.6 at 60 kft (PLACEHOLDER)"
+name = "Cruise M0.6 at 60 kft (typical, no source)"
 type = "cruise"
 altitude = "60000 ft"
 mach = 0.6
 beta = 0.7
 
 [[constraints]]
-name = "Dash M0.65 at 50 kft (PLACEHOLDER)"
+name = "Dash M0.65 at 50 kft (typical, no source)"
 type = "cruise"
 altitude = "50000 ft"
 mach = 0.65
 beta = 0.8
 
 [[constraints]]
-name = "Initial climb 2500 ft/min (PLACEHOLDER)"
+name = "Initial climb 2500 ft/min (typical, no source)"
 type = "climb"
 altitude = "0 m"
 mach = 0.25
@@ -112,7 +112,7 @@ beta = 1.0
 cdr = 0.01
 
 [[constraints]]
-name = "Service ceiling 62 kft (PLACEHOLDER)"
+name = "Service ceiling 62 kft (typical, no source)"
 type = "climb"
 altitude = "62000 ft"
 mach = 0.6

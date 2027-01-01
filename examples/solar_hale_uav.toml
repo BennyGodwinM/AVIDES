@@ -41,14 +41,14 @@ name = "Energy system allowance (array plus battery stand-in)"
 fraction = 0.46             # PLACEHOLDER: 54 percent of takeoff mass reserved for array and battery
 
 [[constraints]]
-name = "Stall 5.5 m/s (PLACEHOLDER)"
+name = "Stall 5.5 m/s (typical, no source)"
 type = "stall"
 altitude = "0 m"
 speed = "5.5 m/s"
 beta = 1.0
 
 [[constraints]]
-name = "Cruise 24 m/s at 20 km (PLACEHOLDER)"
+name = "Cruise 24 m/s at 20 km (typical, no source)"
 type = "cruise"
 altitude = "20000 m"
 speed = "24 m/s"

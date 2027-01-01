@@ -44,7 +44,7 @@
     "distance": 1066.8,
     "liftoff_speed_factor": 1.2,
     "mu": 0.04,
-    "name": "Takeoff 3500 ft (PLACEHOLDER)",
+    "name": "Takeoff 3500 ft (typical, no source)",
     "rotation_time": 3.0,
     "type": "takeoff_roll"
    },
@@ -54,7 +54,7 @@
     "cdr": 0.0,
     "decel_g": 0.3,
     "distance": 1066.8,
-    "name": "Landing 3500 ft (PLACEHOLDER)",
+    "name": "Landing 3500 ft (typical, no source)",
     "touchdown_speed_factor": 1.15,
     "type": "landing_roll"
    },
@@ -62,7 +62,7 @@
     "altitude": 0.0,
     "beta": 0.8,
     "cdr": 0.0,
-    "name": "Stall 85 kt (PLACEHOLDER)",
+    "name": "Stall 85 kt (typical, no source)",
     "speed": 43.72777777777778,
     "type": "stall"
    },
@@ -71,7 +71,7 @@
     "beta": 0.9,
     "cdr": 0.004,
     "mach": 0.8,
-    "name": "Max speed M0.8 at 20 kft (PLACEHOLDER)",
+    "name": "Max speed M0.8 at 20 kft (typical, no source)",
     "speed": null,
     "type": "cruise"
    },
@@ -81,7 +81,7 @@
     "cdr": 0.0,
     "mach": 0.6,
     "n": 3.0,
-    "name": "Sustained 3 g turn M0.6 at 10 kft (PLACEHOLDER)",
+    "name": "Sustained 3 g turn M0.6 at 10 kft (typical, no source)",
     "speed": null,
     "type": "turn"
    },
@@ -91,7 +91,7 @@
     "cdr": 0.0,
     "mach": 0.6,
     "n": 1.0,
-    "name": "Ps 100 ft/s M0.6 at 10 kft (PLACEHOLDER)",
+    "name": "Ps 100 ft/s M0.6 at 10 kft (typical, no source)",
     "ps": 30.48,
     "speed": null,
     "type": "specific_excess_power"
@@ -101,7 +101,7 @@
     "beta": 0.95,
     "cdr": 0.0,
     "mach": 0.45,
-    "name": "Initial climb 4000 ft/min (PLACEHOLDER)",
+    "name": "Initial climb 4000 ft/min (typical, no source)",
     "rate": 20.32,
     "speed": null,
     "type": "climb"
@@ -111,7 +111,7 @@
     "beta": 0.7,
     "cdr": 0.0,
     "mach": 0.7,
-    "name": "Service ceiling 40 kft (PLACEHOLDER)",
+    "name": "Service ceiling 40 kft (typical, no source)",
     "rate": 0.508,
     "speed": null,
     "type": "climb"
@@ -260,24 +260,24 @@
   "empty": 1559.1037589002606,
   "fuel": 598.460205600671,
   "active": [
-   "Max speed M0.8 at 20 kft (PLACEHOLDER)"
+   "Max speed M0.8 at 20 kft (typical, no source)"
   ]
  },
  "constraint_names": [
-  "Takeoff 3500 ft (PLACEHOLDER)",
-  "Max speed M0.8 at 20 kft (PLACEHOLDER)",
-  "Sustained 3 g turn M0.6 at 10 kft (PLACEHOLDER)",
-  "Ps 100 ft/s M0.6 at 10 kft (PLACEHOLDER)",
-  "Initial climb 4000 ft/min (PLACEHOLDER)",
-  "Service ceiling 40 kft (PLACEHOLDER)"
+  "Takeoff 3500 ft (typical, no source)",
+  "Max speed M0.8 at 20 kft (typical, no source)",
+  "Sustained 3 g turn M0.6 at 10 kft (typical, no source)",
+  "Ps 100 ft/s M0.6 at 10 kft (typical, no source)",
+  "Initial climb 4000 ft/min (typical, no source)",
+  "Service ceiling 40 kft (typical, no source)"
  ],
  "wing_loading_limits": [
   [
-   "Landing 3500 ft (PLACEHOLDER)",
+   "Landing 3500 ft (typical, no source)",
    8139.980848131304
   ],
   [
-   "Stall 85 kt (PLACEHOLDER)",
+   "Stall 85 kt (typical, no source)",
    1903.1555218403118
   ]
  ],

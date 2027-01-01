@@ -400,7 +400,10 @@ impl Project {
                 )));
             }
         }
-        let mut p: Project = toml::from_str(text)?;
+        // Class starting values were once tagged "(PLACEHOLDER)" in constraint names. Saved
+        // projects still carry it, so reword it wherever a name is quoted.
+        let text = text.replace(" (PLACEHOLDER)\"", " (typical, no source)\"");
+        let mut p: Project = toml::from_str(&text)?;
         if p.propulsion.is_propeller() {
             // Propeller loiter flies at 0.866 (L/D)max (Raymer p. 41); say so in the segment itself.
             for s in &mut p.mission {

@@ -20,7 +20,7 @@
     "distance": 1800.0,
     "liftoff_speed_factor": 1.2,
     "mu": 0.04,
-    "name": "Takeoff 1800 m (PLACEHOLDER)",
+    "name": "Takeoff 1800 m (typical, no source)",
     "rotation_time": 3.0,
     "type": "takeoff_roll"
    },
@@ -30,7 +30,7 @@
     "cdr": 0.0,
     "decel_g": 0.2,
     "distance": 1500.0,
-    "name": "Landing 1500 m (PLACEHOLDER)",
+    "name": "Landing 1500 m (typical, no source)",
     "touchdown_speed_factor": 1.15,
     "type": "landing_roll"
    },
@@ -38,7 +38,7 @@
     "altitude": 0.0,
     "beta": 1.0,
     "cdr": 0.0,
-    "name": "Stall 80 kt (PLACEHOLDER)",
+    "name": "Stall 80 kt (typical, no source)",
     "speed": 41.15555555555556,
     "type": "stall"
    },
@@ -47,7 +47,7 @@
     "beta": 0.7,
     "cdr": 0.0,
     "mach": 0.6,
-    "name": "Cruise M0.6 at 60 kft (PLACEHOLDER)",
+    "name": "Cruise M0.6 at 60 kft (typical, no source)",
     "speed": null,
     "type": "cruise"
    },
@@ -56,7 +56,7 @@
     "beta": 0.8,
     "cdr": 0.0,
     "mach": 0.65,
-    "name": "Dash M0.65 at 50 kft (PLACEHOLDER)",
+    "name": "Dash M0.65 at 50 kft (typical, no source)",
     "speed": null,
     "type": "cruise"
    },
@@ -65,7 +65,7 @@
     "beta": 1.0,
     "cdr": 0.01,
     "mach": 0.25,
-    "name": "Initial climb 2500 ft/min (PLACEHOLDER)",
+    "name": "Initial climb 2500 ft/min (typical, no source)",
     "rate": 12.700000000000001,
     "speed": null,
     "type": "climb"
@@ -75,7 +75,7 @@
     "beta": 0.65,
     "cdr": 0.0,
     "mach": 0.6,
-    "name": "Service ceiling 62 kft (PLACEHOLDER)",
+    "name": "Service ceiling 62 kft (typical, no source)",
     "rate": 0.508,
     "speed": null,
     "type": "climb"
@@ -187,23 +187,23 @@
   "empty": 3722.011474247059,
   "fuel": 3387.53701768156,
   "active": [
-   "Service ceiling 62 kft (PLACEHOLDER)"
+   "Service ceiling 62 kft (typical, no source)"
   ]
  },
  "constraint_names": [
-  "Takeoff 1800 m (PLACEHOLDER)",
-  "Cruise M0.6 at 60 kft (PLACEHOLDER)",
-  "Dash M0.65 at 50 kft (PLACEHOLDER)",
-  "Initial climb 2500 ft/min (PLACEHOLDER)",
-  "Service ceiling 62 kft (PLACEHOLDER)"
+  "Takeoff 1800 m (typical, no source)",
+  "Cruise M0.6 at 60 kft (typical, no source)",
+  "Dash M0.65 at 50 kft (typical, no source)",
+  "Initial climb 2500 ft/min (typical, no source)",
+  "Service ceiling 62 kft (typical, no source)"
  ],
  "wing_loading_limits": [
   [
-   "Landing 1500 m (PLACEHOLDER)",
+   "Landing 1500 m (typical, no source)",
    10900.397514772218
   ],
   [
-   "Stall 80 kt (PLACEHOLDER)",
+   "Stall 80 kt (typical, no source)",
    1452.4161597605914
   ]
  ],

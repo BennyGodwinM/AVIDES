@@ -60,7 +60,7 @@ name = "Descent, landing"
 fraction = 0.990            # PLACEHOLDER
 
 [[constraints]]
-name = "Takeoff 400 m (PLACEHOLDER)"
+name = "Takeoff 400 m (typical, no source)"
 type = "takeoff_roll"
 altitude = "0 m"
 distance = "400 m"
@@ -68,21 +68,21 @@ mu = 0.04
 beta = 1.0
 
 [[constraints]]
-name = "Stall 28 m/s (PLACEHOLDER)"
+name = "Stall 28 m/s (typical, no source)"
 type = "stall"
 altitude = "0 m"
 speed = "28 m/s"
 beta = 1.0
 
 [[constraints]]
-name = "Cruise 50 m/s at 1500 m (PLACEHOLDER)"
+name = "Cruise 50 m/s at 1500 m (typical, no source)"
 type = "cruise"
 altitude = "1500 m"
 speed = "50 m/s"
 beta = 0.95
 
 [[constraints]]
-name = "Climb 3 m/s (PLACEHOLDER)"
+name = "Climb 3 m/s (typical, no source)"
 type = "climb"
 altitude = "0 m"
 speed = "40 m/s"

@@ -70,7 +70,7 @@ name = "Descent, landing, shutdown"
 fraction = 0.9867           # Roskam Table 2.1 single-engine: 0.993 x 0.993
 
 [[constraints]]
-name = "Takeoff 150 m (PLACEHOLDER)"
+name = "Takeoff 150 m (typical, no source)"
 type = "takeoff_roll"
 altitude = "0 m"
 distance = "150 m"
@@ -78,7 +78,7 @@ mu = 0.04
 beta = 1.0
 
 [[constraints]]
-name = "Landing 200 m (PLACEHOLDER)"
+name = "Landing 200 m (typical, no source)"
 type = "landing_roll"
 altitude = "0 m"
 distance = "200 m"
@@ -86,28 +86,28 @@ decel_g = 0.2
 beta = 0.85
 
 [[constraints]]
-name = "Stall 45 kt (PLACEHOLDER)"
+name = "Stall 45 kt (typical, no source)"
 type = "stall"
 altitude = "0 m"
 speed = "45 kt"
 beta = 1.0
 
 [[constraints]]
-name = "Cruise 80 kt at 8000 ft (PLACEHOLDER)"
+name = "Cruise 80 kt at 8000 ft (typical, no source)"
 type = "cruise"
 altitude = "8000 ft"
 speed = "80 kt"
 beta = 0.95
 
 [[constraints]]
-name = "Dash 110 kt at 8000 ft (PLACEHOLDER)"
+name = "Dash 110 kt at 8000 ft (typical, no source)"
 type = "cruise"
 altitude = "8000 ft"
 speed = "110 kt"
 beta = 0.9
 
 [[constraints]]
-name = "Initial climb 600 ft/min (PLACEHOLDER)"
+name = "Initial climb 600 ft/min (typical, no source)"
 type = "climb"
 altitude = "0 m"
 speed = "55 kt"
@@ -116,7 +116,7 @@ beta = 1.0
 cdr = 0.01
 
 [[constraints]]
-name = "Service ceiling 15 kft (PLACEHOLDER)"
+name = "Service ceiling 15 kft (typical, no source)"
 type = "climb"
 altitude = "15000 ft"
 speed = "60 kt"

@@ -79,14 +79,14 @@ name = "Descent, landing, shutdown"
 fraction = 0.9821           # Roskam Table 2.1
 
 [[constraints]]
-name = "Takeoff 4500 ft (PLACEHOLDER)"
+name = "Takeoff 4500 ft (typical, no source)"
 type = "takeoff_roll"
 altitude = "0 ft"
 distance = "4500 ft"
 beta = 1.0
 
 [[constraints]]
-name = "Landing 3500 ft (PLACEHOLDER)"
+name = "Landing 3500 ft (typical, no source)"
 type = "landing_roll"
 altitude = "0 ft"
 distance = "3500 ft"
@@ -94,21 +94,21 @@ decel_g = 0.25
 beta = 0.7
 
 [[constraints]]
-name = "Stall 95 kt (PLACEHOLDER)"
+name = "Stall 95 kt (typical, no source)"
 type = "stall"
 altitude = "0 ft"
 speed = "95 kt"
 beta = 0.75
 
 [[constraints]]
-name = "Cruise 300 kt at 21 kft (PLACEHOLDER)"
+name = "Cruise 300 kt at 21 kft (typical, no source)"
 type = "cruise"
 altitude = "21000 ft"
 speed = "300 kt"
 beta = 0.9
 
 [[constraints]]
-name = "Low-level search 200 kt at 1000 ft, 2 g turn (PLACEHOLDER)"
+name = "Low-level search 200 kt at 1000 ft, 2 g turn (typical, no source)"
 type = "turn"
 altitude = "1000 ft"
 speed = "200 kt"
@@ -117,7 +117,7 @@ beta = 0.75
 cdr = 0.004                 # PLACEHOLDER stores/sensors
 
 [[constraints]]
-name = "Initial climb 1800 ft/min (PLACEHOLDER)"
+name = "Initial climb 1800 ft/min (typical, no source)"
 type = "climb"
 altitude = "0 ft"
 speed = "140 kt"
@@ -126,7 +126,7 @@ beta = 1.0
 cdr = 0.02
 
 [[constraints]]
-name = "Service ceiling 28 kft (PLACEHOLDER)"
+name = "Service ceiling 28 kft (typical, no source)"
 type = "climb"
 altitude = "28000 ft"
 speed = "200 kt"

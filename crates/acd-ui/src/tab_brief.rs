@@ -150,9 +150,9 @@ fn mission(ui: &mut egui::Ui, p: &mut Project, sys: UnitSystem, out: &mut Output
 }
 
 /// A class's starting requirement is named for its starting value ("Takeoff 1500 ft
-/// (PLACEHOLDER)"), which goes stale once the value changes; show the words before the number.
+/// (typical, no source)"), which goes stale once the value changes; show the words before the number.
 fn title(name: &str) -> &str {
-    if !name.contains("PLACEHOLDER") {
+    if !name.contains("(typical, no source)") {
         return name;
     }
     let words = name
@@ -347,9 +347,9 @@ mod tests {
 
     #[test]
     fn starting_names_lose_their_stale_value() {
-        assert_eq!(title("Takeoff 1500 ft (PLACEHOLDER)"), "Takeoff");
+        assert_eq!(title("Takeoff 1500 ft (typical, no source)"), "Takeoff");
         assert_eq!(
-            title("Service ceiling 15 kft (PLACEHOLDER)"),
+            title("Service ceiling 15 kft (typical, no source)"),
             "Service ceiling"
         );
         assert_eq!(title("FAR 23 stall 61 kt"), "FAR 23 stall 61 kt");
