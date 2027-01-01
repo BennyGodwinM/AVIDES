@@ -90,6 +90,7 @@ fn spawn(spec: &RunSpec) -> Result<std::process::Child, ToolError> {
         // children together instead of orphaning them.
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
+        acd_core::process::hide_console(&mut cmd);
         match cmd.spawn() {
             Ok(c) => return Ok(c),
             Err(e) if e.raw_os_error() == Some(26) => {
@@ -115,7 +116,7 @@ fn spawn(spec: &RunSpec) -> Result<std::process::Child, ToolError> {
 fn kill_tree(child: &mut std::process::Child) {
     #[cfg(windows)]
     {
-        let _ = Command::new("taskkill")
+        let _ = acd_core::process::hide_console(&mut Command::new("taskkill"))
             .args(["/PID", &child.id().to_string(), "/T", "/F"])
             .stdout(Stdio::null())
             .stderr(Stdio::null())

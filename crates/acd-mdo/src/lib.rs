@@ -168,7 +168,7 @@ pub fn find_python(cfg: &EngineConfig) -> Option<PathBuf> {
         }
     }
     for name in ["python3", "python"] {
-        let ok = Command::new(name)
+        let ok = acd_core::process::hide_console(&mut Command::new(name))
             .args([
                 "-c",
                 "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)",
@@ -217,6 +217,7 @@ fn command(cfg: &EngineConfig) -> Result<(Command, String), MdoError> {
         path.push(old);
     }
     let mut cmd = Command::new(&py);
+    acd_core::process::hide_console(&mut cmd);
     cmd.env("PYTHONPATH", path)
         .env("PYTHONDONTWRITEBYTECODE", "1")
         .env("PYTHONIOENCODING", "utf-8")

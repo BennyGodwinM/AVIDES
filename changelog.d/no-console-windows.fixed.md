@@ -1,0 +1,1 @@
+- On Windows, running the optimizer, an external tool or the updater no longer pops up a terminal window.
