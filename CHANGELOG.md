@@ -9,6 +9,25 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 
 ## [Unreleased]
 
+## [1.4.0] - Offline help and clearer records of where results come from - 2027-01-01
+
+Help now works with no network, and the app says more about what stands behind its results: warnings when a propeller or vertical-lift input is outside what the method was compared with, a record of each external tool run, licences and fit errors in the aircraft database, and fuller information on exported shapes. New projects can carry programme details and a marking.
+
+### Added
+- Configuration builder: every component now has an ID in the project file that stays the same through renaming, reordering and saving. Copies and patterns get their own IDs.
+- Aircraft database: every record now states its licence and what using it asks of you, listed under "Sources and licences". Fits show their RMSPE, worst error and fitted range, and warn when your design is outside that range.
+- Help works with no network: the Windows and Mac downloads now include the user guide, and the Help window, the Help topics and the "How to install" link open it from your computer. Where no installed copy exists the link says it opens online. Help, the reports and the guide's first page now state that AVIDES gives conceptual-design data and analysis, not certification compliance evidence.
+- Layout / OML exports now say what they are: units, axes, origin, project, run ID and AVIDES version go into the STEP and STL headers, onto the three-view and into a JSON file next to the exports. The Export card and `acd oml` also check that every part is a closed solid and list any that are not.
+- The propeller analysis now warns when an operating point or blade count is outside what it has been compared with in measurements, says that noise is unchecked, and records what produced each result (input and polar hashes, elements, rpm) with a Copy button. `acd validate` and the Validation tab include twelve measured points from two UIUC propellers, shown with their errors.
+- Every external tool run now records what was executed: the program, its version, SHA-256 hashes of the program and input files, the command line, times and exit code. It is shown under "What was run" on the Tools tab, saved as `avides-provenance.json` in the work folder, and printed by `acd tools run --json`. A tool that is not installed now links to installation help.
+- New project: name the project and, if you like, record the programme, organisation, market, regulatory basis and export marking; the Mission screen shows and edits them later. The window also lists where each class's starting values come from and which are unverified.
+
+### Changed
+- Vertical lift inputs are now saved in the project (`[vtol]`) once you edit them, and `acd vtol` accepts a saved project. You can apply a requirement set on the tab; sets whose values have not been read from their source show as unverified. Results say when disk loading, tip speed or solidity is outside what the sizing has been compared with, and record the inputs that produced them.
+
+### Fixed
+- Updated three networking and desktop-integration libraries to versions that fix published security advisories.
+
 ## [1.3.0] - Six-step workflow, configuration compare and many fixes - 2026-12-22
 
 The app now leads you through six steps, from requirements to a saved report, with a new tutorial and an Advanced switch for the specialist tools. You can compare configurations on your own requirements, save locked baselines and check the results against published data. This release also fixes many bugs, especially in US units and impossible inputs.
@@ -826,7 +845,8 @@ First release: Windows only, free and open source (MIT).
 [0.6.2]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.0...v0.6.1
 [1.0.0]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.5...v1.0.0
-[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/BennyGodwinM/AVIDES/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/BennyGodwinM/AVIDES/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/BennyGodwinM/AVIDES/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/BennyGodwinM/AVIDES/compare/v1.0.1...v1.1.0

@@ -192,7 +192,7 @@ impl Fit {
                 let y = if log_y { p.2.exp() } else { p.2 };
                 let v = intercept + slope * p.1;
                 let pred = if log_y { v.exp() } else { v };
-                (y != 0.0).then(|| 100.0 * (pred - y) / y)
+                (y != 0.0).then_some(100.0 * (pred - y) / y)
             })
             .collect();
         let rmspe = (pe.iter().map(|e| e * e).sum::<f64>() / pe.len().max(1) as f64).sqrt();

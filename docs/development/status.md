@@ -185,6 +185,7 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Browser version (WebAssembly app with the native optimizer, reports, DOE, sync and version snapshots) | {bdg-info}`partial` OpenMDAO and external tools need the desktop app; see [Use it in a browser](../getting-started/browser.md) |
 | Auto-update from GitHub Releases (`acd update`, UI check at startup, update dialog with size, time estimate and what's new) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |
+| Offline user guide in the Windows and Mac downloads (from 1.4.0) | {bdg-success}`available` |
 | macOS | {bdg-info}`partial` native build and updater in progress; see [Downloads](../downloads.md) |
 
 ## Known issues

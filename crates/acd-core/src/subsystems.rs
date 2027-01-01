@@ -1007,7 +1007,7 @@ pub struct HeatSource {
 impl HeatSource {
     pub fn heat(&self) -> f64 {
         self.heat_w
-            .unwrap_or_else(|| self.power_w * (1.0 / self.efficiency - 1.0))
+            .unwrap_or(self.power_w * (1.0 / self.efficiency - 1.0))
     }
 }
 
@@ -1222,7 +1222,7 @@ impl ThermalSpec {
         let ntu = -(1.0 - self.effectiveness).ln();
         let rho = atm.density;
         let face = mdot / (rho * self.face_velocity_m_s);
-        let capture = (self.speed_m_s > 0.0).then(|| mdot / (rho * self.speed_m_s));
+        let capture = (self.speed_m_s > 0.0).then_some(mdot / (rho * self.speed_m_s));
         let drag = mdot * self.speed_m_s * (1.0 - self.exit_velocity_ratio);
         let fan = mdot * self.fan_pressure_pa / (rho * self.fan_efficiency);
         let mut notes = Vec::new();

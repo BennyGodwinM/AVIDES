@@ -89,7 +89,11 @@ $bad = Make-Feed "$Work\feed-bad" 8766 $true
 function Version-Of($dir) { (& "$dir\acd.exe" --version | Out-String).Trim() }
 function Wait-For($what, $timeout, [scriptblock]$test) {
     $end = (Get-Date).AddSeconds($timeout)
-    while ((Get-Date) -lt $end) { if (& $test) { return }; Start-Sleep 1 }
+    while ((Get-Date) -lt $end) {
+        # While the updater swaps acd.exe, starting it fails ("being used by another process"): try again.
+        try { if (& $test) { return } } catch { Write-Host "waiting ($what): $_" }
+        Start-Sleep 1
+    }
     throw "timed out waiting for: $what"
 }
 function Env-For($feed, $log, $appdata) {

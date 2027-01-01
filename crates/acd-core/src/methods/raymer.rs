@@ -64,7 +64,7 @@ pub const S_A: f64 = 183.0;
 pub fn landing_wing_loading(distance: f64, sigma: f64, cl_max: f64, reverse: bool) -> Option<f64> {
     let k = if reverse { 5.0 * 0.66 } else { 5.0 };
     let ground = distance - S_A;
-    (ground > 0.0).then(|| ground * sigma * cl_max / k * crate::atmosphere::G0)
+    (ground > 0.0).then_some(ground * sigma * cl_max / k * crate::atmosphere::G0)
 }
 
 /// Eqs. (5.8)/(5.9): loading required for a takeoff distance. Jets return T/W; propellers return
