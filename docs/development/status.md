@@ -186,6 +186,8 @@ verified; {bdg-warning}`planned` not built yet, and any page that describes it i
 | Auto-update from GitHub Releases (`acd update`, UI check at startup, update dialog with size, time estimate and what's new) | {bdg-success}`available` |
 | Windows release (exe, bundled Python) | {bdg-success}`available` |
 | Offline user guide in the Windows and Mac downloads (from 1.4.0) | {bdg-success}`available` |
+| Structural sizing tab: wing box, fuselage and detail checks (from 1.5.0) | {bdg-success}`available` |
+| Structural sizing tab: Optimize and Weights views | {bdg-warning}`planned` |
 | macOS | {bdg-info}`partial` native build and updater in progress; see [Downloads](../downloads.md) |
 
 ## Known issues

@@ -1,1 +1,0 @@
-- Structural sizing tab, Detail checks: composite ply (maximum stress and Tsai-Hill), fatigue (Miner sum with an S-N curve) and crack growth (life and inspection interval) checks.

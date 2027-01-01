@@ -9,6 +9,17 @@ Every pull request that changes behaviour a user can see adds a fragment file in
 
 ## [Unreleased]
 
+## [1.5.0] - Structural sizing, first views - 2027-01-01
+
+A new Structural sizing tab (Analyze, with Advanced on) sizes the wing box and fuselage skin and adds hand checks for structural details, each with margins of safety and the equations behind them. **The tab is not complete yet:** its Optimize and Weights views are still to come, and it is a first-pass sizing for trades, not a stress analysis.
+
+### Added
+- Structural sizing tab, Detail checks: cutout and hole, bonded joint and sandwich panel checks, and a button that takes a check's load from a wing box station.
+- Structural sizing tab, Detail checks: composite ply (maximum stress and Tsai-Hill), fatigue (Miner sum with an S-N curve) and crack growth (life and inspection interval) checks.
+- Structural sizing tab: a Detail checks view with column and crippling, fastened joint, and lug and pin checks, each with margins of safety by failure mode, its equations and a sketch.
+- Structural sizing tab: a Fuselage view with skin thickness from nose to tail, margins of safety by failure mode, an optional pressurization fatigue limit and an optional combined bending and pressure case.
+- Structural sizing tab (Analyze, Advanced): wing box cover and web thickness along the span, margins of safety by failure mode with their sources, optional 1 g fatigue limit, minimum gauge and empty-tank case. Wing box and fuselage results moved here from the Loads and structures tab, now called Loads.
+
 ## [1.4.0] - Offline help and clearer records of where results come from - 2027-01-01
 
 Help now works with no network, and the app says more about what stands behind its results: warnings when a propeller or vertical-lift input is outside what the method was compared with, a record of each external tool run, licences and fit errors in the aircraft database, and fuller information on exported shapes. New projects can carry programme details and a marking.
@@ -845,7 +856,8 @@ First release: Windows only, free and open source (MIT).
 [0.6.2]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.0...v0.6.1
 [1.0.0]: https://github.com/BennyGodwinM/AVIDES/compare/v0.6.5...v1.0.0
-[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/BennyGodwinM/AVIDES/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/BennyGodwinM/AVIDES/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/BennyGodwinM/AVIDES/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/BennyGodwinM/AVIDES/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/BennyGodwinM/AVIDES/compare/v1.1.0...v1.2.0

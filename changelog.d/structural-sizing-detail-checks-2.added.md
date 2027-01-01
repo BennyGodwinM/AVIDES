@@ -1,1 +1,0 @@
-- Structural sizing tab, Detail checks: cutout and hole, bonded joint and sandwich panel checks, and a button that takes a check's load from a wing box station.
