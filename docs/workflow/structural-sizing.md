@@ -87,13 +87,16 @@ negative one means the part does not carry the load.
 | Cutout and hole | A central hole in a flat strip under tension: net-section stress and the elastic peak at the hole edge | Reinforcement, framed cutouts, biaxial load, shear | Roark, Table 17.1, case 7a (Heywood's fit agrees) |
 | Bonded joint | A double lap: elastic shear along the overlap, average shear, sheet tension, with the shear plot | Plasticity (so the peak margin is a lower bound), peel, single laps, temperature and moisture | Volkersen shear lag (Hart-Smith, NASA CR-112235) |
 | Sandwich panel | A strip with equal faces: face wrinkling (honeycomb or foam core), face yield, core shear | Overall buckling, crimping, dimpling, inserts | NASA CR-1457, Eqs. 2.2-5 and 2.2-14 |
+| Composite ply | One ply under its in-plane stresses: maximum stress in each direction and Tsai-Hill, with the failure envelope | Laminate analysis, holes, joints, ply drops, free edges, impact | Maximum stress; Tsai-Hill (ESDU 83014, Eq. 9.1) |
+| Fatigue | Safe life of a repeated flight from an S-N curve *S*<sub>a</sub> = *A* (2*N*)<sup>b</sup>, with Goodman mean stress and the damage of each load level | Notches (use a curve for your detail), load order | Palmgren-Miner; Goodman (Megson, Eq. 15.4) |
+| Crack growth | A through crack in a wide sheet under one stress range: life to the critical crack and the longest inspection interval | Retardation, stiffeners, multiple cracks, changing geometry factor | Linear fracture mechanics with a Walker-type stress-ratio term; 14 CFR 25.571 |
 
 For the lug, *K* and *K*<sub>n</sub> exist only as charts (Figs. 9-2 and 9-4 of the manual), so you read them and
 type them in.
 
 ### Take a load from the wing box
 
-With the wing box sized (first view), every check but the lug has a **From the wing box** card. Pick a station and
+With the wing box sized (first view), the column, joint, hole, bonded joint and sandwich checks have a **From the wing box** card. Pick a station and
 press **Use this load**. It takes the cover load per unit width at ultimate, which is the cap load divided by the
 box width (compression in the upper cover, tension in the lower), and fills in the check's load: times the stringer
 pitch for the column, times the part's width for the joint and the hole, and as it is for the bonded joint and the

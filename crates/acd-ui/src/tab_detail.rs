@@ -5,21 +5,27 @@ use crate::controls::{self, Kind};
 use crate::tab_structure::row;
 use crate::{theme, Ctx};
 use acd_core::detail::{
-    BondSpec, CheckResult, ColumnSpec, Core, DetailSpec, EdgesFree, EndFixity, Unit,
+    BondSpec, CheckResult, ColumnSpec, Core, CrackSpec, DetailSpec, EdgesFree, EndFixity,
+    FatigueBlock, FatigueSpec, PlySpec, Unit,
 };
 use acd_core::structures::WingStation;
 use acd_core::units::UnitSystem;
 use eframe::egui::{self, vec2, Align2, Color32, FontId, Pos2, RichText, Sense, Stroke};
 use egui_plot::{Line, PlotPoints, Points};
 
-const CHECKS: [&str; 6] = [
+const CHECKS: [&str; 9] = [
     "Column and crippling",
     "Fastened joint",
     "Lug and pin",
     "Cutout and hole",
     "Bonded joint",
     "Sandwich panel",
+    "Composite ply",
+    "Fatigue",
+    "Crack growth",
 ];
+/// MPa sqrt(m) in one ksi sqrt(in).
+const MPA_M_PER_KSI_IN: f64 = 1.098_843;
 
 /// Which check is open, and the wing box station a load is taken from.
 pub struct State {
@@ -81,7 +87,10 @@ fn result_of(check: usize, s: &DetailSpec) -> Result<CheckResult, String> {
         2 => s.lug.check(),
         3 => s.hole.check(),
         4 => s.bond.check(),
-        _ => s.sandwich.check(),
+        5 => s.sandwich.check(),
+        6 => s.ply.check(),
+        7 => s.fatigue.check(),
+        _ => s.crack.check(),
     }
 }
 
@@ -151,8 +160,9 @@ fn from_wing(
     wing: Option<&Wing>,
     s: &mut DetailSpec,
 ) {
-    // A lug carries a fitting load, which the covers do not give.
-    if check == 2 {
+    // A lug carries a fitting load, and ply, fatigue and crack inputs are stresses: the cover
+    // load per width gives none of them.
+    if check == 2 || check > 5 {
         return;
     }
     theme::card(ui, "From the wing box", |ui| {
@@ -560,7 +570,10 @@ fn inputs(check: usize, ui: &mut egui::Ui, u: &U, s: &mut DetailSpec) {
         }
         3 => hole_inputs(ui, u, s),
         4 => bond_inputs(ui, u, &mut s.bond),
-        _ => sandwich_inputs(ui, u, s),
+        5 => sandwich_inputs(ui, u, s),
+        6 => ply_inputs(ui, u, &mut s.ply),
+        7 => fatigue_inputs(ui, u, &mut s.fatigue),
+        _ => crack_inputs(ui, u, &mut s.crack),
     }
 }
 
@@ -799,6 +812,264 @@ fn sandwich_inputs(ui: &mut egui::Ui, u: &U, s: &mut DetailSpec) {
     });
 }
 
+/// A labelled number that may be negative.
+fn signed(ui: &mut egui::Ui, label: &str, value: &mut f64, factor: f64, unit: &str, tip: &str) {
+    ui.horizontal(|ui| {
+        ui.label(label).on_hover_text(tip);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let mut shown = *value * factor;
+            if controls::num_field(ui, &mut shown, unit, -1.0e9..=1.0e9).changed() {
+                *value = shown / factor;
+            }
+        });
+    });
+}
+
+fn ply_inputs(ui: &mut egui::Ui, u: &U, p: &mut PlySpec) {
+    let (sf, st) = u.stress;
+    theme::card(ui, "Ply stresses, ultimate", |ui| {
+        signed(
+            ui,
+            "\u{3c3}1, along fibre",
+            &mut p.s1_mpa,
+            sf,
+            st,
+            "Compression is negative.",
+        );
+        signed(
+            ui,
+            "\u{3c3}2, across",
+            &mut p.s2_mpa,
+            sf,
+            st,
+            "Compression is negative.",
+        );
+        signed(
+            ui,
+            "\u{3c4}6, shear",
+            &mut p.s6_mpa,
+            sf,
+            st,
+            "In-plane shear.",
+        );
+        row(
+            ui,
+            "Extra factor",
+            &mut p.factor,
+            1.0,
+            "",
+            "On top of ultimate.",
+        );
+    });
+    theme::card(ui, "Ply strengths", |ui| {
+        row(ui, "X tension", &mut p.xt_mpa, sf, st, "Along the fibre.");
+        row(
+            ui,
+            "X compression",
+            &mut p.xc_mpa,
+            sf,
+            st,
+            "Along the fibre, as a positive number.",
+        );
+        row(ui, "Y tension", &mut p.yt_mpa, sf, st, "Across the fibre.");
+        row(
+            ui,
+            "Y compression",
+            &mut p.yc_mpa,
+            sf,
+            st,
+            "Across the fibre, as a positive number.",
+        );
+        row(ui, "S shear", &mut p.s_mpa, sf, st, "In-plane shear.");
+    });
+}
+
+fn fatigue_inputs(ui: &mut egui::Ui, u: &U, f: &mut FatigueSpec) {
+    let (sf, st) = u.stress;
+    theme::card(ui, "Life wanted", |ui| {
+        row(ui, "Flights", &mut f.flights, 1.0, "", "Service life.");
+        row(ui, "Scatter factor", &mut f.scatter, 1.0, "", "On life.");
+    });
+    theme::card(ui, "S-N curve, zero mean", |ui| {
+        row(ui, "A", &mut f.sn_a_mpa, sf, st, "S_a = A (2N)^b.");
+        signed(ui, "b", &mut f.sn_b, 1.0, "", "Negative slope exponent.");
+        row(
+            ui,
+            "F_tu",
+            &mut f.ftu_mpa,
+            sf,
+            st,
+            "For the mean-stress correction.",
+        );
+    });
+    theme::card(ui, "One flight", |ui| {
+        let mut remove = None;
+        let only = f.blocks.len() == 1;
+        for (i, b) in f.blocks.iter_mut().enumerate() {
+            ui.push_id(i, |ui| {
+                ui.label(
+                    RichText::new(format!("Load level {}", i + 1))
+                        .small()
+                        .weak(),
+                );
+                row(
+                    ui,
+                    "Amplitude",
+                    &mut b.amplitude_mpa,
+                    sf,
+                    st,
+                    "Half the peak-to-peak stress.",
+                );
+                signed(
+                    ui,
+                    "Mean",
+                    &mut b.mean_mpa,
+                    sf,
+                    st,
+                    "Mean stress of the cycle.",
+                );
+                row(ui, "Cycles", &mut b.cycles, 1.0, "", "Per flight.");
+                if !only && controls::button(ui, "Remove", Kind::Ghost).clicked() {
+                    remove = Some(i);
+                }
+            });
+        }
+        if let Some(i) = remove {
+            f.blocks.remove(i);
+        }
+        if f.blocks.len() < 12
+            && controls::button(ui, "Add a load level", Kind::Secondary).clicked()
+        {
+            f.blocks.push(FatigueBlock {
+                amplitude_mpa: 100.0,
+                mean_mpa: 0.0,
+                cycles: 1.0,
+            });
+        }
+    });
+}
+
+/// Factor from the stored growth constant (m/cycle, MPa sqrt m) to the shown one.
+fn growth_factor(u: &U, m: f64) -> f64 {
+    if u.len.0 < 1.0 {
+        MPA_M_PER_KSI_IN.powf(m) / 0.0254
+    } else {
+        1.0
+    }
+}
+
+fn crack_inputs(ui: &mut egui::Ui, u: &U, k: &mut CrackSpec) {
+    let (lf, l) = u.len;
+    let (sf, st) = u.stress;
+    let imperial = lf < 1.0;
+    let (kf, ku) = if imperial {
+        (1.0 / MPA_M_PER_KSI_IN, "ksi\u{221a}in")
+    } else {
+        (1.0, "MPa\u{221a}m")
+    };
+    theme::card(ui, "Crack and load", |ui| {
+        row(
+            ui,
+            "Starting crack a0",
+            &mut k.start_mm,
+            lf,
+            l,
+            "Assumed flaw in a wide sheet.",
+        );
+        row(
+            ui,
+            "Detectable crack",
+            &mut k.detectable_mm,
+            lf,
+            l,
+            "What inspection finds.",
+        );
+        row(
+            ui,
+            "Stress range",
+            &mut k.range_mpa,
+            sf,
+            st,
+            "Largest minus smallest, each cycle.",
+        );
+        signed(
+            ui,
+            "Stress ratio R",
+            &mut k.r,
+            1.0,
+            "",
+            "Smallest over largest stress.",
+        );
+        row(
+            ui,
+            "Limit stress",
+            &mut k.limit_mpa,
+            sf,
+            st,
+            "The cracked part must still carry it.",
+        );
+        row(
+            ui,
+            "Geometry factor \u{3b2}",
+            &mut k.beta,
+            1.0,
+            "",
+            "1 for a through crack in a wide sheet.",
+        );
+    });
+    theme::card(ui, "Material", |ui| {
+        let shown_unit = if imperial { "in/cycle" } else { "m/cycle" };
+        let factor = growth_factor(u, k.m);
+        ui.horizontal(|ui| {
+            ui.label("C").on_hover_text(format!(
+                "Growth constant, {shown_unit} with \u{394}K in {ku}."
+            ));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let mut shown = k.c * factor;
+                let r = controls::underlined(ui, |ui| {
+                    ui.add(
+                        egui::DragValue::new(&mut shown)
+                            .speed(0.0)
+                            .custom_formatter(|v, _| format!("{v:.3e}"))
+                            .custom_parser(|t| t.trim().parse().ok()),
+                    )
+                });
+                if r.changed() && shown > 0.0 {
+                    k.c = shown / factor;
+                }
+            });
+        });
+        row(ui, "m", &mut k.m, 1.0, "", "Growth exponent.");
+        row(ui, "p", &mut k.r_exp, 1.0, "", "Exponent on 1 \u{2212} R.");
+        row(
+            ui,
+            "K_c",
+            &mut k.kc,
+            kf,
+            ku,
+            "Fracture toughness at this thickness.",
+        );
+    });
+    theme::card(ui, "Life wanted", |ui| {
+        row(
+            ui,
+            "Service cycles",
+            &mut k.cycles,
+            1.0,
+            "",
+            "Cycles the part must last.",
+        );
+        row(
+            ui,
+            "Factor",
+            &mut k.inspect_factor,
+            1.0,
+            "",
+            "On life and on the inspection window; at least 2.",
+        );
+    });
+}
+
 fn outputs(check: usize, ui: &mut egui::Ui, u: &U, s: &DetailSpec) {
     let p = theme::pal(ui.ctx());
     let r = match result_of(check, s) {
@@ -827,11 +1098,13 @@ fn outputs(check: usize, ui: &mut egui::Ui, u: &U, s: &DetailSpec) {
                         Unit::Force => u.force,
                         Unit::Stress => u.stress,
                         Unit::LineLoad => u.line,
+                        // A life in flights or cycles, or a plain strength ratio.
+                        Unit::Count => (1.0, ["", "flights", "cycles"][(check.max(6) - 6).min(2)]),
                     };
-                    ui.label(format!(
-                        "{} {unit}",
-                        theme::fmt_num(round3(m.strength * factor))
-                    ));
+                    ui.label(
+                        format!("{} {unit}", theme::fmt_num(round3(m.strength * factor)))
+                            .trim_end(),
+                    );
                     let color = if m.ms < 0.0 { p.bad } else { p.good };
                     controls::badge(ui, &format!("{:+.2}", m.ms), color);
                     ui.end_row();
@@ -853,6 +1126,9 @@ fn outputs(check: usize, ui: &mut egui::Ui, u: &U, s: &DetailSpec) {
         2 => theme::card(ui, "Sketch (from your inputs)", |ui| lug_sketch(ui, s)),
         3 => hole_card(ui, u, s),
         4 => bond_curve(ui, u, &s.bond),
+        6 => ply_envelope(ui, u, &s.ply),
+        7 => sn_curve(ui, u, &s.fatigue),
+        8 => crack_curve(ui, u, &s.crack),
         _ => theme::card(ui, "Section (not to scale through the faces)", |ui| {
             sandwich_sketch(ui, s)
         }),
@@ -929,7 +1205,7 @@ fn explain(check: usize) -> (&'static [&'static str], &'static str) {
             ],
             "Elastic shear lag of a double lap (Volkersen; Hart-Smith, NASA CR-112235). t_a is the bond line thickness. A longer overlap stops helping once the middle carries almost nothing.",
         ),
-        _ => (
+        5 => (
             &[
                 "face stress = (N / (2 t_f) + M / (t_f (t_c + t_f))) \u{b7} factor",
                 "core shear  = V / (t_c + t_f) \u{b7} factor",
@@ -937,6 +1213,34 @@ fn explain(check: usize) -> (&'static [&'static str], &'static str) {
                 "wrinkling, foam      = 0.50 (E_f E_c G_c)^(1/3)",
             ],
             "Face wrinkling: NASA CR-1457 Eqs. 2.2-14 and 2.2-5, elastic. The foam form leaves out the face Poisson term, which is on the safe side.",
+        ),
+        6 => (
+            &[
+                "ratio = strength / (|stress| \u{b7} factor),  margin = ratio \u{2212} 1",
+                "Tsai-Hill: (\u{3c3}1/X)\u{b2} \u{2212} \u{3c3}1\u{3c3}2/X\u{b2} + (\u{3c3}2/Y)\u{b2} + (\u{3c4}6/S)\u{b2} = 1",
+                "ply strength ratio = 1 / \u{221a}(left side)",
+            ],
+            "Maximum stress and Tsai-Hill (ESDU 83014, Eq. 9.1), with the tension or compression strength by the sign of each stress. Not a laminate analysis.",
+        ),
+        7 => (
+            &[
+                "S-N curve: S_a = A (2N)^b",
+                "Goodman: S_a0 = S_a / (1 \u{2212} S_m / F_tu)",
+                "damage a flight = \u{3a3} n_i / N_i",
+                "life = 1 / damage",
+                "margin = life / (flights \u{b7} scatter) \u{2212} 1",
+            ],
+            "Palmgren-Miner sum. Goodman: Megson Eq. 15.4. AC 25.571-1D starts from a scatter factor of 3 on test lives. Notches are not modelled: use an S-N curve for your detail.",
+        ),
+        _ => (
+            &[
+                "\u{394}K = \u{3b2} \u{394}S \u{221a}(\u{3c0}a)",
+                "da/dN = C \u{394}K^m / (1 \u{2212} R)^p",
+                "a_c = (K_c / (\u{3b2} S_limit))\u{b2} / \u{3c0}",
+                "margin = cycles to a_c / (service cycles \u{b7} factor) \u{2212} 1",
+                "inspect every (cycles from detectable to a_c) / factor",
+            ],
+            "Linear fracture mechanics with a Walker-type stress-ratio term; 14 CFR 25.571 asks for the damage-tolerance evaluation. C is per cycle in the units shown.",
         ),
     }
 }
@@ -1147,6 +1451,160 @@ fn sandwich_sketch(ui: &mut egui::Ui, s: &DetailSpec) {
     );
 }
 
+fn legend(ui: &mut egui::Ui, first: &str, second: &str) {
+    theme::legend_row(
+        ui,
+        &[
+            (first.into(), theme::series_color(0)),
+            (second.into(), theme::series_color(1)),
+        ],
+    );
+}
+
+fn plot(id: &str) -> egui_plot::Plot<'static> {
+    theme::gplot(id)
+        .height(170.0)
+        .allow_scroll(false)
+        .allow_drag(false)
+        .allow_zoom(false)
+}
+
+/// The Tsai-Hill envelope in the (sigma1, sigma2) plane at the applied shear, and the ply's state.
+fn ply_envelope(ui: &mut egui::Ui, u: &U, p: &PlySpec) {
+    let shear = (p.s6_mpa * p.factor / p.s_mpa).powi(2);
+    if shear >= 1.0 || !shear.is_finite() {
+        return;
+    }
+    let points: Vec<[f64; 2]> = (0..=180)
+        .map(|i| {
+            let (sin, cos) = (f64::from(i) * std::f64::consts::PI / 90.0).sin_cos();
+            let x = if cos >= 0.0 { p.xt_mpa } else { p.xc_mpa };
+            let y = if sin >= 0.0 { p.yt_mpa } else { p.yc_mpa };
+            let r = ((1.0 - shear) / (cos * cos - cos * sin * y / x + sin * sin)).sqrt();
+            [r * cos * x * u.stress.0, r * sin * y * u.stress.0]
+        })
+        .collect();
+    let here = [
+        p.s1_mpa * p.factor * u.stress.0,
+        p.s2_mpa * p.factor * u.stress.0,
+    ];
+    theme::card(ui, "Tsai-Hill envelope at your shear", |ui| {
+        legend(ui, "failure", "your ply");
+        plot("detail_ply")
+            .x_axis_label(format!("\u{3c3}1 ({})", u.stress.1))
+            .y_axis_label(format!("\u{3c3}2 ({})", u.stress.1))
+            .show(ui, |pu| {
+                pu.line(
+                    Line::new("failure", PlotPoints::from(points))
+                        .color(theme::series_color(0))
+                        .width(2.0_f32),
+                );
+                pu.points(
+                    Points::new("your ply", vec![here])
+                        .color(theme::series_color(1))
+                        .radius(5.0_f32),
+                );
+            });
+    });
+}
+
+fn sn_curve(ui: &mut egui::Ui, u: &U, f: &FatigueSpec) {
+    let Ok(damage) = f.damage_per_flight() else {
+        return;
+    };
+    // Each level at the life it would have alone, in log10 cycles.
+    let levels: Vec<[f64; 2]> = f
+        .blocks
+        .iter()
+        .zip(&damage)
+        .filter(|(_, d)| **d > 0.0)
+        .map(|(b, d)| {
+            let equivalent = b.amplitude_mpa / (1.0 - b.mean_mpa.max(0.0) / f.ftu_mpa);
+            [(b.cycles / d).log10(), equivalent * u.stress.0]
+        })
+        .collect();
+    let lo = levels.iter().map(|l| l[0]).fold(4.0, f64::min) - 0.5;
+    let hi = levels.iter().map(|l| l[0]).fold(6.0, f64::max) + 0.5;
+    let curve: Vec<[f64; 2]> = (0..=120)
+        .map(|i| {
+            let log_n = lo + (hi - lo) * f64::from(i) / 120.0;
+            [
+                log_n,
+                f.sn_a_mpa * (2.0 * 10f64.powf(log_n)).powf(f.sn_b) * u.stress.0,
+            ]
+        })
+        .collect();
+    let total: f64 = damage.iter().sum();
+    theme::card(ui, "S-N curve and your load levels", |ui| {
+        legend(ui, "S-N curve", "load levels");
+        plot("detail_sn")
+            .x_axis_label("log10 cycles to failure")
+            .y_axis_label(u.stress.1)
+            .include_y(0.0)
+            .show(ui, |pu| {
+                pu.line(
+                    Line::new("S-N curve", PlotPoints::from(curve))
+                        .color(theme::series_color(0))
+                        .width(2.0_f32),
+                );
+                pu.points(
+                    Points::new("load levels", levels)
+                        .color(theme::series_color(1))
+                        .radius(5.0_f32),
+                );
+            });
+        if total > 0.0 {
+            let shares: Vec<String> = damage
+                .iter()
+                .enumerate()
+                .map(|(i, d)| format!("level {} {:.0} %", i + 1, d / total * 100.0))
+                .collect();
+            ui.label(
+                RichText::new(format!("Share of the damage: {}.", shares.join(", ")))
+                    .small()
+                    .weak(),
+            );
+        }
+    });
+}
+
+fn crack_curve(ui: &mut egui::Ui, u: &U, k: &CrackSpec) {
+    let (Ok(st), Ok(curve)) = (k.state(), k.curve(80)) else {
+        return;
+    };
+    let points: Vec<[f64; 2]> = curve.iter().map(|p| [p[0], p[1] * u.len.0]).collect();
+    let found = k.detectable_mm * u.len.0;
+    theme::card(ui, "Crack length against cycles", |ui| {
+        legend(ui, "crack length", "detectable");
+        plot("detail_crack")
+            .x_axis_label("Cycles")
+            .y_axis_label(u.len.1)
+            .include_y(0.0)
+            .show(ui, |pu| {
+                pu.line(
+                    Line::new("crack length", PlotPoints::from(points))
+                        .color(theme::series_color(0))
+                        .width(2.0_f32),
+                );
+                pu.hline(
+                    egui_plot::HLine::new("detectable", found)
+                        .color(theme::series_color(1))
+                        .width(2.0_f32),
+                );
+            });
+        ui.label(
+            RichText::new(format!(
+                "Critical at {} {}. Inspect at least every {} cycles.",
+                theme::fmt_num(round3(st.critical_mm * u.len.0)),
+                u.len.1,
+                theme::fmt_num(round3(st.window / k.inspect_factor))
+            ))
+            .small()
+            .weak(),
+        );
+    });
+}
+
 /// A canvas that maps millimetres to the card, returning the painter and the mapping.
 fn canvas(
     ui: &mut egui::Ui,
@@ -1311,5 +1769,8 @@ mod tests {
             assert!(!explain(i).0.is_empty());
         }
         assert!((round3(34_688.0) - 34_700.0).abs() < 1e-6);
+        // 2.5e-10 in/cycle with ksi sqrt(in) is what the crack check starts from.
+        let us = units(UnitSystem::Imperial);
+        assert!((s.crack.c * growth_factor(&us, s.crack.m) / 2.5e-10 - 1.0).abs() < 0.01);
     }
 }

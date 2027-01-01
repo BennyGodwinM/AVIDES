@@ -168,8 +168,8 @@ First-pass structures, report only; read by `acd structures`. An empty table use
 
 Inputs of the [Detail checks](../workflow/structural-sizing.md#detail-checks) of the Structural sizing tab, which
 writes this table when you edit one of them. Report only. Sub-tables `[detail_checks.column]`,
-`joint`, `lug`, `hole`, `bond` and `sandwich`; any key left out takes the worked-example value. Units are in
-the key names (`_mm`, `_mpa`, `_gpa`, `_kn`, `_n_mm`; `moment_n` is N mm per mm) and loads are ultimate.
+`joint`, `lug`, `hole`, `bond`, `sandwich`, `ply`, `fatigue` (with its `[[detail_checks.fatigue.blocks]]` load levels) and `crack`; any key left out takes the worked-example value. Units are in
+the key names (`_mm`, `_mpa`, `_gpa`, `_kn`, `_n_mm`; `moment_n` is N mm per mm; the crack constant `c` is m/cycle with ΔK in MPa√m) and loads are ultimate.
 
 ## `[aeroelastics]` (optional)
 
