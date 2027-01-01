@@ -111,6 +111,15 @@ pub fn kpis(s: &Solution) -> Kpis {
     k
 }
 
+/// "T/W 0.31", or "P/W 0.077 hp/lbf" for a power loading in the project's units.
+fn loading_text(axis: &str, units: UnitSystem, si: f64) -> String {
+    if !axis.starts_with("P/W") {
+        return format!("{axis} {si:.2}");
+    }
+    let (v, unit) = kpi_text(K_LOAD, units, true, si);
+    format!("P/W {v} {unit}")
+}
+
 /// Value and unit text of KPI `idx` for SI value `v`.
 pub fn kpi_text(idx: usize, units: UnitSystem, propeller: bool, v: f64) -> (String, String) {
     let simple = |dim: Dim| {
@@ -728,9 +737,8 @@ fn thumbnail(
         Pos2::new(plot.left() + 8.0, plot.top() + 6.0),
         Align2::LEFT_TOP,
         format!(
-            "{} {:.2} at W/S {} {}",
-            s.axis_label.split(' ').next().unwrap_or(""),
-            d.loading,
+            "{} at W/S {} {}",
+            loading_text(&s.axis_label, units, d.loading),
             theme::fmt_num(ws),
             wu
         ),

@@ -310,7 +310,7 @@ The Constraint diagram and the Pareto front have an **Export** row under the plo
 
 ## Constraint diagram units and limit lines
 
-On a propeller project the vertical axis is power loading P/W, shown in W/N in SI units and hp/lbf in US units (hover readouts and the CSV export use the same). Limits on wing loading, such as stall and landing, are dashed vertical lines, named in the legend with "(vertical)". A limit that lies beyond the plotted wing-loading range is not drawn.
+On a propeller project the vertical axis is power loading P/W, shown in W/N in SI units and hp/lbf in US units (hover readouts and the CSV export use the same, as do the sidebar, the editor, the Optimize tables and the other loading plots). Wing mass per area is shown in kg/m² or lb/ft² the same way. Limits on wing loading, such as stall and landing, are dashed vertical lines, named in the legend with "(vertical)". A limit that lies beyond the plotted wing-loading range is not drawn.
 
 The **Class** selector on the Requirements tab starts on the class of the open project. A class with no bundled requirement set (light aircraft) says so; pick another class to browse its requirements.
 

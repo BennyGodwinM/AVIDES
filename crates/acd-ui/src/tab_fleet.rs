@@ -784,7 +784,7 @@ fn aircraft_tip(ui: &mut egui::Ui, a: &Aircraft, u: UnitSystem) {
         ui.label(format!("T/W {t:.2}"));
     }
     if let Some(pw) = a.power_to_weight() {
-        ui.label(format!("P/W {pw:.1} W/N"));
+        ui.label(format!("P/W {}", power_loading(pw, u)));
     }
     if let Some(e) = a.empty_fraction() {
         ui.label(format!("We/W0 {e:.2}"));
@@ -873,7 +873,7 @@ fn details_card(ui: &mut egui::Ui, a: &Aircraft, u: UnitSystem) {
         });
         opt("W/S", a.wing_loading(), &|v| u.fmt(Dim::WingLoading, v));
         opt("T/W", a.thrust_to_weight(), &|v| format!("{v:.2}"));
-        opt("P/W", a.power_to_weight(), &|v| format!("{v:.1} W/N"));
+        opt("P/W", a.power_to_weight(), &|v| power_loading(v, u));
         opt("We/W0", a.empty_fraction(), &|v| format!("{v:.2}"));
         opt("Disc loading", a.disc_loading(), &|v| {
             u.fmt(Dim::WingLoading, v)
@@ -1328,6 +1328,17 @@ pub fn buildup_card(st: &mut State, ui: &mut egui::Ui, s: &acd_core::Solution, u
                 .weak(),
         );
     });
+}
+
+/// A power loading (W/N) in the project's units.
+fn power_loading(w_per_n: f64, u: UnitSystem) -> String {
+    match u {
+        UnitSystem::Si => format!("{w_per_n:.1} W/N"),
+        UnitSystem::Imperial => format!(
+            "{:.3} hp/lbf",
+            w_per_n * crate::tab_diagram::HP_PER_LBF_PER_W_PER_N
+        ),
+    }
 }
 
 #[cfg(test)]

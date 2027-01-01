@@ -323,10 +323,50 @@ fn legend_name(name: &str) -> &str {
 }
 
 /// Factor from the solver's loading to the one shown: W/N becomes hp/lbf in US units.
+pub(crate) const HP_PER_LBF_PER_W_PER_N: f64 = 0.005_965_2;
+/// 1 kg/m2 in lb/ft2.
+pub(crate) const LB_FT2_PER_KG_M2: f64 = 0.204_816_143_6;
+
+/// The loading factor and axis label to show for a solver axis label.
+pub(crate) fn shown_loading(axis: &str, u: UnitSystem) -> (f64, &str) {
+    let k = loading_factor(axis, u);
+    if k == 1.0 {
+        (1.0, axis)
+    } else {
+        (k, "P/W (hp/lbf)")
+    }
+}
+
+/// `s` with its power loadings in the display units (unchanged, and not copied, when they already are).
+pub(crate) fn shown_solution(s: &Solution, u: UnitSystem) -> std::borrow::Cow<'_, Solution> {
+    let k = loading_factor(&s.axis_label, u);
+    if k == 1.0 {
+        std::borrow::Cow::Borrowed(s)
+    } else {
+        std::borrow::Cow::Owned(scaled_loadings(s.clone(), k))
+    }
+}
+
+fn scaled_loadings(mut s: Solution, k: f64) -> Solution {
+    s.axis_label = "P/W (hp/lbf)".into();
+    for c in &mut s.curve {
+        c.required = c.required.map(|v| v * k);
+        for v in c.per_constraint.iter_mut() {
+            *v = v.map(|v| v * k);
+        }
+    }
+    for v in &mut s.surface.loading {
+        *v *= k;
+    }
+    if let Some(d) = &mut s.design {
+        d.loading *= k;
+    }
+    s
+}
+
 pub(crate) fn loading_factor(axis_label: &str, u: UnitSystem) -> f64 {
     if axis_label.starts_with("P/W") && u == UnitSystem::Imperial {
-        // 1 W/N = 0.0059652 hp/lbf.
-        0.005_965_2
+        HP_PER_LBF_PER_W_PER_N
     } else {
         1.0
     }
@@ -334,20 +374,10 @@ pub(crate) fn loading_factor(axis_label: &str, u: UnitSystem) -> f64 {
 
 /// A copy of the solutions with every power loading scaled by `ky` and the axis relabelled.
 fn in_hp_per_lbf(results: &[(Method, Solution)], ky: f64) -> Vec<(Method, Solution)> {
-    let mut out = results.to_vec();
-    for (_, s) in &mut out {
-        s.axis_label = "P/W (hp/lbf)".into();
-        for c in &mut s.curve {
-            c.required = c.required.map(|v| v * ky);
-            for v in c.per_constraint.iter_mut() {
-                *v = v.map(|v| v * ky);
-            }
-        }
-        if let Some(d) = &mut s.design {
-            d.loading *= ky;
-        }
-    }
-    out
+    results
+        .iter()
+        .map(|(m, s)| (*m, scaled_loadings(s.clone(), ky)))
+        .collect()
 }
 
 #[derive(Clone)]
@@ -367,6 +397,7 @@ pub fn buildup(
         return;
     };
     let p = theme::pal(ui.ctx());
+    let (lk, loading_label) = shown_loading(&s.axis_label, u);
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         theme::caption(ui, "Where the takeoff mass goes at the design point, and how much slack every requirement has there.", "buildup.reading");
         for n in &s.notes {
@@ -392,8 +423,8 @@ pub fn buildup(
             ui.label(format!(
                 "W/S {} | {} {:.3} | wing area {} | active: {}",
                 u.fmt(Dim::WingLoading, d.ws),
-                s.axis_label,
-                d.loading,
+                loading_label,
+                d.loading * lk,
                 u.fmt(Dim::Area, d.wing_area),
                 d.active.join(", ")
             ));
@@ -427,7 +458,7 @@ pub fn buildup(
         }
         if let Some(st) = &s.stability {
             ui.add_space(8.0);
-            stability_card(ui, st, &p);
+            stability_card(ui, st, u, &p);
         }
         ui.add_space(8.0);
         tab_fleet::buildup_card(fleet, ui, s, u);
@@ -446,7 +477,7 @@ pub fn buildup(
                             let f = (v / d.loading).clamp(0.0, 1.0) as f32;
                             let c = if m < 1.0 { p.warn } else { p.good };
                             ui.painter().rect_filled(egui::Rect::from_min_size(r.min, egui::vec2(r.width() * f, r.height())), 3.0, c);
-                            ui.label(format!("needs {v:.3} ({m:+.1}% margin)"));
+                            ui.label(format!("needs {:.3} ({m:+.1}% margin)", v * lk));
                         }
                         None => {
                             ui.label("");
@@ -465,7 +496,7 @@ pub fn buildup(
                 let base = results.first().and_then(|(_, s)| s.design.as_ref()).map(|d| d.objective);
                 let max = results.iter().filter_map(|(_, s)| s.design.as_ref()).map(|d| d.objective).fold(1e-9, f64::max);
                 egui::Grid::new("methods_cmp").striped(true).num_columns(6).spacing([14.0, 6.0]).show(ui, |ui| {
-                    for h in ["Method", "Objective", "", "vs primary", "W/S", &s.axis_label] {
+                    for h in ["Method", "Objective", "", "vs primary", "W/S", loading_label] {
                         ui.label(egui::RichText::new(h).color(p.dim));
                     }
                     ui.end_row();
@@ -483,7 +514,7 @@ pub fn buildup(
                                     _ => ui.label(""),
                                 };
                                 ui.label(u.fmt(Dim::WingLoading, d.ws));
-                                ui.label(format!("{:.3}", d.loading));
+                                ui.label(format!("{:.3}", d.loading * lk));
                             }
                             None => {
                                 ui.colored_label(p.bad, "no feasible design");
@@ -550,7 +581,16 @@ fn component_card(
 }
 
 /// Static stability card: tail sizing, neutral point, margin, derivatives and range checks.
-fn stability_card(ui: &mut egui::Ui, s: &acd_core::stability::StabilityReport, p: &theme::Pal) {
+fn stability_card(
+    ui: &mut egui::Ui,
+    s: &acd_core::stability::StabilityReport,
+    u: UnitSystem,
+    p: &theme::Pal,
+) {
+    let area = |m2: f64| {
+        let (v, unit) = u.show(Dim::Area, m2);
+        format!("{v:.2} {unit}")
+    };
     use acd_core::stability::Status;
     theme::card_frame(ui.ctx()).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -566,16 +606,16 @@ fn stability_card(ui: &mut egui::Ui, s: &acd_core::stability::StabilityReport, p
                 ui.label(v);
                 ui.end_row();
             };
-            row("Horizontal tail", format!("{:.2} m2 (Vh {:.2})", s.htail_area, s.htail_volume));
-            row("Vertical tail", format!("{:.2} m2 (Vv {:.3})", s.vtail_area, s.vtail_volume));
+            row("Horizontal tail", format!("{} (Vh {:.2})", area(s.htail_area), s.htail_volume));
+            row("Vertical tail", format!("{} (Vv {:.3})", area(s.vtail_area), s.vtail_volume));
             row("Neutral point", format!("{:.1}% MAC", 100.0 * s.neutral_point_mac));
             row("CG", format!("{:.1}% MAC", 100.0 * s.cg_mac));
             row("Static margin", format!("{:.1}% MAC", 100.0 * s.static_margin));
             row("Aft CG limit", format!("{:.1}% MAC", 100.0 * s.aft_cg_limit_mac));
             row("Cm_alpha / Cn_beta / Cl_beta", format!("{:.3} / {:.3} / {:.3} per rad", s.cm_alpha, s.cn_beta, s.cl_beta));
-            row("Aileron (both)", format!("{:.2} m2, chord ratio {:.2}", s.aileron_area, s.aileron_chord_ratio));
-            row("Elevator", format!("{:.2} m2, chord ratio {:.2}", s.elevator_area, s.elevator_chord_ratio));
-            row("Rudder", format!("{:.2} m2, chord ratio {:.2}", s.rudder_area, s.rudder_chord_ratio));
+            row("Aileron (both)", format!("{}, chord ratio {:.2}", area(s.aileron_area), s.aileron_chord_ratio));
+            row("Elevator", format!("{}, chord ratio {:.2}", area(s.elevator_area), s.elevator_chord_ratio));
+            row("Rudder", format!("{}, chord ratio {:.2}", area(s.rudder_area), s.rudder_chord_ratio));
             row("Helix angle pb/2V", format!("{:.3} rad", s.helix_angle));
             row("Rudder, 11.5 deg crosswind", format!("{:.1} deg", s.rudder_crosswind_deg));
             if let Some(d) = s.rudder_engine_out_deg {
@@ -633,6 +673,24 @@ fn bar(ui: &mut egui::Ui, f: f32, c: egui::Color32, p: &theme::Pal) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_propeller_solution_is_shown_in_hp_per_lbf_only_in_us_units() {
+        let p = acd_core::Project::from_toml(include_str!("../../../examples/c172.toml")).unwrap();
+        let s = acd_core::solve(&p);
+        assert!(matches!(
+            shown_solution(&s, UnitSystem::Si),
+            std::borrow::Cow::Borrowed(_)
+        ));
+        let us = shown_solution(&s, UnitSystem::Imperial);
+        assert_eq!(us.axis_label, "P/W (hp/lbf)");
+        let (a, b) = (
+            s.design.as_ref().unwrap().loading,
+            us.design.as_ref().unwrap().loading,
+        );
+        assert!((b - a * HP_PER_LBF_PER_W_PER_N).abs() < 1e-12);
+        assert!((us.surface.loading[0] - s.surface.loading[0] * 0.005_965_2).abs() < 1e-12);
+    }
 
     #[test]
     fn power_loading_follows_the_units_and_thrust_ratio_does_not() {
