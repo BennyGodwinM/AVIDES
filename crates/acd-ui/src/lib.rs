@@ -557,12 +557,7 @@ impl App {
             && std::env::var_os("ACD_UI_START").is_none()
             && status.text.starts_with("Example project loaded")
         {
-            if let Ok(mut p) = library::instantiate(library::classes()[0], &Params::default()) {
-                p.name = "New project".into();
-                p.draft = Some(acd_core::draft::Draft::from_class(
-                    library::classes()[0],
-                    &p,
-                ));
+            if let Some(p) = startup_draft(&prefs::get()) {
                 project = p;
                 status =
                     status::Status::info("New project: set the required inputs to see results.");
@@ -4085,6 +4080,22 @@ enum StartArg {
     Project(PathBuf),
 }
 
+/// The blank project behind the start screen: the class set in Settings (light aircraft if the
+/// saved id is unknown) and the preferred units.
+fn startup_draft(prefs: &prefs::Prefs) -> Option<Project> {
+    let class = library::AircraftClass::from_id(&prefs.default_class)
+        .unwrap_or(library::AircraftClass::Light);
+    let mut p = library::instantiate(class, &Params::default()).ok()?;
+    p.name = "New project".into();
+    p.units = if prefs.default_si {
+        UnitSystem::Si
+    } else {
+        UnitSystem::Imperial
+    };
+    p.draft = Some(acd_core::draft::Draft::from_class(class, &p));
+    Some(p)
+}
+
 /// A tab name (used by the docs screenshots) or the path of a project file.
 fn startup_arg(arg: Option<&str>) -> StartArg {
     let Some(a) = arg.filter(|a| !a.is_empty()) else {
@@ -4482,5 +4493,31 @@ mod input_error_tests {
             range.0 = -1.0;
         }
         assert!(input_error(&p).unwrap().contains("range"));
+    }
+}
+
+#[cfg(test)]
+mod startup_draft_tests {
+    use super::*;
+
+    #[test]
+    fn the_startup_project_follows_the_settings() {
+        let mut s = prefs::Prefs::default();
+        let p = startup_draft(&s).unwrap();
+        assert_eq!(
+            p.draft.as_ref().unwrap().class_label(),
+            "Light aircraft / utility"
+        );
+        assert_eq!(p.units, UnitSystem::Imperial);
+        s.default_class = "transport".into();
+        s.default_si = true;
+        let p = startup_draft(&s).unwrap();
+        assert_eq!(
+            p.draft.as_ref().unwrap().class_label(),
+            library::AircraftClass::Transport.label()
+        );
+        assert_eq!(p.units, UnitSystem::Si);
+        s.default_class = "no-such-class".into();
+        assert!(startup_draft(&s).is_some());
     }
 }
