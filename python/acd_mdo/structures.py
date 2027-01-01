@@ -44,6 +44,8 @@ STRUCTURES_DEFAULTS = {
     "cabin_delta_p_pa": 0.0,
     "pressure_factor": 2.0,
     "fuselage_load_fraction": 0.5,
+    "hoop_stress_1p_mpa": None,
+    "combined_pressure_bending": False,
     "min_skin_mm": 0.8,
     "shell_area_factor": 0.85,
     "fuselage_non_optimum_factor": 1.6,
@@ -507,7 +509,13 @@ def masses(sz: dict, w0, ws, cl_max):
             tau = ult * (y_v / (np.pi * r) + abs(y_v * sz["vtail_cp_height_m"]) / (2.0 * np.pi * r * r))
             t_vt = _max(t_side, tau / (sz["shear_allowable_fraction"] * ftu) + 0.0 * t_b)
         t_min = sz["min_skin_mm"] / 1000.0
+        dp = sz["cabin_delta_p_pa"]
+        t_fat = 0.0 if sz["hoop_stress_1p_mpa"] is None else dp * r / (sz["hoop_stress_1p_mpa"] * 1.0e6)
+        t_c = 0.0 * t_b
+        if sz["combined_pressure_bending"] and dp > 0.0:
+            t_c = ult * (m / (np.pi * r * r) + dp * r / 2.0) / ftu
         t = _max(_max(_max(t_b, t_p), t_vt), t_min + 0.0 * t_b)
+        t = _max(_max(t, t_fat + 0.0 * t_b), t_c)
         skin = np.pi * dia * length * sz["shell_area_factor"] * t * sz["density_kg_m3"]
         shell = skin * sz["fuselage_non_optimum_factor"]
     return box, shell
